@@ -1,0 +1,346 @@
+import React, { useState, useEffect } from 'react';
+import { Receipt } from '../entities';
+import { Transaction } from '../entities';
+import { UploadFile } from '../integrations/Core';
+import { ExtractDataFromUploadedFile } from '../integrations/Core';
+import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import { Button } from '../components/ui/button';
+import { Badge } from '../components/ui/badge';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
+import { FileText, Upload, Camera, Loader2 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+import { format } from 'date-fns';
+
+const ReceiptUploader = ({ onUploadSuccess }) => {
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [fileName, setFileName] = useState('');
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [fileUrl, setFileUrl] = useState('');
+  const [extractedData, setExtractedData] = useState(null);
+  const [confidence, setConfidence] = useState(null);
+
+  const handleFileChange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    setSelectedFile(file);
+    setFileName(file.name);
+    const url = URL.createObjectURL(file);
+    setPreviewUrl(url);
+    setFileUrl(url);
+    // Initialize editable fields so user can save without running OCR
+    const today = new Date().toISOString().slice(0, 10);
+    setExtractedData({ vendor_name: '', amount: 0, date: today, category: 'other', payment_method: 'cash' });
+  };
+
+  const resetSelection = () => {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setSelectedFile(null);
+    setPreviewUrl('');
+    setFileName('');
+    setFileUrl('');
+    setExtractedData(null);
+    setConfidence(null);
+  };
+
+  const extractData = async () => {
+    if (!selectedFile) return;
+    setIsProcessing(true);
+    try {
+      const { file_url } = await UploadFile({ file: selectedFile });
+      setFileUrl(file_url);
+
+      const receiptSchema = {
+        type: "object",
+        properties: {
+          vendor_name: { type: "string" },
+          amount: { type: "number" },
+          date: { type: "string", format: "date" },
+          category: { type: "string", enum: ["food", "transport", "entertainment", "bills", "shopping", "health", "education", "other"] },
+          payment_method: { type: "string", enum: ["cash", "card", "digital"] }
+        },
+        required: ["vendor_name", "amount", "date", "category"]
+      };
+
+      const { output } = await ExtractDataFromUploadedFile({ file_url, json_schema: receiptSchema });
+
+      if (output) {
+        const normalized = {
+          vendor_name: output.vendor_name || '',
+          amount: typeof output.amount === 'number' ? output.amount : parseFloat(output.amount || '0') || 0,
+          date: output.date || '',
+          category: output.category || 'other',
+          payment_method: output.payment_method || 'cash'
+        };
+        setExtractedData(prev => ({ ...(prev || {}), ...normalized }));
+        setConfidence(output.confidence || 0.8);
+      }
+    } catch (error) {
+      console.error('Error processing receipt:', error);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const saveReceipt = async () => {
+    if (!extractedData || !fileUrl) return;
+    setIsProcessing(true);
+    try {
+      const safeDate = extractedData.date && !isNaN(Date.parse(extractedData.date))
+        ? extractedData.date
+        : new Date().toISOString().slice(0, 10);
+      const newReceipt = await Receipt.create({
+        vendor_name: extractedData.vendor_name,
+        amount: extractedData.amount,
+        date: safeDate,
+        category: extractedData.category,
+        payment_method: extractedData.payment_method,
+        image_url: fileUrl,
+        processed: true,
+        ocr_confidence: confidence || 0.8
+      });
+
+      await Transaction.create({
+        description: `Payment to ${extractedData.vendor_name}`,
+        amount: extractedData.amount,
+        category: extractedData.category,
+        type: 'expense',
+        date: extractedData.date,
+        merchant: extractedData.vendor_name,
+        receipt_id: newReceipt.id
+      });
+
+      if (typeof onUploadSuccess === 'function') {
+        await onUploadSuccess(newReceipt);
+      }
+      resetSelection();
+    } catch (error) {
+      console.error('Error saving receipt:', error);
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  return (
+    <Card className="bg-white rounded-2xl shadow-sm border-0">
+      <CardHeader className="pb-0">
+        <CardTitle className="flex items-center gap-3 text-xl text-gray-900">
+          <Camera className="w-6 h-6 text-indigo-600" />
+          Upload Receipt
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="pt-4">
+        {!selectedFile ? (
+          <label htmlFor="receipt-upload" className="block cursor-pointer">
+            <div className="w-full">
+              <div
+                className="border-2 border-dashed border-gray-300 rounded-lg p-12 text-center bg-white min-h-[360px] w-full flex flex-col items-center justify-center"
+                style={{ borderStyle: 'dashed', borderWidth: 2, borderColor: '#cbd5e1' }}
+              >
+                <div className="p-4">
+                  <Upload className="w-16 h-16 text-gray-400" />
+                </div>
+                <div className="space-y-2">
+                  <p className="text-xl font-semibold text-gray-800">Upload Receipt Image</p>
+                  <p className="text-sm text-gray-500">PNG, JPG up to 10MB</p>
+                </div>
+                <div className="mt-4">
+                  <span className="inline-block">
+                    <span className="inline-flex items-center justify-center h-10 px-5 rounded-md bg-indigo-600 hover:bg-indigo-700 text-yellow-300 text-sm font-medium">Choose File</span>
+                  </span>
+                </div>
+                <input id="receipt-upload" type="file" className="hidden" onChange={handleFileChange} accept="image/png, image/jpeg" />
+              </div>
+            </div>
+          </label>
+        ) : (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+              <div>
+                <div className="text-gray-700 font-semibold mb-3">Receipt Preview</div>
+                <div className="border rounded-xl bg-gray-50 p-6">
+                  <img src={previewUrl} alt="Receipt preview" className="mx-auto max-h-[440px] object-contain" />
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-3">
+                  <div className="text-gray-700 font-semibold">Extracted Data</div>
+                  {confidence != null && (
+                    <Badge className="bg-yellow-100 text-gray-800">{Math.round((confidence || 0.8) * 100)}% Confidence</Badge>
+                  )}
+                </div>
+
+                <div className="space-y-5">
+                  <div className="space-y-2">
+                    <Label>Vendor</Label>
+                    <Input
+                      value={extractedData?.vendor_name || ''}
+                      onChange={(e) => setExtractedData({ ...extractedData, vendor_name: e.target.value })}
+                      className="bg-gray-100 border-gray-200 focus:border-gray-200 focus:ring-0"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>Amount ($)</Label>
+                      <Input
+                        type="number"
+                        value={extractedData?.amount ?? 0}
+                        onChange={(e) => setExtractedData({ ...extractedData, amount: parseFloat(e.target.value || '0') })}
+                        className="bg-gray-100 border-gray-200 focus:border-gray-200 focus:ring-0"
+                      />
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Date</Label>
+                      <Input
+                        type="date"
+                        value={extractedData?.date || ''}
+                        onChange={(e) => setExtractedData({ ...extractedData, date: e.target.value })}
+                        className="bg-gray-100 border-gray-200 focus:border-gray-200 focus:ring-0"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="space-y-2">
+                      <Label>Category</Label>
+                      <Select
+                        value={extractedData?.category || 'other'}
+                        onValueChange={(v) => setExtractedData({ ...extractedData, category: v })}
+                      >
+                        <SelectTrigger className="bg-gray-100 border-gray-200 focus:!ring-0 focus:!outline-none">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {['other','food','transport','entertainment','bills','shopping','health','education'].map((c) => (
+                            <SelectItem key={c} value={c}>{c.charAt(0).toUpperCase() + c.slice(1)}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-2">
+                      <Label>Payment Method</Label>
+                      <Select
+                        value={extractedData?.payment_method || 'cash'}
+                        onValueChange={(v) => setExtractedData({ ...extractedData, payment_method: v })}
+                      >
+                        <SelectTrigger className="bg-gray-100 border-gray-200 focus:!ring-0 focus:!outline-none">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {['cash','card','digital'].map((m) => (
+                            <SelectItem key={m} value={m}>{m.charAt(0).toUpperCase() + m.slice(1)}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-4">
+              <Button onClick={extractData} disabled={isProcessing} className="bg-indigo-600 hover:bg-indigo-700 text-white">
+                {isProcessing && <Loader2 className="w-4 h-4 mr-2 animate-spin" />} Extract Data
+              </Button>
+              <Button type="button" onClick={resetSelection} className="bg-indigo-600 hover:bg-indigo-700 text-white">
+                Cancel
+              </Button>
+              <Button onClick={saveReceipt} disabled={isProcessing || !selectedFile} className="bg-green-600 hover:bg-green-700 text-white ml-auto">
+                Save Receipt & Create Transaction
+              </Button>
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+};
+
+export default function ReceiptsPage() {
+  const [receipts, setReceipts] = useState([]);
+  
+  useEffect(() => {
+    loadReceipts();
+  }, []);
+
+  const loadReceipts = async () => {
+    const data = await Receipt.list('-date');
+    setReceipts(data);
+  };
+
+  const handleReceiptSaved = async (created) => {
+    if (created) {
+      setReceipts(prev => [created, ...prev]);
+    }
+    await loadReceipts();
+  };
+
+  return (
+    <div className="min-h-screen p-6 bg-slate-50">
+      <div className="max-w-5xl mx-auto space-y-8">
+        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="flex items-start justify-between">
+          <div>
+            <div className="flex items-center gap-3 mb-2">
+              <FileText className="w-8 h-8 text-indigo-600" />
+              <h1 className="text-3xl font-bold text-gray-900">Receipt Capture & OCR</h1>
+            </div>
+            <p className="text-gray-600">Automatically extract transaction data and prepare tax records.</p>
+          </div>
+          <Badge className="bg-green-600 text-white px-3 py-1 rounded-full">AI-Powered OCR</Badge>
+        </motion.div>
+
+        <ReceiptUploader onUploadSuccess={handleReceiptSaved} />
+
+        <Card className="bg-white shadow-sm border-0">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-3 text-gray-900">
+              <FileText className="w-5 h-5 text-indigo-600" />
+              Recent Receipts
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-4">
+              <AnimatePresence>
+                {receipts.map(receipt => (
+                  <motion.div
+                    key={receipt.id}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0 }}
+                    className="flex items-center justify-between p-4 border rounded-lg hover:bg-slate-50"
+                  >
+                    <div className="flex items-center gap-4">
+                      <div className="p-3 bg-slate-100 rounded-lg">
+                        <FileText className="w-5 h-5 text-gray-600" />
+                      </div>
+                      <div className="flex items-center gap-6 text-sm">
+                        <span className="text-gray-500">$</span>
+                        <span className="text-gray-900 font-semibold">{(receipt.amount ?? 0).toFixed(2)}</span>
+                        <span className="text-gray-400">|</span>
+                        <span className="text-gray-600">{(() => { const d = new Date(receipt.date); return isNaN(d.getTime()) ? '-' : format(d, 'MMM d, yyyy'); })()}</span>
+                        <span className="bg-slate-100 text-gray-800 rounded-full px-3 py-1 capitalize">{receipt.category || 'other'}</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <span className="bg-yellow-100 text-gray-800 text-sm rounded-full px-3 py-1">
+                        {Math.round(((receipt.ocr_confidence ?? 0.8) * 100))}%
+                      </span>
+                      <FileText className="w-4 h-4 text-gray-500" />
+                    </div>
+                  </motion.div>
+                ))}
+              </AnimatePresence>
+              {receipts.length === 0 && (
+                <p className="text-center text-gray-500 py-8">No receipts processed yet.</p>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

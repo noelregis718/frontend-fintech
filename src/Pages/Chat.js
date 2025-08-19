@@ -1,0 +1,254 @@
+import React, { useState, useEffect, useRef } from "react";
+import { ChatMessage, User } from "../entities";
+import { InvokeLLM } from "../integrations/Core";
+import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
+import { Button } from "../components/ui/button";
+import { Input } from "../components/ui/input";
+import { Badge } from "../components/ui/badge";
+import { 
+  MessageCircle, 
+  Send, 
+  Sparkles, 
+  TrendingUp, 
+  Target,
+  DollarSign,
+  Lightbulb
+} from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+
+export default function Chat() {
+  const [messages, setMessages] = useState([]);
+  const [inputMessage, setInputMessage] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const [user, setUser] = useState(null);
+  const messagesEndRef = useRef(null);
+
+  useEffect(() => {
+    loadData();
+  }, []);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages]);
+
+  const loadData = async () => {
+    try {
+      const [currentUser, chatHistory] = await Promise.all([
+        User.me().catch(() => null),
+        ChatMessage.list('-timestamp', 50)
+      ]);
+      
+      setUser(currentUser);
+      setMessages(chatHistory.reverse());
+      
+      // Send welcome message if no chat history
+      if (chatHistory.length === 0) {
+        const welcomeMessage = {
+          message: `Hi there! 👋 I'm your AI financial advisor. I can help you with budgeting, savings goals, spending analysis, and personalized financial advice. What would you like to know about your finances today?`,
+          sender: 'ai',
+          timestamp: new Date().toISOString(),
+          message_type: 'text'
+        };
+        await ChatMessage.create(welcomeMessage);
+        setMessages([welcomeMessage]);
+      }
+    } catch (error) {
+      console.error("Error loading chat data:", error);
+    }
+  };
+
+  const handleSendMessage = async () => {
+    if (!inputMessage.trim()) return;
+
+    const userMessage = {
+      message: inputMessage.trim(),
+      sender: 'user',
+      timestamp: new Date().toISOString(),
+      message_type: 'text'
+    };
+
+    setMessages(prev => [...prev, userMessage]);
+    setInputMessage("");
+    setIsLoading(true);
+
+    try {
+      await ChatMessage.create(userMessage);
+
+      const aiResponse = await InvokeLLM({
+        prompt: `You are Ankfin's AI financial advisor - a helpful, knowledgeable, and encouraging personal CFO assistant. 
+
+User's message: "${inputMessage}"
+
+Respond as a friendly financial advisor would. Provide specific, actionable advice when possible. Keep responses conversational but informative. Use emojis sparingly but appropriately. 
+
+If asked about specific financial data, acknowledge that you don't have access to their real-time financial data yet, but provide general guidance and suggest they can share specific numbers for more personalized advice.
+
+Be encouraging about their financial journey and suggest practical next steps when relevant.
+
+Keep responses concise but helpful - aim for 2-3 short paragraphs maximum.`
+      });
+
+      const aiMessage = {
+        message: aiResponse,
+        sender: 'ai',
+        timestamp: new Date().toISOString(),
+        message_type: 'text'
+      };
+
+      await ChatMessage.create(aiMessage);
+      setMessages(prev => [...prev, aiMessage]);
+    } catch (error) {
+      console.error("Error sending message:", error);
+      const errorMessage = {
+        message: "I apologize, but I'm having trouble connecting right now. Please try again in a moment.",
+        sender: 'ai',
+        timestamp: new Date().toISOString(),
+        message_type: 'text'
+      };
+      setMessages(prev => [...prev, errorMessage]);
+    }
+
+    setIsLoading(false);
+  };
+
+  const quickQuestions = [
+    { text: "How can I save more money?", icon: DollarSign },
+    { text: "Help me create a budget", icon: Target },
+    { text: "Analyze my spending patterns", icon: TrendingUp },
+    { text: "Financial tips for beginners", icon: Lightbulb }
+  ];
+
+  const handleQuickQuestion = (question) => {
+    setInputMessage(question);
+  };
+
+  return (
+    <div className="min-h-screen p-6 bg-slate-50">
+      <div className="max-w-4xl mx-auto">
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+        >
+          <Card className="h-[calc(100vh-3rem)] border-0 shadow-lg bg-white overflow-hidden flex flex-col">
+            <CardHeader className="bg-white border-b">
+              <CardTitle className="flex items-center gap-3">
+                <div className="p-2 bg-indigo-100 text-indigo-600 rounded-lg">
+                  <MessageCircle className="w-6 h-6" />
+                </div>
+                <div>
+                  <h1 className="text-xl font-bold text-gray-800">AI Financial Advisor</h1>
+                  <p className="text-sm text-gray-500">Your personal CFO assistant</p>
+                </div>
+                <Badge className="ml-auto bg-gray-100 text-gray-800 border-gray-200">
+                  <Sparkles className="w-3 h-3 mr-1" />
+                  AI Powered
+                </Badge>
+              </CardTitle>
+            </CardHeader>
+
+            <CardContent className="flex-1 flex flex-col p-0 overflow-hidden">
+              {/* Messages Area */}
+              <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                <AnimatePresence>
+                  {messages.map((message, index) => (
+                    <motion.div
+                      key={index}
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -20 }}
+                      transition={{ duration: 0.3 }}
+                      className={`flex items-end gap-3 ${message.sender === 'user' ? 'justify-end' : 'justify-start'}`}
+                    >
+                      {message.sender === 'ai' && (
+                        <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-white">
+                          <Sparkles className="w-5 h-5"/>
+                        </div>
+                      )}
+                      <div className={`max-w-[80%] p-3 rounded-2xl ${
+                        message.sender === 'user' 
+                          ? 'bg-indigo-600 text-white rounded-br-lg' 
+                          : 'bg-slate-100 text-gray-800 rounded-bl-lg'
+                      }`}>
+                        <p className="whitespace-pre-wrap text-sm">{message.message}</p>
+                      </div>
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
+
+                {isLoading && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="flex items-end gap-3 justify-start"
+                  >
+                     <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-white">
+                        <Sparkles className="w-5 h-5"/>
+                      </div>
+                    <div className="max-w-[80%] p-3 rounded-2xl bg-slate-100">
+                      <div className="flex items-center gap-2">
+                        <div className="flex gap-1">
+                          <div className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce" />
+                          <div className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce [animation-delay:0.1s]" />
+                          <div className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce [animation-delay:0.2s]" />
+                        </div>
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+                <div ref={messagesEndRef} />
+              </div>
+
+              {/* Quick Questions */}
+              {messages.length <= 1 && !isLoading && (
+                <div className="px-6 pb-4 border-t pt-4">
+                  <p className="text-sm text-gray-600 mb-3">Quick questions to get started:</p>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                    {quickQuestions.map((question, index) => (
+                      <Button
+                        key={index}
+                        variant="outline"
+                        className="justify-start text-left h-auto py-3 px-4 bg-gray-100 border-gray-200 hover:bg-gray-200 hover:border-gray-300"
+                        onClick={() => handleQuickQuestion(question.text)}
+                      >
+                        <question.icon className="w-4 h-4 mr-2 text-gray-700" />
+                        <span className="text-sm text-gray-700">{question.text}</span>
+                      </Button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Input Area */}
+              <div className="border-t bg-white p-4">
+                <div className="flex gap-3 items-center bg-slate-100 rounded-lg p-2">
+                  <Input
+                    value={inputMessage}
+                    onChange={(e) => setInputMessage(e.target.value)}
+                    placeholder="Ask about your finances, budgets, or goals..."
+                    className="flex-1 bg-transparent border-0 focus-visible:ring-0 focus-visible:ring-offset-0"
+                    onKeyPress={(e) => {
+                      if (e.key === 'Enter' && !e.shiftKey) {
+                        e.preventDefault();
+                        handleSendMessage();
+                      }
+                    }}
+                    disabled={isLoading}
+                  />
+                  <Button 
+                    size="icon"
+                    onClick={handleSendMessage}
+                    disabled={!inputMessage.trim() || isLoading}
+                    className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-md"
+                  >
+                    <Send className="w-4 h-4 text-white" />
+                  </Button>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+      </div>
+    </div>
+  );
+}

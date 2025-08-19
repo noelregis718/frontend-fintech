@@ -1,0 +1,487 @@
+import React, { useState } from 'react';
+import { Button } from '../components/ui/button';
+import { Card } from '../components/ui/card';
+import { Badge } from '../components/ui/badge';
+import { Input } from '../components/ui/input';
+import { Label } from '../components/ui/label';
+import { Textarea } from '../components/ui/textarea';
+import { Wallet, Target, Zap, Shield, Plus, X, DollarSign, Check, AlertTriangle, Plane, Home, Car, GraduationCap, Umbrella, ChevronDown, Lock, ArrowUp, ArrowDown, Unlock } from 'lucide-react';
+
+export default function SmartSavingsBuckets() {
+  const [showCreateForm, setShowCreateForm] = useState(false);
+  const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
+  const [showWithdrawalDropdown, setShowWithdrawalDropdown] = useState(false);
+  const [selectedCategory, setSelectedCategory] = useState('emergency-fund');
+  const [selectedWithdrawal, setSelectedWithdrawal] = useState('goal-based-lock');
+  const [buckets, setBuckets] = useState([]);
+  const [formData, setFormData] = useState({
+    bucketName: 'Fund-1',
+    targetAmount: '1000',
+    autoContribution: '250',
+    description: 'For unexpected expenses...'
+  });
+
+  const handleCreateBucket = () => {
+    setShowCreateForm(true);
+  };
+
+  const handleCloseForm = () => {
+    setShowCreateForm(false);
+  };
+
+  const handleCategorySelect = (value) => {
+    setSelectedCategory(value);
+    setShowCategoryDropdown(false);
+  };
+
+  const handleWithdrawalSelect = (value) => {
+    setSelectedWithdrawal(value);
+    setShowWithdrawalDropdown(false);
+  };
+
+  const handleFormSubmit = () => {
+    const newBucket = {
+      id: Date.now(),
+      name: formData.bucketName,
+      category: getSelectedCategory(),
+      targetAmount: parseFloat(formData.targetAmount),
+      currentBalance: 0,
+      autoContribution: parseFloat(formData.autoContribution),
+      withdrawalRestriction: getSelectedWithdrawal(),
+      description: formData.description,
+      isActive: false
+    };
+    setBuckets(prev => [...prev, newBucket]);
+    setShowCreateForm(false);
+  };
+
+  const handleToggleBucket = (bucketId) => {
+    setBuckets(prev => prev.map(bucket => 
+      bucket.id === bucketId 
+        ? { ...bucket, isActive: !bucket.isActive }
+        : bucket
+    ));
+  };
+
+  const handleInputChange = (field, value) => {
+    setFormData(prev => ({
+      ...prev,
+      [field]: value
+    }));
+  };
+
+  const categoryOptions = [
+    { value: 'general-savings', label: 'General Savings', icon: DollarSign, iconColor: 'text-yellow-600' },
+    { value: 'emergency-fund', label: 'Emergency Fund', icon: AlertTriangle, iconColor: 'text-red-500' },
+    { value: 'vacation', label: 'Vacation', icon: Plane, iconColor: 'text-blue-500' },
+    { value: 'house-down-payment', label: 'House Down Payment', icon: Home, iconColor: 'text-brown-600' },
+    { value: 'car-purchase', label: 'Car Purchase', icon: Car, iconColor: 'text-red-500' },
+    { value: 'education', label: 'Education', icon: GraduationCap, iconColor: 'text-purple-500' },
+    { value: 'retirement', label: 'Retirement', icon: Umbrella, iconColor: 'text-red-500' }
+  ];
+
+  const getSelectedCategory = () => {
+    return categoryOptions.find(option => option.value === selectedCategory);
+  };
+
+  const withdrawalOptions = [
+    { value: 'no-restrictions', label: 'No Restrictions' },
+    { value: 'time-lock-6months', label: 'Time Lock (6 months)' },
+    { value: 'goal-based-lock', label: 'Goal-Based Lock' },
+    { value: 'emergency-access-only', label: 'Emergency Access Only' }
+  ];
+
+  const getSelectedWithdrawal = () => {
+    return withdrawalOptions.find(option => option.value === selectedWithdrawal);
+  };
+
+  return (
+    <div className="p-6 bg-slate-50 min-h-screen">
+      {/* Header Section */}
+      <div className="flex justify-between items-start mb-8">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2">
+            Smart Savings Buckets
+          </h1>
+          <p className="text-gray-600 text-lg">
+            Non-custodial virtual wallets powered by Unit & Moov.
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <Badge variant="outline" className="border-green-200 bg-white text-green-700 px-3 py-1">
+            <Shield className="w-3 h-3 mr-1" />
+            FDIC Insured
+          </Badge>
+          <Button 
+            className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg"
+            onClick={handleCreateBucket}
+          >
+            <Plus className="w-4 h-4 mr-2" />
+            Create Bucket
+          </Button>
+        </div>
+      </div>
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+        {/* Total Saved Card */}
+        <Card className="p-6 bg-white rounded-lg shadow-sm">
+          <div className="flex justify-between items-start">
+            <div>
+              <p className="text-sm text-gray-600 mb-1">Total Saved</p>
+              <p className="text-2xl font-bold text-gray-900">$0</p>
+              <p className="text-sm text-gray-500 mt-1">0 active buckets</p>
+            </div>
+            <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
+              <Wallet className="w-5 h-5 text-green-600" />
+            </div>
+          </div>
+        </Card>
+
+        {/* Total Target Card */}
+        <Card className="p-6 bg-white rounded-lg shadow-sm">
+          <div className="flex justify-between items-start">
+            <div>
+              <p className="text-sm text-gray-600 mb-1">Total Target</p>
+              <p className="text-2xl font-bold text-gray-900">$0</p>
+              <p className="text-sm text-gray-500 mt-1">0% complete</p>
+            </div>
+            <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
+              <Target className="w-5 h-5 text-purple-600" />
+            </div>
+          </div>
+        </Card>
+
+        {/* Monthly Auto-Save Card */}
+        <Card className="p-6 bg-white rounded-lg shadow-sm">
+          <div className="flex justify-between items-start">
+            <div>
+              <p className="text-sm text-gray-600 mb-1">Monthly Auto-Save</p>
+              <p className="text-2xl font-bold text-gray-900">$0</p>
+              <p className="text-sm text-gray-500 mt-1">AI optimized</p>
+            </div>
+            <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+              <Zap className="w-5 h-5 text-blue-600" />
+            </div>
+          </div>
+        </Card>
+      </div>
+
+      {/* Create Bucket Form - Inline */}
+      {showCreateForm && (
+        <Card className="mb-8 bg-white rounded-lg shadow-sm">
+          {/* Form Header */}
+          <div className="flex items-center justify-between p-6 border-b">
+            <div className="flex items-center gap-3">
+              <Wallet className="w-6 h-6 text-purple-600" />
+              <h2 className="text-xl font-bold text-gray-900">Create New Savings Bucket</h2>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={handleCloseForm}
+              className="text-gray-400 hover:text-gray-600"
+            >
+              <X className="w-5 h-5" />
+            </Button>
+          </div>
+
+          {/* Form Content */}
+          <div className="p-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Bucket Name */}
+              <div className="space-y-2">
+                <Label htmlFor="bucketName" className="text-sm font-medium text-gray-700">
+                  Bucket Name
+                </Label>
+                                 <Input
+                   id="bucketName"
+                   value={formData.bucketName}
+                   onChange={(e) => handleInputChange('bucketName', e.target.value)}
+                   className="bg-white border-gray-200 focus:border-gray-400 focus:ring-gray-400"
+                 />
+              </div>
+
+              {/* Category */}
+              <div className="space-y-2">
+                <Label htmlFor="category" className="text-sm font-medium text-gray-700">
+                  Category
+                </Label>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setShowCategoryDropdown(!showCategoryDropdown)}
+                    className="w-full flex items-center justify-between h-10 px-3 py-2 text-sm bg-white border border-gray-200 rounded-md focus:outline-none focus:border-gray-400 focus:ring-gray-400"
+                  >
+                                         <div className="flex items-center gap-2">
+                       {getSelectedCategory() && (
+                         <>
+                           {React.createElement(getSelectedCategory().icon, { 
+                             className: `w-4 h-4 ${getSelectedCategory().iconColor}` 
+                           })}
+                           <span>{getSelectedCategory().label}</span>
+                         </>
+                       )}
+                     </div>
+                    <ChevronDown className="w-4 h-4 text-gray-400" />
+                  </button>
+                  
+                  {showCategoryDropdown && (
+                    <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg">
+                      {categoryOptions.map((option) => (
+                        <button
+                          key={option.value}
+                          type="button"
+                          onClick={() => handleCategorySelect(option.value)}
+                          className={`w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-gray-50 ${
+                            selectedCategory === option.value ? 'bg-yellow-100' : 'bg-white'
+                          }`}
+                        >
+                                                   <div className="flex items-center gap-2">
+                           {React.createElement(option.icon, { 
+                             className: `w-4 h-4 ${option.iconColor}` 
+                           })}
+                           <span>{option.label}</span>
+                         </div>
+                          {selectedCategory === option.value && (
+                            <Check className="w-4 h-4 text-black" />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Target Amount */}
+              <div className="space-y-2">
+                <Label htmlFor="targetAmount" className="text-sm font-medium text-gray-700">
+                  Target Amount ($)
+                </Label>
+                                 <Input
+                   id="targetAmount"
+                   value={formData.targetAmount}
+                   onChange={(e) => handleInputChange('targetAmount', e.target.value)}
+                   className="bg-white border-gray-200 focus:border-gray-400 focus:ring-gray-400"
+                 />
+              </div>
+
+              {/* Auto-Contribution */}
+              <div className="space-y-2">
+                <Label htmlFor="autoContribution" className="text-sm font-medium text-gray-700">
+                  Auto-Contribution per Paycheck ($)
+                </Label>
+                                 <Input
+                   id="autoContribution"
+                   value={formData.autoContribution}
+                   onChange={(e) => handleInputChange('autoContribution', e.target.value)}
+                   className="bg-white border-gray-200 focus:border-gray-400 focus:ring-gray-400"
+                 />
+              </div>
+
+              {/* Withdrawal Restrictions */}
+              <div className="space-y-2">
+                <Label htmlFor="withdrawalRestrictions" className="text-sm font-medium text-gray-700">
+                  Withdrawal Restrictions
+                </Label>
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => setShowWithdrawalDropdown(!showWithdrawalDropdown)}
+                    className="w-full flex items-center justify-between h-10 px-3 py-2 text-sm bg-white border border-gray-200 rounded-md focus:outline-none focus:border-gray-400 focus:ring-gray-400"
+                  >
+                    <span className={selectedWithdrawal === 'no-restrictions' ? 'text-blue-600' : 'text-gray-900'}>
+                      {getSelectedWithdrawal()?.label}
+                    </span>
+                    <ChevronDown className="w-4 h-4 text-gray-400" />
+                  </button>
+                  
+                  {showWithdrawalDropdown && (
+                    <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg">
+                      {withdrawalOptions.map((option) => (
+                        <button
+                          key={option.value}
+                          type="button"
+                          onClick={() => handleWithdrawalSelect(option.value)}
+                          className={`w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-gray-50 ${
+                            selectedWithdrawal === option.value ? 'bg-blue-50' : 'bg-white'
+                          }`}
+                        >
+                          <span className={selectedWithdrawal === option.value ? 'text-blue-600' : 'text-gray-900'}>
+                            {option.label}
+                          </span>
+                          {selectedWithdrawal === option.value && (
+                            <Check className="w-4 h-4 text-black" />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Description */}
+              <div className="space-y-2">
+                <Label htmlFor="description" className="text-sm font-medium text-gray-700">
+                  Description (Optional)
+                </Label>
+                                 <Textarea
+                   id="description"
+                   value={formData.description}
+                   onChange={(e) => handleInputChange('description', e.target.value)}
+                   className="bg-white border-gray-200 focus:border-gray-400 focus:ring-gray-400"
+                   rows={3}
+                 />
+              </div>
+            </div>
+
+            {/* Form Footer */}
+            <div className="flex justify-end gap-3 mt-8 pt-6 border-t">
+              <Button
+                variant="outline"
+                onClick={handleCloseForm}
+                className="bg-white hover:bg-gray-50 text-gray-700 border-gray-300"
+              >
+                Cancel
+              </Button>
+                             <Button 
+                 className="bg-blue-600 hover:bg-blue-700 text-white"
+                 onClick={handleFormSubmit}
+               >
+                 Create Bucket
+               </Button>
+            </div>
+          </div>
+        </Card>
+      )}
+
+             {/* Buckets Display */}
+       {!showCreateForm && buckets.length > 0 && (
+         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
+           {buckets.map((bucket) => (
+             <Card key={bucket.id} className="bg-white rounded-lg shadow-sm p-6">
+               {/* Header */}
+               <div className="flex justify-between items-start mb-4">
+                 <div className="flex items-center gap-3">
+                   {React.createElement(bucket.category.icon, { 
+                     className: `w-6 h-6 ${bucket.category.iconColor}` 
+                   })}
+                   <div>
+                     <h3 className="text-lg font-bold text-gray-900">{bucket.name}</h3>
+                     <Badge className={`text-xs px-2 py-1 ${
+                       bucket.category.value === 'vacation' 
+                         ? 'bg-blue-100 text-blue-700 border-blue-200' 
+                         : 'bg-red-100 text-red-700 border-red-200'
+                     }`}>
+                       {bucket.category.label}
+                     </Badge>
+                   </div>
+                 </div>
+                                   <div className="flex items-center gap-3">
+                    <div className="flex items-center">
+                                             <button
+                         onClick={() => handleToggleBucket(bucket.id)}
+                                                   className={`w-10 h-6 rounded-full transition-colors ${bucket.isActive ? 'bg-blue-500' : 'bg-gray-300'}`}
+                       >
+                                                   <div className={`w-6 h-6 bg-white rounded-full transition-transform ${bucket.isActive ? 'translate-x-4' : 'translate-x-0'} mt-0 shadow-sm`}></div>
+                       </button>
+                    </div>
+                    {bucket.isActive ? (
+                      <Lock className="w-4 h-4 text-gray-600" />
+                    ) : (
+                      <Unlock className="w-4 h-4 text-green-500" />
+                    )}
+                  </div>
+               </div>
+
+               {/* Progress */}
+               <div className="flex items-center gap-3 mb-4">
+                 <span className="text-sm text-gray-600">Progress</span>
+                 <div className="flex-1 bg-gray-200 rounded-full h-2">
+                   <div className="bg-blue-500 h-2 rounded-full" style={{ width: '0%' }}></div>
+                 </div>
+                 <span className="text-sm text-gray-600">0%</span>
+               </div>
+
+               {/* Balance and Target Cards */}
+               <div className="grid grid-cols-2 gap-4 mb-4">
+                 <div className="bg-gray-100 rounded-lg p-3">
+                   <p className="text-sm text-gray-600 mb-1">Current Balance</p>
+                   <p className="text-xl font-bold text-gray-900">${bucket.currentBalance}</p>
+                 </div>
+                 <div className="bg-gray-100 rounded-lg p-3">
+                   <p className="text-sm text-gray-600 mb-1">Target</p>
+                   <p className="text-xl font-bold text-gray-900">${bucket.targetAmount.toLocaleString()}</p>
+                 </div>
+               </div>
+
+               {/* Details */}
+               <div className="space-y-2 mb-4">
+                 <div className="flex justify-between">
+                   <span className="text-sm text-gray-600">Remaining</span>
+                   <span className="text-sm font-medium text-gray-900">${bucket.targetAmount.toLocaleString()}</span>
+                 </div>
+                 <div className="flex justify-between">
+                   <span className="text-sm text-gray-600">Auto-Save</span>
+                   <span className="text-sm font-medium text-green-600">${bucket.autoContribution}/paycheck</span>
+                 </div>
+               </div>
+
+               {/* Goal-Based Lock Feature */}
+               {bucket.withdrawalRestriction.value === 'goal-based-lock' && (
+                 <div className="border border-orange-300 rounded-lg p-3 mb-4 bg-orange-50">
+                   <div className="flex items-center gap-2">
+                     <Shield className="w-4 h-4 text-orange-500" />
+                     <span className="text-sm font-medium text-orange-700">Goal-Based Lock</span>
+                   </div>
+                 </div>
+               )}
+
+                               {/* Action Buttons */}
+                                 <div className="flex gap-3">
+                   <Button className="flex-1 bg-gray-400 hover:bg-gray-500 text-white">
+                     <ArrowUp className="w-4 h-4 mr-2" />
+                     Add Money
+                   </Button>
+                   <Button 
+                     className={`flex-1 ${
+                       bucket.isActive 
+                         ? 'bg-gray-300 text-gray-500 cursor-not-allowed' 
+                         : 'bg-gray-400 hover:bg-gray-500 text-white'
+                     }`}
+                     disabled={bucket.isActive}
+                   >
+                     <ArrowDown className="w-4 h-4 mr-2" />
+                     Withdraw
+                   </Button>
+                 </div>
+             </Card>
+           ))}
+         </div>
+       )}
+
+       {/* Empty State - Only show when form is not visible and no buckets */}
+       {!showCreateForm && buckets.length === 0 && (
+        <div className="border-2 border-dashed border-gray-300 rounded-lg p-12 text-center bg-white">
+          <div className="max-w-md mx-auto">
+            <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <Wallet className="w-8 h-8 text-gray-400" />
+            </div>
+            <h3 className="text-xl font-bold text-gray-900 mb-2">
+              No Savings Buckets Yet
+            </h3>
+            <p className="text-gray-600 mb-6">
+              Create your first savings bucket to start building wealth with AI-powered automation.
+            </p>
+            <Button 
+              className="bg-purple-600 hover:bg-purple-700 text-white px-6 py-3 rounded-lg"
+              onClick={handleCreateBucket}
+            >
+              Create Your First Bucket
+            </Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

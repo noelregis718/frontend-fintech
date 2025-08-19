@@ -1,0 +1,113 @@
+import React, { useState } from 'react';
+import { Card, CardContent } from "../ui/card";
+import { Button } from "../ui/button";
+import { Badge } from "../ui/badge";
+import { 
+  Sparkles, 
+  TrendingUp, 
+  Target, 
+  Brain,
+  Eye,
+  EyeOff,
+  ArrowUpRight
+} from "lucide-react";
+import { motion } from "framer-motion";
+
+export default function HeroSection({ user, forecast }) {
+  const [showBalance, setShowBalance] = useState(true);
+  
+  const getGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return "Good morning";
+    if (hour < 17) return "Good afternoon";
+    return "Good evening";
+  };
+
+  const currentBalance = 4847.50;
+  const weeklyGrowth = 12.3;
+  const runwayDays = forecast?.runway_days || 47;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.5 }}
+    >
+      <Card className="border-0 bg-gradient-to-br from-indigo-600 to-purple-700 text-white shadow-lg overflow-hidden">
+        <CardContent className="p-8">
+          <div className="flex flex-col lg:flex-row justify-between items-start gap-8">
+            <div className="space-y-6 flex-1">
+              <Badge className="bg-white/20 text-white backdrop-blur-sm font-semibold">
+                <Sparkles className="w-4 h-4 mr-2 text-yellow-300" />
+                AI Autopilot Active
+              </Badge>
+              
+              <div className="space-y-2">
+                <h1 className="text-4xl font-bold leading-tight whitespace-nowrap">
+                  {getGreeting()}, {user?.full_name?.split(' ')[0] || 'Innovator'}!
+                </h1>
+                <p className="text-lg text-indigo-200">
+                  Here's your financial overview for today.
+                </p>
+              </div>
+              
+              <div className="space-y-2 text-indigo-100">
+                <div className="flex gap-x-6">
+                  <div className="flex items-center gap-2">
+                    <Brain className="w-4 h-4" />
+                    <span className="text-sm">3 bills auto-scheduled</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Target className="w-4 h-4" />
+                    <span className="text-sm">${(347).toLocaleString()} auto-saved</span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <TrendingUp className="w-4 h-4" />
+                  <span className="text-sm">Cash runway: {runwayDays} days</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-6 w-full lg:w-auto lg:min-w-[24rem]">
+              <div className="bg-white/10 backdrop-blur-sm rounded-xl p-6 border border-white/20">
+                <div className="flex items-start justify-between mb-3">
+                  <p className="text-sm text-indigo-200">Total Balance</p>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="w-7 h-7 -mt-1 -mr-1 text-indigo-200 hover:text-white hover:bg-white/20"
+                    onClick={() => setShowBalance(!showBalance)}
+                  >
+                    {showBalance ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+                  </Button>
+                </div>
+                <div className="space-y-1">
+                  <p className="text-3xl font-bold">
+                    {showBalance ? `$${currentBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}` : "••••••••"}
+                  </p>
+                  <div className="flex items-center gap-1 text-green-300 text-sm font-medium">
+                    <ArrowUpRight className="w-4 h-4" />
+                    <span>+{weeklyGrowth}% this week</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="bg-white/10 backdrop-blur-sm rounded-xl p-6 border border-white/20">
+                <p className="text-sm text-indigo-200 mb-3">Next AI Action</p>
+                <div className="space-y-1">
+                   <p className="font-bold text-white">
+                    Pay Netflix Bill
+                  </p>
+                  <p className="text-sm text-indigo-200">
+                    AI will pay $15.99 in 2 days to optimize cash flow.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
+  );
+}
