@@ -24,7 +24,12 @@ const useSidebar = () => {
 const Sidebar = React.forwardRef(({ className, children, ...props }, ref) => (
   <aside
     ref={ref}
-    className={cn("flex flex-col", className)}
+    className={cn(
+  // fixed width, full height, subtle right border and padding to match the design screenshot
+  // use white panel for the sidebar; active items use a purple gradient defined below
+  "flex flex-col w-80 min-h-screen bg-white border-r border-gray-100 px-4 py-6 shadow-sm",
+      className
+    )}
     {...props}
   >
     {children}
@@ -35,7 +40,8 @@ Sidebar.displayName = "Sidebar";
 const SidebarHeader = React.forwardRef(({ className, children, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("flex h-16 items-center px-4", className)}
+    // taller header with more horizontal padding for logo/brand
+    className={cn("flex h-20 items-center px-6", className)}
     {...props}
   >
     {children}
@@ -98,22 +104,31 @@ const SidebarMenuItem = React.forwardRef(({ className, children, ...props }, ref
 ));
 SidebarMenuItem.displayName = "SidebarMenuItem";
 
-const SidebarMenuButton = React.forwardRef(({ className, children, asChild = false, ...props }, ref) => {
+const SidebarMenuButton = React.forwardRef(({ className, children, asChild = false, active = false, ...props }, ref) => {
+  // neutral base and a distinct active style to mirror the purple selected state in the screenshot
   const baseClasses = cn(
-    "flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors hover:bg-accent hover:text-accent-foreground",
+    "flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-semibold transition-colors text-gray-700 hover:bg-gray-50 hover:text-gray-900 focus:outline-none",
     className
   );
+
+  const activeClasses = cn(
+    // custom purple gradient to match screenshot (left -> right)
+    "flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-semibold bg-gradient-to-r from-[#6d28d9] to-[#8b5cf6] text-white shadow-sm",
+    className
+  );
+
+  const classes = active ? activeClasses : baseClasses;
 
   if (asChild && React.isValidElement(children)) {
     return React.cloneElement(children, {
       ref,
-      className: cn(baseClasses, children.props.className),
+      className: cn(classes, children.props.className),
       ...props,
     });
   }
 
   return (
-    <button ref={ref} className={baseClasses} {...props}>
+    <button ref={ref} className={classes} {...props}>
       {children}
     </button>
   );

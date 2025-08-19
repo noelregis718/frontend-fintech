@@ -144,11 +144,11 @@ export default function Layout({ children, currentPageName }) {
           }
         `}
       </style>
-             <div className="min-h-screen flex w-full bg-slate-50">
-         <Sidebar className="border-r bg-white w-56 flex flex-col h-screen">
+       <div className="min-h-screen flex w-full bg-slate-50">
+     <Sidebar>
           <SidebarHeader className="p-3 border-b flex-shrink-0">
             <div className="flex items-center gap-2">
-              <div className="w-8 h-8 bg-purple-600 rounded-lg flex items-center justify-center shadow-md relative">
+              <div className="w-9 h-9 rounded-lg flex items-center justify-center shadow-md relative bg-gradient-to-br from-[#6d28d9] to-[#8b5cf6]">
                 <Zap className="w-5 h-5 text-white" />
                 <div className="absolute -top-1 -right-1 w-3 h-3 bg-green-500 rounded-full border-2 border-white"></div>
               </div>
@@ -164,42 +164,30 @@ export default function Layout({ children, currentPageName }) {
                      <SidebarContent className="p-2 flex-1 overflow-y-auto max-h-[calc(100vh-120px)]">
             <SidebarGroup>
               <SidebarGroupContent>
-                                 <SidebarMenu className="space-y-2">
-                  {navigationItems.map((item) => (
-                    <SidebarMenuItem key={item.title}>
-                      <SidebarMenuButton 
-                        asChild 
-                                                 className={`
-                           rounded-lg transition-all duration-200 w-full
-                           ${(location.pathname === item.url || (location.pathname === '/' && item.title === 'Dashboard')) ? 
-                             'bg-purple-600 text-white' : 
-                             'text-gray-600 hover:text-gray-900 hover:bg-slate-100'
-                           }
-                         `}
-                         style={{
-                           backgroundColor: (location.pathname === item.url || (location.pathname === '/' && item.title === 'Dashboard')) ? '#9333ea' : 'transparent',
-                           color: (location.pathname === item.url || (location.pathname === '/' && item.title === 'Dashboard')) ? 'white' : '#4b5563',
-                           border: (location.pathname === item.url || (location.pathname === '/' && item.title === 'Dashboard')) ? '2px solid #7c3aed' : 'none'
-                         }}
-                         onClick={() => console.log('Clicked:', item.title, 'URL:', item.url, 'Current:', location.pathname)}
-                      >
-                                                                          <Link to={item.url} className="flex items-center gap-2 px-3 py-2 w-full">
-                           <item.icon className="w-4 h-4 flex-shrink-0" />
-                           <span className="font-medium text-sm">{item.title}</span>
-                          {item.badge && (
-                            <Badge className={`ml-auto text-xs font-medium ${
-                              item.badge === "AI" ? "bg-yellow-400 text-yellow-900" :
-                              item.badge === "New" ? "bg-green-500 text-white" :
-                              "bg-red-500 text-white"
-                            }`}>
-                              {item.badge}
-                            </Badge>
-                          )}
-                        </Link>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  ))}
-                </SidebarMenu>
+                                <SidebarMenu className="space-y-2">
+                                  {navigationItems.map((item) => {
+                                    const isActive = location.pathname === item.url || (location.pathname === '/' && item.title === 'Dashboard');
+                                    return (
+                                      <SidebarMenuItem key={item.title}>
+                                        <SidebarMenuButton asChild active={isActive} onClick={() => console.log('Clicked:', item.title)}>
+                                          <Link to={item.url} className="flex items-center gap-3 w-full">
+                                            <item.icon className="w-4 h-4 flex-shrink-0" />
+                                            <span className="font-medium text-sm">{item.title}</span>
+                                            {item.badge && (
+                                              <Badge className={`ml-auto text-xs font-medium ${
+                                                item.badge === "AI" ? "bg-yellow-400 text-yellow-900" :
+                                                item.badge === "New" ? "bg-green-500 text-white" :
+                                                "bg-red-500 text-white"
+                                              }`}>
+                                                {item.badge}
+                                              </Badge>
+                                            )}
+                                          </Link>
+                                        </SidebarMenuButton>
+                                      </SidebarMenuItem>
+                                    );
+                                  })}
+                                </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
 
