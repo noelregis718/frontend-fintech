@@ -32,8 +32,8 @@ export default function SmartNudges() {
           </div>
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-6">
-        <div className="text-center py-8">
+      <CardContent className="space-y-4">
+        <div className="text-center py-6">
           <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <Gift className="w-8 h-8 text-gray-400" />
           </div>

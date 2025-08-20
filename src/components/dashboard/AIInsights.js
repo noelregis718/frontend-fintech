@@ -43,31 +43,31 @@ export default function AIInsights({ forecast }) {
       <CardHeader>
         <CardTitle className="flex items-center gap-3">
           <Brain className="w-6 h-6 text-indigo-600" />
-          <span className="text-xl font-bold text-gray-800">AI Financial Insights</span>
+            <span className="text-lg font-semibold text-gray-800">AI Financial Insights</span>
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4">
-        {insights.map((insight, index) => (
+      <CardContent className="space-y-3">
+          {insights.map((insight, index) => (
           <motion.div
             key={insight.title}
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.5, delay: index * 0.1 }}
-            className={`group flex items-start gap-4 p-4 rounded-lg border ${insight.color}`}
+              className={`group flex items-start gap-3 p-3 rounded-lg border ${insight.color}`}
           >
-            <div className={`p-2 rounded-full ${insight.color.split(' ')[1]}`}>
-              <insight.icon className={`w-5 h-5 ${insight.color.split(' ')[0]}`} />
+            <div className={`p-3 rounded-full ${insight.color.split(' ')[1]}`}>
+                <insight.icon className={`w-4 h-4 ${insight.color.split(' ')[0]}`} />
             </div>
-            <div className="flex-1 space-y-1">
+            <div className="flex-1 space-y-2">
               <div className="flex items-center justify-between">
-                <h4 className="font-semibold text-gray-900">
+                  <h4 className="font-semibold text-gray-900">
                   {insight.title}
                 </h4>
                 <p className={`font-semibold text-sm ${insight.color.split(' ')[0]}`}>
                   {insight.impact}
                 </p>
               </div>
-              <p className="text-gray-600 text-sm leading-relaxed">
+                <p className="text-gray-600 text-sm leading-relaxed">
                 {insight.description}
               </p>
               <Button 

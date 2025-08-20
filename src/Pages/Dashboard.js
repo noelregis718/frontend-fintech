@@ -54,17 +54,17 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="min-h-screen p-4 space-y-6 bg-slate-50">
-      <div className="max-w-7xl mx-auto space-y-6">
+    <div className="min-h-screen p-4 space-y-4 bg-slate-50">
+      <div className="max-w-7xl mx-auto space-y-4">
         <HeroSection user={user} forecast={forecast} />
 
-        <div className="space-y-6">
+        <div className="space-y-4">
           <motion.div
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.5, delay: 0.2 }}
           >
-            <div className="grid lg:grid-cols-3 gap-6">
+            <div className="grid lg:grid-cols-3 gap-3">
               <div className="lg:col-span-2">
                 <AIInsights forecast={forecast} />
               </div>
@@ -79,7 +79,7 @@ export default function Dashboard() {
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.5, delay: 0.3 }}
           >
-            <div className="grid lg:grid-cols-3 gap-6">
+            <div className="grid lg:grid-cols-3 gap-4">
               <div className="lg:col-span-2">
                 <CashFlowPreview forecast={forecast} />
               </div>

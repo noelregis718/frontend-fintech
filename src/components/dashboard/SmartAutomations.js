@@ -56,15 +56,15 @@ export default function SmartAutomations() {
       <CardHeader>
         <CardTitle className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <Zap className="w-6 h-6 text-indigo-600" />
-            <span className="text-xl font-bold text-gray-800">AI Automations</span>
+            <Zap className="w-5 h-5 text-indigo-600" />
+            <span className="text-lg font-semibold text-gray-800">AI Automations</span>
           </div>
           <Button variant="ghost" size="icon" className="text-gray-500 hover:text-gray-800 hover:bg-white">
             <Settings className="w-5 h-5" />
           </Button>
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-3">
         {automations.map((automation, index) => (
           <motion.div
             key={automation.id}
@@ -72,7 +72,7 @@ export default function SmartAutomations() {
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.5, delay: index * 0.1 }}
           >
-            <div className="flex items-start gap-4 p-4 rounded-lg bg-slate-50 border border-gray-200">
+            <div className="flex items-start gap-3 p-3 rounded-lg bg-slate-50 border border-gray-200">
               <div className={`pt-1 ${automation.color}`}>
                 <automation.icon className="w-5 h-5" />
               </div>
