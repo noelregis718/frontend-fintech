@@ -223,15 +223,15 @@ export default function CashFlow() {
                   <label className="text-sm font-medium text-gray-700">Test a spending scenario</label>
                   <div className="flex gap-3 mt-2">
                                          <Input
-                       placeholder="Amount ($)"
-                       value={scenarioAmount}
-                       onChange={(e) => setScenarioAmount(e.target.value)}
-                       className="bg-gray-100 border-gray-200 focus:border-gray-200 focus:ring-0 focus:outline-none focus:ring-offset-0 focus:ring-transparent focus:border-gray-200 focus:shadow-none"
-                       style={{
-                         outline: 'none',
-                         boxShadow: 'none'
-                       }}
-                     />
+                                           placeholder="Amount ($)"
+                                           value={scenarioAmount}
+                                           onChange={(e) => setScenarioAmount(e.target.value)}
+                                           className="bg-gray-100 border-gray-200 focus:border-gray-200 focus:ring-0 focus:outline-none focus:ring-offset-0 focus:ring-transparent focus:shadow-none"
+                                           style={{
+                                             outline: 'none',
+                                             boxShadow: 'none'
+                                           }}
+                                         />
                      <Button 
                        onClick={runScenario}
                        disabled={isLoadingScenario || !scenarioAmount}
