@@ -1,5 +1,4 @@
-import React, { useState, useEffect } from "react";
-import { User, Transaction, SavingsGoal, Bill, CashFlowForecast } from "../entities";
+import React from "react";
 import { motion } from "framer-motion";
 
 import HeroSection from "../components/dashboard/HeroSection";
@@ -8,39 +7,21 @@ import CashFlowPreview from "../components/dashboard/CashFlowPreview";
 import SmartAutomations from "../components/dashboard/SmartAutomations";
 import SmartNudges from "../components/dashboard/SmartNudges";
 
+import { useAuth } from "../services/auth/AuthContext";
+import { useTransactions } from "../hooks/useTransactions";
+import { useGoals } from "../hooks/useGoals";
+import { useBills } from "../hooks/useBills";
+import { useCashFlow } from "../hooks/useCashFlow";
+
 export default function Dashboard() {
-  const [user, setUser] = useState(null);
-  const [transactions, setTransactions] = useState([]);
-  const [goals, setGoals] = useState([]);
-  const [bills, setBills] = useState([]);
-  const [forecast, setForecast] = useState(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const { user } = useAuth();
 
-  useEffect(() => {
-    loadData();
-  }, []);
+  const { transactions, loading: transactionsLoading } = useTransactions({ limit: 10 });
+  const { goals, loading: goalsLoading } = useGoals({ is_active: true, limit: 5 });
+  const { bills, loading: billsLoading } = useBills({ status: 'upcoming', limit: 5 });
+  const { forecast, loading: forecastLoading } = useCashFlow({ period: 'monthly' });
 
-  const loadData = async () => {
-    try {
-      const [currentUser, userTransactions, userGoals, userBills, cashFlowForecast] = await Promise.all([
-        User.me().catch(() => null),
-        Transaction.list('-date', 20),
-        SavingsGoal.filter({ is_active: true }, '-created_date', 10),
-        Bill.list('-due_date', 10),
-        CashFlowForecast.list('-forecast_date', 1).then(forecasts => forecasts[0] || null)
-      ]);
-
-      setUser(currentUser);
-      setTransactions(userTransactions);
-      setGoals(userGoals);
-      setBills(userBills);
-      setForecast(cashFlowForecast);
-    } catch (error) {
-      console.error("Error loading dashboard data:", error);
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const isLoading = transactionsLoading || goalsLoading || billsLoading || forecastLoading;
 
   if (isLoading) {
     return (
@@ -66,10 +47,10 @@ export default function Dashboard() {
           >
             <div className="grid lg:grid-cols-3 gap-3">
               <div className="lg:col-span-2">
-                <AIInsights forecast={forecast} />
+                <AIInsights forecast={forecast} transactions={transactions} />
               </div>
               <div className="lg:col-span-1">
-                <SmartNudges />
+                <SmartNudges goals={goals} bills={bills} />
               </div>
             </div>
           </motion.div>

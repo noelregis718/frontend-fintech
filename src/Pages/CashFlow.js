@@ -1,6 +1,5 @@
-import React, { useState, useEffect } from "react";
-import { CashFlowForecast, Transaction, Bill } from "../entities";
-import { InvokeLLM } from "../integrations/Core";
+import React, { useState } from "react";
+import { CashFlowService } from "../services/api/cashFlowService";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
@@ -18,11 +17,9 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip, PieChart as RechartsPieChart, Pie, Cell } from 'recharts';
+import { useCashFlow } from "../hooks/useCashFlow";
 
 export default function CashFlow() {
-  const [forecasts, setForecasts] = useState([]);
-  const [transactions, setTransactions] = useState([]);
-  const [bills, setBills] = useState([]);
   const [timeframe, setTimeframe] = useState('30');
   const [scenarioAmount, setScenarioAmount] = useState('');
   const [scenarioResult, setScenarioResult] = useState(null);
@@ -55,56 +52,26 @@ export default function CashFlow() {
     { name: 'Other', value: 150, color: '#6b7280' }
   ];
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  const loadData = async () => {
-    try {
-      const [forecastsData, transactionsData, billsData] = await Promise.all([
-        CashFlowForecast.list('-forecast_date', 30),
-        Transaction.list('-date', 50),
-        Bill.list('-due_date', 20)
-      ]);
-
-      setForecasts(forecastsData);
-      setTransactions(transactionsData);
-      setBills(billsData);
-    } catch (error) {
-      console.error("Error loading cash flow data:", error);
-    }
-  };
+  const { forecast, loading: forecastLoading } = useCashFlow({ period: 'monthly' });
 
   const runScenario = async () => {
     if (!scenarioAmount || isNaN(scenarioAmount)) return;
     
     setIsLoadingScenario(true);
     try {
-      const result = await InvokeLLM({
-        prompt: `Analyze the financial impact of spending $${scenarioAmount} on the current cash flow. 
-        Current balance: $4,847
-        Monthly income: ~$5,000
-        Monthly expenses: ~$2,200
-        Upcoming bills in next 7 days: $945
-        
-        Provide a brief analysis of:
-        1. Can they afford this expense?
-        2. Impact on cash runway
-        3. Recommendations
-        
-        Keep response under 100 words and be practical.`,
-        response_json_schema: {
-          type: "object",
-          properties: {
-            can_afford: { type: "boolean" },
-            impact: { type: "string" },
-            recommendation: { type: "string" },
-            alternative: { type: "string" }
-          }
-        }
+      const payload = {
+        name: 'One-off spend',
+        description: 'Ad-hoc scenario',
+        timeline_months: 1,
+        one_time_expenses: [{ name: 'Planned spend', amount: parseFloat(scenarioAmount), date: new Date().toISOString().slice(0,10) }],
+        recurring_changes: []
+      };
+      const res = await CashFlowService.createScenario(payload);
+      setScenarioResult({
+        can_afford: true,
+        impact: res?.data?.insights?.[0] || 'Scenario created.',
+        recommendation: 'Review the forecast panel for detailed impact.',
       });
-
-      setScenarioResult(result);
     } catch (error) {
       console.error("Error running scenario:", error);
     } finally {

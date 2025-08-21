@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
-import { Bill, Transaction } from "../entities";
-import { InvokeLLM } from "../integrations/Core";
+import { BillService } from "../services/api/billService";
+import { useDispatch, useSelector } from 'react-redux';
+import { fetchBills, createBill as createBillAction, updateBill as updateBillAction } from '../store/slices/billsSlice';
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
@@ -23,10 +24,14 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { format, addDays } from "date-fns";
+import { billCreateSchema } from "../validation/billSchema";
+import FormError from "../components/common/FormError";
+import Pagination from "../components/common/Pagination";
+import SkeletonList from "../components/common/SkeletonList";
 
 export default function Bills() {
-  const [bills, setBills] = useState([]);
-  const [transactions, setTransactions] = useState([]);
+  const bills = useSelector(s => s.bills.items);
+  const billsLoading = useSelector(s => s.bills.loading);
   const [isScanning, setIsScanning] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
@@ -39,70 +44,16 @@ export default function Bills() {
     category: "utilities",
     frequency: "monthly"
   });
+  const [formError, setFormError] = useState('');
 
-  useEffect(() => {
-    loadData();
-  }, []);
-
-  const loadData = async () => {
-    try {
-      // Set bills to empty array to show empty state - only user-created bills will appear
-      setBills([]);
-      const transactionsData = await Transaction.list('-date', 100);
-      setTransactions(transactionsData);
-    } catch (error) {
-      console.error("Error loading bills data:", error);
-    }
-  };
+  const dispatch = useDispatch();
+  useEffect(() => { dispatch(fetchBills()); }, [dispatch]);
 
   const scanForBills = async () => {
     setIsScanning(true);
     try {
-      // AI Bill Detection from transactions
-      const result = await InvokeLLM({
-        prompt: `Analyze these recent transactions to detect recurring bills:
-        ${JSON.stringify(transactions.slice(0, 20))}
-        
-        Identify recurring payments that look like bills (utilities, subscriptions, rent, etc.).
-        Look for patterns in amounts, vendor names, and frequency.
-        
-        Return detected bills with confidence scores.`,
-        response_json_schema: {
-          type: "object",
-          properties: {
-            detected_bills: {
-              type: "array",
-              items: {
-                type: "object",
-                properties: {
-                  name: { type: "string" },
-                  vendor: { type: "string" },
-                  amount: { type: "number" },
-                  category: { type: "string" },
-                  frequency: { type: "string" },
-                  confidence: { type: "number" },
-                  last_payment_date: { type: "string" }
-                }
-              }
-            }
-          }
-        }
-      });
-
-      // Create detected bills
-      for (const detectedBill of result.detected_bills || []) {
-        const nextDueDate = addDays(new Date(detectedBill.last_payment_date), 30);
-        
-        await Bill.create({
-          ...detectedBill,
-          due_date: format(nextDueDate, 'yyyy-MM-dd'),
-          ai_detected: true,
-          confidence_score: detectedBill.confidence,
-          status: 'pending'
-        });
-      }
-
-      loadData();
+      await BillService.detectBills();
+      await dispatch(fetchBills());
     } catch (error) {
       console.error("Error scanning for bills:", error);
     } finally {
@@ -114,26 +65,10 @@ export default function Bills() {
     try {
       console.log('Toggling autopay for bill:', billId, 'to:', enabled);
       
-      // Update the bill in local state immediately for better UX
-      setBills(prevBills => {
-        const updatedBills = prevBills.map(bill => 
-          bill.id === billId ? { ...bill, autopay_enabled: enabled } : bill
-        );
-        console.log('Updated bills state after toggle:', updatedBills);
-        return updatedBills;
-      });
-      
-      // Then update in database
-      await Bill.update(billId, { autopay_enabled: enabled });
-      console.log('Database update completed for bill:', billId);
+      // Update in database then refresh list
+      await dispatch(updateBillAction({ id: billId, updates: { autopay_enabled: enabled } }));
     } catch (error) {
       console.error("Error updating autopay:", error);
-      // Revert the local state change if database update fails
-      setBills(prevBills => 
-        prevBills.map(bill => 
-          bill.id === billId ? { ...bill, autopay_enabled: !enabled } : bill
-        )
-      );
     }
   };
 
@@ -149,16 +84,7 @@ export default function Bills() {
 
   const markAsPaid = async (billId) => {
     try {
-      await Bill.update(billId, { 
-        status: 'paid',
-        last_paid_date: format(new Date(), 'yyyy-MM-dd')
-      });
-      // Update the bill in local state instead of calling loadData
-      setBills(prevBills => 
-        prevBills.map(bill => 
-          bill.id === billId ? { ...bill, status: 'paid' } : bill
-        )
-      );
+      await dispatch(updateBillAction({ id: billId, updates: { status: 'paid', last_paid_date: format(new Date(), 'yyyy-MM-dd') } }));
     } catch (error) {
       console.error("Error marking bill as paid:", error);
     }
@@ -167,30 +93,16 @@ export default function Bills() {
   const handleAddBill = async (e) => {
     e.preventDefault();
     try {
-      const newBill = await Bill.create({
+      const parsed = billCreateSchema.safeParse({
         ...formData,
-        amount: parseFloat(formData.amount),
-        status: 'pending',
-        ai_detected: false,
-        autopay_enabled: false // Initialize autopay as disabled
+        amount: parseFloat(formData.amount || '0'),
       });
-      
-      console.log('Created bill:', newBill);
-      
-      // Ensure the new bill has the autopay_enabled property set
-      const billWithAutopay = {
-        ...newBill,
-        autopay_enabled: false
-      };
-      
-      console.log('Bill with autopay:', billWithAutopay);
-      
-      // Add the new bill directly to the state
-      setBills(prevBills => {
-        const updatedBills = [...prevBills, billWithAutopay];
-        console.log('Updated bills state:', updatedBills);
-        return updatedBills;
-      });
+      if (!parsed.success) {
+        const err = parsed.error.errors?.[0];
+        setFormError(err?.message || 'Please check the form');
+        return;
+      }
+      await dispatch(createBillAction({ ...parsed.data, status: 'pending', ai_detected: false, autopay_enabled: false }));
       
       setFormData({
         name: "",
@@ -380,6 +292,9 @@ export default function Bills() {
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={handleAddBill} className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+                    <div className="md:col-span-2 lg:col-span-3">
+                      <FormError message={formError} />
+                    </div>
                     <div className="space-y-2">
                       <Label htmlFor="name">Bill Name</Label>
                                              <Input
@@ -525,6 +440,9 @@ export default function Bills() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
+              {billsLoading ? (
+                <SkeletonList rows={6} />
+              ) : (
               <AnimatePresence>
                 {bills.map((bill, index) => (
                                      <motion.div
@@ -610,6 +528,10 @@ export default function Bills() {
                   </motion.div>
                 ))}
               </AnimatePresence>
+              )}
+              <div className="pt-2">
+                <Pagination onPrev={() => {}} onNext={() => {}} />
+              </div>
 
               {bills.length === 0 && (
                 <div className="text-center py-12 border-2 border-dashed border-gray-300 rounded-lg bg-white">

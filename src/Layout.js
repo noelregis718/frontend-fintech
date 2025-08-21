@@ -2,10 +2,10 @@ import React from "react";
 import { Link, useLocation } from "react-router-dom";
 import { createPageUrl } from "./utils";
 import { 
-  Home, 
+  AppWindow as Home,
   MessageCircle, 
   Target, 
-  TrendingUp, 
+  ArrowUpRight,
   CreditCard,
   Bell,
   Receipt,
@@ -31,6 +31,7 @@ import {
 } from "./components/ui/sidebar";
 import { Badge } from "./components/ui/badge";
 import { Button } from "./components/ui/button";
+import { useAuth } from "./services/auth/AuthContext";
 
 const navigationItems = [
   {
@@ -47,7 +48,7 @@ const navigationItems = [
   {
     title: "Cash Flow",
     url: createPageUrl("CashFlow"),
-    icon: TrendingUp,
+    icon: ArrowUpRight,
   },
   {
     title: "Smart Buckets",
@@ -80,6 +81,7 @@ const navigationItems = [
 
 export default function Layout({ children, currentPageName }) {
   const location = useLocation();
+  const { dispatch, isAuthenticated } = useAuth();
   
   // Debug: Log current location and navigation items
   console.log('Current location:', location.pathname);
@@ -217,6 +219,11 @@ export default function Layout({ children, currentPageName }) {
                   <Bell className="w-5 h-5" />
                   <Badge className="absolute -top-1 -right-1 w-3 h-3 p-0 bg-red-500 animate-pulse border-2 border-white" />
                 </Button>
+                {isAuthenticated && (
+                  <Button variant="outline" size="sm" onClick={() => dispatch({ type: 'LOGOUT' })}>
+                    Logout
+                  </Button>
+                )}
               </div>
             </div>
           </header>

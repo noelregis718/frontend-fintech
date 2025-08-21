@@ -9,7 +9,7 @@ import { format } from "date-fns";
 import { motion } from "framer-motion";
 
 export default function RecentTransactions({ transactions }) {
-  const recentTransactions = transactions?.slice(0, 5) || [];
+  const recentTransactions = Array.isArray(transactions) ? transactions.slice(0, 5) : [];
 
   const categoryColors = {
     food: "bg-orange-100 text-orange-800",
@@ -71,7 +71,7 @@ export default function RecentTransactions({ transactions }) {
       <CardContent>
         <div className="space-y-4">
           {recentTransactions.map((transaction, index) => {
-            const Icon = getCategoryIcon(transaction.type);
+            const Icon = getCategoryIcon(transaction?.type);
             
             return (
               <motion.div
@@ -90,11 +90,11 @@ export default function RecentTransactions({ transactions }) {
                     <Icon className="w-4 h-4" />
                   </div>
                   <div>
-                    <p className="font-medium text-gray-900">{transaction.description}</p>
+                    <p className="font-medium text-gray-900">{transaction?.description || '-'}</p>
                     <div className="flex items-center gap-2 mt-1">
-                      <p className="text-sm text-gray-500">{transaction.merchant}</p>
-                      <Badge className={categoryColors[transaction.category] || categoryColors.other}>
-                        {transaction.category}
+                      <p className="text-sm text-gray-500">{transaction?.merchant || ''}</p>
+                      <Badge className={categoryColors[transaction?.category] || categoryColors.other}>
+                        {transaction?.category || 'other'}
                       </Badge>
                     </div>
                   </div>
@@ -103,10 +103,10 @@ export default function RecentTransactions({ transactions }) {
                   <p className={`font-semibold ${
                     transaction.type === 'income' ? 'text-green-600' : 'text-gray-900'
                   }`}>
-                    {transaction.type === 'income' ? '+' : '-'}${transaction.amount?.toFixed(2)}
+                    {transaction?.type === 'income' ? '+' : '-'}${Number(transaction?.amount || 0).toFixed(2)}
                   </p>
                   <p className="text-sm text-gray-500">
-                    {format(new Date(transaction.date), "MMM d")}
+                    {(() => { const d = new Date(transaction?.date); return isNaN(d.getTime()) ? '-' : format(d, "MMM d"); })()}
                   </p>
                 </div>
               </motion.div>

@@ -16,9 +16,8 @@ export default function CashFlowPreview({ forecast }) {
     { day: 'Tue', balance: 6102 },
   ];
 
-  const runwayDays = 47;
-  const nextPayday = "Friday, Jan 17";
-  const predictedIncome = 2500;
+  const runwayDays = Number(forecast?.runwayDays || forecast?.runway_days) || 47;
+  const nextPayday = forecast?.nextPayday || "Friday, Jan 17";
 
   return (
     <Card className="border-0 shadow-sm bg-white">

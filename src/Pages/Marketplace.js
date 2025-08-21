@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { FinancialProduct } from '../entities';
+import { ProductsService } from '../services/api/productsService';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
 import { Button } from '../components/ui/button';
@@ -79,8 +79,15 @@ const ProductSimplifier = ({ product, onBack }) => {
           </div>
         </div>
         <div className="text-center pt-4">
-          <Button className="bg-indigo-600 hover:bg-indigo-700">
-            Apply Now
+          <Button className="bg-indigo-600 hover:bg-indigo-700" onClick={async () => {
+            try {
+              await ProductsService.applyInterest(product.id, { amount: 10000, term_months: 12, payment_frequency: 'monthly' });
+              alert('Interest projection created.');
+            } catch (e) {
+              alert('Could not create interest projection.');
+            }
+          }}>
+            Apply / Project Interest
           </Button>
         </div>
       </CardContent>
@@ -99,8 +106,8 @@ export default function Marketplace() {
   }, []);
 
   const loadProducts = async () => {
-    const data = await FinancialProduct.list();
-    setProducts(data);
+    const res = await ProductsService.list();
+    setProducts(res.data || []);
   };
   
   const filteredProducts = products
