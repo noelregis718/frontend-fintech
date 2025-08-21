@@ -29,10 +29,17 @@
 
 @layer base {
   * {
-    @apply border-border;
+    /* Explicitly set the default border color using the CSS variable defined above.
+       `border-border` is not a valid Tailwind utility here because the theme uses
+       a custom token; applying the raw CSS variable avoids the unknown-utility error. */
+    border-color: rgb(var(--border));
   }
   body {
-    @apply bg-background text-foreground;
+    /* Avoid using @apply for theme tokens in base to prevent unknown-utility errors
+       when those utilities are not generated during CSS processing. Use the
+       CSS variables directly. */
+    background-color: rgb(var(--background));
+    color: rgb(var(--foreground));
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   }
 }
