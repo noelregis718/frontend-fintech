@@ -73,8 +73,10 @@ export default function GoalsProgress({ goals }) {
       <CardContent>
         <div className="space-y-6">
           {displayGoals.map((goal, index) => {
-            const progressPercent = (goal.current_amount / goal.target_amount) * 100;
-            const remaining = goal.target_amount - goal.current_amount;
+            const currentAmount = Number(goal?.current_amount) || 0;
+            const targetAmount = Number(goal?.target_amount) || 1; // avoid divide-by-zero
+            const progressPercent = Math.max(0, Math.min(100, (currentAmount / targetAmount) * 100));
+            const remaining = Math.max(0, targetAmount - currentAmount);
             
             return (
               <motion.div
@@ -116,7 +118,7 @@ export default function GoalsProgress({ goals }) {
                   <div className="flex items-center justify-between text-xs text-gray-500">
                     <div className="flex items-center gap-1">
                       <Calendar className="w-3 h-3" />
-                      <span>Target: {format(new Date(goal.target_date), "MMM d, yyyy")}</span>
+                      <span>Target: {(() => { const d = new Date(goal?.target_date); return isNaN(d.getTime()) ? '-' : format(d, "MMM d, yyyy"); })()}</span>
                     </div>
                     <div className="flex items-center gap-1">
                       <DollarSign className="w-3 h-3" />

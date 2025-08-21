@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from "react";
-import { SavingsGoal } from "../entities";
+import { SavingsGoalService } from "../services/api/savingsGoalService";
+import { goalSchema } from "../validation/goalSchema";
+import FormError from "../components/common/FormError";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -18,7 +20,11 @@ import {
   Trash2
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useDispatch, useSelector } from 'react-redux';
+import { fetchGoals, createGoal as createGoalAction, updateGoal as updateGoalAction } from '../store/slices/goalSlice';
 import { format } from "date-fns";
+import Pagination from "../components/common/Pagination";
+import SkeletonList from "../components/common/SkeletonList";
 
 export default function Goals() {
   const [goals, setGoals] = useState([]);
@@ -34,6 +40,7 @@ export default function Goals() {
     category: "other",
     priority: "medium"
   });
+  const [formError, setFormError] = useState('');
 
   const categories = [
     { value: "emergency", label: "Emergency Fund", color: "bg-red-100 text-red-800" },
@@ -45,17 +52,18 @@ export default function Goals() {
     { value: "other", label: "Other", color: "bg-gray-100 text-gray-800" }
   ];
 
-  useEffect(() => {
-    loadGoals();
-  }, []);
+  const dispatch = useDispatch();
+  const goalsState = useSelector(s => s.goals);
+  useEffect(() => { dispatch(fetchGoals()); }, [dispatch]);
 
   const loadGoals = async () => {
     setIsLoading(true);
     try {
-      // Set goals to empty array to show empty state - only user-created goals will appear
-      setGoals([]);
+      const res = await SavingsGoalService.getGoals();
+      setGoals(res.data || []);
     } catch (error) {
       console.error("Error loading goals:", error);
+      setGoals([]);
     } finally {
       setIsLoading(false);
     }
@@ -64,26 +72,18 @@ export default function Goals() {
   const handleSubmit = async (e) => {
     e.preventDefault();
 
-    const goalData = {
-      ...formData,
-      target_amount: parseFloat(formData.target_amount),
-      monthly_contribution: parseFloat(formData.monthly_contribution) || 0,
-      current_amount: editingGoal?.current_amount || 0
-    };
+    const parsed = goalSchema.safeParse(formData);
+    if (!parsed.success) {
+      setFormError(parsed.error.errors?.[0]?.message || 'Please check the form');
+      return;
+    }
+    const goalData = { ...parsed.data, current_amount: editingGoal?.current_amount || 0 };
 
     try {
       if (editingGoal) {
-        await SavingsGoal.update(editingGoal.id, goalData);
-        // Update the goal in local state
-        setGoals(prevGoals => 
-          prevGoals.map(goal => 
-            goal.id === editingGoal.id ? { ...goal, ...goalData } : goal
-          )
-        );
+        await dispatch(updateGoalAction({ id: editingGoal.id, updates: goalData }));
       } else {
-        const newGoal = await SavingsGoal.create(goalData);
-        // Add the new goal directly to the state
-        setGoals(prevGoals => [...prevGoals, newGoal]);
+        await dispatch(createGoalAction(goalData));
       }
 
       resetForm();
@@ -123,7 +123,7 @@ export default function Goals() {
   const handleDelete = async (goalId) => {
     if (window.confirm("Are you sure you want to delete this goal?")) {
       try {
-        await SavingsGoal.delete(goalId);
+        await SavingsGoalService.deleteGoal(goalId);
         // Remove the goal from local state
         setGoals(prevGoals => prevGoals.filter(goal => goal.id !== goalId));
       } catch (error) {
@@ -184,6 +184,7 @@ export default function Goals() {
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={handleSubmit} className="space-y-6">
+                    <FormError message={formError} />
                     <div className="grid md:grid-cols-2 gap-6">
                       <div className="space-y-2">
                         <Label htmlFor="title">Goal Title</Label>
@@ -292,7 +293,9 @@ export default function Goals() {
           )}
         </AnimatePresence>
 
-        {goals.length === 0 && !showForm ? (
+        {goalsState.loading ? (
+          <SkeletonList rows={6} />
+        ) : goals.length === 0 && !showForm ? (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -419,6 +422,8 @@ export default function Goals() {
                 );
               })}
             </AnimatePresence>
+            {goals.length === 0 && <SkeletonList rows={6} />}
+            <div className="pt-2 md:col-span-2 xl:col-span-3"><Pagination onPrev={() => {}} onNext={() => {}} /></div>
           </div>
         )}
       </div>

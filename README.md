@@ -13,18 +13,42 @@ A lightweight React app that showcases a Personal CFO experience: AI assistant, 
 ## Getting Started
 1. Prerequisites
    - Node 18+ and npm 9+
-2. Install dependencies
+2. Environment
+   - Copy `.env.example` to `.env.local` and set
+   ```
+   REACT_APP_API_URL=http://localhost:3000/api
+   ```
+3. Install dependencies
 ```
 npm install
 ```
-3. Start the dev server
+4. Start the dev server
 ```
 npm start
 ```
-4. Build for production
+5. Build for production
 ```
 npm run build
 ```
+
+## Run Tests (Jest + MSW)
+```
+npm test -- --watchAll=false
+```
+
+## Plaid Setup
+- Ensure backend provides `/api/plaid/create-link-token`, `/api/plaid/exchange-public-token`, `/api/plaid/accounts`, `/api/plaid/sync-transactions`.
+- Set `REACT_APP_API_URL` in `.env.local`.
+
+## Auth Flows
+- Login and Register available under `/login` and `/register`.
+- Refresh tokens handled automatically; `/upgrade` gates premium routes.
+
+## Error Handling
+- All API errors are routed through `utils/api/errorHandler` and surfaced with toasts.
+
+## Deployment/CI
+- GitHub Actions workflow in `.github/workflows/ci.yml` runs build and tests on push/PR to `main`.
 
 If you change or add dependencies (like Tesseract), restart the dev server after `npm install`.
 

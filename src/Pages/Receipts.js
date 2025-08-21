@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Receipt } from '../entities';
-import { Transaction } from '../entities';
-import { UploadFile } from '../integrations/Core';
-import { ExtractDataFromUploadedFile } from '../integrations/Core';
+import { ReceiptService } from '../services/api/receiptService';
+import { TransactionService } from '../services/api/transactionService';
+// Backend integration: upload image as base64 and let backend OCR extract
+// If backend exposes direct upload URL, replace this with that call.
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -11,6 +11,8 @@ import { Label } from '../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { FileText, Upload, Camera, Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import Pagination from '../components/common/Pagination';
+import SkeletonList from '../components/common/SkeletonList';
 import { format } from 'date-fns';
 
 const ReceiptUploader = ({ onUploadSuccess }) => {
@@ -49,33 +51,31 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
     if (!selectedFile) return;
     setIsProcessing(true);
     try {
-      const { file_url } = await UploadFile({ file: selectedFile });
-      setFileUrl(file_url);
-
-      const receiptSchema = {
-        type: "object",
-        properties: {
-          vendor_name: { type: "string" },
-          amount: { type: "number" },
-          date: { type: "string", format: "date" },
-          category: { type: "string", enum: ["food", "transport", "entertainment", "bills", "shopping", "health", "education", "other"] },
-          payment_method: { type: "string", enum: ["cash", "card", "digital"] }
-        },
-        required: ["vendor_name", "amount", "date", "category"]
-      };
-
-      const { output } = await ExtractDataFromUploadedFile({ file_url, json_schema: receiptSchema });
-
+      const toBase64 = (file) => new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result.split(',')[1]);
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+      const base64 = await toBase64(selectedFile);
+      const today = new Date().toISOString().slice(0, 10);
+      const res = await ReceiptService.uploadReceipt({
+        image: base64,
+        metadata: { filename: selectedFile.name, upload_source: 'web' }
+      });
+      const payload = res?.data?.data || {};
+      setFileUrl(payload?.image_url || '');
+      const output = payload?.extracted_data || null;
       if (output) {
         const normalized = {
-          vendor_name: output.vendor_name || '',
-          amount: typeof output.amount === 'number' ? output.amount : parseFloat(output.amount || '0') || 0,
-          date: output.date || '',
+          vendor_name: output.vendor || output.vendor_name || '',
+          amount: typeof output.total_amount === 'number' ? output.total_amount : (output.amount ?? 0),
+          date: output.date || today,
           category: output.category || 'other',
           payment_method: output.payment_method || 'cash'
         };
         setExtractedData(prev => ({ ...(prev || {}), ...normalized }));
-        setConfidence(output.confidence || 0.8);
+        setConfidence(payload?.confidence_score || 0.8);
       }
     } catch (error) {
       console.error('Error processing receipt:', error);
@@ -91,25 +91,21 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
       const safeDate = extractedData.date && !isNaN(Date.parse(extractedData.date))
         ? extractedData.date
         : new Date().toISOString().slice(0, 10);
-      const newReceipt = await Receipt.create({
+      const res = await ReceiptService.uploadReceipt({
         vendor_name: extractedData.vendor_name,
         amount: extractedData.amount,
         date: safeDate,
         category: extractedData.category,
         payment_method: extractedData.payment_method,
         image_url: fileUrl,
-        processed: true,
-        ocr_confidence: confidence || 0.8
+        metadata: { ocr_confidence: confidence || 0.8 }
       });
+      const newReceipt = res?.data?.data;
 
-      await Transaction.create({
-        description: `Payment to ${extractedData.vendor_name}`,
-        amount: extractedData.amount,
+      await ReceiptService.createTransactionFromReceipt(newReceipt.id, {
         category: extractedData.category,
-        type: 'expense',
-        date: extractedData.date,
-        merchant: extractedData.vendor_name,
-        receipt_id: newReceipt.id
+        account: 'checking',
+        tax_deductible: false,
       });
 
       if (typeof onUploadSuccess === 'function') {
@@ -148,7 +144,7 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
                 </div>
                 <div className="mt-4">
                   <span className="inline-block">
-                    <span className="inline-flex items-center justify-center h-10 px-5 rounded-md bg-indigo-600 hover:bg-indigo-700 text-yellow-300 text-sm font-medium">Choose File</span>
+                    <span className="inline-flex items-center justify-center h-10 px-5 rounded-md bg-gray-200 hover:bg-gray-300 text-gray-900 text-sm font-medium">Choose File</span>
                   </span>
                 </div>
                 <input id="receipt-upload" type="file" className="hidden" onChange={handleFileChange} accept="image/png, image/jpeg" />
@@ -243,13 +239,13 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
             </div>
 
             <div className="flex items-center gap-4">
-              <Button onClick={extractData} disabled={isProcessing} className="bg-indigo-600 hover:bg-indigo-700 text-white">
+              <Button onClick={extractData} disabled={isProcessing} variant="secondary" className="bg-gray-200 hover:bg-gray-300 text-gray-900">
                 {isProcessing && <Loader2 className="w-4 h-4 mr-2 animate-spin" />} Extract Data
               </Button>
-              <Button type="button" onClick={resetSelection} className="bg-indigo-600 hover:bg-indigo-700 text-white">
+              <Button type="button" onClick={resetSelection} variant="secondary" className="bg-gray-200 hover:bg-gray-300 text-gray-900">
                 Cancel
               </Button>
-              <Button onClick={saveReceipt} disabled={isProcessing || !selectedFile} className="bg-green-600 hover:bg-green-700 text-white ml-auto">
+              <Button onClick={saveReceipt} disabled={isProcessing || !selectedFile} variant="secondary" className="bg-gray-200 hover:bg-gray-300 text-gray-900 ml-auto">
                 Save Receipt & Create Transaction
               </Button>
             </div>
@@ -268,8 +264,8 @@ export default function ReceiptsPage() {
   }, []);
 
   const loadReceipts = async () => {
-    const data = await Receipt.list('-date');
-    setReceipts(data);
+    const res = await ReceiptService.listReceipts();
+    setReceipts(res?.data?.data || []);
   };
 
   const handleReceiptSaved = async (created) => {
@@ -304,6 +300,9 @@ export default function ReceiptsPage() {
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
+              {receipts.length === 0 ? (
+                <SkeletonList rows={6} />
+              ) : (
               <AnimatePresence>
                 {receipts.map(receipt => (
                   <motion.div
@@ -334,6 +333,10 @@ export default function ReceiptsPage() {
                   </motion.div>
                 ))}
               </AnimatePresence>
+              )}
+              <div className="pt-2">
+                <Pagination onPrev={() => {}} onNext={() => {}} />
+              </div>
               {receipts.length === 0 && (
                 <p className="text-center text-gray-500 py-8">No receipts processed yet.</p>
               )}

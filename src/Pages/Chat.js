@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from "react";
-import { ChatMessage, User } from "../entities";
-import { InvokeLLM } from "../integrations/Core";
+import { ChatService } from "../services/api/chatService";
+import { useWebSocket } from "../hooks/useWebSocket";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -21,6 +21,7 @@ export default function Chat() {
   const [inputMessage, setInputMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [user, setUser] = useState(null);
+  const socketRef = useWebSocket('/ws');
   const messagesEndRef = useRef(null);
 
   useEffect(() => {
@@ -33,25 +34,8 @@ export default function Chat() {
 
   const loadData = async () => {
     try {
-      const [currentUser, chatHistory] = await Promise.all([
-        User.me().catch(() => null),
-        ChatMessage.list('-timestamp', 50)
-      ]);
-      
-      setUser(currentUser);
-      setMessages(chatHistory.reverse());
-      
-      // Send welcome message if no chat history
-      if (chatHistory.length === 0) {
-        const welcomeMessage = {
-          message: `Hi there! 👋 I'm your AI financial advisor. I can help you with budgeting, savings goals, spending analysis, and personalized financial advice. What would you like to know about your finances today?`,
-          sender: 'ai',
-          timestamp: new Date().toISOString(),
-          message_type: 'text'
-        };
-        await ChatMessage.create(welcomeMessage);
-        setMessages([welcomeMessage]);
-      }
+      const res = await ChatService.listConversations();
+      setMessages(res?.data?.[0]?.messages || []);
     } catch (error) {
       console.error("Error loading chat data:", error);
     }
@@ -72,31 +56,15 @@ export default function Chat() {
     setIsLoading(true);
 
     try {
-      await ChatMessage.create(userMessage);
-
-      const aiResponse = await InvokeLLM({
-        prompt: `You are Ankfin's AI financial advisor - a helpful, knowledgeable, and encouraging personal CFO assistant. 
-
-User's message: "${inputMessage}"
-
-Respond as a friendly financial advisor would. Provide specific, actionable advice when possible. Keep responses conversational but informative. Use emojis sparingly but appropriately. 
-
-If asked about specific financial data, acknowledge that you don't have access to their real-time financial data yet, but provide general guidance and suggest they can share specific numbers for more personalized advice.
-
-Be encouraging about their financial journey and suggest practical next steps when relevant.
-
-Keep responses concise but helpful - aim for 2-3 short paragraphs maximum.`
+      // fire REST to persist
+      ChatService.sendMessage({ message: inputMessage }).catch(() => {});
+      // also listen for streaming if backend emits 'chat:response'
+      const unsubscribe = () => socketRef.current?.off('chat:response');
+      socketRef.current?.once('chat:response', (payload) => {
+        const aiMessage = { sender: 'ai', message: payload?.response || '...' };
+        setMessages(prev => [...prev, aiMessage]);
+        unsubscribe();
       });
-
-      const aiMessage = {
-        message: aiResponse,
-        sender: 'ai',
-        timestamp: new Date().toISOString(),
-        message_type: 'text'
-      };
-
-      await ChatMessage.create(aiMessage);
-      setMessages(prev => [...prev, aiMessage]);
     } catch (error) {
       console.error("Error sending message:", error);
       const errorMessage = {

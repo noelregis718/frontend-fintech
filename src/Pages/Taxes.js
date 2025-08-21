@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Transaction } from '../entities';
+import { TransactionService } from '../services/api/transactionService';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
@@ -17,8 +17,8 @@ export default function TaxesPage() {
   }, []);
 
   const loadTransactions = async () => {
-    const data = await Transaction.filter({ tax_deductible: true }, '-date');
-    setDeductibleTx(data);
+    const res = await TransactionService.getTransactions({ tax_deductible: true, limit: 100 });
+    setDeductibleTx(res?.data || []);
   };
 
   const totalDeductions = deductibleTx.reduce((sum, tx) => sum + tx.amount, 0);
