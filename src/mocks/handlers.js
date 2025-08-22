@@ -66,16 +66,90 @@ export const handlers = [
   http.get('/api/savings-goals', () => {
     return HttpResponse.json({ success: true, data: [] });
   }),
-  http.get('/api/cash-flow/forecast', () => {
+  http.get('/api/cash-flow/forecast', ({ request }) => {
+    const url = new URL(request.url);
+    const period = url.searchParams.get('period') || 'monthly';
+    const monthsAhead = parseInt(url.searchParams.get('months_ahead')) || 3;
+    
+    // Generate projected balances based on period and months ahead
+    const projectedBalances = [];
+    const startDate = new Date();
+    
+    for (let i = 0; i < (period === 'weekly' ? 14 : monthsAhead * 30); i++) {
+      const date = new Date(startDate);
+      date.setDate(date.getDate() + i);
+      
+      projectedBalances.push({
+        date: date.toISOString().slice(0, 10),
+        balance: 5240.30 + (i * 150) + (Math.random() * 200 - 100),
+        income: i % 14 === 0 ? 3500 : 0, // Income every 2 weeks
+        expenses: 2850.85 + (Math.random() * 100 - 50),
+        savings_contributions: 500,
+        confidence: 0.85 + (Math.random() * 0.1)
+      });
+    }
+    
     return HttpResponse.json({
       success: true,
       data: {
-        currentBalance: 5240.3,
-        projectedBalances: [
-          { date: '2024-02-01', balance: 5300, income: 3500, expenses: 3240, savingsContributions: 500, confidence: 0.85 },
+        current_balance: 5240.30,
+        forecast_period: period,
+        scenarios: {
+          base: {
+            projected_balances: projectedBalances,
+            summary: {
+              total_income: 21000,
+              total_expenses: 17105,
+              net_change: 3895,
+              runway_months: 15
+            }
+          },
+          optimistic: {
+            projected_balances: projectedBalances.map(b => ({
+              ...b,
+              balance: b.balance * 1.1,
+              income: b.income * 1.05
+            })),
+            summary: {
+              total_income: 22050,
+              total_expenses: 16250,
+              net_change: 5800,
+              runway_months: 18
+            }
+          },
+          pessimistic: {
+            projected_balances: projectedBalances.map(b => ({
+              ...b,
+              balance: b.balance * 0.9,
+              expenses: b.expenses * 1.1
+            })),
+            summary: {
+              total_income: 19950,
+              total_expenses: 18816,
+              net_change: 1134,
+              runway_months: 8
+            }
+          }
+        },
+        insights: [
+          "Your cash flow looks healthy for the next 6 months",
+          "Consider increasing emergency fund contributions",
+          "You have a good buffer for unexpected expenses"
         ],
-        insights: { riskDays: [], surplusDays: [], recommendedActions: [] },
-        scenarios: { best: 6000, worst: 4000, mostLikely: 5200 }
+        risk_factors: [
+          {
+            type: "large_expense",
+            description: "Car insurance due in March",
+            amount: 800,
+            impact: "medium"
+          },
+          {
+            type: "income_variability",
+            description: "Freelance income may fluctuate",
+            amount: 500,
+            impact: "low"
+          }
+        ]
       }
     });
   }),
@@ -122,6 +196,43 @@ export const handlers = [
   }),
   http.post('/api/receipts/:id/create-transaction', async ({ params, request }) => {
     return HttpResponse.json({ success: true, data: { transaction_id: 'txn_from_receipt', receipt_id: params.id } });
+  }),
+  http.post('/api/cash-flow/scenarios', async ({ request }) => {
+    const body = await request.json();
+    return HttpResponse.json({
+      success: true,
+      data: {
+        id: 'scenario_1',
+        name: body.name || 'Custom Scenario',
+        description: body.description || 'AI-generated scenario analysis',
+        timeline_months: body.timeline_months || 1,
+        impact_analysis: {
+          can_afford: body.one_time_expenses?.[0]?.amount < 2000,
+          impact: `This scenario would reduce your cash runway by ${Math.ceil(body.one_time_expenses?.[0]?.amount / 100)} days`,
+          recommendation: body.one_time_expenses?.[0]?.amount < 2000 
+            ? 'This expense is manageable within your current cash flow.' 
+            : 'Consider spreading this expense over multiple months.',
+          alternative: body.one_time_expenses?.[0]?.amount > 2000 
+            ? 'Consider a payment plan or financing option.' 
+            : null
+        },
+        created_at: new Date().toISOString()
+      }
+    }, { status: 201 });
+  }),
+  http.get('/api/cash-flow/scenarios', () => {
+    return HttpResponse.json({
+      success: true,
+      data: [
+        {
+          id: 'scenario_1',
+          name: 'Home Purchase',
+          description: 'Impact of buying a house',
+          timeline_months: 12,
+          created_at: '2024-01-15T10:00:00Z'
+        }
+      ]
+    });
   }),
 ];
 

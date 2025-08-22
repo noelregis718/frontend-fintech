@@ -8,7 +8,18 @@ export function useCashFlow(initial = { period: 'monthly' }) {
 		{ immediate: true, cacheKey: `cashflow:${JSON.stringify(initial)}`, cacheTtlMs: 120_000 }
 	);
 
-	return { forecast: data?.data, loading, error, refetch };
+	return { 
+		forecast: data?.data, 
+		loading, 
+		error, 
+		refetch,
+		// Extract specific data for easier use
+		currentBalance: data?.data?.current_balance,
+		projectedBalances: data?.data?.scenarios?.base?.projected_balances || [],
+		insights: data?.data?.insights || [],
+		riskFactors: data?.data?.risk_factors || [],
+		summary: data?.data?.scenarios?.base?.summary
+	};
 }
 
 
