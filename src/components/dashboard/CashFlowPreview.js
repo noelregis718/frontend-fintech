@@ -6,7 +6,18 @@ import { motion } from "framer-motion";
 import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip } from 'recharts';
 
 export default function CashFlowPreview({ forecast }) {
-  const forecastData = [
+  // Use real API data instead of static data
+  const projectedBalances = forecast?.scenarios?.base?.projected_balances || [];
+  const summary = forecast?.scenarios?.base?.summary;
+  
+  // Generate chart data from API response (first 7 days)
+  const forecastData = projectedBalances.slice(0, 7).map(item => ({
+    day: new Date(item.date).toLocaleDateString('en-US', { weekday: 'short' }),
+    balance: Math.round(item.balance)
+  }));
+
+  // Fallback to static data if API data is not available
+  const fallbackData = [
     { day: 'Today', balance: 4847 },
     { day: 'Thu', balance: 4727 },
     { day: 'Fri', balance: 7182 },
@@ -16,7 +27,8 @@ export default function CashFlowPreview({ forecast }) {
     { day: 'Tue', balance: 6102 },
   ];
 
-  const runwayDays = Number(forecast?.runwayDays || forecast?.runway_days) || 47;
+  const chartData = forecastData.length > 0 ? forecastData : fallbackData;
+  const runwayDays = summary?.runway_months ? Math.round(summary.runway_months * 30) : 47;
   const nextPayday = forecast?.nextPayday || "Friday, Jan 17";
 
   return (
@@ -33,7 +45,7 @@ export default function CashFlowPreview({ forecast }) {
       <CardContent className="space-y-6">
         <div className="h-60">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={forecastData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
+            <AreaChart data={chartData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
               <defs>
                 <linearGradient id="balanceGradientClean" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.1}/>
