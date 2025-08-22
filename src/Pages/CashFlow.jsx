@@ -282,30 +282,30 @@ export default function CashFlow() {
                 <div>
                   <label className="text-sm font-medium text-gray-700">Test a spending scenario</label>
                   <div className="flex gap-3 mt-2">
-                     <Input
-                       placeholder="Amount ($)"
-                       value={scenarioAmount}
-                       onChange={(e) => setScenarioAmount(e.target.value)}
-                       className="bg-gray-100 border-gray-200 focus:border-gray-200 focus:ring-0 focus:outline-none focus:ring-offset-0 focus:ring-transparent focus:border-gray-200 focus:shadow-none"
-                       style={{
-                         outline: 'none',
-                         boxShadow: 'none'
-                       }}
-                     />
-                     <Button 
-                       onClick={runScenario}
-                       disabled={isLoadingScenario || !scenarioAmount}
-                       className="bg-gray-100 hover:bg-gray-200 text-black border-gray-200"
-                     >
-                       {isLoadingScenario ? (
-                         <Loader2 className="w-4 h-4 animate-spin" />
-                       ) : (
-                         <>
-                           <Zap className="w-4 h-4 mr-2 text-black" />
-                           Analyze
-                         </>
-                       )}
-                     </Button>
+                    <Input
+                      placeholder="Amount ($)"
+                      value={scenarioAmount}
+                      onChange={(e) => setScenarioAmount(e.target.value)}
+                      className="bg-gray-100 border-gray-200 focus:border-gray-200 focus:ring-0 focus:outline-none focus:ring-offset-0 focus:ring-transparent focus:border-gray-200 focus:shadow-none"
+                      style={{
+                        outline: 'none',
+                        boxShadow: 'none'
+                      }}
+                    />
+                    <Button 
+                      onClick={runScenario}
+                      disabled={isLoadingScenario || !scenarioAmount}
+                      className="bg-gray-100 hover:bg-gray-200 text-black border-gray-200"
+                    >
+                      {isLoadingScenario ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <>
+                          <Zap className="w-4 h-4 mr-2 text-black" />
+                          Analyze
+                        </>
+                      )}
+                    </Button>
                   </div>
                 </div>
 
