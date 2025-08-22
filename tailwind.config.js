@@ -15,38 +15,39 @@ module.exports = {
     },
     extend: {
       colors: {
-        border: "hsl(var(--border))",
-        input: "hsl(var(--input))",
-        ring: "hsl(var(--ring))",
-        background: "hsl(var(--background))",
-        foreground: "hsl(var(--foreground))",
+        // Use rgb(vars) because the CSS variables in `src/index.css` are defined as "R G B"
+        border: "rgb(var(--border))",
+        input: "rgb(var(--input))",
+        ring: "rgb(var(--ring))",
+        background: "rgb(var(--background))",
+        foreground: "rgb(var(--foreground))",
         primary: {
-          DEFAULT: "hsl(var(--primary))",
-          foreground: "hsl(var(--primary-foreground))",
+          DEFAULT: "rgb(var(--primary))",
+          foreground: "rgb(var(--primary-foreground))",
         },
         secondary: {
-          DEFAULT: "hsl(var(--secondary))",
-          foreground: "hsl(var(--secondary-foreground))",
+          DEFAULT: "rgb(var(--secondary))",
+          foreground: "rgb(var(--secondary-foreground))",
         },
         destructive: {
-          DEFAULT: "hsl(var(--destructive))",
-          foreground: "hsl(var(--destructive-foreground))",
+          DEFAULT: "rgb(var(--destructive))",
+          foreground: "rgb(var(--destructive-foreground))",
         },
         muted: {
-          DEFAULT: "hsl(var(--muted))",
-          foreground: "hsl(var(--muted-foreground))",
+          DEFAULT: "rgb(var(--muted))",
+          foreground: "rgb(var(--muted-foreground))",
         },
         accent: {
-          DEFAULT: "hsl(var(--accent))",
-          foreground: "hsl(var(--accent-foreground))",
+          DEFAULT: "rgb(var(--accent))",
+          foreground: "rgb(var(--accent-foreground))",
         },
         popover: {
-          DEFAULT: "hsl(var(--popover))",
-          foreground: "hsl(var(--popover-foreground))",
+          DEFAULT: "rgb(var(--popover))",
+          foreground: "rgb(var(--popover-foreground))",
         },
         card: {
-          DEFAULT: "hsl(var(--card))",
-          foreground: "hsl(var(--card-foreground))",
+          DEFAULT: "rgb(var(--card))",
+          foreground: "rgb(var(--card-foreground))",
         },
       },
       borderRadius: {
@@ -70,5 +71,25 @@ module.exports = {
       },
     },
   },
-  plugins: [require("tailwindcss-animate")],
+  plugins: [
+    require("tailwindcss-animate"),
+    // Provide explicit utilities that map to the project's CSS variables so
+    // classes like `bg-background` or `border-input` exist for @apply and
+    // for any static class names used in JSX. This avoids "unknown utility"
+    // errors when Tailwind's parser can't otherwise resolve custom tokens.
+    function ({ addUtilities }) {
+      const newUtilities = {
+        '.bg-background': { 'background-color': 'rgb(var(--background))' },
+        '.text-foreground': { color: 'rgb(var(--foreground))' },
+        '.border-input': { 'border-color': 'rgb(var(--input))' },
+        '.border-border': { 'border-color': 'rgb(var(--border))' },
+        '.bg-accent': { 'background-color': 'rgb(var(--accent))' },
+        '.text-muted-foreground': { color: 'rgb(var(--muted-foreground))' },
+        '.ring-ring': { '--tw-ring-color': 'rgb(var(--ring))' },
+        '.ring-offset-background': { '--tw-ring-offset-color': 'rgb(var(--background))' },
+      }
+
+      addUtilities(newUtilities, { variants: ['responsive', 'hover', 'focus'] })
+    },
+  ],
 }
