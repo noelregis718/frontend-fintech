@@ -66,19 +66,10 @@ export const handlers = [
   http.get('/api/savings-goals', () => {
     return HttpResponse.json({ success: true, data: [] });
   }),
-  http.get('/api/cash-flow/forecast', () => {
-    return HttpResponse.json({
-      success: true,
-      data: {
-        currentBalance: 5240.3,
-        projectedBalances: [
-          { date: '2024-02-01', balance: 5300, income: 3500, expenses: 3240, savingsContributions: 500, confidence: 0.85 },
-        ],
-        insights: { riskDays: [], surplusDays: [], recommendedActions: [] },
-        scenarios: { best: 6000, worst: 4000, mostLikely: 5200 }
-      }
-    });
-  }),
+  // DISABLED: Cash flow endpoints to test real API integration
+  // http.get('/api/cash-flow/forecast', ({ request }) => {
+  //   // Mock handler disabled - will cause API calls to fail
+  // }),
   http.get('/api/goals', () => HttpResponse.json({ success: true, data: [] })),
   http.get('/api/bills', () => HttpResponse.json({ success: true, data: [] })),
   http.put('/api/bills/:id', async ({ params, request }) => {
@@ -123,6 +114,13 @@ export const handlers = [
   http.post('/api/receipts/:id/create-transaction', async ({ params, request }) => {
     return HttpResponse.json({ success: true, data: { transaction_id: 'txn_from_receipt', receipt_id: params.id } });
   }),
+  // DISABLED: Cash flow scenario endpoints to test real API integration
+  // http.post('/api/cash-flow/scenarios', async ({ request }) => {
+  //   // Mock handler disabled - will cause API calls to fail
+  // }),
+  // http.get('/api/cash-flow/scenarios', () => {
+  //   // Mock handler disabled - will cause API calls to fail
+  // }),
 ];
 
 
