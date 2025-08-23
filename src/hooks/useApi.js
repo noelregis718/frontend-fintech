@@ -9,6 +9,9 @@ export function useApi(serviceMethod, dependencies = [], options = {}) {
 
 	const { immediate = true, cacheKey = null, cacheTtlMs = 60_000 } = options;
 
+	// Only depend on the caller-provided dependencies so callers control
+	// when the fetch should re-run. Avoid depending on the inline
+	// `serviceMethod` identity which is often re-created each render.
 	const execute = useCallback(async (...args) => {
 		try {
 			setLoading(true);
@@ -29,14 +32,16 @@ export function useApi(serviceMethod, dependencies = [], options = {}) {
 		} finally {
 			setLoading(false);
 		}
-	}, [serviceMethod]);
+	}, [...dependencies]);
 
 	useEffect(() => {
 		if (immediate) {
 			execute();
 		}
-	// Depend on execute/immediate and caller-provided dependencies
-	}, [immediate, execute, ...dependencies]);
+	// Depend only on immediate and the stable `execute` function. The
+	// caller controls re-fetches by passing `dependencies` which are
+	// already included in the `execute` callback deps.
+	}, [immediate, execute]);
 
 	return { data, loading, error, execute, refetch: execute };
 }
