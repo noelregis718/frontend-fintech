@@ -5,9 +5,12 @@ import { setToken as persistToken, removeToken, getToken } from '../../services/
 export const loginUser = createAsyncThunk('auth/login', async (credentials, { rejectWithValue }) => {
 	try {
 		const res = await AuthService.login(credentials);
-		const token = res?.data?.tokens?.access_token;
+		// Backend returns { success, message, data: { user, tokens } }
+		// normalize to support either res.data.tokens or res.data.data.tokens
+		const payload = res?.data?.data || res?.data || {};
+		const token = payload?.tokens?.access_token;
 		if (token) persistToken(token);
-		return res?.data || {};
+		return payload || {};
 	} catch (e) {
 		return rejectWithValue(e?.response?.data?.message || 'Login failed');
 	}

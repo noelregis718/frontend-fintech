@@ -24,13 +24,31 @@ export default function LoginForm({ onSuccess }) {
 		setLoading(true);
 		try {
 			const res = await AuthService.login({ email, password });
-			const token = res?.data?.tokens?.access_token;
-			const refresh = res?.data?.tokens?.refresh_token;
-			if (!token) throw new Error('Invalid server response');
+			// Backend returns { data: { user, tokens } }
+			const payload = res?.data?.data || res?.data || {};
+			// Debug log the full response to help diagnose mismatched shapes
+			console.debug('[Login] server response', res);
+			// Flexible token extraction to support several shapes
+			const token =
+				payload?.tokens?.access_token ||
+				payload?.access_token ||
+				res?.data?.tokens?.access_token ||
+				res?.data?.access_token ||
+				null;
+			const refresh =
+				payload?.tokens?.refresh_token ||
+				payload?.refresh_token ||
+				res?.data?.tokens?.refresh_token ||
+				res?.data?.refresh_token ||
+				null;
+			if (!token) {
+				console.error('[Login] missing token in response, payload:', payload, 'res.data:', res?.data);
+				throw new Error('Invalid server response');
+			}
 			setToken(token);
 			if (refresh) setRefreshToken(refresh);
 			toast.success('Signed in');
-			onSuccess?.(res?.data);
+			onSuccess?.(payload);
 		} catch (e) {
 			toast.error(e?.response?.data?.message || e?.message || 'Sign in failed');
 		} finally {

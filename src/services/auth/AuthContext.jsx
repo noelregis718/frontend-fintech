@@ -36,7 +36,10 @@ export function AuthProvider({ children }) {
 			while (attempts < 3) {
 				try {
 					const res = await apiClient.get('/users/profile');
-					dispatch({ type: 'LOGIN_SUCCESS', payload: { user: res.data, token } });
+					// Normalize response shape: backend may return { data: { user } } or { user }
+					const payload = res?.data?.data || res?.data || {};
+					const user = payload?.user || payload || null;
+					dispatch({ type: 'LOGIN_SUCCESS', payload: { user, token } });
 					return;
 				} catch (e) {
 					const status = e?.response?.status;
