@@ -21,10 +21,26 @@ export default function Login() {
 		setLoading(true);
 		try {
 			const res = await AuthService.login({ email, password });
-			const token = res?.data?.tokens?.access_token;
-			const refresh = res?.data?.tokens?.refresh_token;
-			const user = res?.data?.data?.user || { id: 'user_1', email, full_name: email };
-			if (!token) throw new Error('Invalid server response');
+			// Debug log to help diagnose shapes
+			console.debug('[LoginPage] server response', res);
+			const payload = res?.data?.data || res?.data || {};
+			const token =
+				payload?.tokens?.access_token ||
+				payload?.access_token ||
+				res?.data?.tokens?.access_token ||
+				res?.data?.access_token ||
+				null;
+			const refresh =
+				payload?.tokens?.refresh_token ||
+				payload?.refresh_token ||
+				res?.data?.tokens?.refresh_token ||
+				res?.data?.refresh_token ||
+				null;
+			const user = payload?.user || payload || { id: 'user_1', email, full_name: email };
+			if (!token) {
+				console.error('[LoginPage] missing token in response, payload:', payload, 'res.data:', res?.data);
+				throw new Error('Invalid server response');
+			}
 			setToken(token);
 			if (refresh) setRefreshToken(refresh);
 			dispatch({ type: 'LOGIN_SUCCESS', payload: { user, token } });

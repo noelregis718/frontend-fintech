@@ -43,6 +43,9 @@ export default function CashFlow() {
     months_ahead: timeframe === '7' ? 1 : timeframe === '90' ? 3 : 1
   });
 
+
+
+
   // Generate chart data from API response
   const forecastData = projectedBalances.map(item => ({
     date: new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
@@ -111,6 +114,7 @@ export default function CashFlow() {
     }
   };
 
+
   // Show loading state
   if (forecastLoading) {
     return (
@@ -121,6 +125,37 @@ export default function CashFlow() {
               <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
               <span className="text-lg text-gray-600">Loading cash flow forecast...</span>
             </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+
+  // Show error state when API fails
+  if (forecastError) {
+    return (
+      <div className="min-h-screen p-6 space-y-6 bg-slate-50">
+        <div className="max-w-7xl mx-auto space-y-6">
+          <div className="flex flex-col items-center justify-center h-64 text-center">
+            <AlertCircle className="w-12 h-12 text-red-500 mb-4" />
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">Unable to Load Cash Flow Data</h2>
+            <p className="text-gray-600 mb-4">Failed to connect to the cash flow API. Please check your backend connection.</p>
+            <div className="bg-red-50 border border-red-200 rounded-lg p-4 max-w-md">
+              <p className="text-sm text-red-800">
+                <strong>Error:</strong> {forecastError.message || 'Network connection failed'}
+              </p>
+              <p className="text-xs text-red-600 mt-2">
+                This page requires API integration to display cash flow forecasts.
+              </p>
+            </div>
+            <Button 
+              onClick={refetchForecast}
+              className="mt-4"
+              variant="outline"
+            >
+              Retry Connection
+            </Button>
           </div>
         </div>
       </div>
@@ -138,6 +173,13 @@ export default function CashFlow() {
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Cash Flow Intelligence</h1>
             <p className="text-gray-600 mt-1">AI-powered financial forecasting and scenario planning.</p>
+            {/* Status indicator */}
+            <div className="flex items-center gap-2 mt-2">
+              <div className={`w-2 h-2 rounded-full ${forecastLoading ? 'bg-yellow-500' : forecastError ? 'bg-red-500' : 'bg-green-500'}`}></div>
+              <span className="text-xs text-gray-500">
+                {forecastLoading ? 'Loading...' : forecastError ? 'Error loading data' : 'Data loaded successfully'}
+              </span>
+            </div>
           </div>
           <div className="flex gap-3 items-center">
             <Select value={timeframe} onValueChange={setTimeframe}>
