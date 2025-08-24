@@ -66,6 +66,7 @@ export const handlers = [
   http.get('/api/savings-goals', () => {
     return HttpResponse.json({ success: true, data: [] });
   }),
+
   // DISABLED: Cash flow endpoints to test real API integration
   // http.get('/api/cash-flow/forecast', ({ request }) => {
   //   // Mock handler disabled - will cause API calls to fail
@@ -114,6 +115,7 @@ export const handlers = [
   http.post('/api/receipts/:id/create-transaction', async ({ params, request }) => {
     return HttpResponse.json({ success: true, data: { transaction_id: 'txn_from_receipt', receipt_id: params.id } });
   }),
+
   // DISABLED: Cash flow scenario endpoints to test real API integration
   // http.post('/api/cash-flow/scenarios', async ({ request }) => {
   //   // Mock handler disabled - will cause API calls to fail
@@ -121,6 +123,7 @@ export const handlers = [
   // http.get('/api/cash-flow/scenarios', () => {
   //   // Mock handler disabled - will cause API calls to fail
   // }),
+
 ];
 
 

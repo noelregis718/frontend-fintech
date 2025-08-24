@@ -45,6 +45,7 @@ export default function CashFlow() {
 
 
 
+
   // Generate chart data from API response
   const forecastData = projectedBalances.map(item => ({
     date: new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
@@ -114,7 +115,6 @@ export default function CashFlow() {
   };
 
 
-
   // Show loading state
   if (forecastLoading) {
     return (
@@ -130,6 +130,7 @@ export default function CashFlow() {
       </div>
     );
   }
+
 
   // Show error state when API fails
   if (forecastError) {
