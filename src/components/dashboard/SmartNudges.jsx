@@ -23,11 +23,11 @@ export default function SmartNudges() {
           <div className="flex items-center gap-2">
             <Badge className="bg-purple-100 text-purple-700 text-xs font-medium">
               <Star className="w-3 h-3 mr-1" />
-              1247 pts
+              0 pts
             </Badge>
             <Badge className="bg-yellow-100 text-yellow-700 text-xs font-medium">
               <Zap className="w-3 h-3 mr-1" />
-              12 day streak
+              0 day streak
             </Badge>
           </div>
         </CardTitle>
@@ -46,15 +46,15 @@ export default function SmartNudges() {
         <div className="grid grid-cols-3 gap-4 text-center">
           <div>
             <p className="text-sm text-gray-500 mb-1">Goals on Track</p>
-            <p className="font-semibold text-gray-800">3</p>
+            <p className="font-semibold text-gray-800">0</p>
           </div>
           <div>
             <p className="text-sm text-gray-500 mb-1">Saved This Month</p>
-            <p className="font-semibold text-green-600">$1,247</p>
+            <p className="font-semibold text-green-600">$0</p>
           </div>
           <div>
             <p className="text-sm text-gray-500 mb-1">On Budget</p>
-            <p className="font-semibold text-blue-600">97%</p>
+            <p className="font-semibold text-blue-600">0%</p>
           </div>
         </div>
       </CardContent>

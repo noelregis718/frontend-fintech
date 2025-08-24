@@ -5,7 +5,7 @@ export class ReceiptService {
 		return apiClient.post('/receipts/upload', payload);
 	}
 
-	static async listReceipts(params = {}) {
+	static async getReceipts(params = {}) {
 		const query = new URLSearchParams(params).toString();
 		return apiClient.get(`/receipts${query ? `?${query}` : ''}`);
 	}

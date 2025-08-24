@@ -19,6 +19,7 @@ import {
 import { motion } from "framer-motion";
 import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip, PieChart as RechartsPieChart, Pie, Cell } from 'recharts';
 import { useCashFlow } from "../hooks/useCashFlow";
+import { useAnalytics } from "../hooks/useAnalytics";
 import { toast } from "react-hot-toast";
 
 export default function CashFlow() {
@@ -27,7 +28,13 @@ export default function CashFlow() {
   const [scenarioResult, setScenarioResult] = useState(null);
   const [isLoadingScenario, setIsLoadingScenario] = useState(false);
 
-  // Use real API data instead of static data
+  // Convert timeframe to API parameters - only one API call per timeframe
+  const apiParams = React.useMemo(() => ({
+    period: timeframe === '7' ? 'weekly' : 'monthly',
+    months_ahead: timeframe === '7' ? 1 : timeframe === '90' ? 3 : 1
+  }), [timeframe]);
+
+  // Use the same pattern as dashboard - single API call with caching
   const { 
     forecast, 
     currentBalance, 
@@ -38,34 +45,19 @@ export default function CashFlow() {
     loading: forecastLoading,
     error: forecastError,
     refetch: refetchForecast
-  } = useCashFlow({ 
-    period: timeframe === '7' ? 'weekly' : timeframe === '90' ? 'monthly' : 'monthly',
-    months_ahead: timeframe === '7' ? 1 : timeframe === '90' ? 3 : 1
-  });
+  } = useCashFlow(apiParams);
 
-
-
-  // Generate chart data from API response
-  const forecastData = projectedBalances.map(item => ({
-    date: new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-    balance: Math.round(item.balance),
-    day: new Date(item.date).toLocaleDateString('en-US', { weekday: 'short' })
-  }));
-
-  // Use API data for expense breakdown (simplified for now)
-  const expenseBreakdown = [
-    { name: 'Housing', value: Math.round((summary?.total_expenses || 0) * 0.4), color: '#4f46e5' },
-    { name: 'Food', value: Math.round((summary?.total_expenses || 0) * 0.2), color: '#10b981' },
-    { name: 'Transport', value: Math.round((summary?.total_expenses || 0) * 0.15), color: '#3b82f6' },
-    { name: 'Utilities', value: Math.round((summary?.total_expenses || 0) * 0.1), color: '#f59e0b' },
-    { name: 'Entertainment', value: Math.round((summary?.total_expenses || 0) * 0.1), color: '#ec4899' },
-    { name: 'Other', value: Math.round((summary?.total_expenses || 0) * 0.05), color: '#6b7280' }
-  ];
-
-  // Handle timeframe changes
-  useEffect(() => {
-    refetchForecast();
-  }, [timeframe, refetchForecast]);
+  // Fetch spending analytics data
+  const {
+    spendingData,
+    spendingBreakdown,
+    totalSpending,
+    categories,
+    trends,
+    loading: analyticsLoading,
+    error: analyticsError,
+    refetch: refetchAnalytics
+  } = useAnalytics({ period: timeframe === '7' ? 'weekly' : 'monthly' });
 
   // Handle forecast errors
   useEffect(() => {
@@ -73,6 +65,86 @@ export default function CashFlow() {
       toast.error('Failed to load cash flow forecast. Please try again.');
     }
   }, [forecastError]);
+
+  // Handle analytics errors
+  useEffect(() => {
+    if (analyticsError) {
+      toast.error('Failed to load spending analytics. Please try again.');
+    }
+  }, [analyticsError]);
+
+  // Generate chart data from API response
+  const chartData = React.useMemo(() => {
+    if (!forecast) {
+      return [];
+    }
+
+    // Try to extract data from various possible API response structures
+    const balances = forecast.projected_balances || forecast.balances || forecast.forecast || forecast.data || [];
+    
+    if (Array.isArray(balances) && balances.length > 0) {
+      return balances.map(item => ({
+        date: new Date(item.date || item.timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        balance: Math.round(item.balance || item.amount || item.projected_balance || 0),
+        day: new Date(item.date || item.timestamp).toLocaleDateString('en-US', { weekday: 'short' })
+      }));
+    }
+
+    // If no balance data, try to generate from summary data
+    if (summary && currentBalance) {
+      const days = timeframe === '7' ? 7 : timeframe === '90' ? 90 : 30;
+      const dailyChange = summary.net_change ? summary.net_change / days : 0;
+      
+      return Array.from({ length: days }, (_, i) => {
+        const date = new Date();
+        date.setDate(date.getDate() + i);
+        return {
+          date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+          balance: Math.round(currentBalance + (dailyChange * i)),
+          day: date.toLocaleDateString('en-US', { weekday: 'short' })
+        };
+      });
+    }
+
+    // If still no data, return empty array
+    return [];
+  }, [forecast, summary, currentBalance, timeframe]);
+
+  // Generate expense breakdown from real spending analytics
+  const expenseBreakdown = React.useMemo(() => {
+    // Use real spending breakdown from analytics API
+    if (spendingBreakdown && Array.isArray(spendingBreakdown) && spendingBreakdown.length > 0) {
+      return spendingBreakdown.map(item => ({
+        name: item.category || item.name,
+        value: Math.round(item.amount || item.value || 0),
+        color: item.color || '#4f46e5'
+      }));
+    }
+
+    // Use categories from analytics if available
+    if (categories && Array.isArray(categories) && categories.length > 0) {
+      const total = totalSpending || 0;
+      const colors = ['#4f46e5', '#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#6b7280', '#8b5cf6', '#ef4444'];
+      
+      return categories.map((category, index) => ({
+        name: category.name || category,
+        value: Math.round((category.amount || category.percentage || 0) * total / 100),
+        color: colors[index % colors.length]
+      }));
+    }
+
+    // Only use forecast data if it has actual spending breakdown
+    if (forecast?.spending_breakdown && Array.isArray(forecast.spending_breakdown)) {
+      return forecast.spending_breakdown.map(item => ({
+        name: item.category || item.name,
+        value: Math.round(item.amount || item.value || 0),
+        color: item.color || '#4f46e5'
+      }));
+    }
+
+    // Return empty array if no real data available
+    return [];
+  }, [spendingBreakdown, categories, totalSpending, forecast]);
 
   const runScenario = async () => {
     if (!scenarioAmount || isNaN(scenarioAmount)) {
@@ -94,8 +166,8 @@ export default function CashFlow() {
         recurring_changes: []
       };
       
-      const res = await CashFlowService.createScenario(payload);
-      const impactAnalysis = res?.data?.impact_analysis;
+      const response = await CashFlowService.createScenario(payload);
+      const impactAnalysis = response?.data?.impact_analysis;
       
       setScenarioResult({
         can_afford: impactAnalysis?.can_afford || true,
@@ -113,17 +185,15 @@ export default function CashFlow() {
     }
   };
 
-
-
   // Show loading state
-  if (forecastLoading) {
+  if (forecastLoading || analyticsLoading) {
     return (
       <div className="min-h-screen p-6 space-y-6 bg-slate-50">
         <div className="max-w-7xl mx-auto space-y-6">
           <div className="flex items-center justify-center h-64">
             <div className="flex items-center gap-3">
               <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
-              <span className="text-lg text-gray-600">Loading cash flow forecast...</span>
+              <span className="text-lg text-gray-600">Loading live cash flow and spending data...</span>
             </div>
           </div>
         </div>
@@ -131,30 +201,41 @@ export default function CashFlow() {
     );
   }
 
-  // Show error state when API fails
-  if (forecastError) {
+  // Show error state
+  if (forecastError || analyticsError) {
     return (
       <div className="min-h-screen p-6 space-y-6 bg-slate-50">
         <div className="max-w-7xl mx-auto space-y-6">
           <div className="flex flex-col items-center justify-center h-64 text-center">
             <AlertCircle className="w-12 h-12 text-red-500 mb-4" />
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">Unable to Load Cash Flow Data</h2>
-            <p className="text-gray-600 mb-4">Failed to connect to the cash flow API. Please check your backend connection.</p>
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">Unable to Load Live Data</h2>
+            <p className="text-gray-600 mb-4">Failed to connect to the backend API.</p>
             <div className="bg-red-50 border border-red-200 rounded-lg p-4 max-w-md">
               <p className="text-sm text-red-800">
-                <strong>Error:</strong> {forecastError.message || 'Network connection failed'}
+                <strong>Cash Flow Error:</strong> {forecastError?.message || forecastError || 'None'}
+              </p>
+              <p className="text-sm text-red-800 mt-1">
+                <strong>Analytics Error:</strong> {analyticsError?.message || analyticsError || 'None'}
               </p>
               <p className="text-xs text-red-600 mt-2">
-                This page requires API integration to display cash flow forecasts.
+                Please check your backend connection and try again.
               </p>
             </div>
-            <Button 
-              onClick={refetchForecast}
-              className="mt-4"
-              variant="outline"
-            >
-              Retry Connection
-            </Button>
+            <div className="mt-4 space-y-2">
+              <Button 
+                onClick={refetchForecast}
+                className="mr-2"
+                variant="outline"
+              >
+                Retry Cash Flow
+              </Button>
+              <Button 
+                onClick={refetchAnalytics}
+                variant="outline"
+              >
+                Retry Analytics
+              </Button>
+            </div>
           </div>
         </div>
       </div>
@@ -174,10 +255,16 @@ export default function CashFlow() {
             <p className="text-gray-600 mt-1">AI-powered financial forecasting and scenario planning.</p>
             {/* Status indicator */}
             <div className="flex items-center gap-2 mt-2">
-              <div className={`w-2 h-2 rounded-full ${forecastLoading ? 'bg-yellow-500' : forecastError ? 'bg-red-500' : 'bg-green-500'}`}></div>
+              <div className={`w-2 h-2 rounded-full ${forecastLoading || analyticsLoading ? 'bg-yellow-500' : forecastError || analyticsError ? 'bg-red-500' : 'bg-green-500'}`}></div>
               <span className="text-xs text-gray-500">
-                {forecastLoading ? 'Loading...' : forecastError ? 'Error loading data' : 'Data loaded successfully'}
+                {forecastLoading || analyticsLoading ? 'Loading...' : forecastError || analyticsError ? 'Error loading data' : 'Data loaded successfully'}
               </span>
+              {!forecastLoading && !analyticsLoading && !forecastError && !analyticsError && (forecast || spendingData) && (
+                <Badge variant="secondary" className="bg-green-100 text-green-800 border-green-200 ml-2">
+                  <CheckCircle className="w-3 h-3 mr-1" />
+                  Live Data
+                </Badge>
+              )}
             </div>
           </div>
           <div className="flex gap-3 items-center">
@@ -217,14 +304,14 @@ export default function CashFlow() {
                       {timeframe === '7' ? '7-Day' : timeframe === '90' ? '90-Day' : '30-Day'} Cash Flow Forecast
                     </span>
                     <p className="text-sm text-gray-500 font-normal">
-                      {insights?.[0] || 'AI-powered financial forecasting'}
+                      {forecast?.insights?.[0] || 'AI-powered financial forecasting'}
                     </p>
                   </div>
                 </div>
                 <div className="text-right">
                   <p className="text-sm text-gray-500">Cash Runway</p>
                   <p className="text-xl font-bold text-green-600">
-                    {summary?.runway_months ? `${summary.runway_months * 30} days` : 'Calculating...'}
+                    {forecast?.summary?.runway_months ? `${forecast.summary.runway_months * 30} days` : 'Not available'}
                   </p>
                 </div>
               </CardTitle>
@@ -232,7 +319,7 @@ export default function CashFlow() {
             <CardContent>
               <div className="h-80 mb-6">
                 <ResponsiveContainer width="100%" height="100%">
-                   <AreaChart data={forecastData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
+                   <AreaChart data={chartData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
                       <defs>
                         <linearGradient id="balanceGradientClean" x1="0" y1="0" x2="0" y2="1">
                           <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.1}/>
@@ -277,7 +364,7 @@ export default function CashFlow() {
                     <span>Income Forecast</span>
                   </div>
                   <p className="text-2xl font-bold text-gray-800">
-                    ${summary?.total_income?.toLocaleString() || '0'}
+                    ${(forecast?.summary?.total_income || 0).toLocaleString()}
                   </p>
                 </div>
 
@@ -287,7 +374,7 @@ export default function CashFlow() {
                     <span>Expense Forecast</span>
                   </div>
                   <p className="text-2xl font-bold text-gray-800">
-                    ${summary?.total_expenses?.toLocaleString() || '0'}
+                    ${(forecast?.summary?.total_expenses || 0).toLocaleString()}
                   </p>
                 </div>
 
@@ -296,8 +383,8 @@ export default function CashFlow() {
                     <TrendingUp className="w-4 h-4 text-indigo-600" />
                     <span>Net Change</span>
                   </div>
-                  <p className={`text-2xl font-bold ${(summary?.net_change || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                    {summary?.net_change ? (summary.net_change >= 0 ? '+' : '') + `$${summary.net_change.toLocaleString()}` : '$0'}
+                  <p className={`text-2xl font-bold ${(forecast?.summary?.net_change || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                    {(forecast?.summary?.net_change || 0) >= 0 ? '+' : ''}${(forecast?.summary?.net_change || 0).toLocaleString()}
                   </p>
                 </div>
               </div>
@@ -392,14 +479,14 @@ export default function CashFlow() {
                 )}
 
                 {/* Risk Factors */}
-                {riskFactors && riskFactors.length > 0 && (
+                {forecast?.risk_factors && forecast.risk_factors.length > 0 && (
                   <div className="space-y-3">
                     <h4 className="text-gray-800 font-medium">Risk Factors</h4>
-                    {riskFactors.map((risk, index) => (
+                    {forecast.risk_factors.map((risk, index) => (
                       <div key={index} className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
                         <div className="flex items-center gap-2 mb-1">
                           <AlertCircle className="w-4 h-4 text-yellow-600" />
-                          <span className="text-sm font-medium text-yellow-800">{risk.type.replace('_', ' ').toUpperCase()}</span>
+                          <span className="text-sm font-medium text-yellow-800">{risk.type?.replace('_', ' ').toUpperCase() || 'RISK'}</span>
                         </div>
                         <p className="text-sm text-gray-700">{risk.description}</p>
                         <p className="text-xs text-gray-500 mt-1">Impact: {risk.impact} • Amount: ${risk.amount}</p>
@@ -422,52 +509,69 @@ export default function CashFlow() {
                 <CardTitle className="flex items-center gap-3">
                   <PieChart className="w-6 h-6 text-indigo-600" />
                   <span className="text-xl font-bold text-gray-800">Spending Analysis</span>
+                  {spendingData && (
+                    <Badge variant="secondary" className="bg-green-100 text-green-800 border-green-200">
+                      <CheckCircle className="w-3 h-3 mr-1" />
+                      Live Data
+                    </Badge>
+                  )}
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex items-center gap-6">
-                <div className="h-40 w-40">
-                  <ResponsiveContainer width="100%" height="100%">
-                    <RechartsPieChart>
-                      <Pie
-                        data={expenseBreakdown}
-                        cx="50%"
-                        cy="50%"
-                        innerRadius={45}
-                        outerRadius={70}
-                        paddingAngle={3}
-                        dataKey="value"
-                      >
-                        {expenseBreakdown.map((entry, index) => (
-                          <Cell key={`cell-${index}`} fill={entry.color} stroke={entry.color} />
-                        ))}
-                      </Pie>
-                    </RechartsPieChart>
-                  </ResponsiveContainer>
-                </div>
-
-                <div className="space-y-2 flex-1">
-                  {expenseBreakdown.map((item) => (
-                    <div key={item.name} className="flex items-center justify-between text-sm">
-                      <div className="flex items-center gap-2">
-                        <div 
-                          className="w-2.5 h-2.5 rounded-full" 
-                          style={{ backgroundColor: item.color }}
-                        />
-                        <span className="text-gray-600">{item.name}</span>
-                      </div>
-                      <span className="font-medium text-gray-800">
-                        ${item.value.toLocaleString()}
-                      </span>
+                {expenseBreakdown.length > 0 ? (
+                  <>
+                    <div className="h-40 w-40">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <RechartsPieChart>
+                          <Pie
+                            data={expenseBreakdown}
+                            cx="50%"
+                            cy="50%"
+                            innerRadius={45}
+                            outerRadius={70}
+                            paddingAngle={3}
+                            dataKey="value"
+                          >
+                            {expenseBreakdown.map((entry, index) => (
+                              <Cell key={`cell-${index}`} fill={entry.color} stroke={entry.color} />
+                            ))}
+                          </Pie>
+                        </RechartsPieChart>
+                      </ResponsiveContainer>
                     </div>
-                  ))}
-                </div>
+
+                    <div className="space-y-2 flex-1">
+                      {expenseBreakdown.map((item) => (
+                        <div key={item.name} className="flex items-center justify-between text-sm">
+                          <div className="flex items-center gap-2">
+                            <div 
+                              className="w-2.5 h-2.5 rounded-full" 
+                              style={{ backgroundColor: item.color }}
+                            />
+                            <span className="text-gray-600">{item.name}</span>
+                          </div>
+                          <span className="font-medium text-gray-800">
+                            ${item.value.toLocaleString()}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex items-center justify-center h-40 w-full">
+                    <div className="text-center">
+                      <PieChart className="w-12 h-12 text-gray-300 mx-auto mb-2" />
+                      <p className="text-gray-500">No spending data available</p>
+                    </div>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </motion.div>
         </div>
 
         {/* AI Insights */}
-        {insights && insights.length > 0 && (
+        {forecast?.insights && forecast.insights.length > 0 && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -482,7 +586,7 @@ export default function CashFlow() {
               </CardHeader>
               <CardContent>
                 <div className="space-y-3">
-                  {insights.map((insight, index) => (
+                  {forecast.insights.map((insight, index) => (
                     <div key={index} className="flex items-start gap-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
                       <CheckCircle className="w-5 h-5 text-blue-600 mt-0.5 flex-shrink-0" />
                       <p className="text-sm text-gray-700">{insight}</p>

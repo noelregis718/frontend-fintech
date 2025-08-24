@@ -2,7 +2,8 @@ import apiClient from './apiClient';
 
 export class AuthService {
 	static async login(credentials) {
-		return apiClient.post('/auth/login', credentials);
+		console.log('🔄 Attempting login with Postman API:', credentials.email);
+		return await apiClient.post('/auth/login', credentials);
 	}
 
 	static async register(payload) {

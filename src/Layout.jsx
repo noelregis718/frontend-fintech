@@ -203,7 +203,7 @@ export default function Layout({ children, currentPageName }) {
               <p className="text-sm text-gray-700 mb-3 leading-relaxed">
                 Unlock full AI autopilot, advanced forecasting & unlimited buckets.
               </p>
-              <Button size="sm" className="w-full bg-purple-600 hover:bg-purple-700 font-bold">
+              <Button size="sm" className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-bold">
                 Upgrade Now
               </Button>
             </div>

@@ -17,7 +17,7 @@ export class PlaidService {
 		return apiClient.post('/plaid/sync-transactions', payload);
 	}
 
-	static async unlinkAccount(itemId) {
+	static async removeAccount(itemId) {
 		return apiClient.delete(`/plaid/accounts/${itemId}`);
 	}
 }

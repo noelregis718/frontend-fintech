@@ -3,7 +3,7 @@ import apiClient from './apiClient';
 export class TransactionService {
 	static async getTransactions(params = {}) {
 		const query = new URLSearchParams(params).toString();
-		return apiClient.get(`/transactions${query ? `?${query}` : ''}`);
+		return await apiClient.get(`/transactions${query ? `?${query}` : ''}`);
 	}
 
 	static async createTransaction(data) {

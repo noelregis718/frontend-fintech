@@ -1,7 +1,7 @@
 import apiClient from './apiClient';
 
 export class ChatService {
-	static async listConversations(params = {}) {
+	static async getConversations(params = {}) {
 		const query = new URLSearchParams(params).toString();
 		return apiClient.get(`/chat/conversations${query ? `?${query}` : ''}`);
 	}

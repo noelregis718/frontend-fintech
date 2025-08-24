@@ -7,7 +7,11 @@ export function useBills(initialParams = {}) {
 	const { data, loading, error, execute } = useApi(
 		() => BillService.getBills(params),
 		[params],
-		{ immediate: true, cacheKey: `bills:${JSON.stringify(params)}`, cacheTtlMs: 60_000 }
+		{ 
+			immediate: true, 
+			cacheKey: `bills:${JSON.stringify(params)}`, 
+			cacheTtlMs: 60_000
+		}
 	);
 
 	const createBill = useCallback(async (billData) => {

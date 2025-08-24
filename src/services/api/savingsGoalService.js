@@ -14,7 +14,7 @@ export class SavingsGoalService {
 		return apiClient.put(`/savings-goals/${id}`, updates);
 	}
 
-	static async contribute(id, amount) {
+	static async contributeToGoal(id, amount) {
 		return apiClient.post(`/savings-goals/${id}/contribute`, { amount });
 	}
 

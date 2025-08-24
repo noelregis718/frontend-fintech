@@ -4,13 +4,19 @@ import { Wallet, TrendingUp, TrendingDown, Eye, EyeOff } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { motion } from "framer-motion";
 
-export default function BalanceOverview({ transactions }) {
+export default function BalanceOverview({ transactions, forecast }) {
   const [showBalance, setShowBalance] = React.useState(true);
   
-  const totalIncome = transactions?.filter(t => t.type === 'income').reduce((sum, t) => sum + t.amount, 0) || 3450;
-  const totalExpenses = transactions?.filter(t => t.type === 'expense').reduce((sum, t) => sum + t.amount, 0) || 2103;
-  const currentBalance = totalIncome - totalExpenses;
-  const savingsThisMonth = totalIncome * 0.15; // Assuming 15% savings rate
+  // Set all values to 0 for now - will be populated from real API data
+  const totalIncome = 0;
+  const totalExpenses = 0;
+  const currentBalance = 0;
+  const savingsThisMonth = 0;
+
+  // Calculate percentage changes (all set to 0% for now)
+  const getChangePercentage = (current, previous = 0) => {
+    return '0%';
+  };
 
   const balanceCards = [
     {
@@ -18,28 +24,32 @@ export default function BalanceOverview({ transactions }) {
       amount: currentBalance,
       icon: Wallet,
       gradient: "from-green-500 to-emerald-600",
-      change: "+5.2%"
+      change: getChangePercentage(currentBalance),
+      showHide: true
     },
     {
       title: "Income This Month",
       amount: totalIncome,
       icon: TrendingUp,
       gradient: "from-blue-500 to-cyan-600",
-      change: "+12%"
+      change: getChangePercentage(totalIncome),
+      showHide: false
     },
     {
       title: "Expenses This Month",
       amount: totalExpenses,
       icon: TrendingDown,
       gradient: "from-orange-500 to-red-500",
-      change: "-3%"
+      change: getChangePercentage(totalExpenses),
+      showHide: false
     },
     {
       title: "Saved This Month",
       amount: savingsThisMonth,
       icon: TrendingUp,
       gradient: "from-purple-500 to-pink-500",
-      change: "+18%"
+      change: getChangePercentage(savingsThisMonth),
+      showHide: false
     }
   ];
 
@@ -60,7 +70,7 @@ export default function BalanceOverview({ transactions }) {
                 {card.title}
               </CardTitle>
               <div className="flex items-center gap-2">
-                {card.title === "Current Balance" && (
+                {card.showHide && (
                   <Button
                     variant="ghost"
                     size="icon"
@@ -79,13 +89,13 @@ export default function BalanceOverview({ transactions }) {
             <CardContent>
               <div className="space-y-2">
                 <p className="text-2xl font-bold">
-                  {showBalance || card.title !== "Current Balance" 
+                  {showBalance || !card.showHide 
                     ? `$${card.amount.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}`
                     : "••••••"
                   }
                 </p>
                 <div className="flex items-center text-xs">
-                  <span className={`font-medium ${card.change.startsWith('+') ? 'text-green-600' : 'text-red-500'}`}>
+                  <span className={`font-medium ${card.change.startsWith('+') ? 'text-green-600' : card.change.startsWith('-') ? 'text-red-500' : 'text-gray-500'}`}>
                     {card.change}
                   </span>
                   <span className="text-gray-500 ml-1">vs last month</span>

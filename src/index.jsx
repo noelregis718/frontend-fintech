@@ -1,5 +1,6 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import './index.css';
 import App from './App';
 import { Toaster } from 'react-hot-toast';
 import ErrorBoundary from './components/common/ErrorBoundary';
@@ -14,7 +15,8 @@ if (typeof process === 'undefined' || !process.env) {
 }
 const _env = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env : {};
 process.env.NODE_ENV = process.env.NODE_ENV || _env.MODE || _env.NODE_ENV || 'development';
-process.env.REACT_APP_MSW = process.env.REACT_APP_MSW || _env.REACT_APP_MSW || _env.VITE_REACT_APP_MSW;
+process.env.REACT_APP_MSW = 'false'; // Disable MSW
+process.env.REACT_APP_API_URL = process.env.REACT_APP_API_URL || _env.REACT_APP_API_URL || _env.VITE_REACT_APP_API_URL || 'http://3.83.201.164:3003/api';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 
@@ -33,11 +35,7 @@ const renderApp = () => {
   );
 };
 
-const shouldMock = process.env.NODE_ENV === 'development' && process.env.REACT_APP_MSW !== 'false';
-if (shouldMock) {
-  import('./mocks/browser').then(({ worker }) => {
-    worker.start({ onUnhandledRequest: 'warn' }).finally(renderApp);
-  });
-} else {
-  renderApp();
-}
+// Use real backend API for live data
+console.log('🚀 Starting AnkFin with real backend API:', process.env.REACT_APP_API_URL);
+console.log('📋 MSW disabled - using real backend for live data fetching');
+renderApp();

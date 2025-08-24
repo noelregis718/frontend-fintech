@@ -7,7 +7,11 @@ export function useGoals(initialParams = {}) {
 	const { data, loading, error, execute } = useApi(
 		() => SavingsGoalService.getGoals(params),
 		[params],
-		{ immediate: true, cacheKey: `goals:${JSON.stringify(params)}`, cacheTtlMs: 60_000 }
+		{ 
+			immediate: true, 
+			cacheKey: `goals:${JSON.stringify(params)}`, 
+			cacheTtlMs: 60_000
+		}
 	);
 
 	const createGoal = useCallback(async (goalData) => {

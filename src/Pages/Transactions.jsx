@@ -10,25 +10,37 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '.
 import { CreditCard, ArrowUpRight, ArrowDownRight, Filter } from 'lucide-react';
 import { format } from 'date-fns';
 import { TransactionService } from '../services/api/transactionService';
-import { useDispatch, useSelector } from 'react-redux';
-import { fetchTransactions } from '../store/slices/transactionSlice';
 import { Input } from '../components/ui/input';
 import { useDebounce } from '../hooks/useDebounce';
+import { useTransactions } from '../hooks/useTransactions';
 
 export default function TransactionsPage() {
   const [search, setSearch] = useState('');
   const debounced = useDebounce(search, 400);
-  const dispatch = useDispatch();
-  const { items: transactions, loading } = useSelector(s => s.transactions);
-  React.useEffect(() => { dispatch(fetchTransactions({ search: debounced })); }, [dispatch, debounced]);
+  
+  // Use the hook instead of Redux
+  const { 
+    transactions, 
+    loading, 
+    error, 
+    updateFilters, 
+    refetch 
+  } = useTransactions({ 
+    search: debounced,
+    limit: 50 
+  });
 
   React.useEffect(() => {
     updateFilters({ search: debounced });
   }, [debounced, updateFilters]);
 
   const handleDeductibleChange = async (tx, checked) => {
-    await TransactionService.updateTransaction(tx.id, { tax_deductible: checked });
-    dispatch(fetchTransactions({ search: debounced }));
+    try {
+      await TransactionService.updateTransaction(tx.id, { tax_deductible: checked });
+      refetch(); // Refresh the data
+    } catch (error) {
+      console.error('Error updating transaction:', error);
+    }
   };
 
   const categoryColors = {
@@ -43,13 +55,33 @@ export default function TransactionsPage() {
     other: "bg-gray-100 text-gray-800"
   };
 
+  // Show error state
+  if (error) {
+    return (
+      <div className="min-h-screen p-6 bg-slate-50">
+        <div className="max-w-7xl mx-auto space-y-8">
+          <div className="flex flex-col items-center justify-center h-64 text-center">
+            <div className="text-red-500 mb-4">
+              <CreditCard className="w-12 h-12" />
+            </div>
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">Unable to Load Transactions</h2>
+            <p className="text-gray-600 mb-4">Failed to connect to the transactions API.</p>
+            <Button onClick={refetch} variant="outline">
+              Retry Connection
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen p-6 bg-slate-50">
       <div className="max-w-7xl mx-auto space-y-8">
         <div className="flex items-end justify-between gap-4 w-full">
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Transactions</h1>
-            <p className="text-gray-600 mt-1">A complete history of your financial activity.</p>
+            <p className="text-gray-600 mt-1">A complete history of your financial activity from backend API.</p>
           </div>
           <div className="w-64">
             <Input placeholder="Search..." value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -59,17 +91,21 @@ export default function TransactionsPage() {
         <Card className="bg-white shadow-sm border-0">
           <CardHeader>
             <div className="flex justify-between items-center">
-                <CardTitle>All Transactions</CardTitle>
+                <CardTitle>All Transactions ({transactions.length})</CardTitle>
                 <div className="flex items-center gap-2">
-                  <Button variant="outline" onClick={() => dispatch(fetchTransactions({ page: 1, search: debounced }))}><Filter className="w-4 h-4 mr-2" /> Filter</Button>
-                  <Button variant="outline" onClick={() => dispatch(fetchTransactions({ page: 1, search: debounced }))}>Prev</Button>
-                  <Button variant="outline" onClick={() => dispatch(fetchTransactions({ page: 2, search: debounced }))}>Next</Button>
+                  <Button variant="outline" onClick={refetch}>
+                    <Filter className="w-4 h-4 mr-2" /> Refresh
+                  </Button>
                 </div>
             </div>
           </CardHeader>
           <CardContent>
             {loading ? (
               <SkeletonList rows={8} />
+            ) : transactions.length === 0 ? (
+              <div className="text-center py-8">
+                <p className="text-gray-500">No transactions found.</p>
+              </div>
             ) : (
             <Table>
               <TableHeader>
@@ -99,7 +135,7 @@ export default function TransactionsPage() {
                         </TableCell>
                         <TableCell className="text-center">
                           <Checkbox 
-                            checked={tx.tax_deductible}
+                            checked={tx.tax_deductible || false}
                             onCheckedChange={(checked) => handleDeductibleChange(tx, checked)}
                           />
                         </TableCell>
@@ -110,12 +146,6 @@ export default function TransactionsPage() {
               </TableBody>
             </Table>
             )}
-            <div className="mt-4">
-              <Pagination
-                onPrev={() => dispatch(fetchTransactions({ page: 1, search: debounced }))}
-                onNext={() => dispatch(fetchTransactions({ page: 2, search: debounced }))}
-              />
-            </div>
           </CardContent>
         </Card>
       </div>

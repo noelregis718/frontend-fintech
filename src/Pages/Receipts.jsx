@@ -9,11 +9,14 @@ import { Badge } from '../components/ui/badge';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
-import { FileText, Upload, Camera, Loader2 } from 'lucide-react';
+import { FileText, Upload, Camera, Loader2, CheckCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Pagination from '../components/common/Pagination';
 import SkeletonList from '../components/common/SkeletonList';
 import { format } from 'date-fns';
+import { useReceipts } from '../hooks/useReceipts';
+import { useAuth } from '../services/auth/AuthContext';
+import { toast } from 'react-hot-toast';
 
 const ReceiptUploader = ({ onUploadSuccess }) => {
   const [isProcessing, setIsProcessing] = useState(false);
@@ -76,9 +79,11 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
         };
         setExtractedData(prev => ({ ...(prev || {}), ...normalized }));
         setConfidence(payload?.confidence_score || 0.8);
+        toast.success('Data extracted successfully!');
       }
     } catch (error) {
       console.error('Error processing receipt:', error);
+      toast.error('Failed to extract data from receipt. Please try again.');
     } finally {
       setIsProcessing(false);
     }
@@ -98,22 +103,17 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
         category: extractedData.category,
         payment_method: extractedData.payment_method,
         image_url: fileUrl,
-        metadata: { ocr_confidence: confidence || 0.8 }
+        confidence_score: confidence
       });
-      const newReceipt = res?.data?.data;
-
-      await ReceiptService.createTransactionFromReceipt(newReceipt.id, {
-        category: extractedData.category,
-        account: 'checking',
-        tax_deductible: false,
-      });
-
-      if (typeof onUploadSuccess === 'function') {
-        await onUploadSuccess(newReceipt);
+      
+      if (res?.data?.data) {
+        onUploadSuccess(res.data.data);
+        resetSelection();
+        toast.success('Receipt saved successfully!');
       }
-      resetSelection();
     } catch (error) {
       console.error('Error saving receipt:', error);
+      toast.error('Failed to save receipt. Please try again.');
     } finally {
       setIsProcessing(false);
     }
@@ -144,7 +144,7 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
                 </div>
                 <div className="mt-4">
                   <span className="inline-block">
-                    <span className="inline-flex items-center justify-center h-10 px-5 rounded-md bg-gray-200 hover:bg-gray-300 text-gray-900 text-sm font-medium">Choose File</span>
+                    <span className="inline-flex items-center justify-center h-10 px-5 rounded-md bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-sm font-medium">Choose File</span>
                   </span>
                 </div>
                 <input id="receipt-upload" type="file" className="hidden" onChange={handleFileChange} accept="image/png, image/jpeg" />
@@ -257,37 +257,91 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
 };
 
 export default function ReceiptsPage() {
-  const [receipts, setReceipts] = useState([]);
+  // Check authentication
+  const { isAuthenticated, loading: authLoading } = useAuth();
   
-  useEffect(() => {
-    loadReceipts();
-  }, []);
+  // Use the hook for backend integration
+  const { 
+    receipts, 
+    loading: receiptsLoading, 
+    error: receiptsError, 
+    uploadReceipt, 
+    createTransactionFromReceipt,
+    refetch 
+  } = useReceipts();
 
-  const loadReceipts = async () => {
-    const res = await ReceiptService.listReceipts();
-    setReceipts(res?.data?.data || []);
-  };
+  // Handle receipts errors
+  useEffect(() => {
+    if (receiptsError) {
+      console.error('❌ Receipts error:', receiptsError);
+      console.error('❌ Error response:', receiptsError?.response?.data);
+      console.error('❌ Error status:', receiptsError?.response?.status);
+      
+      if (receiptsError?.response?.status === 401) {
+        toast.error('Authentication required. Please log in again.');
+      } else {
+        toast.error(`Failed to load receipts: ${receiptsError?.response?.data?.message || receiptsError?.message || 'Unknown error'}`);
+      }
+    }
+  }, [receiptsError]);
 
   const handleReceiptSaved = async (created) => {
     if (created) {
-      setReceipts(prev => [created, ...prev]);
+      toast.success('Receipt uploaded successfully!');
+      await refetch();
     }
-    await loadReceipts();
   };
+
+  // Show loading state while checking authentication
+  if (authLoading) {
+    return (
+      <div className="min-h-screen p-6 bg-slate-50">
+        <div className="max-w-5xl mx-auto space-y-8">
+          <div className="flex items-center justify-center h-64">
+            <div className="flex items-center gap-3">
+              <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
+              <span className="text-lg text-gray-600">Checking authentication...</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Show authentication required message
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen p-6 bg-slate-50">
+        <div className="max-w-5xl mx-auto space-y-8">
+          <div className="flex flex-col items-center justify-center h-64 text-center">
+            <div className="text-red-500 mb-4">
+              <FileText className="w-12 h-12" />
+            </div>
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">Authentication Required</h2>
+            <p className="text-gray-600 mb-4">Please log in to access receipt capture features.</p>
+            <Button onClick={() => window.location.href = '/login'} variant="outline">
+              Go to Login
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen p-6 bg-slate-50">
       <div className="max-w-5xl mx-auto space-y-8">
-        <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="flex items-start justify-between">
+        {/* Header */}
+        <div className="flex items-center justify-between">
           <div>
-            <div className="flex items-center gap-3 mb-2">
-              <FileText className="w-8 h-8 text-indigo-600" />
-              <h1 className="text-3xl font-bold text-gray-900">Receipt Capture & OCR</h1>
-            </div>
-            <p className="text-gray-600">Automatically extract transaction data and prepare tax records.</p>
+            <h1 className="text-3xl font-bold text-gray-900">Receipt Capture</h1>
+            <p className="text-gray-600 mt-2">Upload and manage your receipts with AI-powered extraction</p>
           </div>
-          <Badge className="bg-green-600 text-white px-3 py-1 rounded-full">AI-Powered OCR</Badge>
-        </motion.div>
+          <Button onClick={() => setShowUploadModal(true)} className="flex items-center gap-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white">
+            <Upload className="w-4 h-4" />
+            Upload Receipt
+          </Button>
+        </div>
 
         <ReceiptUploader onUploadSuccess={handleReceiptSaved} />
 
@@ -300,46 +354,55 @@ export default function ReceiptsPage() {
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
-              {receipts.length === 0 ? (
+              {receiptsLoading ? (
                 <SkeletonList rows={6} />
+              ) : receiptsError ? (
+                <div className="text-center py-8">
+                  <div className="text-red-500 mb-4">
+                    <FileText className="w-12 h-12 mx-auto" />
+                  </div>
+                  <p className="text-gray-600 mb-4">Failed to load receipts</p>
+                  <Button onClick={refetch} variant="outline">
+                    Retry
+                  </Button>
+                </div>
+              ) : receipts.length === 0 ? (
+                <p className="text-center text-gray-500 py-8">No receipts processed yet.</p>
               ) : (
-              <AnimatePresence>
-                {receipts.map(receipt => (
-                  <motion.div
-                    key={receipt.id}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0 }}
-                    className="flex items-center justify-between p-4 border rounded-lg hover:bg-slate-50"
-                  >
-                    <div className="flex items-center gap-4">
-                      <div className="p-3 bg-slate-100 rounded-lg">
-                        <FileText className="w-5 h-5 text-gray-600" />
+                <AnimatePresence>
+                  {receipts.map(receipt => (
+                    <motion.div
+                      key={receipt.id}
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0 }}
+                      className="flex items-center justify-between p-4 border rounded-lg hover:bg-slate-50"
+                    >
+                      <div className="flex items-center gap-4">
+                        <div className="p-3 bg-slate-100 rounded-lg">
+                          <FileText className="w-5 h-5 text-gray-600" />
+                        </div>
+                        <div className="flex items-center gap-6 text-sm">
+                          <span className="text-gray-500">$</span>
+                          <span className="text-gray-900 font-semibold">{(receipt.amount ?? 0).toFixed(2)}</span>
+                          <span className="text-gray-400">|</span>
+                          <span className="text-gray-600">{(() => { const d = new Date(receipt.date); return isNaN(d.getTime()) ? '-' : format(d, 'MMM d, yyyy'); })()}</span>
+                          <span className="bg-slate-100 text-gray-800 rounded-full px-3 py-1 capitalize">{receipt.category || 'other'}</span>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-6 text-sm">
-                        <span className="text-gray-500">$</span>
-                        <span className="text-gray-900 font-semibold">{(receipt.amount ?? 0).toFixed(2)}</span>
-                        <span className="text-gray-400">|</span>
-                        <span className="text-gray-600">{(() => { const d = new Date(receipt.date); return isNaN(d.getTime()) ? '-' : format(d, 'MMM d, yyyy'); })()}</span>
-                        <span className="bg-slate-100 text-gray-800 rounded-full px-3 py-1 capitalize">{receipt.category || 'other'}</span>
+                      <div className="flex items-center gap-3">
+                        <span className="bg-yellow-100 text-gray-800 text-sm rounded-full px-3 py-1">
+                          {Math.round(((receipt.ocr_confidence ?? 0.8) * 100))}%
+                        </span>
+                        <FileText className="w-4 h-4 text-gray-500" />
                       </div>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className="bg-yellow-100 text-gray-800 text-sm rounded-full px-3 py-1">
-                        {Math.round(((receipt.ocr_confidence ?? 0.8) * 100))}%
-                      </span>
-                      <FileText className="w-4 h-4 text-gray-500" />
-                    </div>
-                  </motion.div>
-                ))}
-              </AnimatePresence>
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
               )}
               <div className="pt-2">
                 <Pagination onPrev={() => {}} onNext={() => {}} />
               </div>
-              {receipts.length === 0 && (
-                <p className="text-center text-gray-500 py-8">No receipts processed yet.</p>
-              )}
             </div>
           </CardContent>
         </Card>

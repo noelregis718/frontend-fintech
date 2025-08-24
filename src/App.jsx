@@ -4,6 +4,8 @@ import { Toaster } from 'react-hot-toast';
 import Layout from './Layout';
 import ProtectedRoute from './services/auth/ProtectedRoute';
 import Login from './Pages/Login';
+import ErrorBoundary from './components/common/ErrorBoundary';
+
 const Register = React.lazy(() => import('./Pages/Register'));
 
 // Lazy pages
@@ -26,53 +28,55 @@ import './index.css';
 
 function App() {
   return (
-    <Router>
-      <Layout>
-        <React.Suspense fallback={null}>
-        <Routes>
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
-          <Route path="/chat" element={<ProtectedRoute><Chat /></ProtectedRoute>} />
-          <Route path="/goals" element={<ProtectedRoute><Goals /></ProtectedRoute>} />
-          <Route path="/smart-savings-buckets" element={<ProtectedRoute><SmartSavingsBuckets /></ProtectedRoute>} />
-          <Route path="/cashflow" element={<ProtectedRoute><CashFlow /></ProtectedRoute>} />
-          <Route path="/bills" element={<ProtectedRoute><Bills /></ProtectedRoute>} />
-          <Route path="/marketplace" element={<ProtectedRoute requiredSubscription="premium"><Marketplace /></ProtectedRoute>} />
-          <Route path="/receipts" element={<ProtectedRoute><Receipts /></ProtectedRoute>} />
-          <Route path="/taxes" element={<ProtectedRoute><Taxes /></ProtectedRoute>} />
-          <Route path="/analytics" element={<ProtectedRoute requiredSubscription="premium"><Analytics /></ProtectedRoute>} />
-          <Route path="/accounts" element={<ProtectedRoute requiredSubscription="premium"><PlaidAccounts /></ProtectedRoute>} />
-          <Route path="/transactions" element={<ProtectedRoute><Transactions /></ProtectedRoute>} />
-          <Route path="/upgrade" element={<Upgrade />} />
-        </Routes>
-        </React.Suspense>
-      </Layout>
-      <Toaster 
-        position="top-right"
-        toastOptions={{
-          duration: 4000,
-          style: {
-            background: '#363636',
-            color: '#fff',
-          },
-          success: {
-            duration: 3000,
-            iconTheme: {
-              primary: '#10b981',
-              secondary: '#fff',
+    <ErrorBoundary>
+      <Router>
+        <Layout>
+          <React.Suspense fallback={null}>
+          <Routes>
+            <Route path="/login" element={<Login />} />
+            <Route path="/register" element={<Register />} />
+            <Route path="/" element={<ProtectedRoute><Dashboard /></ProtectedRoute>} />
+            <Route path="/chat" element={<ProtectedRoute><Chat /></ProtectedRoute>} />
+            <Route path="/goals" element={<ProtectedRoute><Goals /></ProtectedRoute>} />
+            <Route path="/smart-savings-buckets" element={<ProtectedRoute><SmartSavingsBuckets /></ProtectedRoute>} />
+            <Route path="/cashflow" element={<ProtectedRoute><CashFlow /></ProtectedRoute>} />
+            <Route path="/bills" element={<ProtectedRoute><Bills /></ProtectedRoute>} />
+            <Route path="/marketplace" element={<ProtectedRoute requiredSubscription="premium"><Marketplace /></ProtectedRoute>} />
+            <Route path="/receipts" element={<ProtectedRoute><Receipts /></ProtectedRoute>} />
+            <Route path="/taxes" element={<ProtectedRoute><Taxes /></ProtectedRoute>} />
+            <Route path="/analytics" element={<ProtectedRoute requiredSubscription="premium"><Analytics /></ProtectedRoute>} />
+            <Route path="/accounts" element={<ProtectedRoute requiredSubscription="premium"><PlaidAccounts /></ProtectedRoute>} />
+            <Route path="/transactions" element={<ProtectedRoute><Transactions /></ProtectedRoute>} />
+            <Route path="/upgrade" element={<Upgrade />} />
+          </Routes>
+          </React.Suspense>
+        </Layout>
+        <Toaster 
+          position="top-right"
+          toastOptions={{
+            duration: 4000,
+            style: {
+              background: '#363636',
+              color: '#fff',
             },
-          },
-          error: {
-            duration: 5000,
-            iconTheme: {
-              primary: '#ef4444',
-              secondary: '#fff',
+            success: {
+              duration: 3000,
+              iconTheme: {
+                primary: '#10b981',
+                secondary: '#fff',
+              },
             },
-          },
-        }}
-      />
-    </Router>
+            error: {
+              duration: 5000,
+              iconTheme: {
+                primary: '#ef4444',
+                secondary: '#fff',
+              },
+            },
+          }}
+        />
+      </Router>
+    </ErrorBoundary>
   );
 }
 

@@ -6,9 +6,15 @@ export function useTransactions(initialParams = {}) {
 	const [params, setParams] = useState({ page: 1, limit: 20, ...initialParams });
 
 	const { data, loading, error, execute } = useApi(
-		() => TransactionService.getTransactions(params),
+		async () => {
+			return await TransactionService.getTransactions(params);
+		},
 		[params],
-		{ immediate: true, cacheKey: `transactions:${JSON.stringify(params)}`, cacheTtlMs: 30_000 }
+		{ 
+			immediate: true, 
+			cacheKey: `transactions:${JSON.stringify(params)}`, 
+			cacheTtlMs: 30_000
+		}
 	);
 
 	const updateFilters = useCallback((newFilters) => {
