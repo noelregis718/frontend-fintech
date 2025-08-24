@@ -208,49 +208,16 @@ export const handlers = [
     });
   }),
 
-  // Bills
-  http.get('/api/bills', () => {
-    return HttpResponse.json({ 
-      success: true, 
-      data: [
-        {
-          id: 'bill1',
-          name: 'Rent',
-          amount: 2500,
-          due_date: '2024-02-15',
-          category: 'housing',
-          status: 'pending',
-          auto_pay: true,
-          merchant: 'Landlord LLC',
-          recurring: true,
-          frequency: 'monthly'
-        },
-        {
-          id: 'bill2',
-          name: 'Electricity',
-          amount: 120.50,
-          due_date: '2024-02-20',
-          category: 'utilities',
-          status: 'pending',
-          auto_pay: false,
-          merchant: 'ConEdison',
-          recurring: true,
-          frequency: 'monthly'
-        },
-        {
-          id: 'bill3',
-          name: 'Internet',
-          amount: 89.99,
-          due_date: '2024-02-25',
-          category: 'utilities',
-          status: 'pending',
-          auto_pay: true,
-          merchant: 'Verizon',
-          recurring: true,
-          frequency: 'monthly'
-        }
-      ]
-    });
+  // DISABLED: Cash flow endpoints to test real API integration
+  // http.get('/api/cash-flow/forecast', ({ request }) => {
+  //   // Mock handler disabled - will cause API calls to fail
+  // }),
+  http.get('/api/goals', () => HttpResponse.json({ success: true, data: [] })),
+  http.get('/api/bills', () => HttpResponse.json({ success: true, data: [] })),
+  http.put('/api/bills/:id', async ({ params, request }) => {
+    const updates = await request.json();
+    return HttpResponse.json({ success: true, data: { id: params.id, ...updates } });
+  }),
   }),
 
   http.post('/api/bills', async ({ request }) => {
@@ -423,6 +390,14 @@ export const handlers = [
       ]
     });
   }),
+
+  // DISABLED: Cash flow scenario endpoints to test real API integration
+  // http.post('/api/cash-flow/scenarios', async ({ request }) => {
+  //   // Mock handler disabled - will cause API calls to fail
+  // }),
+  // http.get('/api/cash-flow/scenarios', () => {
+  //   // Mock handler disabled - will cause API calls to fail
+  // }),
 ];
 
 

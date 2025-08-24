@@ -47,17 +47,27 @@ export default function CashFlow() {
     refetch: refetchForecast
   } = useCashFlow(apiParams);
 
-  // Fetch spending analytics data
-  const {
-    spendingData,
-    spendingBreakdown,
-    totalSpending,
-    categories,
-    trends,
-    loading: analyticsLoading,
-    error: analyticsError,
-    refetch: refetchAnalytics
-  } = useAnalytics({ period: timeframe === '7' ? 'weekly' : 'monthly' });
+  // Generate chart data from API response
+  const forecastData = projectedBalances.map(item => ({
+    date: new Date(item.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+    balance: Math.round(item.balance),
+    day: new Date(item.date).toLocaleDateString('en-US', { weekday: 'short' })
+  }));
+
+  // Use API data for expense breakdown (simplified for now)
+  const expenseBreakdown = [
+    { name: 'Housing', value: Math.round((summary?.total_expenses || 0) * 0.4), color: '#4f46e5' },
+    { name: 'Food', value: Math.round((summary?.total_expenses || 0) * 0.2), color: '#10b981' },
+    { name: 'Transport', value: Math.round((summary?.total_expenses || 0) * 0.15), color: '#3b82f6' },
+    { name: 'Utilities', value: Math.round((summary?.total_expenses || 0) * 0.1), color: '#f59e0b' },
+    { name: 'Entertainment', value: Math.round((summary?.total_expenses || 0) * 0.1), color: '#ec4899' },
+    { name: 'Other', value: Math.round((summary?.total_expenses || 0) * 0.05), color: '#6b7280' }
+  ];
+
+  // Handle timeframe changes
+  useEffect(() => {
+    refetchForecast();
+  }, [timeframe, refetchForecast]);
 
   // Handle forecast errors
   useEffect(() => {
@@ -185,6 +195,10 @@ export default function CashFlow() {
     }
   };
 
+<<<<<<< HEAD
+=======
+
+>>>>>>> f6c301c8c5d1b0b58dcb296623a8c8580a2bab3b
   // Show loading state
   if (forecastLoading || analyticsLoading) {
     return (
@@ -201,8 +215,14 @@ export default function CashFlow() {
     );
   }
 
+<<<<<<< HEAD
   // Show error state
   if (forecastError || analyticsError) {
+=======
+
+  // Show error state when API fails
+  if (forecastError) {
+>>>>>>> f6c301c8c5d1b0b58dcb296623a8c8580a2bab3b
     return (
       <div className="min-h-screen p-6 space-y-6 bg-slate-50">
         <div className="max-w-7xl mx-auto space-y-6">
