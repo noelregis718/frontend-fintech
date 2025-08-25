@@ -91,13 +91,11 @@ apiClient.interceptors.request.use(
 		}
 
 		// Add request logging for debugging
-		if (ENV.nodeEnv === 'development') {
-			console.log(`🚀 API Request: ${config.method?.toUpperCase()} ${config.url}`, {
-				baseURL: config.baseURL,
-				headers: config.headers,
-				data: config.data
-			});
-		}
+		console.log(`🚀 API Request: ${config.method?.toUpperCase()} ${config.url}`, {
+			baseURL: config.baseURL,
+			headers: config.headers,
+			data: config.data
+		});
 
 		return config;
 	},
@@ -111,11 +109,9 @@ apiClient.interceptors.request.use(
 apiClient.interceptors.response.use(
 	(response) => {
 		// Add response logging for debugging
-		if (ENV.nodeEnv === 'development') {
-			console.log(`✅ API Response: ${response.status} ${response.config.url}`, {
-				data: response.data
-			});
-		}
+		console.log(`✅ API Response: ${response.status} ${response.config.url}`, {
+			data: response.data
+		});
 
 		return response;
 	},

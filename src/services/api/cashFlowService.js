@@ -4,7 +4,7 @@ export class CashFlowService {
 	static async getForecast(params = { period: 'monthly' }) {
 		const query = new URLSearchParams({
 			period: params.period || 'monthly',
-			months: params.months || 6,
+			months_ahead: params.months_ahead || 1,
 			include_goals: params.include_goals || true
 		}).toString();
 

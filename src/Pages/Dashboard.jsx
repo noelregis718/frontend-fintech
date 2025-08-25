@@ -15,7 +15,6 @@ import { useAuth } from "../services/auth/AuthContext";
 import { useTransactions } from "../hooks/useTransactions";
 import { useGoals } from "../hooks/useGoals";
 import { useBills } from "../hooks/useBills";
-import { useCashFlow } from "../hooks/useCashFlow";
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -23,11 +22,10 @@ export default function Dashboard() {
   const { transactions, loading: transactionsLoading, error: transactionsError } = useTransactions({ limit: 10 });
   const { goals, loading: goalsLoading, error: goalsError } = useGoals({ is_active: true, limit: 5 });
   const { bills, loading: billsLoading, error: billsError } = useBills({ status: 'upcoming', limit: 5 });
-  const { forecast, loading: forecastLoading, error: forecastError } = useCashFlow({ period: 'monthly' });
 
-  const isLoading = transactionsLoading || goalsLoading || billsLoading || forecastLoading;
-  const hasAnyData = transactions?.length > 0 || goals?.length > 0 || bills?.length > 0 || forecast;
-  const hasAnyErrors = transactionsError || goalsError || billsError || forecastError;
+  const isLoading = transactionsLoading || goalsLoading || billsLoading;
+  const hasAnyData = transactions?.length > 0 || goals?.length > 0 || bills?.length > 0;
+  const hasAnyErrors = transactionsError || goalsError || billsError;
 
   return (
     <div className="min-h-screen p-4 space-y-4 bg-slate-50">
@@ -111,7 +109,7 @@ export default function Dashboard() {
         
         {/* Dashboard content will load here */}
         
-        <HeroSection user={user} forecast={forecast} />
+        <HeroSection user={user} />
 
         {/* Balance Overview */}
         <motion.div
