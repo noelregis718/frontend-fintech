@@ -15,6 +15,7 @@ import { useAuth } from "../services/auth/AuthContext";
 import { useTransactions } from "../hooks/useTransactions";
 import { useGoals } from "../hooks/useGoals";
 import { useBills } from "../hooks/useBills";
+import { CashFlowService } from "../services/api/cashFlowService";
 
 export default function Dashboard() {
   const { user } = useAuth();
@@ -23,9 +24,34 @@ export default function Dashboard() {
   const { goals, loading: goalsLoading, error: goalsError } = useGoals({ is_active: true, limit: 5 });
   const { bills, loading: billsLoading, error: billsError } = useBills({ status: 'upcoming', limit: 5 });
 
-  const isLoading = transactionsLoading || goalsLoading || billsLoading;
-  const hasAnyData = transactions?.length > 0 || goals?.length > 0 || bills?.length > 0;
-  const hasAnyErrors = transactionsError || goalsError || billsError;
+  // Forecast state (was referenced but not defined)
+  const [forecast, setForecast] = useState(null);
+  const [forecastLoading, setForecastLoading] = useState(false);
+  const [forecastError, setForecastError] = useState(null);
+
+  useEffect(() => {
+    let mounted = true;
+    const fetchForecast = async () => {
+      setForecastLoading(true);
+      try {
+        const res = await CashFlowService.getForecast({ period: 'monthly', months_ahead: 1 });
+        // apiClient.get returns a response object; prefer res.data when available
+        const data = res && res.data ? res.data : res;
+        if (mounted) setForecast(data);
+      } catch (err) {
+        if (mounted) setForecastError(err);
+      } finally {
+        if (mounted) setForecastLoading(false);
+      }
+    };
+
+    fetchForecast();
+    return () => { mounted = false; };
+  }, []);
+
+  const isLoading = transactionsLoading || goalsLoading || billsLoading || forecastLoading;
+  const hasAnyData = transactions?.length > 0 || goals?.length > 0 || bills?.length > 0 || !!forecast;
+  const hasAnyErrors = transactionsError || goalsError || billsError || forecastError;
 
   return (
     <div className="min-h-screen p-4 space-y-4 bg-slate-50">
@@ -109,7 +135,7 @@ export default function Dashboard() {
         
         {/* Dashboard content will load here */}
         
-        <HeroSection user={user} />
+  <HeroSection user={user} forecast={forecast} />
 
         {/* Balance Overview */}
         <motion.div
