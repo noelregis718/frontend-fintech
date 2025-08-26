@@ -15,7 +15,6 @@ import Pagination from '../components/common/Pagination';
 import SkeletonList from '../components/common/SkeletonList';
 import { format } from 'date-fns';
 import { useReceipts } from '../hooks/useReceipts';
-import { useAuth } from '../services/auth/AuthContext';
 import { toast } from 'react-hot-toast';
 
 const ReceiptUploader = ({ onUploadSuccess }) => {
@@ -257,9 +256,6 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
 };
 
 export default function ReceiptsPage() {
-  // Check authentication
-  const { isAuthenticated, loading: authLoading } = useAuth();
-  
   // Use the hook for backend integration
   const { 
     receipts, 
@@ -277,11 +273,7 @@ export default function ReceiptsPage() {
       console.error('❌ Error response:', receiptsError?.response?.data);
       console.error('❌ Error status:', receiptsError?.response?.status);
       
-      if (receiptsError?.response?.status === 401) {
-        toast.error('Authentication required. Please log in again.');
-      } else {
-        toast.error(`Failed to load receipts: ${receiptsError?.response?.data?.message || receiptsError?.message || 'Unknown error'}`);
-      }
+      toast.error(`Failed to load receipts: ${receiptsError?.response?.data?.message || receiptsError?.message || 'Unknown error'}`);
     }
   }, [receiptsError]);
 
@@ -291,42 +283,6 @@ export default function ReceiptsPage() {
       await refetch();
     }
   };
-
-  // Show loading state while checking authentication
-  if (authLoading) {
-    return (
-      <div className="min-h-screen p-6 bg-slate-50">
-        <div className="max-w-5xl mx-auto space-y-8">
-          <div className="flex items-center justify-center h-64">
-            <div className="flex items-center gap-3">
-              <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
-              <span className="text-lg text-gray-600">Checking authentication...</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // Show authentication required message
-  if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen p-6 bg-slate-50">
-        <div className="max-w-5xl mx-auto space-y-8">
-          <div className="flex flex-col items-center justify-center h-64 text-center">
-            <div className="text-red-500 mb-4">
-              <FileText className="w-12 h-12" />
-            </div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">Authentication Required</h2>
-            <p className="text-gray-600 mb-4">Please log in to access receipt capture features.</p>
-            <Button onClick={() => window.location.href = '/login'} variant="outline">
-              Go to Login
-            </Button>
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen p-6 bg-slate-50">

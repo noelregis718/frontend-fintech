@@ -15,7 +15,7 @@ if (typeof process === 'undefined' || !process.env) {
 }
 const _env = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env : {};
 process.env.NODE_ENV = process.env.NODE_ENV || _env.MODE || _env.NODE_ENV || 'development';
-process.env.REACT_APP_MSW = 'false'; // Disable MSW
+process.env.REACT_APP_MSW = 'true'; // Enable MSW for development
 process.env.REACT_APP_API_URL = process.env.REACT_APP_API_URL || _env.REACT_APP_API_URL || _env.VITE_REACT_APP_API_URL || 'http://3.83.201.164:3003/api';
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
@@ -35,7 +35,13 @@ const renderApp = () => {
   );
 };
 
-// Use real backend API for live data
-console.log('🚀 Starting AnkFin with real backend API:', process.env.REACT_APP_API_URL);
-console.log('📋 MSW disabled - using real backend for live data fetching');
-renderApp();
+// Initialize MSW for development
+if (process.env.NODE_ENV === 'development' && process.env.REACT_APP_MSW === 'true') {
+  import('./mocks/browser').then(() => {
+    console.log('🚀 Starting AnkFin with MSW enabled for development');
+    renderApp();
+  });
+} else {
+  console.log('🚀 Starting AnkFin with real backend API:', process.env.REACT_APP_API_URL);
+  renderApp();
+}

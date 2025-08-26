@@ -214,12 +214,6 @@ export const handlers = [
   // }),
   http.get('/api/goals', () => HttpResponse.json({ success: true, data: [] })),
   http.get('/api/bills', () => HttpResponse.json({ success: true, data: [] })),
-  http.put('/api/bills/:id', async ({ params, request }) => {
-    const updates = await request.json();
-    return HttpResponse.json({ success: true, data: { id: params.id, ...updates } });
-  }),
-  }),
-
   http.post('/api/bills', async ({ request }) => {
     const body = await request.json();
     return HttpResponse.json({ 
@@ -232,7 +226,6 @@ export const handlers = [
       } 
     }, { status: 201 });
   }),
-
   http.put('/api/bills/:id', async ({ params, request }) => {
     const updates = await request.json();
     return HttpResponse.json({ 

@@ -3,8 +3,8 @@ import { getToken, getRefreshToken, setToken, setRefreshToken, removeToken, remo
 import { ENV } from '../../config/environment';
 import { API_CONFIG } from '../../config/api';
 
-// Use real backend API - ensure no mock servers
-const API_BASE_URL = API_CONFIG.baseURL || ENV.apiUrl || 'http://3.83.201.164:3003/api';
+// Use relative URL when MSW is enabled, otherwise use real backend
+const API_BASE_URL = ENV.useMsw ? '/api' : (API_CONFIG.baseURL || ENV.apiUrl || 'http://3.83.201.164:3003/api');
 
 console.log('🚀 API Client initialized with:', {
 	baseURL: API_BASE_URL,
@@ -24,6 +24,10 @@ const RATE_LIMIT_CONFIG = {
 // Request throttling to prevent rate limits
 let lastRequestTime = 0;
 const MIN_REQUEST_INTERVAL = 1000; // 1 second between requests
+
+// Refresh token queue management
+let isRefreshing = false;
+let pendingRequests = [];
 
 // Calculate delay with exponential backoff
 const calculateDelay = (attempt) => {
@@ -105,7 +109,7 @@ apiClient.interceptors.request.use(
 	}
 );
 
-// Enhanced response interceptor with 429 handling
+// Enhanced response interceptor with proper refresh token queue handling
 apiClient.interceptors.response.use(
 	(response) => {
 		// Add response logging for debugging
@@ -132,9 +136,18 @@ apiClient.interceptors.response.use(
 			return retryWithBackoff(error.config);
 		}
 
-		// Handle 401 Unauthorized errors
-		if (error.response?.status === 401) {
+		// Handle 401 Unauthorized errors with proper queue pattern
+		if (error.response?.status === 401 && !error.config.__isRetryRequest) {
 			console.log('🔐 Unauthorized, attempting token refresh...');
+			
+			// If already refreshing, queue this request
+			if (isRefreshing) {
+				return new Promise((resolve, reject) => {
+					pendingRequests.push({ resolve, reject, config: error.config });
+				});
+			}
+
+			isRefreshing = true;
 			const refreshToken = getRefreshToken();
 			
 			if (refreshToken) {
@@ -145,14 +158,40 @@ apiClient.interceptors.response.use(
 					setToken(access_token);
 					setRefreshToken(refresh_token);
 					
-					// Retry the original request with new token
+					// Resolve all queued requests with retried responses
+					pendingRequests.forEach(({ resolve, reject, config: queuedConfig }) => {
+						queuedConfig.__isRetryRequest = true;
+						queuedConfig.headers.Authorization = `Bearer ${access_token}`;
+						apiClient(queuedConfig).then(resolve).catch(reject);
+					});
+					pendingRequests = [];
+					
+					// Retry the original request
+					error.config.__isRetryRequest = true;
 					error.config.headers.Authorization = `Bearer ${access_token}`;
 					return apiClient(error.config);
 				} catch (refreshError) {
 					console.error('❌ Token refresh failed:', refreshError);
+					
+					// Reject all queued requests
+					pendingRequests.forEach(({ reject }) => reject(refreshError));
+					pendingRequests = [];
+					
 					removeToken();
 					removeRefreshToken();
-					// Redirect to login or handle as needed
+					
+					// Simple redirect to login
+					if (typeof window !== 'undefined') {
+						window.location.href = '/login';
+					}
+				} finally {
+					isRefreshing = false;
+				}
+			} else {
+				isRefreshing = false;
+				// No refresh token available, redirect to login
+				if (typeof window !== 'undefined') {
+					window.location.href = '/login';
 				}
 			}
 		}

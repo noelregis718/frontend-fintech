@@ -77,6 +77,12 @@ const navigationItems = [
     url: createPageUrl("Receipts"),
     icon: FileText,
   }
+  ,
+  {
+    title: "User",
+    url: "/user",
+    icon: Settings,
+  }
 ];
 
 export default function Layout({ children, currentPageName }) {

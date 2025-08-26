@@ -2,7 +2,6 @@ import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 
 import HeroSection from "../components/dashboard/HeroSection";
-import BalanceOverview from "../components/dashboard/BalanceOverview";
 import AIInsights from "../components/dashboard/AIInsights";
 import CashFlowPreview from "../components/dashboard/CashFlowPreview";
 import SmartAutomations from "../components/dashboard/SmartAutomations";
@@ -106,45 +105,10 @@ export default function Dashboard() {
             </div>
           </motion.div>
         )}
-
-        {/* Success State - Show when we have data */}
-        {hasAnyData && !isLoading && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.1 }}
-            className="bg-green-50 border border-green-200 rounded-lg p-4"
-          >
-            <div className="flex items-start">
-              <div className="flex-shrink-0">
-                <svg className="h-5 w-5 text-green-400" viewBox="0 0 20 20" fill="currentColor">
-                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
-                </svg>
-              </div>
-              <div className="ml-3">
-                <h3 className="text-sm font-medium text-green-800">
-                  ✅ Live Data Loaded Successfully
-                </h3>
-                <div className="mt-2 text-sm text-green-700">
-                  <p>Your dashboard is now displaying real data from the backend API!</p>
-                </div>
-              </div>
-            </div>
-          </motion.div>
-        )}
         
         {/* Dashboard content will load here */}
         
   <HeroSection user={user} forecast={forecast} />
-
-        {/* Balance Overview */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.1 }}
-        >
-          <BalanceOverview transactions={transactions} forecast={forecast} />
-        </motion.div>
 
         <div className="space-y-4">
           <motion.div
