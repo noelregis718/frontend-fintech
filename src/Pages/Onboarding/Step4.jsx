@@ -88,9 +88,9 @@ export default function OnboardingStep4() {
           <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
             <div className="flex items-center gap-4">
               <button onClick={() => navigate('/onboarding/step-3')} className="text-sm text-gray-500 hover:text-gray-700">Back</button>
-              <button className="text-sm text-gray-500 hover:text-gray-700">Skip Setup</button>
+              <button onClick={() => navigate('/app')} className="text-sm text-gray-500 hover:text-gray-700">Skip Setup</button>
             </div>
-            <button onClick={() => navigate('/onboarding/step-5')} className="inline-flex items-center justify-center px-5 py-2 rounded-lg bg-purple-700 text-white text-sm font-semibold hover:bg-purple-800">Continue<span className="ml-2">→</span></button>
+            <button onClick={() => navigate('/onboarding/step-5')} className="inline-flex items-center justify-center px-5 py-2 rounded-lg bg-gradient-to-r from-purple-600 to-purple-800 text-white text-sm font-semibold hover:from-purple-700 hover:to-purple-900 transition-all">Continue<span className="ml-2">→</span></button>
           </div>
         </div>
       </div>

@@ -40,12 +40,12 @@ export default function OnboardingStep7() {
 
             {/* Two status cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center">
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center hover:shadow-lg hover:border-emerald-300 transition-all duration-300 cursor-pointer">
                 <div className="text-emerald-600 text-2xl mb-2">✔</div>
                 <div className="font-semibold text-gray-900">Split Engine Active</div>
                 <div className="text-sm text-gray-600 mt-2">Your paychecks will be automatically sorted</div>
               </div>
-              <div className="rounded-2xl border border-purple-200 bg-purple-50 p-6 text-center">
+              <div className="rounded-2xl border border-purple-200 bg-purple-50 p-6 text-center hover:shadow-lg hover:border-purple-300 transition-all duration-300 cursor-pointer">
                 <div className="text-purple-600 text-2xl mb-2">🎯</div>
                 <div className="font-semibold text-gray-900">Goals Configured</div>
                 <div className="text-sm text-gray-600 mt-2">0 savings buckets created</div>
@@ -53,7 +53,7 @@ export default function OnboardingStep7() {
             </div>
 
             {/* Chat prompt banner */}
-            <div className="rounded-2xl bg-gradient-to-r from-purple-50 to-indigo-50 border border-purple-100 mt-8 p-6 text-center">
+            <div className="rounded-2xl bg-gradient-to-r from-purple-50 to-indigo-50 border border-purple-100 mt-8 p-6 text-center hover:shadow-lg hover:border-purple-200 transition-all duration-300 cursor-pointer">
               <div className="font-semibold text-gray-900">Start chatting with your AI CFO</div>
               <div className="text-sm text-gray-600 mt-1">Ask questions like "Can I afford dinner tonight?" or "How am I doing on my vacation fund?"</div>
             </div>
@@ -65,9 +65,9 @@ export default function OnboardingStep7() {
           <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
             <div className="flex items-center gap-4">
               <button onClick={() => navigate('/onboarding/step-6')} className="text-sm text-gray-500 hover:text-gray-700">Back</button>
-              <button className="text-sm text-gray-500 hover:text-gray-700">Skip Setup</button>
+              <button onClick={() => navigate('/app')} className="text-sm text-gray-500 hover:text-gray-700">Skip Setup</button>
             </div>
-            <button onClick={handleCompleteSetup} className="inline-flex items-center justify-center px-5 py-2 rounded-lg bg-purple-700 text-white text-sm font-semibold hover:bg-purple-800">Complete Setup<span className="ml-2">→</span></button>
+            <button onClick={handleCompleteSetup} className="inline-flex items-center justify-center px-5 py-2 rounded-lg bg-gradient-to-r from-purple-600 to-purple-800 text-white text-sm font-semibold hover:from-purple-700 hover:to-purple-900 transition-all">Complete Setup<span className="ml-2">→</span></button>
           </div>
         </div>
       </div>

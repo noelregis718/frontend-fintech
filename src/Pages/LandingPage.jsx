@@ -13,7 +13,7 @@ import {
   BarChart3,
   MessageSquare,
   Cloud,
-  Camera,
+  CreditCard,
   Calendar
 } from 'lucide-react';
 
@@ -70,7 +70,7 @@ export default function LandingPage() {
               </button>
               <button 
                 onClick={() => navigate('/signup')}
-                className="px-6 py-2 bg-gradient-to-r from-purple-600 to-blue-600 text-white rounded-lg font-semibold hover:from-purple-700 hover:to-blue-700 transition-all flex items-center space-x-2"
+                className="px-6 py-2 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-lg font-semibold hover:from-purple-700 hover:to-purple-900 transition-all flex items-center space-x-2"
               >
                 <span>Get Started</span>
                 <ArrowRight className="w-4 h-4" />
@@ -81,17 +81,18 @@ export default function LandingPage() {
       </header>
 
       {/* Hero Section */}
-      <main className="px-6 py-20">
+      <main className="px-6 pt-12 pb-20">
         <div className="max-w-4xl mx-auto text-center">
           {/* AI & Automation Tag */}
-          <div className="inline-flex items-center space-x-2 bg-purple-50 text-gray-700 px-4 py-2 rounded-full mb-8">
-            <Zap className="w-4 h-4 text-purple-600" />
+          <div className="inline-flex items-center space-x-2 bg-purple-100 text-purple-700 px-4 py-2 rounded-full mb-8">
+            <Zap className="w-4 h-4 text-purple-700" />
             <span className="text-sm font-medium">Powered by AI & Automation</span>
           </div>
 
           {/* Main Headline */}
           <h1 className="text-5xl md:text-6xl font-bold mb-6">
-            <span className="text-gray-900">Your Personal Financial CFO</span>
+            <span className="text-gray-900">Your Personal </span>
+            <span className="bg-gradient-to-r from-purple-600 to-purple-800 bg-clip-text text-transparent">Financial CFO</span>
           </h1>
 
           {/* Sub-headline / Description */}
@@ -100,17 +101,17 @@ export default function LandingPage() {
           </p>
 
           {/* Call-to-Action Buttons */}
-          <div className="flex flex-col sm:flex-row items-center justify-center space-y-4 sm:space-y-0 sm:space-x-6 mb-16">
+          <div className="flex flex-col sm:flex-row items-center justify-center space-y-4 sm:space-y-0 sm:space-x-6 mb-12">
             <button 
               onClick={() => navigate('/signup')}
-              className="px-8 py-4 bg-gradient-to-r from-purple-600 to-blue-600 text-white rounded-xl font-semibold text-lg hover:from-purple-700 hover:to-blue-700 transition-all flex items-center space-x-3 shadow-lg hover:shadow-xl"
+              className="px-8 py-4 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-xl font-semibold text-lg hover:from-purple-700 hover:to-purple-900 transition-all flex items-center space-x-3 shadow-lg hover:shadow-xl"
             >
               <Smartphone className="w-5 h-5" />
               <span>Start Your AI CFO</span>
               <ArrowRight className="w-5 h-5" />
             </button>
             <button 
-              onClick={() => navigate('/how-it-works')}
+              onClick={() => navigate('/features')}
               className="px-8 py-4 border-2 border-gray-300 text-gray-700 rounded-xl font-semibold text-lg hover:bg-gray-50 transition-all flex items-center space-x-3"
             >
               <MessageCircle className="w-5 h-5" />
@@ -119,7 +120,7 @@ export default function LandingPage() {
           </div>
 
           {/* Trust / Feature Badges */}
-          <div className="flex flex-wrap justify-center items-center space-x-8 space-y-4 mb-24">
+          <div className="flex flex-wrap justify-center items-center gap-8 mb-8">
             <div className="flex items-center space-x-2 text-teal-600">
               <Shield className="w-5 h-5" />
               <span className="text-sm font-medium">Bank-Level Security</span>
@@ -141,7 +142,7 @@ export default function LandingPage() {
       </main>
 
       {/* Financial Intelligence Section */}
-      <section className="px-6 py-20 bg-gray-50">
+      <section className="px-6 pt-8 pb-20 bg-gray-50">
         <div className="max-w-7xl mx-auto">
           {/* Section Header */}
           <div className="text-center mb-16">
@@ -282,7 +283,7 @@ export default function LandingPage() {
                 {/* Smart Marketplace */}
                 <div className="flex items-start space-x-4">
                   <div className="w-12 h-12 bg-orange-100 rounded-lg flex items-center justify-center flex-shrink-0">
-                    <Camera className="w-6 h-6 text-orange-600" />
+                    <CreditCard className="w-6 h-6 text-orange-600" />
                   </div>
                   <div>
                     <h3 className="text-xl font-bold text-gray-900 mb-2">Smart Marketplace</h3>
@@ -294,7 +295,7 @@ export default function LandingPage() {
 
             {/* Right Column - Monthly Analysis Card */}
             <div className="flex justify-center lg:justify-end">
-              <div className="bg-purple-50 border border-purple-200 rounded-2xl p-8 w-full max-w-md">
+              <div className="bg-purple-50 border border-purple-200 rounded-2xl p-8 w-full max-w-md hover:shadow-lg hover:shadow-purple-200/50 transition-all duration-300 cursor-pointer">
                 {/* Card Header */}
                 <div className="flex justify-between items-start mb-8">
                   <h3 className="text-2xl font-bold text-gray-900">Monthly Analysis</h3>
@@ -350,10 +351,10 @@ export default function LandingPage() {
           <div className="flex flex-col sm:flex-row items-center justify-center space-y-4 sm:space-y-0 sm:space-x-6 mb-12">
             <button 
               onClick={() => navigate('/signup')}
-              className="px-8 py-4 bg-purple-600 text-white rounded-xl font-semibold text-lg hover:bg-purple-700 transition-all flex items-center space-x-3 shadow-lg hover:shadow-xl"
+              className="px-8 py-4 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-xl font-semibold text-lg hover:from-purple-700 hover:to-purple-900 transition-all flex items-center space-x-3 shadow-lg hover:shadow-xl"
             >
               <Smartphone className="w-5 h-5" />
-              <span>Get Started Free</span>
+              <span>Get Started</span>
             </button>
             <button 
               onClick={() => navigate('/demo')}
@@ -391,34 +392,32 @@ export default function LandingPage() {
               </div>
 
               {/* Right Side - Navigation Columns */}
-              <div className="flex justify-between w-full">
+              <div className="flex w-full">
                 {/* Product Column */}
-                <div>
+                <div className="flex-1">
                   <h4 className="font-bold text-gray-900 mb-3 text-sm">Product</h4>
                   <ul className="space-y-1">
-                    <li><a href="#features" className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Features</a></li>
-                    <li><a href="#pricing" className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Pricing</a></li>
-                    <li><a href="#security" className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Security</a></li>
+                    <li><button onClick={() => navigate('/features')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Features</button></li>
+                    <li><button onClick={() => navigate('/pricing')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Pricing</button></li>
                   </ul>
                 </div>
 
                 {/* Company Column */}
-                <div>
+                <div className="flex-1">
                   <h4 className="font-bold text-gray-900 mb-3 text-sm">Company</h4>
                   <ul className="space-y-1">
-                    <li><a href="#about" className="text-gray-500 hover:text-gray-700 transition-colors text-sm">About</a></li>
-                    <li><a href="#blog" className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Blog</a></li>
-                    <li><a href="#careers" className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Careers</a></li>
+                    <li><button onClick={() => navigate('/about')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">About</button></li>
+                    <li><button onClick={() => navigate('/contact')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Contact</button></li>
                   </ul>
                 </div>
 
                 {/* Legal Column */}
-                <div>
+                <div className="flex-1">
                   <h4 className="font-bold text-gray-900 mb-3 text-sm">Legal</h4>
                   <ul className="space-y-1">
-                    <li><a href="#privacy" className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Privacy</a></li>
-                    <li><a href="#terms" className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Terms</a></li>
-                    <li><a href="#security" className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Security</a></li>
+                    <li><button onClick={() => navigate('/privacy')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Privacy</button></li>
+                    <li><button onClick={() => navigate('/terms')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Terms</button></li>
+                    <li><button onClick={() => navigate('/security')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Security</button></li>
                   </ul>
                 </div>
               </div>

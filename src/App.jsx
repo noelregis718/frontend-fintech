@@ -33,6 +33,10 @@ const SmartSavingsBuckets = React.lazy(() => import('./Pages/SmartSavingsBuckets
 const Taxes = React.lazy(() => import('./Pages/Taxes'));
 const Upgrade = React.lazy(() => import('./Pages/Upgrade'));
 const UserPage = React.lazy(() => import('./Pages/User'));
+const About = React.lazy(() => import('./Pages/About'));
+const Privacy = React.lazy(() => import('./Pages/Privacy'));
+const Terms = React.lazy(() => import('./Pages/Terms'));
+const Security = React.lazy(() => import('./Pages/Security'));
 
 function App() {
   return (
@@ -45,6 +49,10 @@ function App() {
         <Route path="/features" element={<Features />} />
         <Route path="/pricing" element={<Pricing />} />
         <Route path="/contact" element={<Contact />} />
+        <Route path="/about" element={<About />} />
+        <Route path="/privacy" element={<Privacy />} />
+        <Route path="/terms" element={<Terms />} />
+        <Route path="/security" element={<Security />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/signup" element={<SignUp />} />

@@ -39,21 +39,21 @@ export default function OnboardingStep1() {
             {/* Feature Cards */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
               {/* AI-Powered */}
-              <div className="rounded-2xl border border-purple-200 bg-purple-50 p-6 text-center">
+              <div className="rounded-2xl border border-purple-200 bg-purple-50 p-6 text-center hover:shadow-lg hover:border-purple-300 transition-all duration-300 cursor-pointer">
                 <div className="text-purple-600 text-2xl mb-3">🧠</div>
                 <div className="font-semibold text-gray-900">AI-Powered</div>
                 <div className="text-sm text-gray-600 mt-2">Smart forecasting and optimization</div>
               </div>
 
               {/* Automated */}
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center">
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center hover:shadow-lg hover:border-emerald-300 transition-all duration-300 cursor-pointer">
                 <div className="text-emerald-600 text-2xl mb-3">⚡</div>
                 <div className="font-semibold text-gray-900">Automated</div>
                 <div className="text-sm text-gray-600 mt-2">Hands-off money management</div>
               </div>
 
               {/* Secure */}
-              <div className="rounded-2xl border border-cyan-200 bg-cyan-50 p-6 text-center">
+              <div className="rounded-2xl border border-cyan-200 bg-cyan-50 p-6 text-center hover:shadow-lg hover:border-cyan-300 transition-all duration-300 cursor-pointer">
                 <div className="text-cyan-600 text-2xl mb-3">🛡️</div>
                 <div className="font-semibold text-gray-900">Secure</div>
                 <div className="text-sm text-gray-600 mt-2">Bank-level security & privacy</div>
@@ -67,11 +67,11 @@ export default function OnboardingStep1() {
           <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
             <div className="flex items-center gap-4">
               <button onClick={() => navigate(-1)} className="text-sm text-gray-500 hover:text-gray-700">Back</button>
-              <button className="text-sm text-gray-500 hover:text-gray-700">Skip Setup</button>
+              <button onClick={() => navigate('/app')} className="text-sm text-gray-500 hover:text-gray-700">Skip Setup</button>
             </div>
             <button
               onClick={() => navigate('/onboarding/step-2')}
-              className="inline-flex items-center justify-center px-5 py-2 rounded-lg bg-purple-700 text-white text-sm font-semibold hover:bg-purple-800"
+              className="inline-flex items-center justify-center px-5 py-2 rounded-lg bg-gradient-to-r from-purple-600 to-purple-800 text-white text-sm font-semibold hover:from-purple-700 hover:to-purple-900 transition-all"
             >
               Continue
               <span className="ml-2">→</span>

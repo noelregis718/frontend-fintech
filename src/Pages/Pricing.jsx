@@ -65,9 +65,7 @@ export default function Pricing() {
               onClick={() => navigate('/')}
               className="flex items-center space-x-3 hover:opacity-80 transition-opacity"
             >
-              <div className="w-10 h-10 bg-gradient-to-br from-purple-600 to-blue-600 rounded-lg flex items-center justify-center">
-                <span className="text-white font-bold text-xl">A</span>
-              </div>
+              <img src="/ankfin-logo.png" alt="Ankfin" className="w-12 h-12 object-contain" />
               <div>
                 <h1 className="text-2xl font-bold text-gray-900">Ankfin</h1>
                 <p className="text-sm text-gray-500">Your AI CFO</p>
@@ -78,12 +76,6 @@ export default function Pricing() {
           {/* Right Side - Navigation Links and Buttons */}
           <div className="flex items-center space-x-8">
             <nav className="flex items-center space-x-6">
-              <button 
-                onClick={() => navigate('/')}
-                className="text-gray-700 hover:text-gray-900 transition-colors"
-              >
-                Home
-              </button>
               <button 
                 onClick={() => navigate('/features')}
                 className="text-gray-700 hover:text-gray-900 transition-colors"
@@ -107,7 +99,7 @@ export default function Pricing() {
               </button>
               <button 
                 onClick={() => navigate('/signup')}
-                className="px-6 py-2 bg-gradient-to-r from-purple-600 to-blue-600 text-white rounded-lg font-semibold hover:from-purple-700 hover:to-blue-700 transition-all flex items-center space-x-2"
+                className="px-6 py-2 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-lg font-semibold hover:from-purple-700 hover:to-purple-900 transition-all flex items-center space-x-2"
               >
                 <span>Get Started</span>
                 <ArrowRight className="w-4 h-4" />
@@ -157,9 +149,16 @@ export default function Pricing() {
                 }`}
               />
             </button>
+            <div className="flex items-center space-x-3">
             <span className={`text-lg ${billingPeriod === 'annual' ? 'text-gray-900' : 'text-gray-500'}`}>
               Annual
             </span>
+              {billingPeriod === 'annual' && (
+                <div className="bg-green-600 text-white px-3 py-1 rounded-lg text-sm font-medium">
+                  Save up to 17%
+                </div>
+              )}
+            </div>
           </div>
 
           {/* Pricing Cards */}
@@ -250,8 +249,16 @@ export default function Pricing() {
                 </div>
                 <h3 className="text-2xl font-bold text-gray-900 mb-2">Pro</h3>
                 <p className="text-gray-600 mb-4">Advanced tools for serious savers and investors.</p>
-                <div className="text-4xl font-bold text-gray-900 mb-6">
-                  ${billingPeriod === 'annual' ? '99' : '9.99'}/month
+                <div className="mb-6">
+                  <div className="text-4xl font-bold text-gray-900">
+                    ${billingPeriod === 'annual' ? '99' : '9.99'}{billingPeriod === 'annual' ? '/year' : '/month'}
+                  </div>
+                  {billingPeriod === 'annual' && (
+                    <div className="flex items-center justify-center space-x-2 mt-2">
+                      <span className="text-lg text-gray-500 line-through">$119.88/year</span>
+                      <span className="text-sm text-green-600 font-medium">Save 17%</span>
+                    </div>
+                  )}
                 </div>
                 <button 
                   onClick={() => navigate('/signup')}
@@ -320,8 +327,16 @@ export default function Pricing() {
                 </div>
                 <h3 className="text-2xl font-bold text-gray-900 mb-2">Premium</h3>
                 <p className="text-gray-600 mb-4">Complete financial operating system for power users.</p>
-                <div className="text-4xl font-bold text-gray-900 mb-6">
-                  ${billingPeriod === 'annual' ? '199' : '19.99'}/month
+                <div className="mb-6">
+                  <div className="text-4xl font-bold text-gray-900">
+                    ${billingPeriod === 'annual' ? '199' : '19.99'}{billingPeriod === 'annual' ? '/year' : '/month'}
+                  </div>
+                  {billingPeriod === 'annual' && (
+                    <div className="flex items-center justify-center space-x-2 mt-2">
+                      <span className="text-lg text-gray-500 line-through">$239.88/year</span>
+                      <span className="text-sm text-green-600 font-medium">Save 17%</span>
+                    </div>
+                  )}
                 </div>
                 <button 
                   onClick={() => navigate('/signup')}
@@ -401,7 +416,13 @@ export default function Pricing() {
                     <tr className="border-b border-gray-200">
                       <th className="text-left p-6 font-semibold text-gray-900">Features</th>
                       <th className="text-center p-6 font-semibold text-gray-900">Free</th>
-                      <th className="text-center p-6 font-semibold text-white bg-purple-600 rounded-t-lg">Pro</th>
+                      <th className="text-center p-6">
+                        <div className="inline-flex items-center justify-center">
+                          <div className="bg-purple-600 text-white px-6 py-2 rounded-full font-semibold">
+                            Pro
+                          </div>
+                        </div>
+                      </th>
                       <th className="text-center p-6 font-semibold text-gray-900">Premium</th>
                     </tr>
                   </thead>
@@ -416,26 +437,26 @@ export default function Pricing() {
                     <tr className="border-b border-gray-200">
                       <td className="p-6 text-gray-900">AI Personal CFO</td>
                       <td className="p-6 text-center text-gray-500">—</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
                     </tr>
                     <tr className="border-b border-gray-200">
                       <td className="p-6 text-gray-900">Smart Savings Recommendations</td>
                       <td className="p-6 text-center text-gray-500">Basic</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
                     </tr>
                     <tr className="border-b border-gray-200">
                       <td className="p-6 text-gray-900">Automated Bill Categorization</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
                     </tr>
                     <tr className="border-b border-gray-200">
                       <td className="p-6 text-gray-900">Predictive Spending Alerts</td>
                       <td className="p-6 text-center text-gray-500">—</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
                     </tr>
 
                     {/* Investment Optimization */}
@@ -443,7 +464,7 @@ export default function Pricing() {
                       <td className="p-6 font-semibold text-gray-900">Investment Optimization</td>
                       <td className="p-6 text-center text-gray-500">—</td>
                       <td className="p-6 text-center text-gray-500">Basic</td>
-                      <td className="p-6 text-center text-purple-600">Advanced</td>
+                      <td className="p-6 text-center text-gray-900">Advanced</td>
                     </tr>
 
                     {/* Accounts & Connections */}
@@ -456,32 +477,32 @@ export default function Pricing() {
                     <tr className="border-b border-gray-200">
                       <td className="p-6 text-gray-900">Bank Account Connections</td>
                       <td className="p-6 text-center text-gray-900">2 accounts</td>
-                      <td className="p-6 text-center text-purple-600">Unlimited</td>
-                      <td className="p-6 text-center text-purple-600">Unlimited</td>
+                      <td className="p-6 text-center text-gray-900">Unlimited</td>
+                      <td className="p-6 text-center text-gray-900">Unlimited</td>
                     </tr>
                     <tr className="border-b border-gray-200">
                       <td className="p-6 text-gray-900">Credit Card Tracking</td>
                       <td className="p-6 text-center text-gray-900">1 card</td>
-                      <td className="p-6 text-center text-purple-600">Unlimited</td>
-                      <td className="p-6 text-center text-purple-600">Unlimited</td>
+                      <td className="p-6 text-center text-gray-900">Unlimited</td>
+                      <td className="p-6 text-center text-gray-900">Unlimited</td>
                     </tr>
                     <tr className="border-b border-gray-200">
                       <td className="p-6 text-gray-900">Investment Account Sync</td>
                       <td className="p-6 text-center text-gray-500">—</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
                     </tr>
                     <tr className="border-b border-gray-200">
                       <td className="p-6 text-gray-900">Crypto Wallet Integration</td>
                       <td className="p-6 text-center text-gray-500">—</td>
                       <td className="p-6 text-center text-gray-500">—</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
                     </tr>
                     <tr className="border-b border-gray-200">
                       <td className="p-6 text-gray-900">International Accounts</td>
                       <td className="p-6 text-center text-gray-500">—</td>
                       <td className="p-6 text-center text-gray-500">—</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
                     </tr>
 
                     {/* Goals & Planning */}
@@ -494,32 +515,32 @@ export default function Pricing() {
                     <tr className="border-b border-gray-200">
                       <td className="p-6 text-gray-900">Savings Goals</td>
                       <td className="p-6 text-center text-gray-900">3 goals</td>
-                      <td className="p-6 text-center text-purple-600">Unlimited</td>
-                      <td className="p-6 text-center text-purple-600">Unlimited</td>
+                      <td className="p-6 text-center text-gray-900">Unlimited</td>
+                      <td className="p-6 text-center text-gray-900">Unlimited</td>
                     </tr>
                     <tr className="border-b border-gray-200">
                       <td className="p-6 text-gray-900">Non-custodial Goal Buckets</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
                     </tr>
                     <tr className="border-b border-gray-200">
                       <td className="p-6 text-gray-900">Advanced Goal Analytics</td>
                       <td className="p-6 text-center text-gray-500">—</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
                     </tr>
                     <tr className="border-b border-gray-200">
                       <td className="p-6 text-gray-900">Custom Goal Categories</td>
                       <td className="p-6 text-center text-gray-500">—</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
                     </tr>
                     <tr className="border-b border-gray-200">
                       <td className="p-6 text-gray-900">Goal Sharing & Collaboration</td>
                       <td className="p-6 text-center text-gray-500">—</td>
                       <td className="p-6 text-center text-gray-500">—</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
                     </tr>
 
                     {/* Support & Services */}
@@ -531,33 +552,33 @@ export default function Pricing() {
                     </tr>
                     <tr className="border-b border-gray-200">
                       <td className="p-6 text-gray-900">Email Support</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
                     </tr>
                     <tr className="border-b border-gray-200">
                       <td className="p-6 text-gray-900">Priority Support</td>
                       <td className="p-6 text-center text-gray-500">—</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
                     </tr>
                     <tr className="border-b border-gray-200">
                       <td className="p-6 text-gray-900">Phone Support</td>
                       <td className="p-6 text-center text-gray-500">—</td>
                       <td className="p-6 text-center text-gray-500">—</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
                     </tr>
                     <tr className="border-b border-gray-200">
                       <td className="p-6 text-gray-900">Financial Advisor Access</td>
                       <td className="p-6 text-center text-gray-500">—</td>
                       <td className="p-6 text-center text-gray-500">—</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
                     </tr>
                     <tr className="border-b border-gray-200">
                       <td className="p-6 text-gray-900">White-glove Onboarding</td>
                       <td className="p-6 text-center text-gray-500">—</td>
                       <td className="p-6 text-center text-gray-500">—</td>
-                      <td className="p-6 text-center text-purple-600">✓</td>
+                      <td className="p-6 text-center text-gray-900">✓</td>
                     </tr>
                   </tbody>
                 </table>
@@ -574,29 +595,46 @@ export default function Pricing() {
             </div>
 
             <div className="grid md:grid-cols-2 gap-6">
-              {faqs.map((faq, index) => (
-                <div key={index} className="bg-white rounded-xl p-6 shadow-lg border border-gray-200">
-                  <button
-                    onClick={() => toggleFaq(index)}
-                    className="w-full flex justify-between items-start text-left"
-                  >
-                    <h3 className="font-bold text-gray-900 text-lg mb-3">{faq.question}</h3>
-                    {expandedFaq === index ? (
-                      <ChevronUp className="w-5 h-5 text-gray-500 flex-shrink-0 ml-4" />
-                    ) : (
-                      <ChevronDown className="w-5 h-5 text-gray-500 flex-shrink-0 ml-4" />
-                    )}
-                  </button>
-                  {expandedFaq === index && (
-                    <p className="text-gray-600 leading-relaxed">{faq.answer}</p>
-                  )}
+              {/* FAQ Item 1 */}
+              <div className="bg-white rounded-xl p-6 shadow-lg border border-gray-200 hover:shadow-xl hover:border-purple-200 transition-all duration-300 cursor-pointer">
+                <h3 className="font-bold text-gray-900 text-lg mb-3">Is there a free trial?</h3>
+                <p className="text-gray-600 leading-relaxed">Yes! All paid plans come with a 30-day free trial. No credit card required to start.</p>
+              </div>
+
+              {/* FAQ Item 2 */}
+              <div className="bg-white rounded-xl p-6 shadow-lg border border-gray-200 hover:shadow-xl hover:border-purple-200 transition-all duration-300 cursor-pointer">
+                <h3 className="font-bold text-gray-900 text-lg mb-3">Can I change plans anytime?</h3>
+                <p className="text-gray-600 leading-relaxed">Absolutely. You can upgrade, downgrade, or cancel your plan at any time from your account settings.</p>
+              </div>
+
+              {/* FAQ Item 3 */}
+              <div className="bg-white rounded-xl p-6 shadow-lg border border-gray-200 hover:shadow-xl hover:border-purple-200 transition-all duration-300 cursor-pointer">
+                <h3 className="font-bold text-gray-900 text-lg mb-3">Is my financial data secure?</h3>
+                <p className="text-gray-600 leading-relaxed">Your security is our top priority. We use bank-level 256-bit encryption and are SOC2 and GDPR compliant.</p>
+              </div>
+
+              {/* FAQ Item 4 */}
+              <div className="bg-white rounded-xl p-6 shadow-lg border border-gray-200 hover:shadow-xl hover:border-purple-200 transition-all duration-300 cursor-pointer">
+                <h3 className="font-bold text-gray-900 text-lg mb-3">Do you store my bank credentials?</h3>
+                <p className="text-gray-600 leading-relaxed">No, we never store your bank login details. We use secure, read-only connections through trusted partners like Plaid.</p>
+              </div>
+
+              {/* FAQ Item 5 */}
+              <div className="bg-white rounded-xl p-6 shadow-lg border border-gray-200 hover:shadow-xl hover:border-purple-200 transition-all duration-300 cursor-pointer">
+                <h3 className="font-bold text-gray-900 text-lg mb-3">What payment methods do you accept?</h3>
+                <p className="text-gray-600 leading-relaxed">We accept all major credit cards, debit cards, and PayPal. All payments are processed securely.</p>
+              </div>
+
+              {/* FAQ Item 6 */}
+              <div className="bg-white rounded-xl p-6 shadow-lg border border-gray-200 hover:shadow-xl hover:border-purple-200 transition-all duration-300 cursor-pointer">
+                <h3 className="font-bold text-gray-900 text-lg mb-3">Can I get a refund?</h3>
+                <p className="text-gray-600 leading-relaxed">Yes, we offer a 30-day money-back guarantee if you're not completely satisfied with Ankfin.</p>
                 </div>
-              ))}
             </div>
           </div>
 
           {/* CTA Section */}
-          <div className="bg-gradient-to-r from-purple-600 to-pink-600 rounded-2xl p-12 text-center mb-20">
+          <div className="bg-gradient-to-r from-purple-600 to-pink-600 rounded-2xl p-12 text-center mb-2">
             <h2 className="text-4xl md:text-5xl font-bold text-white mb-6">
               Ready to Take Control of Your Finances?
             </h2>
@@ -634,9 +672,7 @@ export default function Pricing() {
             <div className="flex flex-col lg:flex-row justify-between items-start space-y-8 lg:space-y-0">
               {/* Left Side - Brand Information */}
               <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 bg-gradient-to-br from-purple-600 to-blue-600 rounded-lg flex items-center justify-center">
-                  <span className="text-white font-bold text-lg">A</span>
-                </div>
+                <img src="/ankfin-logo.png" alt="Ankfin" className="w-16 h-16 object-contain" />
                 <div>
                   <h3 className="text-xl font-bold text-gray-900">Ankfin</h3>
                   <p className="text-gray-500 text-sm">Your AI-powered Financial Operating System</p>
@@ -644,34 +680,32 @@ export default function Pricing() {
               </div>
 
               {/* Right Side - Navigation Columns */}
-              <div className="flex justify-between w-full">
+              <div className="flex w-full">
                 {/* Product Column */}
-                <div>
+                <div className="flex-1">
                   <h4 className="font-bold text-gray-900 mb-3 text-sm">Product</h4>
                   <ul className="space-y-1">
-                    <li><a href="#features" className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Features</a></li>
-                    <li><a href="#pricing" className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Pricing</a></li>
-                    <li><a href="#security" className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Security</a></li>
+                    <li><button onClick={() => navigate('/features')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Features</button></li>
+                    <li><button onClick={() => navigate('/pricing')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Pricing</button></li>
                   </ul>
                 </div>
 
                 {/* Company Column */}
-                <div>
+                <div className="flex-1">
                   <h4 className="font-bold text-gray-900 mb-3 text-sm">Company</h4>
                   <ul className="space-y-1">
-                    <li><a href="#about" className="text-gray-500 hover:text-gray-700 transition-colors text-sm">About</a></li>
-                    <li><a href="#blog" className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Blog</a></li>
-                    <li><a href="#careers" className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Careers</a></li>
+                    <li><button onClick={() => navigate('/about')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">About</button></li>
+                    <li><button onClick={() => navigate('/contact')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Contact</button></li>
                   </ul>
                 </div>
 
                 {/* Legal Column */}
-                <div>
+                <div className="flex-1">
                   <h4 className="font-bold text-gray-900 mb-3 text-sm">Legal</h4>
                   <ul className="space-y-1">
-                    <li><a href="#privacy" className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Privacy</a></li>
-                    <li><a href="#terms" className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Terms</a></li>
-                    <li><a href="#security" className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Security</a></li>
+                    <li><button onClick={() => navigate('/privacy')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Privacy</button></li>
+                    <li><button onClick={() => navigate('/terms')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Terms</button></li>
+                    <li><button onClick={() => navigate('/security')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Security</button></li>
                   </ul>
                 </div>
               </div>

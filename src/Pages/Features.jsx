@@ -29,9 +29,7 @@ export default function Features() {
               onClick={() => navigate('/')}
               className="flex items-center space-x-3 hover:opacity-80 transition-opacity"
             >
-              <div className="w-10 h-10 bg-gradient-to-br from-purple-600 to-blue-600 rounded-lg flex items-center justify-center">
-                <span className="text-white font-bold text-xl">A</span>
-              </div>
+              <img src="/ankfin-logo.png" alt="Ankfin" className="w-12 h-12 object-contain" />
               <div>
                 <h1 className="text-2xl font-bold text-gray-900">Ankfin</h1>
                 <p className="text-sm text-gray-500">Your AI CFO</p>
@@ -42,12 +40,6 @@ export default function Features() {
           {/* Right Side - Navigation Links and Buttons */}
           <div className="flex items-center space-x-8">
             <nav className="flex items-center space-x-6">
-              <button 
-                onClick={() => navigate('/')}
-                className="text-gray-700 hover:text-gray-900 transition-colors"
-              >
-                Home
-              </button>
               <span className="text-purple-600 font-semibold">Features</span>
               <button 
                 onClick={() => navigate('/pricing')}
@@ -71,7 +63,7 @@ export default function Features() {
               </button>
               <button 
                 onClick={() => navigate('/signup')}
-                className="px-6 py-2 bg-gradient-to-r from-purple-600 to-blue-600 text-white rounded-lg font-semibold hover:from-purple-700 hover:to-blue-700 transition-all flex items-center space-x-2"
+                className="px-6 py-2 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-lg font-semibold hover:from-purple-700 hover:to-purple-900 transition-all flex items-center space-x-2"
               >
                 <span>Get Started</span>
                 <ArrowRight className="w-4 h-4" />
@@ -88,15 +80,14 @@ export default function Features() {
             {/* Left Column - Hero Content */}
             <div>
               {/* AI Tag */}
-              <div className="inline-flex items-center space-x-2 bg-purple-50 text-purple-700 px-4 py-2 rounded-full mb-8">
-                <Zap className="w-4 h-4" />
+              <div className="inline-flex items-center space-x-2 bg-purple-100 text-purple-700 px-4 py-2 rounded-full mb-8">
+                <Zap className="w-4 h-4 text-purple-700" />
                 <span className="text-sm font-medium">AI-Powered Financial Management</span>
               </div>
 
               {/* Main Headline */}
-              <h1 className="text-5xl md:text-6xl font-bold mb-6 leading-tight">
-                <span className="text-gray-900">Your Personal</span>
-                <br />
+              <h1 className="text-4xl md:text-5xl font-bold mb-6 leading-tight">
+                <span className="text-gray-900">Your Personal </span>
                 <span className="text-purple-600">AI CFO for</span>
                 <br />
                 <span className="text-gray-900">Smarter Money</span>
@@ -128,7 +119,7 @@ export default function Features() {
               </div>
 
               {/* Trust Badges */}
-              <div className="flex flex-wrap items-center space-x-8 space-y-4">
+              <div className="flex items-center space-x-8">
                 <div className="flex items-center space-x-2 text-green-600">
                   <Shield className="w-5 h-5" />
                   <span className="text-sm font-medium">Bank-Level Security</span>
@@ -146,12 +137,20 @@ export default function Features() {
 
             {/* Right Column - Dashboard Preview Card */}
             <div className="flex justify-center lg:justify-end">
-              <div className="bg-white rounded-2xl p-8 shadow-xl border border-gray-100 w-full max-w-md">
+              <div className="relative">
+                {/* Multiple layered background effects */}
+                <div className="absolute -inset-8 bg-gradient-to-br from-white via-purple-50 to-white rounded-3xl blur-xl opacity-80"></div>
+                <div className="absolute -inset-6 bg-gradient-to-br from-purple-100 via-purple-50 to-purple-100 rounded-3xl blur-lg opacity-70"></div>
+                <div className="absolute -inset-4 bg-gradient-to-br from-purple-200 via-purple-100 to-purple-200 rounded-2xl blur-md opacity-50"></div>
+                <div className="absolute -inset-2 bg-gradient-to-br from-purple-300 via-purple-200 to-purple-300 rounded-2xl blur-sm opacity-30"></div>
+                
+                {/* Main card */}
+                <div className="relative bg-purple-50 rounded-2xl p-8 shadow-2xl border border-purple-200 w-full max-w-lg">
                 {/* Card Header */}
                 <div className="flex justify-between items-start mb-6">
                   <div>
                     <h3 className="text-xl font-bold text-gray-900">Monthly Overview</h3>
-                    <p className="text-gray-500 text-sm">December 2024</p>
+                    <p className="text-gray-500 text-sm">August 2025</p>
                   </div>
                   <div className="bg-green-100 text-green-700 px-3 py-1 rounded-full text-sm font-medium">
                     +12.5%
@@ -180,20 +179,21 @@ export default function Features() {
                 </div>
 
                 {/* AI Recommendation */}
-                <div className="bg-purple-50 rounded-xl p-4">
+                <div className="bg-white rounded-xl p-4 border border-purple-100">
                   <div className="flex items-center space-x-2 mb-3">
                     <Lightbulb className="w-5 h-5 text-purple-600" />
                     <span className="font-semibold text-gray-900">AI Recommendation</span>
-                    <div className="bg-purple-600 text-white px-2 py-1 rounded-full text-xs font-medium">
+                    <div className="bg-purple-100 text-purple-700 px-2 py-1 rounded-full text-xs font-medium">
                       New
                     </div>
                   </div>
                   <p className="text-gray-700 text-sm mb-4 italic">
                     "You can save an extra $340 this month by optimizing your subscription spending."
                   </p>
-                  <button className="w-full bg-purple-600 text-white py-2 px-4 rounded-lg font-medium hover:bg-purple-700 transition-colors">
+                  <button className="w-full bg-gradient-to-r from-purple-600 to-purple-800 text-white py-2 px-4 rounded-lg font-medium hover:from-purple-700 hover:to-purple-900 transition-all">
                     Apply Recommendation
                   </button>
+                </div>
                 </div>
               </div>
             </div>
@@ -421,9 +421,7 @@ export default function Features() {
             <div className="flex flex-col lg:flex-row justify-between items-start space-y-8 lg:space-y-0">
               {/* Left Side - Brand Information */}
               <div className="flex items-center space-x-3">
-                <div className="w-10 h-10 bg-gradient-to-br from-purple-600 to-blue-600 rounded-lg flex items-center justify-center">
-                  <span className="text-white font-bold text-lg">A</span>
-                </div>
+                <img src="/ankfin-logo.png" alt="Ankfin" className="w-16 h-16 object-contain" />
                 <div>
                   <h3 className="text-xl font-bold text-gray-900">Ankfin</h3>
                   <p className="text-gray-500 text-sm">Your AI-powered Financial Operating System</p>
@@ -431,34 +429,32 @@ export default function Features() {
               </div>
 
               {/* Right Side - Navigation Columns */}
-              <div className="flex justify-between w-full">
+              <div className="flex w-full">
                 {/* Product Column */}
-                <div>
+                <div className="flex-1">
                   <h4 className="font-bold text-gray-900 mb-3 text-sm">Product</h4>
                   <ul className="space-y-1">
-                    <li><a href="#features" className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Features</a></li>
-                    <li><a href="#pricing" className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Pricing</a></li>
-                    <li><a href="#security" className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Security</a></li>
+                    <li><button onClick={() => navigate('/features')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Features</button></li>
+                    <li><button onClick={() => navigate('/pricing')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Pricing</button></li>
                   </ul>
                 </div>
 
                 {/* Company Column */}
-                <div>
+                <div className="flex-1">
                   <h4 className="font-bold text-gray-900 mb-3 text-sm">Company</h4>
                   <ul className="space-y-1">
-                    <li><a href="#about" className="text-gray-500 hover:text-gray-700 transition-colors text-sm">About</a></li>
-                    <li><a href="#blog" className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Blog</a></li>
-                    <li><a href="#careers" className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Careers</a></li>
+                    <li><button onClick={() => navigate('/about')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">About</button></li>
+                    <li><button onClick={() => navigate('/contact')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Contact</button></li>
                   </ul>
                 </div>
 
                 {/* Legal Column */}
-                <div>
+                <div className="flex-1">
                   <h4 className="font-bold text-gray-900 mb-3 text-sm">Legal</h4>
                   <ul className="space-y-1">
-                    <li><a href="#privacy" className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Privacy</a></li>
-                    <li><a href="#terms" className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Terms</a></li>
-                    <li><a href="#security" className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Security</a></li>
+                    <li><button onClick={() => navigate('/privacy')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Privacy</button></li>
+                    <li><button onClick={() => navigate('/terms')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Terms</button></li>
+                    <li><button onClick={() => navigate('/security')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Security</button></li>
                   </ul>
                 </div>
               </div>

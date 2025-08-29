@@ -11,7 +11,7 @@ function SplitRow({ icon, title, desc, percent, amount, color }) {
   const badge = colorMap[color || 'slate'];
 
   return (
-    <div className="flex items-center justify-between rounded-2xl border border-gray-200 bg-white px-5 py-4">
+    <div className="flex items-center justify-between rounded-2xl border border-gray-200 bg-white px-5 py-4 hover:shadow-lg hover:border-gray-300 transition-all duration-300 cursor-pointer">
       <div className="flex items-start gap-3">
         <span className={`flex h-8 w-8 items-center justify-center rounded-full ${badge}`}>{icon}</span>
         <div>
@@ -73,9 +73,9 @@ export default function OnboardingStep6() {
           <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
             <div className="flex items-center gap-4">
               <button onClick={() => navigate('/onboarding/step-5')} className="text-sm text-gray-500 hover:text-gray-700">Back</button>
-              <button className="text-sm text-gray-500 hover:text-gray-700">Skip Setup</button>
+              <button onClick={() => navigate('/app')} className="text-sm text-gray-500 hover:text-gray-700">Skip Setup</button>
             </div>
-            <button onClick={() => navigate('/onboarding/step-7')} className="inline-flex items-center justify-center px-5 py-2 rounded-lg bg-purple-700 text-white text-sm font-semibold hover:bg-purple-800">
+            <button onClick={() => navigate('/onboarding/step-7')} className="inline-flex items-center justify-center px-5 py-2 rounded-lg bg-gradient-to-r from-purple-600 to-purple-800 text-white text-sm font-semibold hover:from-purple-700 hover:to-purple-900 transition-all">
               Continue<span className="ml-2">→</span>
             </button>
           </div>
