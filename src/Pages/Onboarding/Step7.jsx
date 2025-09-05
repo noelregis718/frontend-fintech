@@ -1,12 +1,41 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../services/auth/AuthContext';
+import { CheckCircle } from 'lucide-react';
+import toast from 'react-hot-toast';
 
 export default function OnboardingStep7() {
   const navigate = useNavigate();
+  const { user, dispatch } = useAuth();
 
-  const handleCompleteSetup = () => {
-    // Simply navigate to dashboard without any authentication
-    navigate('/app');
+  const handleCompleteSetup = async () => {
+    try {
+      // Mark onboarding as completed in the backend
+      // For now, we'll just update the local state and navigate
+      // In a real app, you'd call an API to update the user's onboarding status
+      
+      console.log('🎉 Onboarding completed for user:', user?.email);
+      
+      // Update user context to mark onboarding as completed
+      if (user) {
+        dispatch({ 
+          type: 'UPDATE_USER', 
+          payload: { 
+            ...user, 
+            onboardingCompleted: true 
+          } 
+        });
+      }
+      
+      toast.success('Welcome to AnkFin! Your setup is complete.');
+      
+      // Navigate to dashboard
+      navigate('/app');
+    } catch (error) {
+      console.error('Error completing onboarding:', error);
+      toast.error('There was an issue completing setup. Redirecting to dashboard...');
+      navigate('/app');
+    }
   };
 
   return (
@@ -18,7 +47,7 @@ export default function OnboardingStep7() {
             <h1 className="text-2xl font-bold text-gray-900">You're All Set!</h1>
             <p className="text-sm text-gray-500 mt-1">Your AI CFO is now active</p>
           </div>
-          <div className="text-xs px-3 py-1 rounded-full bg-purple-100 text-purple-700">Step 7 of 7</div>
+          <div className="text-xs px-3 py-1 rounded-full bg-purple-100 text-purple-700 group cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-200/50 hover:bg-purple-200">Step 7 of 7</div>
         </div>
 
         {/* Progress Bar */}
@@ -35,13 +64,19 @@ export default function OnboardingStep7() {
 
             {/* Center Check Icon */}
             <div className="flex items-center justify-center mt-8 mb-8">
-              <div className="w-20 h-20 rounded-2xl bg-emerald-500 flex items-center justify-center text-white text-3xl">✔</div>
+              <div className="w-24 h-24 rounded-3xl bg-green-500 flex items-center justify-center text-white shadow-lg">
+                <CheckCircle className="w-14 h-14" />
+              </div>
             </div>
 
             {/* Two status cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center hover:shadow-lg hover:border-emerald-300 transition-all duration-300 cursor-pointer">
-                <div className="text-emerald-600 text-2xl mb-2">✔</div>
+                <div className="flex justify-center mb-2">
+                  <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
+                    <CheckCircle className="w-5 h-5 text-green-600" />
+                  </div>
+                </div>
                 <div className="font-semibold text-gray-900">Split Engine Active</div>
                 <div className="text-sm text-gray-600 mt-2">Your paychecks will be automatically sorted</div>
               </div>

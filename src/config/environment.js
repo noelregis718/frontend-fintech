@@ -1,11 +1,11 @@
 export const ENV = {
 	nodeEnv: process.env.NODE_ENV || 'development',
-	msw: 'true', // Enable MSW for development
+	msw: 'false', // Disable MSW to use real backend API
 	// Real Backend API Configuration
-	apiUrl: process.env.REACT_APP_API_URL || 'http://3.83.201.164:3003/api',
+	apiUrl: 'https://ankfin.com/api', // Force real backend API
 	// Feature Flags
-	usePostmanMock: false, // Use MSW instead of Postman mock
-	useMsw: true, // Enable MSW for development
+	usePostmanMock: false, // Use real backend API
+	useMsw: false, // Disable MSW to use real backend API
 };
 
 

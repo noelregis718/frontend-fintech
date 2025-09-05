@@ -1,5 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { CreditCard, CheckCircle, Lock } from 'lucide-react';
 
 export default function OnboardingStep3() {
   const navigate = useNavigate();
@@ -12,7 +13,7 @@ export default function OnboardingStep3() {
             <h1 className="text-2xl font-bold text-gray-900">Connect Your Financial Accounts</h1>
             <p className="text-sm text-gray-500 mt-1">Secure, encrypted, and private</p>
           </div>
-          <div className="text-xs px-3 py-1 rounded-full bg-purple-100 text-purple-700">Step 3 of 7</div>
+          <div className="text-xs px-3 py-1 rounded-full bg-purple-100 text-purple-700 group cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-200/50 hover:bg-purple-200">Step 3 of 7</div>
         </div>
 
         {/* Progress Bar */}
@@ -29,29 +30,27 @@ export default function OnboardingStep3() {
 
             {/* Center Lock Icon */}
             <div className="flex items-center justify-center mt-8 mb-6">
-              <div className="w-20 h-20 rounded-2xl bg-purple-600/90 flex items-center justify-center text-white text-2xl">🔒</div>
+              <div className="w-20 h-20 rounded-2xl flex items-center justify-center">
+                <Lock className="w-10 h-10 text-purple-600" />
+              </div>
             </div>
 
             {/* Security badges */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-center mb-8">
-              <div>
-                <div className="text-emerald-600 text-xl mb-2">✔</div>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-center mb-8 max-w-md mx-auto">
+              <div className="flex items-center justify-center space-x-2">
+                <CheckCircle className="w-5 h-5 text-green-600" />
                 <div className="text-sm text-gray-900 font-medium">256-bit Encryption</div>
               </div>
-              <div>
-                <div className="text-emerald-600 text-xl mb-2">✔</div>
+              <div className="flex items-center justify-center space-x-2">
+                <CheckCircle className="w-5 h-5 text-green-600" />
                 <div className="text-sm text-gray-900 font-medium">Read-Only Access</div>
-              </div>
-              <div>
-                <div className="text-emerald-600 text-xl mb-2">✔</div>
-                <div className="text-sm text-gray-900 font-medium">SOC2 Compliant</div>
               </div>
             </div>
 
             {/* Connect Accounts Panel */}
             <div className="rounded-2xl border border-purple-200 bg-purple-50 text-left p-6 max-w-3xl mx-auto">
-              <div className="flex items-center gap-2 text-gray-800 font-semibold">
-                <span>▤</span>
+              <div className="flex items-center gap-3 text-gray-800 font-semibold">
+                <CreditCard className="w-5 h-5 text-purple-600" />
                 <span>Connect Your Accounts</span>
               </div>
               <p className="text-sm text-gray-600 mt-2">

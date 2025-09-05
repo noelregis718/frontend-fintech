@@ -1,5 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { CreditCard, PiggyBank, Divide } from 'lucide-react';
 
 function SplitRow({ icon, title, desc, percent, amount, color }) {
   const colorMap = {
@@ -38,7 +39,7 @@ export default function OnboardingStep6() {
             <h1 className="text-2xl font-bold text-gray-900">Configure Your Split Engine</h1>
             <p className="text-sm text-gray-500 mt-1">Automatic money sorting</p>
           </div>
-          <div className="text-xs px-3 py-1 rounded-full bg-purple-100 text-purple-700">Step 6 of 7</div>
+          <div className="text-xs px-3 py-1 rounded-full bg-purple-100 text-purple-700 group cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-200/50 hover:bg-purple-200">Step 6 of 7</div>
         </div>
 
         {/* Progress Bar */}
@@ -53,17 +54,37 @@ export default function OnboardingStep6() {
               Every paycheck will be automatically divided into bills, savings, and spending buckets.
             </p>
 
-            {/* Center Pie Icon */}
+            {/* Center Logo - Custom split engine logo */}
             <div className="flex items-center justify-center mt-8 mb-6">
-              <div className="w-16 h-16 rounded-2xl bg-purple-600/90 flex items-center justify-center text-white text-2xl">◔</div>
+              <div className="w-20 h-20 flex items-center justify-center">
+                <img 
+                  src="/789.png" 
+                  alt="Split Engine" 
+                  className="w-16 h-16 object-contain"
+                />
+              </div>
             </div>
 
             <p className="text-gray-600 mb-8">Configure how your paycheck should be automatically divided. You can adjust these anytime.</p>
 
             <div className="space-y-4 text-left max-w-3xl mx-auto">
-              <SplitRow icon="💳" title="Bills & Essentials" desc="Rent, utilities, groceries" percent="50%" amount="$2500" color="rose" />
-              <SplitRow icon="💰" title="Savings & Goals" desc="Emergency fund, goals" percent="30%" amount="$1500" color="emerald" />
-              <SplitRow icon="🎉" title="Discretionary Spending" desc="Entertainment, dining" percent="20%" amount="$1000" color="indigo" />
+              <SplitRow 
+                icon={<CreditCard className="w-5 h-5" />}
+                title="Bills & Essentials" 
+                desc="Rent, utilities, groceries" 
+                percent="50%" 
+                amount="$2500" 
+                color="rose" 
+              />
+              <SplitRow 
+                icon={<PiggyBank className="w-5 h-5" />}
+                title="Savings & Goals" 
+                desc="Emergency fund, goals" 
+                percent="30%" 
+                amount="$1500" 
+                color="emerald" 
+              />
+              <SplitRow icon="$" title="Discretionary Spending" desc="Entertainment, dining" percent="20%" amount="$1000" color="indigo" />
             </div>
           </div>
         </div>

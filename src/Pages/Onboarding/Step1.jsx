@@ -1,8 +1,31 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../services/auth/AuthContext';
+import { Bot } from 'lucide-react';
 
 export default function OnboardingStep1() {
   const navigate = useNavigate();
+  const { user, isAuthenticated } = useAuth();
+
+  // Redirect to signup if not authenticated
+  useEffect(() => {
+    if (!isAuthenticated || !user) {
+      console.log('🚫 User not authenticated, redirecting to signup');
+      navigate('/signup?tab=signup');
+    }
+  }, [isAuthenticated, user, navigate]);
+
+  // Show loading while checking authentication
+  if (!isAuthenticated || !user) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-white">
@@ -13,7 +36,7 @@ export default function OnboardingStep1() {
             <h1 className="text-2xl font-bold text-gray-900">Welcome to Your Financial Operating System</h1>
             <p className="text-sm text-gray-500 mt-1">Meet your AI CFO that never sleeps</p>
           </div>
-          <div className="text-xs px-3 py-1 rounded-full bg-purple-100 text-purple-700">Step 1 of 7</div>
+          <div className="text-xs px-3 py-1 rounded-full bg-purple-100 text-purple-700 group cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-200/50 hover:bg-purple-200">Step 1 of 7</div>
         </div>
 
         {/* Progress Bar */}
@@ -31,8 +54,8 @@ export default function OnboardingStep1() {
 
             {/* Center Icon */}
             <div className="flex items-center justify-center mt-8 mb-6">
-              <div className="w-20 h-20 rounded-2xl bg-purple-600/90 flex items-center justify-center text-white text-2xl">
-                🤖
+              <div className="w-20 h-20 rounded-2xl flex items-center justify-center">
+                <Bot className="w-10 h-10 text-purple-600" />
               </div>
             </div>
 

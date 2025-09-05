@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ReceiptService } from '../services/api/receiptService';
 import { TransactionService } from '../services/api/transactionService';
+import { useAuth } from '../services/auth/AuthContext';
 // Backend integration: upload image as base64 and let backend OCR extract
 // If backend exposes direct upload URL, replace this with that call.
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
@@ -256,26 +257,90 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
 };
 
 export default function ReceiptsPage() {
-  // Use the hook for backend integration
+  // Get authentication state from AuthContext
+  const { user, isAuthenticated, loading: authLoading } = useAuth();
+  
+  // State for upload modal
+  const [showUploadModal, setShowUploadModal] = useState(false);
+  
+  // Use the hook for backend integration - only execute when authenticated
   const { 
     receipts, 
     loading: receiptsLoading, 
     error: receiptsError, 
     uploadReceipt, 
+    updateReceipt,
+    deleteReceipt,
     createTransactionFromReceipt,
     refetch 
-  } = useReceipts();
+  } = useReceipts({}, isAuthenticated);
+
+  // Show loading state while AuthContext is initializing
+  if (authLoading) {
+    return (
+      <div className="min-h-screen p-6 bg-slate-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading receipt capture...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Show message if not authenticated
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen p-6 bg-slate-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <FileText className="w-6 h-6 text-gray-400" />
+          </div>
+          <h3 className="text-lg font-semibold text-gray-900 mb-2">Authentication Required</h3>
+          <p className="text-gray-600">Please log in to access your receipts.</p>
+        </div>
+      </div>
+    );
+  }
+
+
+
+  // Trigger receipts fetch when authentication becomes available
+  useEffect(() => {
+    if (isAuthenticated && !authLoading) {
+      // Add a longer delay to prevent rate limiting
+      const timeoutId = setTimeout(() => {
+        refetch();
+      }, 2000);
+      
+      return () => clearTimeout(timeoutId);
+    }
+  }, [isAuthenticated, authLoading, refetch]);
 
   // Handle receipts errors
   useEffect(() => {
     if (receiptsError) {
-      console.error('❌ Receipts error:', receiptsError);
-      console.error('❌ Error response:', receiptsError?.response?.data);
-      console.error('❌ Error status:', receiptsError?.response?.status);
+      console.error('❌ Receipts Error:', receiptsError.message);
+      console.error('❌ Status:', receiptsError?.response?.status || 'No status');
       
-      toast.error(`Failed to load receipts: ${receiptsError?.response?.data?.message || receiptsError?.message || 'Unknown error'}`);
+      // Check for different types of errors
+      if (receiptsError.message?.includes('Authentication failed') || receiptsError.message?.includes('401') || receiptsError?.response?.status === 401) {
+        toast.error('Authentication expired. Please refresh the page or log in again.');
+      } else if (receiptsError.message?.includes('Rate limit') || receiptsError?.response?.status === 429) {
+        toast.error('Too many requests. Please wait a moment and try again.');
+        // Auto-retry after a longer delay for rate limiting
+        setTimeout(() => {
+          refetch();
+        }, 10000);
+      } else if (receiptsError.request && !receiptsError.response) {
+        // Network/CORS error
+        toast.error('Network error. Please check your connection and try again.');
+      } else {
+        toast.error(`Failed to load receipts: ${receiptsError?.response?.data?.message || receiptsError?.message || 'Unknown error'}`);
+      }
     }
-  }, [receiptsError]);
+  }, [receiptsError, refetch]);
+
+
 
   const handleReceiptSaved = async (created) => {
     if (created) {
@@ -291,13 +356,17 @@ export default function ReceiptsPage() {
         <div className="flex items-center justify-between">
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Receipt Capture</h1>
-            <p className="text-gray-600 mt-2">Upload and manage your receipts with AI-powered extraction</p>
+            <p className="text-gray-600 mt-2">
+              Upload and manage your receipts with AI-powered extraction
+            </p>
           </div>
           <Button onClick={() => setShowUploadModal(true)} className="flex items-center gap-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white">
             <Upload className="w-4 h-4" />
             Upload Receipt
           </Button>
         </div>
+
+
 
         <ReceiptUploader onUploadSuccess={handleReceiptSaved} />
 

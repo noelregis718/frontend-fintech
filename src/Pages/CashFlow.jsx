@@ -20,6 +20,8 @@ import { motion } from "framer-motion";
 import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip, PieChart as RechartsPieChart, Pie, Cell } from 'recharts';
 import { toast } from "react-hot-toast";
 import apiClient from "../services/api/apiClient";
+import { CashFlowService } from "../services/api/cashFlowService";
+import { useAuth } from "../services/auth/AuthContext";
 
 export default function CashFlow() {
   const [timeframe, setTimeframe] = useState('30');
@@ -33,6 +35,9 @@ export default function CashFlow() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
+  // Get authentication state
+  const { user, isAuthenticated, loading: authLoading } = useAuth();
+
   // Convert timeframe to API parameters
   const apiParams = {
     period: timeframe === '7' ? 'weekly' : 'monthly',
@@ -43,20 +48,32 @@ export default function CashFlow() {
   const fetchForecast = async () => {
     try {
       console.log('🚀 Fetching cash flow forecast with params:', apiParams);
-      const query = new URLSearchParams({
-        period: apiParams.period,
-        months_ahead: apiParams.months_ahead,
-        include_goals: true
-      }).toString();
-      
-      const response = await apiClient.get(`/cash-flow/forecast?${query}`);
+      const response = await CashFlowService.getForecast(apiParams);
       console.log('✅ Cash flow forecast response:', response.data);
       setForecastData(response.data);
       setError(null);
     } catch (err) {
       console.error('❌ Cash flow forecast error:', err);
-      setError('Failed to load cash flow forecast');
-      toast.error('Failed to load cash flow forecast. Please try again.');
+      
+      // Enhanced error handling
+      if (err.message?.includes('Authentication failed') || err.message?.includes('401') || err?.response?.status === 401) {
+        setError('Authentication expired. Please refresh the page or log in again.');
+        toast.error('Authentication expired. Please refresh the page or log in again.');
+      } else if (err.message?.includes('Rate limit') || err?.response?.status === 429) {
+        setError('Too many requests. Please wait a moment and try again.');
+        toast.error('Too many requests. Please wait a moment and try again.');
+        // Auto-retry after a delay for rate limiting
+        setTimeout(() => {
+          fetchForecast();
+        }, 10000);
+      } else if (err.request && !err.response) {
+        // Network/CORS error
+        setError('Network error. Please check your connection and try again.');
+        toast.error('Network error. Please check your connection and try again.');
+      } else {
+        setError('Failed to load cash flow forecast');
+        toast.error(`Failed to load cash flow forecast: ${err?.response?.data?.message || err?.message || 'Unknown error'}`);
+      }
     }
   };
 
@@ -64,28 +81,49 @@ export default function CashFlow() {
   const fetchAnalytics = async () => {
     try {
       console.log('🚀 Fetching spending analytics with period:', apiParams.period);
-      const query = new URLSearchParams({
-        period: apiParams.period
-      }).toString();
       
-      const response = await apiClient.get(`/analytics/spending?${query}`);
+      const response = await CashFlowService.getSpendingAnalytics(apiParams);
       console.log('✅ Spending analytics response:', response.data);
       setAnalyticsData(response.data);
       setError(null);
     } catch (err) {
       console.error('❌ Spending analytics error:', err);
-      setError('Failed to load spending analytics');
-      toast.error('Failed to load spending analytics. Please try again.');
+      
+      // Enhanced error handling
+      if (err.message?.includes('Authentication failed') || err.message?.includes('401') || err?.response?.status === 401) {
+        setError('Authentication expired. Please refresh the page or log in again.');
+        toast.error('Authentication expired. Please refresh the page or log in again.');
+      } else if (err.message?.includes('Rate limit') || err?.response?.status === 429) {
+        setError('Too many requests. Please wait a moment and try again.');
+        toast.error('Too many requests. Please wait a moment and try again.');
+        // Auto-retry after a delay for rate limiting
+        setTimeout(() => {
+          fetchAnalytics();
+        }, 10000);
+      } else if (err.request && !err.response) {
+        // Network/CORS error
+        setError('Network error. Please check your connection and try again.');
+        toast.error('Network error. Please check your connection and try again.');
+      } else {
+        setError('Failed to load spending analytics');
+        toast.error(`Failed to load spending analytics: ${err?.response?.data?.message || err?.message || 'Unknown error'}`);
+      }
     }
   };
 
-  // Load data on component mount and timeframe change
+  // Load data when authentication is ready and timeframe changes
   useEffect(() => {
+    if (!isAuthenticated || authLoading) {
+      return;
+    }
+
     const loadData = async () => {
       setLoading(true);
       setError(null);
       
       try {
+        // Add a delay to prevent rate limiting
+        await new Promise(resolve => setTimeout(resolve, 2000));
         await Promise.all([fetchForecast(), fetchAnalytics()]);
       } catch (err) {
         console.error('❌ Data loading error:', err);
@@ -96,7 +134,7 @@ export default function CashFlow() {
     };
 
     loadData();
-  }, [timeframe]);
+  }, [timeframe, isAuthenticated, authLoading]);
 
   // Generate chart data from forecast
   const chartData = React.useMemo(() => {
@@ -200,6 +238,39 @@ export default function CashFlow() {
     toast.success('Data refreshed successfully!');
   };
 
+  // Show loading state while AuthContext initializes
+  if (authLoading) {
+    return (
+      <div className="min-h-screen p-6 bg-slate-50">
+        <div className="max-w-7xl mx-auto space-y-8">
+          <div className="flex items-center justify-center h-64">
+            <div className="text-center">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+              <p className="text-gray-600">Loading...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Show message if not authenticated
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen p-6 bg-slate-50">
+        <div className="max-w-7xl mx-auto space-y-8">
+          <div className="flex items-center justify-center h-64">
+            <div className="text-center">
+              <TrendingUp className="h-16 w-16 text-gray-400 mx-auto mb-4" />
+              <h2 className="text-2xl font-bold text-gray-900 mb-2">Please Sign In</h2>
+              <p className="text-gray-600">You need to be signed in to view your cash flow forecast.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen p-6 space-y-6 bg-slate-50">
       <div className="max-w-7xl mx-auto space-y-6">
@@ -267,7 +338,7 @@ export default function CashFlow() {
                       {timeframe === '7' ? '7-Day' : timeframe === '90' ? '90-Day' : '30-Day'} Cash Flow Forecast
                     </span>
                     <p className="text-sm text-gray-500 font-normal">
-                      {forecastData?.insights?.[0] || 'AI-powered financial forecasting from live data'}
+                      {user?.firstName || user?.fullName?.split(' ')[0] || user?.email?.split('@')[0] || 'User'}, {forecastData?.insights?.[0] || 'AI-powered financial forecasting from live data'}
                     </p>
                   </div>
                 </div>

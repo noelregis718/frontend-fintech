@@ -25,6 +25,7 @@ import { format } from "date-fns";
 import Pagination from "../components/common/Pagination";
 import SkeletonList from "../components/common/SkeletonList";
 import { useGoals } from "../hooks/useGoals";
+import { useAuth } from "../services/auth/AuthContext";
 import { toast } from "react-hot-toast";
 
 export default function Goals() {
@@ -51,21 +52,57 @@ export default function Goals() {
     { value: "other", label: "Other", color: "bg-gray-100 text-gray-800" }
   ];
 
+  // Get authentication state
+  const { user, isAuthenticated, loading: authLoading } = useAuth();
+
   // Use the hook instead of Redux
   const { 
     goals, 
     loading, 
     error, 
     createGoal, 
+    updateGoal,
+    deleteGoal,
+    contributeToGoal,
     refetch 
-  } = useGoals({ is_active: true });
+  } = useGoals({ is_active: true }, isAuthenticated);
+
+  // Trigger goals fetch when authentication becomes available
+  useEffect(() => {
+    if (isAuthenticated && !authLoading) {
+      // Add a delay to prevent rate limiting
+      const timeoutId = setTimeout(() => {
+        refetch();
+      }, 2000);
+      
+      return () => clearTimeout(timeoutId);
+    }
+  }, [isAuthenticated, authLoading, refetch]);
 
   // Handle goals errors
   useEffect(() => {
     if (error) {
-      toast.error('Failed to load savings goals. Please try again.');
+      console.error('🔍 Goals Error Details:', error);
+      
+      // Check for different types of errors
+      if (error.message?.includes('Authentication failed') || error.message?.includes('401') || error?.response?.status === 401) {
+        toast.error('Authentication expired. Please refresh the page or log in again.');
+      } else if (error.message?.includes('Rate limit') || error?.response?.status === 429) {
+        toast.error('Too many requests. Please wait a moment and try again.');
+        // Auto-retry after a delay for rate limiting
+        setTimeout(() => {
+          refetch();
+        }, 10000);
+      } else if (error.request && !error.response) {
+        // Network/CORS error
+        toast.error('Network error. Please check your connection and try again.');
+      } else {
+        toast.error(`Failed to load savings goals: ${error?.response?.data?.message || error?.message || 'Unknown error'}`);
+      }
     }
-  }, [error]);
+  }, [error, refetch]);
+
+
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -79,7 +116,7 @@ export default function Goals() {
 
     try {
       if (editingGoal) {
-        await SavingsGoalService.updateGoal(editingGoal.id, goalData);
+        await updateGoal(editingGoal.id, goalData);
         toast.success('Goal updated successfully!');
       } else {
         await createGoal(goalData);
@@ -125,8 +162,7 @@ export default function Goals() {
 
   const handleDelete = async (goalId) => {
     try {
-      await SavingsGoalService.deleteGoal(goalId);
-      await refetch();
+      await deleteGoal(goalId);
       toast.success('Goal deleted successfully!');
     } catch (error) {
       console.error("Error deleting goal:", error);
@@ -136,14 +172,46 @@ export default function Goals() {
 
   const handleContribute = async (goalId, amount) => {
     try {
-      await SavingsGoalService.contributeToGoal(goalId, amount);
-      await refetch();
+      await contributeToGoal(goalId, amount);
       toast.success(`Successfully contributed $${amount} to your goal!`);
     } catch (error) {
       console.error("Error contributing to goal:", error);
       toast.error('Failed to contribute to goal. Please try again.');
     }
   };
+
+  // Show loading state while AuthContext initializes
+  if (authLoading) {
+    return (
+      <div className="min-h-screen p-6 bg-slate-50">
+        <div className="max-w-7xl mx-auto space-y-8">
+          <div className="flex items-center justify-center h-64">
+            <div className="text-center">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+              <p className="text-gray-600">Loading...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Show message if not authenticated
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen p-6 bg-slate-50">
+        <div className="max-w-7xl mx-auto space-y-8">
+          <div className="flex items-center justify-center h-64">
+            <div className="text-center">
+              <Target className="h-16 w-16 text-gray-400 mx-auto mb-4" />
+              <h2 className="text-2xl font-bold text-gray-900 mb-2">Please Sign In</h2>
+              <p className="text-gray-600">You need to be signed in to view your savings goals.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   // Show error state
   if (error) {
@@ -171,20 +239,9 @@ export default function Goals() {
         <div className="flex items-end justify-between gap-4 w-full">
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Savings Goals</h1>
-            <p className="text-gray-600 mt-1">Track and manage your financial goals from backend API.</p>
-            {/* Status indicator */}
-            <div className="flex items-center gap-2 mt-2">
-              <div className={`w-2 h-2 rounded-full ${loading ? 'bg-yellow-500' : error ? 'bg-red-500' : 'bg-green-500'}`}></div>
-              <span className="text-xs text-gray-500">
-                {loading ? 'Loading goals...' : error ? 'Error loading goals' : 'Goals loaded successfully'}
-              </span>
-              {!loading && !error && goals && (
-                <Badge variant="secondary" className="bg-green-100 text-green-800 border-green-200 ml-2">
-                  <CheckCircle className="w-3 h-3 mr-1" />
-                  Live Data
-                </Badge>
-              )}
-            </div>
+            <p className="text-gray-600 mt-1">
+              {user?.firstName || user?.fullName?.split(' ')[0] || user?.email?.split('@')[0] || 'User'}, track and manage your financial goals
+            </p>
           </div>
           <Button 
             onClick={() => setShowForm(true)}
@@ -194,6 +251,8 @@ export default function Goals() {
             Add Goal
           </Button>
         </div>
+
+
 
         {/* Goals Grid */}
         {loading ? (

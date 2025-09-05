@@ -33,7 +33,16 @@ export default function WelcomeCard({ user }) {
               
               <div>
                 <h2 className="text-3xl font-bold mb-2">
-                  {getGreeting()}, {user?.full_name?.split(' ')[0] || 'there'}!
+                  {getGreeting()}, {(() => {
+                    // Try multiple ways to get the user's first name
+                    const fullName = user?.fullName || user?.full_name || '';
+                    const firstName = user?.firstName || user?.first_name || '';
+                    
+                    if (firstName) return firstName;
+                    if (fullName) return fullName.split(' ')[0];
+                    if (user?.email) return user.email.split('@')[0];
+                    return 'there';
+                  })()}!
                 </h2>
                 <p className="text-xl text-white/90 leading-relaxed">
                   You're on track to save <span className="font-bold text-yellow-300">$347</span> this month.

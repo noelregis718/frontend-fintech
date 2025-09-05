@@ -16,6 +16,8 @@ import { motion } from "framer-motion";
 export default function HeroSection({ user, forecast }) {
   const [showBalance, setShowBalance] = useState(true);
   
+
+  
   const getGreeting = () => {
     const hour = new Date().getHours();
     if (hour < 12) return "Good morning";
@@ -44,7 +46,16 @@ export default function HeroSection({ user, forecast }) {
               
               <div className="space-y-2">
                 <h1 className="text-3xl lg:text-4xl font-bold leading-tight whitespace-nowrap">
-                  {getGreeting()}, {user?.full_name?.split(' ')[0] || 'Innovator'}!
+                  {getGreeting()}, {(() => {
+                    // Try multiple ways to get the user's first name
+                    const fullName = user?.fullName || user?.full_name || '';
+                    const firstName = user?.firstName || user?.first_name || '';
+                    
+                    if (firstName) return firstName;
+                    if (fullName) return fullName.split(' ')[0];
+                    if (user?.email) return user.email.split('@')[0];
+                    return 'User';
+                  })()}!
                 </h1>
                 <p className="text-lg text-indigo-200">
                   Here's your financial overview for today.

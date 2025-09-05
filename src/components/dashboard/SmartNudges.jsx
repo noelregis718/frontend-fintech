@@ -21,11 +21,11 @@ export default function SmartNudges() {
             <span className="text-xl font-bold text-gray-800">Smart Nudges</span>
           </div>
           <div className="flex items-center gap-2">
-            <Badge className="bg-purple-100 text-purple-700 text-xs font-medium">
+            <Badge className="bg-purple-100 text-purple-700 text-xs font-medium whitespace-nowrap">
               <Star className="w-3 h-3 mr-1" />
               0 pts
             </Badge>
-            <Badge className="bg-yellow-100 text-yellow-700 text-xs font-medium">
+            <Badge className="bg-yellow-100 text-yellow-700 text-xs font-medium whitespace-nowrap">
               <Zap className="w-3 h-3 mr-1" />
               0 day streak
             </Badge>

@@ -9,7 +9,7 @@ function GoalCard({ title, target, priority, color, checked, onChange }) {
   }[color || 'slate'];
 
   return (
-    <label className={`flex items-start gap-3 rounded-2xl border bg-white px-5 py-4 cursor-pointer ${checked ? 'border-purple-300 shadow-sm' : 'border-gray-200'}`}>
+    <label className={`flex items-start gap-3 rounded-2xl border bg-white px-5 py-4 cursor-pointer transition-all duration-200 hover:scale-[1.02] hover:shadow-lg hover:shadow-purple-100/50 ${checked ? 'border-purple-300 shadow-sm' : 'border-gray-200 hover:border-purple-200'}`}>
       <input type="checkbox" className="mt-1 h-4 w-4 rounded border-gray-300" checked={checked} onChange={onChange} />
       <div className="flex-1">
         <div className="flex items-center justify-between">
@@ -37,7 +37,7 @@ export default function OnboardingStep5() {
             <h1 className="text-2xl font-bold text-gray-900">Set Your Financial Goals</h1>
             <p className="text-sm text-gray-500 mt-1">What are you working towards?</p>
           </div>
-          <div className="text-xs px-3 py-1 rounded-full bg-purple-100 text-purple-700">Step 5 of 7</div>
+          <div className="text-xs px-3 py-1 rounded-full bg-purple-100 text-purple-700 group cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-200/50 hover:bg-purple-200">Step 5 of 7</div>
         </div>
 
         {/* Progress Bar */}

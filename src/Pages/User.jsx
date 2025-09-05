@@ -1,44 +1,195 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { User as UserIcon, Camera, CreditCard, Settings, Shield, Calendar, Phone, Mail, MapPin, Edit, Plus, CheckCircle, Clock, Save, X, Lock, Eye, EyeOff } from 'lucide-react';
+import { useAuth } from '../services/auth/AuthContext';
+import { PlaidService } from '../services/api/plaidService';
 
 export default function User() {
+  const { user, isAuthenticated, loading } = useAuth();
   const [avatarImage, setAvatarImage] = useState(null);
   const fileInputRef = useRef(null);
   
-  // Profile details state
+  // Profile details state - initialize with user data
   const [isEditingProfile, setIsEditingProfile] = useState(false);
   const [profileData, setProfileData] = useState({
-    firstName: 'John',
-    lastName: 'Doe',
-    email: 'user@example.com',
+    firstName: '',
+    lastName: '',
+    email: '',
     phone: '+1 (555) 010-1234',
     location: 'San Francisco, CA'
   });
+
+  // Update profile data when user data changes
+  useEffect(() => {
+    console.log('🔍 User page - AuthContext state:', { user, isAuthenticated, loading });
+    console.log('🔍 Full user object:', user);
+    
+    if (user) {
+      // Parse fullName into firstName and lastName
+      const fullName = user.fullName || user.full_name || '';
+      const nameParts = fullName.split(' ');
+      const firstName = nameParts[0] || '';
+      const lastName = nameParts.slice(1).join(' ') || '';
+
+      console.log('🔍 Parsed user data:', { fullName, firstName, lastName, email: user.email });
+      console.log('🔍 Security data:', { 
+        twoFactorEnabled: user.twoFactorEnabled, 
+        lastLogin: user.lastLogin, 
+        last_login: user.last_login,
+        passwordChangedAt: user.passwordChangedAt,
+        password_changed_at: user.password_changed_at,
+        updatedAt: user.updatedAt,
+        updated_at: user.updated_at
+      });
+
+      setProfileData(prev => ({
+        ...prev,
+        firstName: firstName,
+        lastName: lastName,
+        email: user.email || ''
+      }));
+    } else {
+      // If no user data, keep empty fields
+      setProfileData(prev => ({
+        ...prev,
+        firstName: '',
+        lastName: '',
+        email: ''
+      }));
+    }
+  }, [user, isAuthenticated, loading]);
+
+  // Show loading state while AuthContext is initializing
+  if (loading) {
+    return (
+      <div className="min-h-screen p-4 bg-gray-50 flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading user information...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Fetch connected accounts
+  const fetchConnectedAccounts = async () => {
+    setAccountsLoading(true);
+    setAccountsError(null);
+    
+    try {
+      const response = await PlaidService.getAccounts();
+      
+      if (response?.data?.accounts) {
+        const accounts = response.data.accounts.map(account => ({
+          id: account.account_id,
+          name: account.name || account.official_name || 'Bank Account',
+          type: account.type || 'checking',
+          lastFour: account.mask || '****',
+          balance: account.balances?.current || 0,
+          institution: account.institution_name || 'Bank'
+        }));
+        setConnectedAccounts(accounts);
+      }
+    } catch (error) {
+      setAccountsError(error.message);
+      // Keep empty array for now
+      setConnectedAccounts([]);
+    } finally {
+      setAccountsLoading(false);
+    }
+  };
+
+  // Generate recent activity based on user data
+  const generateRecentActivity = () => {
+    const activities = [];
+    
+    // Add profile update activity if user has recent profile changes
+    if (user?.updatedAt || user?.updated_at) {
+      const updateDate = new Date(user.updatedAt || user.updated_at);
+      const now = new Date();
+      const diffTime = Math.abs(now - updateDate);
+      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+      
+      if (diffDays <= 30) { // Only show if updated within last 30 days
+        activities.push({
+          id: 1,
+          type: 'profile',
+          title: 'Updated profile details',
+          description: 'Profile information changed',
+          timestamp: diffDays === 1 ? '1d ago' : `${diffDays}d ago`,
+          icon: UserIcon,
+          color: 'purple'
+        });
+      }
+    }
+    
+    // Add account connection activity if user has connected accounts
+    if (connectedAccounts.length > 0) {
+      activities.push({
+        id: 2,
+        type: 'account',
+        title: 'Connected bank account',
+        description: `${connectedAccounts[0].name} account linked`,
+        timestamp: '1w ago',
+        icon: CreditCard,
+        color: 'green'
+      });
+    }
+    
+    // Add login activity
+    if (user?.lastLogin || user?.last_login) {
+      const loginDate = new Date(user.lastLogin || user.last_login);
+      const now = new Date();
+      const diffTime = Math.abs(now - loginDate);
+      const diffHours = Math.ceil(diffTime / (1000 * 60 * 60));
+      
+      if (diffHours < 24) {
+        activities.push({
+          id: 3,
+          type: 'login',
+          title: 'Logged in',
+          description: 'Successful authentication',
+          timestamp: diffHours === 1 ? '1h ago' : `${diffHours}h ago`,
+          icon: Shield,
+          color: 'blue'
+        });
+      }
+    }
+    
+    // Add subscription activity if user has a subscription
+    if (user?.subscriptionTier || user?.subscription_tier) {
+      activities.push({
+        id: 4,
+        type: 'subscription',
+        title: 'Subscription active',
+        description: `${user.subscriptionTier || user.subscription_tier} plan`,
+        timestamp: '2w ago',
+        icon: Settings,
+        color: 'purple'
+      });
+    }
+    
+    return activities.slice(0, 3); // Show max 3 activities
+  };
+
+  // Fetch accounts when component mounts
+  useEffect(() => {
+    fetchConnectedAccounts();
+  }, []);
+
+
+
+
+  
+
   
   // Connected accounts state
   const [connectedAccounts, setConnectedAccounts] = useState([]);
+  const [accountsLoading, setAccountsLoading] = useState(false);
+  const [accountsError, setAccountsError] = useState(null);
   
-  // Recent activity state
-  const [recentActivity, setRecentActivity] = useState([
-    {
-      id: 1,
-      type: 'profile',
-      title: 'Updated profile details',
-      description: 'Profile information changed',
-      timestamp: '2d ago',
-      icon: UserIcon,
-      color: 'purple'
-    },
-    {
-      id: 2,
-      type: 'feature',
-      title: 'Enabled Split Engine',
-      description: 'Feature activated',
-      timestamp: '3w ago',
-      icon: Settings,
-      color: 'green'
-    }
-  ]);
+
+  
+
 
   // Password reset state
   const [isPasswordResetOpen, setIsPasswordResetOpen] = useState(false);
@@ -140,6 +291,7 @@ export default function User() {
     // This would integrate with real account connection service
     // For now, it's a placeholder for real integration
     console.log('Connect to real bank account - integration needed');
+    
     // In a real app, this would:
     // 1. Open Plaid or similar service
     // 2. Handle OAuth flow
@@ -268,7 +420,12 @@ export default function User() {
               )}
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-gray-900">User</h1>
+              <h1 className="text-2xl font-bold text-gray-900">
+                {profileData.firstName && profileData.lastName 
+                  ? `${profileData.firstName} ${profileData.lastName}` 
+                  : profileData.firstName || 'User Profile'
+                }
+              </h1>
               <p className="text-sm text-gray-600">Profile, subscription, and account settings</p>
             </div>
           </div>
@@ -323,8 +480,13 @@ export default function User() {
             
             {/* User Details */}
             <div className="flex-1">
-              <h2 className="text-xl font-bold text-gray-900 mb-1">{profileData.firstName} {profileData.lastName}</h2>
-              <p className="text-gray-600 mb-2">{profileData.email}</p>
+              <h2 className="text-xl font-bold text-gray-900 mb-1">
+                {profileData.firstName && profileData.lastName 
+                  ? `${profileData.firstName} ${profileData.lastName}` 
+                  : profileData.firstName || 'User'
+                }
+              </h2>
+              <p className="text-gray-600 mb-2">{profileData.email || ''}</p>
               <div className="inline-flex items-center gap-2 bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs font-medium">
                 <div className="w-1.5 h-1.5 bg-green-500 rounded-full"></div>
                 Active
@@ -376,7 +538,7 @@ export default function User() {
                   className="w-full text-base font-semibold text-gray-900 border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                 />
               ) : (
-                <div className="text-base font-semibold text-gray-900">{profileData.firstName}</div>
+                <div className="text-base font-semibold text-gray-900">{profileData.firstName || 'First Name'}</div>
               )}
               <div className="text-xs text-gray-500 mb-1 mt-3">Phone</div>
               {isEditingProfile ? (
@@ -400,7 +562,7 @@ export default function User() {
                   className="w-full text-base font-semibold text-gray-900 border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                 />
               ) : (
-                <div className="text-base font-semibold text-gray-900">{profileData.lastName}</div>
+                <div className="text-base font-semibold text-gray-900">{profileData.lastName || 'Last Name'}</div>
               )}
               <div className="text-xs text-gray-500 mb-1 mt-3">Location</div>
               {isEditingProfile ? (
@@ -430,19 +592,38 @@ export default function User() {
           </div>
           
           <div className="space-y-3">
-            {connectedAccounts.length === 0 ? (
+            {accountsLoading ? (
+              <div className="text-center py-6">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600 mx-auto mb-3"></div>
+                <p className="text-sm text-gray-500">Loading connected accounts...</p>
+              </div>
+            ) : accountsError ? (
+              <div className="text-center py-6">
+                <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                  <CreditCard className="w-6 h-6 text-red-400" />
+                </div>
+                <h3 className="text-base font-semibold text-gray-900 mb-1">Error loading accounts</h3>
+                <p className="text-sm text-gray-500 mb-3">{accountsError}</p>
+                <button 
+                  onClick={fetchConnectedAccounts}
+                  className="bg-gradient-to-r from-purple-600 to-purple-800 text-white px-4 py-2 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md text-sm"
+                >
+                  Retry
+                </button>
+              </div>
+            ) : connectedAccounts.length === 0 ? (
               <div className="text-center py-6">
                 <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
                   <CreditCard className="w-6 h-6 text-gray-400" />
                 </div>
                 <h3 className="text-base font-semibold text-gray-900 mb-1">No accounts connected</h3>
                 <p className="text-sm text-gray-500 mb-3">Connect your bank accounts to get started with AnkFin</p>
-                                 <button 
-                   onClick={handleConnectAccount}
-                   className="bg-gradient-to-r from-purple-600 to-purple-800 text-white px-4 py-2 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md text-sm"
-                 >
-                   Connect Your First Account
-                 </button>
+                <button 
+                  onClick={handleConnectAccount}
+                  className="bg-gradient-to-r from-purple-600 to-purple-800 text-white px-4 py-2 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md text-sm"
+                >
+                  Connect Your First Account
+                </button>
               </div>
             ) : (
               connectedAccounts.map((account) => (
@@ -454,11 +635,15 @@ export default function User() {
                     <div>
                       <div className="font-semibold text-gray-900 text-sm">{account.name}</div>
                       <div className="text-xs text-gray-500">{account.type} •••• {account.lastFour}</div>
+                      <div className="text-xs text-gray-400">{account.institution}</div>
                     </div>
                   </div>
-                                     <button className="px-3 py-1.5 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md text-sm">
-                     Manage
-                   </button>
+                  <div className="text-right">
+                    <div className="text-sm font-semibold text-gray-900">${account.balance?.toFixed(2) || '0.00'}</div>
+                    <button className="px-3 py-1.5 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md text-sm">
+                      Manage
+                    </button>
+                  </div>
                 </div>
               ))
             )}
@@ -492,11 +677,15 @@ export default function User() {
             <div className="flex items-center justify-between">
               <div>
                 <div className="text-xs text-gray-500 mb-1">Current Plan</div>
-                <div className="text-lg font-bold text-gray-900">Free</div>
+                <div className="text-lg font-bold text-gray-900 capitalize">
+                  {user?.subscriptionTier || user?.subscription_tier || 'Free'}
+                </div>
               </div>
               <div>
                 <div className="text-xs text-gray-500 mb-1">Expires</div>
-                <div className="text-lg font-bold text-gray-900">Never</div>
+                <div className="text-lg font-bold text-gray-900">
+                  {(user?.subscriptionTier || user?.subscription_tier) === 'free' ? 'Never' : 'Check billing'}
+                </div>
               </div>
             </div>
           </div>
@@ -516,35 +705,38 @@ export default function User() {
           </div>
           
           <div className="space-y-4">
-            {recentActivity.length === 0 ? (
-              <div className="text-center py-6">
-                <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                  <Clock className="w-6 h-6 text-gray-400" />
-                </div>
-                <h3 className="text-base font-semibold text-gray-900 mb-1">No recent activity</h3>
-                <p className="text-sm text-gray-500">Your recent actions will appear here</p>
-              </div>
-            ) : (
-              recentActivity.map((activity) => {
-                const IconComponent = activity.icon;
-                const bgColor = activity.color === 'purple' ? 'bg-gradient-to-r from-purple-600 to-purple-800' : 
-                               activity.color === 'blue' ? 'bg-blue-500' : 
-                               activity.color === 'green' ? 'bg-green-500' : 'bg-gray-500';
-                
-                return (
-                  <div key={activity.id} className="flex items-center gap-3">
-                    <div className={`w-8 h-8 ${bgColor} rounded-full flex items-center justify-center`}>
-                      <IconComponent className="w-4 h-4 text-white" />
-                    </div>
-                    <div className="flex-1">
-                      <div className="font-semibold text-gray-900 text-sm">{activity.title}</div>
-                      <div className="text-xs text-gray-500">{activity.description}</div>
-                    </div>
-                    <div className="text-xs text-gray-500">{activity.timestamp}</div>
+            {(() => {
+              const dynamicActivity = generateRecentActivity();
+              return dynamicActivity.length === 0 ? (
+                <div className="text-center py-6">
+                  <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                    <Clock className="w-6 h-6 text-gray-400" />
                   </div>
-                );
-              })
-            )}
+                  <h3 className="text-base font-semibold text-gray-900 mb-1">No recent activity</h3>
+                  <p className="text-sm text-gray-500">Your recent actions will appear here</p>
+                </div>
+              ) : (
+                dynamicActivity.map((activity) => {
+                  const IconComponent = activity.icon;
+                  const bgColor = activity.color === 'purple' ? 'bg-gradient-to-r from-purple-600 to-purple-800' : 
+                                 activity.color === 'blue' ? 'bg-blue-500' : 
+                                 activity.color === 'green' ? 'bg-green-500' : 'bg-gray-500';
+                  
+                  return (
+                    <div key={activity.id} className="flex items-center gap-3">
+                      <div className={`w-8 h-8 ${bgColor} rounded-full flex items-center justify-center`}>
+                        <IconComponent className="w-4 h-4 text-white" />
+                      </div>
+                      <div className="flex-1">
+                        <div className="font-semibold text-gray-900 text-sm">{activity.title}</div>
+                        <div className="text-xs text-gray-500">{activity.description}</div>
+                      </div>
+                      <div className="text-xs text-gray-500">{activity.timestamp}</div>
+                    </div>
+                  );
+                })
+              );
+            })()}
           </div>
         </div>
 
@@ -556,27 +748,27 @@ export default function User() {
           </div>
           
           <div className="space-y-3 mb-4">
-            {/* 2FA Card */}
-            <div className="bg-green-50 border border-green-200 rounded-xl p-3">
-              <div className="flex items-center justify-between">
-                <div>
-                  <div className="font-semibold text-gray-900 text-sm">Two-Factor Authentication</div>
-                  <div className="inline-flex items-center gap-1.5 bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs font-medium mt-1">
-                    Enabled
-                  </div>
-                </div>
-                <div className="w-7 h-7 bg-green-500 rounded-full flex items-center justify-center">
-                  <CheckCircle className="w-4 h-4 text-white" />
-                </div>
-              </div>
-            </div>
             
             {/* Last Login Card */}
             <div className="bg-purple-50 border border-purple-200 rounded-xl p-3">
               <div className="flex items-center justify-between">
                 <div>
                   <div className="font-semibold text-gray-900 text-sm">Last Login</div>
-                  <div className="text-xs text-gray-600 mt-1">Today, 09:24</div>
+                  <div className="text-xs text-gray-600 mt-1">
+                    {user?.lastLogin ? new Date(user.lastLogin).toLocaleDateString('en-US', {
+                      year: 'numeric',
+                      month: 'numeric',
+                      day: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit'
+                    }) : user?.last_login ? new Date(user.last_login).toLocaleDateString('en-US', {
+                      year: 'numeric',
+                      month: 'numeric',
+                      day: 'numeric',
+                      hour: '2-digit',
+                      minute: '2-digit'
+                    }) : 'Just now'}
+                  </div>
                 </div>
                 <Calendar className="w-5 h-5 text-purple-600" />
               </div>
@@ -587,7 +779,22 @@ export default function User() {
               <div className="flex items-center justify-between">
                 <div>
                   <div className="font-semibold text-gray-900 text-sm">Password</div>
-                  <div className="text-xs text-gray-600 mt-1">Last changed 2 months ago</div>
+                  <div className="text-xs text-gray-600 mt-1">
+                    {user?.passwordChangedAt ? 
+                      `Last changed ${new Date(user.passwordChangedAt).toLocaleDateString('en-US', {
+                        year: 'numeric',
+                        month: 'long',
+                        day: 'numeric'
+                      })}` : 
+                      user?.password_changed_at ? 
+                        `Last changed ${new Date(user.password_changed_at).toLocaleDateString('en-US', {
+                          year: 'numeric',
+                          month: 'long',
+                          day: 'numeric'
+                        })}` :
+                        'Password set during registration'
+                    }
+                  </div>
                 </div>
                                  <button 
                    onClick={() => setIsPasswordResetOpen(true)}
@@ -599,9 +806,6 @@ export default function User() {
             </div>
           </div>
           
-          <button className="w-full bg-gradient-to-r from-purple-600 to-purple-800 text-white font-semibold py-2.5 px-6 rounded-xl hover:from-purple-700 hover:to-purple-900 transition-all shadow-lg hover:shadow-xl text-sm">
-            Manage Security
-          </button>
         </div>
 
         {/* Password Reset Modal */}

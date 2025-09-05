@@ -1,170 +1,398 @@
-import React from 'react';
+import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Shield, Lock, Eye, Database, Users } from 'lucide-react';
+import { ArrowLeft, Shield, Lock, Eye, Database, Users, CheckCircle, FileText, Settings, Mail, Phone, MapPin, Heart, Star, Globe, Zap, Target, Sparkles, Clock, Award, ChevronRight, ChevronDown, Search, Filter, BookOpen, Key, Fingerprint, Server, Wifi, WifiOff, UserCheck, Calendar } from 'lucide-react';
 
 export default function Privacy() {
   const navigate = useNavigate();
+  const [activeSection, setActiveSection] = useState('overview');
+  const [searchTerm, setSearchTerm] = useState('');
+
+  const sections = [
+    { id: 'overview', title: 'Overview', icon: BookOpen, keywords: ['overview', 'privacy', 'commitment', 'promise', 'security', 'protection'] },
+    { id: 'collection', title: 'Data Collection', icon: Database, keywords: ['collection', 'data', 'information', 'gather', 'collect', 'account', 'financial'] },
+    { id: 'usage', title: 'Data Usage', icon: Settings, keywords: ['usage', 'use', 'data', 'services', 'insights', 'analytics', 'improve'] },
+    { id: 'sharing', title: 'Data Sharing', icon: Users, keywords: ['sharing', 'share', 'sell', 'third', 'parties', 'consent', 'legal'] },
+    { id: 'rights', title: 'Your Rights', icon: Shield, keywords: ['rights', 'control', 'access', 'delete', 'update', 'choices', 'privacy'] },
+    { id: 'retention', title: 'Data Retention', icon: Clock, keywords: ['retention', 'retain', 'keep', 'delete', 'anonymize', 'legal', 'regulatory'] },
+    { id: 'contact', title: 'Contact', icon: Mail, keywords: ['contact', 'email', 'support', 'questions', 'help', 'team'] }
+  ];
+
+  // Filter sections based on search term
+  const filteredSections = useMemo(() => {
+    if (!searchTerm.trim()) return sections;
+    
+    const searchLower = searchTerm.toLowerCase();
+    return sections.filter(section => 
+      section.title.toLowerCase().includes(searchLower) ||
+      section.keywords.some(keyword => keyword.includes(searchLower))
+    );
+  }, [searchTerm]);
 
   return (
-    <div className="min-h-screen bg-white">
-      {/* Header */}
-      <div className="bg-white border-b border-gray-100">
-        <div className="max-w-7xl mx-auto px-6 py-4">
+    <div className="min-h-screen bg-gradient-to-br from-slate-50 via-white to-purple-50/20">
+      {/* Unique Header Design */}
+      <div className="relative bg-gradient-to-r from-slate-900 via-purple-900 to-slate-900 overflow-hidden">
+        <div className="absolute inset-0 bg-black/20"></div>
+        <div className="absolute inset-0">
+          <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-r from-transparent via-white/5 to-transparent"></div>
+        </div>
+        <div className="relative max-w-7xl mx-auto px-6 py-8">
           <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
+            <div className="flex items-center space-x-6">
               <button 
                 onClick={() => navigate(-1)} 
-                className="flex items-center space-x-2 text-gray-600 hover:text-gray-900 transition-colors"
+                className="flex items-center space-x-2 text-white/80 hover:text-white transition-all duration-200 hover:bg-white/10 px-4 py-2 rounded-xl backdrop-blur-sm"
               >
                 <ArrowLeft className="w-5 h-5" />
-                <span>Back</span>
+                <span className="text-sm font-medium">Back</span>
               </button>
-              <div className="h-6 w-px bg-gray-300" />
-              <img src="/ankfin-logo.png" alt="Ankfin" className="w-8 h-8 object-contain" />
-              <span className="text-xl font-bold text-gray-900">Privacy Policy</span>
+              <div className="h-8 w-px bg-white/20" />
+              <div className="flex items-center space-x-4">
+                <div>
+                  <h1 className="text-3xl font-bold text-white">Privacy Policy</h1>
+                  <p className="text-white/60 text-sm">Your data protection matters</p>
+                  <p className="text-white/50 text-xs mt-1">Last Updated: August 2025</p>
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center space-x-4">
+              <div className="relative">
+                <Search className="w-5 h-5 text-white/60 absolute left-3 top-1/2 transform -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Search privacy topics..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="bg-white/10 backdrop-blur-sm text-white placeholder-white/60 border border-white/20 rounded-xl pl-10 pr-4 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-white/30"
+                />
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Hero Section */}
-      <section className="px-6 py-16 bg-gradient-to-br from-purple-50 to-indigo-50">
-        <div className="max-w-4xl mx-auto text-center">
-          <h1 className="text-4xl md:text-5xl font-bold text-gray-900 mb-6">
-            Privacy Policy
-          </h1>
-          <p className="text-xl text-gray-600 mb-8 leading-relaxed">
-            Your privacy is our priority. Learn how we protect and handle your personal information 
-            with the highest standards of security and transparency.
-          </p>
-          <p className="text-sm text-gray-500">Last updated: August 2025</p>
-        </div>
-      </section>
+      {/* Unique Dashboard-Style Layout */}
+      <div className="max-w-7xl mx-auto px-6 py-8">
+        <div className="grid lg:grid-cols-4 gap-8">
+          {/* Sidebar Navigation */}
+          <div className="lg:col-span-1">
+            <div className="sticky top-8">
+              <div className="bg-white/80 backdrop-blur-sm rounded-2xl p-6 shadow-lg border border-white/20">
+                <h3 className="text-lg font-bold text-gray-900 mb-6 flex items-center">
+                  <div className="w-5 h-5 mr-2 bg-gradient-to-br from-purple-500 to-purple-700 rounded flex items-center justify-center">
+                    <UserCheck className="w-3 h-3 text-white" />
+                  </div>
+                  Privacy Topics
+                </h3>
+                <nav className="space-y-2">
+                  {filteredSections.length > 0 ? (
+                    filteredSections.map((section) => {
+                      const Icon = section.icon;
+                      return (
+                        <button
+                          key={section.id}
+                          onClick={() => setActiveSection(section.id)}
+                          className={`w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-left transition-all duration-200 ${
+                            activeSection === section.id
+                              ? 'bg-purple-100 text-purple-700 shadow-sm'
+                              : 'text-gray-600 hover:bg-gray-50 hover:text-gray-900'
+                          }`}
+                        >
+                          <Icon className="w-5 h-5" />
+                          <span className="font-medium">{section.title}</span>
+                          {activeSection === section.id && (
+                            <ChevronRight className="w-4 h-4 ml-auto" />
+                          )}
+                        </button>
+                      );
+                    })
+                  ) : (
+                    <div className="text-center py-8">
+                      <Search className="w-8 h-8 text-gray-400 mx-auto mb-3" />
+                      <p className="text-gray-500 text-sm">No topics found</p>
+                      <p className="text-gray-400 text-xs mt-1">Try a different search term</p>
+                    </div>
+                  )}
+                </nav>
+              </div>
+            </div>
+          </div>
 
-      {/* Security Highlights */}
-      <section className="px-6 py-16 bg-white">
-        <div className="max-w-6xl mx-auto">
-          <h2 className="text-3xl font-bold text-gray-900 mb-12 text-center">How We Protect Your Data</h2>
-          <div className="grid md:grid-cols-3 gap-8">
-            <div className="text-center">
-              <div className="w-20 h-20 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-6">
-                <Shield className="w-10 h-10 text-emerald-600" />
+          {/* Main Content Area */}
+          <div className="lg:col-span-3">
+            <div className="bg-white/80 backdrop-blur-sm rounded-2xl shadow-lg border border-white/20 overflow-hidden">
+              {/* Content Header */}
+              <div className="bg-gradient-to-r from-purple-600 to-purple-700 p-8 text-white">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-3xl font-bold mb-2">
+                      {sections.find(s => s.id === activeSection)?.title}
+                    </h2>
+                    <p className="text-purple-100">
+                      {activeSection === 'overview' && 'Understanding our privacy commitment'}
+                      {activeSection === 'collection' && 'What information we gather'}
+                      {activeSection === 'usage' && 'How we use your data'}
+                      {activeSection === 'sharing' && 'When and how we share information'}
+                      {activeSection === 'rights' && 'Your control over personal data'}
+                      {activeSection === 'retention' && 'How long we keep your data'}
+                      {activeSection === 'contact' && 'Get in touch with our privacy team'}
+                    </p>
+                  </div>
+                  <div className="w-16 h-16 bg-white/20 rounded-2xl flex items-center justify-center">
+                    {React.createElement(sections.find(s => s.id === activeSection)?.icon || BookOpen, {
+                      className: "w-8 h-8 text-white"
+                    })}
+                  </div>
+                </div>
               </div>
-              <h3 className="text-xl font-bold text-gray-900 mb-4">256-bit Encryption</h3>
-              <p className="text-gray-600 leading-relaxed">
-                All data is encrypted in transit and at rest using industry-standard AES-256 encryption.
-              </p>
-            </div>
-            <div className="text-center">
-              <div className="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-6">
-                <Lock className="w-10 h-10 text-blue-600" />
+
+              {/* Dynamic Content */}
+              <div className="p-8">
+                {activeSection === 'overview' && (
+                  <div className="space-y-8">
+                    <div className="grid md:grid-cols-3 gap-6">
+                      <div className="bg-gradient-to-br from-emerald-50 to-emerald-100 p-6 rounded-xl border border-emerald-200">
+                        <div className="w-12 h-12 bg-emerald-500 rounded-xl flex items-center justify-center mb-4">
+                          <Shield className="w-6 h-6 text-white" />
+                        </div>
+                        <h3 className="text-lg font-bold text-gray-900 mb-2">Bank-Level Security</h3>
+                        <p className="text-gray-600 text-sm">256-bit encryption and enterprise-grade protection</p>
+                      </div>
+                      <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-6 rounded-xl border border-blue-200">
+                        <div className="w-12 h-12 bg-blue-500 rounded-xl flex items-center justify-center mb-4">
+                          <Eye className="w-6 h-6 text-white" />
+                        </div>
+                        <h3 className="text-lg font-bold text-gray-900 mb-2">Read-Only Access</h3>
+                        <p className="text-gray-600 text-sm">We never store banking credentials</p>
+                      </div>
+                      <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-6 rounded-xl border border-purple-200">
+                        <div className="w-12 h-12 bg-purple-500 rounded-xl flex items-center justify-center mb-4">
+                          <Users className="w-6 h-6 text-white" />
+                        </div>
+                        <h3 className="text-lg font-bold text-gray-900 mb-2">Your Control</h3>
+                        <p className="text-gray-600 text-sm">Complete control over your data</p>
+                      </div>
+                    </div>
+                    <div className="bg-gradient-to-r from-purple-50 to-blue-50 p-8 rounded-xl border border-purple-200">
+                      <h3 className="text-2xl font-bold text-gray-900 mb-4">Our Privacy Promise</h3>
+                      <p className="text-lg text-gray-600 leading-relaxed">
+                        Your privacy is our priority. We protect and handle your personal information 
+                        with the highest standards of security and transparency. We never sell your data, 
+                        and you always maintain control over your information.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {activeSection === 'collection' && (
+                  <div className="space-y-6">
+                    <div className="bg-gray-50 p-6 rounded-xl">
+                      <h3 className="text-xl font-bold text-gray-900 mb-4">Information We Collect</h3>
+                      <p className="text-gray-600 mb-6">
+                        We collect information you provide directly to us, such as when you create an account, 
+                        use our services, or contact us for support. This may include:
+                      </p>
+                      <div className="grid md:grid-cols-2 gap-4">
+                        <div className="flex items-center space-x-3">
+                          <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0" />
+                          <span className="text-gray-700">Account information (name, email, phone)</span>
+                        </div>
+                        <div className="flex items-center space-x-3">
+                          <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0" />
+                          <span className="text-gray-700">Financial account information (with consent)</span>
+                        </div>
+                        <div className="flex items-center space-x-3">
+                          <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0" />
+                          <span className="text-gray-700">Transaction data from connected accounts</span>
+                        </div>
+                        <div className="flex items-center space-x-3">
+                          <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0" />
+                          <span className="text-gray-700">Usage data and analytics</span>
+                        </div>
+                        <div className="flex items-center space-x-3">
+                          <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0" />
+                          <span className="text-gray-700">Communication preferences</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {activeSection === 'usage' && (
+                  <div className="space-y-6">
+                    <div className="bg-gray-50 p-6 rounded-xl">
+                      <h3 className="text-xl font-bold text-gray-900 mb-4">How We Use Your Information</h3>
+                      <p className="text-gray-600 mb-6">
+                        We use the information we collect to provide, maintain, and improve our services:
+                      </p>
+                      <div className="grid md:grid-cols-2 gap-4">
+                        <div className="flex items-center space-x-3">
+                          <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0" />
+                          <span className="text-gray-700">Personalized financial insights</span>
+                        </div>
+                        <div className="flex items-center space-x-3">
+                          <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0" />
+                          <span className="text-gray-700">Automated savings optimization</span>
+                        </div>
+                        <div className="flex items-center space-x-3">
+                          <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0" />
+                          <span className="text-gray-700">Cash flow forecasts and analytics</span>
+                        </div>
+                        <div className="flex items-center space-x-3">
+                          <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0" />
+                          <span className="text-gray-700">Service updates and notifications</span>
+                        </div>
+                        <div className="flex items-center space-x-3">
+                          <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0" />
+                          <span className="text-gray-700">AI algorithm improvements</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {activeSection === 'sharing' && (
+                  <div className="space-y-6">
+                    <div className="bg-red-50 p-6 rounded-xl border border-red-200">
+                      <div className="flex items-center space-x-3 mb-4">
+                        <WifiOff className="w-6 h-6 text-red-600" />
+                        <h3 className="text-xl font-bold text-gray-900">We Don't Sell Your Data</h3>
+                      </div>
+                      <p className="text-gray-600 mb-6">
+                        We do not sell, trade, or rent your personal information to third parties. We may share 
+                        your information only in the following limited circumstances:
+                      </p>
+                      <div className="grid md:grid-cols-2 gap-4">
+                        <div className="flex items-center space-x-3">
+                          <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0" />
+                          <span className="text-gray-700">With your explicit consent</span>
+                        </div>
+                        <div className="flex items-center space-x-3">
+                          <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0" />
+                          <span className="text-gray-700">To comply with legal obligations</span>
+                        </div>
+                        <div className="flex items-center space-x-3">
+                          <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0" />
+                          <span className="text-gray-700">To protect our rights and prevent fraud</span>
+                        </div>
+                        <div className="flex items-center space-x-3">
+                          <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0" />
+                          <span className="text-gray-700">With trusted service providers</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {activeSection === 'rights' && (
+                  <div className="space-y-6">
+                    <div className="bg-green-50 p-6 rounded-xl border border-green-200">
+                      <h3 className="text-xl font-bold text-gray-900 mb-4">Your Rights and Choices</h3>
+                      <p className="text-gray-600 mb-6">
+                        You have the right to:
+                      </p>
+                      <div className="grid md:grid-cols-2 gap-4">
+                        <div className="flex items-center space-x-3">
+                          <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0" />
+                          <span className="text-gray-700">Access and update your information</span>
+                        </div>
+                        <div className="flex items-center space-x-3">
+                          <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0" />
+                          <span className="text-gray-700">Delete your account and data</span>
+                        </div>
+                        <div className="flex items-center space-x-3">
+                          <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0" />
+                          <span className="text-gray-700">Opt out of marketing communications</span>
+                        </div>
+                        <div className="flex items-center space-x-3">
+                          <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0" />
+                          <span className="text-gray-700">Request a copy of your data</span>
+                        </div>
+                        <div className="flex items-center space-x-3">
+                          <CheckCircle className="w-5 h-5 text-green-500 flex-shrink-0" />
+                          <span className="text-gray-700">Disconnect linked accounts anytime</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {activeSection === 'retention' && (
+                  <div className="space-y-6">
+                    <div className="bg-orange-50 p-6 rounded-xl border border-orange-200">
+                      <h3 className="text-xl font-bold text-gray-900 mb-4">Data Retention</h3>
+                      <p className="text-gray-600 leading-relaxed">
+                        We retain your information for as long as your account is active or as needed to provide 
+                        our services. When you delete your account, we will delete or anonymize your personal 
+                        information within 30 days, except where we are required to retain it for legal or 
+                        regulatory purposes.
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                {activeSection === 'contact' && (
+                  <div className="space-y-6">
+                    <div className="bg-purple-50 p-6 rounded-xl border border-purple-200">
+                      <h3 className="text-xl font-bold text-gray-900 mb-4">Contact Us</h3>
+                      <p className="text-gray-600 mb-6">
+                        If you have any questions about this Privacy Policy or our data practices, please contact us:
+                      </p>
+                      <div className="grid md:grid-cols-2 gap-6">
+                        <div className="flex items-center space-x-3">
+                          <Mail className="w-5 h-5 text-purple-600" />
+                          <span className="text-gray-700">ventureai2025@gmail.com</span>
+                        </div>
+                        <div className="flex items-center space-x-3">
+                          <MapPin className="w-5 h-5 text-purple-600" />
+                          <span className="text-gray-700">New York, USA</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
-              <h3 className="text-xl font-bold text-gray-900 mb-4">SOC 2 Compliant</h3>
-              <p className="text-gray-600 leading-relaxed">
-                We maintain SOC 2 Type II compliance, ensuring the highest standards of data security.
-              </p>
-            </div>
-            <div className="text-center">
-              <div className="w-20 h-20 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-6">
-                <Eye className="w-10 h-10 text-purple-600" />
-              </div>
-              <h3 className="text-xl font-bold text-gray-900 mb-4">Read-Only Access</h3>
-              <p className="text-gray-600 leading-relaxed">
-                We never store your banking credentials and only access your data with read-only permissions.
-              </p>
             </div>
           </div>
         </div>
-      </section>
+      </div>
 
-      {/* Privacy Policy Content */}
-      <section className="px-6 py-16 bg-gray-50">
-        <div className="max-w-4xl mx-auto">
-          <div className="prose prose-lg max-w-none">
-            <h2 className="text-2xl font-bold text-gray-900 mb-6">Information We Collect</h2>
-            <p className="text-gray-600 mb-6 leading-relaxed">
-              We collect information you provide directly to us, such as when you create an account, 
-              use our services, or contact us for support. This may include:
-            </p>
-            <ul className="list-disc list-inside text-gray-600 mb-8 space-y-2">
-              <li>Account information (name, email address, phone number)</li>
-              <li>Financial account information (with your explicit consent)</li>
-              <li>Transaction data from connected accounts</li>
-              <li>Usage data and analytics</li>
-              <li>Communication preferences</li>
-            </ul>
-
-            <h2 className="text-2xl font-bold text-gray-900 mb-6">How We Use Your Information</h2>
-            <p className="text-gray-600 mb-6 leading-relaxed">
-              We use the information we collect to provide, maintain, and improve our services:
-            </p>
-            <ul className="list-disc list-inside text-gray-600 mb-8 space-y-2">
-              <li>Provide personalized financial insights and recommendations</li>
-              <li>Automate savings and bill payments</li>
-              <li>Generate cash flow forecasts and analytics</li>
-              <li>Send important service updates and notifications</li>
-              <li>Improve our AI algorithms and user experience</li>
-            </ul>
-
-            <h2 className="text-2xl font-bold text-gray-900 mb-6">Data Sharing and Disclosure</h2>
-            <p className="text-gray-600 mb-6 leading-relaxed">
-              We do not sell, trade, or rent your personal information to third parties. We may share 
-              your information only in the following limited circumstances:
-            </p>
-            <ul className="list-disc list-inside text-gray-600 mb-8 space-y-2">
-              <li>With your explicit consent</li>
-              <li>To comply with legal obligations</li>
-              <li>To protect our rights and prevent fraud</li>
-              <li>With trusted service providers who assist in our operations</li>
-            </ul>
-
-            <h2 className="text-2xl font-bold text-gray-900 mb-6">Your Rights and Choices</h2>
-            <p className="text-gray-600 mb-6 leading-relaxed">
-              You have the right to:
-            </p>
-            <ul className="list-disc list-inside text-gray-600 mb-8 space-y-2">
-              <li>Access and update your personal information</li>
-              <li>Delete your account and associated data</li>
-              <li>Opt out of marketing communications</li>
-              <li>Request a copy of your data</li>
-              <li>Disconnect linked financial accounts at any time</li>
-            </ul>
-
-            <h2 className="text-2xl font-bold text-gray-900 mb-6">Data Retention</h2>
-            <p className="text-gray-600 mb-6 leading-relaxed">
-              We retain your information for as long as your account is active or as needed to provide 
-              our services. When you delete your account, we will delete or anonymize your personal 
-              information within 30 days, except where we are required to retain it for legal or 
-              regulatory purposes.
-            </p>
-
-            <h2 className="text-2xl font-bold text-gray-900 mb-6">Contact Us</h2>
-            <p className="text-gray-600 mb-6 leading-relaxed">
-              If you have any questions about this Privacy Policy or our data practices, please contact us at:
-            </p>
-            <div className="bg-purple-50 rounded-lg p-6">
-              <p className="text-gray-700">
-                <strong>Email:</strong> ventureai2025@gmail.com<br />
-                <strong>Address:</strong> Ankfin Privacy Team, 123 Financial District, San Francisco, CA 94105
+      {/* Unique CTA Section */}
+      <section className="px-6 py-16 bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900 relative overflow-hidden">
+        <div className="absolute inset-0">
+          <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-r from-transparent via-white/5 to-transparent"></div>
+        </div>
+        <div className="relative max-w-7xl mx-auto">
+          <div className="bg-white/10 backdrop-blur-sm rounded-3xl p-12 border border-white/20">
+            <div className="text-center">
+              <div className="inline-flex items-center space-x-2 bg-white/20 backdrop-blur-sm text-white px-6 py-3 rounded-full text-sm font-medium mb-8 transition-all duration-300 hover:bg-white/30 hover:shadow-lg hover:scale-105 cursor-pointer">
+                <Heart className="w-4 h-4" />
+                <span>Need Help?</span>
+              </div>
+              <h2 className="text-4xl md:text-5xl font-bold text-white mb-8 leading-tight">
+                Questions About Your Privacy?
+              </h2>
+              <p className="text-xl text-white/80 mb-12 max-w-4xl mx-auto leading-relaxed">
+                Our privacy team is here to help answer any questions you may have about how we protect your data.
               </p>
+              <div className="flex flex-col sm:flex-row gap-6 justify-center">
+                <button 
+                  onClick={() => navigate('/contact')}
+                  className="inline-flex items-center justify-center px-8 py-4 rounded-xl bg-white text-purple-700 font-semibold hover:bg-gray-50 transition-all duration-200 shadow-lg hover:shadow-xl hover:-translate-y-0.5"
+                >
+                  <Mail className="w-5 h-5 mr-2" />
+                  Contact Us
+                </button>
+                <button 
+                  onClick={() => navigate('/security')}
+                  className="inline-flex items-center justify-center px-8 py-4 rounded-xl bg-white/20 backdrop-blur-sm text-white font-semibold hover:bg-white/30 transition-all duration-200 shadow-lg hover:shadow-xl hover:-translate-y-0.5 border border-white/30"
+                >
+                  <Shield className="w-5 h-5 mr-2" />
+                  Security Details
+                </button>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
-
-      {/* CTA Section */}
-      <section className="px-6 py-16 bg-gradient-to-r from-purple-600 to-purple-800">
-        <div className="max-w-4xl mx-auto text-center">
-          <h2 className="text-3xl font-bold text-white mb-6">Questions About Your Privacy?</h2>
-          <p className="text-xl text-purple-100 mb-8">
-            Our privacy team is here to help answer any questions you may have.
-          </p>
-          <button 
-            onClick={() => navigate('/contact')}
-            className="inline-flex items-center justify-center px-8 py-3 rounded-lg bg-gradient-to-r from-purple-600 to-purple-800 text-white font-semibold hover:from-purple-700 hover:to-purple-900 transition-all shadow-lg hover:shadow-xl"
-          >
-            Contact Us
-          </button>
         </div>
       </section>
 
@@ -176,7 +404,7 @@ export default function Privacy() {
               <div className="flex items-center space-x-3">
                 <img src="/ankfin-logo.png" alt="Ankfin" className="w-16 h-16 object-contain" />
                 <div>
-                  <h3 className="text-xl font-bold text-gray-900">Ankfin</h3>
+                  <h3 className="text-xl font-bold" style={{color: '#5E4184'}}>Ankfin</h3>
                   <p className="text-gray-500 text-sm">Your AI-powered Financial Operating System</p>
                 </div>
               </div>

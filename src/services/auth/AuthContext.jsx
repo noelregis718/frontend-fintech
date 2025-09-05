@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useReducer, useRef } from 'react';
-import { getToken, removeToken } from '../storage/tokenStorage';
+import { getToken, removeToken, removeRefreshToken } from '../storage/tokenStorage';
 import apiClient from '../api/apiClient';
 
 const AuthContext = createContext();
@@ -10,6 +10,8 @@ const authReducer = (state, action) => {
 			return { ...state, user: action.payload.user, token: action.payload.token, isAuthenticated: true, loading: false };
 		case 'LOGOUT':
 			return { ...state, user: null, token: null, isAuthenticated: false, loading: false };
+		case 'UPDATE_USER':
+			return { ...state, user: action.payload };
 		case 'LOADING':
 			return { ...state, loading: true };
 		default:
@@ -62,8 +64,36 @@ export function AuthProvider({ children }) {
 		};
 	}, []);
 
+	const logout = async () => {
+		console.log('🚪 Starting logout process...');
+		
+		// Always clear local storage and state first
+		console.log('🧹 Clearing local authentication data...');
+		removeToken();
+		removeRefreshToken();
+		dispatch({ type: 'LOGOUT' });
+		console.log('✅ Local logout completed - user is now logged out');
+		
+		// Try to call the logout API endpoint (but don't wait for it)
+		try {
+			// Use a timeout to prevent hanging
+			const timeoutPromise = new Promise((_, reject) => 
+				setTimeout(() => reject(new Error('Logout timeout')), 5000)
+			);
+			
+			await Promise.race([
+				apiClient.post('/auth/logout'),
+				timeoutPromise
+			]);
+			console.log('✅ Logout API call successful');
+		} catch (error) {
+			// Don't worry about API call failures - local logout is complete
+			console.warn('⚠️ Logout API call failed (this is OK):', error.message);
+		}
+	};
+
 	return (
-		<AuthContext.Provider value={{ ...state, dispatch }}>
+		<AuthContext.Provider value={{ ...state, dispatch, logout }}>
 			{children}
 		</AuthContext.Provider>
 	);

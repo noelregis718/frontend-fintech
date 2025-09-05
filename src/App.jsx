@@ -9,7 +9,7 @@ const LandingPage = React.lazy(() => import('./Pages/LandingPage'));
 const Features = React.lazy(() => import('./Pages/Features'));
 const Pricing = React.lazy(() => import('./Pages/Pricing'));
 const Contact = React.lazy(() => import('./Pages/Contact'));
-const Login = React.lazy(() => import('./Pages/Login'));
+// const Login = React.lazy(() => import('./Pages/Login')); // Removed - using SignUp page for both sign up and sign in
 const Register = React.lazy(() => import('./Pages/Register'));
 const SignUp = React.lazy(() => import('./Pages/SignUp'));
 const OnboardingStep1 = React.lazy(() => import('./Pages/Onboarding/Step1'));
@@ -53,7 +53,7 @@ function App() {
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/terms" element={<Terms />} />
         <Route path="/security" element={<Security />} />
-        <Route path="/login" element={<Login />} />
+        {/* <Route path="/login" element={<Login />} /> */} {/* Removed - using SignUp page for both sign up and sign in */}
         <Route path="/register" element={<Register />} />
         <Route path="/signup" element={<SignUp />} />
         <Route path="/onboarding/step-1" element={<OnboardingStep1 />} />

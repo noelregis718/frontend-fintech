@@ -28,6 +28,7 @@ import FormError from "../components/common/FormError";
 import Pagination from "../components/common/Pagination";
 import SkeletonList from "../components/common/SkeletonList";
 import { useBills } from "../hooks/useBills";
+import { useAuth } from "../services/auth/AuthContext";
 import { toast } from "react-hot-toast";
 
 export default function Bills() {
@@ -45,22 +46,57 @@ export default function Bills() {
   });
   const [formError, setFormError] = useState('');
 
+  // Get authentication state
+  const { user, isAuthenticated, loading: authLoading } = useAuth();
+
   // Use the hook instead of Redux
   const { 
     bills, 
     loading: billsLoading, 
     error: billsError, 
     createBill, 
+    updateBill,
+    markBillAsPaid,
     detectBills, 
     refetch 
-  } = useBills({ status: 'upcoming' });
+  } = useBills({ status: 'upcoming' }, isAuthenticated);
+
+  // Trigger bills fetch when authentication becomes available
+  useEffect(() => {
+    if (isAuthenticated && !authLoading) {
+      // Add a delay to prevent rate limiting
+      const timeoutId = setTimeout(() => {
+        refetch();
+      }, 2000);
+      
+      return () => clearTimeout(timeoutId);
+    }
+  }, [isAuthenticated, authLoading, refetch]);
 
   // Handle bills errors
   useEffect(() => {
     if (billsError) {
-      toast.error('Failed to load bills. Please try again.');
+      console.error('🔍 Bills Error Details:', billsError);
+      
+      // Check for different types of errors
+      if (billsError.message?.includes('Authentication failed') || billsError.message?.includes('401') || billsError?.response?.status === 401) {
+        toast.error('Authentication expired. Please refresh the page or log in again.');
+      } else if (billsError.message?.includes('Rate limit') || billsError?.response?.status === 429) {
+        toast.error('Too many requests. Please wait a moment and try again.');
+        // Auto-retry after a delay for rate limiting
+        setTimeout(() => {
+          refetch();
+        }, 10000);
+      } else if (billsError.request && !billsError.response) {
+        // Network/CORS error
+        toast.error('Network error. Please check your connection and try again.');
+      } else {
+        toast.error(`Failed to load bills: ${billsError?.response?.data?.message || billsError?.message || 'Unknown error'}`);
+      }
     }
-  }, [billsError]);
+  }, [billsError, refetch]);
+
+
 
   const scanForBills = async () => {
     setIsScanning(true);
@@ -80,9 +116,8 @@ export default function Bills() {
     try {
       console.log('Toggling autopay for bill:', billId, 'to:', enabled);
       
-      // Update in database then refresh list
-      await BillService.updateBill(billId, { autopay_enabled: enabled });
-      await refetch();
+      // Use the hook method instead of direct service call
+      await updateBill(billId, { autopayEnabled: enabled });
       toast.success(`Auto-pay ${enabled ? 'enabled' : 'disabled'} successfully`);
     } catch (error) {
       console.error("Error updating autopay:", error);
@@ -102,11 +137,11 @@ export default function Bills() {
 
   const markAsPaid = async (billId) => {
     try {
-      await BillService.updateBill(billId, { 
+      // Use the hook method instead of direct service call
+      await markBillAsPaid(billId, { 
         status: 'paid', 
-        last_paid_date: format(new Date(), 'yyyy-MM-dd') 
+        lastPaidDate: format(new Date(), 'yyyy-MM-dd') 
       });
-      await refetch();
       toast.success('Bill marked as paid successfully');
     } catch (error) {
       console.error("Error marking bill as paid:", error);
@@ -145,6 +180,39 @@ export default function Bills() {
     }
   };
 
+  // Show loading state while AuthContext initializes
+  if (authLoading) {
+    return (
+      <div className="min-h-screen p-6 bg-slate-50">
+        <div className="max-w-7xl mx-auto space-y-8">
+          <div className="flex items-center justify-center h-64">
+            <div className="text-center">
+              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+              <p className="text-gray-600">Loading...</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Show message if not authenticated
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen p-6 bg-slate-50">
+        <div className="max-w-7xl mx-auto space-y-8">
+          <div className="flex items-center justify-center h-64">
+            <div className="text-center">
+              <Receipt className="h-16 w-16 text-gray-400 mx-auto mb-4" />
+              <h2 className="text-2xl font-bold text-gray-900 mb-2">Please Sign In</h2>
+              <p className="text-gray-600">You need to be signed in to view your bills.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   // Show error state
   if (billsError) {
     return (
@@ -172,20 +240,9 @@ export default function Bills() {
         <div className="flex items-end justify-between gap-4 w-full">
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Bills & Auto-Pay</h1>
-            <p className="text-gray-600 mt-1">AI-powered bill detection and optimal payment scheduling.</p>
-            {/* Status indicator */}
-            <div className="flex items-center gap-2 mt-2">
-              <div className={`w-2 h-2 rounded-full ${billsLoading ? 'bg-yellow-500' : billsError ? 'bg-red-500' : 'bg-green-500'}`}></div>
-              <span className="text-xs text-gray-500">
-                {billsLoading ? 'Loading bills...' : billsError ? 'Error loading bills' : 'Bills loaded successfully'}
-              </span>
-              {!billsLoading && !billsError && bills && (
-                <Badge variant="secondary" className="bg-green-100 text-green-800 border-green-200 ml-2">
-                  <CheckCircle className="w-3 h-3 mr-1" />
-                  Live Data
-                </Badge>
-              )}
-            </div>
+            <p className="text-gray-600 mt-1">
+              {user?.firstName || user?.fullName?.split(' ')[0] || user?.email?.split('@')[0] || 'User'}, AI-powered bill detection and optimal payment scheduling
+            </p>
           </div>
           <div className="flex gap-3">
             <Button 
@@ -214,6 +271,8 @@ export default function Bills() {
             </Button>
           </div>
         </div>
+
+
 
         {/* Summary Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

@@ -25,12 +25,8 @@ export function useApi(serviceMethod, dependencies = [], options = {}) {
 			setLoading(true);
 			setError(null);
 			
-			// No memory cache - always fetch fresh data
-			
-			// Don't serve cached data - only use fresh API data
-			
-			// Pass the signal to the service method if it supports it
-			const result = await serviceMethod(...args, { signal: abortControllerRef.current.signal });
+			// Call the service method with the provided arguments
+			const result = await serviceMethod(...args);
 			const responseData = result.data ?? result;
 			
 			// Only update state if the request wasn't cancelled

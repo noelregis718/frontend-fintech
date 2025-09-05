@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { 
   ArrowLeft, 
   Shield, 
@@ -9,15 +9,33 @@ import {
   EyeOff,
   CheckCircle
 } from 'lucide-react';
+import { AuthService } from '../services/api/authService';
+import { useAuth } from '../services/auth/AuthContext';
+import toast from 'react-hot-toast';
 
 export default function SignUp() {
   const navigate = useNavigate();
-  const [activeTab, setActiveTab] = useState('signup'); // 'signup' or 'signin'
+  const location = useLocation();
+  const { dispatch } = useAuth();
+  const [activeTab, setActiveTab] = useState('signin'); // 'signup' or 'signin' - Default to Sign In tab for demo
+  const [loading, setLoading] = useState(false);
+  
+  // Check if user came from sign in button or signup button
+  useEffect(() => {
+    const searchParams = new URLSearchParams(location.search);
+    if (searchParams.get('tab') === 'signin') {
+      setActiveTab('signin');
+    } else if (searchParams.get('tab') === 'signup') {
+      setActiveTab('signup');
+    }
+    // Default is already set to 'signin' in useState
+  }, [location]);
+  
   const [formData, setFormData] = useState({
-    firstName: 'John',
-    lastName: 'Doe',
-    email: 'john@example.com',
-    password: 'Create a strong password'
+    firstName: '',
+    lastName: '',
+    email: 'testdemo@ankfin.com', // Pre-fill with working demo credentials
+    password: 'Demo123!' // Pre-fill with working demo credentials
   });
   const [showPassword, setShowPassword] = useState(false);
 
@@ -29,11 +47,117 @@ export default function SignUp() {
     }));
   };
 
-  const handleSubmit = (e) => {
+  const validatePassword = (password) => {
+    const minLength = password.length >= 8;
+    const hasLower = /[a-z]/.test(password);
+    const hasUpper = /[A-Z]/.test(password);
+    const hasNumber = /\d/.test(password);
+    const hasSpecial = /[!@#$%^&*(),.?":{}|<>]/.test(password);
+    
+    return minLength && hasLower && hasUpper && hasNumber && hasSpecial;
+  };
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    // Handle form submission
-    console.log('Form submitted:', formData);
-    navigate('/onboarding/step-1');
+    setLoading(true);
+    
+            try {
+          console.log('🔍 SignUp Component - Starting authentication:', {
+            activeTab,
+            email: formData.email,
+            apiUrl: process.env.REACT_APP_API_URL,
+            msw: process.env.REACT_APP_MSW
+          });
+          
+          if (activeTab === 'signup') {
+        // Validate password for signup
+        if (!validatePassword(formData.password)) {
+          toast.error('Password must be at least 8 characters with uppercase, lowercase, number, and special character');
+          setLoading(false);
+          return;
+        }
+
+        // Handle signup
+        const signupData = {
+          fullName: `${formData.firstName} ${formData.lastName}`,
+          email: formData.email,
+          password: formData.password,
+          acceptTerms: true
+        };
+        
+        console.log('🔄 Attempting signup with:', signupData.email);
+        const response = await AuthService.register(signupData);
+        
+        // Extract token and user data from response for new users
+        const payload = response?.data?.data || response?.data || {};
+        const token = payload?.tokens?.access_token || payload?.access_token || payload?.token;
+        const user = payload?.user || payload;
+        
+        if (token) {
+          // Store token and update auth context for new user
+          localStorage.setItem('ankfin_token', token);
+          dispatch({ type: 'LOGIN_SUCCESS', payload: { user, token } });
+          
+          toast.success('Account created successfully! Welcome to AnkFin!');
+          
+          // Navigate new users to onboarding flow
+          navigate('/onboarding/step-1');
+        } else {
+          // Fallback: if no token, switch to sign in tab
+          toast.success('Account created successfully! Please sign in.');
+          setActiveTab('signin');
+        }
+        
+                } else {
+            // Handle signin
+            const loginData = {
+              email: formData.email,
+              password: formData.password
+            };
+
+            console.log('🔄 Attempting login with:', loginData.email);
+            console.log('🔍 Login data:', loginData);
+            console.log('🔍 AuthService.login about to be called');
+            
+            const response = await AuthService.login(loginData);
+            console.log('🔍 AuthService.login response:', response);
+        
+        // Extract token and user data from response
+        const payload = response?.data?.data || response?.data || {};
+        const token = payload?.tokens?.access_token || payload?.access_token || payload?.token;
+        const user = payload?.user || payload;
+        
+        if (token) {
+          // Store token and update auth context
+          localStorage.setItem('ankfin_token', token);
+          dispatch({ type: 'LOGIN_SUCCESS', payload: { user, token } });
+          
+          toast.success('Login successful!');
+          
+          // Check if user has completed onboarding
+          if (user?.onboardingCompleted) {
+            navigate('/app'); // Navigate directly to dashboard for existing users
+          } else {
+            navigate('/onboarding/step-1'); // Navigate to onboarding for new users
+          }
+        } else {
+          throw new Error('No token received from server');
+        }
+      }
+            } catch (error) {
+          console.error('❌ Authentication error:', error);
+          console.error('❌ Error details:', {
+            message: error.message,
+            status: error.response?.status,
+            statusText: error.response?.statusText,
+            data: error.response?.data,
+            config: error.config
+          });
+          const errorMessage = error?.response?.data?.message || error?.message || 'Authentication failed';
+          toast.error(errorMessage);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -54,9 +178,9 @@ export default function SignUp() {
 
             {/* Brand Identity */}
             <div className="flex items-center space-x-2 mb-6">
-              <img src="/ankfin-logo.png" alt="Ankfin" className="w-9 h-9 object-contain" />
+              <img src="/ankfin-logo.png" alt="Ankfin" className="w-16 h-16 object-contain" />
               <div>
-                <h1 className="text-lg font-bold text-gray-900">Ankfin</h1>
+                <h1 className="text-2xl font-bold" style={{color: '#5E4184'}}>Ankfin</h1>
                 <p className="text-xs text-gray-500">Your AI CFO</p>
               </div>
             </div>
@@ -74,35 +198,24 @@ export default function SignUp() {
             {/* Key Features/Benefits */}
             <div className="space-y-4 mb-8">
               {/* Bank-Level Security */}
-              <div className="flex items-center space-x-3">
-                <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
-                  <Shield className="w-4 h-4 text-green-600" />
+              <div className="flex items-start space-x-3">
+                <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0 group cursor-pointer transition-all duration-300 hover:scale-110 hover:shadow-lg hover:shadow-green-200/50 hover:bg-green-200">
+                  <Shield className="w-5 h-5 text-green-600 group-hover:text-green-800 transition-all duration-300 group-hover:animate-pulse" />
                 </div>
                 <div>
                   <p className="text-base text-gray-900 font-medium">Bank-Level Security</p>
-                  <p className="text-sm text-gray-600">256-bit encryption and SOC2 compliance.</p>
+                  <p className="text-sm text-gray-600">256-bit encryption.</p>
                 </div>
               </div>
 
               {/* Non-Custodial */}
-              <div className="flex items-center space-x-3">
-                <div className="w-8 h-8 bg-purple-100 rounded-full flex items-center justify-center">
-                  <Lock className="w-4 h-4 text-purple-600" />
+              <div className="flex items-start space-x-3">
+                <div className="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center flex-shrink-0 group cursor-pointer transition-all duration-300 hover:scale-110 hover:shadow-lg hover:shadow-purple-200/50 hover:bg-purple-200">
+                  <Lock className="w-5 h-5 text-purple-600 group-hover:text-purple-800 transition-all duration-300 group-hover:animate-pulse" />
                 </div>
                 <div>
                   <p className="text-base text-gray-900 font-medium">Non-Custodial</p>
                   <p className="text-sm text-gray-600">Your money stays in your bank accounts.</p>
-                </div>
-              </div>
-
-              {/* GDPR Compliant */}
-              <div className="flex items-center space-x-3">
-                <div className="w-8 h-8 bg-teal-100 rounded-full flex items-center justify-center">
-                  <Globe className="w-4 h-4 text-teal-600" />
-                </div>
-                <div>
-                  <p className="text-base text-gray-900 font-medium">GDPR Compliant</p>
-                  <p className="text-sm text-gray-600">Your data is protected and private.</p>
                 </div>
               </div>
             </div>
@@ -172,6 +285,7 @@ export default function SignUp() {
                           name="firstName"
                           value={formData.firstName}
                           onChange={handleInputChange}
+                          placeholder="Enter your first name"
                           className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm"
                           required
                         />
@@ -187,6 +301,7 @@ export default function SignUp() {
                           name="lastName"
                           value={formData.lastName}
                           onChange={handleInputChange}
+                          placeholder="Enter your last name"
                           className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm"
                           required
                         />
@@ -203,6 +318,7 @@ export default function SignUp() {
                         name="email"
                         value={formData.email}
                         onChange={handleInputChange}
+                        placeholder="Enter your email address"
                         className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm"
                         required
                       />
@@ -219,9 +335,10 @@ export default function SignUp() {
                           name="password"
                           value={formData.password}
                           onChange={handleInputChange}
-                          placeholder="Create a strong password"
+                          placeholder="Enter a strong password (8+ chars, Aa1!)"
                           className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm"
                           required
+                          minLength={8}
                         />
                         <button
                           type="button"
@@ -236,9 +353,10 @@ export default function SignUp() {
                     {/* Submit Button */}
                     <button
                       type="submit"
-                      className="w-full py-3 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-lg font-semibold hover:from-purple-700 hover:to-purple-900 transition-all text-sm shadow-lg hover:shadow-xl"
+                      disabled={loading}
+                      className="w-full py-3 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-lg font-semibold hover:from-purple-700 hover:to-purple-900 transition-all text-sm shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      Create Account & Start
+                      {loading ? 'Creating Account...' : 'Create Account & Start'}
                     </button>
 
                     {/* Legal Disclaimer */}
@@ -288,7 +406,7 @@ export default function SignUp() {
                           name="password"
                           value={formData.password}
                           onChange={handleInputChange}
-                          placeholder="Your password"
+                          placeholder="Enter your password"
                           className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm"
                           required
                         />
@@ -305,9 +423,10 @@ export default function SignUp() {
                     {/* Submit Button */}
                     <button
                       type="submit"
-                      className="w-full py-3 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-lg font-semibold hover:from-purple-700 hover:to-purple-900 transition-all text-sm shadow-lg hover:shadow-xl"
+                      disabled={loading}
+                      className="w-full py-3 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-lg font-semibold hover:from-purple-700 hover:to-purple-900 transition-all text-sm shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                      Sign in
+                      {loading ? 'Signing In...' : 'Sign in'}
                     </button>
                   </form>
                 </>

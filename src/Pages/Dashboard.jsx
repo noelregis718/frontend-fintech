@@ -10,6 +10,7 @@ import AuthTest from "../components/dashboard/AuthTest";
 import DebugDashboard from "../components/dashboard/DebugDashboard";
 import RateLimitIndicator from "../components/common/RateLimitIndicator";
 
+
 import { useAuth } from "../services/auth/AuthContext";
 import { useTransactions } from "../hooks/useTransactions";
 import { useGoals } from "../hooks/useGoals";
@@ -17,11 +18,11 @@ import { useBills } from "../hooks/useBills";
 import { CashFlowService } from "../services/api/cashFlowService";
 
 export default function Dashboard() {
-  const { user } = useAuth();
+  const { user, isAuthenticated, loading: authLoading } = useAuth();
 
   const { transactions, loading: transactionsLoading, error: transactionsError } = useTransactions({ limit: 10 });
-  const { goals, loading: goalsLoading, error: goalsError } = useGoals({ is_active: true, limit: 5 });
-  const { bills, loading: billsLoading, error: billsError } = useBills({ status: 'upcoming', limit: 5 });
+  const { goals, loading: goalsLoading, error: goalsError } = useGoals({ is_active: true, limit: 5 }, isAuthenticated);
+  const { bills, loading: billsLoading, error: billsError } = useBills({ status: 'upcoming', limit: 5 }, isAuthenticated);
 
   // Forecast state (was referenced but not defined)
   const [forecast, setForecast] = useState(null);
@@ -48,13 +49,14 @@ export default function Dashboard() {
     return () => { mounted = false; };
   }, []);
 
-  const isLoading = transactionsLoading || goalsLoading || billsLoading || forecastLoading;
+  const isLoading = authLoading || transactionsLoading || goalsLoading || billsLoading || forecastLoading;
   const hasAnyData = transactions?.length > 0 || goals?.length > 0 || bills?.length > 0 || !!forecast;
-  const hasAnyErrors = transactionsError || goalsError || billsError || forecastError;
 
   return (
     <div className="min-h-screen p-4 space-y-4 bg-slate-50">
       <div className="max-w-7xl mx-auto space-y-6">
+
+
         {/* Rate Limit Indicator */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
@@ -65,46 +67,9 @@ export default function Dashboard() {
           <RateLimitIndicator showDetails={false} />
         </motion.div>
 
-        {/* Loading State */}
-        {isLoading && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.1 }}
-            className="bg-blue-50 border border-blue-200 rounded-lg p-4"
-          >
-            <div className="flex items-center gap-3">
-              <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-blue-600"></div>
-              <span className="text-blue-700">Loading live data from backend API...</span>
-            </div>
-          </motion.div>
-        )}
 
-        {/* Error State */}
-        {hasAnyErrors && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.1 }}
-            className="bg-red-50 border border-red-200 rounded-lg p-4"
-          >
-            <div className="flex items-start">
-              <div className="flex-shrink-0">
-                <svg className="h-5 w-5 text-red-400" viewBox="0 0 20 20" fill="currentColor">
-                  <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
-                </svg>
-              </div>
-              <div className="ml-3">
-                <h3 className="text-sm font-medium text-red-800">
-                  API Connection Issues
-                </h3>
-                <div className="mt-2 text-sm text-red-700">
-                  <p>Some data couldn't be loaded from the backend API.</p>
-                </div>
-              </div>
-            </div>
-          </motion.div>
-        )}
+
+
         
         {/* Dashboard content will load here */}
         

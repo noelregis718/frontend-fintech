@@ -3,8 +3,14 @@ import { getToken, getRefreshToken, setToken, setRefreshToken, removeToken, remo
 import { ENV } from '../../config/environment';
 import { API_CONFIG } from '../../config/api';
 
-// Use relative URL when MSW is enabled, otherwise use real backend
-const API_BASE_URL = ENV.useMsw ? '/api' : (API_CONFIG.baseURL || ENV.apiUrl || 'http://3.83.201.164:3003/api');
+// Force use of real backend API - disable MSW completely
+const API_BASE_URL = 'https://ankfin.com/api';
+
+// Debug: Log the final API base URL
+console.log('🔍 Final API Base URL:', API_BASE_URL);
+console.log('🔍 ENV.useMsw:', ENV.useMsw);
+console.log('🔍 API_CONFIG.baseURL:', API_CONFIG.baseURL);
+console.log('🔍 ENV.apiUrl:', ENV.apiUrl);
 
 console.log('🚀 API Client initialized with:', {
 	baseURL: API_BASE_URL,
@@ -37,17 +43,35 @@ const calculateDelay = (attempt) => {
 
 // Throttle requests to prevent rate limiting
 const throttleRequest = async (config) => {
-  const now = Date.now();
-  const timeSinceLastRequest = now - lastRequestTime;
-  
-  if (timeSinceLastRequest < MIN_REQUEST_INTERVAL) {
-    const waitTime = MIN_REQUEST_INTERVAL - timeSinceLastRequest;
-    console.log(`⏳ Throttling request, waiting ${waitTime}ms...`);
-    await new Promise(resolve => setTimeout(resolve, waitTime));
-  }
-  
-  lastRequestTime = Date.now();
-  return axios(config);
+	const now = Date.now();
+	const timeSinceLastRequest = now - lastRequestTime;
+	
+	if (timeSinceLastRequest < MIN_REQUEST_INTERVAL) {
+		const waitTime = MIN_REQUEST_INTERVAL - timeSinceLastRequest;
+		console.log(`⏳ Throttling request, waiting ${waitTime}ms...`);
+		await new Promise(resolve => setTimeout(resolve, waitTime));
+	}
+	
+	lastRequestTime = Date.now();
+	
+	// Use the original axios instance to prevent circular reference
+	console.log('🔍 ThrottleRequest config:', config);
+	
+	// Extract method and url from config
+	const { method = 'get', url, ...restConfig } = config;
+	
+	// Ensure clean URL construction without malformation
+	const cleanUrl = url.startsWith('/') ? url : `/${url}`;
+	const fullUrl = `https://ankfin.com/api${cleanUrl}`;
+	
+	console.log('🔍 Clean URL construction:', { original: url, clean: cleanUrl, full: fullUrl });
+	
+	// Use the original axios instance to prevent circular reference
+	return axios({
+		method,
+		url: fullUrl,
+		...restConfig
+	});
 };
 
 // Retry mechanism for 429 errors
@@ -68,7 +92,7 @@ const retryWithBackoff = async (config, attempt = 0) => {
 };
 
 const apiClient = axios.create({
-	baseURL: API_BASE_URL,
+	baseURL: 'https://ankfin.com/api', // Force real backend API
 	timeout: 30000, // Increased timeout for real backend API
 	headers: { 
 		'Content-Type': 'application/json'
@@ -97,8 +121,28 @@ apiClient.interceptors.request.use(
 		// Add request logging for debugging
 		console.log(`🚀 API Request: ${config.method?.toUpperCase()} ${config.url}`, {
 			baseURL: config.baseURL,
+			fullURL: `${config.baseURL}${config.url}`,
 			headers: config.headers,
-			data: config.data
+			data: config.data,
+			method: config.method
+		});
+		
+		// Log the actual request being made
+		console.log(`🔍 Making ${config.method?.toUpperCase()} request to: ${config.baseURL}${config.url}`);
+
+		// Check if URL is being modified
+		if (config.url && config.url.includes(':1')) {
+			console.error('🚨 MALFORMED URL DETECTED:', config.url);
+			console.error('🚨 Config object:', config);
+		}
+		
+		// Log the final request configuration
+		console.log('🔍 Final request config:', {
+			method: config.method,
+			url: config.url,
+			baseURL: config.baseURL,
+			fullURL: `${config.baseURL}${config.url}`,
+			headers: config.headers
 		});
 
 		return config;
@@ -120,7 +164,16 @@ apiClient.interceptors.response.use(
 		return response;
 	},
 	async (error) => {
-		console.error('❌ Response Error:', error);
+		console.error('❌ Response Error:', {
+			message: error.message,
+			status: error.response?.status,
+			statusText: error.response?.statusText,
+			url: error.config?.url,
+			baseURL: error.config?.baseURL,
+			fullURL: error.config ? `${error.config.baseURL}${error.config.url}` : 'Unknown',
+			data: error.response?.data,
+			headers: error.response?.headers
+		});
 
 		// Handle 429 Rate Limit errors
 		if (error.response?.status === 429) {
@@ -205,11 +258,8 @@ apiClient.interceptors.response.use(
 	}
 );
 
-// Override axios methods to use throttling
-apiClient.get = (url, config) => throttleRequest({ ...config, method: 'GET', url });
-apiClient.post = (url, data, config) => throttleRequest({ ...config, method: 'POST', url, data });
-apiClient.put = (url, data, config) => throttleRequest({ ...config, method: 'PUT', url, data });
-apiClient.delete = (url, config) => throttleRequest({ ...config, method: 'DELETE', url });
+// Remove throttling override to prevent URL malformation
+// The apiClient will use the standard axios methods with the configured baseURL
 
 export default apiClient;
 

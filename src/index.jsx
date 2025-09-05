@@ -15,8 +15,8 @@ if (typeof process === 'undefined' || !process.env) {
 }
 const _env = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env : {};
 process.env.NODE_ENV = process.env.NODE_ENV || _env.MODE || _env.NODE_ENV || 'development';
-process.env.REACT_APP_MSW = 'true'; // Enable MSW for development
-process.env.REACT_APP_API_URL = process.env.REACT_APP_API_URL || _env.REACT_APP_API_URL || _env.VITE_REACT_APP_API_URL || 'http://3.83.201.164:3003/api';
+process.env.REACT_APP_MSW = 'false'; // Disable MSW to use real backend API
+process.env.REACT_APP_API_URL = 'http://3.83.201.164/api'; // Force real backend API
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 

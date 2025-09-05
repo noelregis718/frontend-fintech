@@ -1,89 +1,136 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Shield, Zap, Users, Target, Globe } from 'lucide-react';
+import { ArrowLeft, Shield, Zap, Users, Target, Globe, Sparkles, TrendingUp, CheckCircle, Heart, Lightbulb, Rocket, Star, Award, Clock } from 'lucide-react';
 
 export default function About() {
   const navigate = useNavigate();
 
   return (
     <div className="min-h-screen bg-white">
-      {/* Header */}
-      <div className="bg-white border-b border-gray-100">
-        <div className="max-w-7xl mx-auto px-6 py-4">
+      {/* Header (match Privacy page style) */}
+      <div className="relative bg-gradient-to-r from-slate-900 via-purple-900 to-slate-900 overflow-hidden">
+        <div className="absolute inset-0 bg-black/20"></div>
+        <div className="absolute inset-0">
+          <div className="absolute top-0 left-0 w-full h-full bg-gradient-to-r from-transparent via-white/5 to-transparent"></div>
+        </div>
+        <div className="relative max-w-7xl mx-auto px-6 py-8">
           <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
+            <div className="flex items-center space-x-6">
               <button 
                 onClick={() => navigate(-1)} 
-                className="flex items-center space-x-2 text-gray-600 hover:text-gray-900 transition-colors"
+                className="flex items-center space-x-2 text-white/80 hover:text-white transition-all duration-200 hover:bg-white/10 px-4 py-2 rounded-xl backdrop-blur-sm"
               >
                 <ArrowLeft className="w-5 h-5" />
-                <span>Back</span>
+                <span className="text-sm font-medium">Back</span>
               </button>
-              <div className="h-6 w-px bg-gray-300" />
-              <img src="/ankfin-logo.png" alt="Ankfin" className="w-8 h-8 object-contain" />
-              <span className="text-xl font-bold text-gray-900">About Ankfin</span>
+              <div className="h-8 w-px bg-white/20" />
+              <div className="flex items-center space-x-4">
+                <div>
+                  <h1 className="text-3xl font-bold text-white">About Ankfin</h1>
+                  <p className="text-white/60 text-sm">Learn about our mission and values</p>
+                </div>
+              </div>
             </div>
+            <div className="flex items-center space-x-4"></div>
           </div>
         </div>
       </div>
 
-      {/* Hero Section */}
-      <section className="px-6 py-16 bg-gradient-to-br from-purple-50 to-indigo-50">
-        <div className="max-w-4xl mx-auto text-center">
-          <h1 className="text-4xl md:text-5xl font-bold text-gray-900 mb-6">
-            Your AI-Powered Financial Operating System
-          </h1>
-          <p className="text-xl text-gray-600 mb-8 leading-relaxed">
-            We're building the future of personal finance management, where artificial intelligence 
-            works 24/7 to optimize your money and help you achieve your financial goals.
-          </p>
-        </div>
-      </section>
+      
 
-      {/* Mission Section */}
-      <section className="px-6 py-16 bg-white">
-        <div className="max-w-6xl mx-auto">
-          <div className="grid lg:grid-cols-2 gap-12 items-center">
-            <div>
-              <h2 className="text-3xl font-bold text-gray-900 mb-6">Our Mission</h2>
-              <p className="text-lg text-gray-600 mb-6 leading-relaxed">
-                To democratize financial intelligence by making advanced AI-powered money management 
-                accessible to everyone, regardless of their financial knowledge or background.
-              </p>
-              <p className="text-lg text-gray-600 leading-relaxed">
-                We believe that everyone deserves a personal CFO that never sleeps, never makes 
-                emotional decisions, and always has your best financial interests at heart.
-              </p>
+      {/* Mission Section - Storytelling */}
+      <section className="px-12 md:px-24 py-16 bg-white relative overflow-hidden">
+        {/* Background Elements */}
+        <div className="absolute inset-0">
+          <div className="absolute top-20 left-10 w-32 h-32 bg-purple-100 rounded-full opacity-30 blur-2xl"></div>
+          <div className="absolute bottom-20 right-10 w-40 h-40 bg-purple-100 rounded-full opacity-20 blur-2xl"></div>
+        </div>
+        
+        <div className="relative max-w-5xl mx-auto">
+          <div className="text-center mb-16">
+            <div className="inline-flex items-center space-x-2 bg-purple-50 text-purple-700 px-4 py-2 rounded-full text-sm font-medium mb-6 shadow-sm border border-purple-100 transition-all duration-300 hover:bg-purple-100 hover:shadow-md hover:scale-105 cursor-pointer">
+              <Heart className="w-4 h-4" />
+              <span>Our Mission</span>
             </div>
-            <div className="bg-purple-50 rounded-2xl p-8 hover:shadow-lg hover:border-purple-200 transition-all duration-300 cursor-pointer">
+            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-6 leading-tight">
+              Democratizing Financial 
+              <span className="bg-gradient-to-r from-purple-600 to-purple-800 bg-clip-text text-transparent"> Intelligence</span>
+            </h2>
+            <p className="text-lg text-gray-600 max-w-3xl mx-auto leading-relaxed">
+              We believe everyone deserves access to world-class financial management, regardless of their background or expertise.
+            </p>
+          </div>
+          
+          <div className="grid lg:grid-cols-2 gap-16 items-center">
+            <div className="space-y-6">
+              <div className="group">
+                <div className="bg-white rounded-2xl p-8 shadow-lg border border-gray-100 hover:shadow-2xl hover:-translate-y-2 transition-all duration-500 relative overflow-hidden">
+                  <div className="absolute top-0 right-0 w-20 h-20 bg-gradient-to-br from-purple-500 to-purple-600 rounded-bl-2xl opacity-10"></div>
+                  <div className="flex items-start space-x-4">
+                    <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform duration-300">
+                      <TrendingUp className="w-6 h-6 text-white" />
+                    </div>
+                    <div>
+                      <h3 className="text-xl font-bold text-gray-900 mb-3">Accessible AI-Powered Management</h3>
+                      <p className="text-gray-600 leading-relaxed">
+                        To democratize financial intelligence by making advanced AI-powered money management 
+                        accessible to everyone, regardless of their financial knowledge or background.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              
+              <div className="group">
+                <div className="bg-white rounded-2xl p-8 shadow-lg border border-gray-100 hover:shadow-2xl hover:-translate-y-2 transition-all duration-500 relative overflow-hidden">
+                  <div className="absolute top-0 right-0 w-20 h-20 bg-gradient-to-br from-purple-500 to-purple-600 rounded-bl-2xl opacity-10"></div>
+                  <div className="flex items-start space-x-4">
+                    <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl flex items-center justify-center flex-shrink-0 group-hover:scale-110 transition-transform duration-300">
+                      <Users className="w-6 h-6 text-white" />
+                    </div>
+                    <div>
+                      <h3 className="text-xl font-bold text-gray-900 mb-3">Your Personal CFO</h3>
+                      <p className="text-gray-600 leading-relaxed">
+                        We believe that everyone deserves a personal CFO that never sleeps, never makes 
+                        emotional decisions, and always has your best financial interests at heart.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            
+            <div className="bg-gradient-to-br from-purple-50 to-white rounded-2xl p-8 shadow-2xl border border-purple-100 relative overflow-hidden">
+              <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-purple-500 to-purple-600"></div>
+              <h3 className="text-2xl font-bold text-gray-900 mb-8 text-center">Our Core Principles</h3>
               <div className="grid grid-cols-2 gap-6">
-                <div className="text-center">
-                  <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <div className="text-center group">
+                  <div className="w-16 h-16 bg-gradient-to-br from-purple-100 to-purple-200 rounded-2xl flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform duration-300 shadow-lg">
                     <Target className="w-8 h-8 text-purple-600" />
                   </div>
-                  <h3 className="font-semibold text-gray-900 mb-2">Goal-Oriented</h3>
-                  <p className="text-sm text-gray-600">Every feature designed to help you achieve your financial goals</p>
+                  <h4 className="text-base font-bold text-gray-900 mb-2">Goal-Oriented</h4>
+                  <p className="text-sm text-gray-600 leading-relaxed">Every feature designed to help you achieve your financial goals</p>
                 </div>
-                <div className="text-center">
-                  <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <div className="text-center group">
+                  <div className="w-16 h-16 bg-gradient-to-br from-purple-100 to-purple-200 rounded-2xl flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform duration-300 shadow-lg">
                     <Zap className="w-8 h-8 text-purple-600" />
                   </div>
-                  <h3 className="font-semibold text-gray-900 mb-2">Automation First</h3>
-                  <p className="text-sm text-gray-600">Smart automation handles the complexity so you don't have to</p>
+                  <h4 className="text-base font-bold text-gray-900 mb-2">Automation First</h4>
+                  <p className="text-sm text-gray-600 leading-relaxed">Smart automation handles the complexity so you don't have to</p>
                 </div>
-                <div className="text-center">
-                  <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <div className="text-center group">
+                  <div className="w-16 h-16 bg-gradient-to-br from-purple-100 to-purple-200 rounded-2xl flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform duration-300 shadow-lg">
                     <Shield className="w-8 h-8 text-purple-600" />
                   </div>
-                  <h3 className="font-semibold text-gray-900 mb-2">Bank-Level Security</h3>
-                  <p className="text-sm text-gray-600">Your data is protected with enterprise-grade security</p>
+                  <h4 className="text-base font-bold text-gray-900 mb-2">Bank-Level Security</h4>
+                  <p className="text-sm text-gray-600 leading-relaxed">Your data is protected with enterprise-grade security</p>
                 </div>
-                <div className="text-center">
-                  <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                <div className="text-center group">
+                  <div className="w-16 h-16 bg-gradient-to-br from-purple-100 to-purple-200 rounded-2xl flex items-center justify-center mx-auto mb-4 group-hover:scale-110 transition-transform duration-300 shadow-lg">
                     <Users className="w-8 h-8 text-purple-600" />
                   </div>
-                  <h3 className="font-semibold text-gray-900 mb-2">User-Centric</h3>
-                  <p className="text-sm text-gray-600">Built by financial experts for real people</p>
+                  <h4 className="text-base font-bold text-gray-900 mb-2">User-Centric</h4>
+                  <p className="text-sm text-gray-600 leading-relaxed">Designed with real users in mind, making complex finance simple</p>
                 </div>
               </div>
             </div>
@@ -91,83 +138,219 @@ export default function About() {
         </div>
       </section>
 
-      {/* Story Section */}
-      <section className="px-6 py-16 bg-gray-50">
-        <div className="max-w-4xl mx-auto">
-          <h2 className="text-3xl font-bold text-gray-900 mb-8 text-center">Our Story</h2>
-          <div className="prose prose-lg max-w-none">
-            <p className="text-gray-600 mb-6 leading-relaxed">
-              Ankfin was born from a simple observation: most people struggle with money management 
-              not because they lack intelligence, but because they lack the time, tools, and expertise 
-              to make optimal financial decisions consistently.
+      {/* Story Section - Timeline Design */}
+      <section className="px-12 md:px-24 py-16 bg-white relative overflow-hidden">
+        <div className="max-w-6xl mx-auto">
+          <div className="text-center mb-16">
+            <div className="inline-flex items-center space-x-2 bg-purple-50 text-purple-700 px-4 py-2 rounded-full text-sm font-medium mb-6 shadow-sm border border-purple-100 transition-all duration-300 hover:bg-purple-100 hover:shadow-md hover:scale-105 cursor-pointer">
+              <Lightbulb className="w-4 h-4" />
+              <span>Our Journey</span>
+            </div>
+            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-6 leading-tight">
+              The Story Behind 
+              <span className="bg-gradient-to-r from-purple-600 to-purple-800 bg-clip-text text-transparent"> Ankfin</span>
+            </h2>
+            <p className="text-lg text-gray-600 max-w-3xl mx-auto leading-relaxed">
+              From observation to innovation, discover how we're transforming financial intelligence
             </p>
-            <p className="text-gray-600 mb-6 leading-relaxed">
-              Our founders, a team of financial technology experts and AI researchers, recognized 
-              that artificial intelligence could bridge this gap. By combining advanced machine 
-              learning with deep financial expertise, we could create a system that works tirelessly 
-              to optimize every aspect of your financial life.
-            </p>
-            <p className="text-gray-600 leading-relaxed">
-              Today, Ankfin serves thousands of users who trust our AI to manage their finances, 
-              from automated savings and bill payments to intelligent investment recommendations 
-              and cash flow optimization.
-            </p>
+          </div>
+          
+          {/* Timeline Container */}
+          <div className="relative">
+            {/* Vertical Timeline Line */}
+            <div className="absolute left-1/2 transform -translate-x-1/2 w-1 h-full bg-gradient-to-b from-purple-500 to-purple-600 hidden lg:block"></div>
+            
+            {/* Timeline Items */}
+            <div className="space-y-16">
+              {/* Step 1 - The Observation */}
+              <div className="relative flex flex-col lg:flex-row items-center gap-8">
+                <div className="w-full lg:w-5/12">
+                  <div className="bg-white rounded-2xl p-8 shadow-lg border border-gray-100 hover:shadow-xl transition-all duration-300 relative">
+                    <div className="flex items-start space-x-4">
+                      <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg">
+                        <span className="text-xl font-bold text-white">1</span>
+                      </div>
+                      <div className="flex-1">
+                        <h3 className="text-xl font-bold text-gray-900 mb-2">The Observation</h3>
+                        <p className="text-sm text-purple-600 font-medium mb-4">Where it all began</p>
+                        <p className="text-gray-600 leading-relaxed">
+                          Ankfin was born from a simple observation: most people struggle with money management 
+                          not because they lack intelligence, but because they lack the time, tools, and expertise 
+                          to make optimal financial decisions consistently.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                
+                {/* Timeline Dot */}
+                <div className="hidden lg:block w-4 h-4 bg-purple-500 rounded-full border-4 border-white shadow-lg z-10"></div>
+                
+                <div className="w-full lg:w-5/12"></div>
+              </div>
+              
+              {/* Step 2 - The Vision */}
+              <div className="relative flex flex-col lg:flex-row items-center gap-8">
+                <div className="w-full lg:w-5/12"></div>
+                
+                {/* Timeline Dot */}
+                <div className="hidden lg:block w-4 h-4 bg-purple-500 rounded-full border-4 border-white shadow-lg z-10"></div>
+                
+                <div className="w-full lg:w-5/12">
+                  <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-2xl p-8 shadow-lg border border-purple-200 hover:shadow-xl transition-all duration-300 relative">
+                    <div className="flex items-start space-x-4">
+                      <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg">
+                        <span className="text-xl font-bold text-white">2</span>
+                      </div>
+                      <div className="flex-1">
+                        <h3 className="text-xl font-bold text-gray-900 mb-2">The Vision</h3>
+                        <p className="text-sm text-purple-600 font-medium mb-4">AI-powered solution</p>
+                        <p className="text-gray-600 leading-relaxed">
+                          Our founder, along with a team of developers, recognized that artificial intelligence 
+                          could bridge this gap. By combining advanced machine learning with deep financial 
+                          expertise, we have created a system that works tirelessly to optimize every aspect 
+                          of your financial life.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              
+              {/* Step 3 - The Impact */}
+              <div className="relative flex flex-col lg:flex-row items-center gap-8">
+                <div className="w-full lg:w-5/12">
+                  <div className="bg-white rounded-2xl p-8 shadow-lg border border-gray-100 hover:shadow-xl transition-all duration-300 relative">
+                    <div className="flex items-start space-x-4">
+                      <div className="w-12 h-12 bg-gradient-to-br from-purple-500 to-purple-600 rounded-xl flex items-center justify-center flex-shrink-0 shadow-lg">
+                        <span className="text-xl font-bold text-white">3</span>
+                      </div>
+                      <div className="flex-1">
+                        <h3 className="text-xl font-bold text-gray-900 mb-2">The Impact</h3>
+                        <p className="text-sm text-purple-600 font-medium mb-4">Transforming lives today</p>
+                        <p className="text-gray-600 leading-relaxed">
+                          Today, Ankfin serves thousands of users who trust our AI to manage their finances, 
+                          from automated savings to intelligent investment recommendations 
+                          and cash flow optimization.
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                
+                {/* Timeline Dot */}
+                <div className="hidden lg:block w-4 h-4 bg-purple-500 rounded-full border-4 border-white shadow-lg z-10"></div>
+                
+                <div className="w-full lg:w-5/12"></div>
+              </div>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Values Section */}
-      <section className="px-6 py-16 bg-white">
-        <div className="max-w-6xl mx-auto">
-          <h2 className="text-3xl font-bold text-gray-900 mb-12 text-center">Our Values</h2>
+      {/* Values Section - Enhanced */}
+      <section className="px-12 md:px-24 py-16 bg-white relative overflow-hidden">
+        {/* Background Elements */}
+        <div className="absolute inset-0">
+          <div className="absolute top-20 right-20 w-40 h-40 bg-purple-100 rounded-full opacity-20 blur-2xl"></div>
+          <div className="absolute bottom-20 left-20 w-32 h-32 bg-purple-100 rounded-full opacity-15 blur-2xl"></div>
+        </div>
+        
+        <div className="relative max-w-5xl mx-auto">
+          <div className="text-center mb-16">
+            <div className="inline-flex items-center space-x-2 bg-purple-50 text-purple-700 px-4 py-2 rounded-full text-sm font-medium mb-6 shadow-sm border border-purple-100 transition-all duration-300 hover:bg-purple-100 hover:shadow-md hover:scale-105 cursor-pointer">
+              <Star className="w-4 h-4" />
+              <span>Our Values</span>
+            </div>
+            <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-6 leading-tight">
+              What Drives Us 
+              <span className="bg-gradient-to-r from-purple-600 to-purple-800 bg-clip-text text-transparent"> Forward</span>
+            </h2>
+            <p className="text-lg text-gray-600 max-w-3xl mx-auto leading-relaxed">
+              Our core values guide every decision we make and every feature we build.
+            </p>
+          </div>
+          
           <div className="grid md:grid-cols-3 gap-8">
-            <div className="text-center">
-              <div className="w-20 h-20 bg-emerald-100 rounded-full flex items-center justify-center mx-auto mb-6">
-                <Shield className="w-10 h-10 text-emerald-600" />
+            <div className="group">
+              <div className="bg-white rounded-2xl p-8 shadow-xl border border-gray-100 hover:shadow-2xl hover:-translate-y-2 transition-all duration-500 text-center relative overflow-hidden">
+                <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-emerald-500 to-emerald-600"></div>
+                <div className="absolute top-8 right-8 w-16 h-16 bg-gradient-to-br from-emerald-100 to-emerald-200 rounded-full opacity-30"></div>
+                
+                <div className="w-20 h-20 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform duration-300 shadow-lg">
+                  <Shield className="w-10 h-10 text-white" />
+                </div>
+                <h3 className="text-xl font-bold text-gray-900 mb-4">Trust & Transparency</h3>
+                <p className="text-gray-600 leading-relaxed">
+                  We believe in complete transparency about how we handle your money and data. 
+                  Every decision our AI makes is explainable and auditable.
+                </p>
               </div>
-              <h3 className="text-xl font-bold text-gray-900 mb-4">Trust & Transparency</h3>
-              <p className="text-gray-600 leading-relaxed">
-                We believe in complete transparency about how we handle your money and data. 
-                Every decision our AI makes is explainable and auditable.
-              </p>
             </div>
-            <div className="text-center">
-              <div className="w-20 h-20 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-6">
-                <Globe className="w-10 h-10 text-blue-600" />
+            
+            <div className="group">
+              <div className="bg-white rounded-2xl p-8 shadow-xl border border-gray-100 hover:shadow-2xl hover:-translate-y-2 transition-all duration-500 text-center relative overflow-hidden">
+                <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-blue-500 to-blue-600"></div>
+                <div className="absolute top-8 right-8 w-16 h-16 bg-gradient-to-br from-blue-100 to-blue-200 rounded-full opacity-30"></div>
+                
+                <div className="w-20 h-20 bg-gradient-to-br from-blue-500 to-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform duration-300 shadow-lg">
+                  <Globe className="w-10 h-10 text-white" />
+                </div>
+                <h3 className="text-xl font-bold text-gray-900 mb-4">Accessibility</h3>
+                <p className="text-gray-600 leading-relaxed">
+                  Financial intelligence shouldn't be a luxury. We're committed to making 
+                  advanced financial management accessible to everyone, regardless of income or background.
+                </p>
               </div>
-              <h3 className="text-xl font-bold text-gray-900 mb-4">Accessibility</h3>
-              <p className="text-gray-600 leading-relaxed">
-                Financial intelligence shouldn't be a luxury. We're committed to making 
-                advanced financial management accessible to everyone, regardless of income or background.
-              </p>
             </div>
-            <div className="text-center">
-              <div className="w-20 h-20 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-6">
-                <Zap className="w-10 h-10 text-purple-600" />
+            
+            <div className="group">
+              <div className="bg-white rounded-2xl p-8 shadow-xl border border-gray-100 hover:shadow-2xl hover:-translate-y-2 transition-all duration-500 text-center relative overflow-hidden">
+                <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-purple-500 to-purple-600"></div>
+                <div className="absolute top-8 right-8 w-16 h-16 bg-gradient-to-br from-purple-100 to-purple-200 rounded-full opacity-30"></div>
+                
+                <div className="w-20 h-20 bg-gradient-to-br from-purple-500 to-purple-600 rounded-2xl flex items-center justify-center mx-auto mb-6 group-hover:scale-110 transition-transform duration-300 shadow-lg">
+                  <Zap className="w-10 h-10 text-white" />
+                </div>
+                <h3 className="text-xl font-bold text-gray-900 mb-4">Innovation</h3>
+                <p className="text-gray-600 leading-relaxed">
+                  We continuously push the boundaries of what's possible with AI and financial 
+                  technology, always seeking better ways to serve our users.
+                </p>
               </div>
-              <h3 className="text-xl font-bold text-gray-900 mb-4">Innovation</h3>
-              <p className="text-gray-600 leading-relaxed">
-                We continuously push the boundaries of what's possible with AI and financial 
-                technology, always seeking better ways to serve our users.
-              </p>
             </div>
           </div>
         </div>
       </section>
 
       {/* CTA Section */}
-      <section className="px-6 py-16 bg-gradient-to-r from-purple-600 to-purple-800">
-        <div className="max-w-4xl mx-auto text-center">
-          <h2 className="text-3xl font-bold text-white mb-6">Ready to Experience the Future of Finance?</h2>
-          <p className="text-xl text-purple-100 mb-8">
-            Join thousands of users who trust Ankfin to manage their financial future.
+      <section className="px-12 md:px-24 py-16 bg-gradient-to-br from-purple-600 via-purple-700 to-purple-800 relative overflow-hidden">
+        <div className="absolute inset-0 bg-black opacity-10"></div>
+        <div className="relative max-w-5xl mx-auto text-center">
+          <div className="inline-flex items-center space-x-2 bg-white/20 backdrop-blur-sm text-white px-4 py-2 rounded-full text-sm font-medium mb-6 transition-all duration-300 hover:bg-white/30 hover:shadow-lg hover:scale-105 cursor-pointer">
+            <Sparkles className="w-4 h-4" />
+            <span>Join the Future</span>
+          </div>
+          <h2 className="text-3xl md:text-4xl font-bold text-white mb-6 leading-tight">
+            Ready to Experience the Future of Finance?
+          </h2>
+          <p className="text-lg text-purple-100 mb-10 max-w-3xl mx-auto leading-relaxed">
+            Join thousands of users who trust Ankfin to manage their financial future with AI-powered intelligence.
           </p>
-          <button 
-            onClick={() => navigate('/signup')}
-            className="inline-flex items-center justify-center px-8 py-3 rounded-lg bg-gradient-to-r from-purple-600 to-purple-800 text-white font-semibold hover:from-purple-700 hover:to-purple-900 transition-all shadow-lg hover:shadow-xl"
-          >
-            Get Started Today
-          </button>
+          <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
+            <button 
+              onClick={() => navigate('/signup')}
+              className="inline-flex items-center justify-center px-6 py-3 rounded-xl bg-white text-purple-700 font-semibold hover:bg-gray-50 transition-all duration-200 shadow-lg hover:shadow-xl hover:-translate-y-0.5"
+            >
+              Get Started Today
+            </button>
+            <button 
+              onClick={() => navigate('/features')}
+              className="inline-flex items-center justify-center px-6 py-3 rounded-xl border-2 border-white/30 text-white font-semibold hover:bg-white/10 transition-all duration-200 backdrop-blur-sm"
+            >
+              Learn More
+            </button>
+          </div>
         </div>
       </section>
 
@@ -179,7 +362,7 @@ export default function About() {
               <div className="flex items-center space-x-3">
                 <img src="/ankfin-logo.png" alt="Ankfin" className="w-16 h-16 object-contain" />
                 <div>
-                  <h3 className="text-xl font-bold text-gray-900">Ankfin</h3>
+                  <h3 className="text-xl font-bold" style={{color: '#5E4184'}}>Ankfin</h3>
                   <p className="text-gray-500 text-sm">Your AI-powered Financial Operating System</p>
                 </div>
               </div>

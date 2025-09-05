@@ -24,6 +24,7 @@ export default function TransactionsPage() {
     loading, 
     error, 
     updateFilters, 
+    updateTransaction,
     refetch 
   } = useTransactions({ 
     search: debounced,
@@ -34,10 +35,20 @@ export default function TransactionsPage() {
     updateFilters({ search: debounced });
   }, [debounced, updateFilters]);
 
+  // Debug logging
+  React.useEffect(() => {
+    console.log('🔍 Transactions Page - Current state:', {
+      transactions: transactions,
+      loading: loading,
+      error: error,
+      count: transactions.length
+    });
+  }, [transactions, loading, error]);
+
   const handleDeductibleChange = async (tx, checked) => {
     try {
-      await TransactionService.updateTransaction(tx.id, { tax_deductible: checked });
-      refetch(); // Refresh the data
+      // Use the hook method instead of direct service call
+      await updateTransaction(tx.id, { taxDeductible: checked });
     } catch (error) {
       console.error('Error updating transaction:', error);
     }
@@ -81,13 +92,33 @@ export default function TransactionsPage() {
         <div className="flex items-end justify-between gap-4 w-full">
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Transactions</h1>
-            <p className="text-gray-600 mt-1">A complete history of your financial activity from backend API.</p>
+            <p className="text-gray-600 mt-1">A complete history of your financial activity from backend API. Showing {transactions.length} transactions.</p>
           </div>
           <div className="w-64">
             <Input placeholder="Search..." value={search} onChange={(e) => setSearch(e.target.value)} />
           </div>
         </div>
         
+        {/* Debug Info */}
+        {process.env.NODE_ENV === 'development' && (
+          <Card className="bg-yellow-50 border-yellow-200">
+            <CardHeader>
+              <CardTitle className="text-yellow-800">Debug Info</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-sm text-yellow-700">
+                <p><strong>Loading:</strong> {loading ? 'Yes' : 'No'}</p>
+                <p><strong>Error:</strong> {error ? error.message : 'None'}</p>
+                <p><strong>Transaction Count:</strong> {transactions.length}</p>
+                <p><strong>Raw Data:</strong></p>
+                <pre className="bg-yellow-100 p-2 rounded text-xs overflow-auto max-h-32">
+                  {JSON.stringify(transactions, null, 2)}
+                </pre>
+              </div>
+            </CardContent>
+          </Card>
+        )}
+
         <Card className="bg-white shadow-sm border-0">
           <CardHeader>
             <div className="flex justify-between items-center">
@@ -131,7 +162,7 @@ export default function TransactionsPage() {
                           </Badge>
                         </TableCell>
                         <TableCell className={`text-right font-semibold ${tx.type === 'income' ? 'text-green-600' : 'text-gray-800'}`}>
-                          {tx.type === 'income' ? '+' : '-'}${tx.amount.toFixed(2)}
+                          {tx.type === 'income' ? '+' : '-'}${typeof tx.amount === 'number' ? tx.amount.toFixed(2) : parseFloat(tx.amount || 0).toFixed(2)}
                         </TableCell>
                         <TableCell className="text-center">
                           <Checkbox 
