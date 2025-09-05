@@ -19,7 +19,7 @@ export default function Register() {
     try {
       await AuthService.register({ full_name, email, password });
       toast.success('Account created. Please sign in.');
-      navigate('/login');
+      navigate('/signup?tab=signin');
     } catch (err) {
       const message = err?.response?.data?.message || err?.message || 'Registration failed';
       toast.error(message);

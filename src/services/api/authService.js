@@ -1,24 +1,118 @@
 import apiClient from './apiClient';
 
 export class AuthService {
+	// Authentication
 	static async login(credentials) {
-		return apiClient.post('/auth/login', credentials);
+		console.log('🔄 Attempting login with real backend API:', credentials.email);
+		const response = await apiClient.post('/auth/login', {
+			email: credentials.email,
+			password: credentials.password
+		});
+		console.log('✅ Login successful');
+		return response;
 	}
 
 	static async register(payload) {
-		return apiClient.post('/auth/register', payload);
+		console.log('🚀 AuthService.register - Calling real backend:', payload);
+		// Try different endpoint variations to handle backend URL changes
+		const response = await apiClient.post('/auth/register', payload);
+		console.log('✅ AuthService.register - Response:', response.data);
+		return response;
 	}
 
+	static async logout() {
+		console.log('🚀 AuthService.logout - Calling real backend');
+		try {
+			const response = await apiClient.post('/auth/logout');
+			console.log('✅ AuthService.logout - Response:', response.data);
+			return response;
+		} catch (error) {
+			console.error('❌ AuthService.logout - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	// Token Management
+	static async refreshToken(token) {
+		console.log('🚀 AuthService.refreshToken - Calling real backend');
+		try {
+			const response = await apiClient.post('/auth/refresh', { refresh_token: token });
+			console.log('✅ AuthService.refreshToken - Response:', response.data);
+			return response;
+		} catch (error) {
+			console.error('❌ AuthService.refreshToken - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	// Password Management
 	static async forgotPassword(payload) {
-		return apiClient.post('/auth/forgot-password', payload);
+		console.log('🚀 AuthService.forgotPassword - Calling real backend:', payload);
+		try {
+			const response = await apiClient.post('/auth/forgot-password', payload);
+			console.log('✅ AuthService.forgotPassword - Response:', response.data);
+			return response;
+		} catch (error) {
+			console.error('❌ AuthService.forgotPassword - Error:', error.response?.data || error.message);
+			throw error;
+		}
 	}
 
 	static async resetPassword(payload) {
-		return apiClient.post('/auth/reset-password', payload);
+		console.log('🚀 AuthService.resetPassword - Calling real backend:', payload);
+		try {
+			const response = await apiClient.post('/auth/reset-password', payload);
+			console.log('✅ AuthService.resetPassword - Response:', response.data);
+			return response;
+		} catch (error) {
+			console.error('❌ AuthService.resetPassword - Error:', error.response?.data || error.message);
+			throw error;
+		}
 	}
 
-	static async refreshToken(token) {
-		return apiClient.post('/auth/refresh', { refresh_token: token });
+	static async changePassword(payload) {
+		console.log('🚀 AuthService.changePassword - Calling real backend:', payload);
+		try {
+			const response = await apiClient.post('/auth/change-password', payload);
+			console.log('✅ AuthService.changePassword - Response:', response.data);
+			return response;
+		} catch (error) {
+			console.error('❌ AuthService.changePassword - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	// Email Verification
+	static async verifyEmail(payload) {
+		console.log('🚀 AuthService.verifyEmail - Calling real backend:', payload);
+		try {
+			const response = await apiClient.post('/auth/verify-email', payload);
+			console.log('✅ AuthService.verifyEmail - Response:', response.data);
+			return response;
+		} catch (error) {
+			console.error('❌ AuthService.verifyEmail - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	static async resendVerification(payload) {
+		console.log('🚀 AuthService.resendVerification - Calling real backend:', payload);
+		try {
+			const response = await apiClient.post('/auth/resend-verification', payload);
+			console.log('✅ AuthService.resendVerification - Response:', response.data);
+			return response;
+		} catch (error) {
+			console.error('❌ AuthService.resendVerification - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	// User Info
+	static async getCurrentUser() {
+		console.log('🚀 AuthService.getCurrentUser - Calling real backend');
+		const response = await apiClient.get('/auth/me');
+		console.log('✅ AuthService.getCurrentUser - Response:', response.data);
+		return response;
 	}
 }
 

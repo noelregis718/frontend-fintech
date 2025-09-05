@@ -113,7 +113,7 @@ export default function SmartSavingsBuckets() {
             FDIC Insured
           </Badge>
           <Button 
-            className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg"
+            className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white px-4 py-2 rounded-lg"
             onClick={handleCreateBucket}
           >
             <Plus className="w-4 h-4 mr-2" />
@@ -345,7 +345,7 @@ export default function SmartSavingsBuckets() {
                 Cancel
               </Button>
                              <Button 
-                 className="bg-blue-600 hover:bg-blue-700 text-white"
+                 className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white"
                  onClick={handleFormSubmit}
                >
                  Create Bucket
@@ -474,7 +474,7 @@ export default function SmartSavingsBuckets() {
               Create your first savings bucket to start building wealth with AI-powered automation.
             </p>
             <Button 
-              className="bg-purple-600 hover:bg-purple-700 text-white px-6 py-3 rounded-lg"
+              className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white px-6 py-3 rounded-lg"
               onClick={handleCreateBucket}
             >
               Create Your First Bucket

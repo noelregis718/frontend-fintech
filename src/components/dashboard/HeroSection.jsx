@@ -16,6 +16,8 @@ import { motion } from "framer-motion";
 export default function HeroSection({ user, forecast }) {
   const [showBalance, setShowBalance] = useState(true);
   
+
+  
   const getGreeting = () => {
     const hour = new Date().getHours();
     if (hour < 12) return "Good morning";
@@ -23,9 +25,9 @@ export default function HeroSection({ user, forecast }) {
     return "Good evening";
   };
 
-  const currentBalance = 4847.50;
-  const weeklyGrowth = 12.3;
-  const runwayDays = forecast?.runway_days || 47;
+  const currentBalance = 0;
+  const weeklyGrowth = 0;
+  const runwayDays = 0;
 
   return (
     <motion.div
@@ -44,7 +46,16 @@ export default function HeroSection({ user, forecast }) {
               
               <div className="space-y-2">
                 <h1 className="text-3xl lg:text-4xl font-bold leading-tight whitespace-nowrap">
-                  {getGreeting()}, {user?.full_name?.split(' ')[0] || 'Innovator'}!
+                  {getGreeting()}, {(() => {
+                    // Try multiple ways to get the user's first name
+                    const fullName = user?.fullName || user?.full_name || '';
+                    const firstName = user?.firstName || user?.first_name || '';
+                    
+                    if (firstName) return firstName;
+                    if (fullName) return fullName.split(' ')[0];
+                    if (user?.email) return user.email.split('@')[0];
+                    return 'User';
+                  })()}!
                 </h1>
                 <p className="text-lg text-indigo-200">
                   Here's your financial overview for today.
@@ -55,16 +66,16 @@ export default function HeroSection({ user, forecast }) {
                 <div className="flex gap-x-6">
                   <div className="flex items-center gap-2">
                     <Brain className="w-4 h-4" />
-                    <span className="text-sm">3 bills auto-scheduled</span>
+                    <span className="text-sm">0 bills auto-scheduled</span>
                   </div>
                   <div className="flex items-center gap-2">
                     <Target className="w-4 h-4" />
-                    <span className="text-sm">${(347).toLocaleString()} auto-saved</span>
+                    <span className="text-sm">$0 auto-saved</span>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <TrendingUp className="w-4 h-4" />
-                  <span className="text-sm">Cash runway: {runwayDays} days</span>
+                  <span className="text-sm">Cash runway: 0 days</span>
                 </div>
               </div>
             </div>
@@ -97,10 +108,10 @@ export default function HeroSection({ user, forecast }) {
                 <p className="text-sm text-indigo-200 mb-3">Next AI Action</p>
                 <div className="space-y-1">
                    <p className="font-bold text-white">
-                    Pay Netflix Bill
+                    Pay your bills
                   </p>
                   <p className="text-sm text-indigo-200">
-                    AI will pay $15.99 in 2 days to optimize cash flow.
+                    AI will help you manage your upcoming payments.
                   </p>
                 </div>
               </div>

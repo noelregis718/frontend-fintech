@@ -16,15 +16,15 @@ export default function AIInsights({ forecast }) {
       type: "optimization",
       icon: Zap,
       title: "Smart Savings Boost",
-      description: "You could save an extra $156 this month by optimizing bill payment timing.",
-      impact: "+$156/month",
+      description: "You could save an extra $0 this month by optimizing bill payment timing.",
+      impact: "",
       color: "text-blue-600 bg-blue-100 border-gray-200",
     },
     {
       type: "warning",
       icon: AlertTriangle,
       title: "Cash Flow Alert",
-      description: "Your Netflix payment might cause a tight week. We can reschedule it.",
+      description: "Your bill payment might cause a tight week. We can reschedule it.",
       impact: "Avoid overdraft risk",
       color: "text-orange-600 bg-orange-100 border-gray-200",
     },
@@ -32,8 +32,8 @@ export default function AIInsights({ forecast }) {
       type: "success",
       icon: CheckCircle,
       title: "Goal Achievement",
-      description: "You're on track to reach your Emergency Fund goal 2 months early.",
-      impact: "2 months ahead",
+      description: "You're on track to reach your Emergency Fund goal 0 months early.",
+      impact: "",
       color: "text-green-600 bg-green-100 border-gray-200",
     }
   ];
@@ -63,9 +63,11 @@ export default function AIInsights({ forecast }) {
                   <h4 className="font-semibold text-gray-900">
                   {insight.title}
                 </h4>
-                <p className={`font-semibold text-sm ${insight.color.split(' ')[0]}`}>
-                  {insight.impact}
-                </p>
+                {insight.impact && (
+                  <p className={`font-semibold text-sm ${insight.color.split(' ')[0]}`}>
+                    {insight.impact}
+                  </p>
+                )}
               </div>
                 <p className="text-gray-600 text-sm leading-relaxed">
                 {insight.description}

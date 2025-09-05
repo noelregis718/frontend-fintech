@@ -18,6 +18,11 @@ export const API_ENDPOINTS = {
 		list: '/bills',
 		create: '/bills',
 	},
+	receipts: {
+		list: '/api/receipts',      // Updated to match backend design
+		upload: '/api/receipts/upload',
+		getById: '/api/receipts/:id',
+	},
 	cashflow: {
 		forecast: '/cash-flow/forecast',
 	},

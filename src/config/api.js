@@ -1,5 +1,6 @@
 export const API_CONFIG = {
-	baseURL: process.env.REACT_APP_API_URL || '/api',
+	// Use real backend API - no mock servers
+	baseURL: 'https://ankfin.com/api', // Force real backend API
 };
 
 

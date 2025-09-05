@@ -15,7 +15,8 @@ import {
   Wallet,
   Briefcase, // New import
   ShieldCheck, // New import
-  FileText // New import
+  FileText, // New import
+  LogOut // New import
 } from "lucide-react";
 import {
   Sidebar,
@@ -32,6 +33,7 @@ import {
 import { Badge } from "./components/ui/badge";
 import { Button } from "./components/ui/button";
 import { useAuth } from "./services/auth/AuthContext";
+import { useNavigate } from "react-router-dom";
 
 const navigationItems = [
   {
@@ -77,11 +79,19 @@ const navigationItems = [
     url: createPageUrl("Receipts"),
     icon: FileText,
   }
+  ,
+  {
+    title: "User",
+    url: "/user",
+    icon: Settings,
+  }
 ];
 
 export default function Layout({ children, currentPageName }) {
   const location = useLocation();
-  const { dispatch, isAuthenticated } = useAuth();
+  const { dispatch, isAuthenticated, logout } = useAuth();
+  const navigate = useNavigate();
+  const [isLoggingOut, setIsLoggingOut] = React.useState(false);
   
   // Debug: Log current location and navigation items
   console.log('Current location:', location.pathname);
@@ -149,13 +159,17 @@ export default function Layout({ children, currentPageName }) {
        <div className="min-h-screen flex w-full bg-slate-50">
      <Sidebar>
           <SidebarHeader className="p-3 border-b flex-shrink-0">
-            <div className="flex items-center gap-2">
-              <div className="w-9 h-9 rounded-lg flex items-center justify-center shadow-md relative bg-gradient-to-br from-[#6d28d9] to-[#8b5cf6]">
-                <Zap className="w-5 h-5 text-white" />
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg flex items-center justify-center shadow-md relative bg-white border border-gray-200">
+                <img 
+                  src="/ankfin-logo.png" 
+                  alt="Ankfin Logo" 
+                  className="w-8 h-8 object-contain"
+                />
                 <div className="absolute -top-1 -right-1 w-3 h-3 bg-green-500 rounded-full border-2 border-white"></div>
               </div>
               <div>
-                <h2 className="font-bold text-base text-purple-600">
+                <h2 className="font-bold text-base" style={{color: '#5E4184'}}>
                   Ankfin
                 </h2>
                 <p className="text-xs text-gray-500">Personal CFO</p>
@@ -203,8 +217,37 @@ export default function Layout({ children, currentPageName }) {
               <p className="text-sm text-gray-700 mb-3 leading-relaxed">
                 Unlock full AI autopilot, advanced forecasting & unlimited buckets.
               </p>
-              <Button size="sm" className="w-full bg-purple-600 hover:bg-purple-700 font-bold">
+              <Button size="sm" className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-bold">
                 Upgrade Now
+              </Button>
+            </div>
+            
+            {/* Logout Button */}
+            <div className="mt-4 pt-4 border-t border-gray-200">
+              <Button 
+                size="sm" 
+                variant="outline"
+                className="w-full text-gray-600 hover:text-red-600 hover:border-red-300 hover:bg-red-50"
+                disabled={isLoggingOut}
+                onClick={() => {
+                  setIsLoggingOut(true);
+                  console.log('🚪 User clicked logout button');
+                  
+                  // Call logout function
+                  logout().then(() => {
+                    console.log('🚪 Logout function completed');
+                  }).catch((error) => {
+                    console.error('❌ Logout error:', error);
+                  }).finally(() => {
+                    // Always navigate to landing page after logout attempt
+                    console.log('🚪 Navigating to landing page...');
+                    navigate('/');
+                    setIsLoggingOut(false);
+                  });
+                }}
+              >
+                <LogOut className="w-4 h-4 mr-2" />
+                {isLoggingOut ? 'Logging out...' : 'Logout'}
               </Button>
             </div>
           </SidebarContent>

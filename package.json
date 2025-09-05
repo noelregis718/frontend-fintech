@@ -2,13 +2,20 @@
   "name": "ankfin-app",
   "version": "1.0.0",
   "description": "AI-powered personal finance management app",
+  "type": "module",
   "main": "index.js",
   "scripts": {
   "start": "vite",
   "build": "vite build",
   "preview": "vite preview --port 5173",
   "test": "react-scripts test --env=jsdom",
-  "eject": "react-scripts eject"
+  "eject": "react-scripts eject",
+  "setup-postman": "node setup-postman.js",
+  "setup-postman-complete": "node setup-postman-complete.js",
+  "setup-postman-endpoints": "node setup-postman-endpoints.js",
+  "quick-fix-msw": "node quick-fix-msw.js",
+  "configure-postman": "node configure-postman.js",
+  "test-postman": "node test-postman-connection.js"
   },
   "dependencies": {
     "@reduxjs/toolkit": "^2.8.2",
