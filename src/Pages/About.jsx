@@ -48,10 +48,6 @@ export default function About() {
         
         <div className="relative max-w-5xl mx-auto">
           <div className="text-center mb-16">
-            <div className="inline-flex items-center space-x-2 bg-purple-50 text-purple-700 px-4 py-2 rounded-full text-sm font-medium mb-6 shadow-sm border border-purple-100 transition-all duration-300 hover:bg-purple-100 hover:shadow-md hover:scale-105 cursor-pointer">
-              <Heart className="w-4 h-4" />
-              <span>Our Mission</span>
-            </div>
             <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-6 leading-tight">
               Democratizing Financial 
               <span className="bg-gradient-to-r from-purple-600 to-purple-800 bg-clip-text text-transparent"> Intelligence</span>
@@ -229,9 +225,9 @@ export default function About() {
                         <h3 className="text-xl font-bold text-gray-900 mb-2">The Impact</h3>
                         <p className="text-sm text-purple-600 font-medium mb-4">Transforming lives today</p>
                         <p className="text-gray-600 leading-relaxed">
-                          Today, Ankfin serves thousands of users who trust our AI to manage their finances, 
-                          from automated savings to intelligent investment recommendations 
-                          and cash flow optimization.
+                          Our goal is to revolutionize financial management through AI innovation, making 
+                          sophisticated financial tools accessible to everyone. We envision a future where 
+                          financial stress is eliminated through intelligent automation and personalized insights.
                         </p>
                       </div>
                     </div>
@@ -335,7 +331,7 @@ export default function About() {
             Ready to Experience the Future of Finance?
           </h2>
           <p className="text-lg text-purple-100 mb-10 max-w-3xl mx-auto leading-relaxed">
-            Join thousands of users who trust Ankfin to manage their financial future with AI-powered intelligence.
+            Join other people who trust Ankfin to manage their financial future with AI-powered intelligence.
           </p>
           <div className="flex flex-col sm:flex-row gap-4 justify-center items-center">
             <button 
@@ -362,8 +358,14 @@ export default function About() {
               <div className="flex items-center space-x-3">
                 <img src="/ankfin-logo.png" alt="Ankfin" className="w-16 h-16 object-contain" />
                 <div>
-                  <h3 className="text-xl font-bold" style={{color: '#5E4184'}}>Ankfin</h3>
-                  <p className="text-gray-500 text-sm">Your AI-powered Financial Operating System</p>
+                  <button 
+                    onClick={() => navigate('/')}
+                    className="text-xl font-bold hover:opacity-80 transition-opacity cursor-pointer"
+                    style={{color: '#5E4184'}}
+                  >
+                    Ankfin
+                  </button>
+                  <p className="text-gray-500 text-sm">AI-powered Financial Operating System</p>
                 </div>
               </div>
               <div className="flex w-full">

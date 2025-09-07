@@ -67,10 +67,10 @@ export default function Pricing() {
               className="flex items-center space-x-3 hover:opacity-80 transition-opacity"
             >
               <img src="/ankfin-logo.png" alt="Ankfin" className="w-12 h-12 object-contain" />
-              <div>
-                <h1 className="text-2xl font-bold" style={{color: '#5E4184'}}>Ankfin</h1>
-                <p className="text-sm text-gray-500">Your AI CFO</p>
-              </div>
+               <div>
+                 <h1 className="text-2xl font-bold" style={{color: '#5E4184'}}>Ankfin</h1>
+                 <p className="text-sm text-gray-500 text-left">AI CFO</p>
+               </div>
             </button>
           </div>
 
@@ -117,7 +117,7 @@ export default function Pricing() {
           <div className="text-center mb-6">
             <div className="inline-flex items-center space-x-2 bg-purple-50 text-purple-700 px-5 py-2.5 rounded-full mb-8 transition-all duration-300 hover:bg-purple-100 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer">
               <Zap className="w-5 h-5" />
-              <span className="font-medium">30-day free trial on all paid plans</span>
+              <span className="font-medium">14-day free trial on all paid plans</span>
             </div>
           </div>
 
@@ -275,7 +275,7 @@ export default function Pricing() {
                 <ul className="space-y-2">
                   <li className="flex items-center space-x-3">
                     <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-                    <span className="text-gray-700">Connect unlimited accounts</span>
+                    <span className="text-gray-700">Connect 5+ accounts</span>
                   </li>
                   <li className="flex items-center space-x-3">
                     <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
@@ -283,7 +283,7 @@ export default function Pricing() {
                   </li>
                   <li className="flex items-center space-x-3">
                     <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-                    <span className="text-gray-700">Unlimited goals & buckets</span>
+                    <span className="text-gray-700">10+ goals & buckets</span>
                   </li>
                   <li className="flex items-center space-x-3">
                     <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
@@ -373,10 +373,6 @@ export default function Pricing() {
                   </li>
                   <li className="flex items-center space-x-3">
                     <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-                    <span className="text-gray-700">Multi-currency support</span>
-                  </li>
-                  <li className="flex items-center space-x-3">
-                    <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
                     <span className="text-gray-700">White-glove onboarding</span>
                   </li>
                   <li className="flex items-center space-x-3">
@@ -394,10 +390,6 @@ export default function Pricing() {
                   <li className="flex items-center space-x-3">
                     <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
                     <span className="text-gray-700">Quarterly financial reviews</span>
-                  </li>
-                  <li className="flex items-center space-x-3">
-                    <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-                    <span className="text-gray-700">Annual portfolio rebalancing</span>
                   </li>
                 </ul>
               </div>
@@ -475,27 +467,9 @@ export default function Pricing() {
                       <td className="p-5 text-center text-gray-900">Unlimited</td>
                     </tr>
                     <tr className="border-b border-gray-100">
-                      <td className="p-5 text-gray-900">Credit Card Tracking</td>
-                      <td className="p-5 text-center text-gray-900">1 card</td>
-                      <td className="p-5 text-center text-gray-900">Unlimited</td>
-                      <td className="p-5 text-center text-gray-900">Unlimited</td>
-                    </tr>
-                    <tr className="border-b border-gray-100">
                       <td className="p-5 text-gray-900">Investment Account Sync</td>
                       <td className="p-5 text-center text-gray-400">—</td>
                       <td className="p-5 text-center text-green-600">✓</td>
-                      <td className="p-5 text-center text-green-600">✓</td>
-                    </tr>
-                    <tr className="border-b border-gray-100">
-                      <td className="p-5 text-gray-900">Crypto Wallet Integration</td>
-                      <td className="p-5 text-center text-gray-400">—</td>
-                      <td className="p-5 text-center text-gray-400">—</td>
-                      <td className="p-5 text-center text-green-600">✓</td>
-                    </tr>
-                    <tr className="border-b border-gray-100">
-                      <td className="p-5 text-gray-900">International Accounts</td>
-                      <td className="p-5 text-center text-gray-400">—</td>
-                      <td className="p-5 text-center text-gray-400">—</td>
                       <td className="p-5 text-center text-green-600">✓</td>
                     </tr>
 
@@ -508,8 +482,8 @@ export default function Pricing() {
                     <tr className="border-b border-gray-100">
                       <td className="p-5 text-gray-900">Savings Goals</td>
                       <td className="p-5 text-center text-gray-900">3 goals</td>
-                      <td className="p-5 text-center text-gray-900">Unlimited</td>
-                      <td className="p-5 text-center text-gray-900">Unlimited</td>
+                      <td className="p-5 text-center text-gray-900">6 goals</td>
+                      <td className="p-5 text-center text-gray-900">10 goals</td>
                     </tr>
                     <tr className="border-b border-gray-100">
                       <td className="p-5 text-gray-900">Non-custodial Goal Buckets</td>
@@ -527,12 +501,6 @@ export default function Pricing() {
                       <td className="p-5 text-gray-900">Custom Goal Categories</td>
                       <td className="p-5 text-center text-gray-400">—</td>
                       <td className="p-5 text-center text-green-600">✓</td>
-                      <td className="p-5 text-center text-green-600">✓</td>
-                    </tr>
-                    <tr className="border-b border-gray-100">
-                      <td className="p-5 text-gray-900">Goal Sharing & Collaboration</td>
-                      <td className="p-5 text-center text-gray-400">—</td>
-                      <td className="p-5 text-center text-gray-400">—</td>
                       <td className="p-5 text-center text-green-600">✓</td>
                     </tr>
 
@@ -560,16 +528,10 @@ export default function Pricing() {
                       <td className="p-5 text-center text-gray-400">—</td>
                       <td className="p-5 text-center text-green-600">✓</td>
                     </tr>
-                    <tr className="border-b border-gray-100">
-                      <td className="p-5 text-gray-900">Financial Advisor Access</td>
-                      <td className="p-5 text-center text-gray-400">—</td>
-                      <td className="p-5 text-center text-gray-400">—</td>
-                      <td className="p-5 text-center text-green-600">✓</td>
-                    </tr>
                     <tr>
                       <td className="p-5 text-gray-900">White-glove Onboarding</td>
-                      <td className="p-5 text-center text-gray-400">—</td>
-                      <td className="p-5 text-center text-gray-400">—</td>
+                      <td className="p-5 text-center text-green-600">✓</td>
+                      <td className="p-5 text-center text-green-600">✓</td>
                       <td className="p-5 text-center text-green-600">✓</td>
                     </tr>
                   </tbody>
@@ -590,7 +552,7 @@ export default function Pricing() {
               {/* FAQ Item 1 */}
               <div className="bg-white rounded-xl p-5 shadow-lg border border-gray-200 hover:shadow-xl hover:border-purple-200 transition-all duration-300 cursor-pointer">
                 <h3 className="font-bold text-gray-900 text-base mb-2">Is there a free trial?</h3>
-                <p className="text-gray-600 leading-relaxed text-sm md:text-base">Yes! All paid plans come with a 30-day free trial. No credit card required to start.</p>
+                <p className="text-gray-600 leading-relaxed text-sm md:text-base">Yes! All paid plans come with a 14-day free trial.</p>
               </div>
 
               {/* FAQ Item 2 */}
@@ -650,7 +612,7 @@ export default function Pricing() {
               </button>
             </div>
             <p className="text-white text-xs md:text-sm opacity-90">
-              No credit card required • Cancel anytime • 30-day money-back guarantee
+              14-day free trial • Cancel anytime
             </p>
           </div>
         </div>
@@ -666,8 +628,14 @@ export default function Pricing() {
               <div className="flex items-center space-x-3">
                 <img src="/ankfin-logo.png" alt="Ankfin" className="w-16 h-16 object-contain" />
                 <div>
-                  <h3 className="text-xl font-bold" style={{color: '#5E4184'}}>Ankfin</h3>
-                  <p className="text-gray-500 text-sm">Your AI-powered Financial Operating System</p>
+                  <button 
+                    onClick={() => navigate('/')}
+                    className="text-xl font-bold hover:opacity-80 transition-opacity cursor-pointer"
+                    style={{color: '#5E4184'}}
+                  >
+                    Ankfin
+                  </button>
+                  <p className="text-gray-500 text-sm">AI-powered Financial Operating System</p>
                 </div>
               </div>
 

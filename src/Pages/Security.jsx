@@ -514,8 +514,14 @@ export default function Security() {
               <div className="flex items-center space-x-3">
                 <img src="/ankfin-logo.png" alt="Ankfin" className="w-16 h-16 object-contain" />
                 <div>
-                  <h3 className="text-xl font-bold" style={{color: '#5E4184'}}>Ankfin</h3>
-                  <p className="text-gray-500 text-sm">Your AI-powered Financial Operating System</p>
+                  <button 
+                    onClick={() => navigate('/')}
+                    className="text-xl font-bold hover:opacity-80 transition-opacity cursor-pointer"
+                    style={{color: '#5E4184'}}
+                  >
+                    Ankfin
+                  </button>
+                  <p className="text-gray-500 text-sm">AI-powered Financial Operating System</p>
                 </div>
               </div>
               <div className="flex w-full">

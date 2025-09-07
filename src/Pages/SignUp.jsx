@@ -181,7 +181,7 @@ export default function SignUp() {
               <img src="/ankfin-logo.png" alt="Ankfin" className="w-16 h-16 object-contain" />
               <div>
                 <h1 className="text-2xl font-bold" style={{color: '#5E4184'}}>Ankfin</h1>
-                <p className="text-xs text-gray-500">Your AI CFO</p>
+                <p className="text-xs text-gray-500 text-left">AI CFO</p>
               </div>
             </div>
 

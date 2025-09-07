@@ -73,10 +73,10 @@ export default function Contact() {
               className="flex items-center space-x-3 hover:opacity-80 transition-opacity"
             >
               <img src="/ankfin-logo.png" alt="Ankfin" className="w-12 h-12 object-contain" />
-              <div>
-                <h1 className="text-2xl font-bold" style={{color: '#5E4184'}}>Ankfin</h1>
-                <p className="text-sm text-gray-500">Your AI CFO</p>
-              </div>
+               <div>
+                 <h1 className="text-2xl font-bold" style={{color: '#5E4184'}}>Ankfin</h1>
+                 <p className="text-sm text-gray-500 text-left">AI CFO</p>
+               </div>
             </button>
           </div>
 
@@ -139,7 +139,7 @@ export default function Contact() {
           </div>
 
           {/* Contact Options Cards */}
-          <div className="grid md:grid-cols-3 gap-6 mb-16">
+          <div className="grid md:grid-cols-2 gap-6 mb-16">
             {/* Email Support Card */}
             <div className="bg-white rounded-2xl p-6 shadow-lg border border-gray-200 hover:shadow-xl hover:border-purple-200 transition-all duration-300 cursor-pointer text-center">
               <div className="w-12 h-12 bg-blue-600 rounded-xl flex items-center justify-center mx-auto mb-4">
@@ -147,20 +147,10 @@ export default function Contact() {
               </div>
               <h3 className="text-xl font-bold text-gray-900 mb-1">Email Support</h3>
               <p className="text-gray-600 mb-3 text-sm">Get help from our support team</p>
-              <div className="text-base font-bold text-gray-900 mb-1">support@ankfin.com</div>
+              <div className="text-base font-bold text-gray-900 mb-1">ventureai2025@gmail.com</div>
               <div className="text-xs text-gray-500">24/7 response</div>
             </div>
 
-            {/* Phone Support Card */}
-            <div className="bg-white rounded-2xl p-6 shadow-lg border border-gray-200 hover:shadow-xl hover:border-purple-200 transition-all duration-300 cursor-pointer text-center">
-              <div className="w-12 h-12 bg-green-600 rounded-xl flex items-center justify-center mx-auto mb-4">
-                <Phone className="w-6 h-6 text-white" />
-              </div>
-              <h3 className="text-xl font-bold text-gray-900 mb-1">Phone Support</h3>
-              <p className="text-gray-600 mb-3 text-sm">Talk to our experts directly</p>
-              <div className="text-base font-bold text-gray-900 mb-1">+1 (555) 123-4567</div>
-              <div className="text-xs text-gray-500">Mon-Fri 9AM-6PM EST</div>
-            </div>
 
             {/* Live Chat Card */}
             <div className="bg-white rounded-2xl p-6 shadow-lg border border-gray-200 text-center">
@@ -180,7 +170,7 @@ export default function Contact() {
             <div>
               <h2 className="text-2xl font-bold text-gray-900 mb-3">Send us a Message</h2>
               <p className="text-gray-600 mb-8">
-                Fill out the form and we'll get back to you within 24 hours. For urgent matters, please use our live chat or phone support.
+                Fill out the form and we'll get back to you within 24 hours. For urgent matters, please use our live chat.
               </p>
 
               <form onSubmit={handleSubmit} className="space-y-5 overflow-visible">
@@ -302,6 +292,7 @@ export default function Contact() {
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     Message <span className="text-red-500">*</span>
+                    <span className="text-xs text-gray-500 ml-2">(Max 100 words)</span>
                   </label>
                   <textarea
                     name="message"
@@ -309,9 +300,13 @@ export default function Contact() {
                     onChange={handleInputChange}
                     placeholder="Tell us more about your inquiry..."
                     rows={5}
+                    maxLength={100}
                     className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent resize-none"
                     required
                   />
+                  <div className="text-xs text-gray-500 mt-1 text-right">
+                    {formData.message.split(' ').filter(word => word.length > 0).length}/100 words
+                  </div>
                 </div>
 
                 {/* Submit Button */}
@@ -332,22 +327,6 @@ export default function Contact() {
                 <h3 className="text-xl font-bold text-gray-900 mb-6">Our Locations</h3>
                 
                 <div className="space-y-6">
-                  {/* San Francisco */}
-                  <div className="rounded-2xl border border-gray-200 bg-white p-4 md:p-5 flex items-start space-x-4 hover:shadow-md transition-shadow">
-                    <div className="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center flex-shrink-0">
-                      <MapPin className="w-5 h-5 text-purple-600" />
-                    </div>
-                    <div className="flex-1">
-                      <div className="flex items-center space-x-3 mb-2">
-                        <h4 className="font-bold text-gray-900">San Francisco</h4>
-                        <span className="bg-gray-200 text-gray-600 px-2.5 py-0.5 rounded-full text-xs font-medium">Headquarters</span>
-                      </div>
-                      <div className="space-y-1">
-                        <p className="text-gray-600">123 Market Street, Suite 500</p>
-                        <p className="text-gray-600">San Francisco, CA 94103</p>
-                      </div>
-                    </div>
-                  </div>
 
                   {/* New York */}
                   <div className="rounded-2xl border border-gray-200 bg-white p-4 md:p-5 flex items-start space-x-4 hover:shadow-md transition-shadow">
@@ -361,27 +340,11 @@ export default function Contact() {
                       </div>
                       <div className="space-y-1">
                         <p className="text-gray-600">456 Broadway, Floor 12</p>
-                        <p className="text-gray-600">New York, NY 10013</p>
+                        <p className="text-gray-600">New York, NY 10016</p>
                       </div>
                     </div>
                   </div>
 
-                  {/* London */}
-                  <div className="rounded-2xl border border-gray-200 bg-white p-4 md:p-5 flex items-start space-x-4 hover:shadow-md transition-shadow">
-                    <div className="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center flex-shrink-0">
-                      <MapPin className="w-5 h-5 text-purple-600" />
-                    </div>
-                    <div className="flex-1">
-                      <div className="flex items-center space-x-3 mb-2">
-                        <h4 className="font-bold text-gray-900">London</h4>
-                        <span className="bg-gray-200 text-gray-600 px-2.5 py-0.5 rounded-full text-xs font-medium">European Office</span>
-                      </div>
-                      <div className="space-y-1">
-                        <p className="text-gray-600">789 Canary Wharf</p>
-                        <p className="text-gray-600">London, UK E14 5AB</p>
-                      </div>
-                    </div>
-                  </div>
                 </div>
               </div>
 
@@ -482,8 +445,14 @@ export default function Contact() {
               <div className="flex items-center space-x-3">
                 <img src="/ankfin-logo.png" alt="Ankfin" className="w-16 h-16 object-contain" />
                 <div>
-                  <h3 className="text-xl font-bold" style={{color: '#5E4184'}}>Ankfin</h3>
-                  <p className="text-gray-500 text-sm">Your AI-powered Financial Operating System</p>
+                  <button 
+                    onClick={() => navigate('/')}
+                    className="text-xl font-bold hover:opacity-80 transition-opacity cursor-pointer"
+                    style={{color: '#5E4184'}}
+                  >
+                    Ankfin
+                  </button>
+                  <p className="text-gray-500 text-sm">AI-powered Financial Operating System</p>
                 </div>
               </div>
 

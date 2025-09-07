@@ -45,7 +45,7 @@ export default function Terms() {
         'Cash flow forecasting and financial analytics',
         'AI-powered financial recommendations and insights',
         'Goal tracking and automated transfers',
-        'Financial product recommendations'
+        'Goal buckets for organized savings and financial planning'
       ]
     },
     {
@@ -90,7 +90,7 @@ export default function Terms() {
         'AI recommendations are based on algorithms and historical data',
         'You retain full control over your financial decisions',
         'We are not liable for financial losses resulting from AI recommendations',
-        'You should consult with financial professionals for major decisions'
+        'Marketplace for financial products and services'
       ]
     },
     {
@@ -109,7 +109,7 @@ export default function Terms() {
       color: 'from-pink-500 to-pink-600',
       bgColor: 'from-pink-50 to-pink-100',
       borderColor: 'border-pink-200',
-      content: "We may terminate or suspend your account and access to our services immediately, without prior notice, for any reason, including if you breach these terms."
+      content: "We may terminate or suspend your account and access to our services immediately, with notice, for any reason, including if you breach these terms."
     },
     {
       id: 'changes',
@@ -118,7 +118,7 @@ export default function Terms() {
       color: 'from-teal-500 to-teal-600',
       bgColor: 'from-teal-50 to-teal-100',
       borderColor: 'border-teal-200',
-      content: "We reserve the right to modify these terms at any time. We will notify users of any material changes via email or through our service. Continued use of our services after such modifications constitutes acceptance of the updated terms."
+      content: "These terms may be updated from time to time. When we make significant changes, we will inform you through email or notifications in the app. By continuing to use our platform after updates, you accept the revised terms."
     }
   ];
 
@@ -367,7 +367,7 @@ export default function Terms() {
                 <h3 className="text-2xl font-bold text-gray-900 mb-4 group-hover:text-amber-700 transition-colors duration-300">Important Notice</h3>
                 <p className="text-gray-600 leading-relaxed mb-6 group-hover:text-gray-700 transition-colors duration-300">
                   These terms constitute a legal agreement between you and Ankfin. Please read them 
-                  carefully and consider consulting with a legal professional if you have any questions 
+                  carefully if you have any questions 
                   about your rights and obligations under this agreement.
                 </p>
                 <div className="bg-white/60 backdrop-blur-sm rounded-xl p-4 border border-amber-200 group-hover:bg-white/80 group-hover:border-amber-300 transition-all duration-300">
@@ -390,8 +390,14 @@ export default function Terms() {
               <div className="flex items-center space-x-3">
                 <img src="/ankfin-logo.png" alt="Ankfin" className="w-16 h-16 object-contain" />
                 <div>
-                  <h3 className="text-xl font-bold" style={{color: '#5E4184'}}>Ankfin</h3>
-                  <p className="text-gray-500 text-sm">Your AI-powered Financial Operating System</p>
+                  <button 
+                    onClick={() => navigate('/')}
+                    className="text-xl font-bold hover:opacity-80 transition-opacity cursor-pointer"
+                    style={{color: '#5E4184'}}
+                  >
+                    Ankfin
+                  </button>
+                  <p className="text-gray-500 text-sm">AI-powered Financial Operating System</p>
                 </div>
               </div>
               <div className="flex w-full">

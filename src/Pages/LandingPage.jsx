@@ -37,10 +37,10 @@ export default function LandingPage() {
               className="flex items-center space-x-3 hover:opacity-80 transition-opacity"
             >
               <img src="/ankfin-logo.png" alt="Ankfin" className="w-16 h-16 object-contain" />
-              <div>
-                <h1 className="text-2xl font-bold" style={{color: '#5E4184'}}>Ankfin</h1>
-                <p className="text-sm text-gray-500">Your AI CFO</p>
-              </div>
+               <div>
+                 <h1 className="text-2xl font-bold" style={{color: '#5E4184'}}>Ankfin</h1>
+                 <p className="text-sm text-gray-500 text-left">AI CFO</p>
+               </div>
             </button>
           </div>
 
@@ -132,7 +132,7 @@ export default function LandingPage() {
               className="px-8 py-4 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-xl font-semibold text-lg hover:from-purple-700 hover:to-purple-900 transition-all flex items-center space-x-3 shadow-lg hover:shadow-xl"
             >
               <Bot className="w-5 h-5" />
-              <span>Start Your AI CFO</span>
+              <span>Start AI CFO</span>
               <ArrowRight className="w-5 h-5" />
             </button>
             <button 
@@ -153,10 +153,6 @@ export default function LandingPage() {
             <div className="flex items-center space-x-2 group cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-green-200/50">
               <CheckCircle className="w-5 h-5 text-green-600 group-hover:text-green-800 group-hover:animate-pulse transition-all duration-300" />
               <span className="text-sm font-medium text-gray-700 group-hover:text-gray-900 transition-colors duration-300">Non-Custodial</span>
-            </div>
-            <div className="flex items-center space-x-2 group cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-amber-200/50">
-              <Star className="w-5 h-5 text-amber-600 group-hover:text-amber-800 group-hover:animate-pulse transition-all duration-300" />
-              <span className="text-sm font-medium text-gray-700 group-hover:text-gray-900 transition-colors duration-300">Trusted by 50k+ Users</span>
             </div>
           </div>
         </div>
@@ -380,13 +376,13 @@ export default function LandingPage() {
         <div className="max-w-4xl mx-auto text-center">
           {/* Main Heading */}
           <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-3">
-            Ready to Meet Your AI CFO?
+            Ready to Meet AI CFO?
           </h2>
 
           {/* Description */}
           <div className="bg-purple-50 px-10 py-6 rounded-lg mb-3">
             <p className="text-lg text-gray-700 text-center">
-              Join thousands of users who've automated their finances and gained financial peace of mind.
+              Join thousands who have automated their finances and gained financial peace of mind.
             </p>
           </div>
 
@@ -429,8 +425,14 @@ export default function LandingPage() {
               <div className="flex items-center space-x-3">
                 <img src="/ankfin-logo.png" alt="Ankfin" className="w-20 h-20 object-contain" />
                 <div>
-                  <h3 className="text-xl font-bold" style={{color: '#5E4184'}}>Ankfin</h3>
-                  <p className="text-gray-500 text-sm">Your AI-powered Financial Operating System</p>
+                  <button 
+                    onClick={() => navigate('/')}
+                    className="text-xl font-bold hover:opacity-80 transition-opacity cursor-pointer"
+                    style={{color: '#5E4184'}}
+                  >
+                    Ankfin
+                  </button>
+                  <p className="text-gray-500 text-sm">AI-powered Financial Operating System</p>
                 </div>
               </div>
 

@@ -33,10 +33,10 @@ export default function Features() {
               className="flex items-center space-x-3 hover:opacity-80 transition-opacity"
             >
               <img src="/ankfin-logo.png" alt="Ankfin" className="w-12 h-12 object-contain" />
-              <div>
-                <h1 className="text-2xl font-bold" style={{color: '#5E4184'}}>Ankfin</h1>
-                <p className="text-sm text-gray-500">Your AI CFO</p>
-              </div>
+               <div>
+                 <h1 className="text-2xl font-bold" style={{color: '#5E4184'}}>Ankfin</h1>
+                 <p className="text-sm text-gray-500 text-left">AI CFO</p>
+               </div>
             </button>
           </div>
 
@@ -100,7 +100,7 @@ export default function Features() {
 
               {/* Description */}
               <p className="text-base md:text-lg text-gray-600 mb-6 leading-relaxed max-w-xl">
-                Ankfin transforms how you manage money with AI-powered insights, automated savings, and intelligent financial planning. Take control of your financial future today.
+                Ankfin transforms how you manage money and changes your perspective on financial planning with AI-powered insights, automated savings, and intelligent financial planning. Take control of your financial future today.
               </p>
 
               {/* Call-to-Action Buttons */}
@@ -126,10 +126,6 @@ export default function Features() {
                 <div className="group flex items-center space-x-2 text-gray-700 cursor-pointer transition-all duration-200 hover:text-green-700 hover:-translate-y-0.5">
                   <Shield className="w-5 h-5 text-green-600 transition-colors group-hover:text-green-700" />
                   <span className="text-sm">Bank-Level Security</span>
-                </div>
-                <div className="group flex items-center space-x-2 text-gray-700 cursor-pointer transition-all duration-200 hover:text-green-700 hover:-translate-y-0.5">
-                  <Users className="w-5 h-5 text-green-600 transition-colors group-hover:text-green-700" />
-                  <span className="text-sm">50K+ Users</span>
                 </div>
               </div>
             </div>
@@ -309,7 +305,7 @@ export default function Features() {
                 </div>
               </div>
               <p className="text-gray-700 italic mb-5 leading-relaxed text-sm">
-                "Ankfin helped me save $15,000 for my house down payment in just 8 months. The AI recommendations were spot-on."
+                "Ankfin's AI insights helped me understand my spending patterns better. I'm now saving $200 more each month without feeling restricted."
               </p>
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-1">
@@ -318,7 +314,7 @@ export default function Features() {
                   ))}
                 </div>
                 <div className="bg-green-600 text-white px-2.5 py-0.5 rounded-full text-xs font-medium">
-                  $15,000 saved
+                  $200/month saved
                 </div>
               </div>
             </div>
@@ -385,7 +381,7 @@ export default function Features() {
             Ready to Transform Your Financial Life?
           </h2>
           <p className="text-base md:text-lg text-white mb-10 leading-relaxed">
-            Join thousands of users who are already building wealth with AI-powered insights.
+            Join other people who are already building wealth with AI-powered insights.
           </p>
           
           {/* CTA Buttons */}
@@ -408,7 +404,7 @@ export default function Features() {
 
           {/* Disclaimer */}
           <p className="text-white text-xs md:text-sm opacity-90">
-            No credit card required • 30-day free trial • Cancel anytime
+            14-day free trial • Cancel anytime
           </p>
         </div>
       </section>
@@ -423,8 +419,14 @@ export default function Features() {
               <div className="flex items-center space-x-3">
                 <img src="/ankfin-logo.png" alt="Ankfin" className="w-16 h-16 object-contain" />
                 <div>
-                  <h3 className="text-xl font-bold" style={{color: '#5E4184'}}>Ankfin</h3>
-                  <p className="text-gray-500 text-sm">Your AI-powered Financial Operating System</p>
+                  <button 
+                    onClick={() => navigate('/')}
+                    className="text-xl font-bold hover:opacity-80 transition-opacity cursor-pointer"
+                    style={{color: '#5E4184'}}
+                  >
+                    Ankfin
+                  </button>
+                  <p className="text-gray-500 text-sm">AI-powered Financial Operating System</p>
                 </div>
               </div>
 

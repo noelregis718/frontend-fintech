@@ -45,7 +45,7 @@ export default function OnboardingStep7() {
         <div className="flex items-start justify-between mb-4">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">You're All Set!</h1>
-            <p className="text-sm text-gray-500 mt-1">Your AI CFO is now active</p>
+            <p className="text-sm text-gray-500 mt-1">AI CFO is now active</p>
           </div>
           <div className="text-xs px-3 py-1 rounded-full bg-purple-100 text-purple-700 group cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-200/50 hover:bg-purple-200">Step 7 of 7</div>
         </div>

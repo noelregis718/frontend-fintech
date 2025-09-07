@@ -1,6 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, Shield, Lock, Eye, Database, Users, CheckCircle, FileText, Settings, Mail, Phone, MapPin, Heart, Star, Globe, Zap, Target, Sparkles, Clock, Award, ChevronRight, ChevronDown, Search, Filter, BookOpen, Key, Fingerprint, Server, Wifi, WifiOff, UserCheck, Calendar } from 'lucide-react';
+import { ArrowLeft, Shield, Lock, Eye, Database, Users, CheckCircle, FileText, Settings, Mail, Phone, MapPin, Heart, Star, Globe, Zap, Target, Sparkles, Clock, Award, ChevronRight, ChevronDown, Search, Filter, BookOpen, Key, Fingerprint, Server, Wifi, WifiOff, UserCheck, Calendar, BarChart3 } from 'lucide-react';
 
 export default function Privacy() {
   const navigate = useNavigate();
@@ -10,7 +10,7 @@ export default function Privacy() {
   const sections = [
     { id: 'overview', title: 'Overview', icon: BookOpen, keywords: ['overview', 'privacy', 'commitment', 'promise', 'security', 'protection'] },
     { id: 'collection', title: 'Data Collection', icon: Database, keywords: ['collection', 'data', 'information', 'gather', 'collect', 'account', 'financial'] },
-    { id: 'usage', title: 'Data Usage', icon: Settings, keywords: ['usage', 'use', 'data', 'services', 'insights', 'analytics', 'improve'] },
+    { id: 'usage', title: 'Data Usage', icon: BarChart3, keywords: ['usage', 'use', 'data', 'services', 'insights', 'analytics', 'improve'] },
     { id: 'sharing', title: 'Data Sharing', icon: Users, keywords: ['sharing', 'share', 'sell', 'third', 'parties', 'consent', 'legal'] },
     { id: 'rights', title: 'Your Rights', icon: Shield, keywords: ['rights', 'control', 'access', 'delete', 'update', 'choices', 'privacy'] },
     { id: 'retention', title: 'Data Retention', icon: Clock, keywords: ['retention', 'retain', 'keep', 'delete', 'anonymize', 'legal', 'regulatory'] },
@@ -404,8 +404,14 @@ export default function Privacy() {
               <div className="flex items-center space-x-3">
                 <img src="/ankfin-logo.png" alt="Ankfin" className="w-16 h-16 object-contain" />
                 <div>
-                  <h3 className="text-xl font-bold" style={{color: '#5E4184'}}>Ankfin</h3>
-                  <p className="text-gray-500 text-sm">Your AI-powered Financial Operating System</p>
+                  <button 
+                    onClick={() => navigate('/')}
+                    className="text-xl font-bold hover:opacity-80 transition-opacity cursor-pointer"
+                    style={{color: '#5E4184'}}
+                  >
+                    Ankfin
+                  </button>
+                  <p className="text-gray-500 text-sm">AI-powered Financial Operating System</p>
                 </div>
               </div>
               <div className="flex w-full">
