@@ -47,10 +47,11 @@ export function useApi(serviceMethod, dependencies = [], options = {}) {
 			const apiErr = handleApiError(err);
 			setError(apiErr);
 			
-			// No fallback data - let the error propagate
-			console.log('❌ API Error - no fallback data available');
+			// Log the error but don't throw to prevent uncaught promise rejections
+			console.log('❌ API Error - no fallback data available:', apiErr.message);
 			
-			throw apiErr;
+			// Return null instead of throwing to prevent uncaught promise rejections
+			return null;
 		} finally {
 			// Only update loading state if the request wasn't cancelled
 			if (!abortControllerRef.current?.signal.aborted) {

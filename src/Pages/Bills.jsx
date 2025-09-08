@@ -59,7 +59,7 @@ export default function Bills() {
     markBillAsPaid,
     detectBills, 
     refetch 
-  } = useBills({ status: 'upcoming' }, isAuthenticated);
+  } = useBills({}, isAuthenticated);
 
   // Trigger bills fetch when authentication becomes available
   useEffect(() => {

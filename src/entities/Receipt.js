@@ -2,65 +2,73 @@
   "name": "Receipt",
   "type": "object",
   "properties": {
-    "image_url": {
+    "id": {
       "type": "string",
-      "description": "Receipt image URL"
+      "description": "Unique identifier for the receipt record"
     },
-    "vendor_name": {
+    "userId": {
+      "type": "string", 
+      "description": "Identifier for the user who uploaded or is associated with the receipt"
+    },
+    "imageUrl": {
       "type": "string",
-      "description": "Extracted vendor name"
+      "description": "URL pointing to the full-resolution image of the receipt"
+    },
+    "thumbnailUrl": {
+      "type": "string",
+      "description": "URL pointing to a smaller, thumbnail version of the receipt image"
+    },
+    "fileSize": {
+      "type": "number",
+      "description": "Size of the receipt image file in bytes"
+    },
+    "mimeType": {
+      "type": "string",
+      "description": "MIME type of the receipt image file (e.g., image/jpeg, image/png)"
+    },
+    "vendorName": {
+      "type": "string",
+      "description": "Name of the merchant or vendor from whom the receipt was issued"
     },
     "amount": {
       "type": "number",
-      "description": "Extracted amount"
+      "description": "Total monetary amount of the receipt"
+    },
+    "taxAmount": {
+      "type": "number",
+      "description": "Amount of tax included in the receipt"
+    },
+    "tipAmount": {
+      "type": "number",
+      "description": "Amount of tip included in the receipt"
     },
     "date": {
       "type": "string",
       "format": "date",
-      "description": "Receipt date"
+      "description": "Date of the transaction as shown on the receipt"
     },
-    "category": {
+    "processingStatus": {
       "type": "string",
-      "description": "Detected category"
+      "enum": ["pending", "processing", "completed", "failed", "reviewed"],
+      "description": "Current status of the receipt's processing"
     },
-    "payment_method": {
+    "currency": {
       "type": "string",
-      "enum": [
-        "cash",
-        "card",
-        "digital"
-      ],
-      "description": "Payment method used"
+      "description": "Currency in which the transaction was made (e.g., USD, EUR)"
     },
-    "ocr_confidence": {
-      "type": "number",
-      "description": "OCR extraction confidence"
-    },
-    "processed": {
-      "type": "boolean",
-      "default": false,
-      "description": "Whether receipt has been processed"
-    },
-    "matched_bill_id": {
+    "createdAt": {
       "type": "string",
-      "description": "ID of matched bill if applicable"
+      "format": "date-time",
+      "description": "Timestamp indicating when this receipt record was created in the system"
     },
-    "location": {
-      "type": "object",
-      "properties": {
-        "latitude": {
-          "type": "number"
-        },
-        "longitude": {
-          "type": "number"
-        },
-        "address": {
-          "type": "string"
-        }
-      }
+    "updatedAt": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp indicating when this receipt record was last updated in the system"
     }
   },
   "required": [
-    "image_url"
+    "id",
+    "imageUrl"
   ]
 }

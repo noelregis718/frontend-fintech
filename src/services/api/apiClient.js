@@ -54,31 +54,21 @@ const throttleRequest = async (config) => {
 	
 	lastRequestTime = Date.now();
 	
-	// Use the original axios instance to prevent circular reference
 	console.log('🔍 ThrottleRequest config:', config);
 	
-	// Extract method and url from config
-	const { method = 'get', url, ...restConfig } = config;
-	
-	// Ensure clean URL construction without malformation
-	const cleanUrl = url.startsWith('/') ? url : `/${url}`;
-	const fullUrl = `https://ankfin.com/api${cleanUrl}`;
-	
-	console.log('🔍 Clean URL construction:', { original: url, clean: cleanUrl, full: fullUrl });
-	
-	// Use the original axios instance to prevent circular reference
+	// Use the original axios instance with the same baseURL as apiClient
 	return axios({
-		method,
-		url: fullUrl,
-		...restConfig
+		...config,
+		baseURL: 'https://ankfin.com/api'
 	});
 };
 
-// Retry mechanism for 429 errors
+// Retry mechanism for 429 errors only
 const retryWithBackoff = async (config, attempt = 0) => {
   try {
     return await throttleRequest(config);
   } catch (error) {
+    // Only retry for 429 errors, not for 400 or other errors
     if (error.response?.status === 429 && attempt < RATE_LIMIT_CONFIG.maxRetries) {
       const delay = calculateDelay(attempt);
       console.log(`🔄 Rate limit hit (attempt ${attempt + 1}/${RATE_LIMIT_CONFIG.maxRetries + 1}), waiting ${Math.round(delay)}ms...`);
@@ -87,6 +77,7 @@ const retryWithBackoff = async (config, attempt = 0) => {
       await new Promise(resolve => setTimeout(resolve, delay));
       return retryWithBackoff(config, attempt + 1);
     }
+    // For all other errors (including 400), don't retry
     throw error;
   }
 };
@@ -99,23 +90,27 @@ const apiClient = axios.create({
 	}
 });
 
-// Simple request interceptor
+	// Simple request interceptor
 apiClient.interceptors.request.use(
 	(config) => {
 		const token = getToken();
 		
-		// Debug authentication
-		if (ENV.nodeEnv === 'development') {
-			console.log(`🔐 Auth check for ${config.method?.toUpperCase()} ${config.url}:`, {
-				token: token ? '✅ Present' : '❌ Missing',
-				tokenPreview: token ? `${token.substring(0, 20)}...` : 'None'
-			});
-		}
+		// Enhanced debug authentication
+		console.log(`🔐 Auth check for ${config.method?.toUpperCase()} ${config.url}:`, {
+			token: token ? '✅ Present' : '❌ Missing',
+			tokenPreview: token ? `${token.substring(0, 20)}...` : 'None',
+			tokenLength: token ? token.length : 0,
+			hasToken: !!token,
+			url: config.url,
+			method: config.method
+		});
 		
 		if (token) {
 			config.headers.Authorization = `Bearer ${token}`;
+			console.log(`✅ Authorization header set: Bearer ${token.substring(0, 20)}...`);
 		} else {
 			console.warn(`⚠️ No token found for request: ${config.method?.toUpperCase()} ${config.url}`);
+			console.warn(`⚠️ Available localStorage keys:`, Object.keys(localStorage));
 		}
 
 		// Add request logging for debugging
@@ -134,15 +129,17 @@ apiClient.interceptors.request.use(
 		if (config.url && config.url.includes(':1')) {
 			console.error('🚨 MALFORMED URL DETECTED:', config.url);
 			console.error('🚨 Config object:', config);
+			console.error('🚨 Full URL would be:', `${config.baseURL}${config.url}`);
 		}
 		
-		// Log the final request configuration
+		// Log the final request configuration with detailed headers
 		console.log('🔍 Final request config:', {
 			method: config.method,
 			url: config.url,
 			baseURL: config.baseURL,
 			fullURL: `${config.baseURL}${config.url}`,
-			headers: config.headers
+			headers: config.headers,
+			authorizationHeader: config.headers.Authorization ? '✅ Present' : '❌ Missing'
 		});
 
 		return config;
@@ -187,6 +184,12 @@ apiClient.interceptors.response.use(
 			
 			// Retry the request
 			return retryWithBackoff(error.config);
+		}
+
+		// Handle 400 Bad Request errors - don't retry, just log and pass through
+		if (error.response?.status === 400) {
+			console.error('❌ Bad Request (400) - not retrying:', error.response?.data);
+			// Don't retry 400 errors, just pass them through
 		}
 
 		// Handle 401 Unauthorized errors with proper queue pattern

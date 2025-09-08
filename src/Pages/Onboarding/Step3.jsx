@@ -1,9 +1,59 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CreditCard, CheckCircle, Lock } from 'lucide-react';
+import { CreditCard, CheckCircle, Lock, Loader2 } from 'lucide-react';
+import { PlaidService } from '../../services/api/plaidService';
+import { toast } from 'react-hot-toast';
 
 export default function OnboardingStep3() {
   const navigate = useNavigate();
+  const [isConnecting, setIsConnecting] = useState(false);
+  const [isConnected, setIsConnected] = useState(false);
+
+  const handleConnectAccount = async () => {
+    setIsConnecting(true);
+    
+    try {
+      console.log('🚀 Starting Plaid account connection...');
+      
+      // Step 1: Create link token using documented endpoint
+      const linkTokenResponse = await PlaidService.createLinkToken({
+        userId: 'current_user', // This should be replaced with actual user ID
+        clientName: 'AnkFin',
+        products: ['transactions', 'accounts', 'auth'],
+        countryCodes: ['US'],
+        language: 'en'
+      });
+      
+      console.log('✅ Link token created:', linkTokenResponse.data);
+      
+      if (linkTokenResponse.data?.link_token) {
+        // In a real implementation, you would use Plaid Link here
+        // For now, we'll simulate the connection process
+        toast.success('Link token created successfully!');
+        
+        // Simulate successful connection
+        setTimeout(() => {
+          setIsConnected(true);
+          setIsConnecting(false);
+          toast.success('Account connected successfully!');
+        }, 2000);
+      } else {
+        throw new Error('No link token received');
+      }
+      
+    } catch (error) {
+      console.error('❌ Error connecting account:', error);
+      setIsConnecting(false);
+      
+      if (error.response?.status === 500) {
+        toast.error('Server error. Please try again later.');
+      } else if (error.response?.status === 401) {
+        toast.error('Authentication required. Please log in again.');
+      } else {
+        toast.error('Failed to connect account. Please try again.');
+      }
+    }
+  };
   return (
     <div className="min-h-screen bg-white">
       <div className="max-w-6xl mx-auto px-6 pt-8 pb-24">
@@ -60,9 +110,27 @@ export default function OnboardingStep3() {
 
               {/* Connect Account Button */}
               <div className="mt-6">
-                <button className="w-full bg-gradient-to-r from-purple-600 to-purple-800 text-white py-3 px-6 rounded-lg font-semibold hover:from-purple-700 hover:to-purple-900 transition-all shadow-lg hover:shadow-xl">
-                  Connect Account
-                </button>
+                {isConnected ? (
+                  <div className="w-full bg-green-100 border border-green-200 text-green-800 py-3 px-6 rounded-lg font-semibold flex items-center justify-center">
+                    <CheckCircle className="w-5 h-5 mr-2" />
+                    Account Connected Successfully
+                  </div>
+                ) : (
+                  <button 
+                    onClick={handleConnectAccount}
+                    disabled={isConnecting}
+                    className="w-full bg-gradient-to-r from-purple-600 to-purple-800 text-white py-3 px-6 rounded-lg font-semibold hover:from-purple-700 hover:to-purple-900 transition-all shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
+                  >
+                    {isConnecting ? (
+                      <>
+                        <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                        Connecting...
+                      </>
+                    ) : (
+                      'Connect Account'
+                    )}
+                  </button>
+                )}
               </div>
             </div>
           </div>

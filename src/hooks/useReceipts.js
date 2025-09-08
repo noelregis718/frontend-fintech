@@ -1,95 +1,102 @@
 import React from 'react';
 import { useApi } from './useApi';
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
 import { ReceiptService } from '../services/api/receiptService';
+import cacheManager from '../utils/cacheManager';
 
 export function useReceipts(initialParams = {}, isAuthenticated = false) {
-	const [params, setParams] = useState({ ...initialParams });
+	// Set sensible default parameters that the backend expects
+	const defaultParams = {
+		limit: 50,
+		page: 1,
+		...initialParams
+	};
+	
+	const [params, setParams] = useState(defaultParams);
+	const [initialDelay, setInitialDelay] = useState(true);
+	
+	// Add initial delay to prevent immediate API calls
+	useEffect(() => {
+		if (isAuthenticated && initialDelay) {
+			console.log('⏳ Adding initial delay to prevent rate limiting...');
+			const timer = setTimeout(() => {
+				setInitialDelay(false);
+				console.log('✅ Initial delay complete, ready for API calls');
+			}, 2500); // 2.5 second delay
+			
+			return () => clearTimeout(timer);
+		}
+	}, [isAuthenticated, initialDelay]);
 	
 	const { data, loading, error, execute } = useApi(
 		async () => {
-			try {
-				console.log('🔄 useReceipts - Fetching receipts with params:', params);
-				const response = await ReceiptService.getReceipts(params);
-				console.log('✅ useReceipts - Receipts fetched successfully:', response.data);
-				return response;
-			} catch (error) {
-				console.error('❌ useReceipts - Failed to fetch receipts:', {
-					message: error.message,
-					status: error.response?.status,
-					statusText: error.response?.statusText,
-					data: error.response?.data,
-					url: error.config?.url,
-					params: params
-				});
-				
-				// Provide more user-friendly error messages
-				if (error.response?.status === 400) {
-					throw new Error('Invalid request parameters. Please check your input and try again.');
-				} else if (error.response?.status === 401) {
-					throw new Error('Authentication required. Please log in again.');
-				} else if (error.response?.status === 403) {
-					throw new Error('Access denied. You may not have permission to view receipts.');
-				} else if (error.response?.status === 404) {
-					throw new Error('Receipts endpoint not found. Please contact support.');
-				} else if (error.response?.status >= 500) {
-					throw new Error('Server error. Please try again later.');
-				} else {
-					throw new Error(`Failed to load receipts: ${error.message}`);
-				}
+			// Don't execute if still in initial delay period
+			if (initialDelay) {
+				console.log('⏳ Still in initial delay period, skipping API call');
+				return { data: [] };
 			}
+			
+			console.log('🔄 useReceipts - Fetching receipts with params:', params);
+			const response = await ReceiptService.getReceipts(params);
+			
+			// Handle case where API call returns null (due to error handling)
+			if (!response) {
+				console.log('⚠️ useReceipts - API call returned null, likely due to error');
+				return { data: [] }; // Return empty array as fallback
+			}
+			
+			console.log('✅ useReceipts - Receipts fetched successfully:', response.data);
+			return response;
 		},
-		[params, isAuthenticated], // Add isAuthenticated as dependency
+		[params, isAuthenticated, initialDelay], // Add initialDelay as dependency
 		{ 
-			immediate: isAuthenticated, // Only execute immediately if authenticated
+			immediate: isAuthenticated && !initialDelay, // Only execute when authenticated and delay is complete
 			cacheKey: `receipts:${JSON.stringify(params)}`, 
-			cacheTtlMs: 300_000 // 5 minutes cache
+			cacheTtlMs: 30 * 60 * 1000 // 30 minutes cache (increased from 5 minutes)
 		}
 	);
 
-	// Transform backend data to match frontend expectations
+	// Transform backend data to match the exact Receipt schema from documentation
 	const transformReceipt = useCallback((receipt) => {
 		return {
-			...receipt,
-			// Convert amount from string to number if needed
+			// Map all 15 fields from the documented Receipt schema exactly:
+			// id, userId, imageUrl, thumbnailUrl, fileSize, mimeType, vendorName, 
+			// amount, taxAmount, tipAmount, date, processingStatus, currency, createdAt, updatedAt
+			id: receipt.id || '',
+			userId: receipt.userId || '',
+			imageUrl: receipt.imageUrl || '',
+			thumbnailUrl: receipt.thumbnailUrl || '',
+			fileSize: receipt.fileSize || 0,
+			mimeType: receipt.mimeType || 'image/jpeg',
+			vendorName: receipt.vendorName || '',
 			amount: typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0),
-			// Map other fields as needed
-			vendor_name: receipt.vendorName || receipt.vendor_name || receipt.merchant || '',
+			taxAmount: typeof receipt.taxAmount === 'string' ? parseFloat(receipt.taxAmount) : (receipt.taxAmount || 0),
+			tipAmount: typeof receipt.tipAmount === 'string' ? parseFloat(receipt.tipAmount) : (receipt.tipAmount || 0),
 			date: receipt.date || receipt.createdAt,
-			category: receipt.category || 'other',
-			payment_method: receipt.paymentMethod || receipt.payment_method || 'cash',
+			processingStatus: receipt.processingStatus || 'pending',
+			currency: receipt.currency || 'USD',
+			createdAt: receipt.createdAt || '',
+			updatedAt: receipt.updatedAt || '',
+			// Legacy field mappings for backward compatibility with existing UI
+			vendor_name: receipt.vendorName || receipt.vendor_name || '',
 			image_url: receipt.imageUrl || receipt.image_url || '',
-			ocr_confidence: receipt.ocrConfidence || receipt.ocr_confidence || receipt.confidence_score || 0.8,
-			// Add any missing fields with defaults
-			status: receipt.status || 'processed',
+			status: receipt.processingStatus || receipt.status || 'pending',
 			created_at: receipt.createdAt || receipt.created_at,
 			updated_at: receipt.updatedAt || receipt.updated_at
 		};
 	}, []);
 
-	const uploadReceipt = useCallback(async (receiptData) => {
-		console.log('🔄 useReceipts - Uploading receipt:', receiptData);
-		await ReceiptService.uploadReceipt(receiptData);
-		await execute();
+	const uploadReceipt = useCallback(async (file, metadata = {}) => {
+		console.log('🔄 useReceipts - Uploading receipt file:', file.name);
+		const response = await ReceiptService.uploadReceipt(file, metadata);
+		await execute(); // Refresh the receipts list
+		return response;
 	}, [execute]);
 
-	const updateReceipt = useCallback(async (id, updates) => {
-		console.log('🔄 useReceipts - Updating receipt:', id, updates);
-		await ReceiptService.updateReceipt(id, updates);
-		await execute();
-	}, [execute]);
-
-	const deleteReceipt = useCallback(async (id) => {
-		console.log('🔄 useReceipts - Deleting receipt:', id);
-		await ReceiptService.deleteReceipt(id);
-		await execute();
-	}, [execute]);
-
-	const createTransactionFromReceipt = useCallback(async (receiptId, transactionData) => {
-		console.log('🔄 useReceipts - Creating transaction from receipt:', receiptId, transactionData);
-		await ReceiptService.createTransactionFromReceipt(receiptId, transactionData);
-		await execute();
-	}, [execute]);
+	// Note: Only supporting the two documented endpoints:
+	// 1. getReceipts - List receipts
+	// 2. uploadReceipt - Upload receipt image
+	// Other methods removed as they are not part of the documented API
 
 	// Transform all receipts - handle different response structures safely
 	const transformedReceipts = React.useMemo(() => {
@@ -130,9 +137,6 @@ export function useReceipts(initialParams = {}, isAuthenticated = false) {
 		error,
 		setParams,
 		uploadReceipt,
-		updateReceipt,
-		deleteReceipt,
-		createTransactionFromReceipt,
 		refetch: execute,
 	};
 }

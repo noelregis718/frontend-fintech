@@ -1,6 +1,5 @@
 import React, { Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import { AuthProvider } from './services/auth/AuthContext';
 import ProtectedRoute from './services/auth/ProtectedRoute';
 import Layout from './Layout';
 
@@ -40,10 +39,9 @@ const Security = React.lazy(() => import('./Pages/Security'));
 
 function App() {
   return (
-    <AuthProvider>
-      <Router>
-        <Suspense fallback={null}>
-          <Routes>
+    <Router>
+      <Suspense fallback={null}>
+        <Routes>
             {/* Public Routes */}
                     <Route path="/" element={<LandingPage />} />
         <Route path="/features" element={<Features />} />
@@ -82,7 +80,6 @@ function App() {
           </Routes>
         </Suspense>
       </Router>
-    </AuthProvider>
   );
 }
 

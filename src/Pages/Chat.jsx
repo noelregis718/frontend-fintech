@@ -1,6 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
 import { ChatService } from "../services/api/chatService";
-import { useWebSocket } from "../hooks/useWebSocket";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
@@ -21,7 +20,6 @@ export default function Chat() {
   const [inputMessage, setInputMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [user, setUser] = useState(null);
-  const socketRef = useWebSocket('/ws');
   const messagesEndRef = useRef(null);
 
   useEffect(() => {
@@ -34,10 +32,27 @@ export default function Chat() {
 
   const loadData = async () => {
     try {
-      const res = await ChatService.listConversations();
-      setMessages(res?.data?.[0]?.messages || []);
+      console.log("🔄 Loading chat conversations...");
+      
+      // Single API call to get conversations using documented endpoint
+      const res = await ChatService.getConversations({ isActive: true });
+      console.log("✅ Chat conversations loaded:", res?.data);
+      
+      // Handle response format from documented endpoint
+      if (res?.data?.conversations && res.data.conversations.length > 0) {
+        // Get messages from the first conversation
+        setMessages(res.data.conversations[0]?.messages || []);
+      } else if (res?.data?.messages) {
+        // Direct messages array
+        setMessages(res.data.messages);
+      } else {
+        // No conversations found, start with empty array
+        setMessages([]);
+      }
     } catch (error) {
-      console.error("Error loading chat data:", error);
+      console.error("❌ Error loading chat data:", error);
+      // Set empty messages array on error
+      setMessages([]);
     }
   };
 
@@ -45,35 +60,77 @@ export default function Chat() {
     if (!inputMessage.trim()) return;
 
     const userMessage = {
+      id: Date.now().toString(),
+      userId: '',
+      conversationId: '',
       message: inputMessage.trim(),
       sender: 'user',
-      timestamp: new Date().toISOString(),
-      message_type: 'text'
+      messageType: 'text',
+      metadata: null,
+      aiModel: null,
+      processingTime: null,
+      feedbackRating: null,
+      isSensitive: false,
+      parentMessageId: null,
+      createdAt: new Date().toISOString()
     };
 
     setMessages(prev => [...prev, userMessage]);
+    const currentMessage = inputMessage.trim();
     setInputMessage("");
     setIsLoading(true);
 
     try {
-      // fire REST to persist
-      ChatService.sendMessage({ message: inputMessage }).catch(() => {});
-      // also listen for streaming if backend emits 'chat:response'
-      const unsubscribe = () => socketRef.current?.off('chat:response');
-      socketRef.current?.once('chat:response', (payload) => {
-        const aiMessage = { sender: 'ai', message: payload?.response || '...' };
-        setMessages(prev => [...prev, aiMessage]);
-        unsubscribe();
+      console.log("🚀 Sending message to chat API:", currentMessage);
+      
+      // Send message to backend API using documented endpoint
+      const response = await ChatService.sendMessage({ 
+        message: currentMessage,
+        sender: 'user',
+        messageType: 'text',
+        isSensitive: false
       });
-    } catch (error) {
-      console.error("Error sending message:", error);
-      const errorMessage = {
-        message: "I apologize, but I'm having trouble connecting right now. Please try again in a moment.",
-        sender: 'ai',
-        timestamp: new Date().toISOString(),
-        message_type: 'text'
+      console.log("✅ Chat API response:", response?.data);
+      
+      // Use the response data directly (already transformed by service)
+      const aiMessage = {
+        id: response.data.id || Date.now().toString(),
+        userId: response.data.userId || '',
+        conversationId: response.data.conversationId || '',
+        message: response.data.message || 'I received your message, but I\'m having trouble processing it right now.',
+        sender: response.data.sender || 'ai',
+        messageType: response.data.messageType || 'text',
+        metadata: response.data.metadata || null,
+        aiModel: response.data.aiModel || null,
+        processingTime: response.data.processingTime || null,
+        feedbackRating: response.data.feedbackRating || null,
+        isSensitive: response.data.isSensitive || false,
+        parentMessageId: response.data.parentMessageId || null,
+        createdAt: response.data.createdAt || new Date().toISOString()
       };
-      setMessages(prev => [...prev, errorMessage]);
+      
+      setMessages(prev => [...prev, aiMessage]);
+      
+    } catch (error) {
+      console.error("❌ Error sending message:", error);
+      
+      // Create error response using ChatMessage schema
+      const errorResponse = {
+        id: Date.now().toString(),
+        userId: '',
+        conversationId: '',
+        message: 'I apologize, but I\'m having trouble connecting right now. Please try again in a moment.',
+        sender: 'ai',
+        messageType: 'text',
+        metadata: null,
+        aiModel: null,
+        processingTime: null,
+        feedbackRating: null,
+        isSensitive: false,
+        parentMessageId: null,
+        createdAt: new Date().toISOString()
+      };
+      setMessages(prev => [...prev, errorResponse]);
     }
 
     setIsLoading(false);
@@ -108,10 +165,12 @@ export default function Chat() {
                   <h1 className="text-xl font-bold text-gray-800">AI Financial Advisor</h1>
                   <p className="text-sm text-gray-500">Your personal CFO assistant</p>
                 </div>
-                <Badge className="ml-auto bg-gray-100 text-gray-800 border-gray-200">
-                  <Sparkles className="w-3 h-3 mr-1" />
-                  AI Powered
-                </Badge>
+                 <div className="ml-auto flex gap-2">
+                   <Badge className="bg-gray-100 text-gray-800 border-gray-200">
+                     <Sparkles className="w-3 h-3 mr-1" />
+                     AI Powered
+                   </Badge>
+                 </div>
               </CardTitle>
             </CardHeader>
 
@@ -139,6 +198,24 @@ export default function Chat() {
                           : 'bg-slate-100 text-gray-800 rounded-bl-lg'
                       }`}>
                         <p className="whitespace-pre-wrap text-sm">{message.message}</p>
+                        
+                        {/* Show additional schema information for AI messages */}
+                        {message.sender === 'ai' && (
+                          <div className="mt-2 text-xs opacity-70">
+                            {message.aiModel && (
+                              <span className="inline-block mr-2">🤖 {message.aiModel}</span>
+                            )}
+                            {message.processingTime && (
+                              <span className="inline-block mr-2">⏱️ {message.processingTime}ms</span>
+                            )}
+                            {message.messageType && message.messageType !== 'text' && (
+                              <span className="inline-block mr-2">📝 {message.messageType}</span>
+                            )}
+                            {message.isSensitive && (
+                              <span className="inline-block mr-2">⚠️ Sensitive</span>
+                            )}
+                          </div>
+                        )}
                       </div>
                     </motion.div>
                   ))}

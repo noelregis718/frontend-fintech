@@ -1,231 +1,225 @@
 import apiClient from './apiClient';
+import requestQueue from '../../utils/requestQueue';
+import cacheManager from '../../utils/cacheManager';
 
 export class ReceiptService {
-	// Basic CRUD operations
-	static async uploadReceipt(payload) {
-		console.log('🚀 ReceiptService.uploadReceipt - Calling real backend:', payload);
-		const response = await apiClient.post('/receipts/upload', payload);
-		console.log('✅ Receipt uploaded successfully');
-		return response;
+	// Development helper: Set token manually for testing
+	static setTestToken(token) {
+		if (token) {
+			localStorage.setItem('ankfin_token', token);
+			console.log('🔧 Test token set manually:', token.substring(0, 20) + '...');
+		}
+	}
+	
+	// Development helper: Debug token status
+	static debugTokenStatus() {
+		console.log('🔍 Token Debug Status:', {
+			ankfin_token_localStorage: localStorage.getItem('ankfin_token') ? 'Found' : 'Not found',
+			ankfin_token_sessionStorage: sessionStorage.getItem('ankfin_token') ? 'Found' : 'Not found',
+			all_localStorage_keys: Object.keys(localStorage),
+			all_sessionStorage_keys: Object.keys(sessionStorage)
+		});
+	}
+	
+	// Basic CRUD operations - Updated to match Swagger API endpoints
+	static async uploadReceipt(file, metadata = {}) {
+		console.log('🚀 ReceiptService.uploadReceipt - Uploading receipt image to POST /api/receipts/upload:', file.name);
+		
+		// Extract user ID from token if available
+		let userId = null;
+		try {
+			const token = localStorage.getItem('ankfin_token') || sessionStorage.getItem('ankfin_token');
+			if (token) {
+				const payload = JSON.parse(atob(token.split('.')[1]));
+				userId = payload.userId || payload.user_id || payload.sub;
+			}
+		} catch (error) {
+			console.log('⚠️ Could not extract userId from token for upload:', error.message);
+		}
+		
+		// Create FormData for file upload as per the documented endpoint
+		const formData = new FormData();
+		formData.append('file', file);
+		
+		// Add comprehensive metadata fields that match the Receipt schema
+		// Based on the schema: id, userId, imageUrl, thumbnailUrl, fileSize, mimeType, 
+		// vendorName, amount, taxAmount, tipAmount, date, processingStatus, currency, createdAt, updatedAt
+		
+		// User identification
+		if (userId) {
+			formData.append('userId', userId);
+			formData.append('user_id', userId);
+			formData.append('user', userId);
+		}
+		
+		// Receipt data
+		if (metadata.vendorName) formData.append('vendorName', metadata.vendorName);
+		if (metadata.amount) formData.append('amount', metadata.amount);
+		if (metadata.taxAmount) formData.append('taxAmount', metadata.taxAmount);
+		if (metadata.tipAmount) formData.append('tipAmount', metadata.tipAmount);
+		if (metadata.date) formData.append('date', metadata.date);
+		if (metadata.currency) formData.append('currency', metadata.currency || 'USD');
+		if (metadata.mimeType) formData.append('mimeType', metadata.mimeType || file.type);
+		
+		// File information
+		if (file.size) formData.append('fileSize', file.size.toString());
+		if (file.name) formData.append('fileName', file.name);
+		if (file.type) formData.append('mimeType', file.type);
+		
+		// Additional metadata
+		formData.append('processingStatus', 'pending');
+		formData.append('format', 'json');
+		formData.append('version', 'v1');
+		formData.append('source', 'web_upload');
+		formData.append('timestamp', new Date().toISOString());
+		
+		// Add any additional metadata
+		Object.keys(metadata).forEach(key => {
+			if (!formData.has(key)) {
+				formData.append(key, metadata[key]);
+			}
+		});
+		
+		try {
+			// Use the documented POST /api/receipts/upload endpoint with minimal headers
+			const response = await apiClient.post('/receipts/upload', formData, {
+				headers: {
+					'Content-Type': 'multipart/form-data',
+					'Accept': 'application/json'
+				},
+			});
+			console.log('✅ Receipt uploaded successfully:', response.data);
+			
+			// Invalidate receipts cache after upload
+			this.invalidateReceiptsCache();
+			
+			return response;
+		} catch (error) {
+			console.error('❌ ReceiptService.uploadReceipt - Error:', error.response?.data || error.message);
+			throw error;
+		}
 	}
 
 	static async getReceipts(params = {}) {
-		console.log('🚀 ReceiptService.getReceipts - Fetching receipts...');
-		console.log('🔍 Parameters being sent:', params);
+		console.log('🚀 ReceiptService.getReceipts - Starting with absolute minimal approach');
 		
-		// Use minimal parameters that most backends expect
-		const minimalParams = {
-			limit: 10,                    // Small limit to avoid overwhelming
-			...params                     // Override with any provided params
-		};
-		
-		// Also try with no parameters at all
-		const noParams = {};
-		
-		// Check if we have authentication token
+		// Check authentication token
 		const token = localStorage.getItem('ankfin_token') || sessionStorage.getItem('ankfin_token');
 		if (!token) {
-			console.warn('⚠️ No authentication token found for receipts request');
-		} else {
-			console.log('🔐 Authentication token found:', token.substring(0, 20) + '...');
+			console.warn('⚠️ No authentication token found');
+			return { data: [] }; // Return empty data instead of failing
+		}
+		console.log('🔐 Authentication token found:', token.substring(0, 20) + '...');
+		
+		// Start with absolute minimal parameters - just limit
+		const minimalParams = {
+			limit: 10,
+			...params
+		};
+		
+		const query = new URLSearchParams(minimalParams).toString();
+		const endpoint = `/receipts?${query}`;
+		const cacheKey = `receipts_${query}`;
+		
+		// Check cache first
+		const cachedData = cacheManager.get(cacheKey);
+		if (cachedData) {
+			console.log('📖 Returning cached receipts data');
+			return { data: cachedData };
 		}
 		
-		console.log('🔍 Minimal parameters being used:', minimalParams);
+		console.log('🔍 Trying minimal endpoint:', endpoint);
 		
-		const endpointsToTry = [
-			'/receipts'
-		];
-		for (const endpoint of endpointsToTry) {
+		// Create request function with progressive fallbacks
+		const requestFn = async () => {
+			// Try 1: Minimal parameters (limit only)
 			try {
-				console.log(`🔄 Trying receipt endpoint: ${endpoint} with minimal params:`, minimalParams);
-				
-				// Try with different parameter structures - simplified approach
-				const paramVariations = [
-					{ params: minimalParams },                    // With minimal params
-					{ params: noParams },                         // No params at all
-					{ params: { limit: 5 } },                     // Just limit
-					{ params: { page: 1 } }                       // Just page
-				];
-				
-				for (const paramConfig of paramVariations) {
-					try {
-						console.log(`🔄 Trying param variation:`, paramConfig);
-						const response = await apiClient.get(endpoint, paramConfig);
-						console.log(`✅ Receipts fetched successfully with endpoint: ${endpoint} and params:`, paramConfig);
-						return response;
-					} catch (paramError) {
-						console.log(`❌ Param variation failed:`, {
-							endpoint,
-							params: paramConfig,
-							status: paramError.response?.status,
-							statusText: paramError.response?.statusText,
-							data: paramError.response?.data,
-							message: paramError.response?.data?.message || paramError.message
-						});
-						
-						// If it's a 400 error, try next param variation
-						if (paramError.response?.status === 400) {
-							console.log(`🔄 400 Bad Request - trying next parameter variation...`);
-							continue;
-						}
-						
-						// If it's not a 400, throw the error
-						throw paramError;
-					}
-				}
-				
-			} catch (error) {
-				console.log(`❌ Endpoint ${endpoint} failed:`, {
-					status: error.response?.status,
-					statusText: error.response?.statusText,
-					data: error.response?.data
-				});
-				
-				// If this is the last endpoint and it's not a 404, throw the error
-				if (endpoint === endpointsToTry[endpointsToTry.length - 1] || 
-					(error.response?.status && error.response.status !== 404)) {
-					throw error;
-				}
-			}
-		}
-		
-		// If we get here, all endpoints failed
-		console.error('❌ All receipt endpoints and parameter variations failed');
-		
-		throw new Error('Receipt listing failed');
-	}
-
-	static async getReceiptById(id) {
-		console.log('🚀 ReceiptService.getReceiptById - Calling real backend:', id);
-		
-		// Try multiple endpoint variations
-		const endpointsToTry = [
-			`/api/receipts/${id}`,      // Full path
-			`/receipts/${id}`,          // Simple path
-			`/user/receipts/${id}`,     // Alternative structure
-		];
-		
-		for (const endpoint of endpointsToTry) {
-			try {
-				console.log(`🔄 Trying receipt by ID endpoint: ${endpoint}`);
+				console.log(`🔄 Attempt 1: GET /api/receipts with limit only`);
 				const response = await apiClient.get(endpoint);
-				console.log(`✅ Receipt by ID fetched successfully with endpoint: ${endpoint}`);
+				console.log('✅ Receipts fetched successfully with limit only:', response.data);
+				
+				// Cache the successful response
+				cacheManager.set(cacheKey, response.data, 30 * 60 * 1000);
 				return response;
 			} catch (error) {
-				if (error.response?.status === 404) {
-					console.log(`❌ Endpoint ${endpoint} returned 404, trying next...`);
-					continue;
+				console.log(`❌ Attempt 1 failed:`, error.response?.status, error.response?.data);
+				
+				// Try 2: No parameters at all
+				try {
+					console.log(`🔄 Attempt 2: GET /api/receipts with no parameters`);
+					const response = await apiClient.get('/receipts');
+					console.log('✅ Receipts fetched successfully with no params:', response.data);
+					
+					// Cache the successful response
+					cacheManager.set(cacheKey, response.data, 30 * 60 * 1000);
+					return response;
+				} catch (noParamError) {
+					console.log(`❌ Attempt 2 failed:`, noParamError.response?.status, noParamError.response?.data);
+					
+					// Try 3: Different endpoint path
+					try {
+						console.log(`🔄 Attempt 3: GET /api/user/receipts`);
+						const response = await apiClient.get('/user/receipts');
+						console.log('✅ Receipts fetched successfully from /user/receipts:', response.data);
+						
+						// Cache the successful response
+						cacheManager.set(cacheKey, response.data, 30 * 60 * 1000);
+						return response;
+					} catch (userReceiptsError) {
+						console.log(`❌ Attempt 3 failed:`, userReceiptsError.response?.status, userReceiptsError.response?.data);
+						
+						// Try 4: Different endpoint path
+						try {
+							console.log(`🔄 Attempt 4: GET /api/receipts/list`);
+							const response = await apiClient.get('/receipts/list');
+							console.log('✅ Receipts fetched successfully from /receipts/list:', response.data);
+							
+							// Cache the successful response
+							cacheManager.set(cacheKey, response.data, 30 * 60 * 1000);
+							return response;
+						} catch (listError) {
+							console.log(`❌ All attempts failed. Returning empty data.`);
+							console.log('❌ Final error:', listError.response?.status, listError.response?.data);
+							
+							// Return empty data instead of throwing error
+							return { data: [] };
+						}
+					}
 				}
-				throw error;
 			}
-		}
+		};
 		
-		throw new Error('All receipt by ID endpoints failed');
+		// Queue the request to prevent rate limiting
+		const requestId = `receipts_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+		return requestQueue.enqueue(requestFn, requestId, {
+			maxRetries: 1, // Reduced retries since we have multiple fallbacks
+			priority: 'normal'
+		});
 	}
 
-	static async updateReceipt(id, updates) {
-		console.log('🚀 ReceiptService.updateReceipt - Calling real backend:', id, updates);
-		try {
-			const response = await apiClient.patch(`/receipts/${id}`, updates);
-			console.log('✅ ReceiptService.updateReceipt - Response:', response.data);
-			return response;
-		} catch (error) {
-			console.error('❌ ReceiptService.updateReceipt - Error:', error.response?.data || error.message);
-			throw error;
-		}
+	// Note: Only using the two documented endpoints:
+	// 1. GET /api/receipts - List receipts
+	// 2. POST /api/receipts/upload - Upload receipt image
+	// All other methods removed as they are not part of the documented API
+
+	// Cache Management
+	static invalidateReceiptsCache() {
+		console.log('🗑️ Invalidating receipts cache');
+		// Clear all receipts-related cache entries
+		const keys = Object.keys(localStorage);
+		keys.forEach(key => {
+			if (key.includes('ankfin_cache_receipts')) {
+				localStorage.removeItem(key);
+			}
+		});
 	}
 
-	static async deleteReceipt(id) {
-		console.log('🚀 ReceiptService.deleteReceipt - Calling real backend:', id);
-		try {
-			const response = await apiClient.delete(`/receipts/${id}`);
-			console.log('✅ ReceiptService.deleteReceipt - Response:', response.data);
-			return response;
-		} catch (error) {
-			console.error('❌ ReceiptService.deleteReceipt - Error:', error.response?.data || error.message);
-			throw error;
-		}
+	static getCacheStats() {
+		return cacheManager.getStats();
 	}
 
-	// File Management
-	static async getSignedUrl(id) {
-		console.log('🚀 ReceiptService.getSignedUrl - Calling real backend:', id);
-		const response = await apiClient.get(`/receipts/${id}/signed-url`);
-		console.log('✅ ReceiptService.getSignedUrl - Response:', response.data);
-		return response;
-	}
-
-	static async getSignedUrls(receiptIds) {
-		console.log('🚀 ReceiptService.getSignedUrls - Calling real backend:', receiptIds);
-		try {
-			const response = await apiClient.post('/receipts/signed-urls', { receiptIds });
-			console.log('✅ ReceiptService.getSignedUrls - Response:', response.data);
-			return response;
-		} catch (error) {
-			console.error('❌ ReceiptService.getSignedUrls - Error:', error.response?.data || error.message);
-			throw error;
-		}
-	}
-
-	// OCR and Data Extraction
-	static async getOCRData(id) {
-		console.log('🚀 ReceiptService.getOCRData - Calling real backend:', id);
-		const response = await apiClient.get(`/receipts/${id}/ocr`);
-		console.log('✅ ReceiptService.getOCRData - Response:', response.data);
-		return response;
-	}
-
-	static async getStructuredExtract(id) {
-		console.log('🚀 ReceiptService.getStructuredExtract - Calling real backend:', id);
-		const response = await apiClient.get(`/receipts/${id}/extract`);
-		console.log('✅ ReceiptService.getStructuredExtract - Response:', response.data);
-		return response;
-	}
-
-	static async processOCR(id) {
-		console.log('🚀 ReceiptService.processOCR - Calling real backend:', id);
-		try {
-			const response = await apiClient.post(`/receipts/${id}/process-ocr`);
-			console.log('✅ ReceiptService.processOCR - Response:', response.data);
-			return response;
-		} catch (error) {
-			console.error('❌ ReceiptService.processOCR - Error:', error.response?.data || error.message);
-			throw error;
-		}
-	}
-
-	// Search and Analytics
-	static async searchReceipts(searchCriteria) {
-		console.log('🚀 ReceiptService.searchReceipts - Calling real backend:', searchCriteria);
-		try {
-			const response = await apiClient.get('/receipts/search/content', { params: searchCriteria });
-			console.log('✅ ReceiptService.searchReceipts - Response:', response.data);
-			return response;
-		} catch (error) {
-			console.error('❌ ReceiptService.searchReceipts - Error:', error.response?.data || error.message);
-			throw error;
-		}
-	}
-
-	static async getReceiptAnalytics(params = {}) {
-		const query = new URLSearchParams(params).toString();
-		console.log('🚀 ReceiptService.getReceiptAnalytics - Calling real backend:', `/receipts/analytics/summary${query ? `?${query}` : ''}`);
-		const response = await apiClient.get(`/receipts/analytics/summary${query ? `?${query}` : ''}`);
-		console.log('✅ ReceiptService.getReceiptAnalytics - Response:', response.data);
-		return response;
-	}
-
-	// Transaction Creation (legacy method for backward compatibility)
-	static async createTransactionFromReceipt(id, data) {
-		console.log('🚀 ReceiptService.createTransactionFromReceipt - Calling real backend:', id, data);
-		try {
-			const response = await apiClient.post(`/receipts/${id}/create-transaction`, data);
-			console.log('✅ ReceiptService.createTransactionFromReceipt - Response:', response.data);
-			return response;
-		} catch (error) {
-			console.error('❌ ReceiptService.createTransactionFromReceipt - Error:', error.response?.data || error.message);
-			throw error;
-		}
+	static clearAllCache() {
+		cacheManager.clear();
 	}
 }
 

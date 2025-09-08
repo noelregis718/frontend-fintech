@@ -1,45 +1,114 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { User as UserIcon, Camera, CreditCard, Settings, Shield, Calendar, Phone, Mail, MapPin, Edit, Plus, CheckCircle, Clock, Save, X, Lock, Eye, EyeOff } from 'lucide-react';
+import { User as UserIcon, Camera, CreditCard, Settings, Shield, Calendar, Phone, Mail, MapPin, Edit, Plus, CheckCircle, Clock, Save, X, Lock, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useAuth } from '../services/auth/AuthContext';
 import { PlaidService } from '../services/api/plaidService';
+import { AuthService } from '../services/api/authService';
+import userService from '../services/api/userService';
+import { toast } from 'react-hot-toast';
 
 export default function User() {
-  const { user, isAuthenticated, loading } = useAuth();
+  // Safely get auth context with error handling
+  let authContext;
+  try {
+    authContext = useAuth();
+  } catch (error) {
+    console.error('❌ Error accessing AuthContext in User component:', error);
+    authContext = null;
+  }
+  
+  // Safely destructure auth context with fallbacks
+  const { user, isAuthenticated, loading } = authContext || {};
   const [avatarImage, setAvatarImage] = useState(null);
   const fileInputRef = useRef(null);
   
   // Profile details state - initialize with user data
   const [isEditingProfile, setIsEditingProfile] = useState(false);
+  const [isLoadingProfile, setIsLoadingProfile] = useState(false);
+  const [isSavingProfile, setIsSavingProfile] = useState(false);
   const [profileData, setProfileData] = useState({
     firstName: '',
     lastName: '',
     email: '',
-    phone: '+1 (555) 010-1234',
-    location: 'San Francisco, CA'
+    phone: '',
+    location: ''
   });
+  const [originalProfileData, setOriginalProfileData] = useState(null);
+  const [recentActivity, setRecentActivity] = useState([]);
+  
+  // Connected accounts state
+  const [connectedAccounts, setConnectedAccounts] = useState([]);
+  const [accountsLoading, setAccountsLoading] = useState(false);
+  const [accountsError, setAccountsError] = useState(null);
 
-  // Update profile data when user data changes
-  useEffect(() => {
-    console.log('🔍 User page - AuthContext state:', { user, isAuthenticated, loading });
-    console.log('🔍 Full user object:', user);
+  // Load user profile data from API
+  const loadUserProfile = async () => {
+    if (!isAuthenticated) return;
     
-    if (user) {
-      // Parse fullName into firstName and lastName
+    setIsLoadingProfile(true);
+    try {
+      console.log('🔍 Loading user profile from API...');
+      const response = await userService.getProfile();
+      
+      if (response.success && response.data) {
+        const profile = response.data;
+        console.log('✅ Profile loaded successfully:', profile);
+        
+        setProfileData({
+          firstName: profile.firstName || '',
+          lastName: profile.lastName || '',
+          email: profile.email || '',
+          phone: profile.phone || '',
+          location: profile.location || ''
+        });
+        
+        // Store original data for cancel functionality
+        setOriginalProfileData({
+          firstName: profile.firstName || '',
+          lastName: profile.lastName || '',
+          email: profile.email || '',
+          phone: profile.phone || '',
+          location: profile.location || ''
+        });
+        
+        // Set avatar if available
+        if (profile.avatar) {
+          setAvatarImage(profile.avatar);
+        }
+      } else {
+        console.warn('⚠️ Failed to load profile:', response.error);
+        if (typeof toast !== 'undefined') {
+          toast.error('Failed to load profile data');
+        } else {
+          console.error('Failed to load profile data');
+        }
+      }
+    } catch (error) {
+      console.error('❌ Error loading profile:', error);
+      if (typeof toast !== 'undefined') {
+        toast.error('Failed to load profile data');
+      } else {
+        console.error('Failed to load profile data');
+      }
+    } finally {
+      setIsLoadingProfile(false);
+    }
+  };
+
+  // Load profile when component mounts and user is authenticated
+  useEffect(() => {
+    if (isAuthenticated && !loading) {
+      loadUserProfile();
+    }
+  }, [isAuthenticated, loading]);
+
+  // Initialize profile data from AuthContext as fallback
+  useEffect(() => {
+    if (user && !profileData.firstName && !profileData.lastName) {
+      // Parse fullName into firstName and lastName as fallback
       const fullName = user.fullName || user.full_name || '';
       const nameParts = fullName.split(' ');
       const firstName = nameParts[0] || '';
       const lastName = nameParts.slice(1).join(' ') || '';
-
-      console.log('🔍 Parsed user data:', { fullName, firstName, lastName, email: user.email });
-      console.log('🔍 Security data:', { 
-        twoFactorEnabled: user.twoFactorEnabled, 
-        lastLogin: user.lastLogin, 
-        last_login: user.last_login,
-        passwordChangedAt: user.passwordChangedAt,
-        password_changed_at: user.password_changed_at,
-        updatedAt: user.updatedAt,
-        updated_at: user.updated_at
-      });
 
       setProfileData(prev => ({
         ...prev,
@@ -47,16 +116,8 @@ export default function User() {
         lastName: lastName,
         email: user.email || ''
       }));
-    } else {
-      // If no user data, keep empty fields
-      setProfileData(prev => ({
-        ...prev,
-        firstName: '',
-        lastName: '',
-        email: ''
-      }));
     }
-  }, [user, isAuthenticated, loading]);
+  }, [user, profileData.firstName, profileData.lastName]);
 
   // Show loading state while AuthContext is initializing
   if (loading) {
@@ -65,6 +126,27 @@ export default function User() {
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
           <p className="text-gray-600">Loading user information...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // Show error state if not authenticated
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen p-4 bg-gray-50 flex items-center justify-center">
+        <div className="bg-white rounded-2xl p-8 shadow-sm border border-gray-100 text-center max-w-md">
+          <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <UserIcon className="w-8 h-8 text-red-500" />
+          </div>
+          <h2 className="text-xl font-bold text-gray-900 mb-2">Authentication Required</h2>
+          <p className="text-gray-600 mb-6">Please log in to view your profile.</p>
+          <button 
+            onClick={() => window.location.href = '/login'}
+            className="bg-gradient-to-r from-purple-600 to-purple-800 text-white px-6 py-2 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md"
+          >
+            Go to Login
+          </button>
         </div>
       </div>
     );
@@ -182,11 +264,6 @@ export default function User() {
   
 
   
-  // Connected accounts state
-  const [connectedAccounts, setConnectedAccounts] = useState([]);
-  const [accountsLoading, setAccountsLoading] = useState(false);
-  const [accountsError, setAccountsError] = useState(null);
-  
 
   
 
@@ -246,24 +323,78 @@ export default function User() {
     setIsEditingProfile(true);
   };
 
-  const handleProfileSave = () => {
-    setIsEditingProfile(false);
-    // Add activity for profile update
-    const newActivity = {
-      id: Date.now(),
-      type: 'profile',
-      title: 'Updated profile details',
-      description: 'Profile information changed',
-      timestamp: 'Just now',
-      icon: UserIcon,
-      color: 'purple'
-    };
-    setRecentActivity(prev => [newActivity, ...prev.slice(0, 2)]);
+  const handleProfileSave = async () => {
+    setIsSavingProfile(true);
+    
+    try {
+      console.log('🔍 Saving profile changes...', profileData);
+      
+      const response = await userService.updateProfile(profileData);
+      
+      if (response.success && response.data) {
+        console.log('✅ Profile saved successfully:', response.data);
+        
+        // Update the profile data with the response
+        setProfileData(response.data);
+        setOriginalProfileData(response.data);
+        setIsEditingProfile(false);
+        
+        if (typeof toast !== 'undefined') {
+          toast.success('Profile updated successfully!');
+        }
+        
+        // Add activity for profile update
+        const newActivity = {
+          id: Date.now(),
+          type: 'profile',
+          title: 'Updated profile details',
+          description: 'Profile information changed',
+          timestamp: 'Just now',
+          icon: UserIcon,
+          color: 'purple'
+        };
+        setRecentActivity(prev => [newActivity, ...prev.slice(0, 2)]);
+      } else {
+        console.error('❌ Failed to save profile:', response.error);
+        
+        // Handle expired token case
+        if (response.requiresLogin) {
+          console.warn('⚠️ Session expired, redirecting to login...');
+          if (typeof toast !== 'undefined') {
+            toast.error('Session expired. Please log in again.');
+          }
+          // Redirect to login page
+          setTimeout(() => {
+            window.location.href = '/login';
+          }, 2000);
+          return;
+        }
+        
+        
+        if (typeof toast !== 'undefined') {
+          const errorMessage = typeof response.error === 'string' ? response.error : 'Failed to update profile';
+          toast.error(errorMessage);
+        }
+      }
+    } catch (error) {
+      console.error('❌ Error saving profile:', error);
+      if (typeof toast !== 'undefined') {
+        const errorMessage = error?.response?.data?.message || error?.message || 'Failed to update profile. Please try again.';
+        toast.error(errorMessage);
+      }
+    } finally {
+      setIsSavingProfile(false);
+    }
   };
 
   const handleProfileCancel = () => {
+    // Restore original data
+    if (originalProfileData) {
+      setProfileData(originalProfileData);
+    }
     setIsEditingProfile(false);
   };
+
 
   const handleProfileChange = (field, value) => {
     setProfileData(prev => ({
@@ -354,9 +485,20 @@ export default function User() {
     setPasswordResetLoading(true);
 
     try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 2000));
-      
+      // Call real backend endpoint to change password
+      try {
+        await AuthService.changePassword({
+          currentPassword: passwordData.currentPassword,
+          newPassword: passwordData.newPassword
+        });
+      } catch (primaryErr) {
+        // Try common alternative payload keys if backend expects different names
+        await AuthService.changePassword({
+          oldPassword: passwordData.currentPassword,
+          newPassword: passwordData.newPassword
+        });
+      }
+
       // Reset form
       setPasswordData({
         currentPassword: '',
@@ -382,7 +524,8 @@ export default function User() {
       setTimeout(() => setPasswordResetSuccess(false), 3000);
       
     } catch (error) {
-      alert('Failed to update password. Please try again.');
+      const message = error?.response?.data?.message || error?.message || 'Failed to update password. Please try again.';
+      alert(message);
     } finally {
       setPasswordResetLoading(false);
     }
@@ -401,8 +544,10 @@ export default function User() {
     });
     setIsPasswordResetOpen(false);
   };
-  return (
-    <div className="min-h-screen p-4 bg-gray-50">
+  // Add error boundary for rendering
+  try {
+    return (
+      <div className="min-h-screen p-4 bg-gray-50">
       <div className="max-w-6xl mx-auto">
         {/* Page header */}
         <div className="mb-4">
@@ -499,32 +644,48 @@ export default function User() {
         <div className="bg-white rounded-2xl p-6 mb-4 shadow-sm border border-gray-100">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-bold text-gray-900">Profile Details</h2>
-                         {!isEditingProfile ? (
-               <button 
-                 onClick={handleProfileEdit}
-                 className="flex items-center gap-1.5 bg-gradient-to-r from-purple-600 to-purple-800 text-white px-3 py-1.5 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md text-sm"
-               >
-                 <Edit className="w-3.5 h-3.5" />
-                 Edit
-               </button>
-             ) : (
-               <div className="flex items-center gap-1.5">
-                 <button 
-                   onClick={handleProfileSave}
-                   className="flex items-center gap-1.5 bg-gradient-to-r from-purple-600 to-purple-800 text-white px-3 py-1.5 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md text-sm"
-                 >
-                   <Save className="w-3.5 h-3.5" />
-                   Save
-                 </button>
-                 <button 
-                   onClick={handleProfileCancel}
-                   className="flex items-center gap-1.5 bg-gradient-to-r from-gray-500 to-gray-600 text-white px-3 py-1.5 rounded-lg hover:from-gray-600 hover:to-gray-700 transition-all shadow-sm hover:shadow-md text-sm"
-                 >
-                   <X className="w-3.5 h-3.5" />
-                   Cancel
-                 </button>
-               </div>
-             )}
+            {isLoadingProfile ? (
+              <div className="flex items-center gap-2 text-gray-500">
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span className="text-sm">Loading...</span>
+              </div>
+            ) : !isEditingProfile ? (
+              <button 
+                onClick={handleProfileEdit}
+                className="flex items-center gap-1.5 bg-gradient-to-r from-purple-600 to-purple-800 text-white px-3 py-1.5 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md text-sm"
+              >
+                <Edit className="w-3.5 h-3.5" />
+                Edit
+              </button>
+            ) : (
+              <div className="flex items-center gap-1.5">
+                <button 
+                  onClick={handleProfileSave}
+                  disabled={isSavingProfile}
+                  className="flex items-center gap-1.5 bg-gradient-to-r from-purple-600 to-purple-800 text-white px-3 py-1.5 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {isSavingProfile ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      Saving...
+                    </>
+                  ) : (
+                    <>
+                      <Save className="w-3.5 h-3.5" />
+                      Save
+                    </>
+                  )}
+                </button>
+                <button 
+                  onClick={handleProfileCancel}
+                  disabled={isSavingProfile}
+                  className="flex items-center gap-1.5 bg-gradient-to-r from-gray-500 to-gray-600 text-white px-3 py-1.5 rounded-lg hover:from-gray-600 hover:to-gray-700 transition-all shadow-sm hover:shadow-md text-sm disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  <X className="w-3.5 h-3.5" />
+                  Cancel
+                </button>
+              </div>
+            )}
           </div>
           
           <div className="grid md:grid-cols-2 gap-6">
@@ -535,10 +696,11 @@ export default function User() {
                   type="text"
                   value={profileData.firstName}
                   onChange={(e) => handleProfileChange('firstName', e.target.value)}
+                  placeholder="Enter first name"
                   className="w-full text-base font-semibold text-gray-900 border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                 />
               ) : (
-                <div className="text-base font-semibold text-gray-900">{profileData.firstName || 'First Name'}</div>
+                <div className="text-base font-semibold text-gray-900">{profileData.firstName || 'Not set'}</div>
               )}
               <div className="text-xs text-gray-500 mb-1 mt-3">Phone</div>
               {isEditingProfile ? (
@@ -546,10 +708,11 @@ export default function User() {
                   type="text"
                   value={profileData.phone}
                   onChange={(e) => handleProfileChange('phone', e.target.value)}
+                  placeholder="Enter phone number"
                   className="w-full text-base font-semibold text-gray-900 border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                 />
               ) : (
-                <div className="text-base font-semibold text-gray-900">{profileData.phone}</div>
+                <div className="text-base font-semibold text-gray-900">{profileData.phone || 'Not set'}</div>
               )}
             </div>
             <div>
@@ -559,10 +722,11 @@ export default function User() {
                   type="text"
                   value={profileData.lastName}
                   onChange={(e) => handleProfileChange('lastName', e.target.value)}
+                  placeholder="Enter last name"
                   className="w-full text-base font-semibold text-gray-900 border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                 />
               ) : (
-                <div className="text-base font-semibold text-gray-900">{profileData.lastName || 'Last Name'}</div>
+                <div className="text-base font-semibold text-gray-900">{profileData.lastName || 'Not set'}</div>
               )}
               <div className="text-xs text-gray-500 mb-1 mt-3">Location</div>
               {isEditingProfile ? (
@@ -570,10 +734,11 @@ export default function User() {
                   type="text"
                   value={profileData.location}
                   onChange={(e) => handleProfileChange('location', e.target.value)}
+                  placeholder="Enter location"
                   className="w-full text-base font-semibold text-gray-900 border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                 />
               ) : (
-                <div className="text-base font-semibold text-gray-900">{profileData.location}</div>
+                <div className="text-base font-semibold text-gray-900">{profileData.location || 'Not set'}</div>
               )}
             </div>
           </div>
@@ -957,6 +1122,26 @@ export default function User() {
       </div>
     </div>
   );
+  } catch (error) {
+    console.error('❌ User component rendering error:', error);
+    return (
+      <div className="min-h-screen p-4 bg-gray-50 flex items-center justify-center">
+        <div className="bg-white rounded-2xl p-8 shadow-sm border border-gray-100 text-center max-w-md">
+          <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <UserIcon className="w-8 h-8 text-red-500" />
+          </div>
+          <h2 className="text-xl font-bold text-gray-900 mb-2">Something went wrong</h2>
+          <p className="text-gray-600 mb-6">There was an error loading the user page.</p>
+          <button 
+            onClick={() => window.location.reload()}
+            className="bg-gradient-to-r from-purple-600 to-purple-800 text-white px-6 py-2 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md"
+          >
+            Reload Page
+          </button>
+        </div>
+      </div>
+    );
+  }
 }
 
 

@@ -11,7 +11,7 @@ export class SystemService {
 
 	static async getApiStatus() {
 		console.log('🚀 SystemService.getApiStatus - Calling real backend');
-		const response = await apiClient.get('/api/status');
+		const response = await apiClient.get('/status');
 		console.log('✅ SystemService.getApiStatus - Response:', response.data);
 		return response;
 	}

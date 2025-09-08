@@ -23,23 +23,27 @@ export function useBills(initialParams = {}, isAuthenticated = false) {
 
 	// Transform backend data to match frontend expectations
 	const transformBill = useCallback((bill) => {
+		// Normalize backend bill (per Swagger) to our UI fields
 		return {
-			...bill,
-			// Convert amount from string to number if needed
+			id: bill.id,
+			userId: bill.userId || bill.user_id,
+			name: bill.name,
+			vendor: bill.vendor || bill.merchant,
+			vendorLogoUrl: bill.vendorLogoUrl || bill.vendor_logo_url || null,
 			amount: typeof bill.amount === 'string' ? parseFloat(bill.amount) : bill.amount,
-			// Map dueDate to due_date for frontend compatibility
 			due_date: bill.dueDate || bill.due_date,
-			// Map other fields as needed
-			vendor: bill.merchant || bill.vendor || bill.name,
-			// Add any missing fields with defaults
-			status: bill.status || 'upcoming',
-			autopay_enabled: bill.autopayEnabled || bill.autopay_enabled || false,
-			frequency: bill.recurringFrequency || bill.frequency || 'monthly',
 			category: bill.category || 'utilities',
-			notes: bill.notes || null,
+			frequency: bill.frequency || bill.recurringFrequency || 'monthly',
+			autopay_enabled: bill.autopayEnabled ?? bill.autopay_enabled ?? false,
+			status: bill.status || 'upcoming',
 			last_paid_date: bill.lastPaidDate || bill.last_paid_date || null,
-			isRecurring: bill.isRecurring || false,
-			recurringPattern: bill.recurringPattern || null
+			lastPaidAmount: bill.lastPaidAmount || bill.last_paid_amount || null,
+			notificationDaysBefore: bill.notificationDaysBefore || bill.notification_days_before || null,
+			lateFeeAmount: bill.lateFeeAmount || bill.late_fee_amount || null,
+			notes: bill.notes || null,
+			createdAt: bill.createdAt || bill.created_at,
+			updatedAt: bill.updatedAt || bill.updated_at,
+			nextDueDate: bill.nextDueDate || bill.next_due_date || bill.dueDate || bill.due_date
 		};
 	}, []);
 

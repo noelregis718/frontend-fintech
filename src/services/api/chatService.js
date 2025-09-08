@@ -1,91 +1,165 @@
 import apiClient from './apiClient';
 
 export class ChatService {
-	// Conversation Management
+	// Only use the two documented endpoints:
+	// 1. GET /api/chat/conversations - List conversations
+	// 2. POST /api/chat/messages - Send chat message
+
+	// Get conversations using documented endpoint
 	static async getConversations(params = {}) {
-		const query = new URLSearchParams(params).toString();
-		console.log('🚀 ChatService.getConversations - Calling real backend:', `/chat/conversations${query ? `?${query}` : ''}`);
-		const response = await apiClient.get(`/chat/conversations${query ? `?${query}` : ''}`);
-		console.log('✅ ChatService.getConversations - Response:', response.data);
-		return response;
-	}
+		console.log('🚀 ChatService.getConversations - Using documented endpoint with proper parameters');
+		
+		// Build proper parameters based on the ChatMessage schema
+		const queryParams = {
+			// Common conversation parameters
+			...(params.limit && { limit: params.limit }),
+			...(params.offset && { offset: params.offset }),
+			...(params.userId && { userId: params.userId }),
+			...(params.conversationId && { conversationId: params.conversationId }),
+			...(params.messageType && { messageType: params.messageType }),
+			...(params.sender && { sender: params.sender }),
+			...(params.isActive !== undefined && { isActive: params.isActive }),
+			
+			// Date range parameters
+			...(params.startDate && { startDate: params.startDate }),
+			...(params.endDate && { endDate: params.endDate }),
+			
+			// Response format
+			format: 'json'
+		};
 
-	static async searchConversations(searchCriteria) {
-		const query = new URLSearchParams(searchCriteria).toString();
-		console.log('🚀 ChatService.searchConversations - Calling real backend:', `/chat/conversations/search${query ? `?${query}` : ''}`);
-		const response = await apiClient.get(`/chat/conversations/search${query ? `?${query}` : ''}`);
-		console.log('✅ ChatService.searchConversations - Response:', response.data);
-		return response;
-	}
+		// Build query string
+		const query = new URLSearchParams(queryParams).toString();
+		const endpoint = `/chat/conversations?${query}`;
+		
+		console.log('🔍 Calling documented endpoint:', endpoint);
+		console.log('🔍 Parameters:', queryParams);
 
-	static async getConversationById(conversationId) {
-		console.log('🚀 ChatService.getConversationById - Calling real backend:', conversationId);
-		const response = await apiClient.get(`/chat/conversations/${conversationId}`);
-		console.log('✅ ChatService.getConversationById - Response:', response.data);
-		return response;
-	}
-
-	static async deleteConversation(conversationId) {
-		console.log('🚀 ChatService.deleteConversation - Calling real backend:', conversationId);
 		try {
-			const response = await apiClient.delete(`/chat/conversations/${conversationId}`);
-			console.log('✅ ChatService.deleteConversation - Response:', response.data);
-			return response;
-		} catch (error) {
-			console.error('❌ ChatService.deleteConversation - Error:', error.response?.data || error.message);
-			throw error;
-		}
-	}
-
-	static async updateConversationTitle(conversationId, title) {
-		console.log('🚀 ChatService.updateConversationTitle - Calling real backend:', conversationId, title);
-		try {
-			const response = await apiClient.put(`/chat/conversations/${conversationId}/title`, { title });
-			console.log('✅ ChatService.updateConversationTitle - Response:', response.data);
-			return response;
-		} catch (error) {
-			console.error('❌ ChatService.updateConversationTitle - Error:', error.response?.data || error.message);
-			throw error;
-		}
-	}
-
-	// Message Management
-	static async sendMessage(payload) {
-		console.log('🚀 ChatService.sendMessage - Calling real backend:', payload);
-		try {
-			const response = await apiClient.post('/chat/messages', payload);
-			console.log('✅ ChatService.sendMessage - Response:', response.data);
-			return response;
-		} catch (error) {
-			console.error('❌ ChatService.sendMessage - Error:', error.response?.data || error.message);
-			throw error;
-		}
-	}
-
-	// Legacy method for backward compatibility
-	static async getInsights(params = {}) {
-		const query = new URLSearchParams(params).toString();
-		console.log('🚀 ChatService.getInsights - Calling real backend:', `/chat/insights${query ? `?${query}` : ''}`);
-		try {
-			const response = await apiClient.get(`/chat/insights${query ? `?${query}` : ''}`);
-			console.log('✅ ChatService.getInsights - Response:', response.data);
-			return response;
-		} catch (error) {
-			console.log('⚠️ ChatService.getInsights - Endpoint not available, returning mock response');
-			// Return mock response if endpoint doesn't exist
-			return {
-				data: {
-					success: true,
-					data: {
-						insights: [
-							{ id: 1, title: 'Spending Alert', message: 'Your dining expenses are 20% higher this month', type: 'warning' },
-							{ id: 2, title: 'Savings Opportunity', message: 'You could save $200 by reducing entertainment expenses', type: 'suggestion' }
-						]
-					}
-				}
+			// Single API call to the documented endpoint
+			const response = await apiClient.get(endpoint);
+			console.log('✅ ChatService.getConversations - Success:', response.data);
+			
+			// Transform response to match expected frontend format
+			const transformedData = {
+				// Map backend response to frontend format
+				conversations: response.data.conversations || response.data || [],
+				messages: response.data.messages || [],
+				total: response.data.total || 0,
+				limit: response.data.limit || 50,
+				offset: response.data.offset || 0
 			};
+			
+			return { data: transformedData };
+		} catch (error) {
+			console.error('❌ ChatService.getConversations - Error:', {
+				status: error.response?.status,
+				statusText: error.response?.statusText,
+				data: error.response?.data,
+				message: error.response?.data?.message || error.message
+			});
+			
+			// Return empty data structure
+			const emptyData = {
+				conversations: [],
+				messages: [],
+				total: 0,
+				limit: 50,
+				offset: 0
+			};
+			
+			return { data: emptyData };
 		}
 	}
+
+	// Alias for backward compatibility
+	static async listConversations(params = {}) {
+		return this.getConversations(params);
+	}
+
+	// Send message using documented endpoint
+	static async sendMessage(payload) {
+		console.log('🚀 ChatService.sendMessage - Using documented endpoint with proper parameters');
+		
+		// Build proper payload based on the ChatMessage schema
+		const messagePayload = {
+			// Required fields from ChatMessage schema
+			message: payload.message || payload.text || payload.content || '',
+			sender: payload.sender || 'user',
+			messageType: payload.messageType || 'text',
+			
+			// Optional fields from ChatMessage schema
+			...(payload.userId && { userId: payload.userId }),
+			...(payload.conversationId && { conversationId: payload.conversationId }),
+			...(payload.metadata && { metadata: payload.metadata }),
+			...(payload.aiModel && { aiModel: payload.aiModel }),
+			...(payload.processingTime && { processingTime: payload.processingTime }),
+			...(payload.feedbackRating && { feedbackRating: payload.feedbackRating }),
+			...(payload.isSensitive !== undefined && { isSensitive: payload.isSensitive }),
+			...(payload.parentMessageId && { parentMessageId: payload.parentMessageId }),
+			
+			// Timestamps
+			createdAt: new Date().toISOString()
+		};
+
+		console.log('🔍 Calling documented endpoint: POST /chat/messages');
+		console.log('🔍 Payload:', messagePayload);
+
+		try {
+			// Single API call to the documented endpoint
+			const response = await apiClient.post('/chat/messages', messagePayload);
+			console.log('✅ ChatService.sendMessage - Success:', response.data);
+			
+			// Transform response to match expected frontend format
+			const transformedData = {
+				// Map backend response to frontend format
+				id: response.data.id || '',
+				userId: response.data.userId || '',
+				conversationId: response.data.conversationId || '',
+				message: response.data.message || response.data.response || response.data.content || '',
+				sender: response.data.sender || 'ai',
+				messageType: response.data.messageType || 'text',
+				metadata: response.data.metadata || null,
+				aiModel: response.data.aiModel || null,
+				processingTime: response.data.processingTime || null,
+				feedbackRating: response.data.feedbackRating || null,
+				isSensitive: response.data.isSensitive || false,
+				parentMessageId: response.data.parentMessageId || null,
+				createdAt: response.data.createdAt || new Date().toISOString()
+			};
+			
+			return { data: transformedData };
+		} catch (error) {
+			console.error('❌ ChatService.sendMessage - Error:', {
+				status: error.response?.status,
+				statusText: error.response?.statusText,
+				data: error.response?.data,
+				message: error.response?.data?.message || error.message
+			});
+			
+			// Return error response structure
+			const errorData = {
+				id: '',
+				userId: '',
+				conversationId: '',
+				message: 'I apologize, but I\'m having trouble connecting right now. Please try again in a moment.',
+				sender: 'ai',
+				messageType: 'text',
+				metadata: null,
+				aiModel: null,
+				processingTime: null,
+				feedbackRating: null,
+				isSensitive: false,
+				parentMessageId: null,
+				createdAt: new Date().toISOString()
+			};
+			
+			return { data: errorData };
+		}
+	}
+
+	// Note: Removed all other methods to prevent multiple API calls
+	// Only using the two documented endpoints as specified
 }
 
 

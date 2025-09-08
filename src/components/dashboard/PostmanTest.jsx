@@ -80,7 +80,7 @@ export default function PostmanTest() {
     console.log('🧪 Testing direct login to backend...');
     
     try {
-      const response = await fetch('http://3.83.201.164:3003/api/auth/login', {
+      const response = await fetch('https://ankfin.com/api/auth/login', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
@@ -133,7 +133,7 @@ export default function PostmanTest() {
     
     try {
       console.log('🔍 Making verification request...');
-      const response = await fetch('http://3.83.201.164:3003/api/users/profile', {
+      const response = await fetch('https://ankfin.com/api/users/profile', {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -174,10 +174,10 @@ export default function PostmanTest() {
         
         // Try multiple endpoints to test connectivity
         const endpoints = [
-          'http://3.83.201.164:3003/api/',
-          'http://3.83.201.164:3003/api/health',
-          'http://3.83.201.164:3003/api/status',
-          'http://3.83.201.164:3003/api/ping'
+          'https://ankfin.com/api/',
+          'https://ankfin.com/api/health',
+          'https://ankfin.com/api/status',
+          'https://ankfin.com/api/ping'
         ];
         
         let connected = false;

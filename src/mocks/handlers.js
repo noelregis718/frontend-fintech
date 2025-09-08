@@ -213,30 +213,31 @@ export const handlers = [
   //   // Mock handler disabled - will cause API calls to fail
   // }),
   http.get('/api/goals', () => HttpResponse.json({ success: true, data: [] })),
-  http.get('/api/bills', () => HttpResponse.json({ success: true, data: [] })),
-  http.post('/api/bills', async ({ request }) => {
-    const body = await request.json();
-    return HttpResponse.json({ 
-      success: true, 
-      data: { 
-        id: 'bill_' + Date.now(), 
-        ...body,
-        status: 'pending',
-        created_at: new Date().toISOString()
-      } 
-    }, { status: 201 });
-  }),
-  http.put('/api/bills/:id', async ({ params, request }) => {
-    const updates = await request.json();
-    return HttpResponse.json({ 
-      success: true, 
-      data: { 
-        id: params.id, 
-        ...updates,
-        updated_at: new Date().toISOString()
-      } 
-    });
-  }),
+  // Bills MSW mocks disabled to allow real backend data in development
+  // http.get('/api/bills', () => HttpResponse.json({ success: true, data: [] })),
+  // http.post('/api/bills', async ({ request }) => {
+  //   const body = await request.json();
+  //   return HttpResponse.json({ 
+  //     success: true, 
+  //     data: { 
+  //       id: 'bill_' + Date.now(), 
+  //       ...body,
+  //       status: 'pending',
+  //       created_at: new Date().toISOString()
+  //     } 
+  //   }, { status: 201 });
+  // }),
+  // http.put('/api/bills/:id', async ({ params, request }) => {
+  //   const updates = await request.json();
+  //   return HttpResponse.json({ 
+  //     success: true, 
+  //     data: { 
+  //       id: params.id, 
+  //       ...updates,
+  //       updated_at: new Date().toISOString()
+  //     } 
+  //   });
+  // }),
 
   // Cash Flow Forecast
   http.get('/api/cash-flow/forecast', ({ request }) => {

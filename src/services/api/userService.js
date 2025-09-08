@@ -1,43 +1,221 @@
-import apiClient from './apiClient';
+import { getToken } from '../storage/tokenStorage';
 
-export class UserService {
-	// Profile Management
-	static async getProfile() {
-		console.log('🚀 UserService.getProfile - Calling real backend');
-		const response = await apiClient.get('/users/profile');
-		console.log('✅ UserService.getProfile - Response:', response.data);
-		return response;
-	}
-
-	static async updateProfile(profileData) {
-		console.log('🚀 UserService.updateProfile - Calling real backend:', profileData);
-		try {
-			const response = await apiClient.put('/users/profile', profileData);
-			console.log('✅ UserService.updateProfile - Response:', response.data);
-			return response;
+// Cache bust: Updated to fix backend validation - 2025-01-08
+class UserService {
+  /**
+   * Get user profile data
+   * @returns {Promise<Object>} User profile data
+   */
+  async getProfile() {
+    try {
+      console.log('🔍 UserService: Fetching user profile...');
+      
+      const token = getToken();
+      if (!token) {
+        return {
+          success: false,
+          data: null,
+          error: 'Authentication token not found. Please log in again.',
+          requiresLogin: true
+        };
+      }
+      
+      // Make single API call to GET /api/users/profile
+      const response = await fetch('https://ankfin.com/api/users/profile', {
+        method: 'GET',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        }
+      });
+      
+      console.log('🔍 UserService: GET response status:', response.status);
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('❌ UserService: GET error response:', errorText);
+        
+        // Handle 401 Unauthorized (expired token)
+        if (response.status === 401) {
+          return {
+            success: false,
+            data: null,
+            error: 'Session expired. Please log in again.',
+            requiresLogin: true
+          };
+        }
+        
+        // Handle other errors
+        return {
+          success: false,
+          data: null,
+          error: `Failed to fetch profile: ${response.status} ${errorText}`
+        };
+      }
+      
+      const responseData = await response.json();
+      console.log('✅ UserService: Profile fetched successfully:', responseData);
+      
+      // Transform backend response to match frontend expectations
+      const profileData = {
+        id: responseData.data?.id || responseData.id || 'unknown',
+        firstName: responseData.data?.full_name ? responseData.data.full_name.split(' ')[0] : '',
+        lastName: responseData.data?.full_name ? responseData.data.full_name.split(' ').slice(1).join(' ') : '',
+        email: responseData.data?.email || responseData.email || '',
+        phone: responseData.data?.phone || responseData.phone || '',
+        location: responseData.data?.location || responseData.location || '',
+        avatar: responseData.data?.avatar_url || responseData.avatar_url || '',
+        subscriptionTier: responseData.data?.subscription_tier || responseData.subscription_tier || 'free',
+        createdAt: responseData.data?.created_at || responseData.created_at,
+        updatedAt: responseData.data?.updated_at || responseData.updated_at
+      };
+      
+      return {
+        success: true,
+        data: profileData
+      };
+      
 		} catch (error) {
-			console.error('❌ UserService.updateProfile - Error:', error.response?.data || error.message);
-			throw error;
-		}
-	}
+      console.error('❌ UserService: Error fetching profile:', error);
+      return {
+        success: false,
+        data: null,
+        error: error.message || 'Failed to fetch profile'
+      };
+    }
+  }
 
-	static async uploadProfilePicture(file) {
-		console.log('🚀 UserService.uploadProfilePicture - Calling real backend:', file);
-		try {
-			const formData = new FormData();
-			formData.append('picture', file);
-			const response = await apiClient.put('/users/profile/picture', formData, {
+  /**
+   * Update user profile data
+   * @param {Object} profileData - Profile data to update
+   * @returns {Promise<Object>} Updated profile data
+   */
+  async updateProfile(profileData) {
+    try {
+      console.log('🔍 UserService: Updating user profile...', profileData);
+      
+      // Prepare minimal payload with only essential fields
+      const updatePayload = {};
+      
+      // Combine first and last name into full_name as expected by backend
+      const fullName = [profileData.firstName, profileData.lastName]
+        .filter(name => name && name.trim())
+        .join(' ')
+        .trim();
+      
+      // Only include fields that have actual values
+      if (fullName) {
+        updatePayload.full_name = fullName;
+      }
+      if (profileData.email && profileData.email.trim()) {
+        updatePayload.email = profileData.email.trim();
+      }
+      if (profileData.phone && profileData.phone.trim()) {
+        updatePayload.phone = profileData.phone.trim();
+      }
+      
+      // Validate required fields as per backend schema
+      if (!updatePayload.full_name || !updatePayload.email) {
+        console.warn('⚠️ Missing required fields: full_name and email are required');
+        return {
+          success: false,
+          data: null,
+          error: 'Full name and email are required fields'
+        };
+      }
+      
+      // Check if we have any meaningful data to send
+      const hasData = Object.values(updatePayload).some(value => value && value.trim() !== '');
+      if (!hasData) {
+        console.warn('⚠️ No meaningful profile data to update');
+        return {
+          success: false,
+          data: null,
+          error: 'No profile data provided'
+        };
+      }
+      
+      console.log('🔍 UserService: Sending payload:', updatePayload);
+      console.log('🔍 UserService: Payload JSON string:', JSON.stringify(updatePayload));
+      console.log('🔍 UserService: Payload size:', JSON.stringify(updatePayload).length);
+      
+      // Get authentication token
+      const token = getToken();
+      if (!token) {
+        return {
+          success: false,
+          data: null,
+          error: 'Authentication token not found. Please log in again.',
+          requiresLogin: true
+        };
+      }
+      
+      // Make single API call to PUT /api/users/profile
+      const response = await fetch('https://ankfin.com/api/users/profile', {
+        method: 'PUT',
 				headers: {
-					'Content-Type': 'multipart/form-data'
-				}
-			});
-			console.log('✅ UserService.uploadProfilePicture - Response:', response.data);
-			return response;
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify(updatePayload)
+      });
+      
+      console.log('🔍 UserService: API response status:', response.status);
+      
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('❌ UserService: API error response:', errorText);
+        
+        // Handle 401 Unauthorized (expired token)
+        if (response.status === 401) {
+          return {
+            success: false,
+            data: null,
+            error: 'Session expired. Please log in again.',
+            requiresLogin: true
+          };
+        }
+        
+        // Handle other errors
+        return {
+          success: false,
+          data: null,
+          error: `Failed to update profile: ${response.status} ${errorText}`
+        };
+      }
+      
+      const responseData = await response.json();
+      console.log('✅ UserService: Profile updated successfully:', responseData);
+      
+      // Transform backend response to match frontend expectations
+      const updatedProfile = {
+        id: responseData.data?.id || responseData.id || 'unknown',
+        firstName: responseData.data?.full_name ? responseData.data.full_name.split(' ')[0] : profileData.firstName,
+        lastName: responseData.data?.full_name ? responseData.data.full_name.split(' ').slice(1).join(' ') : profileData.lastName,
+        email: responseData.data?.email || responseData.email || profileData.email,
+        phone: responseData.data?.phone || responseData.phone || profileData.phone,
+        location: responseData.data?.location || responseData.location || profileData.location,
+        avatar: responseData.data?.avatar_url || responseData.avatar_url || profileData.avatar,
+        createdAt: responseData.data?.created_at || responseData.created_at,
+        updatedAt: responseData.data?.updated_at || responseData.updated_at,
+        subscriptionTier: responseData.data?.subscription_tier || responseData.subscription_tier || 'free'
+      };
+      
+      return {
+        success: true,
+        data: updatedProfile
+      };
+      
 		} catch (error) {
-			console.error('❌ UserService.uploadProfilePicture - Error:', error.response?.data || error.message);
-			throw error;
-		}
-	}
+      console.error('❌ UserService: Profile update failed:', error);
+      return {
+        success: false,
+        data: null,
+        error: error.message || 'Failed to update profile'
+      };
+    }
+  }
+
 }
 
-
+export default new UserService();

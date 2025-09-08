@@ -89,9 +89,20 @@ const navigationItems = [
 
 export default function Layout({ children, currentPageName }) {
   const location = useLocation();
-  const { dispatch, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
+  
+  // Safely get auth context with error handling
+  let authContext;
+  try {
+    authContext = useAuth();
+  } catch (error) {
+    console.error('❌ Error accessing AuthContext:', error);
+    authContext = null;
+  }
+  
+  // Safely destructure auth context with fallbacks
+  const { dispatch, isAuthenticated, logout } = authContext || {};
   
   // Debug: Log current location and navigation items
   console.log('Current location:', location.pathname);
@@ -230,6 +241,12 @@ export default function Layout({ children, currentPageName }) {
                 className="w-full text-gray-600 hover:text-red-600 hover:border-red-300 hover:bg-red-50"
                 disabled={isLoggingOut}
                 onClick={() => {
+                  if (!logout) {
+                    console.warn('⚠️ Logout function not available');
+                    navigate('/');
+                    return;
+                  }
+                  
                   setIsLoggingOut(true);
                   console.log('🚪 User clicked logout button');
                   
@@ -262,7 +279,7 @@ export default function Layout({ children, currentPageName }) {
                   <Bell className="w-5 h-5" />
                   <Badge className="absolute -top-1 -right-1 w-3 h-3 p-0 bg-red-500 animate-pulse border-2 border-white" />
                 </Button>
-                {isAuthenticated && (
+                {isAuthenticated && dispatch && (
                   <Button variant="outline" size="sm" onClick={() => dispatch({ type: 'LOGOUT' })}>
                     Logout
                   </Button>

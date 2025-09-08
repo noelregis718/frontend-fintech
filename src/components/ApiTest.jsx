@@ -12,7 +12,7 @@ export default function ApiTest() {
     
     try {
       // Test basic API connection
-      const response = await fetch('http://3.83.201.164:3003/');
+      const response = await fetch('https://ankfin.com/');
       const data = await response.json();
       
       setTestResults({
@@ -41,7 +41,7 @@ export default function ApiTest() {
     
     try {
       // Test direct API call to auth endpoint
-      const response = await fetch('http://3.83.201.164:3003/api/auth/login', {
+      const response = await fetch('https://ankfin.com/api/auth/login', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -181,7 +181,7 @@ export default function ApiTest() {
       {/* Debug Info */}
       <div className="mb-4 p-3 bg-gray-100 rounded-lg text-sm">
         <h3 className="font-semibold mb-2">Current Configuration:</h3>
-        <p><strong>API URL:</strong> {process.env.REACT_APP_API_URL || 'http://3.83.201.164:3003/api'}</p>
+        <p><strong>API URL:</strong> {process.env.REACT_APP_API_URL || 'https://ankfin.com/api'}</p>
         <p><strong>MSW Enabled:</strong> {process.env.REACT_APP_MSW || 'false'}</p>
         <p><strong>Environment:</strong> {process.env.NODE_ENV || 'development'}</p>
       </div>

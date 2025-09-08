@@ -54,60 +54,67 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
     if (!selectedFile) return;
     setIsProcessing(true);
     try {
-      const toBase64 = (file) => new Promise((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result.split(',')[1]);
-        reader.onerror = reject;
-        reader.readAsDataURL(file);
-      });
-      const base64 = await toBase64(selectedFile);
-      const today = new Date().toISOString().slice(0, 10);
-      const res = await ReceiptService.uploadReceipt({
-        image: base64,
-        metadata: { filename: selectedFile.name, upload_source: 'web' }
-      });
-      const payload = res?.data?.data || {};
-      setFileUrl(payload?.image_url || '');
-      const output = payload?.extracted_data || null;
-      if (output) {
-        const normalized = {
-          vendor_name: output.vendor || output.vendor_name || '',
-          amount: typeof output.total_amount === 'number' ? output.total_amount : (output.amount ?? 0),
-          date: output.date || today,
-          category: output.category || 'other',
-          payment_method: output.payment_method || 'cash'
-        };
-        setExtractedData(prev => ({ ...(prev || {}), ...normalized }));
-        setConfidence(payload?.confidence_score || 0.8);
-        toast.success('Data extracted successfully!');
+      // Upload the file directly using the Swagger API endpoint
+      const metadata = {
+        vendorName: extractedData?.vendor_name || '',
+        amount: extractedData?.amount || 0,
+        taxAmount: extractedData?.taxAmount || 0,
+        tipAmount: extractedData?.tipAmount || 0,
+        date: extractedData?.date || new Date().toISOString().slice(0, 10),
+        currency: 'USD',
+        mimeType: selectedFile.type || 'image/jpeg'
+      };
+      
+      const response = await ReceiptService.uploadReceipt(selectedFile, metadata);
+      const receipt = response?.data || {};
+      
+      // Update the extracted data with the response from the backend using exact schema fields
+      if (receipt) {
+        setExtractedData(prev => ({
+          ...prev,
+          vendor_name: receipt.vendorName || prev?.vendor_name || '',
+          amount: receipt.amount || prev?.amount || 0,
+          taxAmount: receipt.taxAmount || prev?.taxAmount || 0,
+          tipAmount: receipt.tipAmount || prev?.tipAmount || 0,
+          date: receipt.date || prev?.date || new Date().toISOString().slice(0, 10),
+          category: receipt.category || prev?.category || 'other',
+          payment_method: receipt.payment_method || prev?.payment_method || 'cash'
+        }));
+        
+        setFileUrl(receipt.imageUrl || '');
+        setConfidence(receipt.confidence_score || 0.8);
+        toast.success('Receipt uploaded and data extracted successfully!');
       }
     } catch (error) {
       console.error('Error processing receipt:', error);
-      toast.error('Failed to extract data from receipt. Please try again.');
+      toast.error('Failed to upload receipt. Please try again.');
     } finally {
       setIsProcessing(false);
     }
   };
 
   const saveReceipt = async () => {
-    if (!extractedData || !fileUrl) return;
+    if (!extractedData || !selectedFile) return;
     setIsProcessing(true);
     try {
       const safeDate = extractedData.date && !isNaN(Date.parse(extractedData.date))
         ? extractedData.date
         : new Date().toISOString().slice(0, 10);
-      const res = await ReceiptService.uploadReceipt({
-        vendor_name: extractedData.vendor_name,
-        amount: extractedData.amount,
-        date: safeDate,
-        category: extractedData.category,
-        payment_method: extractedData.payment_method,
-        image_url: fileUrl,
-        confidence_score: confidence
-      });
       
-      if (res?.data?.data) {
-        onUploadSuccess(res.data.data);
+      const metadata = {
+        vendorName: extractedData.vendor_name,
+        amount: extractedData.amount,
+        taxAmount: extractedData.taxAmount || 0,
+        tipAmount: extractedData.tipAmount || 0,
+        date: safeDate,
+        currency: 'USD',
+        mimeType: selectedFile.type || 'image/jpeg'
+      };
+      
+      const response = await ReceiptService.uploadReceipt(selectedFile, metadata);
+      
+      if (response?.data) {
+        onUploadSuccess(response.data);
         resetSelection();
         toast.success('Receipt saved successfully!');
       }
@@ -264,16 +271,17 @@ export default function ReceiptsPage() {
   const [showUploadModal, setShowUploadModal] = useState(false);
   
   // Use the hook for backend integration - only execute when authenticated
+  // Pass proper default parameters that the backend expects
   const { 
     receipts, 
     loading: receiptsLoading, 
     error: receiptsError, 
     uploadReceipt, 
-    updateReceipt,
-    deleteReceipt,
-    createTransactionFromReceipt,
     refetch 
-  } = useReceipts({}, isAuthenticated);
+  } = useReceipts({ 
+    limit: 50,
+    page: 1
+  }, isAuthenticated);
 
   // Show loading state while AuthContext is initializing
   if (authLoading) {
@@ -309,8 +317,9 @@ export default function ReceiptsPage() {
     if (isAuthenticated && !authLoading) {
       // Add a longer delay to prevent rate limiting
       const timeoutId = setTimeout(() => {
+        console.log('🔄 Triggering receipts refetch after authentication delay');
         refetch();
-      }, 2000);
+      }, 3000); // Increased delay to 3 seconds
       
       return () => clearTimeout(timeoutId);
     }
@@ -320,22 +329,23 @@ export default function ReceiptsPage() {
   useEffect(() => {
     if (receiptsError) {
       console.error('❌ Receipts Error:', receiptsError.message);
-      console.error('❌ Status:', receiptsError?.response?.status || 'No status');
+      console.error('❌ Status:', receiptsError?.status || 'No status');
       
       // Check for different types of errors
-      if (receiptsError.message?.includes('Authentication failed') || receiptsError.message?.includes('401') || receiptsError?.response?.status === 401) {
+      if (receiptsError.message?.includes('Authentication failed') || receiptsError.message?.includes('401') || receiptsError?.status === 401) {
         toast.error('Authentication expired. Please refresh the page or log in again.');
-      } else if (receiptsError.message?.includes('Rate limit') || receiptsError?.response?.status === 429) {
+      } else if (receiptsError.message?.includes('Rate limit') || receiptsError?.status === 429) {
         toast.error('Too many requests. Please wait a moment and try again.');
         // Auto-retry after a longer delay for rate limiting
         setTimeout(() => {
           refetch();
         }, 10000);
-      } else if (receiptsError.request && !receiptsError.response) {
-        // Network/CORS error
+      } else if (receiptsError.status === 404) {
+        toast.error('Receipts endpoint not found. Please contact support.');
+      } else if (receiptsError.message?.includes('Network error')) {
         toast.error('Network error. Please check your connection and try again.');
       } else {
-        toast.error(`Failed to load receipts: ${receiptsError?.response?.data?.message || receiptsError?.message || 'Unknown error'}`);
+        toast.error(`Failed to load receipts: ${receiptsError?.message || 'Unknown error'}`);
       }
     }
   }, [receiptsError, refetch]);
@@ -408,17 +418,46 @@ export default function ReceiptsPage() {
                           <FileText className="w-5 h-5 text-gray-600" />
                         </div>
                         <div className="flex items-center gap-6 text-sm">
-                          <span className="text-gray-500">$</span>
+                          <span className="text-gray-500">{receipt.currency || 'USD'}</span>
                           <span className="text-gray-900 font-semibold">{(receipt.amount ?? 0).toFixed(2)}</span>
+                          {receipt.taxAmount > 0 && (
+                            <>
+                              <span className="text-gray-400">|</span>
+                              <span className="text-xs text-gray-500">Tax: {(receipt.taxAmount).toFixed(2)}</span>
+                            </>
+                          )}
+                          {receipt.tipAmount > 0 && (
+                            <>
+                              <span className="text-gray-400">|</span>
+                              <span className="text-xs text-gray-500">Tip: {(receipt.tipAmount).toFixed(2)}</span>
+                            </>
+                          )}
+                          <span className="text-gray-400">|</span>
+                          <span className="text-gray-600">{receipt.vendorName || 'Unknown Vendor'}</span>
                           <span className="text-gray-400">|</span>
                           <span className="text-gray-600">{(() => { const d = new Date(receipt.date); return isNaN(d.getTime()) ? '-' : format(d, 'MMM d, yyyy'); })()}</span>
-                          <span className="bg-slate-100 text-gray-800 rounded-full px-3 py-1 capitalize">{receipt.category || 'other'}</span>
                         </div>
                       </div>
                       <div className="flex items-center gap-3">
-                        <span className="bg-yellow-100 text-gray-800 text-sm rounded-full px-3 py-1">
-                          {Math.round(((receipt.ocr_confidence ?? 0.8) * 100))}%
+                        <span className={`text-sm rounded-full px-3 py-1 ${
+                          receipt.processingStatus === 'completed' ? 'bg-green-100 text-green-800' :
+                          receipt.processingStatus === 'processing' ? 'bg-blue-100 text-blue-800' :
+                          receipt.processingStatus === 'failed' ? 'bg-red-100 text-red-800' :
+                          receipt.processingStatus === 'reviewed' ? 'bg-purple-100 text-purple-800' :
+                          'bg-yellow-100 text-yellow-800'
+                        }`}>
+                          {receipt.processingStatus || 'pending'}
                         </span>
+                        {receipt.fileSize && (
+                          <span className="text-xs text-gray-500">
+                            {(receipt.fileSize / 1024).toFixed(1)}KB
+                          </span>
+                        )}
+                        {receipt.mimeType && (
+                          <span className="text-xs text-gray-500">
+                            {receipt.mimeType.split('/')[1]?.toUpperCase() || 'IMG'}
+                          </span>
+                        )}
                         <FileText className="w-4 h-4 text-gray-500" />
                       </div>
                     </motion.div>

@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useEffect, useReducer, useRef } from 'react';
 import { getToken, removeToken, removeRefreshToken } from '../storage/tokenStorage';
-import apiClient from '../api/apiClient';
+import apiClient from '../api/apiClient.js';
 
 const AuthContext = createContext();
 

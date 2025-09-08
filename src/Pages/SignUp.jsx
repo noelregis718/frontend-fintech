@@ -428,6 +428,30 @@ export default function SignUp() {
                     >
                       {loading ? 'Signing In...' : 'Sign in'}
                     </button>
+                    <div className="text-right mt-2">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const email = formData.email?.trim();
+                          if (!email) {
+                            toast.error('Enter your email first');
+                            return;
+                          }
+                          try {
+                            setLoading(true);
+                            await AuthService.forgotPassword({ email });
+                            toast.success('Password reset email sent (if account exists).');
+                          } catch (e) {
+                            toast.error(e?.response?.data?.message || 'Failed to request password reset');
+                          } finally {
+                            setLoading(false);
+                          }
+                        }}
+                        className="text-sm text-purple-700 hover:text-purple-800 font-medium"
+                      >
+                        Forgot password?
+                      </button>
+                    </div>
                   </form>
                 </>
               )}
