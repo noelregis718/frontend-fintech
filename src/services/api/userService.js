@@ -1,4 +1,8 @@
 import { getToken } from '../storage/tokenStorage';
+import { ENV } from '../../config/environment';
+
+// API base URL
+const API_BASE_URL = ENV.apiUrl;
 
 // Cache bust: Updated to fix backend validation - 2025-01-08
 class UserService {
@@ -21,7 +25,7 @@ class UserService {
       }
       
       // Make single API call to GET /api/users/profile
-      const response = await fetch('https://ankfin.com/api/users/profile', {
+      const response = await fetch(`${API_BASE_URL}/users/profile`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -151,7 +155,7 @@ class UserService {
       }
       
       // Make single API call to PUT /api/users/profile
-      const response = await fetch('https://ankfin.com/api/users/profile', {
+      const response = await fetch(`${API_BASE_URL}/users/profile`, {
         method: 'PUT',
 				headers: {
           'Content-Type': 'application/json',

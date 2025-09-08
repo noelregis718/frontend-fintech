@@ -3,8 +3,8 @@ import { getToken, getRefreshToken, setToken, setRefreshToken, removeToken, remo
 import { ENV } from '../../config/environment';
 import { API_CONFIG } from '../../config/api';
 
-// Force use of real backend API - disable MSW completely
-const API_BASE_URL = 'https://ankfin.com/api';
+// Use backend API via nginx proxy
+const API_BASE_URL = ENV.apiUrl || 'https://ankfin.com/api/';
 
 // Debug: Log the final API base URL
 console.log('🔍 Final API Base URL:', API_BASE_URL);
@@ -59,7 +59,7 @@ const throttleRequest = async (config) => {
 	// Use the original axios instance with the same baseURL as apiClient
 	return axios({
 		...config,
-		baseURL: 'https://ankfin.com/api'
+		baseURL: API_BASE_URL
 	});
 };
 
@@ -83,7 +83,7 @@ const retryWithBackoff = async (config, attempt = 0) => {
 };
 
 const apiClient = axios.create({
-	baseURL: 'https://ankfin.com/api', // Force real backend API
+	baseURL: API_BASE_URL, // Use environment-based API URL
 	timeout: 30000, // Increased timeout for real backend API
 	headers: { 
 		'Content-Type': 'application/json'

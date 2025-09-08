@@ -12,7 +12,7 @@ export default function DebugInfo() {
     
     try {
       console.log('🔍 Testing direct fetch to backend...');
-      const response = await fetch('https://ankfin.com/api/auth/login', {
+      const response = await fetch(`${ENV.apiUrl}/auth/login`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

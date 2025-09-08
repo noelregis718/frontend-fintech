@@ -8,6 +8,7 @@ import { TransactionService } from '../../services/api/transactionService';
 import { BillService } from '../../services/api/billService';
 import { SavingsGoalService } from '../../services/api/savingsGoalService';
 import { getToken, setToken } from '../../services/storage/tokenStorage';
+import { ENV } from '../../config/environment';
 import toast from 'react-hot-toast';
 
 export default function PostmanTest() {
@@ -80,7 +81,7 @@ export default function PostmanTest() {
     console.log('🧪 Testing direct login to backend...');
     
     try {
-      const response = await fetch('https://ankfin.com/api/auth/login', {
+      const response = await fetch(`${ENV.apiUrl}/auth/login`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json'
@@ -133,7 +134,7 @@ export default function PostmanTest() {
     
     try {
       console.log('🔍 Making verification request...');
-      const response = await fetch('https://ankfin.com/api/users/profile', {
+      const response = await fetch(`${ENV.apiUrl}/users/profile`, {
         method: 'GET',
         headers: {
           'Authorization': `Bearer ${token}`,
@@ -173,11 +174,12 @@ export default function PostmanTest() {
         console.log('🌐 Testing backend connectivity...');
         
         // Try multiple endpoints to test connectivity
+        const baseUrl = ENV.apiUrl.replace(/\/$/, ''); // Remove trailing slash
         const endpoints = [
-          'https://ankfin.com/api/',
-          'https://ankfin.com/api/health',
-          'https://ankfin.com/api/status',
-          'https://ankfin.com/api/ping'
+          `${baseUrl}/`,
+          `${baseUrl}/health`,
+          `${baseUrl}/status`,
+          `${baseUrl}/ping`
         ];
         
         let connected = false;
