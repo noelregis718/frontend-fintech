@@ -13,7 +13,7 @@ class UserService {
   async getProfile() {
     try {
       console.log('🔍 UserService: Fetching user profile...');
-      
+
       const token = getToken();
       if (!token) {
         return {
@@ -23,7 +23,7 @@ class UserService {
           requiresLogin: true
         };
       }
-      
+
       // Make single API call to GET /api/users/profile
       const response = await fetch(`${API_BASE_URL}/users/profile`, {
         method: 'GET',
@@ -32,13 +32,13 @@ class UserService {
           'Authorization': `Bearer ${token}`
         }
       });
-      
+
       console.log('🔍 UserService: GET response status:', response.status);
-      
+
       if (!response.ok) {
         const errorText = await response.text();
         console.error('❌ UserService: GET error response:', errorText);
-        
+
         // Handle 401 Unauthorized (expired token)
         if (response.status === 401) {
           return {
@@ -48,7 +48,7 @@ class UserService {
             requiresLogin: true
           };
         }
-        
+
         // Handle other errors
         return {
           success: false,
@@ -56,10 +56,10 @@ class UserService {
           error: `Failed to fetch profile: ${response.status} ${errorText}`
         };
       }
-      
+
       const responseData = await response.json();
       console.log('✅ UserService: Profile fetched successfully:', responseData);
-      
+
       // Transform backend response to match frontend expectations
       const profileData = {
         id: responseData.data?.id || responseData.id || 'unknown',
@@ -73,13 +73,13 @@ class UserService {
         createdAt: responseData.data?.created_at || responseData.created_at,
         updatedAt: responseData.data?.updated_at || responseData.updated_at
       };
-      
+
       return {
         success: true,
         data: profileData
       };
-      
-		} catch (error) {
+
+    } catch (error) {
       console.error('❌ UserService: Error fetching profile:', error);
       return {
         success: false,
@@ -97,16 +97,16 @@ class UserService {
   async updateProfile(profileData) {
     try {
       console.log('🔍 UserService: Updating user profile...', profileData);
-      
+
       // Prepare minimal payload with only essential fields
       const updatePayload = {};
-      
+
       // Combine first and last name into full_name as expected by backend
       const fullName = [profileData.firstName, profileData.lastName]
         .filter(name => name && name.trim())
         .join(' ')
         .trim();
-      
+
       // Only include fields that have actual values
       if (fullName) {
         updatePayload.full_name = fullName;
@@ -117,7 +117,7 @@ class UserService {
       if (profileData.phone && profileData.phone.trim()) {
         updatePayload.phone = profileData.phone.trim();
       }
-      
+
       // Validate required fields as per backend schema
       if (!updatePayload.full_name || !updatePayload.email) {
         console.warn('⚠️ Missing required fields: full_name and email are required');
@@ -127,7 +127,7 @@ class UserService {
           error: 'Full name and email are required fields'
         };
       }
-      
+
       // Check if we have any meaningful data to send
       const hasData = Object.values(updatePayload).some(value => value && value.trim() !== '');
       if (!hasData) {
@@ -138,11 +138,11 @@ class UserService {
           error: 'No profile data provided'
         };
       }
-      
+
       console.log('🔍 UserService: Sending payload:', updatePayload);
       console.log('🔍 UserService: Payload JSON string:', JSON.stringify(updatePayload));
       console.log('🔍 UserService: Payload size:', JSON.stringify(updatePayload).length);
-      
+
       // Get authentication token
       const token = getToken();
       if (!token) {
@@ -153,23 +153,23 @@ class UserService {
           requiresLogin: true
         };
       }
-      
+
       // Make single API call to PUT /api/users/profile
       const response = await fetch(`${API_BASE_URL}/users/profile`, {
         method: 'PUT',
-				headers: {
+        headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
         },
         body: JSON.stringify(updatePayload)
       });
-      
+
       console.log('🔍 UserService: API response status:', response.status);
-      
+
       if (!response.ok) {
         const errorText = await response.text();
         console.error('❌ UserService: API error response:', errorText);
-        
+
         // Handle 401 Unauthorized (expired token)
         if (response.status === 401) {
           return {
@@ -179,7 +179,7 @@ class UserService {
             requiresLogin: true
           };
         }
-        
+
         // Handle other errors
         return {
           success: false,
@@ -187,10 +187,10 @@ class UserService {
           error: `Failed to update profile: ${response.status} ${errorText}`
         };
       }
-      
+
       const responseData = await response.json();
       console.log('✅ UserService: Profile updated successfully:', responseData);
-      
+
       // Transform backend response to match frontend expectations
       const updatedProfile = {
         id: responseData.data?.id || responseData.id || 'unknown',
@@ -204,13 +204,13 @@ class UserService {
         updatedAt: responseData.data?.updated_at || responseData.updated_at,
         subscriptionTier: responseData.data?.subscription_tier || responseData.subscription_tier || 'free'
       };
-      
+
       return {
         success: true,
         data: updatedProfile
       };
-      
-		} catch (error) {
+
+    } catch (error) {
       console.error('❌ UserService: Profile update failed:', error);
       return {
         success: false,

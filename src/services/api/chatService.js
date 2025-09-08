@@ -113,19 +113,19 @@ export class ChatService {
 			// Transform response to match expected frontend format
 			const transformedData = {
 				// Map backend response to frontend format
-				id: response.data.id || '',
-				userId: response.data.userId || '',
-				conversationId: response.data.conversationId || '',
-				message: response.data.message || response.data.response || response.data.content || '',
-				sender: response.data.sender || 'ai',
-				messageType: response.data.messageType || 'text',
-				metadata: response.data.metadata || null,
-				aiModel: response.data.aiModel || null,
-				processingTime: response.data.processingTime || null,
-				feedbackRating: response.data.feedbackRating || null,
-				isSensitive: response.data.isSensitive || false,
-				parentMessageId: response.data.parentMessageId || null,
-				createdAt: response.data.createdAt || new Date().toISOString()
+				id: response.data.data?.id || response.data.id || '',
+				userId: response.data.data?.userId || response.data.userId || '',
+				conversationId: response.data.data?.conversationId || response.data.conversationId || '',
+				message: response.data.data?.message || response.data.message || response.data.response || response.data.content || '',
+				sender: response.data.data?.sender || response.data.sender || 'ai',
+				messageType: response.data.data?.messageType || response.data.messageType || 'text',
+				metadata: response.data.data?.metadata || response.data.metadata || null,
+				aiModel: response.data.data?.aiModel || response.data.aiModel || null,
+				processingTime: response.data.data?.processingTime || response.data.processingTime || null,
+				feedbackRating: response.data.data?.feedbackRating || response.data.feedbackRating || null,
+				isSensitive: response.data.data?.isSensitive || response.data.isSensitive || false,
+				parentMessageId: response.data.data?.parentMessageId || response.data.parentMessageId || null,
+				createdAt: response.data.data?.createdAt || response.data.createdAt || new Date().toISOString()
 			};
 			
 			return { data: transformedData };

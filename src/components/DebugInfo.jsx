@@ -9,7 +9,7 @@ export default function DebugInfo() {
   const testDirectFetch = async () => {
     setLoading(true);
     setTestResult(null);
-    
+
     try {
       console.log('🔍 Testing direct fetch to backend...');
       const response = await fetch(`${ENV.apiUrl}/auth/login`, {
@@ -22,15 +22,15 @@ export default function DebugInfo() {
           password: 'Demo123!'
         })
       });
-      
+
       const data = await response.json();
-      
+
       setTestResult({
         success: response.ok,
         status: response.status,
         data: data
       });
-      
+
       console.log('🔍 Direct fetch result:', { success: response.ok, status: response.status, data });
     } catch (error) {
       setTestResult({
@@ -46,7 +46,7 @@ export default function DebugInfo() {
   return (
     <div className="p-4 bg-gray-100 rounded-lg">
       <h3 className="text-lg font-semibold mb-4">Debug Information</h3>
-      
+
       <div className="mb-4">
         <h4 className="font-medium mb-2">Current Configuration:</h4>
         <div className="text-sm space-y-1">
@@ -58,7 +58,7 @@ export default function DebugInfo() {
           <p><strong>API_CONFIG.baseURL:</strong> {API_CONFIG.baseURL}</p>
         </div>
       </div>
-      
+
       <div className="mb-4">
         <button
           onClick={testDirectFetch}
@@ -68,11 +68,10 @@ export default function DebugInfo() {
           {loading ? 'Testing...' : 'Test Direct Fetch to Backend'}
         </button>
       </div>
-      
+
       {testResult && (
-        <div className={`p-3 rounded ${
-          testResult.success ? 'bg-green-100 border border-green-300' : 'bg-red-100 border border-red-300'
-        }`}>
+        <div className={`p-3 rounded ${testResult.success ? 'bg-green-100 border border-green-300' : 'bg-red-100 border border-red-300'
+          }`}>
           <h4 className="font-medium">Test Result:</h4>
           <p><strong>Success:</strong> {testResult.success ? 'Yes' : 'No'}</p>
           {testResult.status && <p><strong>Status:</strong> {testResult.status}</p>}

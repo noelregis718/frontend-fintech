@@ -21,10 +21,10 @@ console.log('🚀 API Client initialized with:', {
 
 // Rate limiting configuration for real backend API
 const RATE_LIMIT_CONFIG = {
-  maxRetries: 3,
-  baseDelay: 2000, // 2 seconds
-  maxDelay: 10000, // 10 seconds
-  backoffMultiplier: 2,
+	maxRetries: 3,
+	baseDelay: 2000, // 2 seconds
+	maxDelay: 10000, // 10 seconds
+	backoffMultiplier: 2,
 };
 
 // Request throttling to prevent rate limits
@@ -37,25 +37,25 @@ let pendingRequests = [];
 
 // Calculate delay with exponential backoff
 const calculateDelay = (attempt) => {
-  const baseDelay = RATE_LIMIT_CONFIG.baseDelay * Math.pow(RATE_LIMIT_CONFIG.backoffMultiplier, attempt);
-  return Math.min(baseDelay, RATE_LIMIT_CONFIG.maxDelay);
+	const baseDelay = RATE_LIMIT_CONFIG.baseDelay * Math.pow(RATE_LIMIT_CONFIG.backoffMultiplier, attempt);
+	return Math.min(baseDelay, RATE_LIMIT_CONFIG.maxDelay);
 };
 
 // Throttle requests to prevent rate limiting
 const throttleRequest = async (config) => {
 	const now = Date.now();
 	const timeSinceLastRequest = now - lastRequestTime;
-	
+
 	if (timeSinceLastRequest < MIN_REQUEST_INTERVAL) {
 		const waitTime = MIN_REQUEST_INTERVAL - timeSinceLastRequest;
 		console.log(`⏳ Throttling request, waiting ${waitTime}ms...`);
 		await new Promise(resolve => setTimeout(resolve, waitTime));
 	}
-	
+
 	lastRequestTime = Date.now();
-	
+
 	console.log('🔍 ThrottleRequest config:', config);
-	
+
 	// Use the original axios instance with the same baseURL as apiClient
 	return axios({
 		...config,
@@ -65,36 +65,36 @@ const throttleRequest = async (config) => {
 
 // Retry mechanism for 429 errors only
 const retryWithBackoff = async (config, attempt = 0) => {
-  try {
-    return await throttleRequest(config);
-  } catch (error) {
-    // Only retry for 429 errors, not for 400 or other errors
-    if (error.response?.status === 429 && attempt < RATE_LIMIT_CONFIG.maxRetries) {
-      const delay = calculateDelay(attempt);
-      console.log(`🔄 Rate limit hit (attempt ${attempt + 1}/${RATE_LIMIT_CONFIG.maxRetries + 1}), waiting ${Math.round(delay)}ms...`);
-      
-      // Wait before retrying
-      await new Promise(resolve => setTimeout(resolve, delay));
-      return retryWithBackoff(config, attempt + 1);
-    }
-    // For all other errors (including 400), don't retry
-    throw error;
-  }
+	try {
+		return await throttleRequest(config);
+	} catch (error) {
+		// Only retry for 429 errors, not for 400 or other errors
+		if (error.response?.status === 429 && attempt < RATE_LIMIT_CONFIG.maxRetries) {
+			const delay = calculateDelay(attempt);
+			console.log(`🔄 Rate limit hit (attempt ${attempt + 1}/${RATE_LIMIT_CONFIG.maxRetries + 1}), waiting ${Math.round(delay)}ms...`);
+
+			// Wait before retrying
+			await new Promise(resolve => setTimeout(resolve, delay));
+			return retryWithBackoff(config, attempt + 1);
+		}
+		// For all other errors (including 400), don't retry
+		throw error;
+	}
 };
 
 const apiClient = axios.create({
 	baseURL: API_BASE_URL, // Use environment-based API URL
 	timeout: 30000, // Increased timeout for real backend API
-	headers: { 
+	headers: {
 		'Content-Type': 'application/json'
 	}
 });
 
-	// Simple request interceptor
+// Simple request interceptor
 apiClient.interceptors.request.use(
 	(config) => {
 		const token = getToken();
-		
+
 		// Enhanced debug authentication
 		console.log(`🔐 Auth check for ${config.method?.toUpperCase()} ${config.url}:`, {
 			token: token ? '✅ Present' : '❌ Missing',
@@ -104,7 +104,7 @@ apiClient.interceptors.request.use(
 			url: config.url,
 			method: config.method
 		});
-		
+
 		if (token) {
 			config.headers.Authorization = `Bearer ${token}`;
 			console.log(`✅ Authorization header set: Bearer ${token.substring(0, 20)}...`);
@@ -121,7 +121,7 @@ apiClient.interceptors.request.use(
 			data: config.data,
 			method: config.method
 		});
-		
+
 		// Log the actual request being made
 		console.log(`🔍 Making ${config.method?.toUpperCase()} request to: ${config.baseURL}${config.url}`);
 
@@ -131,7 +131,7 @@ apiClient.interceptors.request.use(
 			console.error('🚨 Config object:', config);
 			console.error('🚨 Full URL would be:', `${config.baseURL}${config.url}`);
 		}
-		
+
 		// Log the final request configuration with detailed headers
 		console.log('🔍 Final request config:', {
 			method: config.method,
@@ -176,12 +176,12 @@ apiClient.interceptors.response.use(
 		if (error.response?.status === 429) {
 			const retryAfter = error.response.headers['retry-after'];
 			console.log(`🔄 Rate limit exceeded. Retry after: ${retryAfter}s`);
-			
+
 			// Use retry-after header if available, otherwise use exponential backoff
 			const delay = retryAfter ? parseInt(retryAfter) * 1000 : calculateDelay(0);
-			
+
 			await new Promise(resolve => setTimeout(resolve, delay));
-			
+
 			// Retry the request
 			return retryWithBackoff(error.config);
 		}
@@ -195,7 +195,7 @@ apiClient.interceptors.response.use(
 		// Handle 401 Unauthorized errors with proper queue pattern
 		if (error.response?.status === 401 && !error.config.__isRetryRequest) {
 			console.log('🔐 Unauthorized, attempting token refresh...');
-			
+
 			// If already refreshing, queue this request
 			if (isRefreshing) {
 				return new Promise((resolve, reject) => {
@@ -205,15 +205,15 @@ apiClient.interceptors.response.use(
 
 			isRefreshing = true;
 			const refreshToken = getRefreshToken();
-			
+
 			if (refreshToken) {
 				try {
 					const response = await apiClient.post('/auth/refresh', { refresh_token: refreshToken });
 					const { access_token, refresh_token } = response.data;
-					
+
 					setToken(access_token);
 					setRefreshToken(refresh_token);
-					
+
 					// Resolve all queued requests with retried responses
 					pendingRequests.forEach(({ resolve, reject, config: queuedConfig }) => {
 						queuedConfig.__isRetryRequest = true;
@@ -221,21 +221,21 @@ apiClient.interceptors.response.use(
 						apiClient(queuedConfig).then(resolve).catch(reject);
 					});
 					pendingRequests = [];
-					
+
 					// Retry the original request
 					error.config.__isRetryRequest = true;
 					error.config.headers.Authorization = `Bearer ${access_token}`;
 					return apiClient(error.config);
 				} catch (refreshError) {
 					console.error('❌ Token refresh failed:', refreshError);
-					
+
 					// Reject all queued requests
 					pendingRequests.forEach(({ reject }) => reject(refreshError));
 					pendingRequests = [];
-					
+
 					removeToken();
 					removeRefreshToken();
-					
+
 					// Simple redirect to login
 					if (typeof window !== 'undefined') {
 						window.location.href = '/login';

@@ -10,20 +10,20 @@ export default function ApiTest() {
   const testApiConnection = async () => {
     setLoading(true);
     setTestResults(null);
-    
+
     try {
       // Test basic API connection
       const response = await fetch(`${process.env.REACT_APP_API_URL || 'https://ankfin.com/api/'}`, {
         method: 'GET'
       });
       const data = await response.json();
-      
+
       setTestResults({
         success: true,
         message: 'API Connection Successful',
         data: data
       });
-      
+
       toast.success('API connection test successful!');
     } catch (error) {
       setTestResults({
@@ -31,7 +31,7 @@ export default function ApiTest() {
         message: 'API Connection Failed',
         error: error.message
       });
-      
+
       toast.error('API connection test failed!');
     } finally {
       setLoading(false);
@@ -41,7 +41,7 @@ export default function ApiTest() {
   const testDirectApiCall = async () => {
     setLoading(true);
     setTestResults(null);
-    
+
     try {
       // Test direct API call to auth endpoint
       const response = await fetch(`${ENV.apiUrl}/auth/login`, {
@@ -54,16 +54,16 @@ export default function ApiTest() {
           password: 'Demo123!'
         })
       });
-      
+
       const data = await response.json();
-      
+
       setTestResults({
         success: response.ok,
         message: response.ok ? 'Direct API Call Successful' : 'Direct API Call Failed',
         data: data,
         status: response.status
       });
-      
+
       if (response.ok) {
         toast.success('Direct API call successful!');
       } else {
@@ -75,7 +75,7 @@ export default function ApiTest() {
         message: 'Direct API Call Failed',
         error: error.message
       });
-      
+
       toast.error('Direct API call failed!');
     } finally {
       setLoading(false);
@@ -85,22 +85,22 @@ export default function ApiTest() {
   const testLogin = async () => {
     setLoading(true);
     setTestResults(null);
-    
+
     try {
       console.log('🔍 ApiTest - About to call AuthService.login');
       const response = await AuthService.login({
         email: 'testdemo@ankfin.com',
         password: 'Demo123!'
       });
-      
+
       console.log('🔍 ApiTest - AuthService.login response:', response);
-      
+
       setTestResults({
         success: true,
         message: 'Login Test Successful',
         data: response.data
       });
-      
+
       toast.success('Login test successful!');
     } catch (error) {
       console.error('🔍 ApiTest - AuthService.login error:', error);
@@ -109,7 +109,7 @@ export default function ApiTest() {
         message: 'Login Test Failed',
         error: error.response?.data?.message || error.message
       });
-      
+
       toast.error('Login test failed!');
     } finally {
       setLoading(false);
@@ -119,18 +119,18 @@ export default function ApiTest() {
   const quickLogin = async () => {
     setLoading(true);
     setTestResults(null);
-    
+
     try {
       const response = await AuthService.login({
         email: 'testdemo@ankfin.com',
         password: 'Demo123!'
       });
-      
+
       // Store token and redirect to dashboard
       const payload = response?.data?.data || response?.data || {};
       const token = payload?.tokens?.access_token || payload?.access_token || payload?.token;
       const user = payload?.user || payload;
-      
+
       if (token) {
         localStorage.setItem('ankfin_token', token);
         setTestResults({
@@ -138,9 +138,9 @@ export default function ApiTest() {
           message: 'Quick Login Successful - Redirecting to Dashboard',
           data: { user: user, token: token.substring(0, 20) + '...' }
         });
-        
+
         toast.success('Login successful! Redirecting...');
-        
+
         // Redirect to dashboard after a short delay
         setTimeout(() => {
           window.location.href = '/app';
@@ -154,7 +154,7 @@ export default function ApiTest() {
         message: 'Quick Login Failed',
         error: error.response?.data?.message || error.message
       });
-      
+
       toast.error('Quick login failed!');
     } finally {
       setLoading(false);
@@ -180,7 +180,7 @@ export default function ApiTest() {
   return (
     <div className="p-6 bg-white rounded-lg shadow-lg max-w-2xl mx-auto">
       <h2 className="text-2xl font-bold mb-4">API Connection Test</h2>
-      
+
       {/* Debug Info */}
       <div className="mb-4 p-3 bg-gray-100 rounded-lg text-sm">
         <h3 className="font-semibold mb-2">Current Configuration:</h3>
@@ -188,7 +188,7 @@ export default function ApiTest() {
         <p><strong>MSW Enabled:</strong> {process.env.REACT_APP_MSW || 'false'}</p>
         <p><strong>Environment:</strong> {process.env.NODE_ENV || 'development'}</p>
       </div>
-      
+
       <div className="space-y-4">
         <div className="flex space-x-4 flex-wrap">
           <button
@@ -198,7 +198,7 @@ export default function ApiTest() {
           >
             {loading ? 'Testing...' : 'Test API Connection'}
           </button>
-          
+
           <button
             onClick={testDirectApiCall}
             disabled={loading}
@@ -206,7 +206,7 @@ export default function ApiTest() {
           >
             {loading ? 'Testing...' : 'Test Direct API Call'}
           </button>
-          
+
           <button
             onClick={testLogin}
             disabled={loading}
@@ -214,14 +214,14 @@ export default function ApiTest() {
           >
             {loading ? 'Testing...' : 'Test AuthService Login'}
           </button>
-          
+
           <button
             onClick={clearCache}
             className="px-4 py-2 bg-red-500 text-white rounded hover:bg-red-600"
           >
             Clear Cache & SW
           </button>
-          
+
           <button
             onClick={quickLogin}
             disabled={loading}
@@ -230,23 +230,21 @@ export default function ApiTest() {
             {loading ? 'Logging in...' : 'Quick Login & Go to Dashboard'}
           </button>
         </div>
-        
+
         {testResults && (
-          <div className={`p-4 rounded-lg ${
-            testResults.success ? 'bg-green-100 border border-green-300' : 'bg-red-100 border border-red-300'
-          }`}>
-            <h3 className={`font-semibold ${
-              testResults.success ? 'text-green-800' : 'text-red-800'
+          <div className={`p-4 rounded-lg ${testResults.success ? 'bg-green-100 border border-green-300' : 'bg-red-100 border border-red-300'
             }`}>
+            <h3 className={`font-semibold ${testResults.success ? 'text-green-800' : 'text-red-800'
+              }`}>
               {testResults.message}
             </h3>
-            
+
             {testResults.data && (
               <pre className="mt-2 text-sm bg-gray-100 p-2 rounded overflow-auto">
                 {JSON.stringify(testResults.data, null, 2)}
               </pre>
             )}
-            
+
             {testResults.error && (
               <p className="mt-2 text-sm text-red-600">
                 Error: {testResults.error}
