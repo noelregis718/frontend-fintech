@@ -87,31 +87,53 @@ const navigationItems = [
   }
 ];
 
-export default function Layout({ children, currentPageName }) {
+const Layout = React.memo(function Layout({ children, currentPageName }) {
   const location = useLocation();
   const navigate = useNavigate();
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
   
   // Safely get auth context with error handling
-  let authContext;
-  try {
-    authContext = useAuth();
-  } catch (error) {
-    console.error('❌ Error accessing AuthContext:', error);
-    authContext = null;
-  }
+  const authContext = React.useMemo(() => {
+    try {
+      return useAuth();
+    } catch (error) {
+      console.error('❌ Error accessing AuthContext:', error);
+      return null;
+    }
+  }, []);
   
   // Safely destructure auth context with fallbacks
   const { dispatch, isAuthenticated, logout } = authContext || {};
   
-  // Debug: Log current location and navigation items
-  console.log('Current location:', location.pathname);
-  console.log('Navigation items:', navigationItems.map(item => ({ title: item.title, url: item.url, isActive: location.pathname === item.url })));
-  
-  // Force re-render when location changes
-  React.useEffect(() => {
-    console.log('Location changed to:', location.pathname);
+  // Memoize navigation items to prevent unnecessary re-renders
+  const memoizedNavigationItems = React.useMemo(() => {
+    return navigationItems.map((item) => ({
+      ...item,
+      isActive: location.pathname === item.url || (location.pathname === '/' && item.title === 'Dashboard')
+    }));
   }, [location.pathname]);
+
+  // Memoize logout handler
+  const handleLogout = React.useCallback(() => {
+    if (!logout) {
+      console.warn('⚠️ Logout function not available');
+      navigate('/');
+      return;
+    }
+    
+    setIsLoggingOut(true);
+    console.log('🚪 User clicked logout button');
+    
+    logout().then(() => {
+      console.log('🚪 Logout function completed');
+    }).catch((error) => {
+      console.error('❌ Logout error:', error);
+    }).finally(() => {
+      console.log('🚪 Navigating to landing page...');
+      navigate('/');
+      setIsLoggingOut(false);
+    });
+  }, [logout, navigate]);
 
   return (
     <SidebarProvider>
@@ -192,28 +214,25 @@ export default function Layout({ children, currentPageName }) {
             <SidebarGroup>
               <SidebarGroupContent>
                                 <SidebarMenu className="space-y-2">
-                                  {navigationItems.map((item) => {
-                                    const isActive = location.pathname === item.url || (location.pathname === '/' && item.title === 'Dashboard');
-                                    return (
-                                      <SidebarMenuItem key={item.title}>
-                                        <SidebarMenuButton asChild active={isActive} onClick={() => console.log('Clicked:', item.title)}>
-                                          <Link to={item.url} className="flex items-center gap-3 w-full">
-                                            <item.icon className="w-4 h-4 flex-shrink-0" />
-                                            <span className="font-medium text-sm">{item.title}</span>
-                                            {item.badge && (
-                                              <Badge className={`ml-auto text-xs font-medium ${
-                                                item.badge === "AI" ? "bg-yellow-400 text-yellow-900" :
-                                                item.badge === "New" ? "bg-green-500 text-white" :
-                                                "bg-red-500 text-white"
-                                              }`}>
-                                                {item.badge}
-                                              </Badge>
-                                            )}
-                                          </Link>
-                                        </SidebarMenuButton>
-                                      </SidebarMenuItem>
-                                    );
-                                  })}
+                                  {memoizedNavigationItems.map((item) => (
+                                    <SidebarMenuItem key={item.title}>
+                                      <SidebarMenuButton asChild active={item.isActive}>
+                                        <Link to={item.url} className="flex items-center gap-3 w-full">
+                                          <item.icon className="w-4 h-4 flex-shrink-0" />
+                                          <span className="font-medium text-sm">{item.title}</span>
+                                          {item.badge && (
+                                            <Badge className={`ml-auto text-xs font-medium ${
+                                              item.badge === "AI" ? "bg-yellow-400 text-yellow-900" :
+                                              item.badge === "New" ? "bg-green-500 text-white" :
+                                              "bg-red-500 text-white"
+                                            }`}>
+                                              {item.badge}
+                                            </Badge>
+                                          )}
+                                        </Link>
+                                      </SidebarMenuButton>
+                                    </SidebarMenuItem>
+                                  ))}
                                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
@@ -240,28 +259,7 @@ export default function Layout({ children, currentPageName }) {
                 variant="outline"
                 className="w-full text-gray-600 hover:text-red-600 hover:border-red-300 hover:bg-red-50"
                 disabled={isLoggingOut}
-                onClick={() => {
-                  if (!logout) {
-                    console.warn('⚠️ Logout function not available');
-                    navigate('/');
-                    return;
-                  }
-                  
-                  setIsLoggingOut(true);
-                  console.log('🚪 User clicked logout button');
-                  
-                  // Call logout function
-                  logout().then(() => {
-                    console.log('🚪 Logout function completed');
-                  }).catch((error) => {
-                    console.error('❌ Logout error:', error);
-                  }).finally(() => {
-                    // Always navigate to landing page after logout attempt
-                    console.log('🚪 Navigating to landing page...');
-                    navigate('/');
-                    setIsLoggingOut(false);
-                  });
-                }}
+                onClick={handleLogout}
               >
                 <LogOut className="w-4 h-4 mr-2" />
                 {isLoggingOut ? 'Logging out...' : 'Logout'}
@@ -295,4 +293,6 @@ export default function Layout({ children, currentPageName }) {
       </div>
     </SidebarProvider>
   );
-}
+});
+
+export default Layout;

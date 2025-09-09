@@ -9,14 +9,13 @@ import {
   Brain,
   Eye,
   EyeOff,
-  ArrowUpRight
+  ArrowUpRight,
+  Loader2
 } from "lucide-react";
 import { motion } from "framer-motion";
 
-export default function HeroSection({ user, forecast }) {
+export default function HeroSection({ user, financialSummary, loading, error }) {
   const [showBalance, setShowBalance] = useState(true);
-  
-
   
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -25,9 +24,12 @@ export default function HeroSection({ user, forecast }) {
     return "Good evening";
   };
 
-  const currentBalance = 0;
-  const weeklyGrowth = 0;
-  const runwayDays = 0;
+  // Extract real data from financialSummary prop
+  const currentBalance = financialSummary?.currentBalance || 0;
+  const weeklyGrowth = financialSummary?.weeklyGrowth || 0;
+  const runwayDays = financialSummary?.runwayDays || 0;
+  const monthlyExpenses = financialSummary?.monthlyExpenses || 0;
+  const monthlySavings = financialSummary?.monthlySavings || 0;
 
   return (
     <motion.div
@@ -66,16 +68,34 @@ export default function HeroSection({ user, forecast }) {
                 <div className="flex gap-x-6">
                   <div className="flex items-center gap-2">
                     <Brain className="w-4 h-4" />
-                    <span className="text-sm">0 bills auto-scheduled</span>
+                    <span className="text-sm">
+                      {loading ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        `${monthlyExpenses > 0 ? 'Multiple' : '0'} bills auto-scheduled`
+                      )}
+                    </span>
                   </div>
                   <div className="flex items-center gap-2">
                     <Target className="w-4 h-4" />
-                    <span className="text-sm">$0 auto-saved</span>
+                    <span className="text-sm">
+                      {loading ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        `$${monthlySavings?.toLocaleString() || '0'} auto-saved`
+                      )}
+                    </span>
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
                   <TrendingUp className="w-4 h-4" />
-                  <span className="text-sm">Cash runway: 0 days</span>
+                  <span className="text-sm">
+                    {loading ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      `Cash runway: ${runwayDays} days`
+                    )}
+                  </span>
                 </div>
               </div>
             </div>
@@ -95,11 +115,23 @@ export default function HeroSection({ user, forecast }) {
                 </div>
                 <div className="space-y-1">
                   <p className="text-2xl lg:text-3xl font-semibold">
-                    {showBalance ? `$${currentBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}` : "••••••••"}
+                    {loading ? (
+                      <Loader2 className="w-8 h-8 animate-spin" />
+                    ) : showBalance ? (
+                      `$${currentBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}`
+                    ) : (
+                      "••••••••"
+                    )}
                   </p>
                   <div className="flex items-center gap-1 text-green-300 text-sm font-medium">
                     <ArrowUpRight className="w-4 h-4" />
-                    <span>+{weeklyGrowth}% this week</span>
+                    <span>
+                      {loading ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        `${weeklyGrowth >= 0 ? '+' : ''}${weeklyGrowth}% this month`
+                      )}
+                    </span>
                   </div>
                 </div>
               </div>

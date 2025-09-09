@@ -1,6 +1,8 @@
 import React, { createContext, useContext, useEffect, useReducer, useRef } from 'react';
-import { getToken, removeToken, removeRefreshToken } from '../storage/tokenStorage';
+import { getToken, removeToken, removeRefreshToken, setToken, setRefreshToken, clearAllTokens } from '../storage/tokenStorage';
+import { hasCompletedOnboarding } from '../storage/onboardingStorage';
 import apiClient from '../api/apiClient.js';
+import tokenRefreshService from './tokenRefreshService';
 
 const AuthContext = createContext();
 
@@ -8,6 +10,8 @@ const authReducer = (state, action) => {
 	switch (action.type) {
 		case 'LOGIN_SUCCESS':
 			return { ...state, user: action.payload.user, token: action.payload.token, isAuthenticated: true, loading: false };
+		case 'TOKEN_REFRESHED':
+			return { ...state, token: action.payload.access_token, user: action.payload.user || state.user };
 		case 'LOGOUT':
 			return { ...state, user: null, token: null, isAuthenticated: false, loading: false };
 		case 'UPDATE_USER':
@@ -29,48 +33,105 @@ export function AuthProvider({ children }) {
 	});
 
 	const mountedRef = useRef(true);
+	const unsubscribeRef = useRef(null);
 
 	useEffect(() => {
 		const init = async () => {
+			console.log('🔄 AuthContext: Initializing authentication...');
 			const token = getToken();
+			
 			if (!token) {
+				console.log('❌ AuthContext: No token found, logging out');
 				return dispatch({ type: 'LOGOUT' });
 			}
 
+			console.log('🔍 AuthContext: Token found, fetching user profile...');
 			try {
 				const res = await apiClient.get('/users/profile');
+				console.log('✅ AuthContext: Profile fetch successful:', res?.data);
+				
 				// Normalize response shape: backend may return { data: { user } } or { user }
 				const payload = res?.data?.data || res?.data || {};
 				const user = payload?.user || payload || null;
-				dispatch({ type: 'LOGIN_SUCCESS', payload: { user, token } });
+				
+				// Check and add onboarding status to user data
+				const userWithOnboarding = {
+					...user,
+					onboardingCompleted: hasCompletedOnboarding(user) || user.onboardingCompleted || user.onboarding_completed
+				};
+				
+				console.log('✅ AuthContext: User data extracted:', userWithOnboarding);
+				dispatch({ type: 'LOGIN_SUCCESS', payload: { user: userWithOnboarding, token } });
 			} catch (e) {
+				console.error('❌ AuthContext: Profile fetch failed:', e);
 				const status = e?.response?.status;
+				
 				if (status === 401) {
-					removeToken();
+					console.log('❌ AuthContext: 401 Unauthorized, removing token and logging out');
+					clearAllTokens();
 					dispatch({ type: 'LOGOUT' });
 					return;
 				}
 				
-				// If we got here, profile failed. Treat as logged out.
-				dispatch({ type: 'LOGOUT' });
+				if (status === 429) {
+					console.log('⚠️ AuthContext: 429 Rate limited, but token is valid - setting authenticated with minimal user data');
+					// Rate limited but token is valid - create minimal user object
+					const minimalUser = {
+						id: 'user_from_token',
+						email: 'user@example.com',
+						full_name: 'User',
+						subscription_tier: 'free',
+						onboardingCompleted: hasCompletedOnboarding({ id: 'user_from_token', email: 'user@example.com' })
+					};
+					dispatch({ type: 'LOGIN_SUCCESS', payload: { user: minimalUser, token } });
+					return;
+				}
+				
+				// For other errors, still try to authenticate with minimal data
+				console.log('⚠️ AuthContext: Other error, but token exists - setting authenticated with minimal user data');
+				const minimalUser = {
+					id: 'user_from_token',
+					email: 'user@example.com',
+					full_name: 'User',
+					subscription_tier: 'free',
+					onboardingCompleted: hasCompletedOnboarding({ id: 'user_from_token', email: 'user@example.com' })
+				};
+				dispatch({ type: 'LOGIN_SUCCESS', payload: { user: minimalUser, token } });
 			}
 		};
 
 		init();
 
+		// Subscribe to token refresh events
+		unsubscribeRef.current = tokenRefreshService.subscribe((tokenData) => {
+			if (tokenData.logout) {
+				console.log('🚪 AuthContext: Token refresh service triggered logout:', tokenData.reason);
+				dispatch({ type: 'LOGOUT' });
+			} else if (tokenData.access_token) {
+				console.log('🔄 AuthContext: Token refreshed automatically');
+				dispatch({ type: 'TOKEN_REFRESHED', payload: tokenData });
+			}
+		});
+
 		// Cleanup function to prevent state updates after unmount
 		return () => {
 			mountedRef.current = false;
+			if (unsubscribeRef.current) {
+				unsubscribeRef.current();
+				unsubscribeRef.current = null;
+			}
 		};
 	}, []);
 
 	const logout = async () => {
 		console.log('🚪 Starting logout process...');
 		
+		// Stop automatic token refresh
+		tokenRefreshService.stopAutomaticRefresh();
+		
 		// Always clear local storage and state first
 		console.log('🧹 Clearing local authentication data...');
-		removeToken();
-		removeRefreshToken();
+		clearAllTokens();
 		dispatch({ type: 'LOGOUT' });
 		console.log('✅ Local logout completed - user is now logged out');
 		

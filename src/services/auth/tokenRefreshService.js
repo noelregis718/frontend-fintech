@@ -1,0 +1,288 @@
+import { getToken, getRefreshToken, setToken, setRefreshToken, removeToken, removeRefreshToken } from '../storage/tokenStorage';
+import { AuthService } from '../api/authService';
+
+class TokenRefreshService {
+	constructor() {
+		this.refreshTimer = null;
+		this.isRefreshing = false;
+		this.refreshPromise = null;
+		this.subscribers = [];
+		
+		// Token expiration buffer - refresh 3 minutes before expiration
+		this.REFRESH_BUFFER_MS = 3 * 60 * 1000; // 3 minutes
+		
+		// Default token lifetime (15 minutes)
+		this.TOKEN_LIFETIME_MS = 15 * 60 * 1000; // 15 minutes
+		
+		// Start automatic refresh when service is initialized
+		this.startAutomaticRefresh();
+	}
+
+	/**
+	 * Add a subscriber to be notified when tokens are refreshed
+	 * @param {Function} callback - Function to call when tokens are refreshed
+	 * @returns {Function} Unsubscribe function
+	 */
+	subscribe(callback) {
+		this.subscribers.push(callback);
+		return () => {
+			this.subscribers = this.subscribers.filter(sub => sub !== callback);
+		};
+	}
+
+	/**
+	 * Notify all subscribers that tokens have been refreshed
+	 * @param {Object} tokens - New token data
+	 */
+	notifySubscribers(tokens) {
+		this.subscribers.forEach(callback => {
+			try {
+				callback(tokens);
+			} catch (error) {
+				console.error('❌ Error in token refresh subscriber:', error);
+			}
+		});
+	}
+
+	/**
+	 * Parse JWT token to get expiration time
+	 * @param {string} token - JWT token
+	 * @returns {number|null} Expiration timestamp in milliseconds
+	 */
+	parseTokenExpiration(token) {
+		try {
+			if (!token) return null;
+			
+			const base64Url = token.split('.')[1];
+			if (!base64Url) return null;
+			
+			const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+			const jsonPayload = decodeURIComponent(
+				atob(base64)
+					.split('')
+					.map(c => '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2))
+					.join('')
+			);
+			
+			const payload = JSON.parse(jsonPayload);
+			return payload.exp ? payload.exp * 1000 : null; // Convert to milliseconds
+		} catch (error) {
+			console.error('❌ Error parsing token expiration:', error);
+			return null;
+		}
+	}
+
+	/**
+	 * Calculate when to refresh the token
+	 * @param {string} token - JWT token
+	 * @returns {number} Milliseconds until refresh should happen
+	 */
+	calculateRefreshTime(token) {
+		const expirationTime = this.parseTokenExpiration(token);
+		
+		if (expirationTime) {
+			const now = Date.now();
+			const timeUntilExpiration = expirationTime - now;
+			const timeUntilRefresh = timeUntilExpiration - this.REFRESH_BUFFER_MS;
+			
+			console.log('🔍 Token timing:', {
+				now: new Date(now).toISOString(),
+				expiration: new Date(expirationTime).toISOString(),
+				timeUntilExpiration: `${Math.round(timeUntilExpiration / 1000 / 60)} minutes`,
+				timeUntilRefresh: `${Math.round(timeUntilRefresh / 1000 / 60)} minutes`,
+				willRefreshAt: new Date(now + timeUntilRefresh).toISOString()
+			});
+			
+			// If token expires in less than buffer time, refresh immediately
+			return Math.max(timeUntilRefresh, 1000); // At least 1 second
+		}
+		
+		// Fallback: refresh after 12 minutes if we can't parse expiration
+		const fallbackTime = this.TOKEN_LIFETIME_MS - this.REFRESH_BUFFER_MS;
+		console.log('⚠️ Using fallback refresh time:', `${fallbackTime / 1000 / 60} minutes`);
+		return fallbackTime;
+	}
+
+	/**
+	 * Start the automatic token refresh timer
+	 */
+	startAutomaticRefresh() {
+		console.log('🔄 Starting automatic token refresh service...');
+		
+		const token = getToken();
+		if (!token) {
+			console.log('❌ No token found, cannot start automatic refresh');
+			return;
+		}
+
+		// Clear any existing timer
+		this.stopAutomaticRefresh();
+
+		// Calculate when to refresh
+		const refreshTime = this.calculateRefreshTime(token);
+		
+		console.log(`⏰ Scheduling token refresh in ${Math.round(refreshTime / 1000 / 60)} minutes`);
+		
+		this.refreshTimer = setTimeout(() => {
+			this.performTokenRefresh();
+		}, refreshTime);
+	}
+
+	/**
+	 * Stop the automatic token refresh timer
+	 */
+	stopAutomaticRefresh() {
+		if (this.refreshTimer) {
+			clearTimeout(this.refreshTimer);
+			this.refreshTimer = null;
+			console.log('🛑 Stopped automatic token refresh');
+		}
+	}
+
+	/**
+	 * Perform the actual token refresh
+	 * @returns {Promise<Object|null>} New token data or null if failed
+	 */
+	async performTokenRefresh() {
+		console.log('🔄 Performing automatic token refresh...');
+		
+		// Prevent multiple simultaneous refresh attempts
+		if (this.isRefreshing) {
+			console.log('🔄 Token refresh already in progress, waiting...');
+			return this.refreshPromise;
+		}
+
+		this.isRefreshing = true;
+		
+		this.refreshPromise = this._doTokenRefresh();
+		
+		try {
+			const result = await this.refreshPromise;
+			return result;
+		} finally {
+			this.isRefreshing = false;
+			this.refreshPromise = null;
+		}
+	}
+
+	/**
+	 * Internal method to perform token refresh
+	 * @private
+	 */
+	async _doTokenRefresh() {
+		const refreshToken = getRefreshToken();
+		
+		if (!refreshToken) {
+			console.error('❌ No refresh token available');
+			this.handleRefreshFailure('No refresh token available');
+			return null;
+		}
+
+		try {
+			console.log('🔄 Calling refresh token API...');
+			const response = await AuthService.refreshToken(refreshToken);
+			
+			// Handle different response structures (support nested tokens)
+			const root = response?.data?.data || response?.data || {};
+			const tokensNode = root.tokens || root.token || {};
+			const newAccessToken =
+				root.access_token ||
+				root.token ||
+				tokensNode.access_token ||
+				tokensNode.token || null;
+			const newRefreshToken =
+				root.refresh_token ||
+				root.refreshToken ||
+				tokensNode.refresh_token ||
+				tokensNode.refreshToken ||
+				refreshToken;
+			
+			if (!newAccessToken) {
+				throw new Error('No access token in refresh response');
+			}
+			
+			console.log('✅ Token refresh successful');
+			
+			// Update stored tokens
+			setToken(newAccessToken);
+			if (newRefreshToken !== refreshToken) {
+				setRefreshToken(newRefreshToken);
+			}
+			
+			// Notify subscribers (like AuthContext)
+			this.notifySubscribers({
+				access_token: newAccessToken,
+				refresh_token: newRefreshToken,
+				user: data.user
+			});
+			
+			// Schedule the next refresh
+			this.startAutomaticRefresh();
+			
+			return {
+				access_token: newAccessToken,
+				refresh_token: newRefreshToken,
+				user: data.user
+			};
+			
+		} catch (error) {
+			console.error('❌ Token refresh failed:', error);
+			this.handleRefreshFailure(error.message);
+			return null;
+		}
+	}
+
+	/**
+	 * Handle refresh failure by logging out the user
+	 * @param {string} reason - Reason for failure
+	 */
+	handleRefreshFailure(reason) {
+		console.log('🚪 Token refresh failed, logging out user:', reason);
+		
+		// Clear all tokens
+		removeToken();
+		removeRefreshToken();
+		
+		// Stop automatic refresh
+		this.stopAutomaticRefresh();
+		
+		// Notify subscribers about logout
+		this.notifySubscribers({ logout: true, reason });
+		
+		// Redirect to login page
+		if (typeof window !== 'undefined') {
+			window.location.href = '/login';
+		}
+	}
+
+	/**
+	 * Manually trigger a token refresh
+	 * @returns {Promise<Object|null>}
+	 */
+	async refreshNow() {
+		console.log('🔄 Manual token refresh requested');
+		return this.performTokenRefresh();
+	}
+
+	/**
+	 * Reset the refresh timer (call this when tokens are updated externally)
+	 */
+	resetTimer() {
+		console.log('🔄 Resetting token refresh timer');
+		this.startAutomaticRefresh();
+	}
+
+	/**
+	 * Clean up the service
+	 */
+	destroy() {
+		this.stopAutomaticRefresh();
+		this.subscribers = [];
+		console.log('🗑️ Token refresh service destroyed');
+	}
+}
+
+// Create a singleton instance
+const tokenRefreshService = new TokenRefreshService();
+
+export default tokenRefreshService;

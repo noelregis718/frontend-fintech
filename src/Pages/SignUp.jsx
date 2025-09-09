@@ -11,6 +11,9 @@ import {
 } from 'lucide-react';
 import { AuthService } from '../services/api/authService';
 import { useAuth } from '../services/auth/AuthContext';
+import { setToken as persistToken, setRefreshToken } from '../services/storage/tokenStorage';
+import tokenRefreshService from '../services/auth/tokenRefreshService';
+import { hasCompletedOnboarding } from '../services/storage/onboardingStorage';
 import toast from 'react-hot-toast';
 
 export default function SignUp() {
@@ -91,16 +94,20 @@ export default function SignUp() {
         // Extract token and user data from response for new users
         const payload = response?.data?.data || response?.data || {};
         const token = payload?.tokens?.access_token || payload?.access_token || payload?.token;
+        const refreshToken = payload?.tokens?.refresh_token || payload?.refresh_token || null;
         const user = payload?.user || payload;
         
         if (token) {
-          // Store token and update auth context for new user
-          localStorage.setItem('ankfin_token', token);
+          // Store tokens and update auth context for new user
+          persistToken(token);
+          if (refreshToken) setRefreshToken(refreshToken);
+          tokenRefreshService.resetTimer();
           dispatch({ type: 'LOGIN_SUCCESS', payload: { user, token } });
           
           toast.success('Account created successfully! Welcome to AnkFin!');
           
-          // Navigate new users to onboarding flow
+          // New users ALWAYS go through onboarding flow
+          console.log('🆕 New user signup - directing to onboarding');
           navigate('/onboarding/step-1');
         } else {
           // Fallback: if no token, switch to sign in tab
@@ -125,21 +132,21 @@ export default function SignUp() {
         // Extract token and user data from response
         const payload = response?.data?.data || response?.data || {};
         const token = payload?.tokens?.access_token || payload?.access_token || payload?.token;
+        const refreshToken = payload?.tokens?.refresh_token || payload?.refresh_token || null;
         const user = payload?.user || payload;
         
         if (token) {
-          // Store token and update auth context
-          localStorage.setItem('ankfin_token', token);
+          // Store tokens and update auth context
+          persistToken(token);
+          if (refreshToken) setRefreshToken(refreshToken);
+          tokenRefreshService.resetTimer();
           dispatch({ type: 'LOGIN_SUCCESS', payload: { user, token } });
           
           toast.success('Login successful!');
           
-          // Check if user has completed onboarding
-          if (user?.onboardingCompleted) {
-            navigate('/app'); // Navigate directly to dashboard for existing users
-          } else {
-            navigate('/onboarding/step-1'); // Navigate to onboarding for new users
-          }
+          // Always route returning users to dashboard; onboarding reserved for brand-new signups
+          console.log('👋 Login success - routing to dashboard');
+          navigate('/app');
         } else {
           throw new Error('No token received from server');
         }

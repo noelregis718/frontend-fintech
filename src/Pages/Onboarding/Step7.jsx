@@ -1,6 +1,8 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../services/auth/AuthContext';
+import { markOnboardingCompleted } from '../../services/storage/onboardingStorage';
+import userService from '../../services/api/userService';
 import { CheckCircle } from 'lucide-react';
 import toast from 'react-hot-toast';
 
@@ -10,21 +12,36 @@ export default function OnboardingStep7() {
 
   const handleCompleteSetup = async () => {
     try {
-      // Mark onboarding as completed in the backend
-      // For now, we'll just update the local state and navigate
-      // In a real app, you'd call an API to update the user's onboarding status
+      console.log('🎉 Completing onboarding for user:', user?.email);
       
-      console.log('🎉 Onboarding completed for user:', user?.email);
+      const userId = user?.id || user?._id || user?.email;
+      
+      // Try to mark onboarding as completed on backend
+      const result = await userService.completeOnboarding(userId);
+      
+      // Mark as completed locally (always do this as backup)
+      if (userId) {
+        markOnboardingCompleted(userId);
+      }
       
       // Update user context to mark onboarding as completed
       if (user) {
+        const updatedUser = { 
+          ...user, 
+          onboardingCompleted: true,
+          onboarding_completed: true 
+        };
+        
         dispatch({ 
           type: 'UPDATE_USER', 
-          payload: { 
-            ...user, 
-            onboardingCompleted: true 
-          } 
+          payload: updatedUser
         });
+      }
+      
+      if (result.fallback) {
+        console.log('⚠️ Using local storage for onboarding completion (backend not available)');
+      } else {
+        console.log('✅ Onboarding marked as completed on backend');
       }
       
       toast.success('Welcome to AnkFin! Your setup is complete.');
@@ -32,7 +49,14 @@ export default function OnboardingStep7() {
       // Navigate to dashboard
       navigate('/app');
     } catch (error) {
-      console.error('Error completing onboarding:', error);
+      console.error('❌ Error completing onboarding:', error);
+      
+      // Even if there's an error, mark locally and continue
+      const userId = user?.id || user?._id || user?.email;
+      if (userId) {
+        markOnboardingCompleted(userId);
+      }
+      
       toast.error('There was an issue completing setup. Redirecting to dashboard...');
       navigate('/app');
     }

@@ -4,6 +4,7 @@ import { Button } from '../../components/ui/button';
 import { Label } from '../../components/ui/label';
 import { AuthService } from '../../services/api/authService';
 import { setToken, setRefreshToken } from '../../services/storage/tokenStorage';
+import tokenRefreshService from '../../services/auth/tokenRefreshService';
 import toast from 'react-hot-toast';
 import { loginSchema } from '../../validation/authSchema';
 
@@ -47,6 +48,10 @@ export default function LoginForm({ onSuccess }) {
 			}
 			setToken(token);
 			if (refresh) setRefreshToken(refresh);
+			
+			// Start automatic token refresh
+			tokenRefreshService.resetTimer();
+			
 			toast.success('Signed in');
 			onSuccess?.(payload);
 		} catch (e) {

@@ -2,6 +2,7 @@ import React, { Suspense } from 'react';
 import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import ProtectedRoute from './services/auth/ProtectedRoute';
 import Layout from './Layout';
+import AppLayout from './AppLayout';
 
 // Lazy load pages
 const LandingPage = React.lazy(() => import('./Pages/LandingPage'));
@@ -42,44 +43,44 @@ function App() {
     <Router>
       <Suspense fallback={null}>
         <Routes>
-            {/* Public Routes */}
-                    <Route path="/" element={<LandingPage />} />
-        <Route path="/features" element={<Features />} />
-        <Route path="/pricing" element={<Pricing />} />
-        <Route path="/contact" element={<Contact />} />
-        <Route path="/about" element={<About />} />
-        <Route path="/privacy" element={<Privacy />} />
-        <Route path="/terms" element={<Terms />} />
-        <Route path="/security" element={<Security />} />
-        {/* <Route path="/login" element={<Login />} /> */} {/* Removed - using SignUp page for both sign up and sign in */}
-        <Route path="/register" element={<Register />} />
-        <Route path="/signup" element={<SignUp />} />
-        <Route path="/onboarding/step-1" element={<OnboardingStep1 />} />
-        <Route path="/onboarding/step-2" element={<OnboardingStep2 />} />
-        <Route path="/onboarding/step-3" element={<OnboardingStep3 />} />
-        <Route path="/onboarding/step-4" element={<OnboardingStep4 />} />
-        <Route path="/onboarding/step-5" element={<OnboardingStep5 />} />
-        <Route path="/onboarding/step-6" element={<OnboardingStep6 />} />
-        <Route path="/onboarding/step-7" element={<OnboardingStep7 />} />
+          {/* Public Routes */}
+          <Route path="/" element={<LandingPage />} />
+          <Route path="/features" element={<Features />} />
+          <Route path="/pricing" element={<Pricing />} />
+          <Route path="/contact" element={<Contact />} />
+          <Route path="/about" element={<About />} />
+          <Route path="/privacy" element={<Privacy />} />
+          <Route path="/terms" element={<Terms />} />
+          <Route path="/security" element={<Security />} />
+          {/* <Route path="/login" element={<Login />} /> */} {/* Removed - using SignUp page for both sign up and sign in */}
+          <Route path="/register" element={<Register />} />
+          <Route path="/signup" element={<SignUp />} />
+          <Route path="/onboarding/step-1" element={<OnboardingStep1 />} />
+          <Route path="/onboarding/step-2" element={<OnboardingStep2 />} />
+          <Route path="/onboarding/step-3" element={<OnboardingStep3 />} />
+          <Route path="/onboarding/step-4" element={<OnboardingStep4 />} />
+          <Route path="/onboarding/step-5" element={<OnboardingStep5 />} />
+          <Route path="/onboarding/step-6" element={<OnboardingStep6 />} />
+          <Route path="/onboarding/step-7" element={<OnboardingStep7 />} />
 
-            {/* App Routes - All Public */}
-            <Route path="/app" element={<Layout><Dashboard /></Layout>} />
-            <Route path="/transactions" element={<Layout><Transactions /></Layout>} />
-            <Route path="/bills" element={<Layout><Bills /></Layout>} />
-            <Route path="/goals" element={<Layout><Goals /></Layout>} />
-            <Route path="/analytics" element={<Layout><Analytics /></Layout>} />
-            <Route path="/cash-flow" element={<Layout><CashFlow /></Layout>} />
-            <Route path="/chat" element={<Layout><Chat /></Layout>} />
-            <Route path="/marketplace" element={<Layout><Marketplace /></Layout>} />
-            <Route path="/plaid-accounts" element={<Layout><PlaidAccounts /></Layout>} />
-            <Route path="/receipts" element={<Layout><Receipts /></Layout>} />
-            <Route path="/smart-savings-buckets" element={<Layout><SmartSavingsBuckets /></Layout>} />
-            <Route path="/taxes" element={<Layout><Taxes /></Layout>} />
-            <Route path="/upgrade" element={<Layout><Upgrade /></Layout>} />
-            <Route path="/user" element={<Layout><UserPage /></Layout>} />
-          </Routes>
-        </Suspense>
-      </Router>
+          {/* App Routes - Single Layout with nested routes */}
+          <Route path="/app/*" element={<AppLayout />} />
+          <Route path="/transactions/*" element={<AppLayout />} />
+          <Route path="/bills/*" element={<AppLayout />} />
+          <Route path="/goals/*" element={<AppLayout />} />
+          <Route path="/analytics/*" element={<AppLayout />} />
+          <Route path="/cash-flow/*" element={<AppLayout />} />
+          <Route path="/chat/*" element={<AppLayout />} />
+          <Route path="/marketplace/*" element={<AppLayout />} />
+          <Route path="/plaid-accounts/*" element={<AppLayout />} />
+          <Route path="/receipts/*" element={<AppLayout />} />
+          <Route path="/smart-savings-buckets/*" element={<AppLayout />} />
+          <Route path="/taxes/*" element={<AppLayout />} />
+          <Route path="/upgrade/*" element={<AppLayout />} />
+          <Route path="/user/*" element={<AppLayout />} />
+        </Routes>
+      </Suspense>
+    </Router>
   );
 }
 

@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { AuthService } from '../services/api/authService';
 import { ENV } from '../config/environment';
 import toast from 'react-hot-toast';
+import { setToken as persistToken, setRefreshToken } from '../services/storage/tokenStorage';
+import tokenRefreshService from '../services/auth/tokenRefreshService';
 
 export default function ApiTest() {
   const [testResults, setTestResults] = useState(null);
@@ -126,13 +128,16 @@ export default function ApiTest() {
         password: 'Demo123!'
       });
 
-      // Store token and redirect to dashboard
+      // Store tokens and redirect to dashboard
       const payload = response?.data?.data || response?.data || {};
       const token = payload?.tokens?.access_token || payload?.access_token || payload?.token;
+      const refreshToken = payload?.tokens?.refresh_token || payload?.refresh_token || null;
       const user = payload?.user || payload;
 
       if (token) {
-        localStorage.setItem('ankfin_token', token);
+        persistToken(token);
+        if (refreshToken) setRefreshToken(refreshToken);
+        tokenRefreshService.resetTimer();
         setTestResults({
           success: true,
           message: 'Quick Login Successful - Redirecting to Dashboard',

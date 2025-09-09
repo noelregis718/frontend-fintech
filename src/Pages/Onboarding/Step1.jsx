@@ -1,19 +1,31 @@
 import React, { useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../services/auth/AuthContext';
+import { hasCompletedOnboarding } from '../../services/storage/onboardingStorage';
 import { Bot } from 'lucide-react';
 
 export default function OnboardingStep1() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, isAuthenticated } = useAuth();
 
-  // Redirect to signup if not authenticated
+  // Redirect logic:
+  // - If not authenticated: go to signup
+  // - If authenticated AND onboarding already completed: go to dashboard
   useEffect(() => {
     if (!isAuthenticated || !user) {
       console.log('🚫 User not authenticated, redirecting to signup');
       navigate('/signup?tab=signup');
+      return;
     }
-  }, [isAuthenticated, user, navigate]);
+
+    const completed = hasCompletedOnboarding(user) || user?.onboardingCompleted || user?.onboarding_completed;
+    if (completed) {
+      console.log('✅ Onboarding already completed — redirecting to dashboard');
+      navigate('/app');
+      return;
+    }
+  }, [isAuthenticated, user, navigate, location]);
 
   // Show loading while checking authentication
   if (!isAuthenticated || !user) {

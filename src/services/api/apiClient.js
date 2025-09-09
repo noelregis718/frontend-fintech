@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { getToken, getRefreshToken, setToken, setRefreshToken, removeToken, removeRefreshToken } from '../storage/tokenStorage';
+import { getToken, getRefreshToken, setToken, setRefreshToken, removeToken, removeRefreshToken, clearAllTokens } from '../storage/tokenStorage';
 import { ENV } from '../../config/environment';
 import { API_CONFIG } from '../../config/api';
 
@@ -209,10 +209,29 @@ apiClient.interceptors.response.use(
 			if (refreshToken) {
 				try {
 					const response = await apiClient.post('/auth/refresh', { refresh_token: refreshToken });
-					const { access_token, refresh_token } = response.data;
+					// Handle different response structures (supports nested tokens)
+					const root = response?.data?.data || response?.data || {};
+					const tokensNode = root.tokens || root.token || {};
+					const access_token =
+						root.access_token ||
+						root.token ||
+						tokensNode.access_token ||
+						tokensNode.token || null;
+					const refresh_token =
+						root.refresh_token ||
+						root.refreshToken ||
+						tokensNode.refresh_token ||
+						tokensNode.refreshToken ||
+						refreshToken;
+
+					if (!access_token) {
+						throw new Error('No access token in refresh response');
+					}
 
 					setToken(access_token);
-					setRefreshToken(refresh_token);
+					if (refresh_token !== refreshToken) {
+						setRefreshToken(refresh_token);
+					}
 
 					// Resolve all queued requests with retried responses
 					pendingRequests.forEach(({ resolve, reject, config: queuedConfig }) => {
@@ -233,21 +252,20 @@ apiClient.interceptors.response.use(
 					pendingRequests.forEach(({ reject }) => reject(refreshError));
 					pendingRequests = [];
 
-					removeToken();
-					removeRefreshToken();
+					clearAllTokens();
 
-					// Simple redirect to login
+					// Redirect to sign-in tab
 					if (typeof window !== 'undefined') {
-						window.location.href = '/login';
+						window.location.href = '/signup?tab=signin';
 					}
 				} finally {
 					isRefreshing = false;
 				}
 			} else {
 				isRefreshing = false;
-				// No refresh token available, redirect to login
+				// No refresh token available, redirect to sign-in tab
 				if (typeof window !== 'undefined') {
-					window.location.href = '/login';
+					window.location.href = '/signup?tab=signin';
 				}
 			}
 		}

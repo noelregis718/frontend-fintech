@@ -30,6 +30,21 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
   const handleFileChange = (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    
+    // Validate file type
+    const allowedTypes = ['image/png', 'image/jpeg', 'application/pdf'];
+    if (!allowedTypes.includes(file.type)) {
+      toast.error('Please select a PNG, JPG, or PDF file.');
+      return;
+    }
+    
+    // Validate file size (10MB limit)
+    const maxSize = 10 * 1024 * 1024; // 10MB in bytes
+    if (file.size > maxSize) {
+      toast.error('File size must be less than 10MB.');
+      return;
+    }
+    
     setSelectedFile(file);
     setFileName(file.name);
     const url = URL.createObjectURL(file);
@@ -146,15 +161,15 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
                   <Upload className="w-16 h-16 text-gray-400" />
                 </div>
                 <div className="space-y-2">
-                  <p className="text-xl font-semibold text-gray-800">Upload Receipt Image</p>
-                  <p className="text-sm text-gray-500">PNG, JPG up to 10MB</p>
+                  <p className="text-xl font-semibold text-gray-800">Upload Receipt</p>
+                  <p className="text-sm text-gray-500">PNG, JPG, PDF up to 10MB</p>
                 </div>
                 <div className="mt-4">
                   <span className="inline-block">
                     <span className="inline-flex items-center justify-center h-10 px-5 rounded-md bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-sm font-medium">Choose File</span>
                   </span>
                 </div>
-                <input id="receipt-upload" type="file" className="hidden" onChange={handleFileChange} accept="image/png, image/jpeg" />
+                <input id="receipt-upload" type="file" className="hidden" onChange={handleFileChange} accept="image/png, image/jpeg, application/pdf" />
               </div>
             </div>
           </label>
@@ -164,7 +179,24 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
               <div>
                 <div className="text-gray-700 font-semibold mb-3">Receipt Preview</div>
                 <div className="border rounded-xl bg-gray-50 p-6">
-                  <img src={previewUrl} alt="Receipt preview" className="mx-auto max-h-[440px] object-contain" />
+                  {selectedFile?.type === 'application/pdf' ? (
+                    <div className="flex flex-col items-center justify-center h-[440px] text-center">
+                      <FileText className="w-16 h-16 text-gray-400 mb-4" />
+                      <p className="text-lg font-semibold text-gray-700 mb-2">PDF Document</p>
+                      <p className="text-sm text-gray-500 mb-4">{fileName}</p>
+                      <a 
+                        href={previewUrl} 
+                        target="_blank" 
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 transition-colors"
+                      >
+                        <FileText className="w-4 h-4 mr-2" />
+                        Open PDF
+                      </a>
+                    </div>
+                  ) : (
+                    <img src={previewUrl} alt="Receipt preview" className="mx-auto max-h-[440px] object-contain" />
+                  )}
                 </div>
               </div>
 

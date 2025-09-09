@@ -10,47 +10,34 @@ import AuthTest from "../components/dashboard/AuthTest";
 import DebugDashboard from "../components/dashboard/DebugDashboard";
 import RateLimitIndicator from "../components/common/RateLimitIndicator";
 
-
 import { useAuth } from "../services/auth/AuthContext";
-import { useTransactions } from "../hooks/useTransactions";
-import { useGoals } from "../hooks/useGoals";
-import { useBills } from "../hooks/useBills";
-import { CashFlowService } from "../services/api/cashFlowService";
+import { useDashboardData } from "../hooks/useDashboardData";
 
 export default function Dashboard() {
   const { user, isAuthenticated, loading: authLoading } = useAuth();
 
-  const { transactions, loading: transactionsLoading, error: transactionsError } = useTransactions({ limit: 10 });
-  const { goals, loading: goalsLoading, error: goalsError } = useGoals({ is_active: true, limit: 5 }, isAuthenticated);
-  const { bills, loading: billsLoading, error: billsError } = useBills({ status: 'upcoming', limit: 5 }, isAuthenticated);
+  console.log('🔄 Dashboard: Component rendered, isAuthenticated:', isAuthenticated, 'authLoading:', authLoading);
 
-  // Forecast state (was referenced but not defined)
-  const [forecast, setForecast] = useState(null);
-  const [forecastLoading, setForecastLoading] = useState(false);
-  const [forecastError, setForecastError] = useState(null);
+  // Simple dashboard data hook - following User page pattern
+  const { 
+    financialSummary,
+    transactions,
+    analytics,
+    isLoading: dashboardLoading, 
+    hasError: dashboardError,
+    errorMessage,
+    refreshData
+  } = useDashboardData();
 
-  useEffect(() => {
-    let mounted = true;
-    const fetchForecast = async () => {
-      setForecastLoading(true);
-      try {
-        const res = await CashFlowService.getForecast({ period: 'monthly', months_ahead: 1 });
-        // apiClient.get returns a response object; prefer res.data when available
-        const data = res && res.data ? res.data : res;
-        if (mounted) setForecast(data);
-      } catch (err) {
-        if (mounted) setForecastError(err);
-      } finally {
-        if (mounted) setForecastLoading(false);
-      }
-    };
+  console.log('🔄 Dashboard: Dashboard data state:', {
+    financialSummary: !!financialSummary,
+    transactions: transactions?.length || 0,
+    analytics: !!analytics,
+    loading: dashboardLoading,
+    error: dashboardError
+  });
 
-    fetchForecast();
-    return () => { mounted = false; };
-  }, []);
-
-  const isLoading = authLoading || transactionsLoading || goalsLoading || billsLoading || forecastLoading;
-  const hasAnyData = transactions?.length > 0 || goals?.length > 0 || bills?.length > 0 || !!forecast;
+  const isLoading = authLoading || dashboardLoading;
 
   return (
     <div className="min-h-screen p-4 space-y-4 bg-slate-50">
@@ -71,9 +58,14 @@ export default function Dashboard() {
 
 
         
-        {/* Dashboard content will load here */}
-        
-  <HeroSection user={user} forecast={forecast} />
+        {/* Hero Section with real financial data */}
+        <HeroSection 
+          user={user} 
+          financialSummary={financialSummary}
+          loading={dashboardLoading}
+          error={dashboardError}
+        />
+
 
         <div className="space-y-4">
           <motion.div
@@ -83,10 +75,10 @@ export default function Dashboard() {
           >
             <div className="grid lg:grid-cols-3 gap-3">
               <div className="lg:col-span-2">
-                <AIInsights forecast={forecast} transactions={transactions} />
+                <AIInsights transactions={transactions} analytics={analytics} />
               </div>
               <div className="lg:col-span-1">
-                <SmartNudges goals={goals} bills={bills} />
+                <SmartNudges />
               </div>
             </div>
           </motion.div>
@@ -98,7 +90,7 @@ export default function Dashboard() {
           >
             <div className="grid lg:grid-cols-3 gap-4">
               <div className="lg:col-span-2">
-                <CashFlowPreview forecast={forecast} />
+                <CashFlowPreview />
               </div>
               <div className="lg:col-span-1">
                 <SmartAutomations />
