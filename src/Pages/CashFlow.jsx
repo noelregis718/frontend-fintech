@@ -39,7 +39,13 @@ export default function CashFlow() {
 
   // Convert timeframe to API parameters matching the CashFlowForecast schema
   const apiParams = {
-    forecastPeriod: timeframe === '7' ? 'weekly' : timeframe === '90' ? 'quarterly' : 'monthly',
+    forecastPeriod: 
+      timeframe === '1' ? 'daily' :
+      timeframe === '7' ? 'weekly' :
+      timeframe === '30' ? 'monthly' :
+      timeframe === '90' ? 'quarterly' :
+      timeframe === '365' ? 'yearly' :
+      'monthly',
     forecastDate: new Date().toISOString().split('T')[0],
     includeIncomePrediction: true,
     includeExpensePrediction: true,
@@ -107,27 +113,33 @@ export default function CashFlow() {
   const chartData = React.useMemo(() => {
     if (!forecastData) return [];
 
-    const balances = forecastData.projected_balances || forecastData.balances || forecastData.forecast || [];
+    const balances = forecastData.forecast || forecastData.projected_balances || forecastData.balances || [];
     
     if (Array.isArray(balances) && balances.length > 0) {
-      return balances.map(item => ({
-        date: new Date(item.date || item.timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-        balance: Math.round(item.balance || item.amount || item.projected_balance || 0),
-        day: new Date(item.date || item.timestamp).toLocaleDateString('en-US', { weekday: 'short' })
+      return balances.map((item, index) => ({
+        date: item.date || new Date().toISOString().split('T')[0],
+        balance: Math.round(item.balance || item.runningBalance || item.amount || item.projected_balance || 0),
+        day: item.day || `Day ${index + 1}`
       }));
     }
 
     // Fallback: generate data from summary
-    if (forecastData.summary && forecastData.current_balance) {
-      const days = timeframe === '7' ? 7 : timeframe === '90' ? 90 : 30;
-      const dailyChange = forecastData.summary.net_change ? forecastData.summary.net_change / days : 0;
+    if (forecastData.summary && forecastData.currentBalance) {
+      const days = 
+        timeframe === '1' ? 1 :
+        timeframe === '7' ? 7 : 
+        timeframe === '30' ? 30 :
+        timeframe === '90' ? 90 :
+        timeframe === '365' ? 365 :
+        30;
+      const dailyChange = forecastData.summary.netCashFlow ? forecastData.summary.netCashFlow / days : 0;
       
       return Array.from({ length: days }, (_, i) => {
         const date = new Date();
         date.setDate(date.getDate() + i);
         return {
           date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-          balance: Math.round(forecastData.current_balance + (dailyChange * i)),
+          balance: Math.round(forecastData.currentBalance + (dailyChange * i)),
           day: date.toLocaleDateString('en-US', { weekday: 'short' })
         };
       });
@@ -278,9 +290,11 @@ export default function CashFlow() {
                 </div>
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value="1">1 Day</SelectItem>
                 <SelectItem value="7">7 Days</SelectItem>
                 <SelectItem value="30">30 Days</SelectItem>
                 <SelectItem value="90">90 Days</SelectItem>
+                <SelectItem value="365">365 Days</SelectItem>
               </SelectContent>
             </Select>
             <Badge variant="secondary" className="bg-green-100 text-green-800 border-green-200 text-xs whitespace-nowrap">
@@ -303,10 +317,15 @@ export default function CashFlow() {
                   <TrendingUp className="w-6 h-6 text-indigo-600" />
                   <div>
                     <span className="text-xl font-bold text-gray-800">
-                      {timeframe === '7' ? '7-Day' : timeframe === '90' ? '90-Day' : '30-Day'} Cash Flow Forecast
+                      {timeframe === '1' ? '1-Day' :
+                       timeframe === '7' ? '7-Day' :
+                       timeframe === '30' ? '30-Day' :
+                       timeframe === '90' ? '90-Day' :
+                       timeframe === '365' ? '365-Day' :
+                       '30-Day'} Cash Flow Forecast
                     </span>
                     <p className="text-sm text-gray-500 font-normal">
-                      {user?.firstName || user?.fullName?.split(' ')[0] || user?.email?.split('@')[0] || 'User'}, {forecastData?.insights?.[0] || 'AI-powered financial forecasting from live data'}
+                      {user?.firstName || user?.fullName?.split(' ')[0] || user?.email?.split('@')[0] || 'User'}, {forecastData?.insights?.[0]?.title || forecastData?.insights?.[0]?.description || 'AI-powered financial forecasting from live data'}
                     </p>
                   </div>
                 </div>
@@ -382,7 +401,7 @@ export default function CashFlow() {
                     <span>Income Forecast</span>
                   </div>
                   <p className="text-2xl font-bold text-gray-800">
-                    ${(forecastData?.summary?.total_income || 0).toLocaleString()}
+                    ${(forecastData?.summary?.totalIncome || 0).toLocaleString()}
                   </p>
                 </div>
 
@@ -392,7 +411,7 @@ export default function CashFlow() {
                     <span>Expense Forecast</span>
                   </div>
                   <p className="text-2xl font-bold text-gray-800">
-                    ${(forecastData?.summary?.total_expenses || 0).toLocaleString()}
+                    ${(forecastData?.summary?.totalExpenses || 0).toLocaleString()}
                   </p>
                 </div>
 
@@ -608,7 +627,19 @@ export default function CashFlow() {
                   {forecastData.insights.map((insight, index) => (
                     <div key={index} className="flex items-start gap-3 p-3 bg-blue-50 border border-blue-200 rounded-lg">
                       <CheckCircle className="w-5 h-5 text-blue-600 mt-0.5 flex-shrink-0" />
-                      <p className="text-sm text-gray-700">{insight}</p>
+                      <div className="flex-1">
+                        <h4 className="font-medium text-gray-800 mb-1">{insight.title || insight.description || 'Insight'}</h4>
+                        <p className="text-sm text-gray-700">{insight.description || insight.title || 'No description available'}</p>
+                        {insight.severity && (
+                          <span className={`inline-block mt-2 px-2 py-1 text-xs font-medium rounded-full ${
+                            insight.severity === 'high' ? 'bg-red-100 text-red-800' :
+                            insight.severity === 'medium' ? 'bg-yellow-100 text-yellow-800' :
+                            'bg-green-100 text-green-800'
+                          }`}>
+                            {insight.severity.toUpperCase()}
+                          </span>
+                        )}
+                      </div>
                     </div>
                   ))}
                 </div>

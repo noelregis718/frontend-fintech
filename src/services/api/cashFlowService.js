@@ -8,13 +8,16 @@ export class CashFlowService {
 		// Ensure params is always an object
 		const safeParams = params && typeof params === 'object' ? params : {};
 
-		// Build proper parameters based on the CashFlowForecast schema
+		// Build proper parameters based on the backend API expectations
 		const queryParams = {
-			// Core forecast parameters
-			forecastPeriod: safeParams.forecastPeriod || safeParams.period || 'monthly',
-			forecastDate: safeParams.forecastDate || new Date().toISOString().split('T')[0],
+			// Core forecast parameters matching backend expectations
+			period: safeParams.forecastPeriod || safeParams.period || 'monthly',
 			
-			// Optional parameters
+			// Optional scenarios parameter
+			...(safeParams.scenarios && { scenarios: safeParams.scenarios }),
+			
+			// Additional parameters that might be used by backend
+			...(safeParams.forecastDate && { forecastDate: safeParams.forecastDate }),
 			...(safeParams.confidenceLevel && { confidenceLevel: safeParams.confidenceLevel }),
 			...(safeParams.modelVersion && { modelVersion: safeParams.modelVersion }),
 			...(safeParams.runwayDays && { runwayDays: safeParams.runwayDays }),
@@ -23,11 +26,11 @@ export class CashFlowService {
 			...(safeParams.startDate && { startDate: safeParams.startDate }),
 			...(safeParams.endDate && { endDate: safeParams.endDate }),
 			
-			// Include predictions
-			includeIncomePrediction: safeParams.includeIncomePrediction !== false,
-			includeExpensePrediction: safeParams.includeExpensePrediction !== false,
-			includeSavingsPrediction: safeParams.includeSavingsPrediction !== false,
-			includeRunwayDays: safeParams.includeRunwayDays !== false,
+			// Include predictions (these might be used by backend for filtering)
+			...(safeParams.includeIncomePrediction && { includeIncomePrediction: safeParams.includeIncomePrediction }),
+			...(safeParams.includeExpensePrediction && { includeExpensePrediction: safeParams.includeExpensePrediction }),
+			...(safeParams.includeSavingsPrediction && { includeSavingsPrediction: safeParams.includeSavingsPrediction }),
+			...(safeParams.includeRunwayDays && { includeRunwayDays: safeParams.includeRunwayDays }),
 			
 			// Response format
 			format: 'json'
@@ -45,36 +48,51 @@ export class CashFlowService {
 			const response = await apiClient.get(endpoint);
 			console.log('✅ CashFlowService.getForecast - Success:', response.data);
 			
+			// The backend wraps data in response.data.data
+			const backendData = response.data?.data || response.data || {};
+			
 			// Transform response to match expected frontend format
 			const transformedData = {
 				// Map backend schema to frontend format
-				id: response.data.id || '',
-				userId: response.data.userId || '',
-				forecastDate: response.data.forecastDate || new Date().toISOString(),
-				forecastPeriod: response.data.forecastPeriod || 'monthly',
-				predictedBalance: response.data.predictedBalance || 0,
-				confidenceLevel: response.data.confidenceLevel || 'medium',
-				incomePrediction: response.data.incomePrediction || 0,
-				expensePrediction: response.data.expensePrediction || 0,
-				savingsPrediction: response.data.savingsPrediction || 0,
-				runwayDays: response.data.runwayDays || 0,
-				modelVersion: response.data.modelVersion || '1.0',
-				createdAt: response.data.createdAt || new Date().toISOString(),
-				updatedAt: response.data.updatedAt || new Date().toISOString(),
+				id: backendData.id || '',
+				userId: backendData.userId || '',
+				forecastDate: backendData.generatedAt || new Date().toISOString(),
+				forecastPeriod: backendData.period || 'monthly',
+				predictedBalance: backendData.currentBalance || 0,
+				confidenceLevel: backendData.metadata?.dataQuality || 'medium',
+				incomePrediction: this.extractIncomePrediction(backendData),
+				expensePrediction: this.extractExpensePrediction(backendData),
+				savingsPrediction: this.extractSavingsPrediction(backendData),
+				runwayDays: backendData.metadata?.runwayDays || 0,
+				modelVersion: '1.0',
+				createdAt: backendData.generatedAt || new Date().toISOString(),
+				updatedAt: backendData.generatedAt || new Date().toISOString(),
 				
 				// Legacy format for backward compatibility
-				forecast: response.data.forecast || [],
+				forecast: this.extractForecastData(backendData),
+				insights: backendData.insights || [],
+				recommendations: backendData.recommendations || [],
+				risk_factors: backendData.risk_factors || [],
 				summary: {
-					totalIncome: response.data.incomePrediction || 0,
-					totalExpenses: response.data.expensePrediction || 0,
-					netCashFlow: (response.data.incomePrediction || 0) - (response.data.expensePrediction || 0),
-					period: response.data.forecastPeriod || 'monthly'
+					totalIncome: this.extractIncomePrediction(backendData),
+					totalExpenses: this.extractExpensePrediction(backendData),
+					netCashFlow: this.extractIncomePrediction(backendData) - this.extractExpensePrediction(backendData),
+					period: backendData.period || 'monthly'
 				},
-				period: response.data.forecastPeriod || 'monthly',
-				generatedAt: response.data.createdAt || new Date().toISOString()
+				period: backendData.period || 'monthly',
+				generatedAt: backendData.generatedAt || new Date().toISOString(),
+				
+				// Include full backend data for advanced features
+				forecasts: backendData.forecasts || {},
+				currentBalance: backendData.currentBalance || 0,
+				metadata: backendData.metadata || {}
 			};
 			
-			return { data: transformedData };
+			return {
+				success: true,
+				data: transformedData,
+				message: 'Cash flow forecast generated successfully'
+			};
 		} catch (error) {
 			console.error('❌ CashFlowService.getForecast - Error:', {
 				status: error.response?.status,
@@ -101,6 +119,8 @@ export class CashFlowService {
 				
 				// Legacy format
 				forecast: [],
+				insights: [],
+				recommendations: [],
 				summary: {
 					totalIncome: 0,
 					totalExpenses: 0,
@@ -108,10 +128,19 @@ export class CashFlowService {
 					period: safeParams.forecastPeriod || safeParams.period || 'monthly'
 				},
 				period: safeParams.forecastPeriod || safeParams.period || 'monthly',
-				generatedAt: new Date().toISOString()
+				generatedAt: new Date().toISOString(),
+				
+				// Include empty backend data
+				forecasts: {},
+				currentBalance: 0,
+				metadata: {}
 			};
 			
-			return { data: emptyData };
+			return {
+				success: false,
+				data: emptyData,
+				message: error.response?.data?.message || error.message || 'Failed to generate cash flow forecast'
+			};
 		}
 	}
 
@@ -135,6 +164,97 @@ export class CashFlowService {
 
 	// Note: Removed getSpendingAnalytics() method to prevent duplicate API calls
 	// All data is now fetched through the single getForecast() method
+
+	// Helper methods to extract data from backend forecast structure
+	static extractIncomePrediction(backendData) {
+		const forecasts = backendData.forecasts || {};
+		let baseForecast = [];
+		
+		if (forecasts.base) {
+			if (Array.isArray(forecasts.base)) {
+				baseForecast = forecasts.base;
+			} else if (forecasts.base.projections && Array.isArray(forecasts.base.projections)) {
+				baseForecast = forecasts.base.projections;
+			}
+		}
+		
+		if (Array.isArray(baseForecast) && baseForecast.length > 0) {
+			return baseForecast.reduce((total, projection) => {
+				return total + (projection.predictedIncome || 0);
+			}, 0);
+		}
+		
+		return 0;
+	}
+
+	static extractExpensePrediction(backendData) {
+		const forecasts = backendData.forecasts || {};
+		let baseForecast = [];
+		
+		if (forecasts.base) {
+			if (Array.isArray(forecasts.base)) {
+				baseForecast = forecasts.base;
+			} else if (forecasts.base.projections && Array.isArray(forecasts.base.projections)) {
+				baseForecast = forecasts.base.projections;
+			}
+		}
+		
+		if (Array.isArray(baseForecast) && baseForecast.length > 0) {
+			return baseForecast.reduce((total, projection) => {
+				return total + (projection.predictedExpenses || 0);
+			}, 0);
+		}
+		
+		return 0;
+	}
+
+	static extractSavingsPrediction(backendData) {
+		const forecasts = backendData.forecasts || {};
+		let baseForecast = [];
+		
+		if (forecasts.base) {
+			if (Array.isArray(forecasts.base)) {
+				baseForecast = forecasts.base;
+			} else if (forecasts.base.projections && Array.isArray(forecasts.base.projections)) {
+				baseForecast = forecasts.base.projections;
+			}
+		}
+		
+		if (Array.isArray(baseForecast) && baseForecast.length > 0) {
+			return baseForecast.reduce((total, projection) => {
+				return total + (projection.breakdown?.savingsContributions || 0);
+			}, 0);
+		}
+		
+		return 0;
+	}
+
+	static extractForecastData(backendData) {
+		const forecasts = backendData.forecasts || {};
+		let baseForecast = [];
+		
+		if (forecasts.base) {
+			// Handle different possible structures
+			if (Array.isArray(forecasts.base)) {
+				baseForecast = forecasts.base;
+			} else if (forecasts.base.projections && Array.isArray(forecasts.base.projections)) {
+				baseForecast = forecasts.base.projections;
+			} else if (Array.isArray(forecasts.base.projections)) {
+				baseForecast = forecasts.base.projections;
+			}
+		}
+		
+		// Transform backend forecast data to frontend chart format
+		return baseForecast.map((projection, index) => ({
+			day: projection.periodNumber || index + 1,
+			date: projection.date || new Date().toISOString().split('T')[0],
+			balance: projection.endingBalance || projection.runningBalance || 0,
+			income: projection.predictedIncome || 0,
+			expenses: projection.predictedExpenses || 0,
+			savings: projection.breakdown?.savingsContributions || 0,
+			billsDue: projection.breakdown?.bills || 0
+		}));
+	}
 }
 
 
