@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ReceiptService } from '../services/api/receiptService';
 import { TransactionService } from '../services/api/transactionService';
 import { useAuth } from '../services/auth/AuthContext';
@@ -26,6 +26,21 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
   const [fileUrl, setFileUrl] = useState('');
   const [extractedData, setExtractedData] = useState(null);
   const [confidence, setConfidence] = useState(null);
+  const [isDataExtracted, setIsDataExtracted] = useState(false);
+  const [pollingInterval, setPollingInterval] = useState(null);
+  const [hasUserEdits, setHasUserEdits] = useState(false); // Track if user made manual edits
+  const hasUserEditsRef = useRef(false); // Use ref for polling function
+
+  // Cleanup polling on unmount
+  useEffect(() => {
+    return () => {
+      if (pollingInterval) {
+        clearInterval(pollingInterval);
+      }
+    };
+  }, [pollingInterval]);
+
+
 
   const handleFileChange = (e) => {
     const file = e.target.files[0];
@@ -53,23 +68,120 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
     // Initialize editable fields so user can save without running OCR
     const today = new Date().toISOString().slice(0, 10);
     setExtractedData({ vendor_name: '', amount: 0, date: today, category: 'other', payment_method: 'cash' });
+    setHasUserEdits(false); // Reset user edits flag on new file selection
+    hasUserEditsRef.current = false; // Reset ref
   };
 
   const resetSelection = () => {
     if (previewUrl) URL.revokeObjectURL(previewUrl);
+    if (pollingInterval) clearInterval(pollingInterval);
     setSelectedFile(null);
     setPreviewUrl('');
     setFileName('');
     setFileUrl('');
     setExtractedData(null);
     setConfidence(null);
+    setIsDataExtracted(false);
+    setPollingInterval(null);
+    setHasUserEdits(false); // Reset user edits flag
+    hasUserEditsRef.current = false; // Reset ref
+  };
+
+  // Handler for manual form edits
+  const handleFormFieldChange = (field, value) => {
+    setHasUserEdits(true); // Mark that user has made edits
+    hasUserEditsRef.current = true; // Update ref for polling function
+    setExtractedData({ ...extractedData, [field]: value });
+  };
+
+  // Poll for OCR completion
+  const pollForOCRCompletion = (receiptId) => {
+    console.log('🔄 Starting OCR polling for receipt:', receiptId);
+    let attempts = 0;
+    const maxAttempts = 30; // Poll for up to 30 seconds (every 1 second)
+    
+    const interval = setInterval(async () => {
+      attempts++;
+      console.log(`🔄 OCR polling attempt ${attempts}/${maxAttempts} for receipt:`, receiptId);
+      
+      try {
+        const response = await ReceiptService.getReceiptById(receiptId);
+        console.log('📋 Polling response (raw):', response);
+        
+        const receipt = response?.data || response;
+        console.log('📋 Polling response (receipt):', receipt);
+        
+        if (receipt && receipt.processingStatus === 'completed') {
+          console.log('✅ OCR processing completed!', receipt);
+          clearInterval(interval);
+          setPollingInterval(null);
+          
+          // Only update form if user hasn't made manual edits
+          if (!hasUserEditsRef.current) {
+            // Update form with extracted data
+            const extractedInfo = {
+              vendor_name: receipt.vendorName || '',
+              amount: receipt.amount || 0,
+              taxAmount: receipt.taxAmount || 0,
+              tipAmount: receipt.tipAmount || 0,
+              date: receipt.uploadDate ? new Date(receipt.uploadDate).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10),
+              category: receipt.category || 'other',
+              payment_method: receipt.payment_method || 'cash',
+              receiptId: receipt.id
+            };
+            
+            console.log('🔄 Updating form with completed OCR data:', extractedInfo);
+            setExtractedData(extractedInfo);
+            setIsDataExtracted(true);
+            
+            // Set confidence
+            let confidence = 0.8;
+            if (receipt.confidence !== undefined) {
+              confidence = receipt.confidence;
+            } else if (receipt.ocrConfidence !== undefined) {
+              confidence = receipt.ocrConfidence;
+            }
+            setConfidence(confidence);
+            
+            toast.success('Data extraction completed!');
+          } else {
+            console.log('⚠️ User has made manual edits - preserving user changes');
+            toast.success('Data extraction completed! Your manual edits have been preserved.');
+          }
+        } else if (receipt && receipt.processingStatus === 'failed') {
+          console.log('❌ OCR processing failed');
+          clearInterval(interval);
+          setPollingInterval(null);
+          toast.error('Data extraction failed. Please try again.');
+        } else if (attempts >= maxAttempts) {
+          console.log('⏰ OCR polling timeout');
+          clearInterval(interval);
+          setPollingInterval(null);
+          toast('Data extraction is taking longer than expected. Please check back later.', { icon: '⚠️' });
+        } else {
+          console.log(`⏳ Still waiting... Status: ${receipt?.processingStatus || 'unknown'}`);
+        }
+      } catch (error) {
+        console.error('❌ Error polling for OCR completion:', error);
+        if (attempts >= maxAttempts) {
+          clearInterval(interval);
+          setPollingInterval(null);
+          toast.error('Failed to check extraction status.');
+        }
+      }
+    }, 1000); // Poll every second
+    
+    setPollingInterval(interval);
+    console.log('✅ Polling interval started:', interval);
   };
 
   const extractData = async () => {
     if (!selectedFile) return;
     setIsProcessing(true);
+    setHasUserEdits(false); // Reset user edits flag when starting extraction
+    hasUserEditsRef.current = false; // Reset ref
     try {
-      // Upload the file directly using the Swagger API endpoint
+      // Upload the file to backend for OCR processing
       const metadata = {
         vendorName: extractedData?.vendor_name || '',
         amount: extractedData?.amount || 0,
@@ -80,25 +192,60 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
         mimeType: selectedFile.type || 'image/jpeg'
       };
       
+      console.log('🔄 Uploading receipt for OCR processing...');
       const response = await ReceiptService.uploadReceipt(selectedFile, metadata);
-      const receipt = response?.data || {};
+      console.log('📋 Raw upload response:', JSON.stringify(response, null, 2));
       
-      // Update the extracted data with the response from the backend using exact schema fields
-      if (receipt) {
-        setExtractedData(prev => ({
-          ...prev,
-          vendor_name: receipt.vendorName || prev?.vendor_name || '',
-          amount: receipt.amount || prev?.amount || 0,
-          taxAmount: receipt.taxAmount || prev?.taxAmount || 0,
-          tipAmount: receipt.tipAmount || prev?.tipAmount || 0,
-          date: receipt.date || prev?.date || new Date().toISOString().slice(0, 10),
-          category: receipt.category || prev?.category || 'other',
-          payment_method: receipt.payment_method || prev?.payment_method || 'cash'
-        }));
-        
+      // Now response should be { success: true, data: {...} }
+      const receipt = response?.data || {};
+      console.log('📋 Extracted receipt data:', JSON.stringify(receipt, null, 2));
+      
+      if (receipt && receipt.id) {
+        console.log('📋 Processing receipt data:', receipt);
         setFileUrl(receipt.imageUrl || '');
-        setConfidence(receipt.confidence_score || 0.8);
-        toast.success('Receipt uploaded and data extracted successfully!');
+        
+        // Handle both raw DB record and formatted response
+        const vendorName = receipt.vendorName || receipt.vendor_name || '';
+        const amount = receipt.amount || 0;
+        const uploadDate = receipt.uploadDate || receipt.createdAt || receipt.created_at;
+        
+        // Set initial extracted data from upload response
+        const initialData = {
+          vendor_name: vendorName,
+          amount: typeof amount === 'string' ? parseFloat(amount) : amount,
+          taxAmount: receipt.taxAmount || 0,
+          tipAmount: receipt.tipAmount || 0,
+          date: uploadDate ? new Date(uploadDate).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10),
+          category: receipt.category || 'other',
+          payment_method: receipt.payment_method || 'cash',
+          receiptId: receipt.id
+        };
+        
+        console.log('🔄 Setting initial extracted data:', initialData);
+        setExtractedData(initialData);
+        
+        // Check if OCR is already completed (synchronous processing)
+        if (receipt.processingStatus === 'completed') {
+          console.log('✅ OCR already completed synchronously');
+          setIsDataExtracted(true);
+          
+          // Set confidence
+          let confidence = 0.8;
+          if (receipt.confidence !== undefined) {
+            confidence = receipt.confidence;
+          } else if (receipt.ocrConfidence !== undefined) {
+            confidence = receipt.ocrConfidence;
+          }
+          setConfidence(confidence);
+          
+          toast.success('Receipt uploaded and data extracted successfully!');
+        } else {
+          console.log('🔄 OCR processing in progress, starting polling...');
+          toast('Receipt uploaded. Extracting data...', { icon: 'ℹ️' });
+          
+          // Start polling for OCR completion
+          pollForOCRCompletion(receipt.id);
+        }
       }
     } catch (error) {
       console.error('Error processing receipt:', error);
@@ -109,7 +256,20 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
   };
 
   const saveReceipt = async () => {
-    if (!extractedData || !selectedFile) return;
+    if (!extractedData) return;
+    
+    // If we already have a receiptId, update the existing receipt
+    if (extractedData.receiptId) {
+      console.log('🔄 Updating existing receipt:', extractedData.receiptId);
+      // The receipt is already saved, just refresh the list
+      onUploadSuccess({ id: extractedData.receiptId, ...extractedData });
+      resetSelection();
+      toast.success('Receipt data updated successfully!');
+      return;
+    }
+    
+    // If no receiptId, upload as new receipt
+    if (!selectedFile) return;
     setIsProcessing(true);
     try {
       const safeDate = extractedData.date && !isNaN(Date.parse(extractedData.date))
@@ -203,9 +363,14 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <div className="text-gray-700 font-semibold">Extracted Data</div>
-                  {confidence != null && (
+                  {pollingInterval ? (
+                    <Badge className="bg-blue-100 text-blue-800">
+                      <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                      Extracting...
+                    </Badge>
+                  ) : confidence != null ? (
                     <Badge className="bg-yellow-100 text-gray-800">{Math.round((confidence || 0.8) * 100)}% Confidence</Badge>
-                  )}
+                  ) : null}
                 </div>
 
                 <div className="space-y-5">
@@ -213,7 +378,7 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
                     <Label>Vendor</Label>
                     <Input
                       value={extractedData?.vendor_name || ''}
-                      onChange={(e) => setExtractedData({ ...extractedData, vendor_name: e.target.value })}
+                      onChange={(e) => handleFormFieldChange('vendor_name', e.target.value)}
                       className="bg-gray-100 border-gray-200 focus:border-gray-200 focus:ring-0"
                     />
                   </div>
@@ -224,7 +389,7 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
                       <Input
                         type="number"
                         value={extractedData?.amount ?? 0}
-                        onChange={(e) => setExtractedData({ ...extractedData, amount: parseFloat(e.target.value || '0') })}
+                        onChange={(e) => handleFormFieldChange('amount', parseFloat(e.target.value || '0'))}
                         className="bg-gray-100 border-gray-200 focus:border-gray-200 focus:ring-0"
                       />
                     </div>
@@ -233,7 +398,7 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
                       <Input
                         type="date"
                         value={extractedData?.date || ''}
-                        onChange={(e) => setExtractedData({ ...extractedData, date: e.target.value })}
+                        onChange={(e) => handleFormFieldChange('date', e.target.value)}
                         className="bg-gray-100 border-gray-200 focus:border-gray-200 focus:ring-0"
                       />
                     </div>
@@ -244,7 +409,7 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
                       <Label>Category</Label>
                       <Select
                         value={extractedData?.category || 'other'}
-                        onValueChange={(v) => setExtractedData({ ...extractedData, category: v })}
+                        onValueChange={(v) => handleFormFieldChange('category', v)}
                       >
                         <SelectTrigger className="bg-gray-100 border-gray-200 focus:!ring-0 focus:!outline-none">
                           <SelectValue />
@@ -260,7 +425,7 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
                       <Label>Payment Method</Label>
                       <Select
                         value={extractedData?.payment_method || 'cash'}
-                        onValueChange={(v) => setExtractedData({ ...extractedData, payment_method: v })}
+                        onValueChange={(v) => handleFormFieldChange('payment_method', v)}
                       >
                         <SelectTrigger className="bg-gray-100 border-gray-200 focus:!ring-0 focus:!outline-none">
                           <SelectValue />
@@ -278,14 +443,28 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
             </div>
 
             <div className="flex items-center gap-4">
-              <Button onClick={extractData} disabled={isProcessing} variant="secondary" className="bg-gray-200 hover:bg-gray-300 text-gray-900">
-                {isProcessing && <Loader2 className="w-4 h-4 mr-2 animate-spin" />} Extract Data
+              <Button 
+                onClick={extractData} 
+                disabled={isProcessing || isDataExtracted || pollingInterval} 
+                variant="secondary" 
+                className="bg-gray-200 hover:bg-gray-300 text-gray-900"
+              >
+                {isProcessing && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                {pollingInterval && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                {isDataExtracted ? 'Data Extracted' : 
+                 pollingInterval ? 'Extracting...' : 
+                 'Extract Data'}
               </Button>
               <Button type="button" onClick={resetSelection} variant="secondary" className="bg-gray-200 hover:bg-gray-300 text-gray-900">
                 Cancel
               </Button>
-              <Button onClick={saveReceipt} disabled={isProcessing || !selectedFile} variant="secondary" className="bg-gray-200 hover:bg-gray-300 text-gray-900 ml-auto">
-                Save Receipt & Create Transaction
+              <Button 
+                onClick={saveReceipt} 
+                disabled={isProcessing || !selectedFile} 
+                variant="secondary" 
+                className="bg-gray-200 hover:bg-gray-300 text-gray-900 ml-auto"
+              >
+                {isDataExtracted ? 'Update Receipt' : 'Save Receipt & Create Transaction'}
               </Button>
             </div>
           </div>
@@ -314,6 +493,18 @@ export default function ReceiptsPage() {
     limit: 50,
     page: 1
   }, isAuthenticated);
+
+  // Debug: Log receipts data
+  useEffect(() => {
+    console.log('🔍 Receipts Page - Current state:', {
+      receiptsCount: receipts?.length || 0,
+      receiptsLoading,
+      receiptsError: receiptsError?.message,
+      isAuthenticated,
+      authLoading,
+      receipts: receipts?.slice(0, 2) // Log first 2 receipts for debugging
+    });
+  }, [receipts, receiptsLoading, receiptsError, isAuthenticated, authLoading]);
 
   // Show loading state while AuthContext is initializing
   if (authLoading) {

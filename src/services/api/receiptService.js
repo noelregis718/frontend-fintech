@@ -93,7 +93,7 @@ export class ReceiptService {
 			// Invalidate receipts cache after upload
 			this.invalidateReceiptsCache();
 			
-			return response;
+			return response.data; // Return just the data, not the full axios response
 		} catch (error) {
 			console.error('❌ ReceiptService.uploadReceipt - Error:', error.response?.data || error.message);
 			throw error;
@@ -101,7 +101,7 @@ export class ReceiptService {
 	}
 
 	static async getReceipts(params = {}) {
-		console.log('🚀 ReceiptService.getReceipts - Starting with absolute minimal approach');
+		console.log('🚀 ReceiptService.getReceipts - Starting with params:', params);
 		
 		// Check authentication token
 		const token = localStorage.getItem('ankfin_token') || sessionStorage.getItem('ankfin_token');
@@ -111,15 +111,15 @@ export class ReceiptService {
 		}
 		console.log('🔐 Authentication token found:', token.substring(0, 20) + '...');
 		
-		// Start with absolute minimal parameters - just limit
-		const minimalParams = {
-			limit: 10,
-			...params
-		};
+		// Build query parameters
+		const queryParams = new URLSearchParams();
+		if (params.limit) queryParams.append('limit', params.limit);
+		if (params.page) queryParams.append('page', params.page);
+		if (params.status) queryParams.append('status', params.status);
 		
-		const query = new URLSearchParams(minimalParams).toString();
-		const endpoint = `/receipts?${query}`;
-		const cacheKey = `receipts_${query}`;
+		const queryString = queryParams.toString();
+		const endpoint = queryString ? `/receipts?${queryString}` : '/receipts';
+		const cacheKey = `receipts_${queryString || 'default'}`;
 		
 		// Check cache first
 		const cachedData = cacheManager.get(cacheKey);
@@ -128,71 +128,43 @@ export class ReceiptService {
 			return { data: cachedData };
 		}
 		
-		console.log('🔍 Trying minimal endpoint:', endpoint);
+		console.log('🔍 Trying endpoint:', endpoint);
 		
-		// Create request function with progressive fallbacks
+		// Create request function
 		const requestFn = async () => {
-			// Try 1: Minimal parameters (limit only)
 			try {
-				console.log(`🔄 Attempt 1: GET /api/receipts with limit only`);
+				console.log(`🔄 GET ${endpoint}`);
 				const response = await apiClient.get(endpoint);
-				console.log('✅ Receipts fetched successfully with limit only:', response.data);
+				console.log('✅ Receipts fetched successfully:', response.data);
 				
 				// Cache the successful response
 				cacheManager.set(cacheKey, response.data, 30 * 60 * 1000);
 				return response;
 			} catch (error) {
-				console.log(`❌ Attempt 1 failed:`, error.response?.status, error.response?.data);
+				console.log(`❌ Request failed:`, error.response?.status, error.response?.data || error.message);
 				
-				// Try 2: No parameters at all
-				try {
-					console.log(`🔄 Attempt 2: GET /api/receipts with no parameters`);
-					const response = await apiClient.get('/receipts');
-					console.log('✅ Receipts fetched successfully with no params:', response.data);
-					
-					// Cache the successful response
-					cacheManager.set(cacheKey, response.data, 30 * 60 * 1000);
-					return response;
-				} catch (noParamError) {
-					console.log(`❌ Attempt 2 failed:`, noParamError.response?.status, noParamError.response?.data);
-					
-					// Try 3: Different endpoint path
-					try {
-						console.log(`🔄 Attempt 3: GET /api/user/receipts`);
-						const response = await apiClient.get('/user/receipts');
-						console.log('✅ Receipts fetched successfully from /user/receipts:', response.data);
-						
-						// Cache the successful response
-						cacheManager.set(cacheKey, response.data, 30 * 60 * 1000);
-						return response;
-					} catch (userReceiptsError) {
-						console.log(`❌ Attempt 3 failed:`, userReceiptsError.response?.status, userReceiptsError.response?.data);
-						
-						// Try 4: Different endpoint path
-						try {
-							console.log(`🔄 Attempt 4: GET /api/receipts/list`);
-							const response = await apiClient.get('/receipts/list');
-							console.log('✅ Receipts fetched successfully from /receipts/list:', response.data);
-							
-							// Cache the successful response
-							cacheManager.set(cacheKey, response.data, 30 * 60 * 1000);
-							return response;
-						} catch (listError) {
-							console.log(`❌ All attempts failed. Returning empty data.`);
-							console.log('❌ Final error:', listError.response?.status, listError.response?.data);
-							
-							// Return empty data instead of throwing error
-							return { data: [] };
-						}
-					}
+				// If 404, the endpoint might not exist
+				if (error.response?.status === 404) {
+					console.log('❌ Receipts endpoint not found (404)');
 				}
+				// If 401, authentication issue
+				else if (error.response?.status === 401) {
+					console.log('❌ Authentication failed (401)');
+				}
+				// If 429, rate limited
+				else if (error.response?.status === 429) {
+					console.log('❌ Rate limited (429)');
+				}
+				
+				// Return empty data instead of throwing error
+				return { data: [] };
 			}
 		};
 		
 		// Queue the request to prevent rate limiting
 		const requestId = `receipts_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
 		return requestQueue.enqueue(requestFn, requestId, {
-			maxRetries: 1, // Reduced retries since we have multiple fallbacks
+			maxRetries: 2,
 			priority: 'normal'
 		});
 	}
@@ -212,6 +184,27 @@ export class ReceiptService {
 				localStorage.removeItem(key);
 			}
 		});
+	}
+
+	// Get receipt by ID for polling OCR status
+	static async getReceiptById(receiptId) {
+		console.log('🚀 ReceiptService.getReceiptById - Fetching receipt:', receiptId);
+		
+		// Check authentication token
+		const token = localStorage.getItem('ankfin_token') || sessionStorage.getItem('ankfin_token');
+		if (!token) {
+			console.warn('⚠️ No authentication token found');
+			return null;
+		}
+		
+		try {
+			const response = await apiClient.get(`/receipts/${receiptId}`);
+			console.log('✅ Receipt fetched successfully:', response.data);
+			return response.data;
+		} catch (error) {
+			console.log(`❌ Failed to fetch receipt:`, error.response?.status, error.response?.data || error.message);
+			return null;
+		}
 	}
 
 	static getCacheStats() {
