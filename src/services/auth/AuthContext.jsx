@@ -111,13 +111,13 @@ export function AuthProvider({ children }) {
 
 		init();
 
-		// Subscribe to token refresh events
+		// Subscribe to token refresh events for infinite cycle
 		unsubscribeRef.current = tokenRefreshService.subscribe((tokenData) => {
 			if (tokenData.logout) {
-				console.log('🚪 AuthContext: Token refresh service triggered logout:', tokenData.reason);
+				console.log('🚪 AuthContext: Infinite refresh cycle ended - logout triggered:', tokenData.reason);
 				dispatch({ type: 'LOGOUT' });
 			} else if (tokenData.access_token) {
-				console.log('🔄 AuthContext: Token refreshed automatically');
+				console.log('🔄 AuthContext: Token refreshed automatically - infinite cycle continues');
 				dispatch({ type: 'TOKEN_REFRESHED', payload: tokenData });
 			}
 		});
@@ -133,9 +133,9 @@ export function AuthProvider({ children }) {
 	}, []);
 
 	const logout = async () => {
-		console.log('🚪 Starting logout process...');
+		console.log('🚪 Starting logout process - stopping infinite refresh cycle...');
 		
-		// Stop automatic token refresh
+		// Stop automatic token refresh (infinite cycle)
 		tokenRefreshService.stopAutomaticRefresh();
 		
 		// Always clear local storage and state first
