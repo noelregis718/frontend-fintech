@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useReducer, useRef } from 'react';
-import { getToken, removeToken, removeRefreshToken, setToken, setRefreshToken, clearAllTokens } from '../storage/tokenStorage';
+import { getToken, getRefreshToken, removeToken, removeRefreshToken, setToken, setRefreshToken, clearAllTokens } from '../storage/tokenStorage';
 import { hasCompletedOnboarding } from '../storage/onboardingStorage';
 import apiClient from '../api/apiClient.js';
 import tokenRefreshService from './tokenRefreshService';
@@ -62,6 +62,15 @@ export function AuthProvider({ children }) {
 				
 				console.log('✅ AuthContext: User data extracted:', userWithOnboarding);
 				dispatch({ type: 'LOGIN_SUCCESS', payload: { user: userWithOnboarding, token } });
+				
+				// Start automatic token refresh if we have both tokens
+				const refreshToken = getRefreshToken();
+				if (refreshToken) {
+					console.log('🔄 AuthContext: Both tokens available, starting automatic token refresh service');
+					tokenRefreshService.startAutomaticRefresh();
+				} else {
+					console.warn('⚠️ AuthContext: No refresh token available, cannot start automatic refresh');
+				}
 			} catch (e) {
 				console.error('❌ AuthContext: Profile fetch failed:', e);
 				const status = e?.response?.status;

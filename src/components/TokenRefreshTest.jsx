@@ -1,160 +1,244 @@
 import React, { useState, useEffect } from 'react';
 import { useAuth } from '../services/auth/AuthContext';
-import { getToken, getRefreshToken, isTokenValid, getTokenExpiration } from '../services/storage/tokenStorage';
+import { getToken, getRefreshToken, setToken, setRefreshToken } from '../services/storage/tokenStorage';
 import tokenRefreshService from '../services/auth/tokenRefreshService';
+import { Card, CardContent, CardHeader, CardTitle } from './ui/card';
 import { Button } from './ui/button';
+import { Badge } from './ui/badge';
+import { CheckCircle, AlertCircle, RefreshCw, Clock, Play, Pause } from 'lucide-react';
 
-export default function TokenRefreshTest() {
-	const { user, token, isAuthenticated } = useAuth();
-	const [tokenInfo, setTokenInfo] = useState({});
-	const [refreshStatus, setRefreshStatus] = useState('idle');
+const TokenRefreshTest = () => {
+  const { user, isAuthenticated } = useAuth();
+  const [tokenStatus, setTokenStatus] = useState({
+    accessToken: null,
+    refreshToken: null,
+    accessTokenPresent: false,
+    refreshTokenPresent: false,
+    refreshServiceRunning: false
+  });
 
-	useEffect(() => {
-		const updateTokenInfo = () => {
-			const currentToken = getToken();
-			const currentRefreshToken = getRefreshToken();
-			const expiration = getTokenExpiration(currentToken);
-			const isValid = isTokenValid(currentToken);
+  const updateTokenStatus = () => {
+    const accessToken = getToken();
+    const refreshToken = getRefreshToken();
+    
+    setTokenStatus({
+      accessToken,
+      refreshToken,
+      accessTokenPresent: !!accessToken,
+      refreshTokenPresent: !!refreshToken,
+      refreshServiceRunning: !!tokenRefreshService.refreshTimer
+    });
+  };
 
-			setTokenInfo({
-				hasToken: !!currentToken,
-				hasRefreshToken: !!currentRefreshToken,
-				tokenPreview: currentToken ? `${currentToken.substring(0, 20)}...` : 'None',
-				refreshTokenPreview: currentRefreshToken ? `${currentRefreshToken.substring(0, 20)}...` : 'None',
-				expiration: expiration ? new Date(expiration).toLocaleString() : 'Unknown',
-				isValid,
-				timeUntilExpiration: expiration ? Math.max(0, Math.floor((expiration - Date.now()) / 1000 / 60)) : 0
-			});
-		};
+  useEffect(() => {
+    updateTokenStatus();
+    const interval = setInterval(updateTokenStatus, 1000);
+    return () => clearInterval(interval);
+  }, []);
 
-		updateTokenInfo();
-		const interval = setInterval(updateTokenInfo, 5000); // Update every 5 seconds
+  const testTokenRefresh = async () => {
+    console.log('🧪 Testing manual token refresh...');
+    try {
+      const result = await tokenRefreshService.refreshNow();
+      if (result) {
+        console.log('✅ Manual token refresh successful:', result);
+        updateTokenStatus();
+      } else {
+        console.error('❌ Manual token refresh failed');
+      }
+    } catch (error) {
+      console.error('❌ Manual token refresh error:', error);
+    }
+  };
 
-		return () => clearInterval(interval);
-	}, [token]);
+  const startRefreshService = () => {
+    console.log('🧪 Starting refresh service...');
+    tokenRefreshService.startAutomaticRefresh();
+    updateTokenStatus();
+  };
 
-	const handleManualRefresh = async () => {
-		setRefreshStatus('refreshing');
-		try {
-			const result = await tokenRefreshService.refreshNow();
-			if (result) {
-				setRefreshStatus('success');
-				setTimeout(() => setRefreshStatus('idle'), 3000);
-			} else {
-				setRefreshStatus('failed');
-				setTimeout(() => setRefreshStatus('idle'), 3000);
-			}
-		} catch (error) {
-			console.error('Manual refresh failed:', error);
-			setRefreshStatus('failed');
-			setTimeout(() => setRefreshStatus('idle'), 3000);
-		}
-	};
+  const stopRefreshService = () => {
+    console.log('🧪 Stopping refresh service...');
+    tokenRefreshService.stopAutomaticRefresh();
+    updateTokenStatus();
+  };
 
-	const handleResetTimer = () => {
-		tokenRefreshService.resetTimer();
-		setRefreshStatus('timer-reset');
-		setTimeout(() => setRefreshStatus('idle'), 2000);
-	};
+  const resetRefreshService = () => {
+    console.log('🧪 Resetting refresh service...');
+    tokenRefreshService.resetTimer();
+    updateTokenStatus();
+  };
 
-	if (!isAuthenticated) {
-		return (
-			<div className="p-4 bg-gray-100 rounded-lg">
-				<h3 className="text-lg font-semibold mb-2">Token Refresh Test</h3>
-				<p className="text-gray-600">Please log in to test token refresh functionality.</p>
-			</div>
-		);
-	}
+  const testTokenStorage = () => {
+    console.log('🧪 Testing token storage...');
+    
+    // Test access token storage
+    const testAccessToken = 'test_access_token_' + Date.now();
+    setToken(testAccessToken);
+    
+    // Test refresh token storage
+    const testRefreshToken = 'test_refresh_token_' + Date.now();
+    setRefreshToken(testRefreshToken);
+    
+    updateTokenStatus();
+    console.log('🧪 Test tokens stored');
+  };
 
-	return (
-		<div className="p-4 bg-white border rounded-lg shadow-sm">
-			<h3 className="text-lg font-semibold mb-4">🔐 Token Refresh Test Panel</h3>
-			
-			<div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-				<div className="space-y-2">
-					<h4 className="font-medium">Authentication Status</h4>
-					<div className="text-sm space-y-1">
-						<div>User: {user?.full_name || user?.email || 'Unknown'}</div>
-						<div>Authenticated: <span className={isAuthenticated ? 'text-green-600' : 'text-red-600'}>
-							{isAuthenticated ? '✅ Yes' : '❌ No'}
-						</span></div>
-					</div>
-				</div>
+  const clearTokens = () => {
+    localStorage.removeItem('ankfin_token');
+    localStorage.removeItem('ankfin_refresh_token');
+    updateTokenStatus();
+    console.log('🧪 All tokens cleared');
+  };
 
-				<div className="space-y-2">
-					<h4 className="font-medium">Token Information</h4>
-					<div className="text-sm space-y-1">
-						<div>Has Access Token: <span className={tokenInfo.hasToken ? 'text-green-600' : 'text-red-600'}>
-							{tokenInfo.hasToken ? '✅ Yes' : '❌ No'}
-						</span></div>
-						<div>Has Refresh Token: <span className={tokenInfo.hasRefreshToken ? 'text-green-600' : 'text-red-600'}>
-							{tokenInfo.hasRefreshToken ? '✅ Yes' : '❌ No'}
-						</span></div>
-						<div>Token Valid: <span className={tokenInfo.isValid ? 'text-green-600' : 'text-red-600'}>
-							{tokenInfo.isValid ? '✅ Valid' : '❌ Invalid/Expired'}
-						</span></div>
-					</div>
-				</div>
-			</div>
+  if (!isAuthenticated) {
+    return (
+      <Card className="w-full max-w-4xl mx-auto">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <AlertCircle className="w-5 h-5 text-orange-500" />
+            Token Refresh Test
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p className="text-gray-600">Please log in to test the token refresh functionality.</p>
+        </CardContent>
+      </Card>
+    );
+  }
 
-			<div className="space-y-2 mb-4">
-				<h4 className="font-medium">Token Details</h4>
-				<div className="text-sm space-y-1 font-mono bg-gray-50 p-2 rounded">
-					<div>Access Token: {tokenInfo.tokenPreview}</div>
-					<div>Refresh Token: {tokenInfo.refreshTokenPreview}</div>
-					<div>Expires: {tokenInfo.expiration}</div>
-					<div className={tokenInfo.timeUntilExpiration < 5 ? 'text-red-600' : tokenInfo.timeUntilExpiration < 10 ? 'text-yellow-600' : 'text-green-600'}>
-						Time until expiration: {tokenInfo.timeUntilExpiration} minutes
-						{tokenInfo.timeUntilExpiration < 5 && ' ⚠️ Expiring soon!'}
-					</div>
-				</div>
-			</div>
+  return (
+    <Card className="w-full max-w-4xl mx-auto">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <RefreshCw className="w-5 h-5 text-blue-500" />
+          Token Refresh System Test
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-6">
+        {/* Current Status */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="p-3 bg-blue-50 rounded-lg">
+            <h3 className="font-semibold text-gray-800 mb-2 flex items-center gap-2">
+              <CheckCircle className="w-4 h-4" />
+              Access Token
+            </h3>
+            {tokenStatus.accessTokenPresent ? (
+              <div className="space-y-2">
+                <Badge className="bg-green-100 text-green-800">
+                  <CheckCircle className="w-3 h-3 mr-1" />
+                  Present
+                </Badge>
+                <p className="text-sm text-gray-600">
+                  Length: {tokenStatus.accessToken?.length || 0}
+                </p>
+              </div>
+            ) : (
+              <Badge className="bg-red-100 text-red-800">
+                <AlertCircle className="w-3 h-3 mr-1" />
+                Missing
+              </Badge>
+            )}
+          </div>
 
-			<div className="space-y-3">
-				<h4 className="font-medium">Test Actions</h4>
-				<div className="flex gap-2 flex-wrap">
-					<Button
-						onClick={handleManualRefresh}
-						disabled={refreshStatus === 'refreshing'}
-						className="bg-blue-600 hover:bg-blue-700"
-					>
-						{refreshStatus === 'refreshing' ? '🔄 Refreshing...' : '🔄 Manual Refresh'}
-					</Button>
+          <div className="p-3 bg-green-50 rounded-lg">
+            <h3 className="font-semibold text-gray-800 mb-2 flex items-center gap-2">
+              <RefreshCw className="w-4 h-4" />
+              Refresh Token
+            </h3>
+            {tokenStatus.refreshTokenPresent ? (
+              <div className="space-y-2">
+                <Badge className="bg-green-100 text-green-800">
+                  <CheckCircle className="w-3 h-3 mr-1" />
+                  Present
+                </Badge>
+                <p className="text-sm text-gray-600">
+                  Length: {tokenStatus.refreshToken?.length || 0}
+                </p>
+              </div>
+            ) : (
+              <Badge className="bg-red-100 text-red-800">
+                <AlertCircle className="w-3 h-3 mr-1" />
+                Missing
+              </Badge>
+            )}
+          </div>
 
-					<Button
-						onClick={handleResetTimer}
-						variant="outline"
-						className="border-blue-600 text-blue-600 hover:bg-blue-50"
-					>
-						⏰ Reset Timer
-					</Button>
-				</div>
+          <div className="p-3 bg-purple-50 rounded-lg">
+            <h3 className="font-semibold text-gray-800 mb-2 flex items-center gap-2">
+              <Clock className="w-4 h-4" />
+              Refresh Service
+            </h3>
+            {tokenStatus.refreshServiceRunning ? (
+              <div className="space-y-2">
+                <Badge className="bg-green-100 text-green-800">
+                  <Play className="w-3 h-3 mr-1" />
+                  Running
+                </Badge>
+                <p className="text-sm text-gray-600">
+                  Auto-refresh active
+                </p>
+              </div>
+            ) : (
+              <Badge className="bg-red-100 text-red-800">
+                <Pause className="w-3 h-3 mr-1" />
+                Stopped
+              </Badge>
+            )}
+          </div>
+        </div>
 
-				{refreshStatus !== 'idle' && (
-					<div className={`text-sm p-2 rounded ${
-						refreshStatus === 'success' ? 'bg-green-100 text-green-800' :
-						refreshStatus === 'failed' ? 'bg-red-100 text-red-800' :
-						refreshStatus === 'timer-reset' ? 'bg-blue-100 text-blue-800' :
-						'bg-gray-100 text-gray-800'
-					}`}>
-						{refreshStatus === 'success' && '✅ Token refreshed successfully!'}
-						{refreshStatus === 'failed' && '❌ Token refresh failed!'}
-						{refreshStatus === 'timer-reset' && '⏰ Refresh timer has been reset'}
-						{refreshStatus === 'refreshing' && '🔄 Refreshing token...'}
-					</div>
-				)}
-			</div>
+        {/* Test Controls */}
+        <div className="space-y-4">
+          <h3 className="font-semibold text-gray-800">Test Controls</h3>
+          
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+            <Button onClick={testTokenStorage} variant="outline" size="sm">
+              Test Storage
+            </Button>
+            <Button onClick={testTokenRefresh} variant="outline" size="sm" disabled={!tokenStatus.refreshTokenPresent}>
+              Manual Refresh
+            </Button>
+            <Button onClick={startRefreshService} variant="outline" size="sm" disabled={!tokenStatus.refreshTokenPresent}>
+              Start Service
+            </Button>
+            <Button onClick={stopRefreshService} variant="outline" size="sm">
+              Stop Service
+            </Button>
+          </div>
+          
+          <div className="grid grid-cols-2 gap-2">
+            <Button onClick={resetRefreshService} variant="outline" size="sm">
+              Reset Service
+            </Button>
+            <Button onClick={clearTokens} variant="outline" size="sm" className="text-red-600">
+              Clear Tokens
+            </Button>
+          </div>
+        </div>
 
-			<div className="mt-4 p-3 bg-blue-50 rounded text-sm">
-				<h5 className="font-medium mb-1">💡 How it works:</h5>
-				<ul className="space-y-1 text-blue-700">
-					<li>• Tokens automatically refresh 3 minutes before expiration</li>
-					<li>• Manual refresh button tests the refresh mechanism</li>
-					<li>• Timer reset restarts the automatic refresh countdown</li>
-					<li>• Watch the "Time until expiration" counter decrease</li>
-					<li>• You should never be logged out automatically anymore!</li>
-				</ul>
-			</div>
-		</div>
-	);
-}
+        {/* Instructions */}
+        <div className="p-3 bg-yellow-50 rounded-lg">
+          <h3 className="font-semibold text-gray-800 mb-2">How to Test</h3>
+          <ol className="text-sm text-gray-600 space-y-1 list-decimal list-inside">
+            <li>Ensure both tokens are present (green badges above)</li>
+            <li>Click "Start Service" to begin automatic refresh</li>
+            <li>Click "Manual Refresh" to test immediate token refresh</li>
+            <li>Watch console logs for detailed refresh process</li>
+            <li>Refresh service should stay "Running" (green badge)</li>
+          </ol>
+        </div>
+
+        {/* User Info */}
+        <div className="p-3 bg-gray-50 rounded-lg">
+          <h3 className="font-semibold text-gray-800 mb-2">User Information</h3>
+          <p className="text-sm text-gray-600">Email: {user?.email || 'Unknown'}</p>
+          <p className="text-sm text-gray-600">Name: {user?.full_name || 'Unknown'}</p>
+          <p className="text-sm text-gray-600">Authenticated: {isAuthenticated ? 'Yes' : 'No'}</p>
+        </div>
+      </CardContent>
+    </Card>
+  );
+};
+
+export default TokenRefreshTest;

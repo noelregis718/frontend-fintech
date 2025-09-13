@@ -1,5 +1,6 @@
 import { getToken, getRefreshToken, setToken, setRefreshToken, removeToken, removeRefreshToken } from '../storage/tokenStorage';
 import { AuthService } from '../api/authService';
+import { extractTokensFromResponse } from '../../utils/tokenUtils';
 
 class TokenRefreshService {
 	constructor() {
@@ -14,8 +15,8 @@ class TokenRefreshService {
 		// Default token lifetime (15 minutes)
 		this.TOKEN_LIFETIME_MS = 15 * 60 * 1000; // 15 minutes
 		
-		// Start automatic refresh when service is initialized
-		this.startAutomaticRefresh();
+		// Don't start automatic refresh in constructor - wait for tokens to be available
+		console.log('🔄 TokenRefreshService initialized - waiting for tokens');
 	}
 
 	/**
@@ -110,8 +111,15 @@ class TokenRefreshService {
 		console.log('🔄 Starting automatic token refresh service...');
 		
 		const token = getToken();
+		const refreshToken = getRefreshToken();
+		
 		if (!token) {
-			console.log('❌ No token found, cannot start automatic refresh');
+			console.log('❌ No access token found, cannot start automatic refresh');
+			return;
+		}
+		
+		if (!refreshToken) {
+			console.log('❌ No refresh token found, cannot start automatic refresh');
 			return;
 		}
 
@@ -182,20 +190,8 @@ class TokenRefreshService {
 			console.log('🔄 Calling refresh token API...');
 			const response = await AuthService.refreshToken(refreshToken);
 			
-			// Handle different response structures (support nested tokens)
-			const root = response?.data?.data || response?.data || {};
-			const tokensNode = root.tokens || root.token || {};
-			const newAccessToken =
-				root.access_token ||
-				root.token ||
-				tokensNode.access_token ||
-				tokensNode.token || null;
-			const newRefreshToken =
-				root.refresh_token ||
-				root.refreshToken ||
-				tokensNode.refresh_token ||
-				tokensNode.refreshToken ||
-				refreshToken;
+			// Extract tokens using standardized utility
+			const { accessToken: newAccessToken, refreshToken: newRefreshToken, user } = extractTokensFromResponse(response);
 			
 			if (!newAccessToken) {
 				throw new Error('No access token in refresh response');
@@ -213,7 +209,7 @@ class TokenRefreshService {
 			this.notifySubscribers({
 				access_token: newAccessToken,
 				refresh_token: newRefreshToken,
-				user: data.user
+				user: user || null
 			});
 			
 			// Schedule the next refresh
@@ -222,7 +218,7 @@ class TokenRefreshService {
 			return {
 				access_token: newAccessToken,
 				refresh_token: newRefreshToken,
-				user: data.user
+				user: user || null
 			};
 			
 		} catch (error) {

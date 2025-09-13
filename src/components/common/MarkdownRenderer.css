@@ -1,0 +1,92 @@
+/* Custom styles for markdown content in chat messages */
+.markdown-content {
+  line-height: 1.6;
+}
+
+.markdown-content h1,
+.markdown-content h2,
+.markdown-content h3,
+.markdown-content h4 {
+  margin-top: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.markdown-content h1:first-child,
+.markdown-content h2:first-child,
+.markdown-content h3:first-child,
+.markdown-content h4:first-child {
+  margin-top: 0;
+}
+
+.markdown-content p:last-child {
+  margin-bottom: 0;
+}
+
+.markdown-content ul:last-child,
+.markdown-content ol:last-child {
+  margin-bottom: 0;
+}
+
+.markdown-content pre {
+  margin: 0.5rem 0;
+}
+
+.markdown-content blockquote {
+  margin: 0.5rem 0;
+}
+
+.markdown-content table {
+  font-size: 0.875rem;
+}
+
+/* Ensure proper spacing in chat context */
+.markdown-content > *:first-child {
+  margin-top: 0;
+}
+
+.markdown-content > *:last-child {
+  margin-bottom: 0;
+}
+
+/* Code highlighting adjustments for chat */
+.markdown-content pre code {
+  background: transparent;
+  padding: 0;
+  border-radius: 0;
+  font-size: 0.8rem;
+}
+
+/* Inline code styling in chat */
+.markdown-content p code,
+.markdown-content li code {
+  background-color: rgba(0, 0, 0, 0.1);
+  color: inherit;
+  font-weight: 500;
+}
+
+/* List styling improvements */
+.markdown-content ul,
+.markdown-content ol {
+  padding-left: 1.25rem;
+}
+
+.markdown-content li {
+  margin-bottom: 0.25rem;
+}
+
+/* Link styling in chat context */
+.markdown-content a {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* Blockquote styling for chat */
+.markdown-content blockquote {
+  border-left-width: 3px;
+  padding-left: 0.75rem;
+  padding-top: 0.5rem;
+  padding-bottom: 0.5rem;
+  margin: 0.5rem 0;
+  background-color: rgba(99, 102, 241, 0.05);
+  border-left-color: #6366f1;
+}

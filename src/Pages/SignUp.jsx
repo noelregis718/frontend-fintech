@@ -13,6 +13,7 @@ import { AuthService } from '../services/api/authService';
 import { useAuth } from '../services/auth/AuthContext';
 import { setToken as persistToken, setRefreshToken } from '../services/storage/tokenStorage';
 import tokenRefreshService from '../services/auth/tokenRefreshService';
+import { extractTokensFromResponse } from '../utils/tokenUtils';
 import { hasCompletedOnboarding } from '../services/storage/onboardingStorage';
 import toast from 'react-hot-toast';
 
@@ -92,15 +93,24 @@ export default function SignUp() {
         const response = await AuthService.register(signupData);
         
         // Extract token and user data from response for new users
-        const payload = response?.data?.data || response?.data || {};
-        const token = payload?.tokens?.access_token || payload?.access_token || payload?.token;
-        const refreshToken = payload?.tokens?.refresh_token || payload?.refresh_token || null;
-        const user = payload?.user || payload;
+        const { accessToken: token, refreshToken, user } = extractTokensFromResponse(response);
+        
+        console.log('🔄 SignUp - Token extraction result:', {
+          hasAccessToken: !!token,
+          hasRefreshToken: !!refreshToken,
+          accessTokenLength: token?.length || 0,
+          refreshTokenLength: refreshToken?.length || 0
+        });
         
         if (token) {
           // Store tokens and update auth context for new user
           persistToken(token);
-          if (refreshToken) setRefreshToken(refreshToken);
+          if (refreshToken) {
+            console.log('🔄 SignUp - Storing refresh token');
+            setRefreshToken(refreshToken);
+          } else {
+            console.warn('⚠️ SignUp - No refresh token to store');
+          }
           tokenRefreshService.resetTimer();
           dispatch({ type: 'LOGIN_SUCCESS', payload: { user, token } });
           
@@ -130,15 +140,24 @@ export default function SignUp() {
             console.log('🔍 AuthService.login response:', response);
         
         // Extract token and user data from response
-        const payload = response?.data?.data || response?.data || {};
-        const token = payload?.tokens?.access_token || payload?.access_token || payload?.token;
-        const refreshToken = payload?.tokens?.refresh_token || payload?.refresh_token || null;
-        const user = payload?.user || payload;
+        const { accessToken: token, refreshToken, user } = extractTokensFromResponse(response);
+        
+        console.log('🔄 Login - Token extraction result:', {
+          hasAccessToken: !!token,
+          hasRefreshToken: !!refreshToken,
+          accessTokenLength: token?.length || 0,
+          refreshTokenLength: refreshToken?.length || 0
+        });
         
         if (token) {
           // Store tokens and update auth context
           persistToken(token);
-          if (refreshToken) setRefreshToken(refreshToken);
+          if (refreshToken) {
+            console.log('🔄 Login - Storing refresh token');
+            setRefreshToken(refreshToken);
+          } else {
+            console.warn('⚠️ Login - No refresh token to store');
+          }
           tokenRefreshService.resetTimer();
           dispatch({ type: 'LOGIN_SUCCESS', payload: { user, token } });
           

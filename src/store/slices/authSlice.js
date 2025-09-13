@@ -1,16 +1,31 @@
 import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
 import { AuthService } from '../../services/api/authService';
-import { setToken as persistToken, removeToken, getToken } from '../../services/storage/tokenStorage';
+import { setToken as persistToken, setRefreshToken, removeToken, removeRefreshToken, getToken } from '../../services/storage/tokenStorage';
+import { extractTokensFromResponse } from '../../utils/tokenUtils';
 
 export const loginUser = createAsyncThunk('auth/login', async (credentials, { rejectWithValue }) => {
 	try {
 		const res = await AuthService.login(credentials);
-		// Backend returns { success, message, data: { user, tokens } }
-		// normalize to support either res.data.tokens or res.data.data.tokens
-		const payload = res?.data?.data || res?.data || {};
-		const token = payload?.tokens?.access_token;
+		// Extract tokens using standardized utility
+		const { accessToken: token, refreshToken, user } = extractTokensFromResponse(res);
+		
+		console.log('🔄 AuthSlice - Token extraction result:', {
+			hasAccessToken: !!token,
+			hasRefreshToken: !!refreshToken,
+			accessTokenLength: token?.length || 0,
+			refreshTokenLength: refreshToken?.length || 0
+		});
+		
+		// Store both tokens
 		if (token) persistToken(token);
-		return payload || {};
+		if (refreshToken) {
+			console.log('🔄 AuthSlice - Storing refresh token');
+			setRefreshToken(refreshToken);
+		} else {
+			console.warn('⚠️ AuthSlice - No refresh token to store');
+		}
+		
+		return { user, token, refreshToken };
 	} catch (e) {
 		return rejectWithValue(e?.response?.data?.message || 'Login failed');
 	}
@@ -31,6 +46,7 @@ const authSlice = createSlice({
 			state.token = null;
 			state.isAuthenticated = false;
 			removeToken();
+			removeRefreshToken();
 		},
 	},
 	extraReducers: (builder) => {

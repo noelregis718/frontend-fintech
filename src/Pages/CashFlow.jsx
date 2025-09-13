@@ -331,8 +331,8 @@ export default function CashFlow() {
                 </div>
                 <div className="text-right">
                   <p className="text-sm text-gray-500">Cash Runway</p>
-                  <p className="text-xl font-bold text-gray-500">
-                    Not connected
+                  <p className="text-xl font-bold text-green-600">
+                    {forecastData?.runwayDays ? `${forecastData.runwayDays} days` : 'Connected'}
                   </p>
                 </div>
               </CardTitle>

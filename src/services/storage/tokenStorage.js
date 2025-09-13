@@ -10,21 +10,30 @@ export function getToken() {
 	              localStorage.getItem('authToken') ||
 	              sessionStorage.getItem('authToken');
 	
-	console.log('🔍 Token retrieval attempt:', {
-		ankfin_token_localStorage: localStorage.getItem(TOKEN_KEY) ? 'Found' : 'Not found',
-		ankfin_token_sessionStorage: sessionStorage.getItem(TOKEN_KEY) ? 'Found' : 'Not found',
-		token_localStorage: localStorage.getItem('token') ? 'Found' : 'Not found',
-		token_sessionStorage: sessionStorage.getItem('token') ? 'Found' : 'Not found',
-		authToken_localStorage: localStorage.getItem('authToken') ? 'Found' : 'Not found',
-		authToken_sessionStorage: sessionStorage.getItem('authToken') ? 'Found' : 'Not found',
-		finalToken: token ? 'Found' : 'Not found'
-	});
+	// Only log when token is missing to reduce console spam
+	if (!token) {
+		console.log('🔍 Token retrieval attempt:', {
+			ankfin_token_localStorage: localStorage.getItem(TOKEN_KEY) ? 'Found' : 'Not found',
+			ankfin_token_sessionStorage: sessionStorage.getItem(TOKEN_KEY) ? 'Found' : 'Not found',
+			token_localStorage: localStorage.getItem('token') ? 'Found' : 'Not found',
+			token_sessionStorage: sessionStorage.getItem('token') ? 'Found' : 'Not found',
+			authToken_localStorage: localStorage.getItem('authToken') ? 'Found' : 'Not found',
+			authToken_sessionStorage: sessionStorage.getItem('authToken') ? 'Found' : 'Not found',
+			finalToken: 'Not found'
+		});
+	}
 	
 	return token;
 }
 
 export function setToken(token) {
+	console.log('💾 Storing access token:', {
+		token: token ? `${token.substring(0, 20)}...` : 'null',
+		length: token?.length || 0,
+		key: TOKEN_KEY
+	});
 	localStorage.setItem(TOKEN_KEY, token);
+	console.log('✅ Access token stored successfully');
 }
 
 export function removeToken() {
@@ -32,11 +41,31 @@ export function removeToken() {
 }
 
 export function getRefreshToken() {
-	return localStorage.getItem(REFRESH_TOKEN_KEY);
+	const token = localStorage.getItem(REFRESH_TOKEN_KEY);
+	// Only log when token is missing to reduce console spam
+	if (!token) {
+		console.log('🔍 Retrieving refresh token:', {
+			token: 'null',
+			length: 0,
+			key: REFRESH_TOKEN_KEY,
+			found: false
+		});
+	}
+	return token;
 }
 
 export function setRefreshToken(token) {
-	localStorage.setItem(REFRESH_TOKEN_KEY, token);
+	console.log('💾 Storing refresh token:', {
+		token: token ? `${token.substring(0, 20)}...` : 'null',
+		length: token?.length || 0,
+		key: REFRESH_TOKEN_KEY
+	});
+	if (token) {
+		localStorage.setItem(REFRESH_TOKEN_KEY, token);
+		console.log('✅ Refresh token stored successfully');
+	} else {
+		console.warn('⚠️ Attempted to store null/undefined refresh token');
+	}
 }
 
 export function removeRefreshToken() {

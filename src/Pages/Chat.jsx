@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card"
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Badge } from "../components/ui/badge";
+import MarkdownRenderer from "../components/common/MarkdownRenderer";
 import { 
   MessageCircle, 
   Send, 
@@ -197,7 +198,13 @@ export default function Chat() {
                           ? 'bg-indigo-600 text-white rounded-br-lg' 
                           : 'bg-slate-100 text-gray-800 rounded-bl-lg'
                       }`}>
-                        <p className="whitespace-pre-wrap text-sm">{message.message}</p>
+                        {message.sender === 'user' ? (
+                          <p className="whitespace-pre-wrap text-sm">{message.message}</p>
+                        ) : (
+                          <div className="text-sm">
+                            <MarkdownRenderer content={message.message} />
+                          </div>
+                        )}
                         
                         {/* Show additional schema information for AI messages */}
                         {message.sender === 'ai' && (
