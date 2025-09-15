@@ -68,7 +68,7 @@ export default function HeroSection({ user, financialSummary, loading, error }) 
                 <div className="flex gap-x-6">
                   <div className="flex items-center gap-2">
                     <Brain className="w-4 h-4" />
-                    <span className="text-sm">
+                    <span className="text-sm whitespace-nowrap">
                       {loading ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
                       ) : (
@@ -78,7 +78,7 @@ export default function HeroSection({ user, financialSummary, loading, error }) 
                   </div>
                   <div className="flex items-center gap-2">
                     <Target className="w-4 h-4" />
-                    <span className="text-sm">
+                    <span className="text-sm whitespace-nowrap">
                       {loading ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
                       ) : (
@@ -89,7 +89,7 @@ export default function HeroSection({ user, financialSummary, loading, error }) 
                 </div>
                 <div className="flex items-center gap-2">
                   <TrendingUp className="w-4 h-4" />
-                  <span className="text-sm">
+                  <span className="text-sm whitespace-nowrap">
                     {loading ? (
                       <Loader2 className="w-4 h-4 animate-spin" />
                     ) : (
@@ -101,7 +101,19 @@ export default function HeroSection({ user, financialSummary, loading, error }) 
             </div>
 
             <div className="grid grid-cols-2 gap-5 w-full lg:w-auto lg:min-w-64">
-              <div className="bg-white/10 backdrop-blur-sm rounded-lg p-4 border border-white/20">
+              <motion.div 
+                className="bg-white/10 backdrop-blur-sm rounded-lg p-4 border border-white/20 cursor-pointer"
+                whileHover={{ 
+                  scale: 1.02,
+                  backgroundColor: "rgba(255, 255, 255, 0.15)",
+                  borderColor: "rgba(255, 255, 255, 0.3)",
+                  boxShadow: "0 10px 25px rgba(0, 0, 0, 0.2)"
+                }}
+                transition={{ 
+                  duration: 0.2,
+                  ease: "easeInOut"
+                }}
+              >
                 <div className="flex items-start justify-between mb-3">
                   <p className="text-sm text-indigo-200">Total Balance</p>
                   <Button
@@ -134,9 +146,21 @@ export default function HeroSection({ user, financialSummary, loading, error }) 
                     </span>
                   </div>
                 </div>
-              </div>
+              </motion.div>
 
-              <div className="bg-white/10 backdrop-blur-sm rounded-lg p-4 border border-white/20">
+              <motion.div 
+                className="bg-white/10 backdrop-blur-sm rounded-lg p-4 border border-white/20 cursor-pointer"
+                whileHover={{ 
+                  scale: 1.02,
+                  backgroundColor: "rgba(255, 255, 255, 0.15)",
+                  borderColor: "rgba(255, 255, 255, 0.3)",
+                  boxShadow: "0 10px 25px rgba(0, 0, 0, 0.2)"
+                }}
+                transition={{ 
+                  duration: 0.2,
+                  ease: "easeInOut"
+                }}
+              >
                 <p className="text-sm text-indigo-200 mb-3">Next AI Action</p>
                 <div className="space-y-1">
                    <p className="font-bold text-white">
@@ -146,7 +170,7 @@ export default function HeroSection({ user, financialSummary, loading, error }) 
                     AI will help you manage your upcoming payments.
                   </p>
                 </div>
-              </div>
+              </motion.div>
             </div>
           </div>
         </CardContent>

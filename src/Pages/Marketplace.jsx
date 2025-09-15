@@ -144,7 +144,18 @@ export default function Marketplace() {
             </div>
             <p className="text-gray-600">AI-curated financial products tailored to your goals and needs.</p>
           </div>
-          <Badge className="bg-violet-600 text-white px-3 py-1 rounded-full">⚡ AI Personalized</Badge>
+          <motion.div
+            whileHover={{ 
+              scale: 1.05
+            }}
+            transition={{ 
+              duration: 0.2,
+              ease: "easeInOut"
+            }}
+            className="cursor-pointer"
+          >
+            <Badge className="bg-violet-600 text-white px-3 py-1 rounded-full hover:bg-violet-700 transition-all duration-200 focus:outline-none focus:ring-0">⚡ AI Personalized</Badge>
+          </motion.div>
         </motion.div>
 
         {/* Search and Filter Row */}

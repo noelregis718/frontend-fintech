@@ -478,8 +478,6 @@ export default function ReceiptsPage() {
   // Get authentication state from AuthContext
   const { user, isAuthenticated, loading: authLoading } = useAuth();
   
-  // State for upload modal
-  const [showUploadModal, setShowUploadModal] = useState(false);
   
   // Use the hook for backend integration - only execute when authenticated
   // Pass proper default parameters that the backend expects
@@ -586,17 +584,11 @@ export default function ReceiptsPage() {
     <div className="min-h-screen p-6 bg-slate-50">
       <div className="max-w-5xl mx-auto space-y-8">
         {/* Header */}
-        <div className="flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">Receipt Capture</h1>
-            <p className="text-gray-600 mt-2">
-              Upload and manage your receipts with AI-powered extraction
-            </p>
-          </div>
-          <Button onClick={() => setShowUploadModal(true)} className="flex items-center gap-2 bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white">
-            <Upload className="w-4 h-4" />
-            Upload Receipt
-          </Button>
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Receipt Capture</h1>
+          <p className="text-gray-600 mt-2">
+            Upload and manage your receipts with AI-powered extraction
+          </p>
         </div>
 
 

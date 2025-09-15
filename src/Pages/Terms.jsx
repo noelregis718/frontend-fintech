@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowLeft, FileText, Scale, Shield, AlertCircle, BookOpen, Gavel, User, CreditCard, Brain, XCircle, RotateCcw, Edit3, Mail, MapPin, ChevronDown, ChevronUp, CheckCircle, Clock, Users, Zap, Target, Star, Heart, Sparkles, ScrollText, Layers, Compass, Globe, Lock, Eye, Database, Settings, Award, TrendingUp, BarChart3, PieChart, Activity, MessageCircle, Crown, Calendar, Play, Pause } from 'lucide-react';
+import { ArrowLeft, FileText, Scale, Shield, AlertCircle, BookOpen, Gavel, User, CreditCard, Brain, XCircle, RotateCcw, Edit3, Mail, MapPin, ChevronDown, ChevronUp, CheckCircle, Clock, Users, Zap, Target, Star, Heart, Sparkles, ScrollText, Layers, Compass, Globe, Lock, Eye, Database, Settings, Award, TrendingUp, BarChart3, PieChart, Activity, MessageCircle, Crown, Calendar, Play, Pause, Monitor } from 'lucide-react';
 
 export default function Terms() {
   const navigate = useNavigate();
@@ -35,7 +35,7 @@ export default function Terms() {
     {
       id: 'description',
       title: 'Description of Service',
-      icon: Zap,
+      icon: Settings,
       color: 'from-blue-500 to-blue-600',
       bgColor: 'from-blue-50 to-blue-100',
       borderColor: 'border-blue-200',
@@ -167,7 +167,7 @@ export default function Terms() {
           {/* Progress Indicator */}
           <div className="text-center mb-16">
             <div className="inline-flex items-center space-x-2 bg-white/80 backdrop-blur-sm text-purple-700 px-6 py-3 rounded-full text-sm font-medium mb-8 shadow-lg border border-purple-100 transition-all duration-300 hover:bg-purple-50 hover:shadow-xl hover:scale-105 hover:-translate-y-1 cursor-pointer group">
-              <BarChart3 className="w-4 h-4 group-hover:rotate-12 transition-transform duration-300" />
+              <Monitor className="w-4 h-4 group-hover:rotate-12 transition-transform duration-300" />
               <span>Step {currentStep + 1} of {termsSteps.length}</span>
               {isPaused && <span className="text-xs text-gray-500 ml-2">(Paused - Click slide to resume)</span>}
             </div>

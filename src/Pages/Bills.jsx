@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { BillService } from "../services/api/billService";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Button } from "../components/ui/button";
@@ -32,6 +33,7 @@ import { useAuth } from "../services/auth/AuthContext";
 import { toast } from "react-hot-toast";
 
 export default function Bills() {
+  const navigate = useNavigate();
   const [isScanning, setIsScanning] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
@@ -110,6 +112,13 @@ export default function Bills() {
     } finally {
       setIsScanning(false);
     }
+  };
+
+  const handleSettingsClick = () => {
+    navigate('/user');
+    setTimeout(() => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }, 100);
   };
 
   const toggleAutopay = async (billId, enabled) => {
@@ -277,72 +286,111 @@ export default function Bills() {
         {/* Summary Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
           {/* Due in 7 Days */}
-          <Card className="bg-white shadow-sm border-0">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-gray-600 mb-1">Due in 7 Days</p>
-                  <p className="text-2xl font-bold text-gray-900">
-                    ${bills.filter(bill => {
-                      const dueDate = new Date(bill.due_date);
-                      const today = new Date();
-                      const diffTime = dueDate - today;
-                      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-                      return diffDays <= 7 && diffDays >= 0 && bill.status !== 'paid';
-                    }).reduce((sum, bill) => sum + parseFloat(bill.amount), 0).toFixed(2)}
-                  </p>
-                  <p className="text-sm text-gray-500">
-                    {bills.filter(bill => {
-                      const dueDate = new Date(bill.due_date);
-                      const today = new Date();
-                      const diffTime = dueDate - today;
-                      const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-                      return diffDays <= 7 && diffDays >= 0 && bill.status !== 'paid';
-                    }).length} bills
-                  </p>
+          <motion.div
+            whileHover={{ 
+              scale: 1.02,
+              backgroundColor: "rgba(251, 146, 60, 0.05)",
+              boxShadow: "0 8px 25px rgba(251, 146, 60, 0.15)"
+            }}
+            transition={{ 
+              duration: 0.2,
+              ease: "easeInOut"
+            }}
+            className="cursor-pointer"
+          >
+            <Card className="bg-white shadow-sm border-0 hover:border-orange-200 transition-all duration-200">
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-gray-600 mb-1">Due in 7 Days</p>
+                    <p className="text-2xl font-bold text-gray-900">
+                      ${bills.filter(bill => {
+                        const dueDate = new Date(bill.due_date);
+                        const today = new Date();
+                        const diffTime = dueDate - today;
+                        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                        return diffDays <= 7 && diffDays >= 0 && bill.status !== 'paid';
+                      }).reduce((sum, bill) => sum + parseFloat(bill.amount), 0).toFixed(2)}
+                    </p>
+                    <p className="text-sm text-gray-500">
+                      {bills.filter(bill => {
+                        const dueDate = new Date(bill.due_date);
+                        const today = new Date();
+                        const diffTime = dueDate - today;
+                        const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                        return diffDays <= 7 && diffDays >= 0 && bill.status !== 'paid';
+                      }).length} bills
+                    </p>
+                  </div>
+                  <div className="w-12 h-12 bg-orange-100 rounded-lg flex items-center justify-center">
+                    <Calendar className="w-6 h-6 text-orange-600" />
+                  </div>
                 </div>
-                <div className="w-12 h-12 bg-orange-100 rounded-lg flex items-center justify-center">
-                  <Calendar className="w-6 h-6 text-orange-600" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          </motion.div>
 
           {/* On Autopay */}
-          <Card className="bg-white shadow-sm border-0">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-gray-600 mb-1">On Autopay</p>
-                  <p className="text-2xl font-bold text-gray-900">
-                    {bills.filter(bill => bill.autopay_enabled).length}
-                  </p>
-                  <p className="text-sm text-green-600">AI optimized</p>
+          <motion.div
+            whileHover={{ 
+              scale: 1.02,
+              backgroundColor: "rgba(34, 197, 94, 0.05)",
+              boxShadow: "0 8px 25px rgba(34, 197, 94, 0.15)"
+            }}
+            transition={{ 
+              duration: 0.2,
+              ease: "easeInOut"
+            }}
+            className="cursor-pointer"
+          >
+            <Card className="bg-white shadow-sm border-0 hover:border-green-200 transition-all duration-200">
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-gray-600 mb-1">On Autopay</p>
+                    <p className="text-2xl font-bold text-gray-900">
+                      {bills.filter(bill => bill.autopay_enabled).length}
+                    </p>
+                    <p className="text-sm text-green-600">AI optimized</p>
+                  </div>
+                  <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
+                    <Zap className="w-6 h-6 text-green-600" />
+                  </div>
                 </div>
-                <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
-                  <Zap className="w-6 h-6 text-green-600" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          </motion.div>
 
           {/* Monthly Total */}
-          <Card className="bg-white shadow-sm border-0">
-            <CardContent className="p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-gray-600 mb-1">Monthly Total</p>
-                  <p className="text-2xl font-bold text-gray-900">
-                    ${bills.filter(bill => bill.frequency === 'monthly').reduce((sum, bill) => sum + parseFloat(bill.amount), 0).toFixed(2)}
-                  </p>
-                  <p className="text-sm text-gray-500">All recurring</p>
+          <motion.div
+            whileHover={{ 
+              scale: 1.02,
+              backgroundColor: "rgba(59, 130, 246, 0.05)",
+              boxShadow: "0 8px 25px rgba(59, 130, 246, 0.15)"
+            }}
+            transition={{ 
+              duration: 0.2,
+              ease: "easeInOut"
+            }}
+            className="cursor-pointer"
+          >
+            <Card className="bg-white shadow-sm border-0 hover:border-blue-200 transition-all duration-200">
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-gray-600 mb-1">Monthly Total</p>
+                    <p className="text-2xl font-bold text-gray-900">
+                      ${bills.filter(bill => bill.frequency === 'monthly').reduce((sum, bill) => sum + parseFloat(bill.amount), 0).toFixed(2)}
+                    </p>
+                    <p className="text-sm text-gray-500">All recurring</p>
+                  </div>
+                  <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                    <Receipt className="w-6 h-6 text-blue-600" />
+                  </div>
                 </div>
-                <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
-                  <Receipt className="w-6 h-6 text-blue-600" />
-                </div>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          </motion.div>
         </div>
 
         {/* Your Bills Section */}
@@ -353,7 +401,12 @@ export default function Bills() {
                 <Receipt className="w-5 h-5 text-gray-600" />
                 <h2 className="text-lg font-semibold text-gray-900">Your Bills ({bills.length})</h2>
               </div>
-              <Button variant="ghost" size="sm">
+              <Button 
+                variant="ghost" 
+                size="sm"
+                onClick={handleSettingsClick}
+                className="cursor-pointer"
+              >
                 <Settings className="w-4 h-4" />
               </Button>
             </div>

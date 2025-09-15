@@ -20,6 +20,13 @@ import {
 
 export default function Pricing() {
   const navigate = useNavigate();
+
+  const handleFeaturesNavigation = () => {
+    navigate('/features');
+    setTimeout(() => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }, 100);
+  };
   const goto = (path) => { navigate(path); if (typeof window !== 'undefined') { window.scrollTo({ top: 0, behavior: 'smooth' }); } };
   const [billingPeriod, setBillingPeriod] = useState('monthly');
   const [expandedFaq, setExpandedFaq] = useState(null);
@@ -604,7 +611,7 @@ export default function Pricing() {
                 <ArrowRight className="w-4 h-4" />
               </button>
               <button 
-                onClick={() => navigate('/features')}
+                onClick={handleFeaturesNavigation}
                 className="px-6 py-3 bg-transparent border-2 border-white text-white rounded-xl font-semibold text-sm md:text-base hover:bg-white hover:text-purple-600 transition-all flex items-center space-x-3"
               >
                 <span>Learn More</span>

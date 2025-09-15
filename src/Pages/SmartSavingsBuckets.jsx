@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { motion } from 'framer-motion';
 import { Button } from '../components/ui/button';
 import { Card } from '../components/ui/card';
 import { Badge } from '../components/ui/badge';
@@ -108,10 +109,21 @@ export default function SmartSavingsBuckets() {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          <Badge variant="outline" className="border-green-200 bg-white text-green-700 px-3 py-1">
-            <Shield className="w-3 h-3 mr-1" />
-            FDIC Insured
-          </Badge>
+          <motion.div
+            whileHover={{ 
+              scale: 1.05
+            }}
+            transition={{ 
+              duration: 0.2,
+              ease: "easeInOut"
+            }}
+            className="cursor-pointer"
+          >
+            <Badge variant="outline" className="border-green-200 bg-white text-green-700 px-3 py-1 hover:bg-green-50 hover:border-green-300 hover:text-green-800 transition-all duration-200 focus:outline-none focus:ring-0">
+              <Shield className="w-3 h-3 mr-1" />
+              FDIC Insured
+            </Badge>
+          </motion.div>
           <Button 
             className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white px-4 py-2 rounded-lg"
             onClick={handleCreateBucket}
@@ -125,46 +137,85 @@ export default function SmartSavingsBuckets() {
       {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
         {/* Total Saved Card */}
-        <Card className="p-6 bg-white rounded-lg shadow-sm">
-          <div className="flex justify-between items-start">
-            <div>
-              <p className="text-sm text-gray-600 mb-1">Total Saved</p>
-              <p className="text-2xl font-bold text-gray-900">$0</p>
-              <p className="text-sm text-gray-500 mt-1">0 active buckets</p>
+        <motion.div
+          whileHover={{ 
+            scale: 1.02,
+            backgroundColor: "rgba(34, 197, 94, 0.05)",
+            boxShadow: "0 8px 25px rgba(34, 197, 94, 0.15)"
+          }}
+          transition={{ 
+            duration: 0.2,
+            ease: "easeInOut"
+          }}
+          className="cursor-pointer"
+        >
+          <Card className="p-6 bg-white rounded-lg shadow-sm hover:border-green-200 transition-all duration-200">
+            <div className="flex justify-between items-start">
+              <div>
+                <p className="text-sm text-gray-600 mb-1">Total Saved</p>
+                <p className="text-2xl font-bold text-gray-900">$0</p>
+                <p className="text-sm text-gray-500 mt-1">0 active buckets</p>
+              </div>
+              <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
+                <Wallet className="w-5 h-5 text-green-600" />
+              </div>
             </div>
-            <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
-              <Wallet className="w-5 h-5 text-green-600" />
-            </div>
-          </div>
-        </Card>
+          </Card>
+        </motion.div>
 
         {/* Total Target Card */}
-        <Card className="p-6 bg-white rounded-lg shadow-sm">
-          <div className="flex justify-between items-start">
-            <div>
-              <p className="text-sm text-gray-600 mb-1">Total Target</p>
-              <p className="text-2xl font-bold text-gray-900">$0</p>
-              <p className="text-sm text-gray-500 mt-1">0% complete</p>
+        <motion.div
+          whileHover={{ 
+            scale: 1.02,
+            backgroundColor: "rgba(147, 51, 234, 0.05)",
+            boxShadow: "0 8px 25px rgba(147, 51, 234, 0.15)"
+          }}
+          transition={{ 
+            duration: 0.2,
+            ease: "easeInOut"
+          }}
+          className="cursor-pointer"
+        >
+          <Card className="p-6 bg-white rounded-lg shadow-sm hover:border-purple-200 transition-all duration-200">
+            <div className="flex justify-between items-start">
+              <div>
+                <p className="text-sm text-gray-600 mb-1">Total Target</p>
+                <p className="text-2xl font-bold text-gray-900">$0</p>
+                <p className="text-sm text-gray-500 mt-1">0% complete</p>
+              </div>
+              <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
+                <Target className="w-5 h-5 text-purple-600" />
+              </div>
             </div>
-            <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
-              <Target className="w-5 h-5 text-purple-600" />
-            </div>
-          </div>
-        </Card>
+          </Card>
+        </motion.div>
 
         {/* Monthly Auto-Save Card */}
-        <Card className="p-6 bg-white rounded-lg shadow-sm">
-          <div className="flex justify-between items-start">
-            <div>
-              <p className="text-sm text-gray-600 mb-1">Monthly Auto-Save</p>
-              <p className="text-2xl font-bold text-gray-900">$0</p>
-              <p className="text-sm text-gray-500 mt-1">AI optimized</p>
+        <motion.div
+          whileHover={{ 
+            scale: 1.02,
+            backgroundColor: "rgba(59, 130, 246, 0.05)",
+            boxShadow: "0 8px 25px rgba(59, 130, 246, 0.15)"
+          }}
+          transition={{ 
+            duration: 0.2,
+            ease: "easeInOut"
+          }}
+          className="cursor-pointer"
+        >
+          <Card className="p-6 bg-white rounded-lg shadow-sm hover:border-blue-200 transition-all duration-200">
+            <div className="flex justify-between items-start">
+              <div>
+                <p className="text-sm text-gray-600 mb-1">Monthly Auto-Save</p>
+                <p className="text-2xl font-bold text-gray-900">$0</p>
+                <p className="text-sm text-gray-500 mt-1">AI optimized</p>
+              </div>
+              <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+                <Zap className="w-5 h-5 text-blue-600" />
+              </div>
             </div>
-            <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
-              <Zap className="w-5 h-5 text-blue-600" />
-            </div>
-          </div>
-        </Card>
+          </Card>
+        </motion.div>
       </div>
 
       {/* Create Bucket Form - Inline */}

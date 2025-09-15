@@ -297,10 +297,21 @@ export default function CashFlow() {
                 <SelectItem value="365">365 Days</SelectItem>
               </SelectContent>
             </Select>
-            <Badge variant="secondary" className="bg-green-100 text-green-800 border-green-200 text-xs whitespace-nowrap">
-              <CheckCircle className="w-3 h-3 mr-1" />
-              97% Accurate
-            </Badge>
+            <motion.div
+              whileHover={{ 
+                scale: 1.05
+              }}
+              transition={{ 
+                duration: 0.2,
+                ease: "easeInOut"
+              }}
+              className="cursor-pointer"
+            >
+              <Badge variant="secondary" className="bg-green-100 text-green-800 border-green-200 text-xs whitespace-nowrap hover:bg-green-150 hover:border-green-300 hover:text-green-900 transition-all duration-200 focus:outline-none focus:ring-0">
+                <CheckCircle className="w-3 h-3 mr-1" />
+                97% Accurate
+              </Badge>
+            </motion.div>
           </div>
         </motion.div>
 
@@ -314,7 +325,7 @@ export default function CashFlow() {
             <CardHeader>
               <CardTitle className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <TrendingUp className="w-6 h-6 text-indigo-600" />
+                  <TrendingUp className="w-12 h-12 text-indigo-600" />
                   <div>
                     <span className="text-xl font-bold text-gray-800">
                       {timeframe === '1' ? '1-Day' :

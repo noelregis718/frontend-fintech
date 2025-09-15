@@ -5,6 +5,13 @@ import { ArrowLeft, Shield, Zap, Users, Target, Globe, Sparkles, TrendingUp, Che
 export default function About() {
   const navigate = useNavigate();
 
+  const handleFeaturesNavigation = () => {
+    navigate('/features');
+    setTimeout(() => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }, 100);
+  };
+
   return (
     <div className="min-h-screen bg-white">
       {/* Header (match Privacy page style) */}
@@ -341,7 +348,7 @@ export default function About() {
               Get Started Today
             </button>
             <button 
-              onClick={() => navigate('/features')}
+              onClick={handleFeaturesNavigation}
               className="inline-flex items-center justify-center px-6 py-3 rounded-xl border-2 border-white/30 text-white font-semibold hover:bg-white/10 transition-all duration-200 backdrop-blur-sm"
             >
               Learn More

@@ -96,7 +96,7 @@ export default function CashFlowPreview({ forecast }) {
       <CardHeader>
         <CardTitle className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <TrendingUp className="w-6 h-6 text-indigo-600" />
+            <TrendingUp className="w-12 h-12 text-indigo-600" />
             <div>
               <span className="text-xl font-bold text-gray-800">7-Day Cash Flow</span>
               {forecastData && (

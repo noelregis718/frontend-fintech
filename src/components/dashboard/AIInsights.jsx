@@ -53,33 +53,35 @@ export default function AIInsights({ forecast }) {
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.5, delay: index * 0.1 }}
-              className={`group flex items-start gap-3 p-3 rounded-lg border ${insight.color}`}
+              className={`group p-3 rounded-lg border ${insight.color}`}
           >
-            <div className={`p-3 rounded-full ${insight.color.split(' ')[1]}`}>
-                <insight.icon className={`w-4 h-4 ${insight.color.split(' ')[0]}`} />
-            </div>
-            <div className="flex-1 space-y-2">
-              <div className="flex items-center justify-between">
+            <div className="space-y-2">
+              <div className="flex items-center gap-2">
+                <insight.icon className={`w-5 h-5 ${insight.color.split(' ')[0]} flex-shrink-0`} />
+                <div className="flex items-center justify-between flex-1">
                   <h4 className="font-semibold text-gray-900">
-                  {insight.title}
-                </h4>
-                {insight.impact && (
-                  <p className={`font-semibold text-sm ${insight.color.split(' ')[0]}`}>
-                    {insight.impact}
-                  </p>
-                )}
+                    {insight.title}
+                  </h4>
+                  {insight.impact && (
+                    <p className={`font-semibold text-sm ${insight.color.split(' ')[0]}`}>
+                      {insight.impact}
+                    </p>
+                  )}
+                </div>
               </div>
+              <div className="ml-7">
                 <p className="text-gray-600 text-sm leading-relaxed">
-                {insight.description}
-              </p>
-              <Button 
-                variant="link" 
-                size="sm" 
-                className="p-0 h-auto text-indigo-600 -ml-1"
-              >
-                Learn More
-                <ArrowRight className="w-3 h-3 ml-1" />
-              </Button>
+                  {insight.description}
+                </p>
+                <Button 
+                  variant="link" 
+                  size="sm" 
+                  className="p-0 h-auto text-indigo-600"
+                >
+                  Learn More
+                  <ArrowRight className="w-3 h-3 ml-1" />
+                </Button>
+              </div>
             </div>
           </motion.div>
         ))}

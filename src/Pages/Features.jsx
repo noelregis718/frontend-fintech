@@ -19,6 +19,13 @@ import { Brain } from 'lucide-react';
 
 export default function Features() {
   const navigate = useNavigate();
+
+  const handlePricingNavigation = () => {
+    navigate('/pricing');
+    setTimeout(() => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }, 100);
+  };
   const goto = (path) => { navigate(path); if (typeof window !== 'undefined') { window.scrollTo({ top: 0, behavior: 'smooth' }); } };
 
   return (
@@ -45,7 +52,7 @@ export default function Features() {
             <nav className="flex items-center space-x-6">
               <span className="text-purple-600 font-semibold">Features</span>
               <button 
-                onClick={() => navigate('/pricing')}
+                onClick={handlePricingNavigation}
                 className="text-gray-700 hover:text-gray-900 transition-colors"
               >
                 Pricing
@@ -110,10 +117,10 @@ export default function Features() {
                   className="px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-xl font-semibold text-sm md:text-base hover:from-purple-700 hover:to-purple-900 transition-all flex items-center space-x-3 shadow-md"
                 >
                   <span>Start Free Trial</span>
-                  <ArrowRight className="w-4 h-4 text-purple-600" />
+                  <ArrowRight className="w-4 h-4 text-white" />
                 </button>
                 <button 
-                  onClick={() => navigate('/pricing')}
+                  onClick={handlePricingNavigation}
                   className="px-6 py-3 bg-white border-2 border-gray-300 text-gray-700 rounded-xl font-semibold text-sm md:text-base hover:bg-gray-50 transition-all flex items-center space-x-3"
                 >
                   <span>View Pricing</span>
@@ -394,7 +401,7 @@ export default function Features() {
               <ArrowRight className="w-4 h-4" />
             </button>
             <button 
-              onClick={() => navigate('/pricing')}
+              onClick={handlePricingNavigation}
               className="px-6 py-3 bg-transparent border-2 border-white text-white rounded-xl font-semibold text-sm md:text-base hover:bg-white hover:text-purple-600 transition-all flex items-center space-x-3"
             >
               <span>View Pricing Plans</span>

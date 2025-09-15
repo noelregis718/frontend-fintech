@@ -167,10 +167,21 @@ export default function Chat() {
                   <p className="text-sm text-gray-500">Your personal CFO assistant</p>
                 </div>
                  <div className="ml-auto flex gap-2">
-                   <Badge className="bg-gray-100 text-gray-800 border-gray-200">
-                     <Sparkles className="w-3 h-3 mr-1" />
-                     AI Powered
-                   </Badge>
+                   <motion.div
+                     whileHover={{ 
+                       scale: 1.05
+                     }}
+                     transition={{ 
+                       duration: 0.2,
+                       ease: "easeInOut"
+                     }}
+                     className="cursor-pointer"
+                   >
+                     <Badge className="bg-gray-100 text-gray-800 border-gray-200 hover:bg-indigo-50 hover:border-indigo-200 hover:text-indigo-700 transition-all duration-200 focus:outline-none focus:ring-0">
+                       <Sparkles className="w-3 h-3 mr-1" />
+                       AI Powered
+                     </Badge>
+                   </motion.div>
                  </div>
               </CardTitle>
             </CardHeader>
