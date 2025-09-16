@@ -478,31 +478,84 @@ export default function ReceiptsPage() {
   // Get authentication state from AuthContext
   const { user, isAuthenticated, loading: authLoading } = useAuth();
   
+  // Add error boundary state
+  const [hasError, setHasError] = useState(false);
   
-  // Use the hook for backend integration - only execute when authenticated
-  // Pass proper default parameters that the backend expects
+  
+  // Use the hook for backend integration - must be called at top level
+  let receiptsHookData;
+  try {
+    receiptsHookData = useReceipts({ 
+      limit: 10, // 10 receipts per page as requested
+      page: 1
+    }, isAuthenticated);
+  } catch (error) {
+    console.error('❌ Error calling useReceipts hook:', error);
+    receiptsHookData = null;
+  }
+
+  // Safely destructure with fallbacks
   const { 
-    receipts, 
-    loading: receiptsLoading, 
-    error: receiptsError, 
-    uploadReceipt, 
-    refetch 
-  } = useReceipts({ 
-    limit: 50,
-    page: 1
-  }, isAuthenticated);
+    receipts = [], 
+    allReceipts = [], // Get all receipts for total count
+    loading: receiptsLoading = false, 
+    error: receiptsError = null, 
+    uploadReceipt = () => Promise.resolve(), 
+    refetch = () => Promise.resolve(),
+    // Pagination state and functions
+    currentPage = 1,
+    totalPages = 1,
+    goToNextPage = () => {},
+    goToPrevPage = () => {},
+    hasNextPage = false,
+    hasPrevPage = false
+  } = receiptsHookData || {};
+
+  // Error boundary effect
+  useEffect(() => {
+    if (receiptsError) {
+      console.error('❌ Receipts error detected:', receiptsError);
+      setHasError(true);
+    } else {
+      setHasError(false);
+    }
+  }, [receiptsError]);
 
   // Debug: Log receipts data
   useEffect(() => {
     console.log('🔍 Receipts Page - Current state:', {
       receiptsCount: receipts?.length || 0,
+      allReceiptsCount: allReceipts?.length || 0,
       receiptsLoading,
       receiptsError: receiptsError?.message,
       isAuthenticated,
       authLoading,
+      currentPage,
+      totalPages,
+      hasNextPage,
+      hasPrevPage,
+      hasError,
       receipts: receipts?.slice(0, 2) // Log first 2 receipts for debugging
     });
-  }, [receipts, receiptsLoading, receiptsError, isAuthenticated, authLoading]);
+  }, [receipts, allReceipts, receiptsLoading, receiptsError, isAuthenticated, authLoading, currentPage, totalPages, hasNextPage, hasPrevPage, hasError]);
+
+  // Show error state if there's a critical error
+  if (hasError && receiptsError) {
+    return (
+      <div className="min-h-screen p-6 bg-gray-100 flex items-center justify-center">
+        <div className="bg-white rounded-lg shadow-lg p-8 max-w-md w-full text-center">
+          <h1 className="text-2xl font-bold text-gray-900 mb-4">Something went wrong</h1>
+          <p className="text-gray-600 mb-6">Please reload the page.</p>
+          <button 
+            onClick={() => window.location.reload()} 
+            className="bg-purple-600 hover:bg-purple-700 text-white font-medium py-2 px-6 rounded-lg transition-colors"
+          >
+            Reload
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   // Show loading state while AuthContext is initializing
   if (authLoading) {
@@ -597,9 +650,16 @@ export default function ReceiptsPage() {
 
         <Card className="bg-white shadow-sm border-0">
           <CardHeader>
-            <CardTitle className="flex items-center gap-3 text-gray-900">
-              <FileText className="w-5 h-5 text-indigo-600" />
-              Recent Receipts
+            <CardTitle className="flex items-center justify-between text-gray-900">
+              <div className="flex items-center gap-3">
+                <FileText className="w-5 h-5 text-indigo-600" />
+                Recent Receipts
+              </div>
+              {allReceipts && allReceipts.length > 0 && (
+                <div className="text-sm text-gray-500">
+                  Page {currentPage} of {totalPages} • {allReceipts.length} receipts
+                </div>
+              )}
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -616,8 +676,11 @@ export default function ReceiptsPage() {
                     Retry
                   </Button>
                 </div>
-              ) : receipts.length === 0 ? (
-                <p className="text-center text-gray-500 py-8">No receipts processed yet.</p>
+              ) : !receipts || receipts.length === 0 ? (
+                <div className="text-center py-8">
+                  <p className="text-gray-500 mb-4">No receipts processed yet.</p>
+                  <p className="text-sm text-gray-400">Upload your first receipt to get started!</p>
+                </div>
               ) : (
                 <AnimatePresence>
                   {receipts.map(receipt => (
@@ -679,9 +742,17 @@ export default function ReceiptsPage() {
                   ))}
                 </AnimatePresence>
               )}
-              <div className="pt-2">
-                <Pagination onPrev={() => {}} onNext={() => {}} />
-              </div>
+              {receipts && receipts.length > 0 && (
+                <div className="pt-2">
+                  <Pagination 
+                    page={currentPage}
+                    onPrev={goToPrevPage}
+                    onNext={goToNextPage}
+                    disabledPrev={!hasPrevPage}
+                    disabledNext={!hasNextPage}
+                  />
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>

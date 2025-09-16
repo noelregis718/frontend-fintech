@@ -248,9 +248,9 @@ export default function Bills() {
         {/* Header */}
         <div className="flex items-end justify-between gap-4 w-full">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Bills & Auto-Pay</h1>
+            <h1 className="text-3xl font-bold text-gray-900">Bills Manager</h1>
             <p className="text-gray-600 mt-1">
-              {user?.firstName || user?.fullName?.split(' ')[0] || user?.email?.split('@')[0] || 'User'}, AI-powered bill detection and optimal payment scheduling
+              {user?.firstName || user?.fullName?.split(' ')[0] || user?.email?.split('@')[0] || 'User'}, AI-powered bills manager for tracking and smart payment scheduling
             </p>
           </div>
           <div className="flex gap-3">

@@ -10,10 +10,9 @@ const Goals = React.lazy(() => import('./Pages/Goals'));
 const Analytics = React.lazy(() => import('./Pages/Analytics'));
 const CashFlow = React.lazy(() => import('./Pages/CashFlow'));
 const Chat = React.lazy(() => import('./Pages/Chat'));
-const Marketplace = React.lazy(() => import('./Pages/Marketplace'));
 const PlaidAccounts = React.lazy(() => import('./Pages/PlaidAccounts'));
 const Receipts = React.lazy(() => import('./Pages/Receipts'));
-const SmartSavingsBuckets = React.lazy(() => import('./Pages/SmartSavingsBuckets'));
+// SmartSavingsBuckets removed
 const Taxes = React.lazy(() => import('./Pages/Taxes'));
 const Upgrade = React.lazy(() => import('./Pages/Upgrade'));
 const UserPage = React.lazy(() => import('./Pages/User'));
@@ -35,14 +34,12 @@ const getComponentForPath = (pathname) => {
       return <CashFlow />;
     case '/chat':
       return <Chat />;
-    case '/marketplace':
-      return <Marketplace />;
+    
     case '/plaid-accounts':
       return <PlaidAccounts />;
     case '/receipts':
       return <Receipts />;
-    case '/smart-savings-buckets':
-      return <SmartSavingsBuckets />;
+    // '/smart-savings-buckets' removed
     case '/taxes':
       return <Taxes />;
     case '/upgrade':

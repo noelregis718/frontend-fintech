@@ -3,8 +3,7 @@ import { motion } from "framer-motion";
 
 import HeroSection from "../components/dashboard/HeroSection";
 import AIInsights from "../components/dashboard/AIInsights";
-import CashFlowPreview from "../components/dashboard/CashFlowPreview";
-import SmartAutomations from "../components/dashboard/SmartAutomations";
+ 
 import SmartNudges from "../components/dashboard/SmartNudges";
 import AuthTest from "../components/dashboard/AuthTest";
 import DebugDashboard from "../components/dashboard/DebugDashboard";
@@ -83,20 +82,7 @@ export default function Dashboard() {
             </div>
           </motion.div>
 
-          <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.5, delay: 0.3 }}
-          >
-            <div className="grid lg:grid-cols-3 gap-4">
-              <div className="lg:col-span-2">
-                <CashFlowPreview />
-              </div>
-              <div className="lg:col-span-1">
-                <SmartAutomations />
-              </div>
-            </div>
-          </motion.div>
+          
         </div>
       </div>
     </div>

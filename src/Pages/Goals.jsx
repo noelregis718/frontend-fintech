@@ -15,10 +15,23 @@ import {
   Plus,
   Calendar,
   DollarSign,
+  AlertTriangle,
+  Plane,
+  Home,
+  Car,
+  GraduationCap,
+  Umbrella,
   TrendingUp,
   Edit,
   Trash2,
-  CheckCircle
+  CheckCircle,
+  Wallet,
+  Zap,
+  X,
+  Lock,
+  Unlock,
+  ArrowUp,
+  ArrowDown
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { format } from "date-fns";
@@ -31,6 +44,11 @@ import { toast } from "react-hot-toast";
 export default function Goals() {
   const [showForm, setShowForm] = useState(false);
   const [editingGoal, setEditingGoal] = useState(null);
+  const [selectedGoal, setSelectedGoal] = useState(null);
+  const [isGoalModalOpen, setIsGoalModalOpen] = useState(false);
+  const [isWithdrawLocked, setIsWithdrawLocked] = useState(true);
+  const [showCategoryDropdownForm, setShowCategoryDropdownForm] = useState(false);
+  const [showPriorityDropdownForm, setShowPriorityDropdownForm] = useState(false);
   const [formData, setFormData] = useState({
     title: "",
     description: "",
@@ -43,13 +61,14 @@ export default function Goals() {
   const [formError, setFormError] = useState('');
 
   const categories = [
-    { value: "emergency", label: "Emergency Fund", color: "bg-red-100 text-red-800" },
-    { value: "vacation", label: "Vacation", color: "bg-blue-100 text-blue-800" },
-    { value: "house", label: "House", color: "bg-green-100 text-green-800" },
-    { value: "car", label: "Car", color: "bg-purple-100 text-purple-800" },
-    { value: "education", label: "Education", color: "bg-yellow-100 text-yellow-800" },
-    { value: "retirement", label: "Retirement", color: "bg-indigo-100 text-indigo-800" },
-    { value: "other", label: "Other", color: "bg-gray-100 text-gray-800" }
+    { value: "emergency", label: "Emergency Fund", color: "bg-red-100 text-red-800", icon: AlertTriangle, iconColor: "text-red-500" },
+    { value: "general", label: "General Savings", color: "bg-yellow-100 text-yellow-800", icon: DollarSign, iconColor: "text-yellow-600" },
+    { value: "vacation", label: "Vacation", color: "bg-blue-100 text-blue-800", icon: Plane, iconColor: "text-blue-500" },
+    { value: "house", label: "House Down Payment", color: "bg-green-100 text-green-800", icon: Home, iconColor: "text-green-600" },
+    { value: "car", label: "Car Purchase", color: "bg-orange-100 text-orange-800", icon: Car, iconColor: "text-orange-500" },
+    { value: "education", label: "Education", color: "bg-purple-100 text-purple-800", icon: GraduationCap, iconColor: "text-purple-500" },
+    { value: "retirement", label: "Retirement", color: "bg-pink-100 text-pink-800", icon: Umbrella, iconColor: "text-pink-500" },
+    { value: "other", label: "Other", color: "bg-gray-100 text-gray-800", icon: DollarSign, iconColor: "text-gray-500" }
   ];
 
   // Get authentication state
@@ -170,6 +189,17 @@ export default function Goals() {
     }
   };
 
+  const openGoalModal = (goal) => {
+    setSelectedGoal(goal);
+    setIsWithdrawLocked(true);
+    setIsGoalModalOpen(true);
+  };
+
+  const closeGoalModal = () => {
+    setIsGoalModalOpen(false);
+    setSelectedGoal(null);
+  };
+
   const handleContribute = async (goalId, amount) => {
     try {
       await contributeToGoal(goalId, amount);
@@ -238,10 +268,8 @@ export default function Goals() {
       <div className="max-w-7xl mx-auto space-y-8">
         <div className="flex items-end justify-between gap-4 w-full">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Savings Goals</h1>
-            <p className="text-gray-600 mt-1">
-              {user?.firstName || user?.fullName?.split(' ')[0] || user?.email?.split('@')[0] || 'User'}, track and manage your financial goals
-            </p>
+            <h1 className="text-3xl font-bold text-gray-900">Goals Buckets</h1>
+            <p className="text-gray-600 mt-1">User, track and manage your financial goal buckets.</p>
           </div>
           <Button 
             onClick={() => setShowForm(true)}
@@ -252,6 +280,89 @@ export default function Goals() {
           </Button>
         </div>
 
+        {/* Summary Cards (mirroring Smart Savings Buckets) */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          {/* Total Saved Card */}
+          <motion.div
+            whileHover={{ 
+              scale: 1.02,
+              backgroundColor: "rgba(34, 197, 94, 0.05)",
+              boxShadow: "0 8px 25px rgba(34, 197, 94, 0.15)"
+            }}
+            transition={{ 
+              duration: 0.2,
+              ease: "easeInOut"
+            }}
+            className="cursor-pointer"
+          >
+            <Card className="p-6 bg-white rounded-lg shadow-sm hover:border-green-200 transition-all duration-200">
+              <div className="flex justify-between items-start">
+                <div>
+                  <p className="text-sm text-gray-600 mb-1">Total Saved</p>
+                  <p className="text-2xl font-bold text-gray-900">$0</p>
+                  <p className="text-sm text-gray-500 mt-1">0 active goals</p>
+                </div>
+                <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
+                  <Wallet className="w-5 h-5 text-green-600" />
+                </div>
+              </div>
+            </Card>
+          </motion.div>
+
+          {/* Total Target Card */}
+          <motion.div
+            whileHover={{ 
+              scale: 1.02,
+              backgroundColor: "rgba(147, 51, 234, 0.05)",
+              boxShadow: "0 8px 25px rgba(147, 51, 234, 0.15)"
+            }}
+            transition={{ 
+              duration: 0.2,
+              ease: "easeInOut"
+            }}
+            className="cursor-pointer"
+          >
+            <Card className="p-6 bg-white rounded-lg shadow-sm hover:border-purple-200 transition-all duration-200">
+              <div className="flex justify-between items-start">
+                <div>
+                  <p className="text-sm text-gray-600 mb-1">Total Target</p>
+                  <p className="text-2xl font-bold text-gray-900">$0</p>
+                  <p className="text-sm text-gray-500 mt-1">0% complete</p>
+                </div>
+                <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
+                  <Target className="w-5 h-5 text-purple-600" />
+                </div>
+              </div>
+            </Card>
+          </motion.div>
+
+          {/* Monthly Auto-Save Card */}
+          <motion.div
+            whileHover={{ 
+              scale: 1.02,
+              backgroundColor: "rgba(59, 130, 246, 0.05)",
+              boxShadow: "0 8px 25px rgba(59, 130, 246, 0.15)"
+            }}
+            transition={{ 
+              duration: 0.2,
+              ease: "easeInOut"
+            }}
+            className="cursor-pointer"
+          >
+            <Card className="p-6 bg-white rounded-lg shadow-sm hover:border-blue-200 transition-all duration-200">
+              <div className="flex justify-between items-start">
+                <div>
+                  <p className="text-sm text-gray-600 mb-1">Monthly Auto-Save</p>
+                  <p className="text-2xl font-bold text-gray-900">$0</p>
+                  <p className="text-sm text-gray-500 mt-1">AI optimized</p>
+                </div>
+                <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+                  <Zap className="w-5 h-5 text-blue-600" />
+                </div>
+              </div>
+            </Card>
+          </motion.div>
+        </div>
 
 
         {/* Goals Grid */}
@@ -281,7 +392,8 @@ export default function Goals() {
                   key={goal.id}
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow"
+                  className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow cursor-pointer"
+                  onClick={() => openGoalModal(goal)}
                 >
                   <div className="flex items-start justify-between mb-4">
                     <div>
@@ -333,7 +445,7 @@ export default function Goals() {
                     <Button 
                       size="sm" 
                       variant="outline"
-                      onClick={() => handleEdit(goal)}
+                      onClick={(e) => { e.stopPropagation(); handleEdit(goal); }}
                     >
                       <Edit className="w-4 h-4 mr-1" />
                       Edit
@@ -341,7 +453,7 @@ export default function Goals() {
                     <Button 
                       size="sm" 
                       variant="outline"
-                      onClick={() => handleDelete(goal.id)}
+                      onClick={(e) => { e.stopPropagation(); handleDelete(goal.id); }}
                       className="text-red-600 hover:text-red-700"
                     >
                       <Trash2 className="w-4 h-4 mr-1" />
@@ -361,18 +473,18 @@ export default function Goals() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50"
+              className="fixed inset-0 z-[9999] flex items-center justify-center p-0"
             >
               <motion.div
                 initial={{ scale: 0.95, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.95, opacity: 0 }}
-                className="bg-white rounded-lg shadow-xl max-w-md w-full p-6 max-h-[90vh] overflow-y-auto"
+                className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl p-6"
               >
                 <h2 className="text-xl font-semibold mb-4">
                   {editingGoal ? 'Edit Goal' : 'Add New Goal'}
                 </h2>
-                <form onSubmit={handleSubmit} className="space-y-4">
+                <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-5">
                   <div>
                     <Label htmlFor="title">Goal Title</Label>
                     <Input
@@ -383,14 +495,43 @@ export default function Goals() {
                       required
                     />
                   </div>
-                  <div>
-                    <Label htmlFor="description">Description</Label>
-                    <Textarea
-                      id="description"
-                      value={formData.description}
-                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                      placeholder="Save for unexpected expenses"
-                    />
+                  <div className="relative">
+                    <Label>Category</Label>
+                    <button
+                      type="button"
+                      onClick={() => setShowCategoryDropdownForm(prev => !prev)}
+                      className="w-full flex items-center justify-between h-10 px-3 py-2 text-sm bg-white border border-gray-200 rounded-md focus:outline-none focus:border-gray-400"
+                    >
+                      <span className="flex items-center gap-2">
+                        {(() => {
+                          const cat = categories.find(c => c.value === formData.category) || categories[0];
+                          const IconComp = cat.icon || DollarSign;
+                          return <IconComp className={`w-4 h-4 ${cat.iconColor || 'text-gray-500'}`} />;
+                        })()}
+                        {categories.find(c => c.value === formData.category)?.label || 'Select category'}
+                      </span>
+                      <span className="text-gray-400">▼</span>
+                    </button>
+                    {showCategoryDropdownForm && (
+                      <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg">
+                        {categories.map((cat) => (
+                          <button
+                            key={cat.value}
+                            type="button"
+                            onClick={() => { setFormData({ ...formData, category: cat.value }); setShowCategoryDropdownForm(false); }}
+                            className={`w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-gray-50 ${formData.category === cat.value ? 'bg-gray-50' : ''}`}
+                          >
+                            <span className="flex items-center gap-2">
+                              {React.createElement(cat.icon || DollarSign, { className: `w-4 h-4 ${cat.iconColor || 'text-gray-500'}` })}
+                              {cat.label}
+                            </span>
+                            {formData.category === cat.value && (
+                              <CheckCircle className="w-4 h-4 text-black" />
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                   <div>
                     <Label htmlFor="target_amount">Target Amount</Label>
@@ -426,38 +567,54 @@ export default function Goals() {
                       required
                     />
                   </div>
-                  <div>
-                    <Label htmlFor="category">Category</Label>
-                    <select
-                      id="category"
-                      value={formData.category}
-                      onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                      className="w-full p-2 border border-gray-300 rounded-md"
-                    >
-                      {categories.map(category => (
-                        <option key={category.value} value={category.value}>
-                          {category.label}
-                        </option>
-                      ))}
-                    </select>
+                  <div className="col-span-1">
+                    <Label htmlFor="description">Description</Label>
+                    <Textarea
+                      id="description"
+                      value={formData.description}
+                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                      placeholder="Save for unexpected expenses"
+                    />
                   </div>
-                  <div>
-                    <Label htmlFor="priority">Priority</Label>
-                    <select
-                      id="priority"
-                      value={formData.priority}
-                      onChange={(e) => setFormData({ ...formData, priority: e.target.value })}
-                      className="w-full p-2 border border-gray-300 rounded-md"
+
+                  <div className="relative">
+                    <Label>Priority</Label>
+                    <button
+                      type="button"
+                      onClick={() => setShowPriorityDropdownForm(prev => !prev)}
+                      className="w-full flex items-center justify-between h-10 px-3 py-2 text-sm bg-white border border-gray-200 rounded-md focus:outline-none focus:border-gray-400"
                     >
-                      <option value="low">Low</option>
-                      <option value="medium">Medium</option>
-                      <option value="high">High</option>
-                    </select>
+                      <span className="flex items-center gap-2">
+                        <span className={`w-2.5 h-2.5 rounded-full ${formData.priority === 'high' ? 'bg-red-500' : formData.priority === 'medium' ? 'bg-yellow-500' : 'bg-green-500'}`}></span>
+                        {formData.priority.charAt(0).toUpperCase() + formData.priority.slice(1)}
+                      </span>
+                      <span className="text-gray-400">▼</span>
+                    </button>
+                    {showPriorityDropdownForm && (
+                      <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg">
+                        {['low','medium','high'].map((p) => (
+                          <button
+                            key={p}
+                            type="button"
+                            onClick={() => { setFormData({ ...formData, priority: p }); setShowPriorityDropdownForm(false); }}
+                            className={`w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-gray-50 ${formData.priority === p ? 'bg-gray-50' : ''}`}
+                          >
+                            <span className="flex items-center gap-2">
+                              <span className={`w-2.5 h-2.5 rounded-full ${p === 'high' ? 'bg-red-500' : p === 'medium' ? 'bg-yellow-500' : 'bg-green-500'}`}></span>
+                              {p.charAt(0).toUpperCase() + p.slice(1)}
+                            </span>
+                            {formData.priority === p && (
+                              <CheckCircle className="w-4 h-4 text-black" />
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                   
                   {formError && <FormError message={formError} />}
                   
-                  <div className="flex gap-3 pt-4">
+                  <div className="flex gap-3 pt-4 col-span-1 md:col-span-2 justify-end">
                     <Button 
                       type="button" 
                       variant="outline" 
@@ -476,6 +633,111 @@ export default function Goals() {
           )}
         </AnimatePresence>
       </div>
+      {/* Goal Detail Modal (Smart Buckets-style) */}
+      <AnimatePresence>
+        {isGoalModalOpen && selectedGoal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50"
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6"
+            >
+              {/* Header */}
+              <div className="flex justify-between items-start mb-4">
+                <div className="flex items-center gap-3">
+                  {(() => {
+                    const cat = categories.find(c => c.value === selectedGoal.category);
+                    const IconComp = cat?.icon || Wallet;
+                    const iconColor = cat?.iconColor || 'text-purple-600';
+                    return <IconComp className={`w-8 h-8 ${iconColor}`} />;
+                  })()}
+                  <div>
+                    <h3 className="text-lg font-bold text-gray-900">{selectedGoal.title}</h3>
+                    <span className="inline-block rounded-full bg-red-100 text-red-700 border border-red-200 text-xs px-2 py-1 transition-transform hover:scale-105">
+                      {categories.find(c => c.value === selectedGoal.category)?.label || 'Goal'}
+                    </span>
+                  </div>
+                </div>
+                <button onClick={closeGoalModal} className="text-gray-400 hover:text-gray-600">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Progress */}
+              <div className="flex items-center gap-3 mb-4">
+                <span className="text-sm text-gray-600">Progress</span>
+                <div className="flex-1 bg-gray-200 rounded-full h-2">
+                  <div className="bg-blue-500 h-2 rounded-full" style={{ width: `${Math.min(100, (selectedGoal.current_amount / selectedGoal.target_amount) * 100 || 0)}%` }}></div>
+                </div>
+                <span className="text-sm text-gray-600">
+                  {`${Math.min(100, (selectedGoal.current_amount / selectedGoal.target_amount) * 100 || 0).toFixed(0)}%`}
+                </span>
+              </div>
+
+              {/* Amounts */}
+              <div className="grid grid-cols-2 gap-4 mb-4">
+                <div className="bg-gray-100 rounded-lg p-3">
+                  <p className="text-sm text-gray-600 mb-1">Current Balance</p>
+                  <p className="text-xl font-bold text-gray-900">${(selectedGoal.current_amount || 0).toLocaleString()}</p>
+                </div>
+                <div className="bg-gray-100 rounded-lg p-3">
+                  <p className="text-sm text-gray-600 mb-1">Target</p>
+                  <p className="text-xl font-bold text-gray-900">${(selectedGoal.target_amount || 0).toLocaleString()}</p>
+                </div>
+              </div>
+
+              {/* Details */}
+              <div className="space-y-2 mb-4">
+                <div className="flex justify-between">
+                  <span className="text-sm text-gray-600">Remaining</span>
+                  <span className="text-sm font-medium text-gray-900">${Math.max(0, (selectedGoal.target_amount || 0) - (selectedGoal.current_amount || 0)).toLocaleString()}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-sm text-gray-600">Auto-Save</span>
+                  <span className="text-sm font-medium text-green-600">${(selectedGoal.monthly_contribution || 0).toLocaleString()}/paycheck</span>
+                </div>
+              </div>
+
+              {/* Goal-Based Lock (orange line) */}
+              <div className="border border-orange-300 rounded-lg p-3 mb-4 bg-orange-50 flex items-center gap-2">
+                {isWithdrawLocked ? (
+                  <Lock className="w-4 h-4 text-orange-500" />
+                ) : (
+                  <Unlock className="w-4 h-4 text-green-500" />
+                )}
+                <span className="text-sm font-medium text-orange-700 flex-1">Goal-Based Lock</span>
+                <button
+                  onClick={() => setIsWithdrawLocked(!isWithdrawLocked)}
+                  className={`w-10 h-6 rounded-full transition-colors ${isWithdrawLocked ? 'bg-blue-500' : 'bg-gray-300'}`}
+                >
+                  <div className={`w-6 h-6 bg-white rounded-full transition-transform ${isWithdrawLocked ? 'translate-x-4' : 'translate-x-0'} mt-0 shadow-sm`}></div>
+                </button>
+              </div>
+
+              {/* Actions */}
+              <div className="flex gap-3">
+                <Button className="flex-1 bg-gray-400 hover:bg-gray-500 text-white">
+                  <ArrowUp className="w-4 h-4 mr-2" />
+                  Add Money
+                </Button>
+                <Button 
+                  className={`flex-1 ${isWithdrawLocked ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-gray-400 hover:bg-gray-500 text-white'}`}
+                  disabled={isWithdrawLocked}
+                >
+                  <ArrowDown className="w-4 h-4 mr-2" />
+                  Withdraw
+                </Button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

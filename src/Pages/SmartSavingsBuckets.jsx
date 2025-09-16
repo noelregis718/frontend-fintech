@@ -102,10 +102,10 @@ export default function SmartSavingsBuckets() {
       <div className="flex justify-between items-start mb-8">
         <div>
           <h1 className="text-3xl font-bold text-gray-900 mb-2">
-            Smart Savings Buckets
+            Goals Buckets
           </h1>
           <p className="text-gray-600 text-lg">
-            Non-custodial virtual wallets powered by Unit & Moov.
+            User, track and manage your financial goal buckets.
           </p>
         </div>
         <div className="flex items-center gap-3">

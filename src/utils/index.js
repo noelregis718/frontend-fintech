@@ -3,10 +3,9 @@ export function createPageUrl(pageName) {
     Dashboard: "/app",
     Chat: "/chat",
     Goals: "/goals",
-    SmartSavingsBuckets: "/smart-savings-buckets",
+    // SmartSavingsBuckets removed
     CashFlow: "/cash-flow",
     Bills: "/bills",
-    Marketplace: "/marketplace",
     Receipts: "/receipts",
     Taxes: "/taxes",
     Transactions: "/transactions"

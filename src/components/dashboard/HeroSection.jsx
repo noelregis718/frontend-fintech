@@ -6,11 +6,12 @@ import {
   Sparkles, 
   TrendingUp, 
   Target, 
-  Brain,
+  Calendar,
   Eye,
   EyeOff,
   ArrowUpRight,
-  Loader2
+  Loader2,
+  Wallet
 } from "lucide-react";
 import { motion } from "framer-motion";
 
@@ -30,6 +31,7 @@ export default function HeroSection({ user, financialSummary, loading, error }) 
   const runwayDays = financialSummary?.runwayDays || 0;
   const monthlyExpenses = financialSummary?.monthlyExpenses || 0;
   const monthlySavings = financialSummary?.monthlySavings || 0;
+  const spendingBalance = financialSummary?.spendingBalance ?? Math.max(0, (financialSummary?.currentBalance || 0) - (monthlyExpenses || 0));
 
   return (
     <motion.div
@@ -65,9 +67,9 @@ export default function HeroSection({ user, financialSummary, loading, error }) 
               </div>
               
               <div className="space-y-2 text-indigo-100">
-                <div className="flex gap-x-6">
+                <div className="grid grid-cols-2 gap-x-6">
                   <div className="flex items-center gap-2">
-                    <Brain className="w-4 h-4" />
+                    <Calendar className="w-4 h-4 text-white shrink-0" />
                     <span className="text-sm whitespace-nowrap">
                       {loading ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
@@ -76,8 +78,8 @@ export default function HeroSection({ user, financialSummary, loading, error }) 
                       )}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Target className="w-4 h-4" />
+                  <div className="flex items-center gap-2 ml-8 md:ml-14">
+                    <Target className="w-4 h-4 text-white shrink-0" />
                     <span className="text-sm whitespace-nowrap">
                       {loading ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
@@ -87,15 +89,27 @@ export default function HeroSection({ user, financialSummary, loading, error }) 
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4" />
-                  <span className="text-sm whitespace-nowrap">
-                    {loading ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      `Cash runway: ${runwayDays} days`
-                    )}
-                  </span>
+                <div className="grid grid-cols-2 gap-x-6">
+                  <div className="flex items-center gap-2">
+                    <TrendingUp className="w-4 h-4" />
+                    <span className="text-sm whitespace-nowrap">
+                      {loading ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        `Cash runway: ${runwayDays} days`
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 ml-8 md:ml-14">
+                    <Wallet className="w-4 h-4 text-white shrink-0" />
+                    <span className="text-sm whitespace-nowrap">
+                      {loading ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        `Spending Balance: $${spendingBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                      )}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>

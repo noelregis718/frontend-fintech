@@ -290,7 +290,6 @@ export default function CashFlow() {
                 </div>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="1">1 Day</SelectItem>
                 <SelectItem value="7">7 Days</SelectItem>
                 <SelectItem value="30">30 Days</SelectItem>
                 <SelectItem value="90">90 Days</SelectItem>
