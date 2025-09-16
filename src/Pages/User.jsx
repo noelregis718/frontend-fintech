@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { User as UserIcon, Camera, CreditCard, Settings, Shield, Calendar, Phone, Mail, MapPin, Edit, Plus, CheckCircle, Clock, Save, X, Lock, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { User as UserIcon, Camera, CreditCard, Settings, Shield, Calendar, Phone, Mail, MapPin, Edit, Plus, CheckCircle, Clock, Save, X, Lock, Eye, EyeOff, Loader2, Target } from 'lucide-react';
 import { useAuth } from '../services/auth/AuthContext';
 import { PlaidService } from '../services/api/plaidService';
 import { AuthService } from '../services/api/authService';
@@ -286,6 +286,7 @@ export default function User() {
   
   // State for activity modal
   const [isActivityModalOpen, setIsActivityModalOpen] = useState(false);
+  const [autoSavingsEnabled, setAutoSavingsEnabled] = useState(true);
 
   const handleImageUpload = (event) => {
     const file = event.target.files[0];
@@ -829,6 +830,32 @@ export default function User() {
           </div>
         </div>
 
+        {/* Goal-Based Auto-Savings (slim line with toggle) */}
+        <div className="bg-gray-100 rounded-xl p-3 mb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-7 h-7 bg-purple-600 rounded-full flex items-center justify-center">
+              <Target className="w-3.5 h-3.5 text-white" />
+            </div>
+            <div className="flex-1">
+              <div className="font-semibold text-gray-900 text-sm">Goal-Based Auto-Savings</div>
+              <div className="text-xs text-gray-500">Automatically allocates surplus funds to your goals</div>
+            </div>
+            <button
+              onClick={() => setAutoSavingsEnabled(prev => !prev)}
+              className={`relative inline-flex h-6 w-11 items-center rounded-full overflow-hidden transition-colors ${
+                autoSavingsEnabled ? 'bg-blue-600' : 'bg-gray-300'
+              }`}
+              aria-label="Toggle Goal-Based Auto-Savings"
+            >
+              <span
+                className={`inline-block h-6 w-6 transform rounded-full bg-white transition-transform ${
+                  autoSavingsEnabled ? 'translate-x-[20px]' : 'translate-x-0'
+                }`}
+              />
+            </button>
+          </div>
+        </div>
+
         {/* Activity Status */}
         <div className="bg-gray-100 rounded-xl p-3 mb-4">
           <div className="flex items-center gap-3">
@@ -841,36 +868,6 @@ export default function User() {
             </div>
             <div className="ml-auto text-xs text-gray-500">3w ago</div>
           </div>
-        </div>
-
-        {/* Subscription Section */}
-        <div className="bg-white rounded-2xl p-6 mb-4 shadow-sm border border-gray-100">
-          <div className="mb-4">
-            <h2 className="text-lg font-bold text-gray-900">Subscription</h2>
-          </div>
-          
-          <div className="bg-gray-50 rounded-xl p-4 mb-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <div className="text-xs text-gray-500 mb-1">Current Plan</div>
-                <div className="text-lg font-bold text-gray-900 capitalize">
-                  {user?.subscriptionTier || user?.subscription_tier || 'Free'}
-                </div>
-              </div>
-              <div>
-                <div className="text-xs text-gray-500 mb-1">Expires</div>
-                <div className="text-lg font-bold text-gray-900">
-                  {(user?.subscriptionTier || user?.subscription_tier) === 'free' ? 'Never' : 'Check billing'}
-                </div>
-              </div>
-            </div>
-          </div>
-          
-          <p className="text-sm text-gray-600 mb-4">Upgrade to unlock AI autopilot and unlimited buckets.</p>
-          
-          <button className="w-full bg-gradient-to-r from-purple-600 to-purple-800 text-white font-semibold py-2.5 px-6 rounded-xl hover:from-purple-700 hover:to-purple-900 transition-all shadow-lg hover:shadow-xl text-sm">
-            Upgrade
-          </button>
         </div>
 
         {/* Recent Activity Section */}
@@ -919,6 +916,34 @@ export default function User() {
               );
             })()}
           </div>
+        </div>
+
+        {/* Subscription Section */}
+        <div className="bg-white rounded-2xl p-6 mb-4 shadow-sm border border-gray-100">
+          <div className="mb-4">
+            <h2 className="text-lg font-bold text-gray-900">Subscription</h2>
+          </div>
+          
+          <div className="bg-gray-50 rounded-xl p-4 mb-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-xs text-gray-500 mb-1">Current Plan</div>
+                <div className="text-lg font-bold text-gray-900 capitalize">Freemium</div>
+              </div>
+              <div>
+                <div className="text-xs text-gray-500 mb-1">Expires</div>
+                <div className="text-lg font-bold text-gray-900">
+                  {(user?.subscriptionTier || user?.subscription_tier) === 'free' ? 'Never' : 'Check billing'}
+                </div>
+              </div>
+            </div>
+          </div>
+          
+          <p className="text-sm text-gray-600 mb-4">Upgrade to unlock AI autopilot and unlimited buckets.</p>
+          
+          <button className="w-full bg-gradient-to-r from-purple-600 to-purple-800 text-white font-semibold py-2.5 px-6 rounded-xl hover:from-purple-700 hover:to-purple-900 transition-all shadow-lg hover:shadow-xl text-sm">
+            Upgrade
+          </button>
         </div>
 
         {/* Security Section */}
@@ -1207,15 +1232,6 @@ export default function User() {
                         timestamp: '3d ago',
                         icon: Camera,
                         color: 'purple'
-                      },
-                      {
-                        id: 6,
-                        type: 'security',
-                        title: 'Two-factor authentication enabled',
-                        description: 'Enhanced account security',
-                        timestamp: '1w ago',
-                        icon: Shield,
-                        color: 'blue'
                       }
                     ];
 

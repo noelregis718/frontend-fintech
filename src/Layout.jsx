@@ -53,27 +53,16 @@ const navigationItems = [
     icon: ArrowUpRight,
   },
   {
-    title: "Smart Buckets",
-    url: createPageUrl("SmartSavingsBuckets"),
-    icon: Wallet,
-    badge: "New"
-  },
-  {
-    title: "Bills & Auto-Pay",
+    title: "Bills Manager",
     url: createPageUrl("Bills"),
     icon: Receipt,
   },
   {
-    title: "Goals",
+    title: "Goal Buckets",
     url: createPageUrl("Goals"),
-    icon: Target,
+    icon: Wallet,
   },
-  {
-    title: "Marketplace",
-    url: createPageUrl("Marketplace"),
-    icon: Briefcase,
-    badge: "Hot"
-  },
+  
   {
     title: "Receipt Capture",
     url: createPageUrl("Receipts"),
@@ -92,15 +81,13 @@ const Layout = React.memo(function Layout({ children, currentPageName }) {
   const navigate = useNavigate();
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
   
-  // Safely get auth context with error handling
-  const authContext = React.useMemo(() => {
-    try {
-      return useAuth();
-    } catch (error) {
-      console.error('❌ Error accessing AuthContext:', error);
-      return null;
-    }
-  }, []);
+  // Get auth context - must be called at top level
+  let authContext = null;
+  try {
+    authContext = useAuth();
+  } catch (error) {
+    console.error('❌ Error accessing AuthContext:', error);
+  }
   
   // Safely destructure auth context with fallbacks
   const { dispatch, isAuthenticated, logout } = authContext || {};
