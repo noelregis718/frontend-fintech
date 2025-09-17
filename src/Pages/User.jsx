@@ -1,11 +1,12 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { User as UserIcon, Camera, CreditCard, Settings, Shield, Calendar, Phone, Mail, MapPin, Edit, Plus, CheckCircle, Clock, Save, X, Lock, Eye, EyeOff, Loader2, Target } from 'lucide-react';
+import { User as UserIcon, Camera, CreditCard, Settings, Shield, Calendar, Phone, Mail, MapPin, Edit, Plus, CheckCircle, Clock, Save, X, Lock, Eye, EyeOff, Loader2, Target, LogOut } from 'lucide-react';
 import { useAuth } from '../services/auth/AuthContext';
 import { PlaidService } from '../services/api/plaidService';
 import { AuthService } from '../services/api/authService';
 import userService from '../services/api/userService';
 import { toast } from 'react-hot-toast';
+import { useNavigate } from 'react-router-dom';
 
 export default function User() {
   // Safely get auth context with error handling
@@ -18,7 +19,9 @@ export default function User() {
   }
   
   // Safely destructure auth context with fallbacks
-  const { user, isAuthenticated, loading } = authContext || {};
+  const { user, isAuthenticated, loading, logout } = authContext || {};
+  const navigate = useNavigate();
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [avatarImage, setAvatarImage] = useState(null);
   const fileInputRef = useRef(null);
   
@@ -287,6 +290,22 @@ export default function User() {
   // State for activity modal
   const [isActivityModalOpen, setIsActivityModalOpen] = useState(false);
   const [autoSavingsEnabled, setAutoSavingsEnabled] = useState(true);
+
+  const handleLogout = async () => {
+    if (!logout) {
+      navigate('/');
+      return;
+    }
+    setIsLoggingOut(true);
+    try {
+      await logout();
+    } catch (e) {
+      // ignore
+    } finally {
+      navigate('/');
+      setIsLoggingOut(false);
+    }
+  };
 
   const handleImageUpload = (event) => {
     const file = event.target.files[0];
@@ -1012,6 +1031,24 @@ export default function User() {
             </div>
           </div>
           
+        </div>
+
+        {/* Account Actions */}
+        <div className="bg-white rounded-2xl p-6 mb-4 shadow-sm border border-gray-100">
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-base font-bold text-gray-900">Account</h3>
+              <p className="text-xs text-gray-500 mt-1">Manage your session and sign out</p>
+            </div>
+            <button
+              onClick={handleLogout}
+              disabled={isLoggingOut}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <LogOut className="w-4 h-4" />
+              {isLoggingOut ? 'Logging out...' : 'Logout'}
+            </button>
+          </div>
         </div>
 
         {/* Password Reset Modal */}

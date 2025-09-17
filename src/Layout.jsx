@@ -9,7 +9,6 @@ import {
   CreditCard,
   Bell,
   Receipt,
-  Zap,
   Settings,
   Brain,
   Wallet,
@@ -229,7 +228,6 @@ const Layout = React.memo(function Layout({ children, currentPageName }) {
                 <Badge className="bg-purple-600 text-white text-xs font-bold">
                   PREMIUM
                 </Badge>
-                <Zap className="w-4 h-4 text-purple-600" />
               </div>
               <p className="text-sm text-gray-700 mb-3 leading-relaxed">
                 Unlock full AI autopilot, advanced forecasting & unlimited buckets.
@@ -239,19 +237,6 @@ const Layout = React.memo(function Layout({ children, currentPageName }) {
               </Button>
             </div>
             
-            {/* Logout Button */}
-            <div className="mt-4 pt-4 border-t border-gray-200">
-              <Button 
-                size="sm" 
-                variant="outline"
-                className="w-full text-gray-600 hover:text-red-600 hover:border-red-300 hover:bg-red-50"
-                disabled={isLoggingOut}
-                onClick={handleLogout}
-              >
-                <LogOut className="w-4 h-4 mr-2" />
-                {isLoggingOut ? 'Logging out...' : 'Logout'}
-              </Button>
-            </div>
           </SidebarContent>
         </Sidebar>
 
@@ -264,9 +249,14 @@ const Layout = React.memo(function Layout({ children, currentPageName }) {
                   <Bell className="w-5 h-5" />
                   <Badge className="absolute -top-1 -right-1 w-3 h-3 p-0 bg-red-500 animate-pulse border-2 border-white" />
                 </Button>
-                {isAuthenticated && dispatch && (
-                  <Button variant="outline" size="sm" onClick={() => dispatch({ type: 'LOGOUT' })}>
-                    Logout
+                {isAuthenticated && (
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    onClick={handleLogout}
+                    disabled={isLoggingOut}
+                  >
+                    {isLoggingOut ? 'Logging out...' : 'Logout'}
                   </Button>
                 )}
               </div>
