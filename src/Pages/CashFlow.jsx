@@ -115,8 +115,85 @@ export default function CashFlow() {
 
     const balances = forecastData.forecast || forecastData.projected_balances || forecastData.balances || [];
     
+    // Determine the number of days to show based on timeframe
+    const daysToShow = 
+      timeframe === '1' ? 1 :
+      timeframe === '7' ? 7 : 
+      timeframe === '30' ? 30 :
+      timeframe === '90' ? 90 :
+      timeframe === '365' ? 365 :
+      30;
+    
     if (Array.isArray(balances) && balances.length > 0) {
-      return balances.map((item, index) => ({
+      // For 30 days, group into weeks even if data comes from backend
+      if (timeframe === '30') {
+        const weeks = Math.ceil(daysToShow / 7); // 5 weeks for 30 days
+        return Array.from({ length: weeks }, (_, weekIndex) => {
+          const weekStartIndex = weekIndex * 7;
+          const weekEndIndex = Math.min(weekStartIndex + 6, balances.length - 1);
+          const midWeekIndex = Math.floor((weekStartIndex + weekEndIndex) / 2);
+          
+          const item = balances[midWeekIndex] || balances[weekStartIndex] || balances[0];
+          const weekLabel = `Week ${weekIndex + 1}`;
+          
+          console.log(`📊 Backend data - Week ${weekIndex + 1}:`, weekLabel, item);
+          
+          return {
+            date: item.date || new Date().toISOString().split('T')[0],
+            balance: Math.round(item.balance || item.runningBalance || item.amount || item.projected_balance || 0),
+            day: weekLabel
+          };
+        });
+      }
+      
+      // For 90 days, group into bi-weekly periods with specific day labels
+      if (timeframe === '90') {
+        const biWeeklyDays = [1, 15, 30, 45, 60, 75, 90]; // 7 bi-weekly periods
+        return biWeeklyDays.map((dayNumber, index) => {
+          const dayIndex = dayNumber - 1; // Convert to 0-based index
+          const item = balances[dayIndex] || balances[balances.length - 1] || balances[0];
+          const dayLabel = `Day ${dayNumber}`;
+          
+          console.log(`📊 Backend data - Day ${dayNumber}:`, dayLabel, item);
+          
+          return {
+            date: item.date || new Date().toISOString().split('T')[0],
+            balance: Math.round(item.balance || item.runningBalance || item.amount || item.projected_balance || 0),
+            day: dayLabel
+          };
+        });
+      }
+      
+      // For 365 days, group into months starting from current month
+      if (timeframe === '365') {
+        const months = 12; // 12 months for 365 days
+        const currentDate = new Date();
+        const currentMonth = currentDate.getMonth(); // 0-based (0 = Jan, 1 = Feb, etc.)
+        
+        return Array.from({ length: months }, (_, monthIndex) => {
+          const monthStartIndex = Math.floor((monthIndex * daysToShow) / months);
+          const monthEndIndex = Math.floor(((monthIndex + 1) * daysToShow) / months) - 1;
+          const midMonthIndex = Math.floor((monthStartIndex + monthEndIndex) / 2);
+          
+          const item = balances[midMonthIndex] || balances[monthStartIndex] || balances[0];
+          
+          // Calculate the month index starting from current month
+          const monthIndexFromCurrent = (currentMonth + monthIndex) % 12;
+          const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+          const monthLabel = monthNames[monthIndexFromCurrent];
+          
+          console.log(`📊 Backend data - Month ${monthIndex + 1} (${monthLabel}):`, monthLabel, item);
+          
+          return {
+            date: item.date || new Date().toISOString().split('T')[0],
+            balance: Math.round(item.balance || item.runningBalance || item.amount || item.projected_balance || 0),
+            day: monthLabel
+          };
+        });
+      }
+      
+      // For other timeframes, limit the data to the specified number of days
+      return balances.slice(0, daysToShow).map((item, index) => ({
         date: item.date || new Date().toISOString().split('T')[0],
         balance: Math.round(item.balance || item.runningBalance || item.amount || item.projected_balance || 0),
         day: item.day || `Day ${index + 1}`
@@ -134,13 +211,103 @@ export default function CashFlow() {
         30;
       const dailyChange = forecastData.summary.netCashFlow ? forecastData.summary.netCashFlow / days : 0;
       
+      // For 30 days, group into weeks
+      if (days === 30) {
+        const weeks = Math.ceil(days / 7); // 5 weeks for 30 days
+        const weeklyData = Array.from({ length: weeks }, (_, weekIndex) => {
+          const weekStartDay = weekIndex * 7;
+          const weekEndDay = Math.min(weekStartDay + 6, days - 1);
+          const midWeekDay = Math.floor((weekStartDay + weekEndDay) / 2);
+          
+          const date = new Date();
+          date.setDate(date.getDate() + midWeekDay);
+          
+          const weekLabel = `Week ${weekIndex + 1}`;
+          console.log(`📊 30-day chart data - Week ${weekIndex + 1}:`, weekLabel);
+          
+          return {
+            date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+            balance: Math.round(forecastData.currentBalance + (dailyChange * midWeekDay)),
+            day: weekLabel
+          };
+        });
+        console.log('📊 30-day weekly chart data:', weeklyData);
+        return weeklyData;
+      }
+      
+      // For 90 days, group into bi-weekly periods with specific day labels
+      if (days === 90) {
+        const biWeeklyDays = [1, 15, 30, 45, 60, 75, 90]; // 7 bi-weekly periods
+        const biWeeklyData = biWeeklyDays.map((dayNumber) => {
+          const dayIndex = dayNumber - 1; // Convert to 0-based index
+          const date = new Date();
+          date.setDate(date.getDate() + dayIndex);
+          
+          const dayLabel = `Day ${dayNumber}`;
+          console.log(`📊 90-day chart data - Day ${dayNumber}:`, dayLabel);
+          
+          return {
+            date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+            balance: Math.round(forecastData.currentBalance + (dailyChange * dayIndex)),
+            day: dayLabel
+          };
+        });
+        console.log('📊 90-day bi-weekly chart data:', biWeeklyData);
+        return biWeeklyData;
+      }
+      
+      // For 365 days, group into months starting from current month
+      if (days === 365) {
+        const months = 12; // 12 months for 365 days
+        const currentDate = new Date();
+        const currentMonth = currentDate.getMonth(); // 0-based (0 = Jan, 1 = Feb, etc.)
+        
+        const monthlyData = Array.from({ length: months }, (_, monthIndex) => {
+          const monthStartDay = Math.floor((monthIndex * days) / months);
+          const monthEndDay = Math.floor(((monthIndex + 1) * days) / months) - 1;
+          const midMonthDay = Math.floor((monthStartDay + monthEndDay) / 2);
+          
+          const date = new Date();
+          date.setDate(date.getDate() + midMonthDay);
+          
+          // Calculate the month index starting from current month
+          const monthIndexFromCurrent = (currentMonth + monthIndex) % 12;
+          const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+          const monthLabel = monthNames[monthIndexFromCurrent];
+          console.log(`📊 365-day chart data - Month ${monthIndex + 1} (${monthLabel}):`, monthLabel);
+          
+          return {
+            date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+            balance: Math.round(forecastData.currentBalance + (dailyChange * midMonthDay)),
+            day: monthLabel
+          };
+        });
+        console.log('📊 365-day monthly chart data:', monthlyData);
+        return monthlyData;
+      }
+      
+      // For other timeframes, use the original logic
       return Array.from({ length: days }, (_, i) => {
         const date = new Date();
         date.setDate(date.getDate() + i);
+        
+        // Generate appropriate labels based on timeframe
+        let dayLabel;
+        if (days <= 7) {
+          // For 7 days or less, show day names
+          dayLabel = date.toLocaleDateString('en-US', { weekday: 'short' });
+        } else if (days <= 30) {
+          // For 30 days, show week numbers
+          dayLabel = `Week ${Math.floor(i / 7) + 1}`;
+        } else {
+          // For other timeframes, show day numbers
+          dayLabel = `Day ${i + 1}`;
+        }
+        
         return {
           date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
           balance: Math.round(forecastData.currentBalance + (dailyChange * i)),
-          day: date.toLocaleDateString('en-US', { weekday: 'short' })
+          day: dayLabel
         };
       });
     }
@@ -370,6 +537,25 @@ export default function CashFlow() {
                         axisLine={false} 
                         tickLine={false}
                         tick={{ fill: '#6b7280', fontSize: 12 }}
+                        interval={timeframe === '365' ? 'preserveStartEnd' : timeframe === '90' ? 'preserveStartEnd' : 0}
+                        angle={0}
+                        textAnchor="middle"
+                        height={timeframe === '365' ? 50 : timeframe === '90' ? 50 : 30}
+                        tickFormatter={(value, index) => {
+                          // Ensure week labels are displayed for 30-day timeframe
+                          if (timeframe === '30' && value && typeof value === 'string' && value.startsWith('Week')) {
+                            return value;
+                          }
+                          // Ensure day labels are displayed for 90-day timeframe
+                          if (timeframe === '90' && value && typeof value === 'string' && value.startsWith('Day')) {
+                            return value;
+                          }
+                          // Ensure month labels are displayed for 365-day timeframe
+                          if (timeframe === '365' && value && typeof value === 'string' && ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'].includes(value)) {
+                            return value;
+                          }
+                          return value;
+                        }}
                       />
                       <YAxis 
                         axisLine={false} 

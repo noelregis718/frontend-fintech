@@ -47,19 +47,38 @@ export function useBills(initialParams = {}, isAuthenticated = false) {
 		};
 	}, []);
 
-	const createBill = useCallback(async (billData) => {
-		console.log('🔄 useBills - Creating bill:', billData);
-		// Transform frontend data to backend format
+	const createBill = useCallback(async (billData, userId = null) => {
+		console.log('🔄 useBills - Creating bill with frontend data:', billData);
+		
+		// Use exact schema format as provided
 		const backendData = {
-			name: billData.name,
-			merchant: billData.vendor,
-			amount: billData.amount,
-			dueDate: billData.due_date,
-			category: billData.category,
-			recurringFrequency: billData.frequency,
-			isRecurring: true,
-			notes: billData.notes || null
+			name: billData.name?.trim() || '',
+			vendor: billData.vendor?.trim() || '',
+			amount: parseFloat(billData.amount) || 0,
+			dueDate: billData.due_date || '', // Use camelCase as per schema
+			category: billData.category || 'other',
+			frequency: billData.frequency || 'monthly',
+			autopayEnabled: false,
+			status: 'pending',
+			notificationDaysBefore: 3,
+			lateFeeAmount: 0
 		};
+		
+		// Add userId if provided
+		if (userId) {
+			backendData.userId = userId;
+		}
+		
+		// Validate required fields
+		if (!backendData.name || !backendData.vendor || !backendData.dueDate) {
+			throw new Error('Missing required fields: name, vendor, and due date are required');
+		}
+		
+		if (backendData.amount <= 0) {
+			throw new Error('Amount must be greater than 0');
+		}
+		
+		console.log('🔄 useBills - Transformed backend data:', backendData);
 		await BillService.createBill(backendData);
 		await execute();
 	}, [execute]);

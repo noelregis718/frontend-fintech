@@ -169,10 +169,40 @@ export class ReceiptService {
 		});
 	}
 
-	// Note: Only using the two documented endpoints:
+	// Update receipt data
+	static async updateReceipt(receiptId, updateData) {
+		console.log('🚀 ReceiptService.updateReceipt - Updating receipt:', receiptId, updateData);
+		
+		// Check authentication token
+		const token = localStorage.getItem('ankfin_token') || sessionStorage.getItem('ankfin_token');
+		if (!token) {
+			console.warn('⚠️ No authentication token found');
+			throw new Error('Authentication required');
+		}
+		
+		try {
+			const response = await apiClient.put(`/receipts/${receiptId}`, updateData, {
+				headers: {
+					'Content-Type': 'application/json',
+					'Accept': 'application/json'
+				}
+			});
+			console.log('✅ Receipt updated successfully:', response.data);
+			
+			// Invalidate receipts cache after update
+			this.invalidateReceiptsCache();
+			
+			return response.data;
+		} catch (error) {
+			console.error('❌ ReceiptService.updateReceipt - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	// Note: Using the documented endpoints:
 	// 1. GET /api/receipts - List receipts
 	// 2. POST /api/receipts/upload - Upload receipt image
-	// All other methods removed as they are not part of the documented API
+	// 3. PUT /api/receipts/:id - Update receipt data
 
 	// Cache Management
 	static invalidateReceiptsCache() {

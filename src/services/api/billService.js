@@ -33,11 +33,27 @@ export class BillService {
 	static async createBill(billData) {
 		console.log('🚀 BillService.createBill - Calling real backend:', billData);
 		try {
-			const response = await apiClient.post('/bills', billData);
+			// Send with explicit headers
+			const response = await apiClient.post('/bills', billData, {
+				headers: {
+					'Content-Type': 'application/json',
+					'Accept': 'application/json'
+				}
+			});
 			console.log('✅ BillService.createBill - Response:', response.data);
 			return response;
 		} catch (error) {
-			console.error('❌ BillService.createBill - Error:', error.response?.data || error.message);
+			console.error('❌ BillService.createBill - Full Error Object:', error);
+			console.error('❌ BillService.createBill - Error Response:', error.response);
+			console.error('❌ BillService.createBill - Error Data:', error.response?.data);
+			console.error('❌ BillService.createBill - Error Status:', error.response?.status);
+			console.error('❌ BillService.createBill - Error Headers:', error.response?.headers);
+			
+			// Log the detailed error data to see what the backend is rejecting
+			if (error.response?.data) {
+				console.error('❌ Backend Error Details:', JSON.stringify(error.response.data, null, 2));
+			}
+			
 			throw error;
 		}
 	}

@@ -48,10 +48,16 @@ export default function Bills() {
   });
   const [formError, setFormError] = useState('');
 
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(1);
+  const [totalBills, setTotalBills] = useState(0);
+  const billsPerPage = 10;
+
   // Get authentication state
   const { user, isAuthenticated, loading: authLoading } = useAuth();
 
-  // Use the hook instead of Redux
+  // Use the hook with pagination parameters
   const { 
     bills, 
     loading: billsLoading, 
@@ -60,8 +66,22 @@ export default function Bills() {
     updateBill,
     markBillAsPaid,
     detectBills, 
-    refetch 
-  } = useBills({}, isAuthenticated);
+    refetch,
+    setParams
+  } = useBills({ 
+    limit: billsPerPage, 
+    page: currentPage 
+  }, isAuthenticated);
+
+  // Update pagination parameters when page changes
+  useEffect(() => {
+    if (isAuthenticated && !authLoading) {
+      setParams({ 
+        limit: billsPerPage, 
+        page: currentPage 
+      });
+    }
+  }, [currentPage, isAuthenticated, authLoading, setParams, billsPerPage]);
 
   // Trigger bills fetch when authentication becomes available
   useEffect(() => {
@@ -74,6 +94,58 @@ export default function Bills() {
       return () => clearTimeout(timeoutId);
     }
   }, [isAuthenticated, authLoading, refetch]);
+
+  // Calculate pagination info from bills data
+  useEffect(() => {
+    if (bills && Array.isArray(bills)) {
+      // If we have fewer bills than the page size, we're on the last page
+      if (bills.length < billsPerPage) {
+        setTotalBills((currentPage - 1) * billsPerPage + bills.length);
+        setTotalPages(currentPage);
+      } else {
+        // If we have a full page, there might be more pages
+        setTotalBills(currentPage * billsPerPage);
+        setTotalPages(currentPage + 1);
+      }
+    } else {
+      setTotalBills(0);
+      setTotalPages(1);
+    }
+  }, [bills, currentPage, billsPerPage]);
+
+  // Pagination handlers
+  const handlePageChange = (newPage) => {
+    if (newPage >= 1 && newPage <= totalPages) {
+      setCurrentPage(newPage);
+    }
+  };
+
+  const handlePrevPage = () => {
+    if (currentPage > 1) {
+      setCurrentPage(currentPage - 1);
+    }
+  };
+
+  const handleNextPage = () => {
+    if (currentPage < totalPages) {
+      setCurrentPage(currentPage + 1);
+    }
+  };
+
+  // Debug: Log bills data
+  useEffect(() => {
+    console.log('🔍 Bills Page - Current state:', {
+      billsCount: bills?.length || 0,
+      billsLoading,
+      billsError: billsError?.message,
+      isAuthenticated,
+      authLoading,
+      currentPage,
+      totalPages,
+      totalBills,
+      bills: bills?.slice(0, 2) // Log first 2 bills for debugging
+    });
+  }, [bills, billsLoading, billsError, isAuthenticated, authLoading, currentPage, totalPages, totalBills]);
 
   // Handle bills errors
   useEffect(() => {
@@ -161,16 +233,31 @@ export default function Bills() {
   const handleAddBill = async (e) => {
     e.preventDefault();
     try {
+      console.log('🔄 Creating bill with form data:', formData);
+      
+      // Ensure due_date is set
+      if (!formData.due_date) {
+        setFormError('Please select a due date.');
+        return;
+      }
+      
       const parsed = billCreateSchema.safeParse({
         ...formData,
         amount: parseFloat(formData.amount || '0'),
       });
+      
+      console.log('📋 Validation result:', parsed);
+      
       if (!parsed.success) {
-        setFormError(parsed.error.errors[0].message);
+        const errorMessage = parsed.error?.errors?.[0]?.message || 'Invalid form data. Please check all fields.';
+        console.log('❌ Validation failed:', parsed.error);
+        setFormError(errorMessage);
         return;
       }
 
-      await createBill(parsed.data);
+      console.log('✅ Validation passed, creating bill with data:', parsed.data);
+      await createBill(parsed.data, user?.id);
+      
       setShowAddForm(false);
       setFormData({
         name: "Electric Bill",
@@ -399,7 +486,7 @@ export default function Bills() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <Receipt className="w-5 h-5 text-gray-600" />
-                <h2 className="text-lg font-semibold text-gray-900">Your Bills ({bills.length})</h2>
+                <h2 className="text-lg font-semibold text-gray-900">Your Bills ({totalBills})</h2>
               </div>
               <Button 
                 variant="ghost" 
@@ -414,10 +501,28 @@ export default function Bills() {
 
           {/* Pagination */}
           <div className="px-6 py-3 border-b border-gray-200">
-            <div className="flex items-center gap-2">
-              <Button variant="outline" size="sm" disabled>Prev</Button>
-              <span className="text-sm text-gray-500">Page 1</span>
-              <Button variant="outline" size="sm" disabled>Next</Button>
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={handlePrevPage}
+                  disabled={currentPage <= 1 || billsLoading}
+                >
+                  Prev
+                </Button>
+                <span className="text-sm text-gray-500">
+                  Page {currentPage} of {totalPages}
+                </span>
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={handleNextPage}
+                  disabled={currentPage >= totalPages || billsLoading}
+                >
+                  Next
+                </Button>
+              </div>
             </div>
           </div>
 
@@ -449,8 +554,9 @@ export default function Bills() {
                 </Button>
               </div>
             ) : (
-              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {bills.map((bill) => (
+              <>
+                <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                  {bills.map((bill) => (
                   <motion.div
                     key={bill.id}
                     initial={{ opacity: 0, y: 20 }}
@@ -498,7 +604,24 @@ export default function Bills() {
                     </div>
                   </motion.div>
                 ))}
-              </div>
+                </div>
+                
+                {/* Pagination Component */}
+                {totalPages > 1 && (
+                  <div className="mt-6">
+                    <Pagination
+                      currentPage={currentPage}
+                      totalPages={totalPages}
+                      onPageChange={handlePageChange}
+                      onPrevPage={handlePrevPage}
+                      onNextPage={handleNextPage}
+                      hasNextPage={currentPage < totalPages}
+                      hasPrevPage={currentPage > 1}
+                      loading={billsLoading}
+                    />
+                  </div>
+                )}
+              </>
             )}
           </div>
         </div>
@@ -510,81 +633,90 @@ export default function Bills() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50"
+              className="fixed inset-0 flex items-center justify-center p-4 z-50"
             >
               <motion.div
                 initial={{ scale: 0.95, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.95, opacity: 0 }}
-                className="bg-white rounded-lg shadow-xl max-w-md w-full p-6"
+                className="bg-white rounded-lg shadow-xl max-w-4xl w-full p-6"
               >
-                <h2 className="text-xl font-semibold mb-4">Add New Bill</h2>
-                <form onSubmit={handleAddBill} className="space-y-4">
-                  <div>
-                    <Label htmlFor="name">Bill Name</Label>
-                    <Input
-                      id="name"
-                      value={formData.name}
-                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                      placeholder="Electric Bill"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="vendor">Vendor</Label>
-                    <Input
-                      id="vendor"
-                      value={formData.vendor}
-                      onChange={(e) => setFormData({ ...formData, vendor: e.target.value })}
-                      placeholder="ConEd"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="amount">Amount</Label>
-                    <Input
-                      id="amount"
-                      type="number"
-                      step="0.01"
-                      value={formData.amount}
-                      onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
-                      placeholder="89.99"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="due_date">Due Date</Label>
-                    <Input
-                      id="due_date"
-                      type="date"
-                      value={formData.due_date}
-                      onChange={(e) => setFormData({ ...formData, due_date: e.target.value })}
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="category">Category</Label>
-                    <select
-                      id="category"
-                      value={formData.category}
-                      onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                      className="w-full p-2 border border-gray-300 rounded-md"
-                    >
-                      <option value="utilities">Utilities</option>
-                      <option value="rent">Rent</option>
-                      <option value="insurance">Insurance</option>
-                      <option value="subscription">Subscription</option>
-                      <option value="other">Other</option>
-                    </select>
-                  </div>
-                  <div>
-                    <Label htmlFor="frequency">Frequency</Label>
-                    <select
-                      id="frequency"
-                      value={formData.frequency}
-                      onChange={(e) => setFormData({ ...formData, frequency: e.target.value })}
-                      className="w-full p-2 border border-gray-300 rounded-md"
-                    >
-                      <option value="monthly">Monthly</option>
-                      <option value="quarterly">Quarterly</option>
-                      <option value="yearly">Yearly</option>
-                    </select>
+                <h2 className="text-xl font-semibold mb-6">Add New Bill</h2>
+                <form onSubmit={handleAddBill} className="space-y-6">
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {/* Left Column */}
+                    <div className="space-y-4">
+                      <div>
+                        <Label htmlFor="name">Bill Name</Label>
+                        <Input
+                          id="name"
+                          value={formData.name}
+                          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                          placeholder="Electric Bill"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="vendor">Vendor</Label>
+                        <Input
+                          id="vendor"
+                          value={formData.vendor}
+                          onChange={(e) => setFormData({ ...formData, vendor: e.target.value })}
+                          placeholder="ConEd"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="amount">Amount</Label>
+                        <Input
+                          id="amount"
+                          type="number"
+                          step="0.01"
+                          value={formData.amount}
+                          onChange={(e) => setFormData({ ...formData, amount: e.target.value })}
+                          placeholder="89.99"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Right Column */}
+                    <div className="space-y-4">
+                      <div>
+                        <Label htmlFor="due_date">Due Date</Label>
+                        <Input
+                          id="due_date"
+                          type="date"
+                          value={formData.due_date}
+                          onChange={(e) => setFormData({ ...formData, due_date: e.target.value })}
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="category">Category</Label>
+                        <select
+                          id="category"
+                          value={formData.category}
+                          onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                          className="w-full p-2 border border-gray-300 rounded-md"
+                        >
+                          <option value="utilities">Utilities</option>
+                          <option value="rent">Rent</option>
+                          <option value="insurance">Insurance</option>
+                          <option value="subscription">Subscription</option>
+                          <option value="other">Other</option>
+                        </select>
+                      </div>
+                      <div>
+                        <Label htmlFor="frequency">Frequency</Label>
+                        <select
+                          id="frequency"
+                          value={formData.frequency}
+                          onChange={(e) => setFormData({ ...formData, frequency: e.target.value })}
+                          className="w-full p-2 border border-gray-300 rounded-md"
+                        >
+                          <option value="monthly">Monthly</option>
+                          <option value="quarterly">Quarterly</option>
+                          <option value="yearly">Yearly</option>
+                        </select>
+                      </div>
+                    </div>
                   </div>
                   
                   {formError && <FormError message={formError} />}

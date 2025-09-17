@@ -28,6 +28,7 @@ const CashFlow = React.lazy(() => import('./Pages/CashFlow'));
 const Chat = React.lazy(() => import('./Pages/Chat'));
 const PlaidAccounts = React.lazy(() => import('./Pages/PlaidAccounts'));
 const Receipts = React.lazy(() => import('./Pages/Receipts'));
+const ReceiptViewer = React.lazy(() => import('./Pages/ReceiptViewer'));
 const SmartSavingsBuckets = React.lazy(() => import('./Pages/SmartSavingsBuckets'));
 const Taxes = React.lazy(() => import('./Pages/Taxes'));
 const Upgrade = React.lazy(() => import('./Pages/Upgrade'));
@@ -72,6 +73,7 @@ function App() {
           <Route path="/chat/*" element={<AppLayout />} />
           <Route path="/plaid-accounts/*" element={<AppLayout />} />
           <Route path="/receipts/*" element={<AppLayout />} />
+          <Route path="/receipt/:id" element={<ReceiptViewer />} />
           {/* Smart Savings Buckets route removed */}
           <Route path="/taxes/*" element={<AppLayout />} />
           <Route path="/upgrade/*" element={<AppLayout />} />

@@ -10,7 +10,7 @@ import { Badge } from '../components/ui/badge';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
-import { FileText, Upload, Camera, Loader2, CheckCircle } from 'lucide-react';
+import { FileText, Upload, Camera, Loader2, CheckCircle, Download } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Pagination from '../components/common/Pagination';
 import SkeletonList from '../components/common/SkeletonList';
@@ -89,6 +89,7 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
 
   // Handler for manual form edits
   const handleFormFieldChange = (field, value) => {
+    console.log('📝 User editing field:', field, 'new value:', value);
     setHasUserEdits(true); // Mark that user has made edits
     hasUserEditsRef.current = true; // Update ref for polling function
     setExtractedData({ ...extractedData, [field]: value });
@@ -261,10 +262,39 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
     // If we already have a receiptId, update the existing receipt
     if (extractedData.receiptId) {
       console.log('🔄 Updating existing receipt:', extractedData.receiptId);
-      // The receipt is already saved, just refresh the list
-      onUploadSuccess({ id: extractedData.receiptId, ...extractedData });
-      resetSelection();
-      toast.success('Receipt data updated successfully!');
+      setIsProcessing(true);
+      
+      try {
+        const safeDate = extractedData.date && !isNaN(Date.parse(extractedData.date))
+          ? extractedData.date
+          : new Date().toISOString().slice(0, 10);
+        
+        const updateData = {
+          vendorName: extractedData.vendor_name,
+          amount: extractedData.amount,
+          taxAmount: extractedData.taxAmount || 0,
+          tipAmount: extractedData.tipAmount || 0,
+          date: safeDate,
+          category: extractedData.category || 'other',
+          payment_method: extractedData.payment_method || 'cash',
+          currency: 'USD'
+        };
+        
+        console.log('💾 Updating receipt with data:', updateData);
+        
+        const response = await ReceiptService.updateReceipt(extractedData.receiptId, updateData);
+        
+        if (response?.data) {
+          onUploadSuccess(response.data);
+          resetSelection();
+          toast.success('Receipt updated successfully!');
+        }
+      } catch (error) {
+        console.error('Error updating receipt:', error);
+        toast.error('Failed to update receipt. Please try again.');
+      } finally {
+        setIsProcessing(false);
+      }
       return;
     }
     
@@ -282,9 +312,14 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
         taxAmount: extractedData.taxAmount || 0,
         tipAmount: extractedData.tipAmount || 0,
         date: safeDate,
+        category: extractedData.category || 'other',
+        payment_method: extractedData.payment_method || 'cash',
         currency: 'USD',
         mimeType: selectedFile.type || 'image/jpeg'
       };
+      
+      console.log('💾 Saving receipt with metadata:', metadata);
+      console.log('💾 Extracted data being saved:', extractedData);
       
       const response = await ReceiptService.uploadReceipt(selectedFile, metadata);
       
@@ -537,6 +572,18 @@ export default function ReceiptsPage() {
       hasError,
       receipts: receipts?.slice(0, 2) // Log first 2 receipts for debugging
     });
+    
+    // Log detailed receipt data for debugging
+    if (receipts && receipts.length > 0) {
+      console.log('📋 First receipt detailed data:', receipts[0]);
+      console.log('📋 Receipt fields:', {
+        vendorName: receipts[0].vendorName,
+        category: receipts[0].category,
+        payment_method: receipts[0].payment_method,
+        amount: receipts[0].amount,
+        date: receipts[0].date
+      });
+    }
   }, [receipts, allReceipts, receiptsLoading, receiptsError, isAuthenticated, authLoading, currentPage, totalPages, hasNextPage, hasPrevPage, hasError]);
 
   // Show error state if there's a critical error
@@ -633,6 +680,23 @@ export default function ReceiptsPage() {
     }
   };
 
+  const handleReceiptClick = (receipt) => {
+    // Open receipt in a new tab with receipt details
+    const receiptUrl = `/receipt/${receipt.id}`;
+    window.open(receiptUrl, '_blank');
+  };
+
+  const handleReceiptOpen = (e, receipt) => {
+    e.stopPropagation(); // Prevent triggering the receipt click
+    if (receipt.imageUrl) {
+      // Open receipt in new tab
+      window.open(receipt.imageUrl, '_blank');
+      toast.success('Receipt opened in new tab');
+    } else {
+      toast.error('Receipt image not available');
+    }
+  };
+
   return (
     <div className="min-h-screen p-6 bg-slate-50">
       <div className="max-w-5xl mx-auto space-y-8">
@@ -689,7 +753,8 @@ export default function ReceiptsPage() {
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0 }}
-                      className="flex items-center justify-between p-4 border rounded-lg hover:bg-slate-50"
+                      className="flex items-center justify-between p-4 border rounded-lg hover:bg-slate-50 cursor-pointer transition-colors"
+                      onClick={() => handleReceiptClick(receipt)}
                     >
                       <div className="flex items-center gap-4">
                         <div className="p-3 bg-slate-100 rounded-lg">
@@ -697,7 +762,9 @@ export default function ReceiptsPage() {
                         </div>
                         <div className="flex items-center gap-6 text-sm">
                           <span className="text-gray-500">{receipt.currency || 'USD'}</span>
-                          <span className="text-gray-900 font-semibold">{(receipt.amount ?? 0).toFixed(2)}</span>
+                          {(receipt.amount ?? 0) > 0 && (
+                            <span className="text-gray-900 font-semibold">{(receipt.amount).toFixed(2)}</span>
+                          )}
                           {receipt.taxAmount > 0 && (
                             <>
                               <span className="text-gray-400">|</span>
@@ -714,6 +781,14 @@ export default function ReceiptsPage() {
                           <span className="text-gray-600">{receipt.vendorName || 'Unknown Vendor'}</span>
                           <span className="text-gray-400">|</span>
                           <span className="text-gray-600">{(() => { const d = new Date(receipt.date); return isNaN(d.getTime()) ? '-' : format(d, 'MMM d, yyyy'); })()}</span>
+                          <span className="text-gray-400">|</span>
+                          <span className="text-gray-600 capitalize">
+                            {receipt.payment_method || 'cash'}
+                          </span>
+                          <span className="text-gray-400">|</span>
+                          <span className="text-gray-600 capitalize">
+                            {receipt.category || 'other'}
+                          </span>
                         </div>
                       </div>
                       <div className="flex items-center gap-3">
@@ -726,17 +801,15 @@ export default function ReceiptsPage() {
                         }`}>
                           {receipt.processingStatus || 'pending'}
                         </span>
-                        {receipt.fileSize && (
-                          <span className="text-xs text-gray-500">
-                            {(receipt.fileSize / 1024).toFixed(1)}KB
-                          </span>
+                        {receipt.imageUrl && (
+                          <button
+                            onClick={(e) => handleReceiptOpen(e, receipt)}
+                            className="p-1 hover:bg-gray-100 rounded transition-colors"
+                            title="Open Receipt"
+                          >
+                            <FileText className="w-4 h-4 text-gray-500 hover:text-indigo-600" />
+                          </button>
                         )}
-                        {receipt.mimeType && (
-                          <span className="text-xs text-gray-500">
-                            {receipt.mimeType.split('/')[1]?.toUpperCase() || 'IMG'}
-                          </span>
-                        )}
-                        <FileText className="w-4 h-4 text-gray-500" />
                       </div>
                     </motion.div>
                   ))}
