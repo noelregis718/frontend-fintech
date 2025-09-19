@@ -8,13 +8,16 @@ import {
   Zap,
   ArrowRight,
   LogOut,
-  Split
+  Split,
+  TrendingUp
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useAuth } from "../../services/auth/AuthContext";
 import { useBills } from "../../hooks/useBills";
 import { useGoals } from "../../hooks/useGoals";
 import { CashFlowService } from "../../services/api/cashFlowService";
+import CalendarPopup from "./CalendarPopup";
+import GoalAchievementRoadmap from "./GoalAchievementRoadmap";
 
 export default function AIInsights({ transactions = [], analytics = {} }) {
   const { isAuthenticated, loading: authLoading } = useAuth();
@@ -22,6 +25,9 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
   const { data: billsDataRaw } = useBills({}, isAuthenticated);
   const [forecast, setForecast] = React.useState(null);
   const [isModalOpen, setIsModalOpen] = React.useState(false);
+  const [isCalendarOpen, setIsCalendarOpen] = React.useState(false);
+  const [isRoadmapOpen, setIsRoadmapOpen] = React.useState(false);
+  const [currentBalance, setCurrentBalance] = React.useState(0);
 
   // Normalize bills array from hook response variants
   const bills = React.useMemo(() => {
@@ -48,6 +54,30 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
     fetchForecast();
     return () => { isMounted = false; };
   }, [isAuthenticated, authLoading, isModalOpen]);
+
+  // Fetch current balance for calendar
+  React.useEffect(() => {
+    const fetchCurrentBalance = async () => {
+      if (!isAuthenticated || authLoading) return;
+      try {
+        console.log('🚀 AIInsights: Fetching current balance for calendar...');
+        const resp = await CashFlowService.getForecast({
+          forecastPeriod: 'daily',
+          period: 'monthly',
+          includeIncomePrediction: true,
+          includeExpensePrediction: true
+        });
+        const data = resp?.data ?? resp;
+        const balance = data?.currentBalance || data?.predictedBalance || data?.summary?.netCashFlow || 0;
+        console.log('✅ AIInsights: Current balance for calendar:', balance);
+        setCurrentBalance(balance);
+      } catch (e) {
+        console.warn('⚠️ AIInsights: Error fetching current balance, using fallback:', e);
+        setCurrentBalance(0);
+      }
+    };
+    fetchCurrentBalance();
+  }, [isAuthenticated, authLoading]);
 
   // Utility: infer recurring obligations from transactions when a bill is missing
   const inferRecurringObligations = React.useCallback(() => {
@@ -157,18 +187,20 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
     },
     {
       type: "warning",
-      icon: AlertTriangle,
+      icon: TrendingUp,
       title: "Cash Flow Alert",
-      description: "Your bill payment might cause a tight week. We can reschedule it.",
-      impact: "Avoid overdraft risk",
+      description: "Track your daily balance fluctuations and plan ahead for upcoming expenses.",
+      impact: "View monthly forecast",
       color: "text-orange-600 bg-orange-100 border-gray-200",
     },
     {
       type: "success",
       icon: CheckCircle,
       title: "Goal Achievement",
-      description: "You're on track to reach your Emergency Fund goal 0 months early.",
-      impact: "",
+      description: goals && goals.length > 0 
+        ? `Track your progress on ${goals.length} active goal${goals.length > 1 ? 's' : ''}. View your achievement roadmap.`
+        : "Set up your financial goals to start tracking your progress and achievements.",
+      impact: goals && goals.length > 0 ? `${goals.length} active goal${goals.length > 1 ? 's' : ''}` : "No goals set",
       color: "text-green-600 bg-green-100 border-gray-200",
     }
   ];
@@ -212,7 +244,15 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
                   variant="link" 
                   size="sm" 
                   className="p-0 h-auto text-indigo-600"
-                  onClick={() => setIsModalOpen(true)}
+                  onClick={() => {
+                    if (insight.title === "Split Engine") {
+                      setIsModalOpen(true);
+                    } else if (insight.title === "Cash Flow Alert") {
+                      setIsCalendarOpen(true);
+                    } else if (insight.title === "Goal Achievement") {
+                      setIsRoadmapOpen(true);
+                    }
+                  }}
                 >
                   Learn More
                   <ArrowRight className="w-3 h-3 ml-1" />
@@ -224,7 +264,6 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
 
         {isModalOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center">
-            <div className="absolute inset-0 bg-black/40" onClick={() => setIsModalOpen(false)}></div>
             <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-3xl mx-4">
               <div className="p-5 border-b flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -289,6 +328,19 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
             </div>
           </div>
         )}
+
+        {/* Calendar Popup */}
+        <CalendarPopup 
+          isOpen={isCalendarOpen}
+          onClose={() => setIsCalendarOpen(false)}
+          currentBalance={currentBalance}
+        />
+
+        {/* Goal Achievement Roadmap Popup */}
+        <GoalAchievementRoadmap 
+          isOpen={isRoadmapOpen}
+          onClose={() => setIsRoadmapOpen(false)}
+        />
       </CardContent>
     </Card>
   );

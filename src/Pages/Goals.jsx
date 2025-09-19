@@ -567,16 +567,6 @@ export default function Goals() {
                       required
                     />
                   </div>
-                  <div className="col-span-1">
-                    <Label htmlFor="description">Description</Label>
-                    <Textarea
-                      id="description"
-                      value={formData.description}
-                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                      placeholder="Save for unexpected expenses"
-                    />
-                  </div>
-
                   <div className="relative">
                     <Label>Priority</Label>
                     <button
@@ -610,6 +600,16 @@ export default function Goals() {
                         ))}
                       </div>
                     )}
+                  </div>
+                  
+                  <div className="col-span-1">
+                    <Label htmlFor="description">Description</Label>
+                    <Textarea
+                      id="description"
+                      value={formData.description}
+                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                      placeholder="Save for unexpected expenses"
+                    />
                   </div>
                   
                   {formError && <FormError message={formError} />}

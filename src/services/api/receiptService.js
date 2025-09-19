@@ -244,6 +244,238 @@ export class ReceiptService {
 	static clearAllCache() {
 		cacheManager.clear();
 	}
+
+	// Delete receipt
+	static async deleteReceipt(receiptId) {
+		console.log('🚀 ReceiptService.deleteReceipt - Deleting receipt:', receiptId);
+		
+		// Check authentication token
+		const token = localStorage.getItem('ankfin_token') || sessionStorage.getItem('ankfin_token');
+		if (!token) {
+			console.warn('⚠️ No authentication token found');
+			throw new Error('Authentication required');
+		}
+		
+		try {
+			const response = await apiClient.delete(`/receipts/${receiptId}`);
+			console.log('✅ Receipt deleted successfully:', response.data);
+			
+			// Invalidate receipts cache after deletion
+			this.invalidateReceiptsCache();
+			
+			return response.data;
+		} catch (error) {
+			console.error('❌ ReceiptService.deleteReceipt - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	// Update receipt metadata (PATCH)
+	static async patchReceipt(receiptId, patchData) {
+		console.log('🚀 ReceiptService.patchReceipt - Patching receipt:', receiptId, patchData);
+		
+		// Check authentication token
+		const token = localStorage.getItem('ankfin_token') || sessionStorage.getItem('ankfin_token');
+		if (!token) {
+			console.warn('⚠️ No authentication token found');
+			throw new Error('Authentication required');
+		}
+		
+		try {
+			const response = await apiClient.patch(`/receipts/${receiptId}`, patchData, {
+				headers: {
+					'Content-Type': 'application/json',
+					'Accept': 'application/json'
+				}
+			});
+			console.log('✅ Receipt patched successfully:', response.data);
+			
+			// Invalidate receipts cache after patch
+			this.invalidateReceiptsCache();
+			
+			return response.data;
+		} catch (error) {
+			console.error('❌ ReceiptService.patchReceipt - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	// Get signed URL for receipt image
+	static async getReceiptSignedUrl(receiptId) {
+		console.log('🚀 ReceiptService.getReceiptSignedUrl - Getting signed URL for receipt:', receiptId);
+		
+		// Check authentication token
+		const token = localStorage.getItem('ankfin_token') || sessionStorage.getItem('ankfin_token');
+		if (!token) {
+			console.warn('⚠️ No authentication token found');
+			throw new Error('Authentication required');
+		}
+		
+		try {
+			const response = await apiClient.get(`/receipts/${receiptId}/signed-url`);
+			console.log('✅ Receipt signed URL fetched successfully:', response.data);
+			return response.data;
+		} catch (error) {
+			console.error('❌ ReceiptService.getReceiptSignedUrl - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	// Get signed URLs for multiple receipts
+	static async getReceiptsSignedUrls(receiptIds) {
+		console.log('🚀 ReceiptService.getReceiptsSignedUrls - Getting signed URLs for receipts:', receiptIds);
+		
+		// Check authentication token
+		const token = localStorage.getItem('ankfin_token') || sessionStorage.getItem('ankfin_token');
+		if (!token) {
+			console.warn('⚠️ No authentication token found');
+			throw new Error('Authentication required');
+		}
+		
+		try {
+			const response = await apiClient.post('/receipts/signed-urls', {
+				receiptIds: receiptIds
+			}, {
+				headers: {
+					'Content-Type': 'application/json',
+					'Accept': 'application/json'
+				}
+			});
+			console.log('✅ Receipts signed URLs fetched successfully:', response.data);
+			return response.data;
+		} catch (error) {
+			console.error('❌ ReceiptService.getReceiptsSignedUrls - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	// Get OCR data for receipt
+	static async getReceiptOcr(receiptId) {
+		console.log('🚀 ReceiptService.getReceiptOcr - Getting OCR data for receipt:', receiptId);
+		
+		// Check authentication token
+		const token = localStorage.getItem('ankfin_token') || sessionStorage.getItem('ankfin_token');
+		if (!token) {
+			console.warn('⚠️ No authentication token found');
+			throw new Error('Authentication required');
+		}
+		
+		try {
+			const response = await apiClient.get(`/receipts/${receiptId}/ocr`);
+			console.log('✅ Receipt OCR data fetched successfully:', response.data);
+			return response.data;
+		} catch (error) {
+			console.error('❌ ReceiptService.getReceiptOcr - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	// Get structured extract from receipt
+	static async getReceiptExtract(receiptId) {
+		console.log('🚀 ReceiptService.getReceiptExtract - Getting structured extract for receipt:', receiptId);
+		
+		// Check authentication token
+		const token = localStorage.getItem('ankfin_token') || sessionStorage.getItem('ankfin_token');
+		if (!token) {
+			console.warn('⚠️ No authentication token found');
+			throw new Error('Authentication required');
+		}
+		
+		try {
+			const response = await apiClient.get(`/receipts/${receiptId}/extract`);
+			console.log('✅ Receipt structured extract fetched successfully:', response.data);
+			return response.data;
+		} catch (error) {
+			console.error('❌ ReceiptService.getReceiptExtract - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	// Manually trigger OCR processing
+	static async processReceiptOcr(receiptId) {
+		console.log('🚀 ReceiptService.processReceiptOcr - Triggering OCR processing for receipt:', receiptId);
+		
+		// Check authentication token
+		const token = localStorage.getItem('ankfin_token') || sessionStorage.getItem('ankfin_token');
+		if (!token) {
+			console.warn('⚠️ No authentication token found');
+			throw new Error('Authentication required');
+		}
+		
+		try {
+			const response = await apiClient.post(`/receipts/${receiptId}/process-ocr`, {}, {
+				headers: {
+					'Content-Type': 'application/json',
+					'Accept': 'application/json'
+				}
+			});
+			console.log('✅ Receipt OCR processing triggered successfully:', response.data);
+			
+			// Invalidate receipts cache after OCR processing
+			this.invalidateReceiptsCache();
+			
+			return response.data;
+		} catch (error) {
+			console.error('❌ ReceiptService.processReceiptOcr - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	// Search receipts by content
+	static async searchReceiptsContent(searchParams = {}) {
+		console.log('🚀 ReceiptService.searchReceiptsContent - Searching receipts by content:', searchParams);
+		
+		// Check authentication token
+		const token = localStorage.getItem('ankfin_token') || sessionStorage.getItem('ankfin_token');
+		if (!token) {
+			console.warn('⚠️ No authentication token found');
+			throw new Error('Authentication required');
+		}
+		
+		// Build query parameters
+		const queryParams = new URLSearchParams();
+		if (searchParams.query) queryParams.append('query', searchParams.query);
+		if (searchParams.limit) queryParams.append('limit', searchParams.limit);
+		if (searchParams.offset) queryParams.append('offset', searchParams.offset);
+		if (searchParams.startDate) queryParams.append('startDate', searchParams.startDate);
+		if (searchParams.endDate) queryParams.append('endDate', searchParams.endDate);
+		if (searchParams.vendorName) queryParams.append('vendorName', searchParams.vendorName);
+		if (searchParams.minAmount) queryParams.append('minAmount', searchParams.minAmount);
+		if (searchParams.maxAmount) queryParams.append('maxAmount', searchParams.maxAmount);
+		
+		const queryString = queryParams.toString();
+		const endpoint = `/receipts/search/content${queryString ? `?${queryString}` : ''}`;
+		
+		try {
+			const response = await apiClient.get(endpoint);
+			console.log('✅ Receipts content search completed successfully:', response.data);
+			return response.data;
+		} catch (error) {
+			console.error('❌ ReceiptService.searchReceiptsContent - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	// Get receipt analytics summary
+	static async getReceiptsAnalytics() {
+		console.log('🚀 ReceiptService.getReceiptsAnalytics - Getting receipt analytics summary');
+		
+		// Check authentication token
+		const token = localStorage.getItem('ankfin_token') || sessionStorage.getItem('ankfin_token');
+		if (!token) {
+			console.warn('⚠️ No authentication token found');
+			throw new Error('Authentication required');
+		}
+		
+		try {
+			const response = await apiClient.get('/receipts/analytics/summary');
+			console.log('✅ Receipt analytics summary fetched successfully:', response.data);
+			return response.data;
+		} catch (error) {
+			console.error('❌ ReceiptService.getReceiptsAnalytics - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
 }
 
 

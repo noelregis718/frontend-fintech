@@ -277,6 +277,131 @@ class UserService {
     }
   }
 
+  /**
+   * Upload or update profile picture
+   * @param {File} pictureFile - The image file to upload
+   * @returns {Promise<Object>} Updated profile data with new picture URL
+   */
+  async updateProfilePicture(pictureFile) {
+    try {
+      console.log('🔍 UserService: Uploading profile picture...', pictureFile.name);
+
+      const token = getToken();
+      if (!token) {
+        return {
+          success: false,
+          data: null,
+          error: 'Authentication token not found. Please log in again.',
+          requiresLogin: true
+        };
+      }
+
+      // Validate file type
+      const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
+      if (!allowedTypes.includes(pictureFile.type)) {
+        return {
+          success: false,
+          data: null,
+          error: 'Invalid file type. Please upload a JPEG, PNG, GIF, or WebP image.'
+        };
+      }
+
+      // Validate file size (max 5MB)
+      const maxSize = 5 * 1024 * 1024; // 5MB
+      if (pictureFile.size > maxSize) {
+        return {
+          success: false,
+          data: null,
+          error: 'File size too large. Please upload an image smaller than 5MB.'
+        };
+      }
+
+      // Create FormData for file upload
+      const formData = new FormData();
+      formData.append('picture', pictureFile);
+
+      // Make API call to PUT /api/users/profile/picture
+      const response = await fetch(`${API_BASE_URL}/users/profile/picture`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${token}`
+        },
+        body: formData
+      });
+
+      console.log('🔍 UserService: Profile picture upload response status:', response.status);
+
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('❌ UserService: Profile picture upload error response:', errorText);
+
+        // Handle 401 Unauthorized (expired token)
+        if (response.status === 401) {
+          return {
+            success: false,
+            data: null,
+            error: 'Session expired. Please log in again.',
+            requiresLogin: true
+          };
+        }
+
+        // Handle file upload specific errors
+        if (response.status === 413) {
+          return {
+            success: false,
+            data: null,
+            error: 'File too large. Please upload a smaller image.'
+          };
+        }
+
+        if (response.status === 415) {
+          return {
+            success: false,
+            data: null,
+            error: 'Unsupported file type. Please upload a valid image file.'
+          };
+        }
+
+        // Handle other errors
+        return {
+          success: false,
+          data: null,
+          error: `Failed to upload profile picture: ${response.status} ${errorText}`
+        };
+      }
+
+      const responseData = await response.json();
+      console.log('✅ UserService: Profile picture uploaded successfully:', responseData);
+
+      // Transform backend response to match frontend expectations
+      const updatedProfile = {
+        id: responseData.data?.id || responseData.id || 'unknown',
+        firstName: responseData.data?.full_name ? responseData.data.full_name.split(' ')[0] : '',
+        lastName: responseData.data?.full_name ? responseData.data.full_name.split(' ').slice(1).join(' ') : '',
+        email: responseData.data?.email || responseData.email || '',
+        phone: responseData.data?.phone || responseData.phone || '',
+        location: responseData.data?.location || responseData.location || '',
+        avatar: responseData.data?.avatar_url || responseData.data?.picture_url || responseData.avatar_url || responseData.picture_url || '',
+        subscriptionTier: responseData.data?.subscription_tier || responseData.subscription_tier || 'free',
+        createdAt: responseData.data?.created_at || responseData.created_at,
+        updatedAt: responseData.data?.updated_at || responseData.updated_at
+      };
+
+      return {
+        success: true,
+        data: updatedProfile
+      };
+
+    } catch (error) {
+      console.error('❌ UserService: Profile picture upload failed:', error);
+      return {
+        success: false,
+        data: null,
+        error: error.message || 'Failed to upload profile picture'
+      };
+    }
+  }
+
 }
 
 export default new UserService();

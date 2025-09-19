@@ -715,16 +715,26 @@ export default function CashFlow() {
                 {forecastData?.risk_factors && forecastData.risk_factors.length > 0 && (
                   <div className="space-y-3">
                     <h4 className="text-gray-800 font-medium">Risk Factors</h4>
-                    {forecastData.risk_factors.map((risk, index) => (
-                      <div key={index} className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-                        <div className="flex items-center gap-2 mb-1">
-                          <AlertCircle className="w-4 h-4 text-yellow-600" />
-                          <span className="text-sm font-medium text-yellow-800">{risk.type?.replace('_', ' ').toUpperCase() || 'RISK'}</span>
+                    {(() => {
+                      // Deduplicate risk factors based on type and description
+                      const uniqueRisks = forecastData.risk_factors.filter((risk, index, array) => {
+                        return array.findIndex(r => 
+                          r.type === risk.type && 
+                          r.description === risk.description
+                        ) === index;
+                      });
+                      
+                      return uniqueRisks.map((risk, index) => (
+                        <div key={`${risk.type}-${index}`} className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                          <div className="flex items-center gap-2 mb-1">
+                            <AlertCircle className="w-4 h-4 text-yellow-600" />
+                            <span className="text-sm font-medium text-yellow-800">{risk.type?.replace('_', ' ').toUpperCase() || 'RISK'}</span>
+                          </div>
+                          <p className="text-sm text-gray-700">{risk.description}</p>
+                          <p className="text-xs text-gray-500 mt-1">Impact: {risk.impact} • Amount: ${risk.amount}</p>
                         </div>
-                        <p className="text-sm text-gray-700">{risk.description}</p>
-                        <p className="text-xs text-gray-500 mt-1">Impact: {risk.impact} • Amount: ${risk.amount}</p>
-                      </div>
-                    ))}
+                      ));
+                    })()}
                   </div>
                 )}
               </CardContent>

@@ -4,12 +4,21 @@ export class PlaidService {
 	// Link Token Management
 	static async createLinkToken(payload) {
 		console.log('🚀 PlaidService.createLinkToken - Calling real backend:', payload);
+		console.log('🔍 Payload structure:', JSON.stringify(payload, null, 2));
 		try {
 			const response = await apiClient.post('/plaid/create-link-token', payload);
 			console.log('✅ PlaidService.createLinkToken - Response:', response.data);
+			console.log('🔍 Response structure:', JSON.stringify(response.data, null, 2));
 			return response;
 		} catch (error) {
 			console.error('❌ PlaidService.createLinkToken - Error:', error.response?.data || error.message);
+			console.error('❌ Full error object:', {
+				status: error.response?.status,
+				statusText: error.response?.statusText,
+				data: error.response?.data,
+				config: error.config,
+				message: error.message
+			});
 			throw error;
 		}
 	}

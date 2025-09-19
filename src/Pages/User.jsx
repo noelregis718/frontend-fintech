@@ -162,22 +162,49 @@ export default function User() {
     setAccountsError(null);
     
     try {
-      const response = await PlaidService.getAccounts();
+      console.log('🔄 Fetching connected accounts from backend...');
       
-      if (response?.data?.accounts) {
-        const accounts = response.data.accounts.map(account => ({
-          id: account.account_id,
-          name: account.name || account.official_name || 'Bank Account',
-          type: account.type || 'checking',
-          lastFour: account.mask || '****',
-          balance: account.balances?.current || 0,
-          institution: account.institution_name || 'Bank'
+      const token = localStorage.getItem('ankfin_token') || 
+                   localStorage.getItem('token') || 
+                   localStorage.getItem('authToken');
+      
+      if (!token) {
+        console.log('❌ No token found for fetching accounts');
+        setConnectedAccounts([]);
+        return;
+      }
+      
+      const response = await fetch('https://ankfin.com/api/plaid/items', {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        console.log('✅ Connected accounts fetched:', data);
+        
+        // Transform the data to match our expected format
+        const accounts = (data.items || data.data || []).map(item => ({
+          id: item.id || item.item_id,
+          name: item.name || item.institution_name || 'Bank Account',
+          type: 'checking',
+          lastFour: '****',
+          balance: 0,
+          institution: item.institution_name || 'Bank',
+          item_id: item.id || item.item_id
         }));
+        
         setConnectedAccounts(accounts);
+      } else {
+        console.error('❌ Failed to fetch accounts:', response.status, response.statusText);
+        setConnectedAccounts([]);
       }
     } catch (error) {
+      console.error('❌ Error fetching connected accounts:', error);
       setAccountsError(error.message);
-      // Keep empty array for now
       setConnectedAccounts([]);
     } finally {
       setAccountsLoading(false);
@@ -442,16 +469,206 @@ export default function User() {
     setRecentActivity(prev => [newActivity, ...prev.slice(0, 2)]);
   };
 
-  const handleConnectAccount = () => {
-    // This would integrate with real account connection service
-    // For now, it's a placeholder for real integration
-    console.log('Connect to real bank account - integration needed');
-    
-    // In a real app, this would:
-    // 1. Open Plaid or similar service
-    // 2. Handle OAuth flow
-    // 3. Connect to actual bank accounts
-    // 4. Update connectedAccounts state with real data
+  const handleConnectAccount = async () => {
+    try {
+      console.log('🔄 Creating Plaid link token from backend...');
+      
+      // Check if Plaid SDK is loaded
+      if (!window.Plaid) {
+        console.error('❌ Plaid SDK not loaded. Attempting to load...');
+        const script = document.createElement('script');
+        script.src = 'https://cdn.plaid.com/link/v2/stable/link-initialize.js';
+        script.onload = () => {
+          console.log('✅ Plaid SDK loaded successfully');
+          setTimeout(() => handleConnectAccount(), 1000);
+        };
+        script.onerror = () => {
+          console.error('❌ Failed to load Plaid SDK');
+          toast.error('Plaid SDK not available. Please refresh the page and try again.');
+        };
+        document.head.appendChild(script);
+        return;
+      }
+      
+      // Get authentication token
+      const token = localStorage.getItem('ankfin_token') || 
+                   localStorage.getItem('token') || 
+                   localStorage.getItem('authToken');
+      
+      if (!token) {
+        toast.error('Authentication required. Please log in again.');
+        return;
+      }
+      
+      console.log('🔍 Using token:', token ? `${token.substring(0, 20)}...` : 'No token found');
+      
+      // Backend rejects all fields - try completely empty payload
+      const payload = {};
+      
+      console.log('🔍 Using completely empty payload:', payload);
+      
+      let linkToken;
+      
+      try {
+        console.log('🔄 Trying PlaidService to create link token...');
+        
+        // Use PlaidService which might handle the backend properly
+        const serviceResponse = await PlaidService.createLinkToken(payload);
+        
+        if (serviceResponse?.data) {
+          const data = serviceResponse.data;
+          console.log('✅ PlaidService response:', data);
+          
+          linkToken = data.link_token || data.data?.link_token || data.token;
+          
+          if (linkToken) {
+            console.log('✅ Link token received via PlaidService:', linkToken.substring(0, 20) + '...');
+          } else {
+            console.error('❌ No link token in PlaidService response:', data);
+            toast.error('Backend did not provide link token. Please contact support.');
+            return;
+          }
+        } else {
+          console.error('❌ No data in PlaidService response:', serviceResponse);
+          toast.error('Backend did not respond properly. Please contact support.');
+          return;
+        }
+      } catch (error) {
+        console.error('❌ PlaidService error:', error);
+        
+        // If PlaidService fails, try direct fetch as fallback
+        console.log('🔄 PlaidService failed, trying direct API call...');
+        try {
+          const response = await fetch('https://ankfin.com/api/plaid/create-link-token', {
+            method: 'POST',
+            headers: {
+              'Authorization': `Bearer ${token}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload)
+          });
+          
+          if (response.ok) {
+            const data = await response.json();
+            console.log('✅ Direct API response:', data);
+            
+            linkToken = data.link_token || data.data?.link_token || data.token;
+            
+            if (linkToken) {
+              console.log('✅ Link token received via direct API:', linkToken.substring(0, 20) + '...');
+            } else {
+              console.error('❌ No link token in direct API response:', data);
+              toast.error('Backend did not provide link token. Please contact support.');
+              return;
+            }
+          } else {
+            const errorText = await response.text();
+            console.error('❌ Direct API error:', response.status, errorText);
+            toast.error('Backend is not configured properly for Plaid. Please contact support.');
+            return;
+          }
+        } catch (directError) {
+          console.error('❌ Both PlaidService and direct API failed:', directError);
+          toast.error('Unable to connect to backend. Please check your connection and try again.');
+          return;
+        }
+      }
+      
+      // Create Plaid Link with the token from backend
+      console.log('🔄 Opening Plaid Link with backend token...');
+      
+      window.Plaid.create({
+        token: linkToken,
+        onSuccess: async (public_token, metadata) => {
+          try {
+            console.log('🔄 Plaid Link successful:', { public_token, metadata });
+            
+            // Exchange public token with backend
+            console.log('🔄 Exchanging public token with backend...');
+            const exchangeResponse = await fetch('https://ankfin.com/api/plaid/exchange-public-token', {
+              method: 'POST',
+              headers: {
+                'Authorization': `Bearer ${token}`,
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                public_token,
+                institution_id: metadata.institution?.institution_id,
+                account_ids: metadata.accounts?.map(a => a.id)
+              })
+            });
+            
+            if (!exchangeResponse.ok) {
+              throw new Error(`Exchange failed: ${exchangeResponse.status}`);
+            }
+            
+            const exchangeData = await exchangeResponse.json();
+            console.log('✅ Token exchange successful:', exchangeData);
+            
+            // Store the connection data
+            const plaidData = {
+              public_token,
+              institution_id: metadata.institution?.institution_id,
+              institution_name: metadata.institution?.name,
+              accounts: metadata.accounts?.map(account => ({
+                id: account.id,
+                name: account.name,
+                type: account.type,
+                subtype: account.subtype
+              }))
+            };
+            
+            // Add to connected accounts list
+            const newAccount = {
+              id: `plaid_${Date.now()}`,
+              name: metadata.institution?.name || 'Connected Bank',
+              type: 'checking',
+              lastFour: '****',
+              institution: metadata.institution?.name || 'Bank',
+              balance: 0,
+              item_id: metadata.institution?.institution_id,
+              public_token,
+              metadata: plaidData
+            };
+            
+            setConnectedAccounts(prev => [...prev, newAccount]);
+            
+            // Add to recent activity
+            addToRecentActivity({
+              type: 'account_connected',
+              message: `Connected ${metadata.institution?.name || 'bank account'}`,
+              timestamp: new Date().toISOString(),
+              color: 'green'
+            });
+            
+            toast.success('Bank account connected successfully!');
+            console.log('✅ Account connected:', newAccount);
+            
+            // Refresh connected accounts from backend
+            fetchConnectedAccounts();
+            
+          } catch (err) { 
+            console.error('❌ Failed to exchange token:', err);
+            toast.error('Failed to link account with backend'); 
+          }
+        },
+        onExit: (err, metadata) => {
+          if (err) {
+            console.error('❌ Plaid Link exited with error:', err);
+            toast.error('Account linking cancelled');
+          } else {
+            console.log('ℹ️ Plaid Link exited without error');
+          }
+        },
+        onEvent: (eventName, metadata) => {
+          console.log('🔍 Plaid event:', eventName, metadata);
+        }
+      }).open();
+      
+    } catch (err) {
+      console.error('❌ Failed to open Plaid Link:', err);
+      toast.error('Failed to open bank connection. Please try again.');
+    }
   };
 
   // Password reset functions
@@ -784,9 +1001,10 @@ export default function User() {
             <h2 className="text-lg font-bold text-gray-900">Connected Accounts</h2>
                          <button 
                onClick={handleConnectAccount}
-               className="bg-gradient-to-r from-purple-600 to-purple-800 text-white px-4 py-2 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md font-medium text-sm"
+               className="bg-gradient-to-r from-purple-600 to-purple-800 text-white px-4 py-2 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md font-medium text-sm flex items-center gap-2"
              >
-               Add Account
+               <CreditCard className="w-4 h-4" />
+               Connect Bank Account
              </button>
           </div>
           
@@ -826,22 +1044,56 @@ export default function User() {
               </div>
             ) : (
               connectedAccounts.map((account) => (
-                <div key={account.id} className="flex items-center justify-between p-3 bg-white border border-gray-200 rounded-xl hover:shadow-md transition-shadow">
+                <div key={account.id} className="flex items-center justify-between p-4 bg-white border border-gray-200 rounded-xl hover:shadow-md transition-shadow">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-gradient-to-r from-purple-600 to-purple-800 rounded-xl flex items-center justify-center">
-                      <CreditCard className="w-5 h-5 text-white" />
+                    <div className="w-12 h-12 bg-gradient-to-r from-purple-600 to-purple-800 rounded-xl flex items-center justify-center">
+                      <CreditCard className="w-6 h-6 text-white" />
                     </div>
-                    <div>
+                    <div className="flex-1">
                       <div className="font-semibold text-gray-900 text-sm">{account.name}</div>
                       <div className="text-xs text-gray-500">{account.type} •••• {account.lastFour}</div>
                       <div className="text-xs text-gray-400">{account.institution}</div>
+                      <div className="flex items-center gap-2 mt-1">
+                        <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                        <span className="text-xs text-green-600 font-medium">Connected</span>
                     </div>
                   </div>
+                  </div>
+                  <div className="text-right flex flex-col items-end gap-2">
                   <div className="text-right">
-                    <div className="text-sm font-semibold text-gray-900">${account.balance?.toFixed(2) || '0.00'}</div>
-                    <button className="px-3 py-1.5 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md text-sm">
-                      Manage
+                      <div className="text-lg font-bold text-gray-900">${account.balance?.toLocaleString() || '0.00'}</div>
+                      <div className="text-xs text-gray-500">Available Balance</div>
+                    </div>
+                    <div className="flex gap-2">
+                      <button 
+                        onClick={async () => {
+                          try {
+                            await PlaidService.syncTransactions({ item_id: account.item_id });
+                            toast.success('Transactions synced successfully!');
+                            fetchConnectedAccounts();
+                          } catch (error) {
+                            toast.error('Failed to sync transactions');
+                          }
+                        }}
+                        className="px-3 py-1.5 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition-all text-xs font-medium"
+                      >
+                        Sync
+                      </button>
+                      <button 
+                        onClick={async () => {
+                          try {
+                            await PlaidService.removeItem(account.item_id);
+                            toast.success('Account disconnected!');
+                            fetchConnectedAccounts();
+                          } catch (error) {
+                            toast.error('Failed to disconnect account');
+                          }
+                        }}
+                        className="px-3 py-1.5 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-all text-xs font-medium"
+                      >
+                        Disconnect
                     </button>
+                    </div>
                   </div>
                 </div>
               ))

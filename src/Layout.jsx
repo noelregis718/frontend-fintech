@@ -61,13 +61,11 @@ const navigationItems = [
     url: createPageUrl("Goals"),
     icon: Wallet,
   },
-  
   {
     title: "Receipt Capture",
     url: createPageUrl("Receipts"),
     icon: FileText,
-  }
-  ,
+  },
   {
     title: "User",
     url: "/user",
@@ -196,7 +194,7 @@ const Layout = React.memo(function Layout({ children, currentPageName }) {
             </div>
           </SidebarHeader>
           
-                     <SidebarContent className="p-2 flex-1 overflow-y-auto max-h-[calc(100vh-120px)]">
+                     <SidebarContent className="p-2 flex-1 overflow-y-auto max-h-[calc(100vh-120px)] flex flex-col">
             <SidebarGroup>
               <SidebarGroupContent>
                                 <SidebarMenu className="space-y-2">
@@ -223,7 +221,11 @@ const Layout = React.memo(function Layout({ children, currentPageName }) {
               </SidebarGroupContent>
             </SidebarGroup>
 
-            <div className="mt-6 p-3 bg-purple-50 border border-purple-200 rounded-lg">
+          </SidebarContent>
+          
+          {/* Premium and Logout section at the bottom */}
+          <div className="mt-auto p-2 space-y-3">
+            <div className="p-3 bg-purple-50 border border-purple-200 rounded-lg">
               <div className="flex items-center gap-2 mb-2">
                 <Badge className="bg-purple-600 text-white text-xs font-bold">
                   PREMIUM
@@ -237,7 +239,20 @@ const Layout = React.memo(function Layout({ children, currentPageName }) {
               </Button>
             </div>
             
-          </SidebarContent>
+            {/* Logout button in sidebar */}
+            {isAuthenticated && (
+              <Button 
+                variant="outline" 
+                size="sm" 
+                onClick={handleLogout}
+                disabled={isLoggingOut}
+                className="w-full flex items-center gap-2"
+              >
+                <LogOut className="w-4 h-4" />
+                {isLoggingOut ? 'Logging out...' : 'Logout'}
+              </Button>
+            )}
+          </div>
         </Sidebar>
 
         <main className="flex-1 flex flex-col bg-slate-50">

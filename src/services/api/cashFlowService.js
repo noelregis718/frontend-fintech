@@ -144,10 +144,126 @@ export class CashFlowService {
 		}
 	}
 
-	// Note: Removed getRunway() and getTrends() methods to prevent duplicate API calls
-	// All data is now fetched through the single getForecast() method
+	// Get financial runway calculation
+	static async getRunway(params = {}) {
+		console.log('🚀 CashFlowService.getRunway - Using documented endpoint with proper parameters');
+		
+		// Build query parameters for runway calculation
+		const queryParams = {
+			...(params.currentBalance && { currentBalance: params.currentBalance }),
+			...(params.monthlyExpenses && { monthlyExpenses: params.monthlyExpenses }),
+			...(params.monthlyIncome && { monthlyIncome: params.monthlyIncome }),
+			...(params.includeScenarios && { includeScenarios: params.includeScenarios }),
+			...(params.scenarioType && { scenarioType: params.scenarioType }),
+			format: 'json'
+		};
 
-	// Scenario Management
+		const query = new URLSearchParams(queryParams).toString();
+		const endpoint = `/cash-flow/runway?${query}`;
+		
+		console.log('🔍 Calling documented endpoint:', endpoint);
+		console.log('🔍 Parameters:', queryParams);
+
+		try {
+			const response = await apiClient.get(endpoint);
+			console.log('✅ CashFlowService.getRunway - Success:', response.data);
+			
+			return {
+				success: true,
+				data: response.data,
+				message: 'Financial runway calculated successfully'
+			};
+		} catch (error) {
+			console.error('❌ CashFlowService.getRunway - Error:', {
+				status: error.response?.status,
+				statusText: error.response?.statusText,
+				data: error.response?.data,
+				message: error.response?.data?.message || error.message
+			});
+			
+			return {
+				success: false,
+				data: null,
+				message: error.response?.data?.message || error.message || 'Failed to calculate financial runway'
+			};
+		}
+	}
+
+	// Analyze financial trends
+	static async getTrends(params = {}) {
+		console.log('🚀 CashFlowService.getTrends - Using documented endpoint with proper parameters');
+		
+		// Build query parameters for trends analysis
+		const queryParams = {
+			...(params.period && { period: params.period }),
+			...(params.startDate && { startDate: params.startDate }),
+			...(params.endDate && { endDate: params.endDate }),
+			...(params.includeProjections && { includeProjections: params.includeProjections }),
+			...(params.trendType && { trendType: params.trendType }),
+			format: 'json'
+		};
+
+		const query = new URLSearchParams(queryParams).toString();
+		const endpoint = `/cash-flow/trends?${query}`;
+		
+		console.log('🔍 Calling documented endpoint:', endpoint);
+		console.log('🔍 Parameters:', queryParams);
+
+		try {
+			const response = await apiClient.get(endpoint);
+			console.log('✅ CashFlowService.getTrends - Success:', response.data);
+			
+			return {
+				success: true,
+				data: response.data,
+				message: 'Financial trends analyzed successfully'
+			};
+		} catch (error) {
+			console.error('❌ CashFlowService.getTrends - Error:', {
+				status: error.response?.status,
+				statusText: error.response?.statusText,
+				data: error.response?.data,
+				message: error.response?.data?.message || error.message
+			});
+			
+			return {
+				success: false,
+				data: null,
+				message: error.response?.data?.message || error.message || 'Failed to analyze financial trends'
+			};
+		}
+	}
+
+	// Generate scenario-based forecasts
+	static async generateScenarios(payload) {
+		console.log('🚀 CashFlowService.generateScenarios - Using documented endpoint:', payload);
+		
+		try {
+			const response = await apiClient.post('/cash-flow/scenarios', payload);
+			console.log('✅ CashFlowService.generateScenarios - Success:', response.data);
+			
+			return {
+				success: true,
+				data: response.data,
+				message: 'Scenario-based forecasts generated successfully'
+			};
+		} catch (error) {
+			console.error('❌ CashFlowService.generateScenarios - Error:', {
+				status: error.response?.status,
+				statusText: error.response?.statusText,
+				data: error.response?.data,
+				message: error.response?.data?.message || error.message
+			});
+			
+			return {
+				success: false,
+				data: null,
+				message: error.response?.data?.message || error.message || 'Failed to generate scenario-based forecasts'
+			};
+		}
+	}
+
+	// Legacy scenario methods (keeping for backward compatibility)
 	static async createScenario(payload) {
 		console.log('🚀 CashFlowService.createScenario - Calling real backend:', payload);
 		const response = await apiClient.post('/cash-flow/scenarios', payload);
