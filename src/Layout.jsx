@@ -33,6 +33,7 @@ import { Badge } from "./components/ui/badge";
 import { Button } from "./components/ui/button";
 import { useAuth } from "./services/auth/AuthContext";
 import { useNavigate } from "react-router-dom";
+import UserAvatar from "./components/common/UserAvatar";
 
 const navigationItems = [
   {
@@ -265,14 +266,17 @@ const Layout = React.memo(function Layout({ children, currentPageName }) {
                   <Badge className="absolute -top-1 -right-1 w-3 h-3 p-0 bg-red-500 animate-pulse border-2 border-white" />
                 </Button>
                 {isAuthenticated && (
-                  <Button 
-                    variant="outline" 
-                    size="sm" 
-                    onClick={handleLogout}
-                    disabled={isLoggingOut}
-                  >
-                    {isLoggingOut ? 'Logging out...' : 'Logout'}
-                  </Button>
+                  <>
+                    <UserAvatar size="sm" onClick={() => navigate('/user')} refreshTrigger={0} />
+                    <Button 
+                      variant="outline" 
+                      size="sm" 
+                      onClick={handleLogout}
+                      disabled={isLoggingOut}
+                    >
+                      {isLoggingOut ? 'Logging out...' : 'Logout'}
+                    </Button>
+                  </>
                 )}
               </div>
             </div>

@@ -282,6 +282,122 @@ export class ChatService {
 		}
 	}
 
+	// Search conversations
+	static async searchConversations(searchParams = {}) {
+		console.log('🚀 ChatService.searchConversations - Using documented endpoint with search parameters');
+		
+		// Build proper parameters for conversation search
+		const queryParams = {
+			...(searchParams.query && { query: searchParams.query }),
+			...(searchParams.limit && { limit: searchParams.limit }),
+			...(searchParams.offset && { offset: searchParams.offset }),
+			...(searchParams.userId && { userId: searchParams.userId }),
+			...(searchParams.startDate && { startDate: searchParams.startDate }),
+			...(searchParams.endDate && { endDate: searchParams.endDate }),
+			...(searchParams.messageType && { messageType: searchParams.messageType }),
+			format: 'json'
+		};
+
+		// Build query string
+		const query = new URLSearchParams(queryParams).toString();
+		const endpoint = `/chat/conversations/search?${query}`;
+		
+		console.log('🔍 Calling documented endpoint:', endpoint);
+		console.log('🔍 Parameters:', queryParams);
+
+		try {
+			const response = await apiClient.get(endpoint);
+			console.log('✅ ChatService.searchConversations - Success:', response.data);
+			return response;
+		} catch (error) {
+			console.error('❌ ChatService.searchConversations - Error:', {
+				status: error.response?.status,
+				statusText: error.response?.statusText,
+				data: error.response?.data,
+				message: error.response?.data?.message || error.message
+			});
+			throw error;
+		}
+	}
+
+	// Get conversation with messages by ID
+	static async getConversationById(conversationId, params = {}) {
+		console.log('🚀 ChatService.getConversationById - Using documented endpoint:', conversationId);
+		
+		// Build query parameters for conversation details
+		const queryParams = {
+			...(params.includeMessages !== undefined && { includeMessages: params.includeMessages }),
+			...(params.messageLimit && { messageLimit: params.messageLimit }),
+			...(params.messageOffset && { messageOffset: params.messageOffset }),
+			format: 'json'
+		};
+
+		// Build query string
+		const query = new URLSearchParams(queryParams).toString();
+		const endpoint = `/chat/conversations/${conversationId}${query ? `?${query}` : ''}`;
+		
+		console.log('🔍 Calling documented endpoint:', endpoint);
+		console.log('🔍 Parameters:', queryParams);
+
+		try {
+			const response = await apiClient.get(endpoint);
+			console.log('✅ ChatService.getConversationById - Success:', response.data);
+			return response;
+		} catch (error) {
+			console.error('❌ ChatService.getConversationById - Error:', {
+				status: error.response?.status,
+				statusText: error.response?.statusText,
+				data: error.response?.data,
+				message: error.response?.data?.message || error.message
+			});
+			throw error;
+		}
+	}
+
+	// Delete conversation
+	static async deleteConversation(conversationId) {
+		console.log('🚀 ChatService.deleteConversation - Using documented endpoint:', conversationId);
+		
+		const endpoint = `/chat/conversations/${conversationId}`;
+		console.log('🔍 Calling documented endpoint:', endpoint);
+
+		try {
+			const response = await apiClient.delete(endpoint);
+			console.log('✅ ChatService.deleteConversation - Success:', response.data);
+			return response;
+		} catch (error) {
+			console.error('❌ ChatService.deleteConversation - Error:', {
+				status: error.response?.status,
+				statusText: error.response?.statusText,
+				data: error.response?.data,
+				message: error.response?.data?.message || error.message
+			});
+			throw error;
+		}
+	}
+
+	// Update conversation title
+	static async updateConversationTitle(conversationId, title) {
+		console.log('🚀 ChatService.updateConversationTitle - Using documented endpoint:', conversationId, title);
+		
+		const endpoint = `/chat/conversations/${conversationId}/title`;
+		console.log('🔍 Calling documented endpoint:', endpoint);
+
+		try {
+			const response = await apiClient.put(endpoint, { title });
+			console.log('✅ ChatService.updateConversationTitle - Success:', response.data);
+			return response;
+		} catch (error) {
+			console.error('❌ ChatService.updateConversationTitle - Error:', {
+				status: error.response?.status,
+				statusText: error.response?.statusText,
+				data: error.response?.data,
+				message: error.response?.data?.message || error.message
+			});
+			throw error;
+		}
+	}
+
 	// Note: All documented endpoints are now implemented
 }
 

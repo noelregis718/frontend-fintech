@@ -68,11 +68,14 @@ class UserService {
         email: responseData.data?.email || responseData.email || '',
         phone: responseData.data?.phone || responseData.phone || '',
         location: responseData.data?.location || responseData.location || '',
-        avatar: responseData.data?.avatar_url || responseData.avatar_url || '',
+        avatar: responseData.data?.avatar_url || responseData.data?.picture_url || responseData.avatar_url || responseData.picture_url || responseData.data?.avatar || responseData.avatar || '',
         subscriptionTier: responseData.data?.subscription_tier || responseData.subscription_tier || 'free',
         createdAt: responseData.data?.created_at || responseData.created_at,
         updatedAt: responseData.data?.updated_at || responseData.updated_at
       };
+
+      console.log('🔍 UserService.getProfile: Avatar URL extracted:', profileData.avatar);
+      console.log('🔍 UserService.getProfile: Full response data:', responseData);
 
       return {
         success: true,
@@ -279,13 +282,11 @@ class UserService {
 
   /**
    * Upload or update profile picture
-   * @param {File} pictureFile - The image file to upload
+   * @param {File|null} pictureFile - The image file to upload, or null to remove picture
    * @returns {Promise<Object>} Updated profile data with new picture URL
    */
   async updateProfilePicture(pictureFile) {
     try {
-      console.log('🔍 UserService: Uploading profile picture...', pictureFile.name);
-
       const token = getToken();
       if (!token) {
         return {
@@ -295,6 +296,70 @@ class UserService {
           requiresLogin: true
         };
       }
+
+      // Handle profile picture removal
+      if (pictureFile === null) {
+        console.log('🔍 UserService: Removing profile picture...');
+        
+        // For removal, we'll send an empty FormData or use a DELETE request
+        const formData = new FormData();
+        formData.append('remove', 'true');
+        
+        const response = await fetch(`${API_BASE_URL}/users/profile/picture`, {
+          method: 'PUT',
+          headers: {
+            'Authorization': `Bearer ${token}`
+          },
+          body: formData
+        });
+
+        console.log('🔍 UserService: Remove picture response status:', response.status);
+
+        if (!response.ok) {
+          const errorText = await response.text();
+          console.error('❌ UserService: Remove picture error response:', errorText);
+          
+          if (response.status === 401) {
+            return {
+              success: false,
+              data: null,
+              error: 'Session expired. Please log in again.',
+              requiresLogin: true
+            };
+          }
+
+          return {
+            success: false,
+            data: null,
+            error: `Failed to remove profile picture: ${response.status} ${errorText}`
+          };
+        }
+
+        const responseData = await response.json();
+        console.log('✅ UserService: Profile picture removed successfully:', responseData);
+
+        // Transform backend response to match frontend expectations
+        const updatedProfile = {
+          id: responseData.data?.id || responseData.id || 'unknown',
+          firstName: responseData.data?.full_name ? responseData.data.full_name.split(' ')[0] : '',
+          lastName: responseData.data?.full_name ? responseData.data.full_name.split(' ').slice(1).join(' ') : '',
+          email: responseData.data?.email || responseData.email || '',
+          phone: responseData.data?.phone || responseData.phone || '',
+          location: responseData.data?.location || responseData.location || '',
+          avatar: '', // Empty avatar for removal
+          subscriptionTier: responseData.data?.subscription_tier || responseData.subscription_tier || 'free',
+          createdAt: responseData.data?.created_at || responseData.created_at,
+          updatedAt: responseData.data?.updated_at || responseData.updated_at
+        };
+
+        return {
+          success: true,
+          data: updatedProfile
+        };
+      }
+
+      // Handle profile picture upload
+      console.log('🔍 UserService: Uploading profile picture...', pictureFile.name);
 
       // Validate file type
       const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/gif', 'image/webp'];
@@ -318,7 +383,7 @@ class UserService {
 
       // Create FormData for file upload
       const formData = new FormData();
-      formData.append('picture', pictureFile);
+      formData.append('file', pictureFile);
 
       // Make API call to PUT /api/users/profile/picture
       const response = await fetch(`${API_BASE_URL}/users/profile/picture`, {
@@ -381,11 +446,14 @@ class UserService {
         email: responseData.data?.email || responseData.email || '',
         phone: responseData.data?.phone || responseData.phone || '',
         location: responseData.data?.location || responseData.location || '',
-        avatar: responseData.data?.avatar_url || responseData.data?.picture_url || responseData.avatar_url || responseData.picture_url || '',
+        avatar: responseData.data?.avatar_url || responseData.data?.picture_url || responseData.avatar_url || responseData.picture_url || responseData.data?.avatar || responseData.avatar || '',
         subscriptionTier: responseData.data?.subscription_tier || responseData.subscription_tier || 'free',
         createdAt: responseData.data?.created_at || responseData.created_at,
         updatedAt: responseData.data?.updated_at || responseData.updated_at
       };
+
+      console.log('🔍 UserService: Avatar URL extracted:', updatedProfile.avatar);
+      console.log('🔍 UserService: Full response data:', responseData);
 
       return {
         success: true,

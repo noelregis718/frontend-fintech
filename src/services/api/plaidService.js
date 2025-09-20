@@ -1,175 +1,262 @@
 import apiClient from './apiClient';
+import { getDefaultLinkTokenPayload, getDefaultExchangePayload } from '../../config/plaid';
 
 export class PlaidService {
-	// Link Token Management
-	static async createLinkToken(payload) {
-		console.log('🚀 PlaidService.createLinkToken - Calling real backend:', payload);
-		console.log('🔍 Payload structure:', JSON.stringify(payload, null, 2));
+	// Core Plaid Integration Functions - Backend Proxy Only
+	
+	// Create Link Token - Core function for bank connection initiation
+	static async createLinkToken(payload = {}) {
+		console.log('🚀 PlaidService.createLinkToken - Backend proxy only');
+		
 		try {
+			// Backend handles all Plaid credentials securely
 			const response = await apiClient.post('/plaid/create-link-token', payload);
-			console.log('✅ PlaidService.createLinkToken - Response:', response.data);
-			console.log('🔍 Response structure:', JSON.stringify(response.data, null, 2));
-			return response;
+			
+			console.log('✅ PlaidService.createLinkToken - Success:', response.data);
+			
+			return {
+				success: true,
+				data: response.data,
+				message: 'Link token created successfully'
+			};
 		} catch (error) {
 			console.error('❌ PlaidService.createLinkToken - Error:', error.response?.data || error.message);
-			console.error('❌ Full error object:', {
-				status: error.response?.status,
-				statusText: error.response?.statusText,
-				data: error.response?.data,
-				config: error.config,
-				message: error.message
-			});
-			throw error;
+			
+			return {
+				success: false,
+				data: null,
+				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to create link token'
+			};
 		}
 	}
 
+	// Exchange Public Token - Core function for completing bank connection
 	static async exchangePublicToken(payload) {
-		console.log('🚀 PlaidService.exchangePublicToken - Calling real backend:', payload);
+		console.log('🚀 PlaidService.exchangePublicToken - Backend proxy only');
+		
 		try {
+			// Backend handles all Plaid credentials securely
 			const response = await apiClient.post('/plaid/exchange-public-token', payload);
-			console.log('✅ PlaidService.exchangePublicToken - Response:', response.data);
-			return response;
+			
+			console.log('✅ PlaidService.exchangePublicToken - Success:', response.data);
+			
+			return {
+				success: true,
+				data: response.data,
+				message: 'Public token exchanged successfully'
+			};
 		} catch (error) {
 			console.error('❌ PlaidService.exchangePublicToken - Error:', error.response?.data || error.message);
-			throw error;
+			
+			return {
+				success: false,
+				data: null,
+				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to exchange public token'
+			};
 		}
 	}
 
-	// Account Management
+	// Get All Connected Bank Accounts (Plaid Items) - Backend proxy only
 	static async getItems() {
-		console.log('🚀 PlaidService.getItems - Calling real backend');
-		const response = await apiClient.get('/plaid/items');
-		console.log('✅ PlaidService.getItems - Response:', response.data);
-		return response;
+		console.log('🚀 PlaidService.getItems - Backend proxy only');
+		
+		try {
+			const response = await apiClient.get('/plaid/items');
+			
+			console.log('✅ PlaidService.getItems - Success:', response.data);
+			
+			return {
+				success: true,
+				data: response.data,
+				message: 'Connected bank accounts fetched successfully'
+			};
+		} catch (error) {
+			console.error('❌ PlaidService.getItems - Error:', error.response?.data || error.message);
+			
+			return {
+				success: false,
+				data: null,
+				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to fetch connected bank accounts'
+			};
+		}
 	}
 
-	static async getAccounts(plaidItemId) {
-		console.log('🚀 PlaidService.getAccounts - Calling real backend:', plaidItemId);
-		const response = await apiClient.get(`/plaid/items/${plaidItemId}/accounts`);
-		console.log('✅ PlaidService.getAccounts - Response:', response.data);
-		return response;
+	// Get Accounts for a Specific Connected Bank - Backend proxy only
+	static async getItemAccounts(plaidItemId) {
+		console.log('🚀 PlaidService.getItemAccounts - Backend proxy only');
+		
+		try {
+			const response = await apiClient.get(`/plaid/items/${plaidItemId}/accounts`);
+			
+			console.log('✅ PlaidService.getItemAccounts - Success:', response.data);
+			
+			return {
+				success: true,
+				data: response.data,
+				message: 'Bank accounts fetched successfully'
+			};
+		} catch (error) {
+			console.error('❌ PlaidService.getItemAccounts - Error:', error.response?.data || error.message);
+			
+			return {
+				success: false,
+				data: null,
+				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to fetch bank accounts'
+			};
+		}
 	}
 
-	static async getBalances(plaidItemId) {
-		console.log('🚀 PlaidService.getBalances - Calling real backend:', plaidItemId);
-		const response = await apiClient.get(`/plaid/items/${plaidItemId}/balances`);
-		console.log('✅ PlaidService.getBalances - Response:', response.data);
-		return response;
+	// Get Account Balances for a Specific Connected Bank - Backend proxy only
+	static async getItemBalances(plaidItemId) {
+		console.log('🚀 PlaidService.getItemBalances - Backend proxy only');
+		
+		try {
+			const response = await apiClient.get(`/plaid/items/${plaidItemId}/balances`);
+			
+			console.log('✅ PlaidService.getItemBalances - Success:', response.data);
+			
+			return {
+				success: true,
+				data: response.data,
+				message: 'Account balances fetched successfully'
+			};
+		} catch (error) {
+			console.error('❌ PlaidService.getItemBalances - Error:', error.response?.data || error.message);
+			
+			return {
+				success: false,
+				data: null,
+				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to fetch account balances'
+			};
+		}
 	}
 
+	// Manually Sync Transactions for a Connected Bank Account - Backend proxy only
+	static async syncItemTransactions(plaidItemId, payload = {}) {
+		console.log('🚀 PlaidService.syncItemTransactions - Backend proxy only');
+		
+		try {
+			const response = await apiClient.post(`/plaid/items/${plaidItemId}/sync`, payload);
+			
+			console.log('✅ PlaidService.syncItemTransactions - Success:', response.data);
+			
+			return {
+				success: true,
+				data: response.data,
+				message: 'Transactions synced successfully'
+			};
+		} catch (error) {
+			console.error('❌ PlaidService.syncItemTransactions - Error:', error.response?.data || error.message);
+			
+			return {
+				success: false,
+				data: null,
+				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to sync transactions'
+			};
+		}
+	}
+
+	// Get Status and Health Information for a Connected Bank Account - Backend proxy only
 	static async getItemStatus(plaidItemId) {
-		console.log('🚀 PlaidService.getItemStatus - Calling real backend:', plaidItemId);
-		const response = await apiClient.get(`/plaid/items/${plaidItemId}/status`);
-		console.log('✅ PlaidService.getItemStatus - Response:', response.data);
-		return response;
+		console.log('🚀 PlaidService.getItemStatus - Backend proxy only');
+		
+		try {
+			const response = await apiClient.get(`/plaid/items/${plaidItemId}/status`);
+			
+			console.log('✅ PlaidService.getItemStatus - Success:', response.data);
+			
+			return {
+				success: true,
+				data: response.data,
+				message: 'Account status fetched successfully'
+			};
+		} catch (error) {
+			console.error('❌ PlaidService.getItemStatus - Error:', error.response?.data || error.message);
+			
+			return {
+				success: false,
+				data: null,
+				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to fetch account status'
+			};
+		}
 	}
 
+	// Disconnect and Remove a Bank Account Connection - Backend proxy only
 	static async removeItem(plaidItemId) {
-		console.log('🚀 PlaidService.removeItem - Calling real backend:', plaidItemId);
+		console.log('🚀 PlaidService.removeItem - Backend proxy only');
+		
 		try {
 			const response = await apiClient.delete(`/plaid/items/${plaidItemId}`);
-			console.log('✅ PlaidService.removeItem - Response:', response.data);
-			return response;
+			
+			console.log('✅ PlaidService.removeItem - Success:', response.data);
+			
+			return {
+				success: true,
+				data: response.data,
+				message: 'Bank account disconnected successfully'
+			};
 		} catch (error) {
 			console.error('❌ PlaidService.removeItem - Error:', error.response?.data || error.message);
-			throw error;
+			
+			return {
+				success: false,
+				data: null,
+				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to disconnect bank account'
+			};
 		}
 	}
 
-	// Transaction Management
-	static async syncTransactions(plaidItemId) {
-		console.log('🚀 PlaidService.syncTransactions - Calling real backend:', plaidItemId);
-		try {
-			const response = await apiClient.post(`/plaid/items/${plaidItemId}/sync`);
-			console.log('✅ PlaidService.syncTransactions - Response:', response.data);
-			return response;
-		} catch (error) {
-			console.error('❌ PlaidService.syncTransactions - Error:', error.response?.data || error.message);
-			throw error;
-		}
-	}
-
-	// Institution Management
+	// Get Information About a Specific Financial Institution - Backend proxy only
 	static async getInstitution(institutionId) {
-		console.log('🚀 PlaidService.getInstitution - Calling real backend:', institutionId);
-		const response = await apiClient.get(`/plaid/institutions/${institutionId}`);
-		console.log('✅ PlaidService.getInstitution - Response:', response.data);
-		return response;
-	}
-
-	static async searchInstitutions(searchCriteria) {
-		const query = new URLSearchParams(searchCriteria).toString();
-		console.log('🚀 PlaidService.searchInstitutions - Calling real backend:', `/plaid/institutions/search${query ? `?${query}` : ''}`);
-		const response = await apiClient.get(`/plaid/institutions/search${query ? `?${query}` : ''}`);
-		console.log('✅ PlaidService.searchInstitutions - Response:', response.data);
-		return response;
-	}
-
-	// Webhook Handling (internal)
-	static async handleWebhook(payload) {
-		console.log('🚀 PlaidService.handleWebhook - Calling real backend:', payload);
+		console.log('🚀 PlaidService.getInstitution - Backend proxy only');
+		
 		try {
-			const response = await apiClient.post('/plaid/webhook', payload);
-			console.log('✅ PlaidService.handleWebhook - Response:', response.data);
-			return response;
-		} catch (error) {
-			console.error('❌ PlaidService.handleWebhook - Error:', error.response?.data || error.message);
-			throw error;
-		}
-	}
-
-	// Legacy methods for backward compatibility
-	static async getAccounts() {
-		console.log('🚀 PlaidService.getAccounts (legacy) - Calling real backend');
-		try {
-			const response = await apiClient.get('/plaid/accounts');
-			console.log('✅ PlaidService.getAccounts (legacy) - Response:', response.data);
-			return response;
-		} catch (error) {
-			console.log('⚠️ PlaidService.getAccounts (legacy) - Endpoint not available, returning mock response');
+			const response = await apiClient.get(`/plaid/institutions/${institutionId}`);
+			
+			console.log('✅ PlaidService.getInstitution - Success:', response.data);
+			
 			return {
-				data: {
-					success: true,
-					data: {
-						accounts: [
-							{ id: '1', name: 'Checking Account', type: 'depository', balance: 2500.00 },
-							{ id: '2', name: 'Savings Account', type: 'depository', balance: 10000.00 }
-						]
-					}
-				}
+				success: true,
+				data: response.data,
+				message: 'Institution information fetched successfully'
+			};
+		} catch (error) {
+			console.error('❌ PlaidService.getInstitution - Error:', error.response?.data || error.message);
+			
+			return {
+				success: false,
+				data: null,
+				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to fetch institution information'
 			};
 		}
 	}
 
-	static async syncTransactions(payload) {
-		console.log('🚀 PlaidService.syncTransactions (legacy) - Calling real backend:', payload);
+	// Search for Financial Institutions - Backend proxy only
+	static async searchInstitutions(query) {
+		console.log('🚀 PlaidService.searchInstitutions - Backend proxy only');
+		
 		try {
-			const response = await apiClient.post('/plaid/sync-transactions', payload);
-			console.log('✅ PlaidService.syncTransactions (legacy) - Response:', response.data);
-			return response;
-		} catch (error) {
-			console.log('⚠️ PlaidService.syncTransactions (legacy) - Endpoint not available, returning mock response');
+			const response = await apiClient.get(`/plaid/institutions/search?q=${encodeURIComponent(query)}`);
+			
+			console.log('✅ PlaidService.searchInstitutions - Success:', response.data);
+			
 			return {
-				data: {
-					success: true,
-					message: 'Transactions synced successfully',
-					data: { synced: 0, new: 0 }
-				}
+				success: true,
+				data: response.data,
+				message: 'Institutions search completed successfully'
 			};
-		}
-	}
-
-	static async removeAccount(itemId) {
-		console.log('🚀 PlaidService.removeAccount (legacy) - Calling real backend:', itemId);
-		try {
-			const response = await apiClient.delete(`/plaid/accounts/${itemId}`);
-			console.log('✅ PlaidService.removeAccount (legacy) - Response:', response.data);
-			return response;
 		} catch (error) {
-			console.error('❌ PlaidService.removeAccount (legacy) - Error:', error.response?.data || error.message);
-			throw error;
+			console.error('❌ PlaidService.searchInstitutions - Error:', error.response?.data || error.message);
+			
+			return {
+				success: false,
+				data: null,
+				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to search institutions'
+			};
 		}
 	}
 }
 
-
+// Note: All Plaid API credentials are handled securely by the backend
+// Frontend only sends minimal payload to backend proxy endpoints
+// No direct Plaid API calls from frontend - all go through backend proxy

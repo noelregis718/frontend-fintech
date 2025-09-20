@@ -3,6 +3,7 @@ import { getToken, getRefreshToken, removeToken, removeRefreshToken, setToken, s
 import { hasCompletedOnboarding } from '../storage/onboardingStorage';
 import apiClient from '../api/apiClient.js';
 import tokenRefreshService from './tokenRefreshService';
+import cacheManager from '../../utils/cacheManager';
 
 const AuthContext = createContext();
 
@@ -135,8 +136,18 @@ export function AuthProvider({ children }) {
 	const logout = async () => {
 		console.log('🚪 Starting logout process - stopping infinite refresh cycle...');
 		
+		// Get user ID before clearing tokens for cache cleanup
+		const currentUserId = cacheManager.getCurrentUserId();
+		console.log('🔍 Current user ID for cache cleanup:', currentUserId);
+		
 		// Stop automatic token refresh (infinite cycle)
 		tokenRefreshService.stopAutomaticRefresh();
+		
+		// Clear user-specific cache BEFORE clearing tokens
+		if (currentUserId) {
+			console.log('🧹 Clearing user-specific cache for user:', currentUserId);
+			cacheManager.clearUserCache(currentUserId);
+		}
 		
 		// Always clear local storage and state first
 		console.log('🧹 Clearing local authentication data...');

@@ -1,6 +1,7 @@
 import { getToken, getRefreshToken, setToken, setRefreshToken, removeToken, removeRefreshToken } from '../storage/tokenStorage';
 import { AuthService } from '../api/authService';
 import { extractTokensFromResponse } from '../../utils/tokenUtils';
+import cacheManager from '../../utils/cacheManager';
 
 class TokenRefreshService {
 	constructor() {
@@ -259,6 +260,16 @@ class TokenRefreshService {
 	handleRefreshFailure(reason) {
 		console.log('🚪 Token refresh failed, logging out user:', reason);
 		console.log('🔄 Infinite refresh cycle ended - user must log in again');
+		
+		// Get user ID before clearing tokens for cache cleanup
+		const currentUserId = cacheManager.getCurrentUserId();
+		console.log('🔍 Current user ID for cache cleanup:', currentUserId);
+		
+		// Clear user-specific cache BEFORE clearing tokens
+		if (currentUserId) {
+			console.log('🧹 Clearing user-specific cache for user:', currentUserId);
+			cacheManager.clearUserCache(currentUserId);
+		}
 		
 		// Clear all tokens
 		removeToken();

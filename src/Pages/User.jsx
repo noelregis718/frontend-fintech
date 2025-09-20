@@ -7,6 +7,8 @@ import { AuthService } from '../services/api/authService';
 import userService from '../services/api/userService';
 import { toast } from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
+import UserAvatar from '../components/common/UserAvatar';
+import PlaidLink from '../components/plaid/PlaidLink';
 
 export default function User() {
   // Safely get auth context with error handling
@@ -23,6 +25,7 @@ export default function User() {
   const navigate = useNavigate();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [avatarImage, setAvatarImage] = useState(null);
+  const [avatarUpdateKey, setAvatarUpdateKey] = useState(0); // Key to force UserAvatar refresh
   const fileInputRef = useRef(null);
   
   // Profile details state - initialize with user data
@@ -34,7 +37,8 @@ export default function User() {
     lastName: '',
     email: '',
     phone: '',
-    location: ''
+    location: '',
+    avatar: ''
   });
   const [originalProfileData, setOriginalProfileData] = useState(null);
   const [recentActivity, setRecentActivity] = useState([]);
@@ -43,6 +47,11 @@ export default function User() {
   const [connectedAccounts, setConnectedAccounts] = useState([]);
   const [accountsLoading, setAccountsLoading] = useState(false);
   const [accountsError, setAccountsError] = useState(null);
+  
+  // Plaid integration state
+  const [plaidAccounts, setPlaidAccounts] = useState([]);
+  const [plaidLoading, setPlaidLoading] = useState(false);
+  const [showPlaidSection, setShowPlaidSection] = useState(false);
 
   // Load user profile data from API
   const loadUserProfile = async () => {
@@ -62,7 +71,8 @@ export default function User() {
           lastName: profile.lastName || '',
           email: profile.email || '',
           phone: profile.phone || '',
-          location: profile.location || ''
+          location: profile.location || '',
+          avatar: profile.avatar || ''
         });
         
         // Store original data for cancel functionality
@@ -71,12 +81,21 @@ export default function User() {
           lastName: profile.lastName || '',
           email: profile.email || '',
           phone: profile.phone || '',
-          location: profile.location || ''
+          location: profile.location || '',
+          avatar: profile.avatar || ''
         });
         
-        // Set avatar if available
+        // Set avatar if available - both for local state and UserAvatar components
         if (profile.avatar) {
+          console.log('✅ Loading avatar from backend:', profile.avatar);
           setAvatarImage(profile.avatar);
+          // Force UserAvatar components to refresh with new avatar
+          setAvatarUpdateKey(prev => prev + 1);
+        } else {
+          console.log('⚠️ No avatar found in profile data');
+          setAvatarImage(null);
+          // Force UserAvatar components to refresh without avatar
+          setAvatarUpdateKey(prev => prev + 1);
         }
       } else {
         console.warn('⚠️ Failed to load profile:', response.error);
@@ -334,27 +353,70 @@ export default function User() {
     }
   };
 
-  const handleImageUpload = (event) => {
+  const handleImageUpload = async (event) => {
     const file = event.target.files[0];
-    if (file) {
+    if (!file) return;
+
       // Validate file type
       if (!file.type.startsWith('image/')) {
-        alert('Please select an image file');
+      toast.error('Please select an image file');
         return;
       }
       
       // Validate file size (max 5MB)
       if (file.size > 5 * 1024 * 1024) {
-        alert('Image size should be less than 5MB');
+      toast.error('Image size should be less than 5MB');
         return;
       }
 
-      // Create preview URL
+    // Create immediate preview while uploading
       const reader = new FileReader();
       reader.onload = (e) => {
+      console.log('✅ Creating immediate preview of selected image');
         setAvatarImage(e.target.result);
       };
       reader.readAsDataURL(file);
+
+    try {
+      // Show loading state
+      toast.loading('Uploading profile picture...', { id: 'upload-picture' });
+
+      // Upload to backend using the existing endpoint
+      const response = await userService.updateProfilePicture(file);
+      
+      if (response.success && response.data) {
+        // Update local state with the new profile data
+        const updatedProfile = response.data;
+        console.log('✅ Profile picture uploaded, updating local state:', updatedProfile);
+        
+        setProfileData(prev => ({
+          ...prev,
+          avatar: updatedProfile.avatar
+        }));
+        
+        // Immediately set the avatar image for instant display
+        if (updatedProfile.avatar) {
+          console.log('✅ Setting avatar image immediately:', updatedProfile.avatar);
+          setAvatarImage(updatedProfile.avatar);
+        }
+        
+        toast.success('Profile picture uploaded successfully!', { id: 'upload-picture' });
+        
+        // Force UserAvatar components to refresh
+        setAvatarUpdateKey(prev => prev + 1);
+        
+        // Reload profile to ensure we have the latest data (but don't wait for it)
+        loadUserProfile().catch(error => {
+          console.warn('⚠️ Error reloading profile after upload:', error);
+        });
+      } else {
+        toast.error(response.error || 'Failed to upload profile picture', { id: 'upload-picture' });
+      }
+    } catch (error) {
+      console.error('❌ Error uploading profile picture:', error);
+      // Clear the preview if upload failed
+      setAvatarImage(null);
+      toast.error('Failed to upload profile picture. Please try again.', { id: 'upload-picture' });
     }
   };
 
@@ -362,8 +424,44 @@ export default function User() {
     fileInputRef.current?.click();
   };
 
-  const handleRemoveImage = () => {
+  const handleRemoveImage = async () => {
+    try {
+      // Show loading state
+      toast.loading('Removing profile picture...', { id: 'remove-picture' });
+
+      // Call backend to remove profile picture
+      // Since there's no specific remove endpoint, we'll upload an empty file or null
+      const response = await userService.updateProfilePicture(null);
+      
+      if (response.success) {
+        // Update local state
     setAvatarImage(null);
+        setProfileData(prev => ({
+          ...prev,
+          avatar: ''
+        }));
+        
+        toast.success('Profile picture removed successfully!', { id: 'remove-picture' });
+        
+        // Force UserAvatar components to refresh
+        setAvatarUpdateKey(prev => prev + 1);
+        
+        // Reload profile to ensure we have the latest data
+        await loadUserProfile();
+      } else {
+        toast.error(response.error || 'Failed to remove profile picture', { id: 'remove-picture' });
+      }
+    } catch (error) {
+      console.error('❌ Error removing profile picture:', error);
+      // Even if backend call fails, clear local state
+      setAvatarImage(null);
+      setProfileData(prev => ({
+        ...prev,
+        avatar: ''
+      }));
+      toast.error('Failed to remove profile picture. Please try again.', { id: 'remove-picture' });
+    }
+    
     // Reset the file input
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
@@ -469,6 +567,8 @@ export default function User() {
     setRecentActivity(prev => [newActivity, ...prev.slice(0, 2)]);
   };
 
+  // COMMENTED OUT - Old backend integration (now using direct Plaid API calls via PlaidLink component)
+  /*
   const handleConnectAccount = async () => {
     try {
       console.log('🔄 Creating Plaid link token from backend...');
@@ -502,10 +602,17 @@ export default function User() {
       
       console.log('🔍 Using token:', token ? `${token.substring(0, 20)}...` : 'No token found');
       
-      // Backend rejects all fields - try completely empty payload
-      const payload = {};
+      // Use proper Plaid API payload according to documentation
+      const payload = {
+        client_name: 'Ankfin',
+        products: ['transactions'],
+        country_codes: ['US'],
+        language: 'en',
+        redirect_uri: window.location.origin,
+        webhook: `${window.location.origin}/api/plaid/webhook`
+      };
       
-      console.log('🔍 Using completely empty payload:', payload);
+      console.log('🔍 Using proper payload format:', payload);
       
       let linkToken;
       
@@ -670,6 +777,7 @@ export default function User() {
       toast.error('Failed to open bank connection. Please try again.');
     }
   };
+  */
 
   // Password reset functions
   const handlePasswordChange = (field, value) => {
@@ -795,6 +903,86 @@ export default function User() {
     setIsActivityModalOpen(false);
   };
 
+  // Plaid integration handlers - Following previous working implementation pattern
+  const handlePlaidSuccess = async (publicToken, metadata) => {
+    console.log('✅ Plaid Link successful:', metadata);
+    
+    try {
+      // Step 1: Exchange public token for access token
+      console.log('🔄 Exchanging public token...');
+      const exchangeResponse = await PlaidService.exchangePublicToken({
+        public_token: publicToken,
+        metadata: metadata
+      });
+      
+      if (!exchangeResponse.success) {
+        throw new Error(exchangeResponse.error || 'Failed to exchange public token');
+      }
+      
+      console.log('✅ Public token exchanged successfully');
+      
+      // Step 2: Fetch connected bank accounts (items)
+      console.log('🔄 Fetching connected bank accounts...');
+      const itemsResponse = await PlaidService.getItems();
+      
+      if (itemsResponse.success) {
+        console.log('✅ Connected bank accounts fetched successfully:', itemsResponse.data);
+        
+        // Step 3: Fetch account balances for each item (optional - can be done later)
+        if (itemsResponse.data && itemsResponse.data.length > 0) {
+          console.log('🔄 Fetching account balances...');
+          const firstItem = itemsResponse.data[0];
+          const balancesResponse = await PlaidService.getItemBalances(firstItem.item_id || firstItem.id);
+          
+          if (balancesResponse.success) {
+            console.log('✅ Account balances fetched successfully:', balancesResponse.data);
+          }
+        }
+      }
+      
+      // Update UI with connected account
+      const newAccount = {
+        id: metadata.institution?.institution_id || 'unknown',
+        name: metadata.institution?.name || 'Connected Bank',
+        type: 'bank',
+        connectedAt: new Date().toISOString(),
+        accounts: metadata.accounts || []
+      };
+      
+      setConnectedAccounts(prev => [...prev, newAccount]);
+      toast.success(`Successfully connected ${metadata.institution?.name || 'bank account'}!`);
+      
+    } catch (error) {
+      console.error('❌ Error in handlePlaidSuccess:', error);
+      toast.error(`Failed to complete bank connection: ${error.message}`);
+    }
+  };
+
+  const handlePlaidError = (error) => {
+    console.error('❌ Plaid error:', error);
+    toast.error('Failed to connect bank account');
+  };
+
+  const handlePlaidExit = (error, metadata) => {
+    console.log('🔗 Plaid Link exited:', error, metadata);
+    if (!error) {
+      console.log('ℹ️ User exited Plaid Link without connecting');
+    }
+  };
+
+  const handleAccountRemoved = (itemId) => {
+    console.log('🗑️ Account removed:', itemId);
+    toast.success('Account disconnected successfully');
+    // Refresh the connected accounts list
+    fetchConnectedAccounts();
+  };
+
+  const handleAccountRefreshed = (itemId) => {
+    console.log('🔄 Account refreshed:', itemId);
+    // Refresh the connected accounts list
+    fetchConnectedAccounts();
+  };
+
   // Add error boundary for rendering
   try {
     return (
@@ -803,18 +991,18 @@ export default function User() {
         {/* Page header */}
         <div className="mb-4">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-gradient-to-r from-purple-600 to-purple-800 rounded-xl flex items-center justify-center overflow-hidden shadow-lg">
               {avatarImage ? (
+              <div className="w-10 h-10 bg-gradient-to-r from-purple-600 to-purple-800 rounded-xl flex items-center justify-center overflow-hidden shadow-lg">
                 <img 
                   src={avatarImage} 
                   alt="User Avatar" 
                   className="w-full h-full object-cover rounded-xl"
                   style={{ imageRendering: 'high-quality' }}
                 />
+              </div>
               ) : (
-                <UserIcon className="w-5 h-5 text-white" />
+              <UserAvatar key={avatarUpdateKey} size="md" className="rounded-xl" refreshTrigger={avatarUpdateKey} />
               )}
-            </div>
             <div>
               <h1 className="text-2xl font-bold text-gray-900">
                 {profileData.firstName && profileData.lastName 
@@ -832,18 +1020,18 @@ export default function User() {
           <div className="flex items-start gap-4">
             {/* Avatar */}
             <div className="relative">
-              <div className="w-20 h-20 bg-gradient-to-r from-purple-600 to-purple-800 rounded-full flex items-center justify-center overflow-hidden ring-2 ring-white shadow-lg">
                 {avatarImage ? (
+                <div className="w-20 h-20 bg-gradient-to-r from-purple-600 to-purple-800 rounded-full flex items-center justify-center overflow-hidden ring-2 ring-white shadow-lg">
                   <img 
                     src={avatarImage} 
                     alt="User Avatar" 
                     className="w-full h-full object-cover rounded-full"
                     style={{ imageRendering: 'high-quality' }}
                   />
+                </div>
                 ) : (
-                  <UserIcon className="w-10 h-10 text-white" />
+                <UserAvatar key={avatarUpdateKey} size="2xl" refreshTrigger={avatarUpdateKey} />
                 )}
-              </div>
               
                              {/* Camera button for upload/replace */}
                <button 
@@ -883,7 +1071,7 @@ export default function User() {
                 }
               </h2>
               <p className="text-gray-600 mb-2">{profileData.email || ''}</p>
-              <div className="inline-flex items-center gap-2 bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs font-medium hover:bg-green-200 hover:text-green-900 transition-all duration-200 focus:outline-none focus:ring-0 cursor-pointer">
+              <div className="inline-flex items-center gap-2 bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs font-medium">
                 <div className="w-1.5 h-1.5 bg-green-500 rounded-full"></div>
                 Active
               </div>
@@ -891,214 +1079,11 @@ export default function User() {
           </div>
         </div>
 
-        {/* Profile Details Section */}
+        {/* Minimal Plaid Connect Section */}
         <div className="bg-white rounded-2xl p-6 mb-4 shadow-sm border border-gray-100">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-bold text-gray-900">Profile Details</h2>
-            {isLoadingProfile ? (
-              <div className="flex items-center gap-2 text-gray-500">
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span className="text-sm">Loading...</span>
-              </div>
-            ) : !isEditingProfile ? (
-              <button 
-                onClick={handleProfileEdit}
-                className="flex items-center gap-1.5 bg-gradient-to-r from-purple-600 to-purple-800 text-white px-3 py-1.5 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md text-sm"
-              >
-                <Edit className="w-3.5 h-3.5" />
-                Edit
-              </button>
-            ) : (
-              <div className="flex items-center gap-1.5">
-                <button 
-                  onClick={handleProfileSave}
-                  disabled={isSavingProfile}
-                  className="flex items-center gap-1.5 bg-gradient-to-r from-purple-600 to-purple-800 text-white px-3 py-1.5 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  {isSavingProfile ? (
-                    <>
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      Saving...
-                    </>
-                  ) : (
-                    <>
-                      <Save className="w-3.5 h-3.5" />
-                      Save
-                    </>
-                  )}
-                </button>
-                <button 
-                  onClick={handleProfileCancel}
-                  disabled={isSavingProfile}
-                  className="flex items-center gap-1.5 bg-gradient-to-r from-gray-500 to-gray-600 text-white px-3 py-1.5 rounded-lg hover:from-gray-600 hover:to-gray-700 transition-all shadow-sm hover:shadow-md text-sm disabled:opacity-50 disabled:cursor-not-allowed"
-                >
-                  <X className="w-3.5 h-3.5" />
-                  Cancel
-                </button>
-              </div>
-            )}
-          </div>
-          
-          <div className="grid md:grid-cols-2 gap-6">
-            <div>
-              <div className="text-xs text-gray-500 mb-1">First Name</div>
-              {isEditingProfile ? (
-                <input
-                  type="text"
-                  value={profileData.firstName}
-                  onChange={(e) => handleProfileChange('firstName', e.target.value)}
-                  placeholder="Enter first name"
-                  className="w-full text-base font-semibold text-gray-900 border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                />
-              ) : (
-                <div className="text-base font-semibold text-gray-900">{profileData.firstName || 'Not set'}</div>
-              )}
-              <div className="text-xs text-gray-500 mb-1 mt-3">Phone</div>
-              {isEditingProfile ? (
-                <input
-                  type="text"
-                  value={profileData.phone}
-                  onChange={(e) => handleProfileChange('phone', e.target.value)}
-                  placeholder="Enter phone number"
-                  className="w-full text-base font-semibold text-gray-900 border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                />
-              ) : (
-                <div className="text-base font-semibold text-gray-900">{profileData.phone || 'Not set'}</div>
-              )}
-            </div>
-            <div>
-              <div className="text-xs text-gray-500 mb-1">Last Name</div>
-              {isEditingProfile ? (
-                <input
-                  type="text"
-                  value={profileData.lastName}
-                  onChange={(e) => handleProfileChange('lastName', e.target.value)}
-                  placeholder="Enter last name"
-                  className="w-full text-base font-semibold text-gray-900 border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                />
-              ) : (
-                <div className="text-base font-semibold text-gray-900">{profileData.lastName || 'Not set'}</div>
-              )}
-              <div className="text-xs text-gray-500 mb-1 mt-3">Location</div>
-              {isEditingProfile ? (
-                <input
-                  type="text"
-                  value={profileData.location}
-                  onChange={(e) => handleProfileChange('location', e.target.value)}
-                  placeholder="Enter location"
-                  className="w-full text-base font-semibold text-gray-900 border border-gray-300 rounded-lg px-3 py-2 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                />
-              ) : (
-                <div className="text-base font-semibold text-gray-900">{profileData.location || 'Not set'}</div>
-              )}
-            </div>
-          </div>
-        </div>
-
-        {/* Connected Accounts Section */}
-        <div className="bg-white rounded-2xl p-6 mb-4 shadow-sm border border-gray-100">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-bold text-gray-900">Connected Accounts</h2>
-                         <button 
-               onClick={handleConnectAccount}
-               className="bg-gradient-to-r from-purple-600 to-purple-800 text-white px-4 py-2 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md font-medium text-sm flex items-center gap-2"
-             >
-               <CreditCard className="w-4 h-4" />
-               Connect Bank Account
-             </button>
-          </div>
-          
-          <div className="space-y-3">
-            {accountsLoading ? (
-              <div className="text-center py-6">
-                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600 mx-auto mb-3"></div>
-                <p className="text-sm text-gray-500">Loading connected accounts...</p>
-              </div>
-            ) : accountsError ? (
-              <div className="text-center py-6">
-                <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                  <CreditCard className="w-6 h-6 text-red-400" />
-                </div>
-                <h3 className="text-base font-semibold text-gray-900 mb-1">Error loading accounts</h3>
-                <p className="text-sm text-gray-500 mb-3">{accountsError}</p>
-                <button 
-                  onClick={fetchConnectedAccounts}
-                  className="bg-gradient-to-r from-purple-600 to-purple-800 text-white px-4 py-2 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md text-sm"
-                >
-                  Retry
-                </button>
-              </div>
-            ) : connectedAccounts.length === 0 ? (
-              <div className="text-center py-6">
-                <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                  <CreditCard className="w-6 h-6 text-gray-400" />
-                </div>
-                <h3 className="text-base font-semibold text-gray-900 mb-1">No accounts connected</h3>
-                <p className="text-sm text-gray-500 mb-3">Connect your bank accounts to get started with AnkFin</p>
-                <button 
-                  onClick={handleConnectAccount}
-                  className="bg-gradient-to-r from-purple-600 to-purple-800 text-white px-4 py-2 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md text-sm"
-                >
-                  Connect Your First Account
-                </button>
-              </div>
-            ) : (
-              connectedAccounts.map((account) => (
-                <div key={account.id} className="flex items-center justify-between p-4 bg-white border border-gray-200 rounded-xl hover:shadow-md transition-shadow">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 bg-gradient-to-r from-purple-600 to-purple-800 rounded-xl flex items-center justify-center">
-                      <CreditCard className="w-6 h-6 text-white" />
-                    </div>
-                    <div className="flex-1">
-                      <div className="font-semibold text-gray-900 text-sm">{account.name}</div>
-                      <div className="text-xs text-gray-500">{account.type} •••• {account.lastFour}</div>
-                      <div className="text-xs text-gray-400">{account.institution}</div>
-                      <div className="flex items-center gap-2 mt-1">
-                        <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                        <span className="text-xs text-green-600 font-medium">Connected</span>
-                    </div>
-                  </div>
-                  </div>
-                  <div className="text-right flex flex-col items-end gap-2">
-                  <div className="text-right">
-                      <div className="text-lg font-bold text-gray-900">${account.balance?.toLocaleString() || '0.00'}</div>
-                      <div className="text-xs text-gray-500">Available Balance</div>
-                    </div>
-                    <div className="flex gap-2">
-                      <button 
-                        onClick={async () => {
-                          try {
-                            await PlaidService.syncTransactions({ item_id: account.item_id });
-                            toast.success('Transactions synced successfully!');
-                            fetchConnectedAccounts();
-                          } catch (error) {
-                            toast.error('Failed to sync transactions');
-                          }
-                        }}
-                        className="px-3 py-1.5 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition-all text-xs font-medium"
-                      >
-                        Sync
-                      </button>
-                      <button 
-                        onClick={async () => {
-                          try {
-                            await PlaidService.removeItem(account.item_id);
-                            toast.success('Account disconnected!');
-                            fetchConnectedAccounts();
-                          } catch (error) {
-                            toast.error('Failed to disconnect account');
-                          }
-                        }}
-                        className="px-3 py-1.5 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 transition-all text-xs font-medium"
-                      >
-                        Disconnect
-                    </button>
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
+          <h2 className="text-lg font-bold text-gray-900 mb-3">Bank Connections</h2>
+          <p className="text-gray-600 mb-4">Connect your bank account securely via Plaid.</p>
+          <PlaidLink onSuccess={handlePlaidSuccess} onError={handlePlaidError} />
         </div>
 
         {/* Goal-Based Auto-Savings (slim line with toggle) */}

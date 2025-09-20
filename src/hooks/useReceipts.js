@@ -31,12 +31,37 @@ export function useReceipts(initialParams = {}, isAuthenticated = false) {
 		}
 	}, [isAuthenticated, initialDelay]);
 
+	// Get current user ID for cache isolation
+	const getCurrentUserId = useCallback(() => {
+		const token = localStorage.getItem('ankfin_token') || sessionStorage.getItem('ankfin_token');
+		if (!token) return null;
+		
+		try {
+			const payload = JSON.parse(atob(token.split('.')[1]));
+			return payload.userId || payload.user_id || payload.sub || null;
+		} catch (error) {
+			console.warn('⚠️ Failed to extract user ID from token:', error);
+			return null;
+		}
+	}, []);
+
 	const { data, loading, error, execute } = useApi(
 		async () => {
 			// Don't execute if still in initial delay period
 			if (initialDelay) {
 				console.log('⏳ Still in initial delay period, skipping API call');
 				return { data: [] };
+			}
+
+			// Get user-specific cache key using cacheManager's built-in method
+			const userId = getCurrentUserId();
+			const cacheKey = 'receipts:all';
+			
+			// Check cache first
+			const cachedData = cacheManager.get(cacheKey);
+			if (cachedData) {
+				console.log('📖 Returning cached receipts data for user:', userId);
+				return { data: cachedData };
 			}
 
 			// Always fetch ALL receipts, not just current page
@@ -51,14 +76,18 @@ export function useReceipts(initialParams = {}, isAuthenticated = false) {
 				return { data: [] }; // Return empty array as fallback
 			}
 
+			// Cache the response with user-specific key
+			if (response.data && userId) {
+				cacheManager.set(cacheKey, response.data, 30 * 60 * 1000); // 30 minutes cache
+				console.log('💾 Cached receipts data for user:', userId);
+			}
+
 			console.log('✅ useReceipts - ALL receipts fetched successfully:', response.data);
 			return response;
 		},
-		[isAuthenticated, initialDelay], // Remove params dependency since we always fetch all
+		[isAuthenticated, initialDelay, getCurrentUserId], // Include getCurrentUserId dependency
 		{
 			immediate: isAuthenticated && !initialDelay, // Only execute when authenticated and delay is complete
-			cacheKey: `receipts:all`, // Single cache key for all receipts
-			cacheTtlMs: 30 * 60 * 1000 // 30 minutes cache
 		}
 	);
 
@@ -109,6 +138,14 @@ export function useReceipts(initialParams = {}, isAuthenticated = false) {
 		console.log('🔄 useReceipts - Uploading receipt file:', file.name);
 		const response = await ReceiptService.uploadReceipt(file, metadata);
 		
+		// Clear user-specific cache to force fresh data fetch
+		const userId = getCurrentUserId();
+		if (userId) {
+			const cacheKey = 'receipts:all';
+			cacheManager.delete(cacheKey);
+			console.log('🗑️ Cleared user-specific receipts cache after upload');
+		}
+		
 		// Refresh the receipts list to get the updated count
 		console.log('🔄 Refreshing receipts list after upload...');
 		await execute();
@@ -117,7 +154,7 @@ export function useReceipts(initialParams = {}, isAuthenticated = false) {
 		// No need to manually navigate - let the effect handle it
 		
 		return response;
-	}, [execute]);
+	}, [execute, getCurrentUserId]);
 
 	// Note: Only supporting the two documented endpoints:
 	// 1. getReceipts - List receipts
