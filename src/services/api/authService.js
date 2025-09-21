@@ -35,9 +35,12 @@ export class AuthService {
 	// Token Management
 	static async refreshToken(token) {
 		console.log('🚀 AuthService.refreshToken - Calling real backend');
+		console.log('🔍 Refresh token being sent:', token ? `${token.substring(0, 20)}...` : 'null');
 		try {
-			const response = await apiClient.post('/auth/refresh', { refresh_token: token });
+			const response = await apiClient.post('/auth/refresh', { refreshToken: token });
 			console.log('✅ AuthService.refreshToken - Response:', response.data);
+			console.log('🔄 New access token received:', response.data?.data?.tokens?.access_token ? `${response.data.data.tokens.access_token.substring(0, 20)}...` : 'null');
+			console.log('🔄 New refresh token received:', response.data?.data?.tokens?.refresh_token ? `${response.data.data.tokens.refresh_token.substring(0, 20)}...` : 'null');
 			return response;
 		} catch (error) {
 			console.error('❌ AuthService.refreshToken - Error:', error.response?.data || error.message);

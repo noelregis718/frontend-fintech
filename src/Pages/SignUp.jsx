@@ -116,6 +116,11 @@ export default function SignUp() {
           
           toast.success('Account created successfully! Welcome to AnkFin!');
           
+          // Show email verification message
+          setTimeout(() => {
+            toast.success('Please check your email to verify your account');
+          }, 2000);
+          
           // New users ALWAYS go through onboarding flow
           console.log('🆕 New user signup - directing to onboarding');
           navigate('/onboarding/step-1');
@@ -465,8 +470,15 @@ export default function SignUp() {
                           }
                           try {
                             setLoading(true);
-                            await AuthService.forgotPassword({ email });
-                            toast.success('Password reset email sent (if account exists).');
+                            const response = await AuthService.forgotPassword({ email });
+                            // Display the actual backend response message
+                            const message = response?.data?.message || 'Password reset email sent (if account exists).';
+                            toast.success(message);
+                            
+                            // Show additional info about checking email
+                            setTimeout(() => {
+                              toast.success('Please check your email for the reset link');
+                            }, 2000);
                           } catch (e) {
                             toast.error(e?.response?.data?.message || 'Failed to request password reset');
                           } finally {

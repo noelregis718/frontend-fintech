@@ -40,17 +40,41 @@ export class ChatService {
 			const response = await apiClient.get(endpoint);
 			console.log('✅ ChatService.getConversations - Success:', response.data);
 			
-			// Transform response to match expected frontend format
-			const transformedData = {
-				// Map backend response to frontend format
-				conversations: response.data.conversations || response.data || [],
-				messages: response.data.messages || [],
-				total: response.data.total || 0,
-				limit: response.data.limit || 50,
-				offset: response.data.offset || 0
-			};
-			
-			return { data: transformedData };
+			// Handle the new response format from backend
+			if (response.data.success && response.data.data) {
+				// New format: { success: true, data: [...] }
+				const conversations = response.data.data || [];
+				
+				// Transform each conversation to include messages if available
+				const transformedConversations = conversations.map(conv => ({
+					id: conv.id,
+					title: conv.title,
+					messageCount: conv.messageCount,
+					lastMessage: conv.lastMessage,
+					createdAt: conv.createdAt,
+					updatedAt: conv.updatedAt,
+					messages: conv.messages || []
+				}));
+				
+				return { 
+					data: {
+						conversations: transformedConversations,
+						total: conversations.length,
+						success: true
+					}
+				};
+			} else {
+				// Fallback for old format
+				const transformedData = {
+					conversations: response.data.conversations || response.data || [],
+					messages: response.data.messages || [],
+					total: response.data.total || 0,
+					limit: response.data.limit || 50,
+					offset: response.data.offset || 0
+				};
+				
+				return { data: transformedData };
+			}
 		} catch (error) {
 			console.error('❌ ChatService.getConversations - Error:', {
 				status: error.response?.status,

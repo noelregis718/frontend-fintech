@@ -158,7 +158,7 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 			{hasFailed ? (
 				<>
 					<CreditCard className="w-5 h-5 mr-2" />
-					Retry Bank Connection
+					Connect Bank Account
 				</>
 			) : loading ? (
 				<>

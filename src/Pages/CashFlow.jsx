@@ -14,7 +14,8 @@ import {
   ArrowDownRight,
   PieChart,
   Loader2,
-  RefreshCw
+  RefreshCw,
+  Shield
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip, PieChart as RechartsPieChart, Pie, Cell } from 'recharts';
@@ -31,6 +32,9 @@ export default function CashFlow() {
   
   // API Data States
   const [forecastData, setForecastData] = useState(null);
+  const [runwayData, setRunwayData] = useState(null);
+  const [trendsData, setTrendsData] = useState(null);
+  const [scenariosData, setScenariosData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -83,6 +87,70 @@ export default function CashFlow() {
     }
   };
 
+  // Fetch Financial Runway
+  const fetchRunway = async () => {
+    try {
+      console.log('🔄 Fetching runway data...');
+      const response = await CashFlowService.getRunway();
+      console.log('✅ Runway response:', response);
+      
+      if (response.success && response.data) {
+        // Handle different response formats
+        const runwayInfo = response.data.data || response.data;
+        console.log('📊 Runway data extracted:', runwayInfo);
+        
+        // Extract the specific values we need
+        const runwayData = {
+          runwayDays: runwayInfo.runwayDays || runwayInfo.runway_days || 0,
+          runwayDate: runwayInfo.runwayDate || runwayInfo.runway_date || '',
+          severity: runwayInfo.severity || 'unknown'
+        };
+        
+        console.log('🎯 Processed runway data:', runwayData);
+        setRunwayData(runwayData);
+      } else {
+        console.log('❌ No runway data received');
+        setRunwayData(null);
+      }
+    } catch (err) {
+      console.error('❌ Error fetching runway data:', err);
+      setRunwayData(null);
+    }
+  };
+
+  // Fetch Financial Trends
+  const fetchTrends = async () => {
+    try {
+      const response = await CashFlowService.getTrends();
+      
+      if (response.success && response.data) {
+        setTrendsData(response.data);
+      } else {
+        setTrendsData(null);
+      }
+    } catch (err) {
+      setTrendsData(null);
+    }
+  };
+
+  // Fetch Scenario-based forecasts
+  const fetchScenarios = async () => {
+    try {
+      const response = await CashFlowService.generateScenarios({
+        period: 'monthly',
+        scenarios: ['base', 'optimistic', 'pessimistic']
+      });
+      
+      if (response.success && response.data) {
+        setScenariosData(response.data);
+      } else {
+        setScenariosData(null);
+      }
+    } catch (err) {
+      setScenariosData(null);
+    }
+  };
+
   // Note: Removed fetchAnalytics() method - all data now comes from single getForecast() call
 
   // Load data when authentication is ready and timeframe changes
@@ -96,8 +164,13 @@ export default function CashFlow() {
       setError(null);
       
       try {
-        // Single API call to get all cash flow data
-        await fetchForecast();
+        // Fetch forecast, runway, trends, and scenarios data
+        await Promise.all([
+          fetchForecast(),
+          fetchRunway(),
+          fetchTrends(),
+          fetchScenarios()
+        ]);
       } catch (err) {
         console.error('❌ Data loading error:', err);
         setError('Failed to load data');
@@ -113,6 +186,7 @@ export default function CashFlow() {
   const chartData = React.useMemo(() => {
     if (!forecastData) return [];
 
+    // Use the new backend response structure
     const balances = forecastData.forecast || forecastData.projected_balances || forecastData.balances || [];
     
     // Determine the number of days to show based on timeframe
@@ -382,8 +456,13 @@ export default function CashFlow() {
   const refreshData = async () => {
     setLoading(true);
     try {
-      // Single API call to refresh all data
-      await fetchForecast();
+      // Refresh forecast, runway, trends, and scenarios data
+      await Promise.all([
+        fetchForecast(),
+        fetchRunway(),
+        fetchTrends(),
+        fetchScenarios()
+      ]);
       toast.success('Data refreshed successfully!');
     } catch (err) {
       console.error('❌ Refresh error:', err);
@@ -508,9 +587,20 @@ export default function CashFlow() {
                 </div>
                 <div className="text-right">
                   <p className="text-sm text-gray-500">Cash Runway</p>
-                  <p className="text-xl font-bold text-green-600">
-                    {forecastData?.runwayDays ? `${forecastData.runwayDays} days` : 'Connected'}
+                  <p className={`text-xl font-bold ${
+                    runwayData?.severity === 'warning' ? 'text-yellow-600' :
+                    runwayData?.severity === 'critical' ? 'text-red-600' :
+                    runwayData?.severity === 'safe' ? 'text-green-600' : 'text-green-600'
+                  }`}>
+                    {runwayData?.runwayDays ? `${runwayData.runwayDays} days` : 
+                     forecastData?.runwayDays ? `${forecastData.runwayDays} days` : 
+                     forecastData?.forecasts?.base?.runway?.runwayDays ? `${forecastData.forecasts.base.runway.runwayDays} days` : 'Connected'}
                   </p>
+                  {runwayData?.runwayDate && (
+                    <p className="text-xs text-gray-500">
+                      Until {new Date(runwayData.runwayDate).toLocaleDateString()}
+                    </p>
+                  )}
                 </div>
               </CardTitle>
             </CardHeader>
@@ -597,7 +687,7 @@ export default function CashFlow() {
                     <span>Income Forecast</span>
                   </div>
                   <p className="text-2xl font-bold text-gray-800">
-                    ${(forecastData?.summary?.totalIncome || 0).toLocaleString()}
+                    ${(forecastData?.summary?.totalIncome || forecastData?.forecasts?.base?.summary?.totalIncome || 0).toLocaleString()}
                   </p>
                 </div>
 
@@ -607,7 +697,7 @@ export default function CashFlow() {
                     <span>Expense Forecast</span>
                   </div>
                   <p className="text-2xl font-bold text-gray-800">
-                    ${(forecastData?.summary?.totalExpenses || 0).toLocaleString()}
+                    ${(forecastData?.summary?.totalExpenses || forecastData?.forecasts?.base?.summary?.totalExpenses || 0).toLocaleString()}
                   </p>
                 </div>
 
@@ -616,8 +706,8 @@ export default function CashFlow() {
                     <TrendingUp className="w-4 h-4 text-indigo-600" />
                     <span>Net Change</span>
                   </div>
-                  <p className={`text-2xl font-bold ${(forecastData?.summary?.net_change || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                    {(forecastData?.summary?.net_change || 0) >= 0 ? '+' : ''}${(forecastData?.summary?.net_change || 0).toLocaleString()}
+                  <p className={`text-2xl font-bold ${(forecastData?.summary?.net_change || forecastData?.summary?.netCashFlow || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                    {(forecastData?.summary?.net_change || forecastData?.summary?.netCashFlow || 0) >= 0 ? '+' : ''}${(forecastData?.summary?.net_change || forecastData?.summary?.netCashFlow || 0).toLocaleString()}
                   </p>
                 </div>
               </div>
@@ -711,32 +801,153 @@ export default function CashFlow() {
                   </motion.div>
                 )}
 
-                {/* Risk Factors */}
-                {forecastData?.risk_factors && forecastData.risk_factors.length > 0 && (
-                  <div className="space-y-3">
-                    <h4 className="text-gray-800 font-medium">Risk Factors</h4>
-                    {(() => {
-                      // Deduplicate risk factors based on type and description
-                      const uniqueRisks = forecastData.risk_factors.filter((risk, index, array) => {
-                        return array.findIndex(r => 
-                          r.type === risk.type && 
-                          r.description === risk.description
-                        ) === index;
-                      });
-                      
-                      return uniqueRisks.map((risk, index) => (
-                        <div key={`${risk.type}-${index}`} className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
-                          <div className="flex items-center gap-2 mb-1">
-                            <AlertCircle className="w-4 h-4 text-yellow-600" />
-                            <span className="text-sm font-medium text-yellow-800">{risk.type?.replace('_', ' ').toUpperCase() || 'RISK'}</span>
-                          </div>
-                          <p className="text-sm text-gray-700">{risk.description}</p>
-                          <p className="text-xs text-gray-500 mt-1">Impact: {risk.impact} • Amount: ${risk.amount}</p>
-                        </div>
-                      ));
-                    })()}
+                {/* Financial Runway - Simple Display */}
+                <div className="p-4 bg-gray-50 border border-gray-200 rounded-lg">
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-gray-600">Runway Days:</span>
+                      <span className="font-semibold text-gray-900">
+                        {runwayData?.runwayDays ? `${runwayData.runwayDays} days` : 'Loading...'}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="text-gray-600">Severity:</span>
+                      <span className="font-semibold text-gray-900">
+                        {runwayData?.severity || 'Loading...'}
+                      </span>
+                    </div>
                   </div>
-                )}
+                </div>
+
+                {/* Risk Assessment & Confidence */}
+                <div className="space-y-4">
+                  {/* Confidence Level */}
+                  {forecastData?.confidenceLevel && (
+                    <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                      <div className="flex items-center gap-2 mb-2">
+                        <Brain className="w-4 h-4 text-blue-600" />
+                        <span className="text-sm font-medium text-blue-800">AI Confidence Level</span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <div className="flex-1 bg-blue-100 rounded-full h-2">
+                          <div 
+                            className={`bg-blue-600 h-2 rounded-full transition-all duration-300 ${forecastData.confidenceLevel === 'high' ? 'w-[85%]' : forecastData.confidenceLevel === 'medium' ? 'w-[65%]' : 'w-[35%]'}`}
+                          ></div>
+                        </div>
+                        <span className="text-sm font-medium text-blue-800 capitalize">
+                          {forecastData.confidenceLevel} ({forecastData.confidenceLevel === 'high' ? '85%' : forecastData.confidenceLevel === 'medium' ? '65%' : '35%'})
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Data Quality */}
+                  {forecastData?.metadata?.dataQuality && (
+                    <div className="p-3 bg-gray-50 border border-gray-200 rounded-lg">
+                      <div className="flex items-center gap-2 mb-1">
+                        <CheckCircle className="w-4 h-4 text-gray-600" />
+                        <span className="text-sm font-medium text-gray-800">Data Quality</span>
+                      </div>
+                      <p className="text-sm text-gray-600 capitalize">
+                        {forecastData.metadata.dataQuality} • Last updated: {new Date(forecastData.metadata.lastUpdated || forecastData.generatedAt).toLocaleDateString()}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Risk Factors */}
+                  {forecastData?.risk_factors && forecastData.risk_factors.length > 0 && (
+                    <div className="space-y-3">
+                      <h4 className="text-gray-800 font-medium flex items-center gap-2">
+                        <AlertCircle className="w-4 h-4 text-red-600" />
+                        Risk Assessment
+                        <span className="text-xs bg-red-100 text-red-800 px-2 py-1 rounded-full">
+                          {forecastData.risk_factors.length} risks detected
+                        </span>
+                      </h4>
+                      {(() => {
+                        // Deduplicate risk factors based on type and description
+                        const uniqueRisks = forecastData.risk_factors.filter((risk, index, array) => {
+                          return array.findIndex(r => 
+                            r.type === risk.type && 
+                            r.description === risk.description
+                          ) === index;
+                        });
+                        
+                        return uniqueRisks.map((risk, index) => (
+                          <div key={`${risk.type}-${index}`} className={`p-3 border rounded-lg ${
+                            risk.severity === 'high' ? 'bg-red-50 border-red-200' :
+                            risk.severity === 'medium' ? 'bg-yellow-50 border-yellow-200' :
+                            'bg-orange-50 border-orange-200'
+                          }`}>
+                            <div className="flex items-center justify-between mb-2">
+                              <div className="flex items-center gap-2">
+                                <AlertCircle className={`w-4 h-4 ${
+                                  risk.severity === 'high' ? 'text-red-600' :
+                                  risk.severity === 'medium' ? 'text-yellow-600' :
+                                  'text-orange-600'
+                                }`} />
+                                <span className={`text-sm font-medium ${
+                                  risk.severity === 'high' ? 'text-red-800' :
+                                  risk.severity === 'medium' ? 'text-yellow-800' :
+                                  'text-orange-800'
+                                }`}>
+                                  {risk.type?.replace('_', ' ').toUpperCase() || 'RISK'}
+                                </span>
+                              </div>
+                              <span className={`text-xs px-2 py-1 rounded-full font-medium ${
+                                risk.severity === 'high' ? 'bg-red-100 text-red-800' :
+                                risk.severity === 'medium' ? 'bg-yellow-100 text-yellow-800' :
+                                'bg-orange-100 text-orange-800'
+                              }`}>
+                                {risk.severity?.toUpperCase() || 'LOW'}
+                              </span>
+                            </div>
+                            <p className="text-sm text-gray-700 mb-2">{risk.description}</p>
+                            <div className="flex items-center gap-4 text-xs text-gray-500">
+                              <span>Impact: <span className="font-medium">{risk.impact}</span></span>
+                              {risk.amount && <span>Amount: <span className="font-medium">${risk.amount}</span></span>}
+                            </div>
+                          </div>
+                        ));
+                      })()}
+                    </div>
+                  )}
+
+                  {/* Risk Assessment Summary */}
+                  {forecastData?.forecasts?.base?.riskAssessment && (
+                    <div className="p-3 bg-purple-50 border border-purple-200 rounded-lg">
+                      <div className="flex items-center gap-2 mb-2">
+                        <Shield className="w-4 h-4 text-purple-600" />
+                        <span className="text-sm font-medium text-purple-800">Overall Risk Level</span>
+                      </div>
+                      <div className="flex items-center gap-2 mb-2">
+                        <span className={`text-lg font-bold ${
+                          forecastData.forecasts.base.riskAssessment.level === 'high' ? 'text-red-600' :
+                          forecastData.forecasts.base.riskAssessment.level === 'medium' ? 'text-yellow-600' :
+                          'text-green-600'
+                        }`}>
+                          {forecastData.forecasts.base.riskAssessment.level?.toUpperCase() || 'UNKNOWN'}
+                        </span>
+                        <span className="text-sm text-gray-600">
+                          ({forecastData.forecasts.base.riskAssessment.totalRisks || 0} total risks)
+                        </span>
+                      </div>
+                      {forecastData.forecasts.base.riskAssessment.breakdown && (
+                        <div className="flex gap-2 text-xs">
+                          <span className="bg-red-100 text-red-800 px-2 py-1 rounded">
+                            High: {forecastData.forecasts.base.riskAssessment.breakdown.high || 0}
+                          </span>
+                          <span className="bg-yellow-100 text-yellow-800 px-2 py-1 rounded">
+                            Medium: {forecastData.forecasts.base.riskAssessment.breakdown.medium || 0}
+                          </span>
+                          <span className="bg-green-100 text-green-800 px-2 py-1 rounded">
+                            Low: {forecastData.forecasts.base.riskAssessment.breakdown.low || 0}
+                          </span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
               </CardContent>
             </Card>
           </motion.div>
@@ -848,6 +1059,177 @@ export default function CashFlow() {
                       </div>
                     </div>
                   ))}
+                  
+                  {/* Financial Trends */}
+                  {trendsData && (
+                    <div className="p-4 bg-gradient-to-r from-purple-50 to-indigo-50 border border-purple-200 rounded-lg">
+                      <div className="flex items-center gap-2 mb-3">
+                        <TrendingUp className="w-5 h-5 text-purple-600" />
+                        <h4 className="text-lg font-semibold text-gray-800">Financial Trends</h4>
+                      </div>
+                      
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        {/* Income Trends */}
+                        <div className="space-y-2">
+                          <h5 className="font-medium text-gray-700">Income Analysis</h5>
+                          <div className="space-y-1 text-sm">
+                            <div className="flex justify-between">
+                              <span className="text-gray-600">Average:</span>
+                              <span className="font-medium">${trendsData.income?.average || 0}</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-gray-600">Median:</span>
+                              <span className="font-medium">${trendsData.income?.median || 0}</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-gray-600">Trend:</span>
+                              <span className={`font-medium ${trendsData.income?.trend >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                {trendsData.income?.trend >= 0 ? '+' : ''}{trendsData.income?.trend || 0}%
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        
+                        {/* Expense Trends */}
+                        <div className="space-y-2">
+                          <h5 className="font-medium text-gray-700">Expense Analysis</h5>
+                          <div className="space-y-1 text-sm">
+                            <div className="flex justify-between">
+                              <span className="text-gray-600">Average:</span>
+                              <span className="font-medium">${trendsData.expenses?.average || 0}</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-gray-600">Median:</span>
+                              <span className="font-medium">${trendsData.expenses?.median || 0}</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-gray-600">Trend:</span>
+                              <span className={`font-medium ${trendsData.expenses?.trend >= 0 ? 'text-red-600' : 'text-green-600'}`}>
+                                {trendsData.expenses?.trend >= 0 ? '+' : ''}{trendsData.expenses?.trend || 0}%
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      
+                      {/* Patterns */}
+                      {trendsData.patterns && (
+                        <div className="mt-4 pt-4 border-t border-purple-200">
+                          <h5 className="font-medium text-gray-700 mb-2">Spending Patterns</h5>
+                          <div className="grid grid-cols-3 gap-4 text-sm">
+                            <div className="text-center">
+                              <div className="text-gray-600">Income Pattern</div>
+                              <div className="font-medium">{trendsData.patterns.income || 0}%</div>
+                            </div>
+                            <div className="text-center">
+                              <div className="text-gray-600">Expense Pattern</div>
+                              <div className="font-medium">{trendsData.patterns.expenses || 0}%</div>
+                            </div>
+                            <div className="text-center">
+                              <div className="text-gray-600">Net Cash Flow</div>
+                              <div className={`font-medium ${trendsData.patterns.netCashFlow >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                {trendsData.patterns.netCashFlow >= 0 ? '+' : ''}{trendsData.patterns.netCashFlow || 0}%
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                  
+                  {/* Scenario Analysis */}
+                  {scenariosData && scenariosData.forecasts && (
+                    <div className="p-4 bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 rounded-lg">
+                      <div className="flex items-center gap-2 mb-3">
+                        <Target className="w-5 h-5 text-green-600" />
+                        <h4 className="text-lg font-semibold text-gray-800">Scenario Analysis</h4>
+                      </div>
+                      
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        {/* Base Scenario */}
+                        {scenariosData.forecasts.base && (
+                          <div className="space-y-2">
+                            <h5 className="font-medium text-gray-700">Base Scenario</h5>
+                            <div className="space-y-1 text-sm">
+                              <div className="flex justify-between">
+                                <span className="text-gray-600">Final Balance:</span>
+                                <span className="font-medium">${scenariosData.forecasts.base.summary?.finalBalance || 0}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span className="text-gray-600">Net Cash Flow:</span>
+                                <span className="font-medium">${scenariosData.forecasts.base.summary?.netCashFlow || 0}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span className="text-gray-600">Runway Days:</span>
+                                <span className="font-medium">{scenariosData.forecasts.base.runway?.runwayDays || 0}</span>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                        
+                        {/* Optimistic Scenario */}
+                        {scenariosData.forecasts.optimistic && (
+                          <div className="space-y-2">
+                            <h5 className="font-medium text-gray-700">Optimistic Scenario</h5>
+                            <div className="space-y-1 text-sm">
+                              <div className="flex justify-between">
+                                <span className="text-gray-600">Final Balance:</span>
+                                <span className="font-medium text-green-600">${scenariosData.forecasts.optimistic.summary?.finalBalance || 0}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span className="text-gray-600">Net Cash Flow:</span>
+                                <span className="font-medium text-green-600">${scenariosData.forecasts.optimistic.summary?.netCashFlow || 0}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span className="text-gray-600">Runway Days:</span>
+                                <span className="font-medium text-green-600">{scenariosData.forecasts.optimistic.runway?.runwayDays || 0}</span>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                        
+                        {/* Pessimistic Scenario */}
+                        {scenariosData.forecasts.pessimistic && (
+                          <div className="space-y-2">
+                            <h5 className="font-medium text-gray-700">Pessimistic Scenario</h5>
+                            <div className="space-y-1 text-sm">
+                              <div className="flex justify-between">
+                                <span className="text-gray-600">Final Balance:</span>
+                                <span className="font-medium text-red-600">${scenariosData.forecasts.pessimistic.summary?.finalBalance || 0}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span className="text-gray-600">Net Cash Flow:</span>
+                                <span className="font-medium text-red-600">${scenariosData.forecasts.pessimistic.summary?.netCashFlow || 0}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span className="text-gray-600">Runway Days:</span>
+                                <span className="font-medium text-red-600">{scenariosData.forecasts.pessimistic.runway?.runwayDays || 0}</span>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                      
+                      {/* Scenario Summary */}
+                      <div className="mt-4 pt-4 border-t border-green-200">
+                        <h5 className="font-medium text-gray-700 mb-2">Scenario Comparison</h5>
+                        <div className="grid grid-cols-3 gap-4 text-sm">
+                          <div className="text-center">
+                            <div className="text-gray-600">Base</div>
+                            <div className="font-medium">${scenariosData.forecasts.base?.summary?.finalBalance || 0}</div>
+                          </div>
+                          <div className="text-center">
+                            <div className="text-gray-600">Optimistic</div>
+                            <div className="font-medium text-green-600">${scenariosData.forecasts.optimistic?.summary?.finalBalance || 0}</div>
+                          </div>
+                          <div className="text-center">
+                            <div className="text-gray-600">Pessimistic</div>
+                            <div className="font-medium text-red-600">${scenariosData.forecasts.pessimistic?.summary?.finalBalance || 0}</div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                 </div>
               </CardContent>
             </Card>

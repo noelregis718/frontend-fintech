@@ -18,6 +18,8 @@ import { motion, AnimatePresence } from "framer-motion";
 
 export default function Chat() {
   const [messages, setMessages] = useState([]);
+  const [conversations, setConversations] = useState([]);
+  const [selectedConversation, setSelectedConversation] = useState(null);
   const [inputMessage, setInputMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [user, setUser] = useState(null);
@@ -41,20 +43,29 @@ export default function Chat() {
       
       // Handle response format from documented endpoint
       if (res?.data?.conversations && res.data.conversations.length > 0) {
-        // Get messages from the first conversation
-        setMessages(res.data.conversations[0]?.messages || []);
-      } else if (res?.data?.messages) {
-        // Direct messages array
-        setMessages(res.data.messages);
+        setConversations(res.data.conversations);
+        // Select the first conversation by default
+        const firstConversation = res.data.conversations[0];
+        setSelectedConversation(firstConversation);
+        setMessages(firstConversation?.messages || []);
       } else {
-        // No conversations found, start with empty array
+        // No conversations found, start with empty arrays
+        setConversations([]);
         setMessages([]);
+        setSelectedConversation(null);
       }
     } catch (error) {
       console.error("❌ Error loading chat data:", error);
-      // Set empty messages array on error
+      // Set empty arrays on error
+      setConversations([]);
       setMessages([]);
+      setSelectedConversation(null);
     }
+  };
+
+  const handleConversationSelect = (conversation) => {
+    setSelectedConversation(conversation);
+    setMessages(conversation?.messages || []);
   };
 
   const handleSendMessage = async () => {
@@ -186,9 +197,50 @@ export default function Chat() {
               </CardTitle>
             </CardHeader>
 
-            <CardContent className="flex-1 flex flex-col p-0 overflow-hidden">
+            <CardContent className="flex-1 flex p-0 overflow-hidden">
+              {/* Conversations Sidebar */}
+              <div className="w-80 border-r border-gray-200 bg-gray-50 flex flex-col">
+                <div className="p-4 border-b border-gray-200">
+                  <h3 className="font-semibold text-gray-800">Conversations</h3>
+                  <p className="text-sm text-gray-500">{conversations.length} conversations</p>
+                </div>
+                <div className="flex-1 overflow-y-auto">
+                  {conversations.map((conversation) => (
+                    <div
+                      key={conversation.id}
+                      onClick={() => handleConversationSelect(conversation)}
+                      className={`p-4 border-b border-gray-100 cursor-pointer hover:bg-gray-100 transition-colors ${
+                        selectedConversation?.id === conversation.id ? 'bg-indigo-50 border-indigo-200' : ''
+                      }`}
+                    >
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1 min-w-0">
+                          <h4 className="font-medium text-gray-900 truncate">{conversation.title}</h4>
+                          <p className="text-sm text-gray-500 mt-1 line-clamp-2">
+                            {conversation.lastMessage?.message || 'No messages yet'}
+                          </p>
+                          <div className="flex items-center gap-2 mt-2 text-xs text-gray-400">
+                            <span>{conversation.messageCount} messages</span>
+                            <span>•</span>
+                            <span>{new Date(conversation.updatedAt).toLocaleDateString()}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  {conversations.length === 0 && (
+                    <div className="p-4 text-center text-gray-500">
+                      <MessageCircle className="w-8 h-8 mx-auto mb-2 text-gray-300" />
+                      <p className="text-sm">No conversations yet</p>
+                      <p className="text-xs">Start a new chat below</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
               {/* Messages Area */}
-              <div className="flex-1 overflow-y-auto p-6 space-y-6">
+              <div className="flex-1 flex flex-col">
+                <div className="flex-1 overflow-y-auto p-6 space-y-6">
                 <AnimatePresence>
                   {messages.map((message, index) => (
                     <motion.div
@@ -260,9 +312,9 @@ export default function Chat() {
                   </motion.div>
                 )}
                 <div ref={messagesEndRef} />
-              </div>
+                </div>
 
-              {/* Quick Questions */}
+                {/* Quick Questions */}
               {messages.length <= 1 && !isLoading && (
                 <div className="px-6 pb-4 border-t pt-4">
                   <p className="text-sm text-gray-600 mb-3">Quick questions to get started:</p>
@@ -282,8 +334,8 @@ export default function Chat() {
                 </div>
               )}
 
-              {/* Input Area */}
-              <div className="border-t bg-white p-4">
+                {/* Input Area */}
+                <div className="border-t bg-white p-4">
                 <div className="flex gap-3 items-center bg-slate-100 rounded-lg p-2">
                   <Input
                     value={inputMessage}
@@ -306,6 +358,7 @@ export default function Chat() {
                   >
                     <Send className="w-4 h-4 text-white" />
                   </Button>
+                </div>
                 </div>
               </div>
             </CardContent>

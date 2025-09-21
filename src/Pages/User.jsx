@@ -38,7 +38,23 @@ export default function User() {
     email: '',
     phone: '',
     location: '',
-    avatar: ''
+    avatar: '',
+    monthlyIncome: '',
+    savingsTarget: '',
+    riskTolerance: 'low',
+    financialGoals: [],
+    dateOfBirth: '',
+    address: {
+      street: '',
+      city: '',
+      state: '',
+      zipCode: '',
+      country: ''
+    },
+    preferences: {
+      notifications: true,
+      theme: 'light'
+    }
   });
   const [originalProfileData, setOriginalProfileData] = useState(null);
   const [recentActivity, setRecentActivity] = useState([]);
@@ -66,33 +82,72 @@ export default function User() {
         const profile = response.data;
         console.log('✅ Profile loaded successfully:', profile);
         
-        setProfileData({
-          firstName: profile.firstName || '',
-          lastName: profile.lastName || '',
+        // Parse fullName into firstName and lastName (use existing firstName/lastName if available)
+        const firstName = profile.firstName || (profile.fullName ? profile.fullName.split(' ')[0] : '');
+        const lastName = profile.lastName || (profile.fullName ? profile.fullName.split(' ').slice(1).join(' ') : '');
+
+        // Convert string numbers to numbers for display - keep as strings for form inputs
+        const monthlyIncome = profile.monthlyIncome || '';
+        const savingsTarget = profile.savingsTarget || '';
+
+        // Format date for date input (YYYY-MM-DD format)
+        const dateOfBirth = profile.dateOfBirth ? profile.dateOfBirth.split('T')[0] : '';
+
+        // Handle null phone value
+        const phone = profile.phone || '';
+
+        // Map address properly
+        const address = profile.address ? {
+          street: profile.address.street || '',
+          city: profile.address.city || '',
+          state: profile.address.state || '',
+          zipCode: profile.address.zipCode || '',
+          country: profile.address.country || ''
+        } : {
+          street: '',
+          city: '',
+          state: '',
+          zipCode: '',
+          country: ''
+        };
+
+        // Map preferences properly
+        const preferences = profile.preferences ? {
+          notifications: profile.preferences.notifications !== undefined ? profile.preferences.notifications : true,
+          theme: profile.preferences.theme || 'light'
+        } : {
+          notifications: true,
+          theme: 'light'
+        };
+
+        const newProfileData = {
+          firstName: firstName,
+          lastName: lastName,
           email: profile.email || '',
-          phone: profile.phone || '',
+          phone: phone,
           location: profile.location || '',
-          avatar: profile.avatar || ''
-        });
+          avatar: profile.avatar || profile.profilePictureUrl || '',
+          monthlyIncome: monthlyIncome,
+          savingsTarget: savingsTarget,
+          riskTolerance: profile.riskTolerance || 'low',
+          financialGoals: profile.financialGoals || [],
+          dateOfBirth: dateOfBirth,
+          address: address,
+          preferences: preferences
+        };
+
+        setProfileData(newProfileData);
         
         // Store original data for cancel functionality
-        setOriginalProfileData({
-          firstName: profile.firstName || '',
-          lastName: profile.lastName || '',
-          email: profile.email || '',
-          phone: profile.phone || '',
-          location: profile.location || '',
-          avatar: profile.avatar || ''
-        });
+        setOriginalProfileData(newProfileData);
         
         // Set avatar if available - both for local state and UserAvatar components
-        if (profile.avatar) {
-          console.log('✅ Loading avatar from backend:', profile.avatar);
-          setAvatarImage(profile.avatar);
+        const avatarUrl = profile.avatar || profile.profilePictureUrl;
+        if (avatarUrl) {
+          setAvatarImage(avatarUrl);
           // Force UserAvatar components to refresh with new avatar
           setAvatarUpdateKey(prev => prev + 1);
         } else {
-          console.log('⚠️ No avatar found in profile data');
           setAvatarImage(null);
           // Force UserAvatar components to refresh without avatar
           setAvatarUpdateKey(prev => prev + 1);
@@ -124,23 +179,7 @@ export default function User() {
     }
   }, [isAuthenticated, loading]);
 
-  // Initialize profile data from AuthContext as fallback
-  useEffect(() => {
-    if (user && !profileData.firstName && !profileData.lastName) {
-      // Parse fullName into firstName and lastName as fallback
-      const fullName = user.fullName || user.full_name || '';
-      const nameParts = fullName.split(' ');
-      const firstName = nameParts[0] || '';
-      const lastName = nameParts.slice(1).join(' ') || '';
-
-      setProfileData(prev => ({
-        ...prev,
-        firstName: firstName,
-        lastName: lastName,
-        email: user.email || ''
-      }));
-    }
-  }, [user, profileData.firstName, profileData.lastName]);
+  // Note: Profile data is loaded from API in loadUserProfile function
 
   // Show loading state while AuthContext is initializing
   if (loading) {
@@ -816,37 +855,42 @@ export default function User() {
   const handlePasswordReset = async () => {
     // Validate passwords
     if (!passwordData.currentPassword || !passwordData.newPassword || !passwordData.confirmPassword) {
-      alert('Please fill in all password fields');
+      toast.error('Please fill in all password fields');
       return;
     }
 
     if (passwordData.newPassword !== passwordData.confirmPassword) {
-      alert('New passwords do not match');
+      toast.error('New passwords do not match');
       return;
     }
 
     const passwordValidation = validatePassword(passwordData.newPassword);
     if (!passwordValidation.isValid) {
-      alert('New password must be at least 8 characters long and contain uppercase, lowercase, numbers, and special characters');
+      toast.error('New password must be at least 8 characters long and contain uppercase, lowercase, numbers, and special characters');
       return;
     }
 
     setPasswordResetLoading(true);
 
     try {
+      let response;
       // Call real backend endpoint to change password
       try {
-        await AuthService.changePassword({
+        response = await AuthService.changePassword({
           currentPassword: passwordData.currentPassword,
           newPassword: passwordData.newPassword
         });
       } catch (primaryErr) {
         // Try common alternative payload keys if backend expects different names
-        await AuthService.changePassword({
+        response = await AuthService.changePassword({
           oldPassword: passwordData.currentPassword,
           newPassword: passwordData.newPassword
         });
       }
+
+      // Display success message from backend
+      const successMessage = response?.data?.message || 'Password changed successfully';
+      toast.success(successMessage);
 
       // Reset form
       setPasswordData({
@@ -874,7 +918,7 @@ export default function User() {
       
     } catch (error) {
       const message = error?.response?.data?.message || error?.message || 'Failed to update password. Please try again.';
-      alert(message);
+      toast.error(message);
     } finally {
       setPasswordResetLoading(false);
     }
@@ -1005,9 +1049,9 @@ export default function User() {
               )}
             <div>
               <h1 className="text-2xl font-bold text-gray-900">
-                {profileData.firstName && profileData.lastName 
-                  ? `${profileData.firstName} ${profileData.lastName}` 
-                  : profileData.firstName || 'User Profile'
+                {profileData.firstName || profileData.lastName 
+                  ? `${profileData.firstName || ''} ${profileData.lastName || ''}`.trim()
+                  : 'User Profile'
                 }
               </h1>
               <p className="text-sm text-gray-600">Profile, subscription, and account settings</p>
@@ -1065,15 +1109,284 @@ export default function User() {
             {/* User Details */}
             <div className="flex-1">
               <h2 className="text-xl font-bold text-gray-900 mb-1">
-                {profileData.firstName && profileData.lastName 
-                  ? `${profileData.firstName} ${profileData.lastName}` 
-                  : profileData.firstName || 'User'
+                {profileData.firstName || profileData.lastName 
+                  ? `${profileData.firstName || ''} ${profileData.lastName || ''}`.trim()
+                  : 'User'
                 }
               </h2>
               <p className="text-gray-600 mb-2">{profileData.email || ''}</p>
               <div className="inline-flex items-center gap-2 bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs font-medium">
                 <div className="w-1.5 h-1.5 bg-green-500 rounded-full"></div>
                 Active
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* User Details Section */}
+        <div className="bg-white rounded-2xl p-6 mb-4 shadow-sm border border-gray-100">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-lg font-bold text-gray-900">User Details</h2>
+            {!isEditingProfile ? (
+              <button
+                onClick={handleProfileEdit}
+                className="flex items-center gap-2 text-purple-600 hover:text-purple-700 transition-colors"
+              >
+                <Edit className="w-4 h-4" />
+                Edit Details
+              </button>
+            ) : (
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handleProfileSave}
+                  disabled={isSavingProfile}
+                  className="flex items-center gap-2 bg-purple-600 text-white px-3 py-1.5 rounded-lg hover:bg-purple-700 disabled:opacity-50 transition-colors"
+                >
+                  {isSavingProfile ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Save className="w-4 h-4" />
+                  )}
+                  {isSavingProfile ? 'Saving...' : 'Save'}
+                </button>
+                <button
+                  onClick={() => {
+                    setProfileData(originalProfileData);
+                    setIsEditingProfile(false);
+                  }}
+                  className="flex items-center gap-2 text-gray-600 hover:text-gray-700 transition-colors"
+                >
+                  <X className="w-4 h-4" />
+                  Cancel
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Financial Information */}
+            <div className="space-y-4">
+              <h3 className="text-sm font-semibold text-gray-700 border-b border-gray-200 pb-2">Financial Information</h3>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Monthly Income</label>
+                {isEditingProfile ? (
+                  <input
+                    type="number"
+                    value={profileData.monthlyIncome}
+                    onChange={(e) => setProfileData(prev => ({ ...prev, monthlyIncome: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                    placeholder="Enter monthly income"
+                  />
+                ) : (
+                  <p className="text-gray-900">{profileData.monthlyIncome ? `$${profileData.monthlyIncome}` : 'Not set'}</p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Savings Target</label>
+                {isEditingProfile ? (
+                  <input
+                    type="number"
+                    value={profileData.savingsTarget}
+                    onChange={(e) => setProfileData(prev => ({ ...prev, savingsTarget: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                    placeholder="Enter savings target"
+                  />
+                ) : (
+                  <p className="text-gray-900">{profileData.savingsTarget ? `$${profileData.savingsTarget}` : 'Not set'}</p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Risk Tolerance</label>
+                {isEditingProfile ? (
+                  <select
+                    value={profileData.riskTolerance}
+                    onChange={(e) => setProfileData(prev => ({ ...prev, riskTolerance: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  >
+                    <option value="low">Conservative</option>
+                    <option value="medium">Moderate</option>
+                    <option value="high">Aggressive</option>
+                  </select>
+                ) : (
+                  <p className="text-gray-900">
+                    {profileData.riskTolerance === 'low' ? 'Conservative' : 
+                     profileData.riskTolerance === 'medium' ? 'Moderate' : 
+                     profileData.riskTolerance === 'high' ? 'Aggressive' : 
+                     profileData.riskTolerance === 'aggressive' ? 'Aggressive' :
+                     profileData.riskTolerance === 'conservative' ? 'Conservative' :
+                     profileData.riskTolerance === 'moderate' ? 'Moderate' : 'Not set'}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Financial Goals</label>
+                {isEditingProfile ? (
+                  <div className="space-y-2">
+                    {['vacation', 'house', 'retirement', 'education', 'emergency'].map(goal => (
+                      <label key={goal} className="flex items-center gap-2">
+                        <input
+                          type="checkbox"
+                          checked={profileData.financialGoals.includes(goal)}
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setProfileData(prev => ({ 
+                                ...prev, 
+                                financialGoals: [...prev.financialGoals, goal] 
+                              }));
+                            } else {
+                              setProfileData(prev => ({ 
+                                ...prev, 
+                                financialGoals: prev.financialGoals.filter(g => g !== goal) 
+                              }));
+                            }
+                          }}
+                          className="rounded border-gray-300 text-purple-600 focus:ring-purple-500"
+                        />
+                        <span className="text-sm text-gray-700 capitalize">{goal}</span>
+                      </label>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-gray-900">
+                    {profileData.financialGoals && profileData.financialGoals.length > 0 
+                      ? profileData.financialGoals.map(goal => goal.charAt(0).toUpperCase() + goal.slice(1)).join(', ')
+                      : 'No goals set'
+                    }
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Personal Information */}
+            <div className="space-y-4">
+              <h3 className="text-sm font-semibold text-gray-700 border-b border-gray-200 pb-2">Personal Information</h3>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Date of Birth</label>
+                {isEditingProfile ? (
+                  <input
+                    type="date"
+                    value={profileData.dateOfBirth}
+                    onChange={(e) => setProfileData(prev => ({ ...prev, dateOfBirth: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  />
+                ) : (
+                  <p className="text-gray-900">{profileData.dateOfBirth ? profileData.dateOfBirth : 'Not set'}</p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Address</label>
+                {isEditingProfile ? (
+                  <div className="space-y-2">
+                    <input
+                      type="text"
+                      value={profileData.address.street}
+                      onChange={(e) => setProfileData(prev => ({ 
+                        ...prev, 
+                        address: { ...prev.address, street: e.target.value } 
+                      }))}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                      placeholder="Street address"
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        value={profileData.address.city}
+                        onChange={(e) => setProfileData(prev => ({ 
+                          ...prev, 
+                          address: { ...prev.address, city: e.target.value } 
+                        }))}
+                        className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                        placeholder="City"
+                      />
+                      <input
+                        type="text"
+                        value={profileData.address.state}
+                        onChange={(e) => setProfileData(prev => ({ 
+                          ...prev, 
+                          address: { ...prev.address, state: e.target.value } 
+                        }))}
+                        className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                        placeholder="State"
+                      />
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        value={profileData.address.zipCode}
+                        onChange={(e) => setProfileData(prev => ({ 
+                          ...prev, 
+                          address: { ...prev.address, zipCode: e.target.value } 
+                        }))}
+                        className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                        placeholder="ZIP Code"
+                      />
+                      <input
+                        type="text"
+                        value={profileData.address.country}
+                        onChange={(e) => setProfileData(prev => ({ 
+                          ...prev, 
+                          address: { ...prev.address, country: e.target.value } 
+                        }))}
+                        className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                        placeholder="Country"
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-gray-900">
+                    {profileData.address && (profileData.address.street || profileData.address.city || profileData.address.state) 
+                      ? [profileData.address.street, profileData.address.city, profileData.address.state, profileData.address.zipCode, profileData.address.country]
+                          .filter(Boolean).join(', ')
+                      : 'Not set'
+                    }
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Preferences</label>
+                {isEditingProfile ? (
+                  <div className="space-y-2">
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={profileData.preferences.notifications}
+                        onChange={(e) => setProfileData(prev => ({ 
+                          ...prev, 
+                          preferences: { ...prev.preferences, notifications: e.target.checked } 
+                        }))}
+                        className="rounded border-gray-300 text-purple-600 focus:ring-purple-500"
+                      />
+                      <span className="text-sm text-gray-700">Email notifications</span>
+                    </label>
+                    <div>
+                      <label className="block text-sm text-gray-600 mb-1">Theme</label>
+                      <select
+                        value={profileData.preferences.theme}
+                        onChange={(e) => setProfileData(prev => ({ 
+                          ...prev, 
+                          preferences: { ...prev.preferences, theme: e.target.value } 
+                        }))}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                      >
+                        <option value="light">Light</option>
+                        <option value="dark">Dark</option>
+                        <option value="auto">Auto</option>
+                      </select>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-gray-900">
+                    Notifications: {profileData.preferences?.notifications ? 'Enabled' : 'Disabled'}, 
+                    Theme: {profileData.preferences?.theme || 'light'}
+                  </p>
+                )}
               </div>
             </div>
           </div>

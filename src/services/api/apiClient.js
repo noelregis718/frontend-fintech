@@ -195,6 +195,7 @@ apiClient.interceptors.response.use(
 		// Handle 401 Unauthorized errors with proper queue pattern
 		if (error.response?.status === 401 && !error.config.__isRetryRequest) {
 			console.log('🔐 Unauthorized, attempting token refresh...');
+			console.log('🔄 Automatic token refresh triggered for endpoint:', error.config?.url);
 
 			// If already refreshing, queue this request
 			if (isRefreshing) {
@@ -208,7 +209,7 @@ apiClient.interceptors.response.use(
 
 			if (refreshToken) {
 				try {
-					const response = await apiClient.post('/auth/refresh', { refresh_token: refreshToken });
+					const response = await apiClient.post('/auth/refresh', { refreshToken: refreshToken });
 					// Handle different response structures (supports nested tokens)
 					const root = response?.data?.data || response?.data || {};
 					const tokensNode = root.tokens || root.token || {};
@@ -232,6 +233,9 @@ apiClient.interceptors.response.use(
 					if (refresh_token !== refreshToken) {
 						setRefreshToken(refresh_token);
 					}
+					
+					console.log('✅ Token refresh successful - retrying original request');
+					console.log('🔄 New access token set:', access_token ? `${access_token.substring(0, 20)}...` : 'null');
 
 					// Resolve all queued requests with retried responses
 					pendingRequests.forEach(({ resolve, reject, config: queuedConfig }) => {

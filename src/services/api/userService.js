@@ -63,15 +63,36 @@ class UserService {
       // Transform backend response to match frontend expectations
       const profileData = {
         id: responseData.data?.id || responseData.id || 'unknown',
-        firstName: responseData.data?.full_name ? responseData.data.full_name.split(' ')[0] : '',
-        lastName: responseData.data?.full_name ? responseData.data.full_name.split(' ').slice(1).join(' ') : '',
+        fullName: responseData.data?.fullName || responseData.fullName || '',
+        firstName: responseData.data?.fullName ? responseData.data.fullName.split(' ')[0] : (responseData.data?.full_name ? responseData.data.full_name.split(' ')[0] : ''),
+        lastName: responseData.data?.fullName ? responseData.data.fullName.split(' ').slice(1).join(' ') : (responseData.data?.full_name ? responseData.data.full_name.split(' ').slice(1).join(' ') : ''),
         email: responseData.data?.email || responseData.email || '',
         phone: responseData.data?.phone || responseData.phone || '',
         location: responseData.data?.location || responseData.location || '',
-        avatar: responseData.data?.avatar_url || responseData.data?.picture_url || responseData.avatar_url || responseData.picture_url || responseData.data?.avatar || responseData.avatar || '',
-        subscriptionTier: responseData.data?.subscription_tier || responseData.subscription_tier || 'free',
-        createdAt: responseData.data?.created_at || responseData.created_at,
-        updatedAt: responseData.data?.updated_at || responseData.updated_at
+        avatar: responseData.data?.avatar_url || responseData.data?.picture_url || responseData.avatar_url || responseData.picture_url || responseData.data?.avatar || responseData.avatar || responseData.data?.profilePictureUrl || responseData.profilePictureUrl || '',
+        monthlyIncome: responseData.data?.monthlyIncome || responseData.monthlyIncome || '',
+        savingsTarget: responseData.data?.savingsTarget || responseData.savingsTarget || '',
+        riskTolerance: responseData.data?.riskTolerance || responseData.riskTolerance || 'low',
+        financialGoals: responseData.data?.financialGoals || responseData.financialGoals || [],
+        dateOfBirth: responseData.data?.dateOfBirth || responseData.dateOfBirth || '',
+        address: responseData.data?.address || responseData.address || {
+          street: '',
+          city: '',
+          state: '',
+          zipCode: '',
+          country: ''
+        },
+        preferences: responseData.data?.preferences || responseData.preferences || {
+          notifications: true,
+          theme: 'light'
+        },
+        subscriptionTier: responseData.data?.subscriptionTier || responseData.subscriptionTier || 'free',
+        isActive: responseData.data?.isActive || responseData.isActive || true,
+        emailVerified: responseData.data?.emailVerified || responseData.emailVerified || false,
+        onboardingCompleted: responseData.data?.onboardingCompleted || responseData.onboardingCompleted || false,
+        lastLogin: responseData.data?.lastLogin || responseData.lastLogin || '',
+        createdAt: responseData.data?.createdAt || responseData.createdAt || responseData.data?.created_at || responseData.created_at,
+        updatedAt: responseData.data?.updatedAt || responseData.updatedAt || responseData.data?.updated_at || responseData.updated_at
       };
 
       console.log('🔍 UserService.getProfile: Avatar URL extracted:', profileData.avatar);
@@ -101,18 +122,18 @@ class UserService {
     try {
       console.log('🔍 UserService: Updating user profile...', profileData);
 
-      // Prepare minimal payload with only essential fields
+      // Prepare payload with correct format for backend
       const updatePayload = {};
 
-      // Combine first and last name into full_name as expected by backend
+      // Combine first and last name into fullName as expected by backend
       const fullName = [profileData.firstName, profileData.lastName]
         .filter(name => name && name.trim())
         .join(' ')
         .trim();
 
-      // Only include fields that have actual values
+      // Map frontend fields to backend expected format
       if (fullName) {
-        updatePayload.full_name = fullName;
+        updatePayload.fullName = fullName;
       }
       if (profileData.email && profileData.email.trim()) {
         updatePayload.email = profileData.email.trim();
@@ -120,19 +141,53 @@ class UserService {
       if (profileData.phone && profileData.phone.trim()) {
         updatePayload.phone = profileData.phone.trim();
       }
+      if (profileData.monthlyIncome !== undefined && profileData.monthlyIncome !== null) {
+        updatePayload.monthlyIncome = parseFloat(profileData.monthlyIncome);
+      }
+      if (profileData.savingsTarget !== undefined && profileData.savingsTarget !== null) {
+        updatePayload.savingsTarget = parseFloat(profileData.savingsTarget);
+      }
+      if (profileData.riskTolerance && profileData.riskTolerance.trim()) {
+        // Map risk tolerance to backend expected values
+        const riskMapping = {
+          'low': 'conservative',
+          'medium': 'moderate', 
+          'high': 'aggressive'
+        };
+        updatePayload.riskTolerance = riskMapping[profileData.riskTolerance] || profileData.riskTolerance;
+      }
+      if (profileData.financialGoals && Array.isArray(profileData.financialGoals)) {
+        updatePayload.financialGoals = profileData.financialGoals;
+      }
+      if (profileData.dateOfBirth && profileData.dateOfBirth.trim()) {
+        // Format date to ISO format with timezone
+        const date = new Date(profileData.dateOfBirth);
+        updatePayload.dateOfBirth = date.toISOString();
+      }
+      if (profileData.address && typeof profileData.address === 'object') {
+        updatePayload.address = profileData.address;
+      }
+      if (profileData.preferences && typeof profileData.preferences === 'object') {
+        updatePayload.preferences = profileData.preferences;
+      }
 
       // Validate required fields as per backend schema
-      if (!updatePayload.full_name || !updatePayload.email) {
-        console.warn('⚠️ Missing required fields: full_name and email are required');
+      if (!updatePayload.fullName) {
+        console.warn('⚠️ Missing required field: fullName is required');
         return {
           success: false,
           data: null,
-          error: 'Full name and email are required fields'
+          error: 'Full name is required'
         };
       }
 
       // Check if we have any meaningful data to send
-      const hasData = Object.values(updatePayload).some(value => value && value.trim() !== '');
+      const hasData = Object.values(updatePayload).some(value => 
+        value !== undefined && value !== null && 
+        (typeof value !== 'string' || value.trim() !== '') &&
+        (typeof value !== 'object' || Object.keys(value).length > 0)
+      );
+      
       if (!hasData) {
         console.warn('⚠️ No meaningful profile data to update');
         return {
@@ -197,12 +252,19 @@ class UserService {
       // Transform backend response to match frontend expectations
       const updatedProfile = {
         id: responseData.data?.id || responseData.id || 'unknown',
-        firstName: responseData.data?.full_name ? responseData.data.full_name.split(' ')[0] : profileData.firstName,
-        lastName: responseData.data?.full_name ? responseData.data.full_name.split(' ').slice(1).join(' ') : profileData.lastName,
+        firstName: responseData.data?.fullName ? responseData.data.fullName.split(' ')[0] : profileData.firstName,
+        lastName: responseData.data?.fullName ? responseData.data.fullName.split(' ').slice(1).join(' ') : profileData.lastName,
         email: responseData.data?.email || responseData.email || profileData.email,
         phone: responseData.data?.phone || responseData.phone || profileData.phone,
         location: responseData.data?.location || responseData.location || profileData.location,
         avatar: responseData.data?.avatar_url || responseData.avatar_url || profileData.avatar,
+        monthlyIncome: responseData.data?.monthlyIncome || responseData.monthlyIncome || profileData.monthlyIncome,
+        savingsTarget: responseData.data?.savingsTarget || responseData.savingsTarget || profileData.savingsTarget,
+        riskTolerance: responseData.data?.riskTolerance || responseData.riskTolerance || profileData.riskTolerance,
+        financialGoals: responseData.data?.financialGoals || responseData.financialGoals || profileData.financialGoals,
+        dateOfBirth: responseData.data?.dateOfBirth || responseData.dateOfBirth || profileData.dateOfBirth,
+        address: responseData.data?.address || responseData.address || profileData.address,
+        preferences: responseData.data?.preferences || responseData.preferences || profileData.preferences,
         createdAt: responseData.data?.created_at || responseData.created_at,
         updatedAt: responseData.data?.updated_at || responseData.updated_at,
         subscriptionTier: responseData.data?.subscription_tier || responseData.subscription_tier || 'free'

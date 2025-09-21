@@ -12,6 +12,8 @@ const Contact = React.lazy(() => import('./Pages/Contact'));
 // const Login = React.lazy(() => import('./Pages/Login')); // Removed - using SignUp page for both sign up and sign in
 const Register = React.lazy(() => import('./Pages/Register'));
 const SignUp = React.lazy(() => import('./Pages/SignUp'));
+const ResetPassword = React.lazy(() => import('./Pages/ResetPassword'));
+const VerifyEmail = React.lazy(() => import('./Pages/VerifyEmail'));
 const OnboardingStep1 = React.lazy(() => import('./Pages/Onboarding/Step1'));
 const OnboardingStep2 = React.lazy(() => import('./Pages/Onboarding/Step2'));
 const OnboardingStep3 = React.lazy(() => import('./Pages/Onboarding/Step3'));
@@ -55,6 +57,8 @@ function App() {
           {/* <Route path="/login" element={<Login />} /> */} {/* Removed - using SignUp page for both sign up and sign in */}
           <Route path="/register" element={<Register />} />
           <Route path="/signup" element={<SignUp />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
           <Route path="/onboarding/step-1" element={<OnboardingStep1 />} />
           <Route path="/onboarding/step-2" element={<OnboardingStep2 />} />
           <Route path="/onboarding/step-3" element={<OnboardingStep3 />} />
