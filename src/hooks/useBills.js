@@ -11,6 +11,15 @@ export function useBills(initialParams = {}, isAuthenticated = false) {
 			console.log('🔄 useBills - Fetching bills with params:', params);
 			const response = await BillService.getBills(params);
 			console.log('✅ useBills - Received response:', response);
+			
+			// Handle the new response format with pagination
+			if (response.data && response.data.success) {
+				return {
+					bills: response.data.data.bills || [],
+					pagination: response.data.data.pagination || {}
+				};
+			}
+			
 			return response;
 		},
 		[params, isAuthenticated],
@@ -107,17 +116,17 @@ export function useBills(initialParams = {}, isAuthenticated = false) {
 		let billsArray = [];
 		
 		if (data) {
+			// Handle new response format with pagination
+			if (data.bills && Array.isArray(data.bills)) {
+				billsArray = data.bills;
+			}
 			// If data is already an array
-			if (Array.isArray(data)) {
+			else if (Array.isArray(data)) {
 				billsArray = data;
 			}
 			// If data has a data property that's an array
 			else if (data.data && Array.isArray(data.data)) {
 				billsArray = data.data;
-			}
-			// If data has a bills property that's an array
-			else if (data.bills && Array.isArray(data.bills)) {
-				billsArray = data.bills;
 			}
 			// If data has a results property that's an array
 			else if (data.results && Array.isArray(data.results)) {
@@ -134,8 +143,53 @@ export function useBills(initialParams = {}, isAuthenticated = false) {
 		return billsArray.map(transformBill);
 	}, [data, transformBill]);
 
+	// Extract pagination data
+	const pagination = React.useMemo(() => {
+		if (data && data.pagination) {
+			return data.pagination;
+		}
+		return {};
+	}, [data]);
+
+	const detectBills = useCallback(async (params = {}) => {
+		console.log('🔄 useBills.detectBills - Calling BillService with params:', params);
+		try {
+			const response = await BillService.detectBills(params);
+			console.log('✅ useBills.detectBills - Response:', response);
+			return response;
+		} catch (error) {
+			console.error('❌ useBills.detectBills - Error:', error);
+			throw error;
+		}
+	}, []);
+
+	const getBillById = useCallback(async (id) => {
+		console.log('🔄 useBills.getBillById - Calling BillService with id:', id);
+		try {
+			const response = await BillService.getBillById(id);
+			console.log('✅ useBills.getBillById - Response:', response);
+			return response;
+		} catch (error) {
+			console.error('❌ useBills.getBillById - Error:', error);
+			throw error;
+		}
+	}, []);
+
+	const processAutopay = useCallback(async (params = {}) => {
+		console.log('🔄 useBills.processAutopay - Calling BillService with params:', params);
+		try {
+			const response = await BillService.processAutopay(params);
+			console.log('✅ useBills.processAutopay - Response:', response);
+			return response;
+		} catch (error) {
+			console.error('❌ useBills.processAutopay - Error:', error);
+			throw error;
+		}
+	}, []);
+
 	return {
 		bills: transformedBills,
+		pagination,
 		loading,
 		error,
 		setParams,
@@ -143,7 +197,9 @@ export function useBills(initialParams = {}, isAuthenticated = false) {
 		updateBill,
 		deleteBill,
 		markBillAsPaid,
-		detectBills: BillService.detectBills,
+		detectBills,
+		getBillById,
+		processAutopay,
 		refetch: execute,
 	};
 }

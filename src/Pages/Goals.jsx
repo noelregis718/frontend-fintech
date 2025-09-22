@@ -31,7 +31,8 @@ import {
   Lock,
   Unlock,
   ArrowUp,
-  ArrowDown
+  ArrowDown,
+  Clock
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { format } from "date-fns";
@@ -40,6 +41,9 @@ import SkeletonList from "../components/common/SkeletonList";
 import { useGoals } from "../hooks/useGoals";
 import { useAuth } from "../services/auth/AuthContext";
 import { toast } from "react-hot-toast";
+import GoalDetailModal from "../components/dashboard/GoalDetailModal";
+import ProgressHistoryModal from "../components/dashboard/ProgressHistoryModal";
+import AISuggestionsWidget from "../components/dashboard/AISuggestionsWidget";
 
 export default function Goals() {
   const [showForm, setShowForm] = useState(false);
@@ -49,6 +53,8 @@ export default function Goals() {
   const [isWithdrawLocked, setIsWithdrawLocked] = useState(true);
   const [showCategoryDropdownForm, setShowCategoryDropdownForm] = useState(false);
   const [showPriorityDropdownForm, setShowPriorityDropdownForm] = useState(false);
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [analyticsData, setAnalyticsData] = useState(null);
   const [formData, setFormData] = useState({
     title: "",
     description: "",
@@ -86,12 +92,25 @@ export default function Goals() {
     refetch 
   } = useGoals({ is_active: true }, isAuthenticated);
 
+  // Fetch analytics data
+  const fetchAnalytics = async () => {
+    try {
+      const response = await SavingsGoalService.getSavingsAnalytics();
+      if (response.data?.success) {
+        setAnalyticsData(response.data.data);
+      }
+    } catch (error) {
+      console.error('Error fetching analytics:', error);
+    }
+  };
+
   // Trigger goals fetch when authentication becomes available
   useEffect(() => {
     if (isAuthenticated && !authLoading) {
       // Add a delay to prevent rate limiting
       const timeoutId = setTimeout(() => {
         refetch();
+        fetchAnalytics();
       }, 2000);
       
       return () => clearTimeout(timeoutId);
@@ -143,6 +162,9 @@ export default function Goals() {
       }
 
       resetForm();
+      
+      // Refresh analytics data
+      fetchAnalytics();
     } catch (error) {
       console.error("Error saving goal:", error);
       setFormError('Failed to save goal. Please try again.');
@@ -181,8 +203,19 @@ export default function Goals() {
 
   const handleDelete = async (goalId) => {
     try {
-      await deleteGoal(goalId);
-      toast.success('Goal deleted successfully!');
+      const response = await deleteGoal(goalId);
+      
+      // Show success message from API response or default message
+      const successMessage = response?.message || 'Goal deleted successfully!';
+      toast.success(successMessage);
+      
+      // Log the deleted goal details if available
+      if (response?.data?.goal) {
+        console.log('✅ Goal deleted:', response.data.goal);
+      }
+      
+      // Refresh analytics data
+      fetchAnalytics();
     } catch (error) {
       console.error("Error deleting goal:", error);
       toast.error('Failed to delete goal. Please try again.');
@@ -190,6 +223,7 @@ export default function Goals() {
   };
 
   const openGoalModal = (goal) => {
+    console.log('🔄 Opening goal modal for:', goal);
     setSelectedGoal(goal);
     setIsWithdrawLocked(true);
     setIsGoalModalOpen(true);
@@ -271,13 +305,22 @@ export default function Goals() {
             <h1 className="text-3xl font-bold text-gray-900">Goals Buckets</h1>
             <p className="text-gray-600 mt-1">User, track and manage your financial goal buckets.</p>
           </div>
-          <Button 
-            onClick={() => setShowForm(true)}
-            className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white"
-          >
-            <Plus className="w-4 h-4 mr-2" />
-            Add Goal
-          </Button>
+          <div className="flex gap-3">
+            <Button 
+              onClick={() => setShowHistoryModal(true)}
+              className="bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white"
+            >
+              <Clock className="w-4 h-4 mr-2" />
+              Progress History
+            </Button>
+            <Button 
+              onClick={() => setShowForm(true)}
+              className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white"
+            >
+              <Plus className="w-4 h-4 mr-2" />
+              Add Goal
+            </Button>
+          </div>
         </div>
 
         {/* Summary Cards (mirroring Smart Savings Buckets) */}
@@ -299,8 +342,12 @@ export default function Goals() {
               <div className="flex justify-between items-start">
                 <div>
                   <p className="text-sm text-gray-600 mb-1">Total Saved</p>
-                  <p className="text-2xl font-bold text-gray-900">$0</p>
-                  <p className="text-sm text-gray-500 mt-1">0 active goals</p>
+                  <p className="text-2xl font-bold text-gray-900">
+                    ${analyticsData?.totalCurrentAmount?.toLocaleString() || 0}
+                  </p>
+                  <p className="text-sm text-gray-500 mt-1">
+                    {analyticsData?.activeGoals || 0} active goals
+                  </p>
                 </div>
                 <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
                   <Wallet className="w-5 h-5 text-green-600" />
@@ -326,8 +373,12 @@ export default function Goals() {
               <div className="flex justify-between items-start">
                 <div>
                   <p className="text-sm text-gray-600 mb-1">Total Target</p>
-                  <p className="text-2xl font-bold text-gray-900">$0</p>
-                  <p className="text-sm text-gray-500 mt-1">0% complete</p>
+                  <p className="text-2xl font-bold text-gray-900">
+                    ${analyticsData?.totalTargetAmount?.toLocaleString() || 0}
+                  </p>
+                  <p className="text-sm text-gray-500 mt-1">
+                    {analyticsData?.averageProgress ? Number(analyticsData.averageProgress).toFixed(2) : 0}% complete
+                  </p>
                 </div>
                 <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
                   <Target className="w-5 h-5 text-purple-600" />
@@ -353,7 +404,9 @@ export default function Goals() {
               <div className="flex justify-between items-start">
                 <div>
                   <p className="text-sm text-gray-600 mb-1">Monthly Auto-Save</p>
-                  <p className="text-2xl font-bold text-gray-900">$0</p>
+                  <p className="text-2xl font-bold text-gray-900">
+                    ${analyticsData?.totalMonthlyContributions?.toLocaleString() || 0}
+                  </p>
                   <p className="text-sm text-gray-500 mt-1">AI optimized</p>
                 </div>
                 <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
@@ -374,10 +427,23 @@ export default function Goals() {
               <Target className="w-12 h-12 text-gray-400 mx-auto mb-4" />
               <h3 className="text-lg font-medium text-gray-900 mb-2">No goals found</h3>
               <p className="text-gray-500 mb-4">Get started by creating your first savings goal.</p>
-              <Button onClick={() => setShowForm(true)} className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white">
-                <Plus className="w-4 h-4 mr-2" />
-                Create Your First Goal
-              </Button>
+              <div className="space-y-2">
+                <Button onClick={() => setShowForm(true)} className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white">
+                  <Plus className="w-4 h-4 mr-2" />
+                  Create Your First Goal
+                </Button>
+                <Button 
+                  onClick={() => {
+                    console.log('🔄 Test modal trigger');
+                    setSelectedGoal({ id: 'test-id', title: 'Test Goal' });
+                    setIsGoalModalOpen(true);
+                  }} 
+                  variant="outline"
+                  className="w-full"
+                >
+                  Test Modal
+                </Button>
+              </div>
             </CardContent>
           </Card>
         ) : (
@@ -414,7 +480,7 @@ export default function Goals() {
                     </div>
                     <Progress value={progress} className="h-2" />
                     <div className="text-xs text-gray-500 text-center">
-                      {progress.toFixed(1)}% complete
+                      {progress.toFixed(2)}% complete
                     </div>
                     
                     <div className="flex items-center justify-between">
@@ -633,9 +699,26 @@ export default function Goals() {
           )}
         </AnimatePresence>
       </div>
-      {/* Goal Detail Modal (Smart Buckets-style) */}
+      {/* Goal Detail Modal */}
+      {console.log('🔄 Rendering GoalDetailModal with:', { 
+        goal: selectedGoal, 
+        isOpen: isGoalModalOpen
+      })}
+      <GoalDetailModal 
+        goal={selectedGoal} 
+        isOpen={isGoalModalOpen} 
+        onClose={closeGoalModal} 
+      />
+      
+      {/* Progress History Modal */}
+      <ProgressHistoryModal 
+        isOpen={showHistoryModal} 
+        onClose={() => setShowHistoryModal(false)} 
+      />
+      
+      {/* Legacy Goal Detail Modal (Smart Buckets-style) - Keep for fallback */}
       <AnimatePresence>
-        {isGoalModalOpen && selectedGoal && (
+        {false && isGoalModalOpen && selectedGoal && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -676,7 +759,7 @@ export default function Goals() {
                   <div className="bg-blue-500 h-2 rounded-full" style={{ width: `${Math.min(100, (selectedGoal.current_amount / selectedGoal.target_amount) * 100 || 0)}%` }}></div>
                 </div>
                 <span className="text-sm text-gray-600">
-                  {`${Math.min(100, (selectedGoal.current_amount / selectedGoal.target_amount) * 100 || 0).toFixed(0)}%`}
+                  {`${Math.min(100, (selectedGoal.current_amount / selectedGoal.target_amount) * 100 || 0).toFixed(2)}%`}
                 </span>
               </div>
 
@@ -738,6 +821,9 @@ export default function Goals() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* AI Suggestions Widget */}
+      <AISuggestionsWidget onGoalCreated={fetchAnalytics} />
     </div>
   );
 }

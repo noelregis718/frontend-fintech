@@ -6,14 +6,24 @@ export class BillService {
 		// Ensure params is always an object
 		const safeParams = params && typeof params === 'object' ? params : {};
 		
+		// Clean up parameters - remove undefined, null, empty strings
+		const cleanParams = {};
+		Object.keys(safeParams).forEach(key => {
+			const value = safeParams[key];
+			if (value !== undefined && value !== null && value !== '') {
+				cleanParams[key] = value;
+			}
+		});
+		
 		// Manually construct the URL to prevent any axios malformation
 		let url = '/bills';
-		if (Object.keys(safeParams).length > 0) {
-			const query = new URLSearchParams(safeParams).toString();
+		if (Object.keys(cleanParams).length > 0) {
+			const query = new URLSearchParams(cleanParams).toString();
 			url = `/bills?${query}`;
 		}
 		
 		console.log('🚀 BillService.getBills - URL:', url);
+		console.log('🚀 BillService.getBills - Params:', cleanParams);
 		console.log('🚀 BillService.getBills - Fetching bills...');
 		
 		// Use the manually constructed URL without any config object
@@ -129,30 +139,37 @@ export class BillService {
 	}
 
 	// AI and Automation
-	static async detectBills() {
-		console.log('🚀 BillService.detectBills - Calling real backend');
+	static async detectBills(params = {}) {
+		console.log('🚀 BillService.detectBills - Calling real backend with params:', params);
 		try {
-			const response = await apiClient.post('/bills/ai-detect');
+			// Default parameters based on the API documentation
+			const requestBody = {
+				lookbackMonths: params.lookbackMonths || 6,
+				minOccurrences: params.minOccurrences || 2,
+				confidenceThreshold: params.confidenceThreshold || 70
+			};
+			
+			console.log('🚀 BillService.detectBills - Request body:', requestBody);
+			const response = await apiClient.post('/bills/ai-detect', requestBody);
 			console.log('✅ BillService.detectBills - Response:', response.data);
 			return response;
 		} catch (error) {
 			console.error('❌ BillService.detectBills - Error:', error.response?.data || error.message);
-			// Return mock response if endpoint doesn't exist
-			console.log('⚠️ BillService.detectBills - Endpoint not available, returning mock response');
-			return {
-				data: {
-					success: true,
-					message: 'Bill detection completed',
-					data: { detected: 0, processed: 0 }
-				}
-			};
+			throw error;
 		}
 	}
 
-	static async processAutopay() {
-		console.log('🚀 BillService.processAutopay - Calling real backend');
+	static async processAutopay(params = {}) {
+		console.log('🚀 BillService.processAutopay - Calling real backend with params:', params);
 		try {
-			const response = await apiClient.post('/bills/autopay/process');
+			// Default parameters based on the API documentation
+			const requestBody = {
+				dryRun: params.dryRun || false,
+				maxAmount: params.maxAmount || 0
+			};
+			
+			console.log('🚀 BillService.processAutopay - Request body:', requestBody);
+			const response = await apiClient.post('/bills/autopay/process', requestBody);
 			console.log('✅ BillService.processAutopay - Response:', response.data);
 			return response;
 		} catch (error) {

@@ -6,14 +6,23 @@ export class SavingsGoalService {
 		// Ensure params is always an object
 		const safeParams = params && typeof params === 'object' ? params : {};
 		
+		// Clean up parameters - remove undefined, null, and empty string values
+		const cleanParams = Object.entries(safeParams).reduce((acc, [key, value]) => {
+			if (value !== undefined && value !== null && value !== '') {
+				acc[key] = value;
+			}
+			return acc;
+		}, {});
+		
 		// Manually construct the URL to prevent any axios malformation
 		let url = '/savings-goals';
-		if (Object.keys(safeParams).length > 0) {
-			const query = new URLSearchParams(safeParams).toString();
+		if (Object.keys(cleanParams).length > 0) {
+			const query = new URLSearchParams(cleanParams).toString();
 			url = `/savings-goals?${query}`;
 		}
 		
 		console.log('🚀 SavingsGoalService.getGoals - URL:', url);
+		console.log('🚀 SavingsGoalService.getGoals - Params:', cleanParams);
 		console.log('🚀 SavingsGoalService.getGoals - Fetching goals...');
 		
 		// Use the manually constructed URL without any config object
@@ -25,15 +34,43 @@ export class SavingsGoalService {
 
 	static async getGoalById(id) {
 		console.log('🚀 SavingsGoalService.getGoalById - Calling real backend:', id);
-		const response = await apiClient.get(`/savings-goals/${id}`);
-		console.log('✅ SavingsGoalService.getGoalById - Response:', response.data);
-		return response;
+		try {
+			const response = await apiClient.get(`/savings-goals/${id}`);
+			console.log('✅ SavingsGoalService.getGoalById - Response:', response.data);
+			
+			// Handle new response format with success wrapper
+			if (response.data && response.data.success && response.data.data) {
+				return {
+					...response,
+					data: response.data.data
+				};
+			}
+			
+			return response;
+		} catch (error) {
+			console.error('❌ SavingsGoalService.getGoalById - Error:', error.response?.data || error.message);
+			throw error;
+		}
 	}
 
 	static async createGoal(goalData) {
 		console.log('🚀 SavingsGoalService.createGoal - Calling real backend:', goalData);
 		try {
-			const response = await apiClient.post('/savings-goals', goalData);
+			// Transform frontend data to match backend API format
+			const backendData = {
+				title: goalData.title || goalData.name,
+				description: goalData.description || '',
+				targetAmount: parseFloat(goalData.target_amount || goalData.targetAmount || 0),
+				currentAmount: parseFloat(goalData.current_amount || goalData.currentAmount || 0),
+				targetDate: goalData.target_date || goalData.targetDate,
+				monthlyContribution: parseFloat(goalData.monthly_contribution || goalData.monthlyContribution || 0),
+				priority: goalData.priority || 'medium',
+				category: goalData.category || 'general',
+				autoContribute: goalData.autoContribute || false,
+				contributionSource: goalData.contributionSource || 'checking'
+			};
+			
+			const response = await apiClient.post('/savings-goals', backendData);
 			console.log('✅ SavingsGoalService.createGoal - Response:', response.data);
 			return response;
 		} catch (error) {
@@ -45,7 +82,30 @@ export class SavingsGoalService {
 	static async updateGoal(id, updates) {
 		console.log('🚀 SavingsGoalService.updateGoal - Calling real backend:', id, updates);
 		try {
-			const response = await apiClient.put(`/savings-goals/${id}`, updates);
+			// Transform frontend data to match backend API format
+			const backendData = {
+				title: updates.title || updates.name,
+				description: updates.description || '',
+				targetAmount: typeof updates.target_amount !== 'undefined' ? parseFloat(updates.target_amount) : updates.targetAmount,
+				targetDate: updates.target_date || updates.targetDate,
+				monthlyContribution: typeof updates.monthly_contribution !== 'undefined' ? parseFloat(updates.monthly_contribution) : updates.monthlyContribution,
+				priority: updates.priority || 'medium',
+				category: updates.category || 'general',
+				autoContribute: updates.autoContribute !== undefined ? updates.autoContribute : false,
+				isActive: updates.isActive !== undefined ? updates.isActive : (updates.is_active !== undefined ? updates.is_active : true)
+			};
+
+			// Remove undefined values
+			const cleanData = Object.entries(backendData).reduce((acc, [key, value]) => {
+				if (value !== undefined && value !== null) {
+					acc[key] = value;
+				}
+				return acc;
+			}, {});
+
+			console.log('🚀 SavingsGoalService.updateGoal - Transformed data:', cleanData);
+			
+			const response = await apiClient.put(`/savings-goals/${id}`, cleanData);
 			console.log('✅ SavingsGoalService.updateGoal - Response:', response.data);
 			return response;
 		} catch (error) {
@@ -59,6 +119,16 @@ export class SavingsGoalService {
 		try {
 			const response = await apiClient.delete(`/savings-goals/${id}`);
 			console.log('✅ SavingsGoalService.deleteGoal - Response:', response.data);
+			
+			// Handle new response format with success wrapper
+			if (response.data && response.data.success) {
+				return {
+					...response,
+					data: response.data.data,
+					message: response.data.message
+				};
+			}
+			
 			return response;
 		} catch (error) {
 			console.error('❌ SavingsGoalService.deleteGoal - Error:', error.response?.data || error.message);
@@ -67,11 +137,29 @@ export class SavingsGoalService {
 	}
 
 	// Goal Management
-	static async contributeToGoal(id, amount) {
-		console.log('🚀 SavingsGoalService.contributeToGoal - Calling real backend:', id, amount);
+	static async contributeToGoal(id, amount, note = '', source = 'checking_account') {
+		console.log('🚀 SavingsGoalService.contributeToGoal - Calling real backend:', id, amount, note, source);
 		try {
-			const response = await apiClient.post(`/savings-goals/${id}/contribute`, { amount });
+			const requestBody = {
+				amount: parseFloat(amount),
+				note: note || 'Manual contribution',
+				source: source
+			};
+			
+			console.log('🚀 SavingsGoalService.contributeToGoal - Request body:', requestBody);
+			
+			const response = await apiClient.post(`/savings-goals/${id}/contribute`, requestBody);
 			console.log('✅ SavingsGoalService.contributeToGoal - Response:', response.data);
+			
+			// Handle new response format with success wrapper
+			if (response.data && response.data.success) {
+				return {
+					...response,
+					data: response.data.data,
+					message: response.data.message
+				};
+			}
+			
 			return response;
 		} catch (error) {
 			console.error('❌ SavingsGoalService.contributeToGoal - Error:', error.response?.data || error.message);
@@ -79,11 +167,29 @@ export class SavingsGoalService {
 		}
 	}
 
-	static async withdrawFromGoal(id, amount) {
-		console.log('🚀 SavingsGoalService.withdrawFromGoal - Calling real backend:', id, amount);
+	static async withdrawFromGoal(id, amount, note = '', reason = 'general') {
+		console.log('🚀 SavingsGoalService.withdrawFromGoal - Calling real backend:', id, amount, note, reason);
 		try {
-			const response = await apiClient.post(`/savings-goals/${id}/withdraw`, { amount });
+			const requestBody = {
+				amount: parseFloat(amount),
+				note: note || 'Manual withdrawal',
+				reason: reason
+			};
+			
+			console.log('🚀 SavingsGoalService.withdrawFromGoal - Request body:', requestBody);
+			
+			const response = await apiClient.post(`/savings-goals/${id}/withdraw`, requestBody);
 			console.log('✅ SavingsGoalService.withdrawFromGoal - Response:', response.data);
+			
+			// Handle new response format with success wrapper
+			if (response.data && response.data.success) {
+				return {
+					...response,
+					data: response.data.data,
+					message: response.data.message
+				};
+			}
+			
 			return response;
 		} catch (error) {
 			console.error('❌ SavingsGoalService.withdrawFromGoal - Error:', error.response?.data || error.message);
@@ -145,6 +251,28 @@ export class SavingsGoalService {
 			return response;
 		} catch (error) {
 			console.error('❌ SavingsGoalService.bulkUpdateGoals - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	// Get AI-powered savings goal suggestions
+	static async getAISuggestions() {
+		try {
+			const response = await apiClient.get('/savings-goals/ai/suggestions');
+			return response.data;
+		} catch (error) {
+			console.error('Error fetching AI suggestions:', error);
+			throw error;
+		}
+	}
+
+	// Process automatic contributions for eligible goals
+	static async processAutomation() {
+		try {
+			const response = await apiClient.post('/savings-goals/automation/process');
+			return response.data;
+		} catch (error) {
+			console.error('Error processing automation:', error);
 			throw error;
 		}
 	}
