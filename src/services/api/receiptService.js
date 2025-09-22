@@ -111,11 +111,22 @@ export class ReceiptService {
 		}
 		console.log('🔐 Authentication token found:', token.substring(0, 20) + '...');
 		
-		// Build query parameters
+		// Build query parameters (align with Swagger: limit, offset, merchant, category, startDate, endDate)
 		const queryParams = new URLSearchParams();
-		if (params.limit) queryParams.append('limit', params.limit);
-		if (params.page) queryParams.append('page', params.page);
+		if (params.limit != null) queryParams.append('limit', params.limit);
+		// Support both page and offset; if page provided, compute offset assuming 1-based page
+		if (params.offset != null) {
+			queryParams.append('offset', params.offset);
+		} else if (params.page != null && params.limit != null) {
+			const computedOffset = Math.max(0, (Number(params.page) - 1) * Number(params.limit));
+			queryParams.append('offset', computedOffset);
+		}
+		// Optional status for internal filtering
 		if (params.status) queryParams.append('status', params.status);
+		if (params.merchant) queryParams.append('merchant', params.merchant);
+		if (params.category) queryParams.append('category', params.category);
+		if (params.startDate) queryParams.append('startDate', params.startDate);
+		if (params.endDate) queryParams.append('endDate', params.endDate);
 		
 		const queryString = queryParams.toString();
 		const endpoint = queryString ? `/receipts?${queryString}` : '/receipts';
@@ -137,9 +148,27 @@ export class ReceiptService {
 				const response = await apiClient.get(endpoint);
 				console.log('✅ Receipts fetched successfully:', response.data);
 				
-				// Cache the successful response
-				cacheManager.set(cacheKey, response.data, 30 * 60 * 1000);
-				return response;
+				// Normalize to { success, data: { receipts, pagination } } for consumers
+				let normalized = response.data;
+				if (!normalized || typeof normalized !== 'object') {
+					normalized = { success: true, data: { receipts: [], pagination: { page: 1, limit: Number(params?.limit) || 10, total: 0, pages: 1 } } };
+				} else if (!('success' in normalized) || !normalized.data || !normalized.data.receipts) {
+					// Attempt to map common shapes
+					const receipts = Array.isArray(normalized.receipts) ? normalized.receipts
+						: Array.isArray(normalized.data) ? normalized.data
+						: Array.isArray(normalized.results) ? normalized.results
+						: Array.isArray(normalized.items) ? normalized.items
+						: [];
+					const limit = Number(params?.limit) || 10;
+					const total = typeof normalized.total === 'number' ? normalized.total : receipts.length;
+					const page = Number(params?.page) || 1;
+					const pages = Math.max(1, Math.ceil(total / limit));
+					normalized = { success: true, data: { receipts, pagination: { page, limit, total, pages } } };
+				}
+				
+				// Cache the successful response (normalized)
+				cacheManager.set(cacheKey, normalized, 30 * 60 * 1000);
+				return { data: normalized };
 			} catch (error) {
 				console.log(`❌ Request failed:`, error.response?.status, error.response?.data || error.message);
 				

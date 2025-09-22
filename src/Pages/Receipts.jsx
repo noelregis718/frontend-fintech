@@ -10,13 +10,59 @@ import { Badge } from '../components/ui/badge';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
-import { FileText, Upload, Camera, Loader2, CheckCircle, Download } from 'lucide-react';
+import { FileText, Upload, Camera, Loader2, CheckCircle, Download, Search, Trash2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Pagination from '../components/common/Pagination';
 import SkeletonList from '../components/common/SkeletonList';
 import { format } from 'date-fns';
 import { useReceipts } from '../hooks/useReceipts';
 import { toast } from 'react-hot-toast';
+
+// Simple search component to open a specific receipt by ID
+const ReceiptIdSearch = () => {
+  const [searchId, setSearchId] = React.useState('');
+
+  const handleSearch = React.useCallback(() => {
+    if (!searchId || searchId.trim().length < 8) {
+      toast.error('Enter a valid receipt ID');
+      return;
+    }
+    // Navigate via window to avoid bringing in hooks here
+    const id = searchId.trim();
+    window.open(`/receipt/${encodeURIComponent(id)}`, '_blank');
+  }, [searchId]);
+
+  const onKeyDown = (e) => {
+    if (e.key === 'Enter') {
+      handleSearch();
+    }
+  };
+
+  return (
+    <Card className="bg-white shadow-sm border-0">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-gray-900">
+          <Search className="w-5 h-5 text-indigo-600" />
+          Find Receipt by ID
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="flex gap-3 items-center">
+          <Input
+            placeholder="Paste receipt ID (UUID)"
+            value={searchId}
+            onChange={(e) => setSearchId(e.target.value)}
+            onKeyDown={onKeyDown}
+          />
+          <Button onClick={handleSearch} variant="default">
+            <Search className="w-4 h-4 mr-2" />
+            Search
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+};
 
 const ReceiptUploader = ({ onUploadSuccess }) => {
   const [isProcessing, setIsProcessing] = useState(false);
@@ -697,6 +743,24 @@ export default function ReceiptsPage() {
     }
   };
 
+  const onDeleteClick = async (e, receipt) => {
+    e.stopPropagation();
+    if (!receipt?.id) return;
+
+    const confirm = window.confirm('Delete this receipt? This cannot be undone.');
+    if (!confirm) return;
+
+    try {
+      const res = await ReceiptService.deleteReceipt(receipt.id);
+      const message = res?.message || res?.data?.message || 'Receipt deleted successfully';
+      toast.success(message);
+      await refetch();
+    } catch (err) {
+      const msg = err?.response?.data?.message || err?.message || 'Failed to delete receipt';
+      toast.error(msg);
+    }
+  };
+
   return (
     <div className="min-h-screen p-6 bg-slate-50">
       <div className="max-w-5xl mx-auto space-y-8">
@@ -707,6 +771,9 @@ export default function ReceiptsPage() {
             Upload and manage your receipts with AI-powered extraction
           </p>
         </div>
+
+        {/* Quick search by Receipt ID */}
+        <ReceiptIdSearch />
 
 
 
@@ -810,6 +877,13 @@ export default function ReceiptsPage() {
                             <FileText className="w-4 h-4 text-gray-500 hover:text-indigo-600" />
                           </button>
                         )}
+                        <button
+                          onClick={(e) => onDeleteClick(e, receipt)}
+                          className="p-1 hover:bg-red-50 rounded transition-colors"
+                          title="Delete Receipt"
+                        >
+                          <Trash2 className="w-4 h-4 text-red-500 hover:text-red-600" />
+                        </button>
                       </div>
                     </motion.div>
                   ))}
