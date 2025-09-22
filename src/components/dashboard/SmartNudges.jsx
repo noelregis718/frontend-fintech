@@ -1,4 +1,5 @@
 import React from 'react';
+import { motion } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { Badge } from "../ui/badge";
 import { 
@@ -9,54 +10,78 @@ import {
   DollarSign,
   TrendingUp
 } from "lucide-react";
-import { motion } from "framer-motion";
 
 export default function SmartNudges() {
   return (
     <Card className="border-0 shadow-sm bg-white">
       <CardHeader>
         <CardTitle className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <Gift className="w-6 h-6 text-indigo-600" />
-            <span className="text-xl font-bold text-gray-800">Smart Nudges</span>
+            <span className="text-base font-bold text-gray-800 whitespace-nowrap">Smart Nudges</span>
           </div>
           <div className="flex items-center gap-2">
-            <Badge className="bg-purple-100 text-purple-700 text-xs font-medium">
-              <Star className="w-3 h-3 mr-1" />
-              1247 pts
-            </Badge>
-            <Badge className="bg-yellow-100 text-yellow-700 text-xs font-medium">
-              <Zap className="w-3 h-3 mr-1" />
-              12 day streak
-            </Badge>
+            <motion.div
+              whileHover={{
+                scale: 1.05
+              }}
+              transition={{
+                duration: 0.2,
+                ease: "easeInOut"
+              }}
+              className="cursor-pointer"
+            >
+              <Badge className="bg-purple-100 text-purple-700 text-xs font-medium whitespace-nowrap focus:outline-none focus:ring-0 hover:bg-purple-100 hover:text-purple-700">
+                <Star className="w-3 h-3 mr-1" />
+                0 pts
+              </Badge>
+            </motion.div>
+            <motion.div
+              whileHover={{
+                scale: 1.05
+              }}
+              transition={{
+                duration: 0.2,
+                ease: "easeInOut"
+              }}
+              className="cursor-pointer"
+            >
+              <Badge className="bg-yellow-100 text-yellow-700 text-xs font-medium whitespace-nowrap focus:outline-none focus:ring-0 hover:bg-yellow-100 hover:text-yellow-700">
+                <Zap className="w-3 h-3 mr-1" />
+                0 day streak
+              </Badge>
+            </motion.div>
           </div>
         </CardTitle>
       </CardHeader>
       <CardContent className="space-y-4">
-        <div className="text-center py-6">
-          <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <Gift className="w-8 h-8 text-gray-400" />
+        <div className="text-center py-8">
+          <div className="w-14 h-14 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-6">
+            <Gift className="w-7 h-7 text-gray-400" />
           </div>
-          <h3 className="text-lg font-semibold text-gray-900 mb-2">All Caught Up!</h3>
-          <p className="text-gray-600 text-sm">
+          <h3 className="text-lg font-semibold text-gray-900 mb-3">All Caught Up!</h3>
+          <p className="text-gray-600 text-sm mb-3">
             No new nudges right now. Keep up the great financial habits!
           </p>
         </div>
 
-        <div className="grid grid-cols-3 gap-4 text-center">
+        <div className="grid grid-cols-3 gap-3 text-center pt-3">
           <div>
             <p className="text-sm text-gray-500 mb-1">Goals on Track</p>
-            <p className="font-semibold text-gray-800">3</p>
+            <p className="font-semibold text-gray-800">0</p>
           </div>
           <div>
-            <p className="text-sm text-gray-500 mb-1">Saved This Month</p>
-            <p className="font-semibold text-green-600">$1,247</p>
+            <p className="text-sm text-gray-500 mb-1 whitespace-nowrap">Saved This Month</p>
+            <p className="font-semibold text-green-600">$0</p>
           </div>
           <div>
             <p className="text-sm text-gray-500 mb-1">On Budget</p>
-            <p className="font-semibold text-blue-600">97%</p>
+            <p className="font-semibold text-blue-600">0%</p>
           </div>
         </div>
+        
+        {/* Additional spacing to match AI Financial Insights height */}
+        <div className="pt-4"></div>
       </CardContent>
     </Card>
   );

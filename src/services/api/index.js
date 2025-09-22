@@ -7,6 +7,9 @@ export { BillService } from './billService';
 export { ReceiptService } from './receiptService';
 export { ChatService } from './chatService';
 export { PlaidService } from './plaidService';
-export { ProductsService } from './productsService';
+export { CashFlowService } from './cashFlowService';
+export { AnalyticsService } from './analyticsService';
+export { InsightsService } from './insightsService';
+export { SystemService } from './systemService';
 
 

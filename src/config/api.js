@@ -1,5 +1,6 @@
 export const API_CONFIG = {
-	baseURL: process.env.REACT_APP_API_URL || '/api',
+	// Use backend API via nginx proxy
+	baseURL: process.env.VITE_API_URL || 'https://ankfin.com/api/',
 };
 
 

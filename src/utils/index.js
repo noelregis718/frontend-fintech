@@ -1,12 +1,11 @@
 export function createPageUrl(pageName) {
   const routes = {
-    Dashboard: "/",
+    Dashboard: "/app",
     Chat: "/chat",
     Goals: "/goals",
-    SmartSavingsBuckets: "/smart-savings-buckets",
-    CashFlow: "/cashflow",
+    // SmartSavingsBuckets removed
+    CashFlow: "/cash-flow",
     Bills: "/bills",
-    Marketplace: "/marketplace",
     Receipts: "/receipts",
     Taxes: "/taxes",
     Transactions: "/transactions"

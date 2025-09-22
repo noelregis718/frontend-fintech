@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
@@ -13,6 +14,8 @@ import {
 import { motion } from "framer-motion";
 
 export default function SmartAutomations() {
+  const navigate = useNavigate();
+  
   const [automations, setAutomations] = useState([
     {
       id: 1,
@@ -51,6 +54,14 @@ export default function SmartAutomations() {
     );
   };
 
+  const handleSettingsClick = () => {
+    navigate('/user');
+    // Use setTimeout to ensure scroll happens after navigation
+    setTimeout(() => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }, 100);
+  };
+
   return (
     <Card className="border-0 shadow-sm bg-white">
       <CardHeader>
@@ -59,12 +70,17 @@ export default function SmartAutomations() {
             <Zap className="w-5 h-5 text-indigo-600" />
             <span className="text-lg font-semibold text-gray-800">AI Automations</span>
           </div>
-          <Button variant="ghost" size="icon" className="text-gray-500 hover:text-gray-800 hover:bg-white">
+          <Button 
+            variant="ghost" 
+            size="icon" 
+            className="text-gray-500 hover:text-gray-800 hover:bg-white cursor-pointer"
+            onClick={handleSettingsClick}
+          >
             <Settings className="w-5 h-5" />
           </Button>
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className="space-y-1.5">
         {automations.map((automation, index) => (
           <motion.div
             key={automation.id}
@@ -72,7 +88,7 @@ export default function SmartAutomations() {
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.5, delay: index * 0.1 }}
           >
-            <div className="flex items-start gap-3 p-3 rounded-lg bg-slate-50 border border-gray-200">
+            <div className="flex items-start gap-3 p-2 rounded-lg bg-slate-50 border border-gray-200">
               <div className={`pt-1 ${automation.color}`}>
                 <automation.icon className="w-5 h-5" />
               </div>

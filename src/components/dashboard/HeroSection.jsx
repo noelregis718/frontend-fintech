@@ -6,14 +6,16 @@ import {
   Sparkles, 
   TrendingUp, 
   Target, 
-  Brain,
+  Calendar,
   Eye,
   EyeOff,
-  ArrowUpRight
+  ArrowUpRight,
+  Loader2,
+  Wallet
 } from "lucide-react";
 import { motion } from "framer-motion";
 
-export default function HeroSection({ user, forecast }) {
+export default function HeroSection({ user, financialSummary, loading, error }) {
   const [showBalance, setShowBalance] = useState(true);
   
   const getGreeting = () => {
@@ -23,9 +25,13 @@ export default function HeroSection({ user, forecast }) {
     return "Good evening";
   };
 
-  const currentBalance = 4847.50;
-  const weeklyGrowth = 12.3;
-  const runwayDays = forecast?.runway_days || 47;
+  // Extract real data from financialSummary prop
+  const currentBalance = financialSummary?.currentBalance || 0;
+  const weeklyGrowth = financialSummary?.weeklyGrowth || 0;
+  const runwayDays = financialSummary?.runwayDays || 0;
+  const monthlyExpenses = financialSummary?.monthlyExpenses || 0;
+  const monthlySavings = financialSummary?.monthlySavings || 0;
+  const spendingBalance = financialSummary?.spendingBalance ?? Math.max(0, (financialSummary?.currentBalance || 0) - (monthlyExpenses || 0));
 
   return (
     <motion.div
@@ -44,7 +50,16 @@ export default function HeroSection({ user, forecast }) {
               
               <div className="space-y-2">
                 <h1 className="text-3xl lg:text-4xl font-bold leading-tight whitespace-nowrap">
-                  {getGreeting()}, {user?.full_name?.split(' ')[0] || 'Innovator'}!
+                  {getGreeting()}, {(() => {
+                    // Try multiple ways to get the user's first name
+                    const fullName = user?.fullName || user?.full_name || '';
+                    const firstName = user?.firstName || user?.first_name || '';
+                    
+                    if (firstName) return firstName;
+                    if (fullName) return fullName.split(' ')[0];
+                    if (user?.email) return user.email.split('@')[0];
+                    return 'User';
+                  })()}!
                 </h1>
                 <p className="text-lg text-indigo-200">
                   Here's your financial overview for today.
@@ -52,25 +67,67 @@ export default function HeroSection({ user, forecast }) {
               </div>
               
               <div className="space-y-2 text-indigo-100">
-                <div className="flex gap-x-6">
+                <div className="grid grid-cols-2 gap-x-6">
                   <div className="flex items-center gap-2">
-                    <Brain className="w-4 h-4" />
-                    <span className="text-sm">3 bills auto-scheduled</span>
+                    <Calendar className="w-4 h-4 text-white shrink-0" />
+                    <span className="text-sm whitespace-nowrap">
+                      {loading ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        `${monthlyExpenses > 0 ? 'Multiple' : '0'} bills auto-scheduled`
+                      )}
+                    </span>
                   </div>
-                  <div className="flex items-center gap-2">
-                    <Target className="w-4 h-4" />
-                    <span className="text-sm">${(347).toLocaleString()} auto-saved</span>
+                  <div className="flex items-center gap-2 ml-8 md:ml-14">
+                    <Target className="w-4 h-4 text-white shrink-0" />
+                    <span className="text-sm whitespace-nowrap">
+                      {loading ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        `$${monthlySavings?.toLocaleString() || '0'} auto-saved`
+                      )}
+                    </span>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <TrendingUp className="w-4 h-4" />
-                  <span className="text-sm">Cash runway: {runwayDays} days</span>
+                <div className="grid grid-cols-2 gap-x-6">
+                  <div className="flex items-center gap-2">
+                    <TrendingUp className="w-4 h-4 shrink-0" />
+                    <span className="text-sm whitespace-nowrap">
+                      {loading ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        `Cash runway: ${runwayDays} days`
+                      )}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 ml-8 md:ml-14">
+                    <Wallet className="w-4 h-4 text-white shrink-0" />
+                    <span className="text-sm whitespace-nowrap">
+                      {loading ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        `Spending Balance: $${spendingBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                      )}
+                    </span>
+                  </div>
                 </div>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-5 w-full lg:w-auto lg:min-w-64">
-              <div className="bg-white/10 backdrop-blur-sm rounded-lg p-4 border border-white/20">
+              <motion.div 
+                className="bg-white/10 backdrop-blur-sm rounded-lg p-4 border border-white/20 cursor-pointer"
+                whileHover={{ 
+                  scale: 1.02,
+                  backgroundColor: "rgba(255, 255, 255, 0.15)",
+                  borderColor: "rgba(255, 255, 255, 0.3)",
+                  boxShadow: "0 10px 25px rgba(0, 0, 0, 0.2)"
+                }}
+                transition={{ 
+                  duration: 0.2,
+                  ease: "easeInOut"
+                }}
+              >
                 <div className="flex items-start justify-between mb-3">
                   <p className="text-sm text-indigo-200">Total Balance</p>
                   <Button
@@ -84,26 +141,50 @@ export default function HeroSection({ user, forecast }) {
                 </div>
                 <div className="space-y-1">
                   <p className="text-2xl lg:text-3xl font-semibold">
-                    {showBalance ? `$${currentBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}` : "••••••••"}
+                    {loading ? (
+                      <Loader2 className="w-8 h-8 animate-spin" />
+                    ) : showBalance ? (
+                      `$${currentBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}`
+                    ) : (
+                      "••••••••"
+                    )}
                   </p>
                   <div className="flex items-center gap-1 text-green-300 text-sm font-medium">
                     <ArrowUpRight className="w-4 h-4" />
-                    <span>+{weeklyGrowth}% this week</span>
+                    <span>
+                      {loading ? (
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                      ) : (
+                        `${weeklyGrowth >= 0 ? '+' : ''}${weeklyGrowth}% this month`
+                      )}
+                    </span>
                   </div>
                 </div>
-              </div>
+              </motion.div>
 
-              <div className="bg-white/10 backdrop-blur-sm rounded-lg p-4 border border-white/20">
+              <motion.div 
+                className="bg-white/10 backdrop-blur-sm rounded-lg p-4 border border-white/20 cursor-pointer"
+                whileHover={{ 
+                  scale: 1.02,
+                  backgroundColor: "rgba(255, 255, 255, 0.15)",
+                  borderColor: "rgba(255, 255, 255, 0.3)",
+                  boxShadow: "0 10px 25px rgba(0, 0, 0, 0.2)"
+                }}
+                transition={{ 
+                  duration: 0.2,
+                  ease: "easeInOut"
+                }}
+              >
                 <p className="text-sm text-indigo-200 mb-3">Next AI Action</p>
                 <div className="space-y-1">
                    <p className="font-bold text-white">
-                    Pay Netflix Bill
+                    Pay your bills
                   </p>
                   <p className="text-sm text-indigo-200">
-                    AI will pay $15.99 in 2 days to optimize cash flow.
+                    AI will help you manage your upcoming payments.
                   </p>
                 </div>
-              </div>
+              </motion.div>
             </div>
           </div>
         </CardContent>

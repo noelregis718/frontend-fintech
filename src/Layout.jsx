@@ -9,13 +9,13 @@ import {
   CreditCard,
   Bell,
   Receipt,
-  Zap,
   Settings,
   Brain,
   Wallet,
   Briefcase, // New import
   ShieldCheck, // New import
-  FileText // New import
+  FileText, // New import
+  LogOut // New import
 } from "lucide-react";
 import {
   Sidebar,
@@ -32,6 +32,7 @@ import {
 import { Badge } from "./components/ui/badge";
 import { Button } from "./components/ui/button";
 import { useAuth } from "./services/auth/AuthContext";
+import { useNavigate } from "react-router-dom";
 
 const navigationItems = [
   {
@@ -51,46 +52,74 @@ const navigationItems = [
     icon: ArrowUpRight,
   },
   {
-    title: "Smart Buckets",
-    url: createPageUrl("SmartSavingsBuckets"),
-    icon: Wallet,
-    badge: "New"
-  },
-  {
-    title: "Bills & Auto-Pay",
+    title: "Bills Manager",
     url: createPageUrl("Bills"),
     icon: Receipt,
   },
   {
-    title: "Goals",
+    title: "Goal Buckets",
     url: createPageUrl("Goals"),
-    icon: Target,
+    icon: Wallet,
   },
-  {
-    title: "Marketplace",
-    url: createPageUrl("Marketplace"),
-    icon: Briefcase,
-    badge: "Hot"
-  },
+  
   {
     title: "Receipt Capture",
     url: createPageUrl("Receipts"),
     icon: FileText,
   }
+  ,
+  {
+    title: "User",
+    url: "/user",
+    icon: Settings,
+  }
 ];
 
-export default function Layout({ children, currentPageName }) {
+const Layout = React.memo(function Layout({ children, currentPageName }) {
   const location = useLocation();
-  const { dispatch, isAuthenticated } = useAuth();
+  const navigate = useNavigate();
+  const [isLoggingOut, setIsLoggingOut] = React.useState(false);
   
-  // Debug: Log current location and navigation items
-  console.log('Current location:', location.pathname);
-  console.log('Navigation items:', navigationItems.map(item => ({ title: item.title, url: item.url, isActive: location.pathname === item.url })));
+  // Get auth context - must be called at top level
+  let authContext = null;
+  try {
+    authContext = useAuth();
+  } catch (error) {
+    console.error('❌ Error accessing AuthContext:', error);
+  }
   
-  // Force re-render when location changes
-  React.useEffect(() => {
-    console.log('Location changed to:', location.pathname);
+  // Safely destructure auth context with fallbacks
+  const { dispatch, isAuthenticated, logout } = authContext || {};
+  
+  // Memoize navigation items to prevent unnecessary re-renders
+  const memoizedNavigationItems = React.useMemo(() => {
+    return navigationItems.map((item) => ({
+      ...item,
+      isActive: location.pathname === item.url || (location.pathname === '/' && item.title === 'Dashboard')
+    }));
   }, [location.pathname]);
+
+  // Memoize logout handler
+  const handleLogout = React.useCallback(() => {
+    if (!logout) {
+      console.warn('⚠️ Logout function not available');
+      navigate('/');
+      return;
+    }
+    
+    setIsLoggingOut(true);
+    console.log('🚪 User clicked logout button');
+    
+    logout().then(() => {
+      console.log('🚪 Logout function completed');
+    }).catch((error) => {
+      console.error('❌ Logout error:', error);
+    }).finally(() => {
+      console.log('🚪 Navigating to landing page...');
+      navigate('/');
+      setIsLoggingOut(false);
+    });
+  }, [logout, navigate]);
 
   return (
     <SidebarProvider>
@@ -149,13 +178,17 @@ export default function Layout({ children, currentPageName }) {
        <div className="min-h-screen flex w-full bg-slate-50">
      <Sidebar>
           <SidebarHeader className="p-3 border-b flex-shrink-0">
-            <div className="flex items-center gap-2">
-              <div className="w-9 h-9 rounded-lg flex items-center justify-center shadow-md relative bg-gradient-to-br from-[#6d28d9] to-[#8b5cf6]">
-                <Zap className="w-5 h-5 text-white" />
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-lg flex items-center justify-center shadow-md relative bg-white border border-gray-200">
+                <img 
+                  src="/ankfin-logo.png" 
+                  alt="Ankfin Logo" 
+                  className="w-8 h-8 object-contain"
+                />
                 <div className="absolute -top-1 -right-1 w-3 h-3 bg-green-500 rounded-full border-2 border-white"></div>
               </div>
               <div>
-                <h2 className="font-bold text-base text-purple-600">
+                <h2 className="font-bold text-base" style={{color: '#5E4184'}}>
                   Ankfin
                 </h2>
                 <p className="text-xs text-gray-500">Personal CFO</p>
@@ -167,28 +200,25 @@ export default function Layout({ children, currentPageName }) {
             <SidebarGroup>
               <SidebarGroupContent>
                                 <SidebarMenu className="space-y-2">
-                                  {navigationItems.map((item) => {
-                                    const isActive = location.pathname === item.url || (location.pathname === '/' && item.title === 'Dashboard');
-                                    return (
-                                      <SidebarMenuItem key={item.title}>
-                                        <SidebarMenuButton asChild active={isActive} onClick={() => console.log('Clicked:', item.title)}>
-                                          <Link to={item.url} className="flex items-center gap-3 w-full">
-                                            <item.icon className="w-4 h-4 flex-shrink-0" />
-                                            <span className="font-medium text-sm">{item.title}</span>
-                                            {item.badge && (
-                                              <Badge className={`ml-auto text-xs font-medium ${
-                                                item.badge === "AI" ? "bg-yellow-400 text-yellow-900" :
-                                                item.badge === "New" ? "bg-green-500 text-white" :
-                                                "bg-red-500 text-white"
-                                              }`}>
-                                                {item.badge}
-                                              </Badge>
-                                            )}
-                                          </Link>
-                                        </SidebarMenuButton>
-                                      </SidebarMenuItem>
-                                    );
-                                  })}
+                                  {memoizedNavigationItems.map((item) => (
+                                    <SidebarMenuItem key={item.title}>
+                                      <SidebarMenuButton asChild active={item.isActive}>
+                                        <Link to={item.url} className="flex items-center gap-3 w-full">
+                                          <item.icon className="w-4 h-4 flex-shrink-0" />
+                                          <span className="font-medium text-sm">{item.title}</span>
+                                          {item.badge && (
+                                            <Badge className={`ml-auto text-xs font-medium ${
+                                              item.badge === "AI" ? "bg-yellow-400 text-yellow-900" :
+                                              item.badge === "New" ? "bg-green-500 text-white" :
+                                              "bg-red-500 text-white"
+                                            }`}>
+                                              {item.badge}
+                                            </Badge>
+                                          )}
+                                        </Link>
+                                      </SidebarMenuButton>
+                                    </SidebarMenuItem>
+                                  ))}
                                 </SidebarMenu>
               </SidebarGroupContent>
             </SidebarGroup>
@@ -198,15 +228,15 @@ export default function Layout({ children, currentPageName }) {
                 <Badge className="bg-purple-600 text-white text-xs font-bold">
                   PREMIUM
                 </Badge>
-                <Zap className="w-4 h-4 text-purple-600" />
               </div>
               <p className="text-sm text-gray-700 mb-3 leading-relaxed">
                 Unlock full AI autopilot, advanced forecasting & unlimited buckets.
               </p>
-              <Button size="sm" className="w-full bg-purple-600 hover:bg-purple-700 font-bold">
+              <Button size="sm" className="w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-bold">
                 Upgrade Now
               </Button>
             </div>
+            
           </SidebarContent>
         </Sidebar>
 
@@ -220,8 +250,13 @@ export default function Layout({ children, currentPageName }) {
                   <Badge className="absolute -top-1 -right-1 w-3 h-3 p-0 bg-red-500 animate-pulse border-2 border-white" />
                 </Button>
                 {isAuthenticated && (
-                  <Button variant="outline" size="sm" onClick={() => dispatch({ type: 'LOGOUT' })}>
-                    Logout
+                  <Button 
+                    variant="outline" 
+                    size="sm" 
+                    onClick={handleLogout}
+                    disabled={isLoggingOut}
+                  >
+                    {isLoggingOut ? 'Logging out...' : 'Logout'}
                   </Button>
                 )}
               </div>
@@ -235,4 +270,6 @@ export default function Layout({ children, currentPageName }) {
       </div>
     </SidebarProvider>
   );
-}
+});
+
+export default Layout;

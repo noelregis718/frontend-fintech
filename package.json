@@ -2,13 +2,20 @@
   "name": "ankfin-app",
   "version": "1.0.0",
   "description": "AI-powered personal finance management app",
+  "type": "module",
   "main": "index.js",
   "scripts": {
-  "start": "vite",
-  "build": "vite build",
-  "preview": "vite preview --port 5173",
-  "test": "react-scripts test --env=jsdom",
-  "eject": "react-scripts eject"
+    "start": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 5173",
+    "test": "react-scripts test --env=jsdom",
+    "eject": "react-scripts eject",
+    "setup-postman": "node setup-postman.js",
+    "setup-postman-complete": "node setup-postman-complete.js",
+    "setup-postman-endpoints": "node setup-postman-endpoints.js",
+    "quick-fix-msw": "node quick-fix-msw.js",
+    "configure-postman": "node configure-postman.js",
+    "test-postman": "node test-postman-connection.js"
   },
   "dependencies": {
     "@reduxjs/toolkit": "^2.8.2",
@@ -22,25 +29,28 @@
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-hot-toast": "^2.6.0",
+    "react-markdown": "^10.1.0",
     "react-redux": "^9.2.0",
     "react-router-dom": "^6.30.1",
     "react-scripts": "5.0.1",
     "react-window": "^1.8.11",
     "recharts": "^2.8.0",
+    "rehype-highlight": "^7.0.2",
+    "remark-gfm": "^4.0.1",
     "socket.io-client": "^4.8.1",
     "tailwind-merge": "^1.14.0",
     "tesseract.js": "^6.0.1",
     "zod": "^4.0.17"
   },
   "devDependencies": {
-  "@tailwindcss/postcss": "^4.1.12",
-  "autoprefixer": "^10.4.21",
-  "msw": "^2.10.5",
-  "postcss": "^8.5.6",
-  "tailwindcss": "^3.3.2",
-  "tailwindcss-animate": "^1.0.7",
-  "vite": "^5.0.0",
-  "@vitejs/plugin-react": "^4.0.0"
+    "@tailwindcss/postcss": "^4.1.12",
+    "@vitejs/plugin-react": "^4.0.0",
+    "autoprefixer": "^10.4.21",
+    "msw": "^2.10.5",
+    "postcss": "^8.5.6",
+    "tailwindcss": "^3.3.2",
+    "tailwindcss-animate": "^1.0.7",
+    "vite": "^5.0.0"
   },
   "browserslist": {
     "production": [

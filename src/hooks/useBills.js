@@ -1,26 +1,148 @@
+import React from 'react';
 import { useApi } from './useApi';
 import { useState, useCallback } from 'react';
 import { BillService } from '../services/api/billService';
 
-export function useBills(initialParams = {}) {
+export function useBills(initialParams = {}, isAuthenticated = false) {
 	const [params, setParams] = useState({ ...initialParams });
+	
 	const { data, loading, error, execute } = useApi(
-		() => BillService.getBills(params),
-		[params],
-		{ immediate: true, cacheKey: `bills:${JSON.stringify(params)}`, cacheTtlMs: 60_000 }
+		async () => {
+			console.log('🔄 useBills - Fetching bills with params:', params);
+			const response = await BillService.getBills(params);
+			console.log('✅ useBills - Received response:', response);
+			return response;
+		},
+		[params, isAuthenticated],
+		{ 
+			immediate: isAuthenticated, 
+			cacheKey: `bills:${JSON.stringify(params)}`, 
+			cacheTtlMs: 60_000
+		}
 	);
 
-	const createBill = useCallback(async (billData) => {
-		await BillService.createBill(billData);
+	// Transform backend data to match frontend expectations
+	const transformBill = useCallback((bill) => {
+		// Normalize backend bill (per Swagger) to our UI fields
+		return {
+			id: bill.id,
+			userId: bill.userId || bill.user_id,
+			name: bill.name,
+			vendor: bill.vendor || bill.merchant,
+			vendorLogoUrl: bill.vendorLogoUrl || bill.vendor_logo_url || null,
+			amount: typeof bill.amount === 'string' ? parseFloat(bill.amount) : bill.amount,
+			due_date: bill.dueDate || bill.due_date,
+			category: bill.category || 'utilities',
+			frequency: bill.frequency || bill.recurringFrequency || 'monthly',
+			autopay_enabled: bill.autopayEnabled ?? bill.autopay_enabled ?? false,
+			status: bill.status || 'upcoming',
+			last_paid_date: bill.lastPaidDate || bill.last_paid_date || null,
+			lastPaidAmount: bill.lastPaidAmount || bill.last_paid_amount || null,
+			notificationDaysBefore: bill.notificationDaysBefore || bill.notification_days_before || null,
+			lateFeeAmount: bill.lateFeeAmount || bill.late_fee_amount || null,
+			notes: bill.notes || null,
+			createdAt: bill.createdAt || bill.created_at,
+			updatedAt: bill.updatedAt || bill.updated_at,
+			nextDueDate: bill.nextDueDate || bill.next_due_date || bill.dueDate || bill.due_date
+		};
+	}, []);
+
+	const createBill = useCallback(async (billData, userId = null) => {
+		console.log('🔄 useBills - Creating bill with frontend data:', billData);
+		
+		// Use exact schema format as provided
+		const backendData = {
+			name: billData.name?.trim() || '',
+			vendor: billData.vendor?.trim() || '',
+			amount: parseFloat(billData.amount) || 0,
+			dueDate: billData.due_date || '', // Use camelCase as per schema
+			category: billData.category || 'other',
+			frequency: billData.frequency || 'monthly',
+			autopayEnabled: false,
+			status: 'pending',
+			notificationDaysBefore: 3,
+			lateFeeAmount: 0
+		};
+		
+		// Add userId if provided
+		if (userId) {
+			backendData.userId = userId;
+		}
+		
+		// Validate required fields
+		if (!backendData.name || !backendData.vendor || !backendData.dueDate) {
+			throw new Error('Missing required fields: name, vendor, and due date are required');
+		}
+		
+		if (backendData.amount <= 0) {
+			throw new Error('Amount must be greater than 0');
+		}
+		
+		console.log('🔄 useBills - Transformed backend data:', backendData);
+		await BillService.createBill(backendData);
 		await execute();
 	}, [execute]);
 
+	const updateBill = useCallback(async (id, updates) => {
+		console.log('🔄 useBills - Updating bill:', id, updates);
+		await BillService.updateBill(id, updates);
+		await execute();
+	}, [execute]);
+
+	const deleteBill = useCallback(async (id) => {
+		console.log('🔄 useBills - Deleting bill:', id);
+		await BillService.deleteBill(id);
+		await execute();
+	}, [execute]);
+
+	const markBillAsPaid = useCallback(async (id, paymentData = {}) => {
+		console.log('🔄 useBills - Marking bill as paid:', id, paymentData);
+		await BillService.markBillAsPaid(id, paymentData);
+		await execute();
+	}, [execute]);
+
+	// Transform all bills - handle different response structures safely
+	const transformedBills = React.useMemo(() => {
+		// Handle different possible response structures
+		let billsArray = [];
+		
+		if (data) {
+			// If data is already an array
+			if (Array.isArray(data)) {
+				billsArray = data;
+			}
+			// If data has a data property that's an array
+			else if (data.data && Array.isArray(data.data)) {
+				billsArray = data.data;
+			}
+			// If data has a bills property that's an array
+			else if (data.bills && Array.isArray(data.bills)) {
+				billsArray = data.bills;
+			}
+			// If data has a results property that's an array
+			else if (data.results && Array.isArray(data.results)) {
+				billsArray = data.results;
+			}
+		}
+		
+		// Ensure we have an array before mapping
+		if (!Array.isArray(billsArray)) {
+			console.warn('⚠️ useBills: Expected array but got:', typeof billsArray, billsArray);
+			billsArray = [];
+		}
+		
+		return billsArray.map(transformBill);
+	}, [data, transformBill]);
+
 	return {
-		bills: data?.data || [],
+		bills: transformedBills,
 		loading,
 		error,
 		setParams,
 		createBill,
+		updateBill,
+		deleteBill,
+		markBillAsPaid,
 		detectBills: BillService.detectBills,
 		refetch: execute,
 	};

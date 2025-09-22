@@ -1,5 +1,7 @@
+import tailwindcssAnimate from "tailwindcss-animate"
+
 /** @type {import('tailwindcss').Config} */
-module.exports = {
+export default {
   darkMode: ["class"],
   content: [
     './src/**/*.{js,jsx}',
@@ -72,7 +74,7 @@ module.exports = {
     },
   },
   plugins: [
-    require("tailwindcss-animate"),
+    tailwindcssAnimate,
     // Provide explicit utilities that map to the project's CSS variables so
     // classes like `bg-background` or `border-input` exist for @apply and
     // for any static class names used in JSX. This avoids "unknown utility"
