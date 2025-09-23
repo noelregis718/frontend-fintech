@@ -20,7 +20,30 @@ export class TransactionService {
 	static async createTransaction(data) {
 		console.log('🚀 TransactionService.createTransaction - Calling real backend:', data);
 		try {
-			const response = await apiClient.post('/transactions', data);
+			// Coerce payload to match backend expectations
+			const payload = {
+				description: data.description?.toString() || '',
+				amount: typeof data.amount === 'number' ? String(data.amount) : (data.amount ?? ''),
+				merchant: data.merchant ?? null,
+				category: data.category ?? null,
+				type: (data.type || 'credit').toString(),
+				date: (() => {
+					if (!data.date) return new Date().toISOString();
+					// If date is yyyy-MM-dd, convert to ISO start-of-day
+					if (/^\d{4}-\d{2}-\d{2}$/.test(data.date)) {
+						return new Date(data.date + 'T00:00:00.000Z').toISOString();
+					}
+					try { return new Date(data.date).toISOString(); } catch { return new Date().toISOString(); }
+				})(),
+				// Optional fields aligned to backend
+				isRecurring: !!data.isRecurring || false,
+				taxDeductible: !!data.taxDeductible || false,
+				tags: Array.isArray(data.tags) ? data.tags : [],
+				notes: data.notes ?? null,
+				metadata: data.metadata ?? null,
+			};
+
+			const response = await apiClient.post('/transactions', payload);
 			console.log('✅ TransactionService.createTransaction - Response:', response.data);
 			return response;
 		} catch (error) {
@@ -37,6 +60,77 @@ export class TransactionService {
 			return response;
 		} catch (error) {
 			console.error('❌ TransactionService.updateTransaction - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	// Analytics summary for transactions
+	static async getAnalytics(period = 'month') {
+		try {
+			const response = await apiClient.get(`/transactions/analytics?period=${encodeURIComponent(period)}`);
+			return response.data; // expect { success, data: { statistics... } }
+		} catch (error) {
+			console.error('❌ TransactionService.getAnalytics - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	// Spending by category analytics
+	static async getSpendingByCategory({ period = 'month', startDate, endDate } = {}) {
+		try {
+			const params = new URLSearchParams();
+			// Backend validates period; default to 'month' to avoid 400 on 'week'
+			params.set('period', period || 'month');
+			if (startDate) params.set('startDate', startDate);
+			if (endDate) params.set('endDate', endDate);
+			const qs = params.toString();
+			const response = await apiClient.get(`/transactions/spending-by-category${qs ? `?${qs}` : ''}`);
+			return response.data; // { success, data: { totalSpending, period:{start,end,type}, categories, summary } }
+		} catch (error) {
+			console.error('❌ TransactionService.getSpendingByCategory - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	// Detect duplicate transactions
+	static async getDuplicates({ days = 3, amountTolerance = 0.01 } = {}) {
+		try {
+			const params = new URLSearchParams();
+			if (typeof days === 'number') params.set('days', String(days));
+			if (typeof amountTolerance === 'number') params.set('amountTolerance', String(amountTolerance));
+			const qs = params.toString();
+			const response = await apiClient.get(`/transactions/duplicates${qs ? `?${qs}` : ''}`);
+			return response.data; // { success, data: { duplicates: [...], count, options } }
+		} catch (error) {
+			console.error('❌ TransactionService.getDuplicates - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	// Bulk categorize transactions
+	static async bulkCategorize(transactionIds = [], category) {
+		try {
+			const payload = { transactionIds, category };
+			const response = await apiClient.post('/transactions/bulk-categorize', payload, {
+				headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }
+			});
+			return response.data; // { success, data: { count } }
+		} catch (error) {
+			console.error('❌ TransactionService.bulkCategorize - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	// Bulk AI categorize uncategorized transactions
+	static async aiCategorize({ limit = 50, forceRecategorize = false } = {}) {
+		try {
+			const payload = { limit, forceRecategorize };
+			const response = await apiClient.post('/transactions/ai-categorize', payload, {
+				headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }
+			});
+			return response.data; // { success, data: { processed, successful, failed, details: [...] } }
+		} catch (error) {
+			console.error('❌ TransactionService.aiCategorize - Error:', error.response?.data || error.message);
 			throw error;
 		}
 	}

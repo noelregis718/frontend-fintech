@@ -15,7 +15,12 @@ import {
   PieChart,
   Loader2,
   RefreshCw,
-  Shield
+  Shield,
+  BarChart3,
+  DollarSign,
+  Users,
+  Target,
+  FileText
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip, PieChart as RechartsPieChart, Pie, Cell } from 'recharts';
@@ -35,6 +40,8 @@ export default function CashFlow() {
   const [runwayData, setRunwayData] = useState(null);
   const [trendsData, setTrendsData] = useState(null);
   const [scenariosData, setScenariosData] = useState(null);
+  const [analyticsData, setAnalyticsData] = useState(null);
+  const [trendsAnalyticsData, setTrendsAnalyticsData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -151,6 +158,42 @@ export default function CashFlow() {
     }
   };
 
+  // Fetch Spending Analytics
+  const fetchAnalytics = async () => {
+    try {
+      console.log('🚀 Fetching spending analytics...');
+      const response = await CashFlowService.getSpendingAnalytics();
+      console.log('✅ Analytics response:', response.data);
+      
+      if (response.success && response.data) {
+        setAnalyticsData(response.data);
+      } else {
+        setAnalyticsData(null);
+      }
+    } catch (err) {
+      console.error('❌ Analytics fetch error:', err);
+      setAnalyticsData(null);
+    }
+  };
+
+  // Fetch Trends Analytics
+  const fetchTrendsAnalytics = async () => {
+    try {
+      console.log('🚀 Fetching trends analytics...');
+      const response = await CashFlowService.getTrendsAnalytics(6);
+      console.log('✅ Trends analytics response:', response.data);
+      
+      if (response.success && response.data) {
+        setTrendsAnalyticsData(response.data);
+      } else {
+        setTrendsAnalyticsData(null);
+      }
+    } catch (err) {
+      console.error('❌ Trends analytics fetch error:', err);
+      setTrendsAnalyticsData(null);
+    }
+  };
+
   // Note: Removed fetchAnalytics() method - all data now comes from single getForecast() call
 
   // Load data when authentication is ready and timeframe changes
@@ -164,12 +207,14 @@ export default function CashFlow() {
       setError(null);
       
       try {
-        // Fetch forecast, runway, trends, and scenarios data
+        // Fetch forecast, runway, trends, scenarios, analytics, and trends analytics data
         await Promise.all([
           fetchForecast(),
           fetchRunway(),
           fetchTrends(),
-          fetchScenarios()
+          fetchScenarios(),
+          fetchAnalytics(),
+          fetchTrendsAnalytics()
         ]);
       } catch (err) {
         console.error('❌ Data loading error:', err);
@@ -456,12 +501,14 @@ export default function CashFlow() {
   const refreshData = async () => {
     setLoading(true);
     try {
-      // Refresh forecast, runway, trends, and scenarios data
+      // Refresh forecast, runway, trends, scenarios, analytics, and trends analytics data
       await Promise.all([
         fetchForecast(),
         fetchRunway(),
         fetchTrends(),
-        fetchScenarios()
+        fetchScenarios(),
+        fetchAnalytics(),
+        fetchTrendsAnalytics()
       ]);
       toast.success('Data refreshed successfully!');
     } catch (err) {
@@ -714,6 +761,424 @@ export default function CashFlow() {
             </CardContent>
           </Card>
         </motion.div>
+
+        {/* Spending Analytics */}
+        {analyticsData && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.15 }}
+          >
+            <Card className="border-0 shadow-sm bg-white">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-3">
+                  <BarChart3 className="w-6 h-6 text-indigo-600" />
+                  <span className="text-xl font-bold text-gray-800">Spending Analytics</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                  {/* Total Spending */}
+                  <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-4 rounded-lg">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm font-medium text-blue-600">Total Spending</p>
+                        <p className="text-2xl font-bold text-blue-900">${analyticsData.totalSpending || 0}</p>
+                      </div>
+                      <DollarSign className="w-8 h-8 text-blue-600" />
+                    </div>
+                  </div>
+
+                  {/* Total Receipts */}
+                  <div className="bg-gradient-to-br from-green-50 to-green-100 p-4 rounded-lg">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm font-medium text-green-600">Total Receipts</p>
+                        <p className="text-2xl font-bold text-green-900">{analyticsData.totalReceipts || 0}</p>
+                      </div>
+                      <FileText className="w-8 h-8 text-green-600" />
+                    </div>
+                  </div>
+
+                  {/* Average Amount */}
+                  <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-lg">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm font-medium text-purple-600">Average Amount</p>
+                        <p className="text-2xl font-bold text-purple-900">${analyticsData.averageAmount || 0}</p>
+                      </div>
+                      <TrendingUp className="w-8 h-8 text-purple-600" />
+                    </div>
+                  </div>
+
+                  {/* Matched Transactions */}
+                  <div className="bg-gradient-to-br from-orange-50 to-orange-100 p-4 rounded-lg">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm font-medium text-orange-600">Matched Transactions</p>
+                        <p className="text-2xl font-bold text-orange-900">{analyticsData.matchedTransactions || 0}</p>
+                      </div>
+                      <Target className="w-8 h-8 text-orange-600" />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Category Breakdown */}
+                {analyticsData.categoryBreakdown && analyticsData.categoryBreakdown.length > 0 && (
+                  <div className="mt-6">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4">Category Breakdown</h3>
+                    <div className="space-y-2">
+                      {analyticsData.categoryBreakdown.map((category, index) => (
+                        <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                          <span className="font-medium text-gray-900">{category.category}</span>
+                          <div className="flex items-center gap-4">
+                            <span className="text-sm text-gray-500">{category.transactionCount} transactions</span>
+                            <span className="font-bold text-indigo-600">${category.amount}</span>
+                            <span className="text-sm text-gray-500">({category.percentage}%)</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Top Merchants */}
+                {analyticsData.topMerchants && analyticsData.topMerchants.length > 0 && (
+                  <div className="mt-6">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4">Top Merchants</h3>
+                    <div className="space-y-2">
+                      {analyticsData.topMerchants.map((merchant, index) => (
+                        <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                          <span className="font-medium text-gray-900">{merchant.merchant}</span>
+                          <div className="flex items-center gap-4">
+                            <span className="text-sm text-gray-500">{merchant.transactionCount} transactions</span>
+                            <span className="font-bold text-indigo-600">${merchant.totalSpent}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Monthly Trends */}
+                {analyticsData.monthlyTrends && analyticsData.monthlyTrends.length > 0 && (
+                  <div className="mt-6">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4">Monthly Trends</h3>
+                    
+                    {/* Monthly Trends Chart */}
+                    <div className="mb-6">
+                      <ResponsiveContainer width="100%" height={300}>
+                        <AreaChart data={analyticsData.monthlyTrends}>
+                          <defs>
+                            <linearGradient id="incomeGradient" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#10b981" stopOpacity={0.8}/>
+                              <stop offset="95%" stopColor="#10b981" stopOpacity={0.1}/>
+                            </linearGradient>
+                            <linearGradient id="spendingGradient" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#ef4444" stopOpacity={0.8}/>
+                              <stop offset="95%" stopColor="#ef4444" stopOpacity={0.1}/>
+                            </linearGradient>
+                          </defs>
+                          <XAxis 
+                            dataKey="month" 
+                            tickFormatter={(value) => new Date(value).toLocaleDateString('en-US', { month: 'short', year: '2-digit' })}
+                            tick={{ fontSize: 12 }}
+                          />
+                          <YAxis tick={{ fontSize: 12 }} />
+                          <Tooltip 
+                            formatter={(value, name) => [`$${value}`, name === 'income' ? 'Income' : name === 'spending' ? 'Spending' : 'Net']}
+                            labelFormatter={(value) => new Date(value).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+                          />
+                          <Area
+                            type="monotone"
+                            dataKey="income"
+                            stackId="1"
+                            stroke="#10b981"
+                            fill="url(#incomeGradient)"
+                            name="income"
+                          />
+                          <Area
+                            type="monotone"
+                            dataKey="spending"
+                            stackId="2"
+                            stroke="#ef4444"
+                            fill="url(#spendingGradient)"
+                            name="spending"
+                          />
+                        </AreaChart>
+                      </ResponsiveContainer>
+                    </div>
+
+                    {/* Monthly Trends List */}
+                    <div className="space-y-3">
+                      {analyticsData.monthlyTrends.map((trend, index) => (
+                        <div key={index} className="flex items-center justify-between p-4 bg-gradient-to-r from-gray-50 to-gray-100 rounded-lg border border-gray-200">
+                          <div className="flex items-center gap-3">
+                            <div className="w-3 h-3 rounded-full bg-indigo-500"></div>
+                            <span className="font-semibold text-gray-900">
+                              {new Date(trend.month).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+                            </span>
+                          </div>
+                          <div className="flex items-center gap-6">
+                            <div className="text-center">
+                              <p className="text-xs text-gray-500 mb-1">Income</p>
+                              <p className="text-sm font-bold text-green-600">${trend.income}</p>
+                            </div>
+                            <div className="text-center">
+                              <p className="text-xs text-gray-500 mb-1">Spending</p>
+                              <p className="text-sm font-bold text-red-600">${trend.spending}</p>
+                            </div>
+                            <div className="text-center">
+                              <p className="text-xs text-gray-500 mb-1">Net</p>
+                              <p className={`text-sm font-bold ${trend.net >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                ${trend.net}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </motion.div>
+        )}
+
+        {/* Financial Trends Analytics */}
+        {trendsAnalyticsData && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2 }}
+          >
+            <Card className="border-0 shadow-sm bg-white">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-3">
+                  <TrendingUp className="w-6 h-6 text-indigo-600" />
+                  <span className="text-xl font-bold text-gray-800">Financial Trends Analytics</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {/* Trend Indicators */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                  {/* Spending Trend */}
+                  <div className="bg-gradient-to-br from-red-50 to-red-100 p-4 rounded-lg">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm font-medium text-red-600">Spending Trend</p>
+                        <p className="text-2xl font-bold text-red-900 capitalize">
+                          {trendsAnalyticsData.spendingTrend || 'stable'}
+                        </p>
+                      </div>
+                      <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                        trendsAnalyticsData.spendingTrend === 'increasing' ? 'bg-red-500' :
+                        trendsAnalyticsData.spendingTrend === 'decreasing' ? 'bg-green-500' : 'bg-gray-500'
+                      }`}>
+                        {trendsAnalyticsData.spendingTrend === 'increasing' ? (
+                          <ArrowUpRight className="w-5 h-5 text-white" />
+                        ) : trendsAnalyticsData.spendingTrend === 'decreasing' ? (
+                          <ArrowDownRight className="w-5 h-5 text-white" />
+                        ) : (
+                          <div className="w-3 h-3 bg-white rounded-full"></div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Income Trend */}
+                  <div className="bg-gradient-to-br from-green-50 to-green-100 p-4 rounded-lg">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm font-medium text-green-600">Income Trend</p>
+                        <p className="text-2xl font-bold text-green-900 capitalize">
+                          {trendsAnalyticsData.incomeTrend || 'stable'}
+                        </p>
+                      </div>
+                      <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
+                        trendsAnalyticsData.incomeTrend === 'increasing' ? 'bg-green-500' :
+                        trendsAnalyticsData.incomeTrend === 'decreasing' ? 'bg-red-500' : 'bg-gray-500'
+                      }`}>
+                        {trendsAnalyticsData.incomeTrend === 'increasing' ? (
+                          <ArrowUpRight className="w-5 h-5 text-white" />
+                        ) : trendsAnalyticsData.incomeTrend === 'decreasing' ? (
+                          <ArrowDownRight className="w-5 h-5 text-white" />
+                        ) : (
+                          <div className="w-3 h-3 bg-white rounded-full"></div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Monthly Comparison */}
+                {trendsAnalyticsData.monthlyComparison && (
+                  <div className="mt-6">
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4">Monthly Comparison</h3>
+                    
+                    {/* Monthly Comparison Chart */}
+                    <div className="mb-6">
+                      <ResponsiveContainer width="100%" height={250}>
+                        <AreaChart data={[
+                          {
+                            month: 'Previous Month',
+                            income: trendsAnalyticsData.monthlyComparison.previousMonth?.income || 0,
+                            spending: trendsAnalyticsData.monthlyComparison.previousMonth?.spending || 0
+                          },
+                          {
+                            month: 'Current Month',
+                            income: trendsAnalyticsData.monthlyComparison.currentMonth?.income || 0,
+                            spending: trendsAnalyticsData.monthlyComparison.currentMonth?.spending || 0
+                          }
+                        ]}>
+                          <defs>
+                            <linearGradient id="incomeComparisonGradient" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#10b981" stopOpacity={0.8}/>
+                              <stop offset="95%" stopColor="#10b981" stopOpacity={0.1}/>
+                            </linearGradient>
+                            <linearGradient id="spendingComparisonGradient" x1="0" y1="0" x2="0" y2="1">
+                              <stop offset="5%" stopColor="#ef4444" stopOpacity={0.8}/>
+                              <stop offset="95%" stopColor="#ef4444" stopOpacity={0.1}/>
+                            </linearGradient>
+                          </defs>
+                          <XAxis dataKey="month" tick={{ fontSize: 12 }} />
+                          <YAxis tick={{ fontSize: 12 }} />
+                          <Tooltip 
+                            formatter={(value, name) => [`$${value}`, name === 'income' ? 'Income' : 'Spending']}
+                          />
+                          <Area
+                            type="monotone"
+                            dataKey="income"
+                            stackId="1"
+                            stroke="#10b981"
+                            fill="url(#incomeComparisonGradient)"
+                            name="income"
+                          />
+                          <Area
+                            type="monotone"
+                            dataKey="spending"
+                            stackId="2"
+                            stroke="#ef4444"
+                            fill="url(#spendingComparisonGradient)"
+                            name="spending"
+                          />
+                        </AreaChart>
+                      </ResponsiveContainer>
+                    </div>
+                    
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {/* Current Month */}
+                      <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-4 rounded-lg border border-blue-200">
+                        <div className="flex items-center gap-2 mb-3">
+                          <div className="w-3 h-3 rounded-full bg-blue-500"></div>
+                          <h4 className="font-semibold text-blue-900">Current Month</h4>
+                        </div>
+                        <div className="space-y-3">
+                          <div className="flex justify-between items-center p-2 bg-white rounded-lg">
+                            <span className="text-sm text-blue-700 font-medium">Income</span>
+                            <span className="font-bold text-blue-900 text-lg">
+                              ${trendsAnalyticsData.monthlyComparison.currentMonth?.income || 0}
+                            </span>
+                          </div>
+                          <div className="flex justify-between items-center p-2 bg-white rounded-lg">
+                            <span className="text-sm text-blue-700 font-medium">Spending</span>
+                            <span className="font-bold text-blue-900 text-lg">
+                              ${trendsAnalyticsData.monthlyComparison.currentMonth?.spending || 0}
+                            </span>
+                          </div>
+                          <div className="flex justify-between items-center p-2 bg-blue-100 rounded-lg">
+                            <span className="text-sm text-blue-800 font-medium">Net</span>
+                            <span className={`font-bold text-lg ${
+                              ((trendsAnalyticsData.monthlyComparison.currentMonth?.income || 0) - 
+                               (trendsAnalyticsData.monthlyComparison.currentMonth?.spending || 0)) >= 0 
+                                ? 'text-green-600' : 'text-red-600'
+                            }`}>
+                              ${(trendsAnalyticsData.monthlyComparison.currentMonth?.income || 0) - 
+                                (trendsAnalyticsData.monthlyComparison.currentMonth?.spending || 0)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Previous Month */}
+                      <div className="bg-gradient-to-br from-gray-50 to-gray-100 p-4 rounded-lg border border-gray-200">
+                        <div className="flex items-center gap-2 mb-3">
+                          <div className="w-3 h-3 rounded-full bg-gray-500"></div>
+                          <h4 className="font-semibold text-gray-900">Previous Month</h4>
+                        </div>
+                        <div className="space-y-3">
+                          <div className="flex justify-between items-center p-2 bg-white rounded-lg">
+                            <span className="text-sm text-gray-700 font-medium">Income</span>
+                            <span className="font-bold text-gray-900 text-lg">
+                              ${trendsAnalyticsData.monthlyComparison.previousMonth?.income || 0}
+                            </span>
+                          </div>
+                          <div className="flex justify-between items-center p-2 bg-white rounded-lg">
+                            <span className="text-sm text-gray-700 font-medium">Spending</span>
+                            <span className="font-bold text-gray-900 text-lg">
+                              ${trendsAnalyticsData.monthlyComparison.previousMonth?.spending || 0}
+                            </span>
+                          </div>
+                          <div className="flex justify-between items-center p-2 bg-gray-100 rounded-lg">
+                            <span className="text-sm text-gray-800 font-medium">Net</span>
+                            <span className={`font-bold text-lg ${
+                              ((trendsAnalyticsData.monthlyComparison.previousMonth?.income || 0) - 
+                               (trendsAnalyticsData.monthlyComparison.previousMonth?.spending || 0)) >= 0 
+                                ? 'text-green-600' : 'text-red-600'
+                            }`}>
+                              ${(trendsAnalyticsData.monthlyComparison.previousMonth?.income || 0) - 
+                                (trendsAnalyticsData.monthlyComparison.previousMonth?.spending || 0)}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Change Indicators */}
+                    {trendsAnalyticsData.monthlyComparison.change && (
+                      <div className="mt-6">
+                        <h4 className="font-semibold text-gray-900 mb-3">Month-over-Month Changes</h4>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                            <span className="text-sm font-medium text-gray-700">Income Change</span>
+                            <span className={`font-bold flex items-center gap-1 ${
+                              (trendsAnalyticsData.monthlyComparison.change.incomeChange || 0) >= 0 
+                                ? 'text-green-600' : 'text-red-600'
+                            }`}>
+                              {(trendsAnalyticsData.monthlyComparison.change.incomeChange || 0) >= 0 ? '+' : ''}
+                              ${trendsAnalyticsData.monthlyComparison.change.incomeChange || 0}
+                              {(trendsAnalyticsData.monthlyComparison.change.incomeChange || 0) >= 0 ? (
+                                <ArrowUpRight className="w-4 h-4" />
+                              ) : (
+                                <ArrowDownRight className="w-4 h-4" />
+                              )}
+                            </span>
+                          </div>
+                          
+                          <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                            <span className="text-sm font-medium text-gray-700">Spending Change</span>
+                            <span className={`font-bold flex items-center gap-1 ${
+                              (trendsAnalyticsData.monthlyComparison.change.spendingChange || 0) >= 0 
+                                ? 'text-red-600' : 'text-green-600'
+                            }`}>
+                              {(trendsAnalyticsData.monthlyComparison.change.spendingChange || 0) >= 0 ? '+' : ''}
+                              ${trendsAnalyticsData.monthlyComparison.change.spendingChange || 0}
+                              {(trendsAnalyticsData.monthlyComparison.change.spendingChange || 0) >= 0 ? (
+                                <ArrowUpRight className="w-4 h-4" />
+                              ) : (
+                                <ArrowDownRight className="w-4 h-4" />
+                              )}
+                            </span>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </motion.div>
+        )}
 
         <div className="grid lg:grid-cols-2 gap-6">
           {/* Scenario Planning */}

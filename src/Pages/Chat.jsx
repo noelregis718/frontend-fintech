@@ -12,7 +12,9 @@ import {
   TrendingUp, 
   Target,
   DollarSign,
-  Lightbulb
+  Lightbulb,
+  ChevronLeft,
+  ChevronRight
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 
@@ -24,6 +26,7 @@ export default function Chat() {
   const [isLoading, setIsLoading] = useState(false);
   const [user, setUser] = useState(null);
   const messagesEndRef = useRef(null);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(true);
 
   useEffect(() => {
     loadData();
@@ -177,7 +180,23 @@ export default function Chat() {
                   <h1 className="text-xl font-bold text-gray-800">AI Financial Advisor</h1>
                   <p className="text-sm text-gray-500">Your personal CFO assistant</p>
                 </div>
-                 <div className="ml-auto flex gap-2">
+                 <div className="flex items-center gap-2">
+                   <Button
+                     type="button"
+                     variant="outline"
+                     size="icon"
+                     aria-label={isSidebarOpen ? "Close conversations" : "Open conversations"}
+                     className="border-gray-200 text-gray-700 hover:bg-indigo-50 hover:text-indigo-700"
+                     onClick={() => setIsSidebarOpen((prev) => !prev)}
+                   >
+                     {isSidebarOpen ? (
+                       <ChevronLeft className="w-4 h-4" />
+                     ) : (
+                       <ChevronRight className="w-4 h-4" />
+                     )}
+                   </Button>
+                 </div>
+                 <div className="ml-auto flex gap-2 items-center">
                    <motion.div
                      whileHover={{ 
                        scale: 1.05
@@ -199,6 +218,7 @@ export default function Chat() {
 
             <CardContent className="flex-1 flex p-0 overflow-hidden">
               {/* Conversations Sidebar */}
+              {isSidebarOpen && (
               <div className="w-80 border-r border-gray-200 bg-gray-50 flex flex-col">
                 <div className="p-4 border-b border-gray-200">
                   <h3 className="font-semibold text-gray-800">Conversations</h3>
@@ -237,6 +257,7 @@ export default function Chat() {
                   )}
                 </div>
               </div>
+              )}
 
               {/* Messages Area */}
               <div className="flex-1 flex flex-col">

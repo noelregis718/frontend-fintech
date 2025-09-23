@@ -10,7 +10,7 @@ import { Badge } from '../components/ui/badge';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
-import { FileText, Upload, Camera, Loader2, CheckCircle, Download, Search, Trash2 } from 'lucide-react';
+import { FileText, Upload, Camera, Loader2, CheckCircle, Download, Search, Trash2, DollarSign, Calendar, BarChart3, TrendingUp, Users, Target } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Pagination from '../components/common/Pagination';
 import SkeletonList from '../components/common/SkeletonList';
@@ -18,19 +18,55 @@ import { format } from 'date-fns';
 import { useReceipts } from '../hooks/useReceipts';
 import { toast } from 'react-hot-toast';
 
-// Simple search component to open a specific receipt by ID
-const ReceiptIdSearch = () => {
-  const [searchId, setSearchId] = React.useState('');
+// Unified search component for both receipt ID and vendor name
+const UnifiedReceiptSearch = ({ onSearchResults }) => {
+  const [searchQuery, setSearchQuery] = React.useState('');
+  const [isSearching, setIsSearching] = React.useState(false);
 
-  const handleSearch = React.useCallback(() => {
-    if (!searchId || searchId.trim().length < 8) {
-      toast.error('Enter a valid receipt ID');
+  // Check if the search query looks like a UUID (receipt ID)
+  const isReceiptId = (query) => {
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    return uuidRegex.test(query.trim());
+  };
+
+  const handleSearch = React.useCallback(async () => {
+    if (!searchQuery || searchQuery.trim().length < 2) {
+      toast.error('Enter a receipt ID or vendor name (at least 2 characters)');
       return;
     }
-    // Navigate via window to avoid bringing in hooks here
-    const id = searchId.trim();
-    window.open(`/receipt/${encodeURIComponent(id)}`, '_blank');
-  }, [searchId]);
+
+    const query = searchQuery.trim();
+    
+    // If it looks like a receipt ID, open it directly
+    if (isReceiptId(query)) {
+      window.open(`/receipt/${encodeURIComponent(query)}`, '_blank');
+      return;
+    }
+
+    // Otherwise, search by vendor name
+    setIsSearching(true);
+    try {
+      const result = await ReceiptService.searchReceipts({ 
+        vendorName: query,
+        limit: 50 
+      });
+      
+      if (result.success && result.data && result.data.length > 0) {
+        onSearchResults(result.data, result.message);
+        toast.success(result.message || `Found ${result.data.length} receipts`);
+      } else {
+        onSearchResults([], result.message || 'No receipts found');
+        toast.error(result.message || 'No receipts found matching your search');
+      }
+    } catch (error) {
+      console.error('Search error:', error);
+      // Don't let search errors trigger the error boundary
+      onSearchResults([], 'Search failed');
+      toast.error('Search failed. Please try again.');
+    } finally {
+      setIsSearching(false);
+    }
+  }, [searchQuery, onSearchResults]);
 
   const onKeyDown = (e) => {
     if (e.key === 'Enter') {
@@ -43,22 +79,204 @@ const ReceiptIdSearch = () => {
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-gray-900">
           <Search className="w-5 h-5 text-indigo-600" />
-          Find Receipt by ID
+          Search Receipts
         </CardTitle>
       </CardHeader>
       <CardContent>
         <div className="flex gap-3 items-center">
           <Input
-            placeholder="Paste receipt ID (UUID)"
-            value={searchId}
-            onChange={(e) => setSearchId(e.target.value)}
+            placeholder="Enter receipt ID or vendor name"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
             onKeyDown={onKeyDown}
+            disabled={isSearching}
           />
-          <Button onClick={handleSearch} variant="default">
-            <Search className="w-4 h-4 mr-2" />
-            Search
+          <Button 
+            onClick={handleSearch} 
+            variant="default"
+            disabled={isSearching}
+          >
+            {isSearching ? (
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+            ) : (
+              <Search className="w-4 h-4 mr-2" />
+            )}
+            {isSearching ? 'Searching...' : 'Search'}
           </Button>
         </div>
+      </CardContent>
+    </Card>
+  );
+};
+
+// Receipt Analytics Component
+const ReceiptAnalytics = () => {
+  const [analytics, setAnalytics] = React.useState(null);
+  const [loading, setLoading] = React.useState(false);
+  const [error, setError] = React.useState(null);
+
+  const fetchAnalytics = React.useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await ReceiptService.getReceiptsAnalytics();
+      if (result.success && result.data) {
+        setAnalytics(result.data);
+      } else {
+        setError(result.message || 'Failed to load analytics');
+      }
+    } catch (err) {
+      console.error('Analytics error:', err);
+      setError('Failed to load analytics');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    fetchAnalytics();
+  }, [fetchAnalytics]);
+
+  if (loading) {
+    return (
+      <Card className="bg-white shadow-sm border-0">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-gray-900">
+            <BarChart3 className="w-5 h-5 text-indigo-600" />
+            Receipt Analytics
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-center py-8">
+            <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
+            <span className="ml-2 text-gray-600">Loading analytics...</span>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (error) {
+    return (
+      <Card className="bg-white shadow-sm border-0">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-gray-900">
+            <BarChart3 className="w-5 h-5 text-indigo-600" />
+            Receipt Analytics
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="text-center py-8">
+            <p className="text-red-500 mb-4">{error}</p>
+            <Button onClick={fetchAnalytics} variant="outline">
+              Retry
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (!analytics) {
+    return null;
+  }
+
+  return (
+    <Card className="bg-white shadow-sm border-0">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-gray-900">
+          <BarChart3 className="w-5 h-5 text-indigo-600" />
+          Receipt Analytics
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {/* Total Receipts */}
+          <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-4 rounded-lg">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-blue-600">Total Receipts</p>
+                <p className="text-2xl font-bold text-blue-900">{analytics.totalReceipts || 0}</p>
+              </div>
+              <FileText className="w-8 h-8 text-blue-600" />
+            </div>
+          </div>
+
+          {/* Total Amount */}
+          <div className="bg-gradient-to-br from-green-50 to-green-100 p-4 rounded-lg">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-green-600">Total Amount</p>
+                <p className="text-2xl font-bold text-green-900">${analytics.totalAmount || 0}</p>
+              </div>
+              <DollarSign className="w-8 h-8 text-green-600" />
+            </div>
+          </div>
+
+          {/* Average Amount */}
+          <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-lg">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-purple-600">Average Amount</p>
+                <p className="text-2xl font-bold text-purple-900">${analytics.averageAmount || 0}</p>
+              </div>
+              <TrendingUp className="w-8 h-8 text-purple-600" />
+            </div>
+          </div>
+
+          {/* Matched Transactions */}
+          <div className="bg-gradient-to-br from-orange-50 to-orange-100 p-4 rounded-lg">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-orange-600">Matched Transactions</p>
+                <p className="text-2xl font-bold text-orange-900">{analytics.matchedTransactions || 0}</p>
+              </div>
+              <Target className="w-8 h-8 text-orange-600" />
+            </div>
+          </div>
+        </div>
+
+        {/* Processing Stats */}
+        <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="bg-gray-50 p-4 rounded-lg">
+            <div className="flex items-center gap-2 mb-2">
+              <CheckCircle className="w-5 h-5 text-green-600" />
+              <span className="font-medium text-gray-900">Successful</span>
+            </div>
+            <p className="text-2xl font-bold text-green-600">{analytics.processingStats?.successful || 0}</p>
+          </div>
+          
+          <div className="bg-gray-50 p-4 rounded-lg">
+            <div className="flex items-center gap-2 mb-2">
+              <Loader2 className="w-5 h-5 text-yellow-600" />
+              <span className="font-medium text-gray-900">Pending</span>
+            </div>
+            <p className="text-2xl font-bold text-yellow-600">{analytics.processingStats?.pending || 0}</p>
+          </div>
+          
+          <div className="bg-gray-50 p-4 rounded-lg">
+            <div className="flex items-center gap-2 mb-2">
+              <Trash2 className="w-5 h-5 text-red-600" />
+              <span className="font-medium text-gray-900">Failed</span>
+            </div>
+            <p className="text-2xl font-bold text-red-600">{analytics.processingStats?.failed || 0}</p>
+          </div>
+        </div>
+
+        {/* Top Merchants */}
+        {analytics.merchants && Object.keys(analytics.merchants).length > 0 && (
+          <div className="mt-6">
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">Top Merchants</h3>
+            <div className="space-y-2">
+              {Object.entries(analytics.merchants).map(([merchant, amount]) => (
+                <div key={merchant} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                  <span className="font-medium text-gray-900">{merchant}</span>
+                  <span className="font-bold text-indigo-600">${amount}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </CardContent>
     </Card>
   );
@@ -562,6 +780,11 @@ export default function ReceiptsPage() {
   // Add error boundary state
   const [hasError, setHasError] = useState(false);
   
+  // Search state management
+  const [searchResults, setSearchResults] = useState([]);
+  const [isSearchMode, setIsSearchMode] = useState(false);
+  const [searchMessage, setSearchMessage] = useState('');
+  
   
   // Use the hook for backend integration - must be called at top level
   let receiptsHookData;
@@ -592,11 +815,21 @@ export default function ReceiptsPage() {
     hasPrevPage = false
   } = receiptsHookData || {};
 
-  // Error boundary effect
+  // Error boundary effect - only set hasError for critical errors
   useEffect(() => {
     if (receiptsError) {
       console.error('❌ Receipts error detected:', receiptsError);
-      setHasError(true);
+      // Only set hasError for critical errors, not for search or network issues
+      if (receiptsError.message?.includes('Authentication failed') || 
+          receiptsError.message?.includes('401') || 
+          receiptsError?.status === 401 ||
+          receiptsError.message?.includes('500') ||
+          receiptsError?.status === 500) {
+        setHasError(true);
+      } else {
+        // For other errors (like 404, network issues), don't trigger error boundary
+        setHasError(false);
+      }
     } else {
       setHasError(false);
     }
@@ -632,8 +865,8 @@ export default function ReceiptsPage() {
     }
   }, [receipts, allReceipts, receiptsLoading, receiptsError, isAuthenticated, authLoading, currentPage, totalPages, hasNextPage, hasPrevPage, hasError]);
 
-  // Show error state if there's a critical error
-  if (hasError && receiptsError) {
+  // Show error state only for critical errors
+  if (hasError && receiptsError && (receiptsError?.status === 401 || receiptsError?.status === 500)) {
     return (
       <div className="min-h-screen p-6 bg-gray-100 flex items-center justify-center">
         <div className="bg-white rounded-lg shadow-lg p-8 max-w-md w-full text-center">
@@ -761,6 +994,29 @@ export default function ReceiptsPage() {
     }
   };
 
+  // Handle search results
+  const handleSearchResults = (results, message) => {
+    try {
+      setSearchResults(results);
+      setSearchMessage(message);
+      setIsSearchMode(true);
+      // Clear any error state when search succeeds
+      setHasError(false);
+    } catch (error) {
+      console.error('Error handling search results:', error);
+      // Don't let search result handling errors trigger the error boundary
+    }
+  };
+
+  // Clear search and return to normal view
+  const clearSearch = () => {
+    setSearchResults([]);
+    setSearchMessage('');
+    setIsSearchMode(false);
+    // Also clear any error state when clearing search
+    setHasError(false);
+  };
+
   return (
     <div className="min-h-screen p-6 bg-slate-50">
       <div className="max-w-5xl mx-auto space-y-8">
@@ -772,10 +1028,11 @@ export default function ReceiptsPage() {
           </p>
         </div>
 
-        {/* Quick search by Receipt ID */}
-        <ReceiptIdSearch />
+        {/* Unified search for both receipt ID and vendor name */}
+        <UnifiedReceiptSearch onSearchResults={handleSearchResults} />
 
-
+        {/* Receipt Analytics */}
+        <ReceiptAnalytics />
 
         <ReceiptUploader onUploadSuccess={handleReceiptSaved} />
 
@@ -784,18 +1041,97 @@ export default function ReceiptsPage() {
             <CardTitle className="flex items-center justify-between text-gray-900">
               <div className="flex items-center gap-3">
                 <FileText className="w-5 h-5 text-indigo-600" />
-                Recent Receipts
+                {isSearchMode ? 'Search Results' : 'Recent Receipts'}
+                {isSearchMode && (
+                  <Button 
+                    onClick={clearSearch} 
+                    variant="outline" 
+                    size="sm"
+                    className="ml-2"
+                  >
+                    Clear Search
+                  </Button>
+                )}
               </div>
-              {allReceipts && allReceipts.length > 0 && (
+              {isSearchMode ? (
+                <div className="text-sm text-gray-500">
+                  {searchResults.length} results • {searchMessage}
+                </div>
+              ) : (
+                allReceipts && allReceipts.length > 0 && (
                 <div className="text-sm text-gray-500">
                   Page {currentPage} of {totalPages} • {allReceipts.length} receipts
                 </div>
+                )
               )}
             </CardTitle>
           </CardHeader>
           <CardContent>
             <div className="space-y-4">
-              {receiptsLoading ? (
+              {isSearchMode ? (
+                // Display search results
+                searchResults.length === 0 ? (
+                  <div className="text-center py-8">
+                    <p className="text-gray-500 mb-4">No receipts found matching your search.</p>
+                    <p className="text-sm text-gray-400">Try a different vendor name or check your spelling.</p>
+                  </div>
+                ) : (
+                  <AnimatePresence>
+                    {searchResults.map(receipt => (
+                      <motion.div
+                        key={receipt.id}
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0 }}
+                        className="flex items-center justify-between p-4 border rounded-lg hover:bg-slate-50 cursor-pointer transition-colors"
+                        onClick={() => handleReceiptClick(receipt)}
+                      >
+                        <div className="flex items-center gap-4">
+                          <div className="p-3 bg-slate-100 rounded-lg">
+                            <FileText className="w-5 h-5 text-gray-600" />
+                          </div>
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 mb-1">
+                              <h3 className="font-medium text-gray-900">{receipt.vendorName || 'Unknown Vendor'}</h3>
+                              <Badge variant={receipt.processingStatus === 'completed' ? 'default' : 'secondary'}>
+                                {receipt.processingStatus || 'pending'}
+                              </Badge>
+                            </div>
+                            <div className="flex items-center gap-4 text-sm text-gray-500">
+                              <span className="flex items-center gap-1">
+                                <DollarSign className="w-4 h-4" />
+                                ${receipt.amount || '0.00'} {receipt.currency || 'USD'}
+                              </span>
+                              <span className="flex items-center gap-1">
+                                <Calendar className="w-4 h-4" />
+                                {receipt.uploadDate ? format(new Date(receipt.uploadDate), 'MMM dd, yyyy') : 'Unknown date'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={(e) => handleReceiptOpen(e, receipt)}
+                            className="text-gray-500 hover:text-gray-700"
+                          >
+                            <Download className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={(e) => onDeleteClick(e, receipt)}
+                            className="text-red-500 hover:text-red-700"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </motion.div>
+                    ))}
+                  </AnimatePresence>
+                )
+              ) : receiptsLoading ? (
                 <SkeletonList rows={6} />
               ) : receiptsError ? (
                 <div className="text-center py-8">

@@ -2,7 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
-import { X, Target, Calendar, Users, TrendingUp, CheckCircle, DollarSign, Clock, FileText, BarChart3 } from 'lucide-react';
+import { Badge } from '../ui/badge';
+import { X, Target, Calendar, Users, TrendingUp, CheckCircle, DollarSign, Clock, FileText, BarChart3, Star, Zap } from 'lucide-react';
 import { useGoals } from '../../hooks/useGoals';
 import { useAuth } from '../../services/auth/AuthContext';
 
@@ -10,6 +11,58 @@ export default function GoalAchievementRoadmap({ isOpen, onClose }) {
   const { isAuthenticated, loading: authLoading } = useAuth();
   const { goals, loading: goalsLoading } = useGoals({}, isAuthenticated);
   const [selectedGoal, setSelectedGoal] = useState(null);
+
+  // Derived headline stats shown beside the title
+  const headlineStats = React.useMemo(() => {
+    if (!goals || goals.length === 0) {
+      return {
+        goalsOnTrack: 0,
+        savedThisMonth: 0,
+        onBudget: null
+      };
+    }
+
+    // Helper to safely parse dates
+    const parseDate = (d) => (d ? new Date(d) : new Date());
+
+    // Compute goals on track across all goals
+    const goalsOnTrack = goals.reduce((count, goal) => {
+      try {
+        const today = new Date();
+        const targetDate = parseDate(goal.target_date);
+        const startDate = parseDate(goal.created_at);
+        const totalDays = Math.max(1, Math.ceil((targetDate - startDate) / (1000 * 60 * 60 * 24)));
+        const daysElapsed = Math.max(0, Math.ceil((today - startDate) / (1000 * 60 * 60 * 24)));
+        const expectedProgress = Math.min(1, Math.max(0, daysElapsed / totalDays));
+        const actualProgress = Math.min(1, Math.max(0, (Number(goal.current_amount) || 0) / (Number(goal.target_amount) || 1)));
+        return count + (actualProgress + 0.05 >= expectedProgress ? 1 : 0); // small tolerance
+      } catch {
+        return count;
+      }
+    }, 0);
+
+    // Saved this month — use the selected goal's configured monthly contribution as a proxy
+    const savedThisMonth = Number(selectedGoal?.monthly_contribution) || 0;
+
+    // On budget — whether the selected goal's monthly contribution meets the required pace
+    let onBudget = null;
+    if (selectedGoal) {
+      try {
+        const today = new Date();
+        const targetDate = parseDate(selectedGoal.target_date);
+        const remaining = Math.max(0, (Number(selectedGoal.target_amount) || 0) - (Number(selectedGoal.current_amount) || 0));
+        const monthsLeftRaw = (targetDate.getFullYear() - today.getFullYear()) * 12 + (targetDate.getMonth() - today.getMonth());
+        const monthsLeft = Math.max(1, monthsLeftRaw);
+        const requiredMonthly = remaining / monthsLeft;
+        const pledged = Number(selectedGoal.monthly_contribution) || 0;
+        onBudget = pledged + 1 >= requiredMonthly; // small tolerance
+      } catch {
+        onBudget = null;
+      }
+    }
+
+    return { goalsOnTrack, savedThisMonth, onBudget };
+  }, [goals, selectedGoal]);
 
   // Goal achievement stages
   const getGoalStages = (goal) => {
@@ -143,7 +196,34 @@ export default function GoalAchievementRoadmap({ isOpen, onClose }) {
                 <div className="flex items-center gap-3">
                   <Target className="w-8 h-8 text-indigo-600" />
                   <div>
-                    <h2 className="text-2xl font-bold text-gray-900">Goal Achievement Roadmap</h2>
+                    <div className="flex items-center gap-3 flex-wrap">
+                      <h2 className="text-2xl font-bold text-gray-900">Goal Achievement Roadmap</h2>
+                      {/* Compact Smart Nudges points and streak - keep Smart Nudges box unchanged elsewhere */}
+                      <div className="flex items-center gap-2">
+                        <Badge className="bg-purple-100 text-purple-700 text-xs font-medium whitespace-nowrap">
+                          <Star className="w-3 h-3 mr-1" />
+                          0 pts
+                        </Badge>
+                        <Badge className="bg-yellow-100 text-yellow-700 text-xs font-medium whitespace-nowrap">
+                          <Zap className="w-3 h-3 mr-1" />
+                          0 day streak
+                        </Badge>
+                      </div>
+                      {/* Snapshot stats */}
+                      <div className="flex items-center gap-2">
+                        <Badge className="bg-green-100 text-green-700 text-xs font-medium whitespace-nowrap">
+                          {headlineStats.goalsOnTrack} goals on track
+                        </Badge>
+                        <Badge className="bg-blue-100 text-blue-700 text-xs font-medium whitespace-nowrap">
+                          Saved this month: ${headlineStats.savedThisMonth}
+                        </Badge>
+                        {headlineStats.onBudget !== null && (
+                          <Badge className={`${headlineStats.onBudget ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'} text-xs font-medium whitespace-nowrap`}>
+                            {headlineStats.onBudget ? 'On budget' : 'Off budget'}
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
                     <p className="text-sm text-gray-600">
                       Track your progress through the journey to financial success
                     </p>
@@ -166,17 +246,30 @@ export default function GoalAchievementRoadmap({ isOpen, onClose }) {
                 <div className="space-y-6">
                   {/* Goal Selection */}
                   <div className="flex gap-3 flex-wrap">
-                    {goals.map((goal) => (
-                      <Button
-                        key={goal.id}
-                        variant={selectedGoal?.id === goal.id ? "default" : "outline"}
-                        onClick={() => setSelectedGoal(goal)}
-                        className="flex items-center gap-2"
-                      >
-                        <Target className="w-4 h-4" />
-                        {goal.title}
-                      </Button>
-                    ))}
+                    {goals.map((goal) => {
+                      const isActive = selectedGoal?.id === goal.id;
+                      return (
+                        <motion.div
+                          key={goal.id}
+                          whileHover={{ scale: 1.03 }}
+                          whileTap={{ scale: 0.98 }}
+                          transition={{ duration: 0.15, ease: 'easeOut' }}
+                        >
+                          <Button
+                            variant={isActive ? "default" : "outline"}
+                            onClick={() => setSelectedGoal(goal)}
+                            className={`flex items-center gap-2 transition-transform duration-150 shadow-sm hover:shadow-md focus-visible:ring-0 focus:outline-none ${
+                              isActive
+                                ? 'hover:bg-primary hover:text-white'
+                                : 'hover:bg-transparent hover:text-current hover:border-current'
+                            }`}
+                          >
+                            <Target className="w-4 h-4" />
+                            {goal.title}
+                          </Button>
+                        </motion.div>
+                      );
+                    })}
                   </div>
 
                   {selectedGoal && (

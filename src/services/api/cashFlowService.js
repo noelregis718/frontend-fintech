@@ -426,6 +426,70 @@ export class CashFlowService {
 			netCashFlow: projection.netCashFlow || 0
 		}));
 	}
+
+	// Get spending analytics summary
+	static async getSpendingAnalytics() {
+		console.log('🚀 CashFlowService.getSpendingAnalytics - Getting spending analytics summary');
+		
+		// Check authentication token
+		const token = localStorage.getItem('ankfin_token') || sessionStorage.getItem('ankfin_token');
+		if (!token) {
+			console.warn('⚠️ No authentication token found');
+			throw new Error('Authentication required');
+		}
+		
+		try {
+			const response = await apiClient.get('/receipts/analytics/summary');
+			console.log('✅ Spending analytics summary fetched successfully:', response.data);
+			
+			// Return the response in the expected format
+			return {
+				success: true,
+				data: response.data.data || response.data,
+				message: response.data.message || 'Spending analytics generated successfully'
+			};
+		} catch (error) {
+			console.error('❌ CashFlowService.getSpendingAnalytics - Error:', error.response?.data || error.message);
+			
+			return {
+				success: false,
+				data: null,
+				message: error.response?.data?.message || error.message || 'Failed to fetch spending analytics'
+			};
+		}
+	}
+
+	// Get financial trends analytics
+	static async getTrendsAnalytics(months = 6) {
+		console.log('🚀 CashFlowService.getTrendsAnalytics - Getting financial trends analytics for', months, 'months');
+		
+		// Check authentication token
+		const token = localStorage.getItem('ankfin_token') || sessionStorage.getItem('ankfin_token');
+		if (!token) {
+			console.warn('⚠️ No authentication token found');
+			throw new Error('Authentication required');
+		}
+		
+		try {
+			const response = await apiClient.get(`/analytics/trends?months=${months}`);
+			console.log('✅ Financial trends analytics fetched successfully:', response.data);
+			
+			// Return the response in the expected format
+			return {
+				success: true,
+				data: response.data.data || response.data,
+				message: response.data.message || 'Financial trends analytics generated successfully'
+			};
+		} catch (error) {
+			console.error('❌ CashFlowService.getTrendsAnalytics - Error:', error.response?.data || error.message);
+			
+			return {
+				success: false,
+				data: null,
+				message: error.response?.data?.message || error.message || 'Failed to fetch financial trends analytics'
+			};
+		}
+	}
 }
 
 

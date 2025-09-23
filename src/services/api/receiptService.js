@@ -499,10 +499,75 @@ export class ReceiptService {
 		try {
 			const response = await apiClient.get('/receipts/analytics/summary');
 			console.log('✅ Receipt analytics summary fetched successfully:', response.data);
-			return response.data;
+			
+			// Return the response in the expected format
+			return {
+				success: true,
+				data: response.data.data || response.data,
+				message: response.data.message || 'Receipt analytics generated successfully'
+			};
 		} catch (error) {
 			console.error('❌ ReceiptService.getReceiptsAnalytics - Error:', error.response?.data || error.message);
-			throw error;
+			
+			return {
+				success: false,
+				data: null,
+				message: error.response?.data?.message || error.message || 'Failed to fetch receipt analytics'
+			};
+		}
+	}
+
+	// Search receipts by vendor name
+	static async searchReceipts(searchParams = {}) {
+		console.log('🚀 ReceiptService.searchReceipts - Searching receipts by vendor name:', searchParams);
+		
+		// Check authentication token
+		const token = localStorage.getItem('ankfin_token') || sessionStorage.getItem('ankfin_token');
+		if (!token) {
+			console.warn('⚠️ No authentication token found');
+			throw new Error('Authentication required');
+		}
+		
+		// Build query parameters - use the existing receipts endpoint with vendor filter
+		const queryParams = new URLSearchParams();
+		if (searchParams.vendorName) queryParams.append('merchant', searchParams.vendorName);
+		if (searchParams.limit) queryParams.append('limit', searchParams.limit);
+		if (searchParams.offset) queryParams.append('offset', searchParams.offset);
+		if (searchParams.startDate) queryParams.append('startDate', searchParams.startDate);
+		if (searchParams.endDate) queryParams.append('endDate', searchParams.endDate);
+		
+		const queryString = queryParams.toString();
+		const endpoint = `/receipts${queryString ? `?${queryString}` : ''}`;
+		
+		try {
+			const response = await apiClient.get(endpoint);
+			console.log('✅ Receipts search completed successfully:', response.data);
+			
+			// Filter results by vendor name on the client side if needed
+			let receipts = response.data.data?.receipts || response.data.receipts || response.data || [];
+			
+			// If we have a vendor name filter, apply it client-side
+			if (searchParams.vendorName && Array.isArray(receipts)) {
+				const vendorName = searchParams.vendorName.toLowerCase();
+				receipts = receipts.filter(receipt => 
+					receipt.vendorName && receipt.vendorName.toLowerCase().includes(vendorName)
+				);
+			}
+			
+			// Return the response in the expected format
+			return {
+				success: true,
+				data: receipts,
+				message: `Found ${receipts.length} receipts matching "${searchParams.vendorName || 'search criteria'}"`
+			};
+		} catch (error) {
+			console.error('❌ ReceiptService.searchReceipts - Error:', error.response?.data || error.message);
+			
+			return {
+				success: false,
+				data: [],
+				message: error.response?.data?.message || error.message || 'Failed to search receipts'
+			};
 		}
 	}
 }
