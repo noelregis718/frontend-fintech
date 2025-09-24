@@ -69,7 +69,7 @@ export default function RecentTransactions({ transactions }) {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="space-y-4">
+        <div className="space-y-4 max-h-96 overflow-y-auto">
           {recentTransactions.map((transaction, index) => {
             const Icon = getCategoryIcon(transaction?.type);
             

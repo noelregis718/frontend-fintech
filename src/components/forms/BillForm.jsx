@@ -7,7 +7,18 @@ import { billCreateSchema } from '../../validation/billSchema';
 import toast from 'react-hot-toast';
 
 export default function BillForm({ onCreated }) {
-	const [form, setForm] = useState({ name: '', vendor: '', amount: '', due_date: '', category: 'utilities', frequency: 'monthly' });
+	const [form, setForm] = useState({ 
+		name: '', 
+		vendor: '', 
+		amount: '', 
+		dueDate: '', 
+		category: 'utilities', 
+		frequency: 'monthly',
+		isRecurring: true,
+		autopayEnabled: false,
+		notificationDaysBefore: 3,
+		lateFeeAmount: 0
+	});
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState('');
 
@@ -16,7 +27,9 @@ export default function BillForm({ onCreated }) {
 		setError('');
 		const parsed = billCreateSchema.safeParse({
 			...form,
-			amount: parseFloat(form.amount || '0')
+			amount: parseFloat(form.amount || '0'),
+			notificationDaysBefore: parseInt(form.notificationDaysBefore || 3),
+			lateFeeAmount: parseFloat(form.lateFeeAmount || 0)
 		});
 		if (!parsed.success) {
 			setError(parsed.error.errors?.[0]?.message || 'Please check the form');
@@ -27,7 +40,18 @@ export default function BillForm({ onCreated }) {
 			await BillService.createBill(parsed.data);
 			toast.success('Bill added');
 			onCreated?.();
-			setForm({ name: '', vendor: '', amount: '', due_date: '', category: 'utilities', frequency: 'monthly' });
+			setForm({ 
+				name: '', 
+				vendor: '', 
+				amount: '', 
+				dueDate: '', 
+				category: 'utilities', 
+				frequency: 'monthly',
+				isRecurring: true,
+				autopayEnabled: false,
+				notificationDaysBefore: 3,
+				lateFeeAmount: 0
+			});
 		} catch (e) {
 			toast.error(e?.response?.data?.message || 'Failed to add bill');
 		} finally { setLoading(false); }

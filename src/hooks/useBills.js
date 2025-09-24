@@ -33,7 +33,8 @@ export function useBills(initialParams = {}, isAuthenticated = false) {
 	// Transform backend data to match frontend expectations
 	const transformBill = useCallback((bill) => {
 		// Normalize backend bill (per Swagger) to our UI fields
-		return {
+		console.log('🔄 transformBill - Processing bill:', bill.id, 'Status from API:', bill.status);
+		const transformedBill = {
 			id: bill.id,
 			userId: bill.userId || bill.user_id,
 			name: bill.name,
@@ -44,7 +45,7 @@ export function useBills(initialParams = {}, isAuthenticated = false) {
 			category: bill.category || 'utilities',
 			frequency: bill.frequency || bill.recurringFrequency || 'monthly',
 			autopay_enabled: bill.autopayEnabled ?? bill.autopay_enabled ?? false,
-			status: bill.status || 'upcoming',
+			status: bill.status || 'pending',
 			last_paid_date: bill.lastPaidDate || bill.last_paid_date || null,
 			lastPaidAmount: bill.lastPaidAmount || bill.last_paid_amount || null,
 			notificationDaysBefore: bill.notificationDaysBefore || bill.notification_days_before || null,
@@ -54,24 +55,29 @@ export function useBills(initialParams = {}, isAuthenticated = false) {
 			updatedAt: bill.updatedAt || bill.updated_at,
 			nextDueDate: bill.nextDueDate || bill.next_due_date || bill.dueDate || bill.due_date
 		};
+		console.log('✅ transformBill - Transformed bill:', transformedBill.id, 'Final status:', transformedBill.status);
+		return transformedBill;
 	}, []);
 
 	const createBill = useCallback(async (billData, userId = null) => {
 		console.log('🔄 useBills - Creating bill with frontend data:', billData);
 		
-		// Use exact schema format as provided
+		// Use exact schema format as provided - data is already validated
 		const backendData = {
 			name: billData.name?.trim() || '',
 			vendor: billData.vendor?.trim() || '',
 			amount: parseFloat(billData.amount) || 0,
-			dueDate: billData.due_date || '', // Use camelCase as per schema
+			dueDate: billData.dueDate || '', // Use camelCase as per schema
 			category: billData.category || 'other',
 			frequency: billData.frequency || 'monthly',
-			autopayEnabled: false,
+			isRecurring: billData.isRecurring !== undefined ? billData.isRecurring : true,
+			autopayEnabled: billData.autopayEnabled || false,
 			status: 'pending',
-			notificationDaysBefore: 3,
-			lateFeeAmount: 0
+			notificationDaysBefore: billData.notificationDaysBefore || 3,
+			lateFeeAmount: billData.lateFeeAmount || 0
 		};
+		
+		console.log('🔄 useBills - Prepared backend data:', backendData);
 		
 		// Add userId if provided
 		if (userId) {
@@ -106,8 +112,10 @@ export function useBills(initialParams = {}, isAuthenticated = false) {
 
 	const markBillAsPaid = useCallback(async (id, paymentData = {}) => {
 		console.log('🔄 useBills - Marking bill as paid:', id, paymentData);
-		await BillService.markBillAsPaid(id, paymentData);
+		const response = await BillService.markBillAsPaid(id, paymentData);
+		console.log('✅ useBills - Mark bill as paid response:', response.data);
 		await execute();
+		console.log('✅ useBills - Data refreshed after marking as paid');
 	}, [execute]);
 
 	// Transform all bills - handle different response structures safely

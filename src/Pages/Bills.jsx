@@ -80,12 +80,16 @@ function Bills() {
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
   const [showFrequencyDropdown, setShowFrequencyDropdown] = useState(false);
   const [formData, setFormData] = useState({
-    name: "Electric Bill",
-    vendor: "ConEd",
-    amount: "89.99",
-    due_date: "",
+    name: "",
+    vendor: "",
+    amount: "",
+    dueDate: "",
     category: "utilities",
-    frequency: "monthly"
+    frequency: "monthly",
+    isRecurring: true,
+    autopayEnabled: false,
+    notificationDaysBefore: 3,
+    lateFeeAmount: 0
   });
   const [formError, setFormError] = useState('');
 
@@ -123,6 +127,32 @@ function Bills() {
   });
   const [aiDetectionResults, setAiDetectionResults] = useState(null);
   const [showAiDetectionModal, setShowAiDetectionModal] = useState(false);
+
+  // Bill details modal state
+  const [selectedBill, setSelectedBill] = useState(null);
+  const [showBillDetailsModal, setShowBillDetailsModal] = useState(false);
+  const [billDetailsLoading, setBillDetailsLoading] = useState(false);
+
+  // Bill edit form state
+  const [showEditForm, setShowEditForm] = useState(false);
+  const [editFormData, setEditFormData] = useState({});
+  const [editFormError, setEditFormError] = useState('');
+  const [editFormLoading, setEditFormLoading] = useState(false);
+
+  // Bill delete confirmation state
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [billToDelete, setBillToDelete] = useState(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
+
+  // Bill payment form state
+  const [showPaymentForm, setShowPaymentForm] = useState(false);
+  const [billToPay, setBillToPay] = useState(null);
+  const [paymentFormData, setPaymentFormData] = useState({
+    paidAmount: '',
+    paidDate: ''
+  });
+  const [paymentFormLoading, setPaymentFormLoading] = useState(false);
+  const [paymentFormError, setPaymentFormError] = useState('');
   const [autopayParams, setAutopayParams] = useState({
     dryRun: false,
     maxAmount: 0
@@ -130,6 +160,133 @@ function Bills() {
   const [isProcessingAutopay, setIsProcessingAutopay] = useState(false);
   const [autopayResults, setAutopayResults] = useState(null);
   const [showAutopayModal, setShowAutopayModal] = useState(false);
+  const [showAutopayConfigModal, setShowAutopayConfigModal] = useState(false);
+  const [autopayConfigData, setAutopayConfigData] = useState({
+    dryRun: true,
+    maxAmount: 100
+  });
+
+  // Track bills being processed for optimistic updates
+  const [processingBills, setProcessingBills] = useState(new Set());
+  
+  // Track bills that have been marked as paid (to hide them from the list)
+  const [paidBills, setPaidBills] = useState(new Set());
+
+  // Debug processing state changes
+  useEffect(() => {
+    console.log('🔄 Processing bills state changed:', Array.from(processingBills));
+  }, [processingBills]);
+
+  // Debug paid bills state changes
+  useEffect(() => {
+    console.log('💰 Paid bills state changed:', Array.from(paidBills));
+  }, [paidBills]);
+
+  // Debug summary data changes
+  useEffect(() => {
+    console.log('📊 Summary data changed:', summaryData);
+  }, [summaryData]);
+
+
+  // Handle upcoming days change
+  const handleUpcomingDaysChange = async (newDays) => {
+    setUpcomingDays(newDays);
+    await fetchUpcomingBills(newDays);
+  };
+
+  // Calculate upcoming bills from main bills list (fallback)
+  const calculateUpcomingBills = (billsList, days = upcomingDays) => {
+    if (!billsList || billsList.length === 0) return [];
+    
+    const today = new Date();
+    const futureDate = new Date();
+    futureDate.setDate(today.getDate() + days);
+    
+    console.log('🔍 Calculating upcoming bills:', {
+      today: today.toISOString(),
+      futureDate: futureDate.toISOString(),
+      days,
+      billsCount: billsList.length
+    });
+    
+    const upcomingBills = billsList.filter(bill => {
+      // Only include non-paid bills
+      if (getEffectiveStatus(bill) === 'paid') {
+        console.log('❌ Bill excluded (paid):', bill.name);
+        return false;
+      }
+      
+      // Check if bill has a due date
+      if (!bill.due_date && !bill.dueDate) {
+        console.log('❌ Bill excluded (no due date):', bill.name);
+        return false;
+      }
+      
+      const dueDate = new Date(bill.due_date || bill.dueDate);
+      const isUpcoming = dueDate >= today && dueDate <= futureDate;
+      
+      console.log('🔍 Bill check:', {
+        name: bill.name,
+        dueDate: dueDate.toISOString(),
+        isUpcoming,
+        status: getEffectiveStatus(bill)
+      });
+      
+      return isUpcoming;
+    }).sort((a, b) => {
+      // Sort by due date
+      const dateA = new Date(a.due_date || a.dueDate);
+      const dateB = new Date(b.due_date || b.dueDate);
+      return dateA - dateB;
+    });
+    
+    console.log('📋 Calculated upcoming bills:', upcomingBills);
+    return upcomingBills;
+  };
+
+  // Calculate summary data from bills if API summary is not available
+  const calculateSummaryFromBills = (billsList) => {
+    if (!billsList || billsList.length === 0) {
+      return {
+        totalActiveBills: 0,
+        totalMonthlyAmount: 0,
+        upcomingBills: 0,
+        overdueBills: 0,
+        aiDetectedBills: 0
+      };
+    }
+
+    const activeBills = billsList.filter(bill => getEffectiveStatus(bill) !== 'paid');
+    const totalAmount = activeBills.reduce((sum, bill) => sum + (parseFloat(bill.amount) || 0), 0);
+    const aiDetected = billsList.filter(bill => bill.aiDetected).length;
+    
+    return {
+      totalActiveBills: activeBills.length,
+      totalMonthlyAmount: totalAmount,
+      upcomingBills: activeBills.length,
+      overdueBills: 0, // Would need date comparison for accurate count
+      aiDetectedBills: aiDetected
+    };
+  };
+
+  // Get effective status of a bill (considering optimistic updates)
+  const getEffectiveStatus = (bill) => {
+    const isProcessing = processingBills.has(bill.id);
+    const isPaid = paidBills.has(bill.id);
+    const originalStatus = bill.status || 'pending';
+    const effectiveStatus = isPaid || isProcessing ? 'paid' : originalStatus;
+    
+    console.log('🔍 getEffectiveStatus for bill:', bill.id, {
+      isProcessing,
+      isPaid,
+      originalStatus,
+      effectiveStatus,
+      processingBills: Array.from(processingBills),
+      paidBills: Array.from(paidBills)
+    });
+    
+    return effectiveStatus;
+  };
 
   // Use the hook with pagination parameters
   const { 
@@ -139,6 +296,7 @@ function Bills() {
     error: billsError, 
     createBill, 
     updateBill,
+    deleteBill,
     markBillAsPaid,
     detectBills,
     getBillById,
@@ -161,6 +319,16 @@ function Bills() {
       });
     }
   }, [currentPage, isAuthenticated, authLoading, setParams, billsPerPage, filters]);
+
+  // Auto-calculate upcoming bills when bills list changes
+  useEffect(() => {
+    if (bills && bills.length > 0) {
+      console.log('🔄 Bills list changed, recalculating upcoming bills...');
+      const calculatedBills = calculateUpcomingBills(bills, upcomingDays);
+      console.log('📋 Auto-calculated upcoming bills:', calculatedBills);
+      setUpcomingBills(calculatedBills);
+    }
+  }, [bills, upcomingDays]);
 
   // Trigger bills fetch when authentication becomes available
   useEffect(() => {
@@ -225,11 +393,6 @@ function Bills() {
     setCurrentPage(1);
   };
 
-  // Handle upcoming days change
-  const handleUpcomingDaysChange = (days) => {
-    setUpcomingDays(days);
-    fetchUpcomingBills(days);
-  };
 
   // Handle AI detection parameter changes
   const handleAiParamChange = (key, value) => {
@@ -251,26 +414,188 @@ function Bills() {
     setAutopayResults(null);
   };
 
+  // Handle autopay configuration
+  const handleOpenAutopayConfig = () => {
+    setAutopayConfigData({
+      dryRun: true,
+      maxAmount: 100
+    });
+    setShowAutopayConfigModal(true);
+  };
+
+  // Handle autopay configuration submission
+  const handleAutopayConfigSubmit = async (e) => {
+    e.preventDefault();
+    setShowAutopayConfigModal(false);
+    
+    // Update autopay parameters with form data
+    setAutopayParams({
+      dryRun: autopayConfigData.dryRun,
+      maxAmount: parseFloat(autopayConfigData.maxAmount) || 0
+    });
+    
+    // Process autopay with new parameters
+    await handleProcessAutopay();
+  };
+
+  // Handle autopay configuration close
+  const handleCloseAutopayConfig = () => {
+    setShowAutopayConfigModal(false);
+  };
+
   // Function to get bill details by ID
   const handleGetBillDetails = async (billId) => {
+    setBillDetailsLoading(true);
     try {
       console.log('🔄 Getting bill details for ID:', billId);
       const response = await getBillById(billId);
       console.log('✅ Bill details retrieved:', response.data);
       
-      // You can use this data to show a detailed view or modal
-      toast.success(`Bill details loaded successfully`);
-      
-      // Example: You could set this data to state to show in a modal
-      // setSelectedBill(response.data.data);
-      // setShowBillDetailsModal(true);
+      if (response.data && response.data.success) {
+        setSelectedBill(response.data.data);
+        setShowBillDetailsModal(true);
+        toast.success('Bill details loaded successfully');
+      } else {
+        toast.error('Failed to load bill details');
+      }
       
       return response.data;
     } catch (error) {
       console.error('❌ Error getting bill details:', error);
       toast.error('Failed to load bill details');
       throw error;
+    } finally {
+      setBillDetailsLoading(false);
     }
+  };
+
+  // Handle bill details modal close
+  const handleCloseBillDetailsModal = () => {
+    setShowBillDetailsModal(false);
+    setSelectedBill(null);
+  };
+
+  // Handle bill edit
+  const handleEditBill = (bill) => {
+    setEditFormData({
+      name: bill.name || '',
+      vendor: bill.vendor || '',
+      amount: bill.amount || '',
+      dueDate: bill.dueDate ? new Date(bill.dueDate).toISOString().split('T')[0] : '',
+      nextDueDate: bill.nextDueDate ? new Date(bill.nextDueDate).toISOString().split('T')[0] : '',
+      category: bill.category || 'utilities',
+      frequency: bill.frequency || 'monthly',
+      isRecurring: bill.isRecurring !== undefined ? bill.isRecurring : true,
+      autopayEnabled: bill.autopayEnabled || false,
+      notificationDaysBefore: bill.notificationDaysBefore || 3,
+      lateFeeAmount: bill.lateFeeAmount || 0,
+      notes: bill.notes || ''
+    });
+    setShowEditForm(true);
+    setEditFormError('');
+  };
+
+  // Handle bill edit form submission
+  const handleEditBillSubmit = async (e) => {
+    e.preventDefault();
+    setEditFormLoading(true);
+    setEditFormError('');
+
+    try {
+      console.log('🔄 Updating bill with form data:', editFormData);
+      
+      // Prepare update data
+      const updateData = {
+        name: editFormData.name.trim(),
+        vendor: editFormData.vendor.trim(),
+        amount: parseFloat(editFormData.amount) || 0,
+        dueDate: editFormData.dueDate ? new Date(editFormData.dueDate).toISOString() : null,
+        nextDueDate: editFormData.nextDueDate ? new Date(editFormData.nextDueDate).toISOString() : null,
+        category: editFormData.category,
+        frequency: editFormData.frequency,
+        isRecurring: editFormData.isRecurring,
+        autopayEnabled: editFormData.autopayEnabled,
+        notificationDaysBefore: parseInt(editFormData.notificationDaysBefore) || 3,
+        lateFeeAmount: parseFloat(editFormData.lateFeeAmount) || 0,
+        notes: editFormData.notes.trim()
+      };
+
+      // Validate required fields
+      if (!updateData.name || !updateData.vendor || !updateData.dueDate) {
+        setEditFormError('Name, vendor, and due date are required.');
+        return;
+      }
+
+      if (updateData.amount <= 0) {
+        setEditFormError('Amount must be greater than 0.');
+        return;
+      }
+
+      console.log('✅ Validation passed, updating bill with data:', updateData);
+      await updateBill(selectedBill.id, updateData);
+      
+      setShowEditForm(false);
+      setEditFormData({});
+      setEditFormError('');
+      toast.success('Bill updated successfully!');
+      
+      // Refresh data
+      await refetch();
+      fetchSummaryData();
+      fetchUpcomingBills(upcomingDays);
+      
+    } catch (error) {
+      console.error("Error updating bill:", error);
+      setEditFormError('Failed to update bill. Please try again.');
+      toast.error('Failed to update bill. Please try again.');
+    } finally {
+      setEditFormLoading(false);
+    }
+  };
+
+  // Handle edit form close
+  const handleCloseEditForm = () => {
+    setShowEditForm(false);
+    setEditFormData({});
+    setEditFormError('');
+  };
+
+  // Handle bill delete
+  const handleDeleteBill = (bill) => {
+    setBillToDelete(bill);
+    setShowDeleteConfirm(true);
+  };
+
+  // Confirm bill deletion
+  const confirmDeleteBill = async () => {
+    if (!billToDelete) return;
+    
+    setDeleteLoading(true);
+    try {
+      console.log('🔄 Deleting bill:', billToDelete.id);
+      await deleteBill(billToDelete.id);
+      
+      setShowDeleteConfirm(false);
+      setBillToDelete(null);
+      toast.success('Bill deleted successfully!');
+      
+      // Refresh data
+      await refetch();
+      fetchSummaryData();
+      fetchUpcomingBills(upcomingDays);
+      
+    } catch (error) {
+      console.error('❌ Error deleting bill:', error);
+      toast.error('Failed to delete bill. Please try again.');
+    } finally {
+      setDeleteLoading(false);
+    }
+  };
+
+  // Handle delete confirmation close
+  const handleCloseDeleteConfirm = () => {
+    setShowDeleteConfirm(false);
+    setBillToDelete(null);
   };
 
   // Function to process autopay
@@ -310,7 +635,10 @@ function Bills() {
       console.log('✅ Bills summary response:', response.data);
       
       if (response.data && response.data.success) {
+        console.log('📊 Setting summary data:', response.data.data);
         setSummaryData(response.data.data);
+      } else {
+        console.log('⚠️ Summary response not successful:', response.data);
       }
     } catch (error) {
       console.error('❌ Error fetching bills summary:', error);
@@ -330,10 +658,23 @@ function Bills() {
       console.log('✅ Upcoming bills response:', response.data);
       
       if (response.data && response.data.success) {
-        setUpcomingBills(response.data.data || []);
+        // Handle the response format: { success: true, data: [] }
+        const bills = response.data.data || [];
+        console.log('📋 Upcoming bills data from API:', bills);
+        setUpcomingBills(bills);
+      } else {
+        console.warn('⚠️ Upcoming bills response not successful:', response.data);
+        // Fallback: calculate upcoming bills from main bills list
+        const calculatedBills = calculateUpcomingBills(bills, days);
+        console.log('📋 Using calculated upcoming bills:', calculatedBills);
+        setUpcomingBills(calculatedBills);
       }
     } catch (error) {
       console.error('❌ Error fetching upcoming bills:', error);
+      // Fallback: calculate upcoming bills from main bills list
+      const calculatedBills = calculateUpcomingBills(bills, days);
+      console.log('📋 Using calculated upcoming bills as fallback:', calculatedBills);
+      setUpcomingBills(calculatedBills);
     } finally {
       setUpcomingLoading(false);
     }
@@ -390,14 +731,16 @@ function Bills() {
       
       // Handle the response - detectBills from useBills hook returns the response directly
       if (response && response.data && response.data.success) {
-        setAiDetectionResults(response.data.data);
+        const detectionData = response.data.data;
+        console.log('📋 AI Detection data:', detectionData);
+        setAiDetectionResults(detectionData);
         setShowAiDetectionModal(true);
         
         // Show appropriate message based on results
-        if (response.data.data.detected > 0) {
-          toast.success(`AI detected ${response.data.data.detected} potential bills!`);
+        if (detectionData.detected > 0) {
+          toast.success(`AI detected ${detectionData.detected} potential bills!`);
         } else {
-          toast(response.data.data.message || 'No bills detected. Try adjusting the parameters.', {
+          toast(detectionData.message || 'No bills detected. Try adjusting the parameters.', {
             icon: 'ℹ️',
             style: {
               background: '#3b82f6',
@@ -407,7 +750,7 @@ function Bills() {
         }
         
         // Refresh bills list if any were detected
-        if (response.data.data.detected > 0) {
+        if (detectionData.detected > 0) {
           await refetch();
           fetchSummaryData();
           fetchUpcomingBills(upcomingDays);
@@ -442,41 +785,111 @@ function Bills() {
     }, 100);
   };
 
-  const toggleAutopay = async (billId, enabled) => {
+
+  // Handle mark as paid - open payment form
+  const handleMarkAsPaid = (bill) => {
+    setBillToPay(bill);
+    setPaymentFormData({
+      paidAmount: bill.amount || '',
+      paidDate: new Date().toISOString().split('T')[0] // Today's date in YYYY-MM-DD format
+    });
+    setShowPaymentForm(true);
+    setPaymentFormError('');
+  };
+
+  // Handle payment form submission
+  const handlePaymentSubmit = async (e) => {
+    e.preventDefault();
+    setPaymentFormLoading(true);
+    setPaymentFormError('');
+
     try {
-      console.log('Toggling autopay for bill:', billId, 'to:', enabled);
+      console.log('🔄 Marking bill as paid with payment data:', paymentFormData);
       
-      // Use the hook method instead of direct service call
-      await updateBill(billId, { autopayEnabled: enabled });
-      toast.success(`Auto-pay ${enabled ? 'enabled' : 'disabled'} successfully`);
-    } catch (error) {
-      console.error("Error updating autopay:", error);
-      toast.error('Failed to update auto-pay setting. Please try again.');
-    }
-  };
+      // Prepare payment data according to API specification
+      const paymentData = {
+        paidAmount: parseFloat(paymentFormData.paidAmount) || 0,
+        paidDate: new Date(paymentFormData.paidDate).toISOString()
+      };
 
-  // Simple test function to manually toggle autopay
-  const testToggle = (billId) => {
-    const bill = bills.find(b => b.id === billId);
-    if (bill) {
-      const newValue = !bill.autopay_enabled;
-      console.log('Test toggle for bill:', billId, 'from:', bill.autopay_enabled, 'to:', newValue);
-      toggleAutopay(billId, newValue);
-    }
-  };
+      // Validate payment data
+      if (paymentData.paidAmount <= 0) {
+        setPaymentFormError('Paid amount must be greater than 0.');
+        return;
+      }
 
-  const markAsPaid = async (billId) => {
-    try {
-      // Use the hook method instead of direct service call
-      await markBillAsPaid(billId, { 
-        status: 'paid', 
-        lastPaidDate: format(new Date(), 'yyyy-MM-dd') 
+      if (!paymentFormData.paidDate) {
+        setPaymentFormError('Payment date is required.');
+        return;
+      }
+
+      console.log('✅ Validation passed, marking bill as paid with data:', paymentData);
+      console.log('🔄 Before payment - Bill status:', billToPay.status);
+      
+      // OPTIMISTIC UPDATE: Immediately mark bill as paid and remove from list
+      setPaidBills(prev => {
+        const newSet = new Set(prev).add(billToPay.id);
+        console.log('✅ Optimistic update: Bill marked as paid and removed from list', {
+          billId: billToPay.id,
+          paidBills: Array.from(newSet)
+        });
+        return newSet;
       });
-      toast.success('Bill marked as paid successfully');
+      
+      // Close payment form immediately for better UX
+      setShowPaymentForm(false);
+      setBillToPay(null);
+      setPaymentFormData({ paidAmount: '', paidDate: '' });
+      setPaymentFormError('');
+      
+      // Show success toast immediately
+      toast.success('Bill marked as paid and removed from list!');
+      
+      // Process payment with backend
+      await markBillAsPaid(billToPay.id, paymentData);
+      console.log('✅ After payment - Bill should be marked as paid');
+      
+      // Add a small delay to ensure backend has processed the update
+      await new Promise(resolve => setTimeout(resolve, 500));
+      
+      // Explicit refresh to ensure all data is updated
+      await refetch();
+      fetchSummaryData();
+      fetchUpcomingBills(upcomingDays);
+      
+      // Keep bill in processing set to maintain removal from list
+      // The bill will be permanently removed from the list after successful payment
+      console.log('✅ Bill will remain hidden from list after successful payment');
+      
+      console.log('✅ All data refreshed after marking as paid');
+      
     } catch (error) {
       console.error("Error marking bill as paid:", error);
+      
+      // Remove from paid bills set on error (restore bill to list)
+      setPaidBills(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(billToPay.id);
+        console.log('❌ Error: Bill restored to list due to payment failure', {
+          billId: billToPay.id,
+          paidBills: Array.from(newSet)
+        });
+        return newSet;
+      });
+      
+      setPaymentFormError('Failed to mark bill as paid. Please try again.');
       toast.error('Failed to mark bill as paid. Please try again.');
+    } finally {
+      setPaymentFormLoading(false);
     }
+  };
+
+  // Handle payment form close
+  const handleClosePaymentForm = () => {
+    setShowPaymentForm(false);
+    setBillToPay(null);
+    setPaymentFormData({ paidAmount: '', paidDate: '' });
+    setPaymentFormError('');
   };
 
   const handleAddBill = async (e) => {
@@ -484,16 +897,22 @@ function Bills() {
     try {
       console.log('🔄 Creating bill with form data:', formData);
       
-      // Ensure due_date is set
-      if (!formData.due_date) {
+      // Ensure dueDate is set
+      if (!formData.dueDate) {
         setFormError('Please select a due date.');
         return;
       }
       
-      const parsed = billCreateSchema.safeParse({
+      // Prepare data for validation
+      const billData = {
         ...formData,
         amount: parseFloat(formData.amount || '0'),
-      });
+        dueDate: formData.dueDate ? new Date(formData.dueDate).toISOString() : '',
+        notificationDaysBefore: parseInt(formData.notificationDaysBefore || 3),
+        lateFeeAmount: parseFloat(formData.lateFeeAmount || 0)
+      };
+      
+      const parsed = billCreateSchema.safeParse(billData);
       
       console.log('📋 Validation result:', parsed);
       
@@ -505,16 +924,32 @@ function Bills() {
       }
 
       console.log('✅ Validation passed, creating bill with data:', parsed.data);
+      console.log('🔄 Sending to backend:', {
+        name: parsed.data.name,
+        vendor: parsed.data.vendor,
+        amount: parsed.data.amount,
+        dueDate: parsed.data.dueDate,
+        category: parsed.data.category,
+        frequency: parsed.data.frequency,
+        isRecurring: parsed.data.isRecurring,
+        autopayEnabled: parsed.data.autopayEnabled,
+        notificationDaysBefore: parsed.data.notificationDaysBefore,
+        lateFeeAmount: parsed.data.lateFeeAmount
+      });
       await createBill(parsed.data, user?.id);
       
       setShowAddForm(false);
       setFormData({
-        name: "Electric Bill",
-        vendor: "ConEd",
-        amount: "89.99",
-        due_date: "",
+        name: "",
+        vendor: "",
+        amount: "",
+        dueDate: "",
         category: "utilities",
-        frequency: "monthly"
+        frequency: "monthly",
+        isRecurring: true,
+        autopayEnabled: false,
+        notificationDaysBefore: 3,
+        lateFeeAmount: 0
       });
       setFormError('');
       toast.success('Bill created successfully!');
@@ -615,7 +1050,7 @@ function Bills() {
               Add Bill
             </Button>
             <Button 
-              onClick={handleProcessAutopay}
+              onClick={handleOpenAutopayConfig}
               disabled={isProcessingAutopay}
               className="bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white"
             >
@@ -719,7 +1154,7 @@ function Bills() {
         </div>
 
         {/* Summary Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {/* Active Bills */}
           <motion.div
             whileHover={{ 
@@ -742,7 +1177,7 @@ function Bills() {
                       {summaryLoading ? (
                         <Loader2 className="w-6 h-6 animate-spin" />
                       ) : (
-                        summaryData?.totalActiveBills || 0
+                        summaryData?.totalActiveBills || calculateSummaryFromBills(bills).totalActiveBills
                       )}
                     </p>
                     <p className="text-sm text-gray-500">Currently tracking</p>
@@ -777,7 +1212,7 @@ function Bills() {
                       {summaryLoading ? (
                         <Loader2 className="w-6 h-6 animate-spin" />
                       ) : (
-                        `$${(summaryData?.totalMonthlyAmount || 0).toFixed(2)}`
+                        `$${(summaryData?.totalMonthlyAmount || calculateSummaryFromBills(bills).totalMonthlyAmount).toFixed(2)}`
                       )}
                     </p>
                     <p className="text-sm text-green-600">Total recurring</p>
@@ -812,11 +1247,11 @@ function Bills() {
                       {summaryLoading ? (
                         <Loader2 className="w-6 h-6 animate-spin" />
                       ) : (
-                        summaryData?.upcomingBills || 0
+                        summaryData?.upcomingBills || calculateSummaryFromBills(bills).upcomingBills
                       )}
                     </p>
                     <p className="text-sm text-orange-600">
-                      {summaryData?.overdueBills || 0} overdue
+                      {summaryData?.overdueBills || calculateSummaryFromBills(bills).overdueBills} overdue
                     </p>
                   </div>
                   <div className="w-12 h-12 bg-orange-100 rounded-lg flex items-center justify-center">
@@ -826,7 +1261,90 @@ function Bills() {
               </CardContent>
             </Card>
           </motion.div>
+
+          {/* AI Detected Bills */}
+          <motion.div
+            whileHover={{ 
+              scale: 1.02,
+              backgroundColor: "rgba(147, 51, 234, 0.05)",
+              boxShadow: "0 8px 25px rgba(147, 51, 234, 0.15)"
+            }}
+            transition={{ 
+              duration: 0.2,
+              ease: "easeInOut"
+            }}
+            className="cursor-pointer"
+          >
+            <Card className="bg-white shadow-sm border-0 hover:border-purple-200 transition-all duration-200">
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-gray-600 mb-1">AI Detected</p>
+                    <p className="text-2xl font-bold text-gray-900">
+                      {summaryLoading ? (
+                        <Loader2 className="w-6 h-6 animate-spin" />
+                      ) : (
+                        summaryData?.aiDetectedBills || calculateSummaryFromBills(bills).aiDetectedBills
+                      )}
+                    </p>
+                    <p className="text-sm text-purple-600">Smart detection</p>
+                  </div>
+                  <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
+                    <Brain className="w-6 h-6 text-purple-600" />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
         </div>
+
+        {/* Bills Breakdown Section */}
+        {(summaryData?.billsByCategory && Object.keys(summaryData.billsByCategory).length > 0) || 
+         (summaryData?.billsByFrequency && Object.keys(summaryData.billsByFrequency).length > 0) ? (
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Bills by Category */}
+            {summaryData?.billsByCategory && Object.keys(summaryData.billsByCategory).length > 0 && (
+              <div className="bg-white rounded-lg shadow-sm border-0">
+                <div className="p-6 border-b border-gray-200">
+                  <h3 className="text-lg font-semibold text-gray-900">Bills by Category</h3>
+                </div>
+                <div className="p-6">
+                  <div className="space-y-3">
+                    {Object.entries(summaryData.billsByCategory).map(([category, count]) => (
+                      <div key={category} className="flex items-center justify-between">
+                        <span className="text-sm font-medium text-gray-700 capitalize">
+                          {category.replace('_', ' ')}
+                        </span>
+                        <span className="text-sm text-gray-600">{count} bills</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Bills by Frequency */}
+            {summaryData?.billsByFrequency && Object.keys(summaryData.billsByFrequency).length > 0 && (
+              <div className="bg-white rounded-lg shadow-sm border-0">
+                <div className="p-6 border-b border-gray-200">
+                  <h3 className="text-lg font-semibold text-gray-900">Bills by Frequency</h3>
+                </div>
+                <div className="p-6">
+                  <div className="space-y-3">
+                    {Object.entries(summaryData.billsByFrequency).map(([frequency, count]) => (
+                      <div key={frequency} className="flex items-center justify-between">
+                        <span className="text-sm font-medium text-gray-700 capitalize">
+                          {frequency}
+                        </span>
+                        <span className="text-sm text-gray-600">{count} bills</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        ) : null}
 
         {/* Upcoming Bills Section */}
         <div className="bg-white rounded-lg shadow-sm border-0">
@@ -911,21 +1429,24 @@ function Bills() {
                     </div>
 
                     <div className="flex items-center justify-between pt-3 border-t border-gray-200">
-                      <div className="flex items-center space-x-2">
-                        <Switch
-                          checked={bill.autopayEnabled || bill.autopay_enabled || false}
-                          onCheckedChange={(enabled) => toggleAutopay(bill.id, enabled)}
-                        />
-                        <Label className="text-sm text-gray-600">Auto-pay</Label>
-                      </div>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => markBillAsPaid(bill.id)}
-                        className="text-xs"
-                      >
-                        Mark Paid
-                      </Button>
+                      {getEffectiveStatus(bill) !== 'paid' && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleMarkAsPaid(bill)}
+                          className="text-xs"
+                          disabled={processingBills.has(bill.id)}
+                        >
+                          {processingBills.has(bill.id) ? (
+                            <>
+                              <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                              Processing...
+                            </>
+                          ) : (
+                            'Mark Paid'
+                          )}
+                        </Button>
+                      )}
                     </div>
                   </motion.div>
                 ))}
@@ -1010,9 +1531,9 @@ function Bills() {
             ) : (
               <>
                 <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                  {bills.map((bill) => (
+                  {bills.filter(bill => getEffectiveStatus(bill) !== 'paid').map((bill) => (
                   <motion.div
-                    key={bill.id}
+                    key={`${bill.id}-${processingBills.has(bill.id) ? 'processing' : 'normal'}`}
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     className="bg-gray-50 rounded-lg border border-gray-200 p-6 hover:shadow-md transition-shadow"
@@ -1023,10 +1544,19 @@ function Bills() {
                         <p className="text-sm text-gray-500">{bill.vendor}</p>
                       </div>
                       <Badge 
-                        variant={bill.status === 'paid' ? 'default' : 'secondary'}
-                        className={bill.status === 'paid' ? 'bg-green-100 text-green-800' : 'bg-yellow-100 text-yellow-800'}
+                        variant={getEffectiveStatus(bill) === 'paid' ? 'default' : 'secondary'}
+                        className={
+                          getEffectiveStatus(bill) === 'paid' 
+                            ? 'bg-green-100 text-green-800' 
+                            : getEffectiveStatus(bill) === 'overdue' 
+                            ? 'bg-red-100 text-red-800'
+                            : 'bg-yellow-100 text-yellow-800'
+                        }
                       >
-                        {bill.status === 'paid' ? 'Paid' : 'Upcoming'}
+                        {getEffectiveStatus(bill) === 'paid' ? 'Paid' : 
+                         getEffectiveStatus(bill) === 'pending' ? 'Pending' : 
+                         getEffectiveStatus(bill) === 'overdue' ? 'Overdue' :
+                         getEffectiveStatus(bill) || 'Pending'}
                       </Badge>
                     </div>
 
@@ -1035,12 +1565,22 @@ function Bills() {
                         <span className="text-sm text-gray-600">Amount</span>
                         <span className="font-semibold text-gray-900">${bill.amount}</span>
                       </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm text-gray-600">Due Date</span>
-                        <span className="text-sm text-gray-900">
-                          {format(new Date(bill.due_date), 'MMM d, yyyy')}
-                        </span>
-                      </div>
+                      {getEffectiveStatus(bill) !== 'paid' && (
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm text-gray-600">Due Date</span>
+                          <span className="text-sm text-gray-900">
+                            {format(new Date(bill.due_date), 'MMM d, yyyy')}
+                          </span>
+                        </div>
+                      )}
+                      {getEffectiveStatus(bill) === 'paid' && (
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm text-gray-600">Paid Date</span>
+                          <span className="text-sm text-green-600 font-medium">
+                            {format(new Date(), 'MMM d, yyyy')}
+                          </span>
+                        </div>
+                      )}
                       <div className="flex items-center justify-between">
                         <span className="text-sm text-gray-600">Frequency</span>
                         <span className="text-sm text-gray-900 capitalize">{bill.frequency}</span>
@@ -1048,21 +1588,25 @@ function Bills() {
                     </div>
 
                     <div className="flex items-center justify-between pt-4 border-t border-gray-200">
-                      <div className="flex items-center space-x-2">
-                        <Switch
-                          checked={bill.autopay_enabled || false}
-                          onCheckedChange={(enabled) => toggleAutopay(bill.id, enabled)}
-                        />
-                        <Label className="text-sm text-gray-600">Auto-pay</Label>
+                      <div className="flex gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleGetBillDetails(bill.id)}
+                          className="text-xs"
+                        >
+                          View Details
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => handleDeleteBill(bill)}
+                          className="text-xs text-red-600 hover:text-red-700 hover:bg-red-50"
+                        >
+                          <X className="w-3 h-3 mr-1" />
+                          Delete
+                        </Button>
                       </div>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => handleGetBillDetails(bill.id)}
-                        className="text-xs"
-                      >
-                        View Details
-                      </Button>
                     </div>
                   </motion.div>
                 ))}
@@ -1142,12 +1686,12 @@ function Bills() {
                     {/* Right Column */}
                     <div className="space-y-4">
                       <div>
-                        <Label htmlFor="due_date">Due Date</Label>
+                        <Label htmlFor="dueDate">Due Date</Label>
                         <Input
-                          id="due_date"
+                          id="dueDate"
                           type="date"
-                          value={formData.due_date}
-                          onChange={(e) => setFormData({ ...formData, due_date: e.target.value })}
+                          value={formData.dueDate}
+                          onChange={(e) => setFormData({ ...formData, dueDate: e.target.value })}
                         />
                       </div>
                       <div>
@@ -1177,6 +1721,54 @@ function Bills() {
                           <option value="quarterly">Quarterly</option>
                           <option value="yearly">Yearly</option>
                         </select>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Additional Settings Row */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="space-y-4">
+                      <div className="flex items-center space-x-2">
+                        <Switch
+                          id="isRecurring"
+                          checked={formData.isRecurring}
+                          onCheckedChange={(checked) => setFormData({ ...formData, isRecurring: checked })}
+                        />
+                        <Label htmlFor="isRecurring">Recurring Bill</Label>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <Switch
+                          id="autopayEnabled"
+                          checked={formData.autopayEnabled}
+                          onCheckedChange={(checked) => setFormData({ ...formData, autopayEnabled: checked })}
+                        />
+                        <Label htmlFor="autopayEnabled">Enable Auto-pay</Label>
+                      </div>
+                    </div>
+                    <div className="space-y-4">
+                      <div>
+                        <Label htmlFor="notificationDaysBefore">Notification Days Before</Label>
+                        <Input
+                          id="notificationDaysBefore"
+                          type="number"
+                          min="1"
+                          max="30"
+                          value={formData.notificationDaysBefore}
+                          onChange={(e) => setFormData({ ...formData, notificationDaysBefore: parseInt(e.target.value) || 3 })}
+                          placeholder="3"
+                        />
+                      </div>
+                      <div>
+                        <Label htmlFor="lateFeeAmount">Late Fee Amount</Label>
+                        <Input
+                          id="lateFeeAmount"
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={formData.lateFeeAmount}
+                          onChange={(e) => setFormData({ ...formData, lateFeeAmount: parseFloat(e.target.value) || 0 })}
+                          placeholder="0.00"
+                        />
                       </div>
                     </div>
                   </div>
@@ -1474,6 +2066,757 @@ function Bills() {
                   >
                     Process Again
                   </Button>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Bill Details Modal */}
+        <AnimatePresence>
+          {showBillDetailsModal && selectedBill && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50"
+              onClick={handleCloseBillDetailsModal}
+            >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="p-6 border-b border-gray-200">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <Receipt className="w-6 h-6 text-purple-600" />
+                      <h2 className="text-xl font-semibold text-gray-900">Bill Details</h2>
+                    </div>
+                    <button
+                      onClick={handleCloseBillDetailsModal}
+                      className="text-gray-400 hover:text-gray-600 transition-colors"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="p-6">
+                  {billDetailsLoading ? (
+                    <div className="flex items-center justify-center py-8">
+                      <Loader2 className="w-6 h-6 animate-spin text-purple-600" />
+                      <span className="ml-2 text-gray-600">Loading bill details...</span>
+                    </div>
+                  ) : (
+                    <div className="space-y-6">
+                      {/* Bill Header */}
+                      <div className="bg-gray-50 rounded-lg p-4">
+                        <div className="flex items-start justify-between mb-4">
+                          <div>
+                            <h3 className="text-xl font-semibold text-gray-900">{selectedBill.name}</h3>
+                            <p className="text-gray-600">{selectedBill.vendor}</p>
+                          </div>
+                          <div className="text-right">
+                            <p className="text-2xl font-bold text-gray-900">${selectedBill.amount}</p>
+                            <Badge 
+                              variant={getEffectiveStatus(selectedBill) === 'paid' ? 'default' : 'secondary'}
+                              className={
+                                getEffectiveStatus(selectedBill) === 'paid' 
+                                  ? 'bg-green-100 text-green-800' 
+                                  : getEffectiveStatus(selectedBill) === 'overdue' 
+                                  ? 'bg-red-100 text-red-800'
+                                  : 'bg-yellow-100 text-yellow-800'
+                              }
+                            >
+                              {getEffectiveStatus(selectedBill) === 'paid' ? 'Paid' : 
+                               getEffectiveStatus(selectedBill) === 'pending' ? 'Pending' : 
+                               getEffectiveStatus(selectedBill) === 'overdue' ? 'Overdue' :
+                               getEffectiveStatus(selectedBill) || 'Pending'}
+                            </Badge>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Bill Information Grid */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {/* Basic Information */}
+                        <div className="space-y-4">
+                          <h4 className="text-lg font-semibold text-gray-900">Basic Information</h4>
+                          <div className="space-y-3">
+                            <div className="flex justify-between">
+                              <span className="text-gray-600">Category:</span>
+                              <span className="font-medium capitalize">{selectedBill.category}</span>
+                            </div>
+                            {selectedBill.subcategory && (
+                              <div className="flex justify-between">
+                                <span className="text-gray-600">Subcategory:</span>
+                                <span className="font-medium capitalize">{selectedBill.subcategory}</span>
+                              </div>
+                            )}
+                            <div className="flex justify-between">
+                              <span className="text-gray-600">Frequency:</span>
+                              <span className="font-medium capitalize">{selectedBill.frequency}</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-gray-600">Due Date:</span>
+                              <span className="font-medium">
+                                {format(new Date(selectedBill.dueDate), 'MMM d, yyyy')}
+                              </span>
+                            </div>
+                            {selectedBill.nextDueDate && (
+                              <div className="flex justify-between">
+                                <span className="text-gray-600">Next Due:</span>
+                                <span className="font-medium">
+                                  {format(new Date(selectedBill.nextDueDate), 'MMM d, yyyy')}
+                                </span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Payment Information */}
+                        <div className="space-y-4">
+                          <h4 className="text-lg font-semibold text-gray-900">Payment Information</h4>
+                          <div className="space-y-3">
+                            {selectedBill.autopayAccount && (
+                              <div className="flex justify-between">
+                                <span className="text-gray-600">Auto-pay Account:</span>
+                                <span className="font-medium">{selectedBill.autopayAccount}</span>
+                              </div>
+                            )}
+                            {selectedBill.paymentMethod && (
+                              <div className="flex justify-between">
+                                <span className="text-gray-600">Payment Method:</span>
+                                <span className="font-medium capitalize">{selectedBill.paymentMethod}</span>
+                              </div>
+                            )}
+                            {selectedBill.lastPaidDate && (
+                              <div className="flex justify-between">
+                                <span className="text-gray-600">Last Paid:</span>
+                                <span className="font-medium">
+                                  {format(new Date(selectedBill.lastPaidDate), 'MMM d, yyyy')}
+                                </span>
+                              </div>
+                            )}
+                            {selectedBill.lastPaidAmount && (
+                              <div className="flex justify-between">
+                                <span className="text-gray-600">Last Amount:</span>
+                                <span className="font-medium">${selectedBill.lastPaidAmount}</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Additional Information */}
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {/* Settings */}
+                        <div className="space-y-4">
+                          <h4 className="text-lg font-semibold text-gray-900">Settings</h4>
+                          <div className="space-y-3">
+                            <div className="flex justify-between">
+                              <span className="text-gray-600">Recurring:</span>
+                              <span className="font-medium">{selectedBill.isRecurring ? 'Yes' : 'No'}</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-gray-600">AI Detected:</span>
+                              <span className="font-medium">{selectedBill.aiDetected ? 'Yes' : 'No'}</span>
+                            </div>
+                            {selectedBill.confidenceScore && (
+                              <div className="flex justify-between">
+                                <span className="text-gray-600">Confidence Score:</span>
+                                <span className="font-medium">{(selectedBill.confidenceScore * 100).toFixed(1)}%</span>
+                              </div>
+                            )}
+                            <div className="flex justify-between">
+                              <span className="text-gray-600">Notification Days:</span>
+                              <span className="font-medium">{selectedBill.notificationDaysBefore} days</span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-gray-600">Late Fee:</span>
+                              <span className="font-medium">${selectedBill.lateFeeAmount}</span>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Timestamps */}
+                        <div className="space-y-4">
+                          <h4 className="text-lg font-semibold text-gray-900">Timestamps</h4>
+                          <div className="space-y-3">
+                            <div className="flex justify-between">
+                              <span className="text-gray-600">Created:</span>
+                              <span className="font-medium text-sm">
+                                {format(new Date(selectedBill.createdAt), 'MMM d, yyyy h:mm a')}
+                              </span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-gray-600">Updated:</span>
+                              <span className="font-medium text-sm">
+                                {format(new Date(selectedBill.updatedAt), 'MMM d, yyyy h:mm a')}
+                              </span>
+                            </div>
+                            <div className="flex justify-between">
+                              <span className="text-gray-600">Reminder Sent:</span>
+                              <span className="font-medium">{selectedBill.reminderSent ? 'Yes' : 'No'}</span>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Notes */}
+                      {selectedBill.notes && (
+                        <div className="space-y-2">
+                          <h4 className="text-lg font-semibold text-gray-900">Notes</h4>
+                          <div className="bg-gray-50 rounded-lg p-4">
+                            <p className="text-gray-700">{selectedBill.notes}</p>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Action Buttons */}
+                      <div className="flex gap-3 pt-4 border-t border-gray-200">
+                        {getEffectiveStatus(selectedBill) !== 'paid' && (
+                          <Button
+                            onClick={() => handleMarkAsPaid(selectedBill)}
+                            className="flex-1 bg-green-600 hover:bg-green-700"
+                            disabled={processingBills.has(selectedBill.id)}
+                          >
+                            {processingBills.has(selectedBill.id) ? (
+                              <>
+                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                                Processing...
+                              </>
+                            ) : (
+                              <>
+                                <CheckCircle className="w-4 h-4 mr-2" />
+                                Mark as Paid
+                              </>
+                            )}
+                          </Button>
+                        )}
+                        <Button
+                          onClick={() => {
+                            handleCloseBillDetailsModal();
+                            handleEditBill(selectedBill);
+                          }}
+                          variant="outline"
+                          className="flex-1"
+                        >
+                          <Settings className="w-4 h-4 mr-2" />
+                          Edit Bill
+                        </Button>
+                        <Button
+                          onClick={() => {
+                            handleCloseBillDetailsModal();
+                            handleDeleteBill(selectedBill);
+                          }}
+                          variant="outline"
+                          className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                        >
+                          <X className="w-4 h-4 mr-2" />
+                          Delete
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Bill Edit Form Modal */}
+        <AnimatePresence>
+          {showEditForm && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50"
+              onClick={handleCloseEditForm}
+            >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="p-6 border-b border-gray-200">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <Settings className="w-6 h-6 text-purple-600" />
+                      <h2 className="text-xl font-semibold text-gray-900">Edit Bill</h2>
+                    </div>
+                    <button
+                      onClick={handleCloseEditForm}
+                      className="text-gray-400 hover:text-gray-600 transition-colors"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="p-6">
+                  <form onSubmit={handleEditBillSubmit} className="space-y-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {/* Left Column */}
+                      <div className="space-y-4">
+                        <div>
+                          <Label htmlFor="edit-name">Bill Name</Label>
+                          <Input
+                            id="edit-name"
+                            value={editFormData.name || ''}
+                            onChange={(e) => setEditFormData({ ...editFormData, name: e.target.value })}
+                            placeholder="Internet Service"
+                            required
+                          />
+                        </div>
+                        <div>
+                          <Label htmlFor="edit-vendor">Vendor</Label>
+                          <Input
+                            id="edit-vendor"
+                            value={editFormData.vendor || ''}
+                            onChange={(e) => setEditFormData({ ...editFormData, vendor: e.target.value })}
+                            placeholder="Comcast"
+                            required
+                          />
+                        </div>
+                        <div>
+                          <Label htmlFor="edit-amount">Amount</Label>
+                          <Input
+                            id="edit-amount"
+                            type="number"
+                            step="0.01"
+                            value={editFormData.amount || ''}
+                            onChange={(e) => setEditFormData({ ...editFormData, amount: e.target.value })}
+                            placeholder="79.99"
+                            required
+                          />
+                        </div>
+                        <div>
+                          <Label htmlFor="edit-dueDate">Due Date</Label>
+                          <Input
+                            id="edit-dueDate"
+                            type="date"
+                            value={editFormData.dueDate || ''}
+                            onChange={(e) => setEditFormData({ ...editFormData, dueDate: e.target.value })}
+                            required
+                          />
+                        </div>
+                        <div>
+                          <Label htmlFor="edit-nextDueDate">Next Due Date (Optional)</Label>
+                          <Input
+                            id="edit-nextDueDate"
+                            type="date"
+                            value={editFormData.nextDueDate || ''}
+                            onChange={(e) => setEditFormData({ ...editFormData, nextDueDate: e.target.value })}
+                          />
+                        </div>
+                      </div>
+
+                      {/* Right Column */}
+                      <div className="space-y-4">
+                        <div>
+                          <Label htmlFor="edit-category">Category</Label>
+                          <select
+                            id="edit-category"
+                            value={editFormData.category || 'utilities'}
+                            onChange={(e) => setEditFormData({ ...editFormData, category: e.target.value })}
+                            className="w-full p-2 border border-gray-300 rounded-md"
+                          >
+                            <option value="utilities">Utilities</option>
+                            <option value="rent">Rent</option>
+                            <option value="insurance">Insurance</option>
+                            <option value="subscription">Subscription</option>
+                            <option value="loans">Loans</option>
+                            <option value="other">Other</option>
+                          </select>
+                        </div>
+                        <div>
+                          <Label htmlFor="edit-frequency">Frequency</Label>
+                          <select
+                            id="edit-frequency"
+                            value={editFormData.frequency || 'monthly'}
+                            onChange={(e) => setEditFormData({ ...editFormData, frequency: e.target.value })}
+                            className="w-full p-2 border border-gray-300 rounded-md"
+                          >
+                            <option value="monthly">Monthly</option>
+                            <option value="quarterly">Quarterly</option>
+                            <option value="yearly">Yearly</option>
+                            <option value="weekly">Weekly</option>
+                            <option value="one-time">One-time</option>
+                          </select>
+                        </div>
+                        <div>
+                          <Label htmlFor="edit-notificationDays">Notification Days Before</Label>
+                          <Input
+                            id="edit-notificationDays"
+                            type="number"
+                            min="1"
+                            max="30"
+                            value={editFormData.notificationDaysBefore || 3}
+                            onChange={(e) => setEditFormData({ ...editFormData, notificationDaysBefore: parseInt(e.target.value) || 3 })}
+                            placeholder="3"
+                          />
+                        </div>
+                        <div>
+                          <Label htmlFor="edit-lateFee">Late Fee Amount</Label>
+                          <Input
+                            id="edit-lateFee"
+                            type="number"
+                            step="0.01"
+                            min="0"
+                            value={editFormData.lateFeeAmount || 0}
+                            onChange={(e) => setEditFormData({ ...editFormData, lateFeeAmount: parseFloat(e.target.value) || 0 })}
+                            placeholder="0.00"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Additional Settings Row */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div className="space-y-4">
+                        <div className="flex items-center space-x-2">
+                          <Switch
+                            id="edit-isRecurring"
+                            checked={editFormData.isRecurring || false}
+                            onCheckedChange={(checked) => setEditFormData({ ...editFormData, isRecurring: checked })}
+                          />
+                          <Label htmlFor="edit-isRecurring">Recurring Bill</Label>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <Switch
+                            id="edit-autopayEnabled"
+                            checked={editFormData.autopayEnabled || false}
+                            onCheckedChange={(checked) => setEditFormData({ ...editFormData, autopayEnabled: checked })}
+                          />
+                          <Label htmlFor="edit-autopayEnabled">Enable Auto-pay</Label>
+                        </div>
+                      </div>
+                      <div className="space-y-4">
+                        <div>
+                          <Label htmlFor="edit-notes">Notes (Optional)</Label>
+                          <textarea
+                            id="edit-notes"
+                            value={editFormData.notes || ''}
+                            onChange={(e) => setEditFormData({ ...editFormData, notes: e.target.value })}
+                            placeholder="Additional notes about this bill..."
+                            className="w-full p-2 border border-gray-300 rounded-md h-20 resize-none"
+                          />
+                        </div>
+                      </div>
+                    </div>
+                    
+                    {editFormError && <FormError message={editFormError} />}
+                    
+                    <div className="flex gap-3 pt-4 border-t border-gray-200">
+                      <Button 
+                        type="button" 
+                        variant="outline" 
+                        onClick={handleCloseEditForm}
+                        className="flex-1"
+                        disabled={editFormLoading}
+                      >
+                        Cancel
+                      </Button>
+                      <Button 
+                        type="submit" 
+                        className="flex-1"
+                        disabled={editFormLoading}
+                      >
+                        {editFormLoading ? (
+                          <>
+                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                            Updating...
+                          </>
+                        ) : (
+                          'Update Bill'
+                        )}
+                      </Button>
+                    </div>
+                  </form>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Delete Confirmation Modal */}
+        <AnimatePresence>
+          {showDeleteConfirm && billToDelete && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50"
+              onClick={handleCloseDeleteConfirm}
+            >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="bg-white rounded-lg shadow-xl max-w-md w-full"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="p-6">
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
+                      <X className="w-6 h-6 text-red-600" />
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-semibold text-gray-900">Delete Bill</h3>
+                      <p className="text-sm text-gray-600">This action cannot be undone.</p>
+                    </div>
+                  </div>
+
+                  <div className="mb-6">
+                    <p className="text-gray-700 mb-2">
+                      Are you sure you want to delete this bill?
+                    </p>
+                    <div className="bg-gray-50 rounded-lg p-3">
+                      <p className="font-medium text-gray-900">{billToDelete.name}</p>
+                      <p className="text-sm text-gray-600">{billToDelete.vendor}</p>
+                      <p className="text-sm text-gray-600">${billToDelete.amount}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex gap-3">
+                    <Button
+                      onClick={handleCloseDeleteConfirm}
+                      variant="outline"
+                      className="flex-1"
+                      disabled={deleteLoading}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      onClick={confirmDeleteBill}
+                      className="flex-1 bg-red-600 hover:bg-red-700 text-white"
+                      disabled={deleteLoading}
+                    >
+                      {deleteLoading ? (
+                        <>
+                          <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                          Deleting...
+                        </>
+                      ) : (
+                        <>
+                          <X className="w-4 h-4 mr-2" />
+                          Delete Bill
+                        </>
+                      )}
+                    </Button>
+                  </div>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Payment Form Modal */}
+        <AnimatePresence>
+          {showPaymentForm && billToPay && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50"
+              onClick={handleClosePaymentForm}
+            >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="bg-white rounded-lg shadow-xl max-w-md w-full"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="p-6 border-b border-gray-200">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
+                        <CheckCircle className="w-5 h-5 text-green-600" />
+                      </div>
+                      <div>
+                        <h3 className="text-lg font-semibold text-gray-900">Mark Bill as Paid</h3>
+                        <p className="text-sm text-gray-600">{billToPay.name} - {billToPay.vendor}</p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={handleClosePaymentForm}
+                      className="text-gray-400 hover:text-gray-600 transition-colors"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="p-6">
+                  <form onSubmit={handlePaymentSubmit} className="space-y-4">
+                    <div>
+                      <Label htmlFor="paidAmount">Amount Paid</Label>
+                      <Input
+                        id="paidAmount"
+                        type="number"
+                        step="0.01"
+                        value={paymentFormData.paidAmount}
+                        onChange={(e) => setPaymentFormData({ ...paymentFormData, paidAmount: e.target.value })}
+                        placeholder="79.99"
+                        required
+                      />
+                      <p className="text-xs text-gray-500 mt-1">
+                        Original amount: ${billToPay.amount}
+                      </p>
+                    </div>
+
+                    <div>
+                      <Label htmlFor="paidDate">Payment Date</Label>
+                      <Input
+                        id="paidDate"
+                        type="date"
+                        value={paymentFormData.paidDate}
+                        onChange={(e) => setPaymentFormData({ ...paymentFormData, paidDate: e.target.value })}
+                        required
+                      />
+                    </div>
+
+                    {paymentFormError && (
+                      <div className="bg-red-50 border border-red-200 rounded-lg p-3">
+                        <p className="text-red-800 text-sm">{paymentFormError}</p>
+                      </div>
+                    )}
+
+                    <div className="flex gap-3 pt-4">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={handleClosePaymentForm}
+                        className="flex-1"
+                        disabled={paymentFormLoading}
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="submit"
+                        className="flex-1 bg-green-600 hover:bg-green-700 text-white"
+                        disabled={paymentFormLoading}
+                      >
+                        {paymentFormLoading ? (
+                          <>
+                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                            Processing...
+                          </>
+                        ) : (
+                          <>
+                            <CheckCircle className="w-4 h-4 mr-2" />
+                            Mark as Paid
+                          </>
+                        )}
+                      </Button>
+                    </div>
+                  </form>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Autopay Configuration Modal */}
+        <AnimatePresence>
+          {showAutopayConfigModal && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50"
+              onClick={handleCloseAutopayConfig}
+            >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="bg-white rounded-lg shadow-xl max-w-md w-full"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="p-6 border-b border-gray-200">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center">
+                        <CreditCard className="w-5 h-5 text-green-600" />
+                      </div>
+                      <div>
+                        <h3 className="text-lg font-semibold text-gray-900">Configure Autopay Processing</h3>
+                        <p className="text-sm text-gray-600">Set parameters for autopay processing</p>
+                      </div>
+                    </div>
+                    <button
+                      onClick={handleCloseAutopayConfig}
+                      className="text-gray-400 hover:text-gray-600 transition-colors"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="p-6">
+                  <form onSubmit={handleAutopayConfigSubmit} className="space-y-4">
+                    <div>
+                      <Label htmlFor="dryRun">Dry Run Mode</Label>
+                      <div className="flex items-center gap-3 mt-2">
+                        <Switch
+                          id="dryRun"
+                          checked={autopayConfigData.dryRun}
+                          onCheckedChange={(checked) => setAutopayConfigData({ ...autopayConfigData, dryRun: checked })}
+                        />
+                        <Label htmlFor="dryRun" className="text-sm">
+                          {autopayConfigData.dryRun ? 'Simulation Mode (No actual payments)' : 'Live Mode (Real payments will be processed)'}
+                        </Label>
+                      </div>
+                      <p className="text-xs text-gray-500 mt-1">
+                        {autopayConfigData.dryRun 
+                          ? 'This will simulate the autopay process without making actual payments.' 
+                          : 'This will process real payments for eligible bills.'}
+                      </p>
+                    </div>
+
+                    <div>
+                      <Label htmlFor="maxAmount">Maximum Amount per Bill</Label>
+                      <Input
+                        id="maxAmount"
+                        type="number"
+                        step="0.01"
+                        value={autopayConfigData.maxAmount}
+                        onChange={(e) => setAutopayConfigData({ ...autopayConfigData, maxAmount: e.target.value })}
+                        placeholder="100.00"
+                        required
+                      />
+                      <p className="text-xs text-gray-500 mt-1">
+                        Only bills with amounts up to this limit will be processed for autopay.
+                      </p>
+                    </div>
+
+                    <div className="flex gap-3 pt-4">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={handleCloseAutopayConfig}
+                        className="flex-1"
+                      >
+                        Cancel
+                      </Button>
+                      <Button
+                        type="submit"
+                        className="flex-1 bg-green-600 hover:bg-green-700 text-white"
+                      >
+                        <CreditCard className="w-4 h-4 mr-2" />
+                        Process Autopay
+                      </Button>
+                    </div>
+                  </form>
                 </div>
               </motion.div>
             </motion.div>

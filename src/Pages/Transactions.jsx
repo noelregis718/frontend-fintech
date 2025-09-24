@@ -7,16 +7,83 @@ import { FixedSizeList as List } from 'react-window';
 import { Badge } from '../components/ui/badge';
 import { Checkbox } from '../components/ui/checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
-import { CreditCard, ArrowUpRight, ArrowDownRight, Filter } from 'lucide-react';
+import { CreditCard, ArrowUpRight, ArrowDownRight, Filter, Scissors, Search } from 'lucide-react';
 import { format } from 'date-fns';
 import { TransactionService } from '../services/api/transactionService';
 import { Input } from '../components/ui/input';
 import { useDebounce } from '../hooks/useDebounce';
 import { useTransactions } from '../hooks/useTransactions';
+import SplitTransactionModal from '../components/modals/SplitTransactionModal';
+import AdvancedSearchModal from '../components/transactions/AdvancedSearchModal';
+import SearchResults from '../components/transactions/SearchResults';
+import { useAdvancedSearch } from '../hooks/useAdvancedSearch';
+import { toast } from 'react-hot-toast';
 
 export default function TransactionsPage() {
+  // Bulk selection state
+  const [selectedIds, setSelectedIds] = useState(new Set());
+  const allSelected = selectedIds.size > 0 && selectedIds.size === transactions.length;
+
+  const toggleSelectAll = () => {
+    if (allSelected) {
+      setSelectedIds(new Set());
+    } else {
+      setSelectedIds(new Set(transactions.map(t => t.id)));
+    }
+  };
+
+  const toggleSelectOne = (id) => {
+    setSelectedIds(prev => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id); else next.add(id);
+      return next;
+    });
+  };
+
+  const bulkMarkTaxDeductible = async (value) => {
+    if (selectedIds.size === 0) {
+      toast('Select at least one transaction');
+      return;
+    }
+    const ids = Array.from(selectedIds);
+    try {
+      const payload = {
+        operations: [
+          {
+            type: 'tax_deductible',
+            transactionIds: ids,
+            data: { taxDeductible: !!value }
+          }
+        ]
+      };
+      const res = await TransactionService.bulkUpdateTransactions(payload);
+      const data = res?.data?.data || res?.data;
+      toast.success(data?.message || `Updated ${ids.length} transactions`);
+      setSelectedIds(new Set());
+      await refetch();
+    } catch (e) {
+      toast.error(e?.response?.data?.message || 'Bulk update failed');
+    }
+  };
   const [search, setSearch] = useState('');
   const debounced = useDebounce(search, 400);
+  
+  // Split transaction modal state
+  const [showSplitModal, setShowSplitModal] = useState(false);
+  const [selectedTransaction, setSelectedTransaction] = useState(null);
+  const [splitLoading, setSplitLoading] = useState(false);
+  
+  // Advanced search state
+  const [showAdvancedSearch, setShowAdvancedSearch] = useState(false);
+  const [showSearchResults, setShowSearchResults] = useState(false);
+  const { 
+    searchResults, 
+    searchLoading, 
+    searchError, 
+    performSearch, 
+    clearResults, 
+    loadMore 
+  } = useAdvancedSearch();
   
   // Use the hook instead of Redux
   const { 
@@ -25,6 +92,7 @@ export default function TransactionsPage() {
     error, 
     updateFilters, 
     updateTransaction,
+    splitTransaction,
     refetch 
   } = useTransactions({ 
     search: debounced,
@@ -51,6 +119,58 @@ export default function TransactionsPage() {
       await updateTransaction(tx.id, { taxDeductible: checked });
     } catch (error) {
       console.error('Error updating transaction:', error);
+    }
+  };
+
+  const handleSplitTransaction = (transaction) => {
+    setSelectedTransaction(transaction);
+    setShowSplitModal(true);
+  };
+
+  const handleSplitSubmit = async (transactionId, splitData) => {
+    setSplitLoading(true);
+    try {
+      console.log('🔄 Splitting transaction:', transactionId, splitData);
+      await splitTransaction(transactionId, splitData);
+      toast.success('Transaction split successfully!');
+      setShowSplitModal(false);
+      setSelectedTransaction(null);
+    } catch (error) {
+      console.error('Error splitting transaction:', error);
+      toast.error('Failed to split transaction. Please try again.');
+    } finally {
+      setSplitLoading(false);
+    }
+  };
+
+  const handleCloseSplitModal = () => {
+    setShowSplitModal(false);
+    setSelectedTransaction(null);
+  };
+
+  // Advanced search handlers
+  const handleAdvancedSearch = async (searchCriteria) => {
+    try {
+      await performSearch(searchCriteria);
+      setShowAdvancedSearch(false);
+      setShowSearchResults(true);
+    } catch (error) {
+      console.error('Advanced search failed:', error);
+    }
+  };
+
+  const handleCloseAdvancedSearch = () => {
+    setShowAdvancedSearch(false);
+  };
+
+  const handleClearSearch = () => {
+    clearResults();
+    setShowSearchResults(false);
+  };
+
+  const handleLoadMore = async () => {
+    if (searchResults?.searchParams) {
+      await loadMore(searchResults.searchParams);
     }
   };
 
@@ -124,13 +244,40 @@ export default function TransactionsPage() {
             <div className="flex justify-between items-center">
                 <CardTitle>All Transactions ({transactions.length})</CardTitle>
                 <div className="flex items-center gap-2">
+                  {selectedIds.size > 0 && (
+                    <>
+                      <Button variant="outline" onClick={() => bulkMarkTaxDeductible(true)}>
+                        Mark Deductible ({selectedIds.size})
+                      </Button>
+                      <Button variant="outline" onClick={() => bulkMarkTaxDeductible(false)}>
+                        Unmark Deductible
+                      </Button>
+                    </>
+                  )}
+                  <Button
+                    variant="outline"
+                    onClick={() => setShowAdvancedSearch(true)}
+                    className="flex items-center gap-2"
+                  >
+                    <Search className="w-4 h-4" />
+                    Advanced Search
+                  </Button>
+                  {showSearchResults && (
+                    <Button
+                      variant="outline"
+                      onClick={handleClearSearch}
+                      className="text-red-600 hover:text-red-700"
+                    >
+                      Clear Search
+                    </Button>
+                  )}
                   <Button variant="outline" onClick={refetch}>
                     <Filter className="w-4 h-4 mr-2" /> Refresh
                   </Button>
                 </div>
             </div>
           </CardHeader>
-          <CardContent>
+          <CardContent className="overflow-x-auto">
             {loading ? (
               <SkeletonList rows={8} />
             ) : transactions.length === 0 ? (
@@ -138,14 +285,19 @@ export default function TransactionsPage() {
                 <p className="text-gray-500">No transactions found.</p>
               </div>
             ) : (
-            <Table>
-              <TableHeader>
+            <div className="min-w-full">
+              <Table>
+                <TableHeader>
                 <TableRow>
+                  <TableHead className="w-8 text-center">
+                    <Checkbox checked={allSelected} onCheckedChange={toggleSelectAll} />
+                  </TableHead>
                   <TableHead>Date</TableHead>
                   <TableHead>Description</TableHead>
                   <TableHead>Category</TableHead>
                   <TableHead className="text-right">Amount</TableHead>
                   <TableHead className="text-center">Tax Deductible</TableHead>
+                  <TableHead className="text-center">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -154,8 +306,20 @@ export default function TransactionsPage() {
                     const tx = transactions[index];
                     return (
                       <TableRow key={tx.id} style={style}>
+                        <TableCell className="text-center">
+                          <Checkbox checked={selectedIds.has(tx.id)} onCheckedChange={() => toggleSelectOne(tx.id)} />
+                        </TableCell>
                         <TableCell>{format(new Date(tx.date), 'MMM d, yyyy')}</TableCell>
-                        <TableCell className="font-medium">{tx.description}</TableCell>
+                        <TableCell className="font-medium">
+                          <div className="flex items-center gap-2">
+                            <span>{tx.description}</span>
+                            {tx.isSplit && (
+                              <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700">
+                                Split
+                              </Badge>
+                            )}
+                          </div>
+                        </TableCell>
                         <TableCell>
                           <Badge variant="secondary" className={`${categoryColors[tx.category] || categoryColors.other} capitalize`}>
                             {tx.category}
@@ -170,15 +334,58 @@ export default function TransactionsPage() {
                             onCheckedChange={(checked) => handleDeductibleChange(tx, checked)}
                           />
                         </TableCell>
+                        <TableCell className="text-center">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleSplitTransaction(tx)}
+                            disabled={tx.isSplit || tx.parentTransactionId}
+                            className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                          >
+                            <Scissors className="w-4 h-4 mr-1" />
+                            Split
+                          </Button>
+                        </TableCell>
                       </TableRow>
                     );
                   }}
                 </List>
               </TableBody>
             </Table>
+            </div>
             )}
           </CardContent>
         </Card>
+
+        {/* Search Results */}
+        {showSearchResults && (
+          <div className="mt-6">
+            <SearchResults
+              searchResults={searchResults}
+              loading={searchLoading}
+              error={searchError}
+              onLoadMore={handleLoadMore}
+              hasMore={searchResults?.pagination?.hasMore}
+            />
+          </div>
+        )}
+
+        {/* Advanced Search Modal */}
+        <AdvancedSearchModal
+          isOpen={showAdvancedSearch}
+          onClose={handleCloseAdvancedSearch}
+          onSearch={handleAdvancedSearch}
+          loading={searchLoading}
+        />
+
+        {/* Split Transaction Modal */}
+        <SplitTransactionModal
+          isOpen={showSplitModal}
+          onClose={handleCloseSplitModal}
+          transaction={selectedTransaction}
+          onSplit={handleSplitSubmit}
+          loading={splitLoading}
+        />
       </div>
     </div>
   );

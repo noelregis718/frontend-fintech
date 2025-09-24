@@ -71,6 +71,12 @@ export function useTransactions(initialParams = {}) {
 		await execute();
 	}, [execute]);
 
+	const splitTransaction = useCallback(async (id, splitData) => {
+		console.log('🔄 useTransactions - Splitting transaction:', id, splitData);
+		await TransactionService.splitTransaction(id, splitData);
+		await execute();
+	}, [execute]);
+
 	// Transform all transactions - handle different response structures safely
 	const transformedTransactions = React.useMemo(() => {
 		// Handle different possible response structures
@@ -115,6 +121,7 @@ export function useTransactions(initialParams = {}) {
 		createTransaction,
 		updateTransaction,
 		deleteTransaction,
+		splitTransaction,
 		refetch: execute,
 	};
 }

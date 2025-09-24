@@ -115,9 +115,19 @@ export class BillService {
 	}
 
 	static async getUpcomingBills(params = {}) {
-		const query = new URLSearchParams(params).toString();
-		console.log('🚀 BillService.getUpcomingBills - Calling real backend:', `/bills/upcoming${query ? `?${query}` : ''}`);
-		const response = await apiClient.get(`/bills/upcoming${query ? `?${query}` : ''}`);
+		// Ensure days parameter is properly formatted
+		const cleanParams = {};
+		if (params.days) {
+			cleanParams.days = parseInt(params.days) || 30;
+		}
+		
+		const query = new URLSearchParams(cleanParams).toString();
+		const url = `/bills/upcoming${query ? `?${query}` : ''}`;
+		
+		console.log('🚀 BillService.getUpcomingBills - Calling real backend:', url);
+		console.log('🚀 BillService.getUpcomingBills - Params:', cleanParams);
+		
+		const response = await apiClient.get(url);
 		console.log('✅ BillService.getUpcomingBills - Response:', response.data);
 		return response;
 	}
@@ -144,13 +154,21 @@ export class BillService {
 		try {
 			// Default parameters based on the API documentation
 			const requestBody = {
-				lookbackMonths: params.lookbackMonths || 6,
-				minOccurrences: params.minOccurrences || 2,
-				confidenceThreshold: params.confidenceThreshold || 70
+				lookbackMonths: parseInt(params.lookbackMonths) || 6,
+				minOccurrences: parseInt(params.minOccurrences) || 2,
+				confidenceThreshold: parseInt(params.confidenceThreshold) || 70
 			};
 			
 			console.log('🚀 BillService.detectBills - Request body:', requestBody);
-			const response = await apiClient.post('/bills/ai-detect', requestBody);
+			console.log('🚀 BillService.detectBills - Calling POST /bills/ai-detect');
+			
+			const response = await apiClient.post('/bills/ai-detect', requestBody, {
+				headers: {
+					'Content-Type': 'application/json',
+					'Accept': 'application/json'
+				}
+			});
+			
 			console.log('✅ BillService.detectBills - Response:', response.data);
 			return response;
 		} catch (error) {

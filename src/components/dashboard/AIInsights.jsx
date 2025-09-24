@@ -263,15 +263,23 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
         ))}
 
         {isModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center">
-            <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-3xl mx-4">
-              <div className="p-5 border-b flex items-center justify-between">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
+            <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-4xl mx-4 max-h-[90vh] flex flex-col">
+              <div className="p-5 border-b flex items-center justify-between flex-shrink-0">
                 <div className="flex items-center gap-2">
                   <Split className="w-5 h-5 text-indigo-600" />
                   <h3 className="font-semibold text-gray-900">Split Engine</h3>
                 </div>
+                <Button 
+                  variant="outline" 
+                  size="sm" 
+                  onClick={() => setIsModalOpen(false)}
+                  className="text-gray-500 hover:text-gray-700"
+                >
+                  ✕
+                </Button>
               </div>
-              <div className="p-5 space-y-4 max-h-[70vh] overflow-y-auto">
+              <div className="p-5 space-y-4 flex-1 overflow-y-auto">
                 <div className="grid md:grid-cols-2 gap-4">
                   <div className="bg-gray-50 rounded-xl p-4 border transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5 hover:border-indigo-200 hover:bg-indigo-50/40 cursor-default">
                     <h4 className="font-semibold text-gray-900 mb-2">Obligations</h4>
@@ -322,7 +330,7 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
                   </ul>
                 </div>
               </div>
-              <div className="p-5 border-t flex justify-end gap-2">
+              <div className="p-5 border-t flex justify-end gap-2 flex-shrink-0 bg-white">
                 <Button variant="outline" onClick={() => setIsModalOpen(false)}>Close</Button>
               </div>
             </div>

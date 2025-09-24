@@ -16,10 +16,12 @@ import {
   ArrowDownRight,
   FileText,
   Info,
-  X
+  X,
+  Scissors,
+  Search
 } from "lucide-react";
 
-export default function SmartNudges() {
+export default function SmartNudges({ onAdvancedSearch }) {
   const [txLoading, setTxLoading] = React.useState(false);
   const [txError, setTxError] = React.useState(null);
   const [transactions, setTransactions] = React.useState([]);
@@ -32,6 +34,7 @@ export default function SmartNudges() {
   const [popupAnalytics, setPopupAnalytics] = React.useState(null);
   const [popupSpending, setPopupSpending] = React.useState(null);
   const [popupDuplicates, setPopupDuplicates] = React.useState(null);
+  const [showBulkModal, setShowBulkModal] = React.useState(false);
   const [bulkCategory, setBulkCategory] = React.useState('Clothes');
   const [bulkLoading, setBulkLoading] = React.useState(false);
   const [aiLoading, setAiLoading] = React.useState(false);
@@ -42,6 +45,40 @@ export default function SmartNudges() {
   const [popupEditForm, setPopupEditForm] = React.useState({ amount: '', description: '', merchant: '', category: '' });
   const [popupTxLoading, setPopupTxLoading] = React.useState(false);
   const [popupTransactions, setPopupTransactions] = React.useState([]);
+
+  const handleBulkTaxDeductible = async (value) => {
+    try {
+      setBulkLoading(true);
+      // Apply to the currently listed transactions in the popup
+      const ids = (popupTransactions || []).map(t => t.id).filter(Boolean);
+      if (ids.length === 0) {
+        toast('No transactions to update');
+        return;
+      }
+      const payload = { operations: [{ type: 'tax_deductible', transactionIds: ids, data: { taxDeductible: !!value } }] };
+      const res = await TransactionService.bulkUpdateTransactions(payload);
+      const data = res?.data?.data || res?.data;
+      toast.success(data?.message || `Updated ${ids.length} transactions`);
+      await fetchPopupData(popupPeriod);
+      setShowBulkModal(false);
+    } catch (e) {
+      toast.error(e?.response?.data?.message || 'Bulk update failed');
+    } finally {
+      setBulkLoading(false);
+    }
+  };
+  
+  // Split transaction modal state
+  const [showSplitModal, setShowSplitModal] = React.useState(false);
+  const [selectedTransactionForSplit, setSelectedTransactionForSplit] = React.useState(null);
+  const [splitLoading, setSplitLoading] = React.useState(false);
+  const [splits, setSplits] = React.useState([]);
+  const [splitErrors, setSplitErrors] = React.useState({});
+
+  // Debug: Monitor analytics changes
+  React.useEffect(() => {
+    console.log('🔄 SmartNudges: popupAnalytics changed:', popupAnalytics);
+  }, [popupAnalytics]);
 
   const fetchAnalytics = React.useCallback(async () => {
     try {
@@ -71,35 +108,18 @@ export default function SmartNudges() {
     }
   }, []);
 
-  const computeRange = (period) => {
-    const now = new Date();
-    let start;
-    if (period === 'week') {
-      start = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-    } else if (period === 'month') {
-      start = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-    } else if (period === 'quarter') {
-      start = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
-    } else if (period === 'year') {
-      start = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
-    } else {
-      start = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-    }
-    return { start: start.toISOString(), end: now.toISOString() };
-  };
-
   const fetchPopupData = React.useCallback(async (period = 'week') => {
     setPopupPeriod(period);
     try {
-      // Try analytics endpoint; if it fails, fallback to computing from transactions
+      // Skip backend analytics - always compute from transactions for accuracy
       let data = null;
-      try {
-        const res = await TransactionService.getAnalytics(period);
-        data = res?.data || res;
-        setPopupAnalytics(data || null);
-      } catch {
-        setPopupAnalytics(null);
-      }
+      // try {
+      //   const res = await TransactionService.getAnalytics(period);
+      //   data = res?.data || res;
+      //   setPopupAnalytics(data || null);
+      // } catch {
+      //   setPopupAnalytics(null);
+      // }
       // Spending by category (uses explicit date range from image params)
       try {
         const rangeForSpending = data?.dateRange || computeRange(period);
@@ -135,19 +155,44 @@ export default function SmartNudges() {
         const txRes = await apiClient.get(`/transactions${qs}`);
         const list = txRes?.data?.data?.transactions || txRes?.data?.transactions || [];
         setPopupTransactions(Array.isArray(list) ? list : []);
-        // If analytics missing, compute simple stats from transactions
-        if (!data) {
-          const totals = (Array.isArray(list) ? list : []).reduce((acc, t) => {
-            const amt = Number(t.amount) || 0;
-            const type = (t.type || '').toLowerCase();
-            if (type === 'income' || type === 'credit') acc.totalIncome += amt;
-            else if (type === 'expense' || type === 'debit') acc.totalExpenses += amt;
-            acc.totalTransactions += 1;
-            return acc;
-          }, { totalTransactions: 0, totalIncome: 0, totalExpenses: 0 });
-          const net = totals.totalIncome - totals.totalExpenses;
-          setPopupAnalytics({ period, dateRange: range, statistics: { ...totals, netCashFlow: net, avgTransaction: totals.totalTransactions ? ( (totals.totalIncome + totals.totalExpenses) / totals.totalTransactions) : 0, aiCategorized: 0, aiCategorizedPercentage: 0 } });
-        }
+        // Always compute stats from transactions to ensure accuracy (override backend data)
+        const totals = (Array.isArray(list) ? list : []).reduce((acc, t) => {
+          const amt = Number(t.amount) || 0;
+          const type = (t.type || '').toLowerCase();
+          // For transactions in this context, treat all as expenses unless explicitly marked as income
+          if (type === 'income' || type === 'credit') {
+            acc.totalIncome += amt;
+          } else {
+            // Default all other transactions to expenses
+            acc.totalExpenses += amt;
+          }
+          acc.totalTransactions += 1;
+          return acc;
+        }, { totalTransactions: 0, totalIncome: 0, totalExpenses: 0 });
+        const net = totals.totalIncome - totals.totalExpenses;
+        
+        console.log('🔄 SmartNudges: Computed analytics from transactions:', {
+          transactions: list.length,
+          totals,
+          net,
+          period,
+          transactionList: list.map(t => ({ description: t.description, amount: t.amount, type: t.type }))
+        });
+        
+        const analyticsData = { 
+          period, 
+          dateRange: range, 
+          statistics: { 
+            ...totals, 
+            netCashFlow: net, 
+            avgTransaction: totals.totalTransactions ? ( (totals.totalIncome + totals.totalExpenses) / totals.totalTransactions) : 0, 
+            aiCategorized: 0, 
+            aiCategorizedPercentage: 0 
+          } 
+        };
+        
+        console.log('🔄 SmartNudges: Setting analytics data:', analyticsData);
+        setPopupAnalytics(analyticsData);
       } finally {
         setPopupTxLoading(false);
       }
@@ -163,6 +208,127 @@ export default function SmartNudges() {
       setPopupTransactions([]);
     }
   }, []);
+
+  // Split transaction handlers
+  const handleSplitTransaction = React.useCallback((transaction) => {
+    setSelectedTransactionForSplit(transaction);
+    // Initialize with 2 splits by default
+    setSplits([
+      {
+        amount: '',
+        description: '',
+        category: 'Food & Dining',
+        notes: ''
+      },
+      {
+        amount: '',
+        description: '',
+        category: 'Household',
+        notes: ''
+      }
+    ]);
+    setSplitErrors({});
+    setShowSplitModal(true);
+  }, []);
+
+  const handleSplitSubmit = React.useCallback(async () => {
+    if (!selectedTransactionForSplit) return;
+    
+    setSplitLoading(true);
+    setSplitErrors({});
+    
+    try {
+      // Validate splits
+      const newErrors = {};
+      let isValid = true;
+      let totalAmount = 0;
+
+      if (splits.length < 2) {
+        newErrors.general = 'You must have at least 2 splits';
+        isValid = false;
+      }
+
+      splits.forEach((split, index) => {
+        if (!split.amount || parseFloat(split.amount) <= 0) {
+          newErrors[`${index}-amount`] = 'Amount must be greater than 0';
+          isValid = false;
+        } else {
+          totalAmount += parseFloat(split.amount);
+        }
+        
+        if (!split.description.trim()) {
+          newErrors[`${index}-description`] = 'Description is required';
+          isValid = false;
+        }
+      });
+
+      const originalAmount = parseFloat(selectedTransactionForSplit.amount) || 0;
+      if (Math.abs(totalAmount - originalAmount) > 0.01) {
+        newErrors.total = `Total split amount ($${totalAmount.toFixed(2)}) must equal original amount ($${originalAmount.toFixed(2)})`;
+        isValid = false;
+      }
+
+      if (!isValid) {
+        setSplitErrors(newErrors);
+        return;
+      }
+
+      // Prepare split data
+      const splitData = {
+        splits: splits.map(split => ({
+          amount: parseFloat(split.amount),
+          description: split.description.trim(),
+          category: split.category,
+          notes: split.notes.trim()
+        }))
+      };
+
+      console.log('🔄 SmartNudges: Splitting transaction:', selectedTransactionForSplit.id, splitData);
+      
+      // Call the split transaction API
+      await TransactionService.splitTransaction(selectedTransactionForSplit.id, splitData);
+      
+      toast.success('Transaction split successfully!');
+      setShowSplitModal(false);
+      setSelectedTransactionForSplit(null);
+      setSplits([]);
+      setSplitErrors({});
+      
+      // Refresh the popup data
+      await fetchPopupData(popupPeriod);
+      
+    } catch (error) {
+      console.error('Error splitting transaction:', error);
+      toast.error('Failed to split transaction. Please try again.');
+    } finally {
+      setSplitLoading(false);
+    }
+  }, [selectedTransactionForSplit, splits, popupPeriod, fetchPopupData]);
+
+  const handleCloseSplitModal = React.useCallback(() => {
+    setShowSplitModal(false);
+    setSelectedTransactionForSplit(null);
+    setSplits([]);
+    setSplitErrors({});
+  }, []);
+
+  const computeRange = (period) => {
+    const now = new Date();
+    let start;
+    if (period === 'week') {
+      start = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    } else if (period === 'month') {
+      start = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    } else if (period === 'quarter') {
+      start = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
+    } else if (period === 'year') {
+      start = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
+    } else {
+      start = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    }
+    return { start: start.toISOString(), end: now.toISOString() };
+  };
+
   const [createForm, setCreateForm] = React.useState({
     amount: 10,
     description: 'T-Shirt',
@@ -202,21 +368,22 @@ export default function SmartNudges() {
   }, [fetchTransactions, fetchAnalytics]);
 
   return (
-    <Card className="border-0 shadow-sm bg-white">
+    <>
+      <Card className="border-0 shadow-sm bg-white">
       <CardHeader>
         <CardTitle className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <FileText className="w-6 h-6 text-indigo-600" />
-            <span className="text-base font-bold text-gray-800 whitespace-nowrap">Transactions</span>
+          <div className="flex items-center gap-1">
+            <FileText className="w-5 h-5 text-indigo-600" />
+            <span className="text-sm font-semibold text-gray-800 whitespace-nowrap">Transactions</span>
           </div>
           <div className="flex items-center">
             <button onClick={() => { setShowAll(true); fetchPopupData('week'); }} title="Know more"
-              className="text-xs text-gray-600 hover:text-indigo-600 focus:outline-none inline-flex items-center gap-1">
-              <Info className="w-4 h-4" /> Know More
+              className="text-[11px] text-gray-600 hover:text-indigo-600 focus:outline-none inline-flex items-center gap-1">
+              <Info className="w-3.5 h-3.5" /> Know More
             </button>
             <span className="mx-2 text-gray-300">|</span>
             <button onClick={() => setShowCreate(true)} title="Add transaction"
-              className="text-xs text-gray-600 hover:text-indigo-600 focus:outline-none inline-flex items-center gap-1">
+              className="text-[11px] text-gray-600 hover:text-indigo-600 focus:outline-none inline-flex items-center gap-1">
               + Add
             </button>
           </div>
@@ -265,8 +432,12 @@ export default function SmartNudges() {
               <FileText className="w-4 h-4" /> No transactions found.
             </div>
           ) : (
-            <ul className="divide-y divide-gray-200 rounded-md border border-gray-200 overflow-hidden">
-              {transactions.slice(0, 6).map((tx) => {
+            <div 
+              className="rounded-md border border-gray-200 overflow-y-auto overflow-x-hidden pr-1"
+              style={{ maxHeight: 320, scrollbarWidth: 'thin', scrollbarColor: '#d1d5db #f3f4f6' }}
+            >
+              <ul className="divide-y divide-gray-200">
+              {transactions.map((tx) => {
                 const isCredit = (tx.type || '').toLowerCase() === 'credit';
                 const amount = Number(tx.amount) || 0;
                 return (
@@ -293,19 +464,32 @@ export default function SmartNudges() {
                   </li>
                 );
               })}
-            </ul>
+              </ul>
+            </div>
           )}
         </div>
 
         {/* Popup without dark overlay */}
         {showAll && (
-          <div className="fixed z-50 top-16 left-1/2 -translate-x-1/2 w-[92vw] max-w-3xl bg-white border border-gray-200 rounded-xl shadow-2xl">
-            <div className="flex items-center justify-between p-4 border-b border-gray-200">
+          <div className="fixed z-50 top-16 left-1/2 -translate-x-1/2 w-[95vw] max-w-4xl bg-white border border-gray-200 rounded-xl shadow-2xl max-h-[90vh] flex flex-col">
+            <div className="flex items-center justify-between p-4 border-b border-gray-200 flex-shrink-0">
               <div className="flex items-center gap-2">
                 <FileText className="w-5 h-5 text-indigo-600" />
                 <h3 className="text-sm font-semibold text-gray-900">All Transactions</h3>
               </div>
               <div className="flex items-center gap-3">
+                <button
+                  onClick={onAdvancedSearch}
+                  className="text-[11px] text-gray-600 hover:text-indigo-600 focus:outline-none inline-flex items-center gap-1"
+                >
+                  <Search className="w-3.5 h-3.5" /> Advanced Search
+                </button>
+                <button
+                  onClick={() => setShowBulkModal(true)}
+                  className="text-[11px] text-gray-600 hover:text-indigo-600 focus:outline-none inline-flex items-center gap-1"
+                >
+                  Bulk Updates
+                </button>
                 <div className="rounded-md bg-gray-100 p-0.5">
                   <button onClick={() => fetchPopupData('week')} className={`px-2 py-1 text-xs rounded ${popupPeriod==='week' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-600'}`}>Week</button>
                   <button onClick={() => fetchPopupData('month')} className={`px-2 py-1 text-xs rounded ${popupPeriod==='month' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-600'}`}>Month</button>
@@ -318,7 +502,7 @@ export default function SmartNudges() {
               </div>
             </div>
             {(popupAnalytics || popupSpending) && (
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 p-4 border-b border-gray-200">
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 p-4 border-b border-gray-200 flex-shrink-0">
                 <div className="rounded-lg bg-gray-50 p-3">
                   <p className="text-xs text-gray-500">Total Transactions</p>
                   <p className="text-sm font-semibold text-gray-900">{popupAnalytics?.statistics?.totalTransactions ?? 0}</p>
@@ -338,7 +522,7 @@ export default function SmartNudges() {
               </div>
             )}
             {popupSpending && (
-              <div className="p-4 border-b border-gray-200">
+              <div className="p-4 border-b border-gray-200 flex-shrink-0">
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-medium text-gray-900">Spending by Category</p>
                   <span className="text-xs text-gray-600">Total: ${ (popupSpending.totalSpending ?? 0).toLocaleString() }</span>
@@ -358,7 +542,7 @@ export default function SmartNudges() {
               </div>
             )}
             {popupDuplicates && Array.isArray(popupDuplicates.duplicates) && (
-              <div className="p-4 border-b border-gray-200">
+              <div className="p-4 border-b border-gray-200 flex-shrink-0">
                 <div className="flex items-center justify-between">
                   <p className="text-sm font-medium text-gray-900">Potential Duplicates</p>
                   <span className="text-xs text-gray-600">Count: {popupDuplicates.count ?? popupDuplicates.duplicates.length}</span>
@@ -439,7 +623,14 @@ export default function SmartNudges() {
                 </ul>
               </div>
             )}
-            <div className="max-h-[70vh] overflow-auto" onLoad={() => fetchPopupData(popupPeriod)}>
+            <div 
+              className="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100" 
+              style={{
+                scrollbarWidth: 'thin',
+                scrollbarColor: '#d1d5db #f3f4f6'
+              }}
+              onLoad={() => fetchPopupData(popupPeriod)}
+            >
               {popupTxLoading ? (
                 <div className="p-4 flex items-center gap-2 text-gray-600">
                   <Loader2 className="w-4 h-4 animate-spin" /> Loading...
@@ -449,7 +640,7 @@ export default function SmartNudges() {
                   <FileText className="w-4 h-4" /> No transactions found.
                 </div>
               ) : (
-                <ul className="divide-y divide-gray-200">
+                <ul className="divide-y divide-gray-200 min-h-0 pb-2">
                   {popupTransactions.map((tx) => {
                     const isCredit = (tx.type || '').toLowerCase() === 'credit';
                     const amount = Number(tx.amount) || 0;
@@ -460,6 +651,42 @@ export default function SmartNudges() {
                             <div className={`w-8 h-8 rounded-full flex items-center justify-center ${isCredit ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}>
                               {isCredit ? <ArrowDownRight className="w-4 h-4" /> : <ArrowUpRight className="w-4 h-4" />}
           </div>
+
+          {/* Bulk Updates Modal (lightweight) */}
+          {showBulkModal && (
+            <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/30">
+              <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg">
+                <div className="p-4 border-b flex items-center justify-between">
+                  <h4 className="text-sm font-semibold text-gray-900">Bulk Updates</h4>
+                  <button className="p-1 text-gray-500 hover:text-gray-700" onClick={() => setShowBulkModal(false)}>
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="p-4 space-y-4">
+                  <p className="text-sm text-gray-600">Apply updates to all transactions currently listed in this popup.</p>
+                  <div className="grid grid-cols-1 gap-3">
+                    <button
+                      className="px-3 py-2 rounded-md border text-sm hover:bg-gray-50"
+                      onClick={() => handleBulkTaxDeductible(true)}
+                      disabled={bulkLoading}
+                    >
+                      {bulkLoading ? 'Applying…' : 'Mark all as Tax Deductible'}
+                    </button>
+                    <button
+                      className="px-3 py-2 rounded-md border text-sm hover:bg-gray-50"
+                      onClick={() => handleBulkTaxDeductible(false)}
+                      disabled={bulkLoading}
+                    >
+                      {bulkLoading ? 'Applying…' : 'Unmark Tax Deductible'}
+                    </button>
+                  </div>
+                </div>
+                <div className="p-4 border-t text-right">
+                  <button className="px-3 py-1.5 text-sm border rounded-md hover:bg-gray-50" onClick={() => setShowBulkModal(false)}>Close</button>
+                </div>
+              </div>
+            </div>
+          )}
           <div>
                               <p className="text-sm font-medium text-gray-900 line-clamp-1">{tx.description || tx.merchant || 'Transaction'}</p>
                               <div className="flex items-center gap-2 text-xs text-gray-500">
@@ -469,8 +696,15 @@ export default function SmartNudges() {
                               </div>
                             </div>
                           </div>
-                          <div className="flex items-center gap-3">
+                          <div className="flex items-center gap-2">
                             <button onClick={() => loadTransactionDetails(tx.id)} className="text-xs px-2 py-1 rounded border border-gray-300 hover:bg-gray-50">View</button>
+                            <button 
+                              onClick={() => handleSplitTransaction(tx)}
+                              className="text-xs px-2 py-1 rounded border border-blue-300 text-blue-600 hover:bg-blue-50 flex items-center gap-1"
+                            >
+                              <Scissors className="w-3 h-3" />
+                              Split
+                            </button>
                             <button
                               onClick={async () => {
                                 if (!tx.id) return;
@@ -702,5 +936,227 @@ export default function SmartNudges() {
         )}
       </CardContent>
     </Card>
+
+    {/* Split Transaction Modal */}
+    {showSplitModal && selectedTransactionForSplit && (
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
+        <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-4xl mx-4 max-h-[90vh] flex flex-col">
+          <div className="p-5 border-b flex items-center justify-between flex-shrink-0">
+            <div className="flex items-center gap-2">
+              <Scissors className="w-5 h-5 text-blue-600" />
+              <h3 className="font-semibold text-gray-900">Split Transaction</h3>
+              <span className="text-sm text-gray-500">
+                ${parseFloat(selectedTransactionForSplit.amount || 0).toFixed(2)}
+              </span>
+            </div>
+            <button 
+              onClick={handleCloseSplitModal}
+              className="p-1 text-gray-500 hover:text-gray-700 focus:outline-none"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          
+          <div className="flex-1 overflow-y-auto p-5">
+            {/* Original Transaction Info */}
+            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h4 className="font-semibold text-blue-900">{selectedTransactionForSplit.description}</h4>
+                  <p className="text-sm text-blue-700">
+                    {selectedTransactionForSplit.merchant && `${selectedTransactionForSplit.merchant} • `}
+                    {selectedTransactionForSplit.date ? new Date(selectedTransactionForSplit.date).toLocaleDateString() : ''}
+                  </p>
+                </div>
+                <div className="text-right">
+                  <p className="text-lg font-bold text-blue-900">
+                    ${parseFloat(selectedTransactionForSplit.amount || 0).toFixed(2)}
+                  </p>
+                  <p className="text-sm text-blue-700 capitalize">{selectedTransactionForSplit.category}</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Split Configuration */}
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h4 className="text-lg font-semibold">Split Configuration</h4>
+                <button
+                  onClick={() => setSplits([...splits, { amount: '', description: '', category: 'Other', notes: '' }])}
+                  className="text-sm px-3 py-1 bg-blue-600 text-white rounded hover:bg-blue-700"
+                  disabled={splits.length >= 10}
+                >
+                  + Add Split
+                </button>
+              </div>
+
+              {/* Total Amount Validation */}
+              {(() => {
+                const totalAmount = splits.reduce((sum, split) => sum + (parseFloat(split.amount) || 0), 0);
+                const originalAmount = parseFloat(selectedTransactionForSplit.amount) || 0;
+                const isAmountValid = Math.abs(totalAmount - originalAmount) <= 0.01;
+                
+                return (
+                  <div className={`p-3 rounded-lg border ${
+                    isAmountValid 
+                      ? 'bg-green-50 border-green-200' 
+                      : 'bg-red-50 border-red-200'
+                  }`}>
+                    <div className="flex items-center gap-2">
+                      <span className={`font-medium ${
+                        isAmountValid ? 'text-green-800' : 'text-red-800'
+                      }`}>
+                        Total Split Amount: ${totalAmount.toFixed(2)}
+                      </span>
+                      <span className="text-sm text-gray-600">
+                        (Original: ${originalAmount.toFixed(2)})
+                      </span>
+                    </div>
+                    {!isAmountValid && (
+                      <p className="text-sm text-red-700 mt-1">
+                        Amounts must match exactly
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {/* Split Forms */}
+              <div className="space-y-4">
+                {splits.map((split, index) => (
+                  <div key={index} className="border border-gray-200 rounded-lg p-4">
+                    <div className="flex items-center justify-between mb-4">
+                      <h5 className="font-medium text-gray-900">Split {index + 1}</h5>
+                      {splits.length > 1 && (
+                        <button
+                          onClick={() => setSplits(splits.filter((_, i) => i !== index))}
+                          className="text-sm px-2 py-1 text-red-600 hover:text-red-700"
+                        >
+                          Remove
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      {/* Amount */}
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Amount *</label>
+                        <input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          value={split.amount}
+                          onChange={(e) => {
+                            const newSplits = [...splits];
+                            newSplits[index].amount = e.target.value;
+                            setSplits(newSplits);
+                          }}
+                          placeholder="0.00"
+                          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                        {splitErrors[`${index}-amount`] && (
+                          <p className="text-sm text-red-600 mt-1">{splitErrors[`${index}-amount`]}</p>
+                        )}
+                      </div>
+
+                      {/* Category */}
+                      <div>
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Category *</label>
+                        <select
+                          value={split.category}
+                          onChange={(e) => {
+                            const newSplits = [...splits];
+                            newSplits[index].category = e.target.value;
+                            setSplits(newSplits);
+                          }}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        >
+                          <option value="Food & Dining">Food & Dining</option>
+                          <option value="Transportation">Transportation</option>
+                          <option value="Shopping">Shopping</option>
+                          <option value="Entertainment">Entertainment</option>
+                          <option value="Bills & Utilities">Bills & Utilities</option>
+                          <option value="Healthcare">Healthcare</option>
+                          <option value="Education">Education</option>
+                          <option value="Travel">Travel</option>
+                          <option value="Household">Household</option>
+                          <option value="Other">Other</option>
+                        </select>
+                      </div>
+
+                      {/* Description */}
+                      <div className="md:col-span-2">
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Description *</label>
+                        <input
+                          type="text"
+                          value={split.description}
+                          onChange={(e) => {
+                            const newSplits = [...splits];
+                            newSplits[index].description = e.target.value;
+                            setSplits(newSplits);
+                          }}
+                          placeholder="Enter description for this split"
+                          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                        {splitErrors[`${index}-description`] && (
+                          <p className="text-sm text-red-600 mt-1">{splitErrors[`${index}-description`]}</p>
+                        )}
+                      </div>
+
+                      {/* Notes */}
+                      <div className="md:col-span-2">
+                        <label className="block text-sm font-medium text-gray-700 mb-1">Notes (Optional)</label>
+                        <textarea
+                          value={split.notes}
+                          onChange={(e) => {
+                            const newSplits = [...splits];
+                            newSplits[index].notes = e.target.value;
+                            setSplits(newSplits);
+                          }}
+                          placeholder="Additional notes for this split"
+                          rows={2}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {/* General Errors */}
+              {splitErrors.general && (
+                <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
+                  <p className="text-sm text-red-600">{splitErrors.general}</p>
+                </div>
+              )}
+
+              {splitErrors.total && (
+                <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
+                  <p className="text-sm text-red-600">{splitErrors.total}</p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          <div className="p-5 border-t flex justify-end gap-2 flex-shrink-0 bg-white">
+            <button 
+              onClick={handleCloseSplitModal}
+              className="px-4 py-2 text-gray-600 border border-gray-300 rounded-md hover:bg-gray-50"
+              disabled={splitLoading}
+            >
+              Cancel
+            </button>
+            <button 
+              onClick={handleSplitSubmit}
+              disabled={splitLoading || splits.length < 2}
+              className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
+            >
+              {splitLoading ? 'Splitting...' : 'Split Transaction'}
+            </button>
+          </div>
+        </div>
+      </div>
+    )}
+    </>
   );
 }
