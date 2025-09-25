@@ -17,8 +17,22 @@ import {
   ChevronRight
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useAuth } from "../services/auth/AuthContext";
+import { useBills } from "../hooks/useBills";
+import { useGoals } from "../hooks/useGoals";
+import { useTransactions } from "../hooks/useTransactions";
+import { useFinancialData } from "../hooks/useFinancialData";
+import { useReceipts } from "../hooks/useReceipts";
 
 export default function Chat() {
+  // Auth for enabling hooks
+  let authContext;
+  try {
+    authContext = useAuth();
+  } catch (_e) {
+    authContext = null;
+  }
+  const { isAuthenticated, user: authUser } = authContext || {};
   const [messages, setMessages] = useState([]);
   const [conversations, setConversations] = useState([]);
   const [selectedConversation, setSelectedConversation] = useState(null);
@@ -27,6 +41,20 @@ export default function Chat() {
   const [user, setUser] = useState(null);
   const messagesEndRef = useRef(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+
+  // Live data hooks (read-only)
+  const { goals: liveGoals = [] } = useGoals({}, isAuthenticated);
+  const { data: billsRaw } = useBills({}, isAuthenticated);
+  const { transactions: liveTransactions = [] } = useTransactions({ limit: 200 }, isAuthenticated);
+  const { financialSummary: liveSummary } = useFinancialData({ isAuthenticated });
+  const receiptsHook = (() => {
+    try {
+      return useReceipts({ limit: 50, page: 1 }, isAuthenticated) || {};
+    } catch (_e) {
+      return {};
+    }
+  })();
+  const allReceipts = receiptsHook.allReceipts || receiptsHook.receipts || [];
 
   useEffect(() => {
     loadData();
@@ -47,10 +75,17 @@ export default function Chat() {
       // Handle response format from documented endpoint
       if (res?.data?.conversations && res.data.conversations.length > 0) {
         setConversations(res.data.conversations);
-        // Select the first conversation by default
+        // Select the first conversation by default and fetch its full thread
         const firstConversation = res.data.conversations[0];
         setSelectedConversation(firstConversation);
-        setMessages(firstConversation?.messages || []);
+        try {
+          const thread = await ChatService.getConversation(firstConversation.id, { includeMetadata: true });
+          const threadMessages = thread?.data?.messages || thread?.data?.conversation?.messages || firstConversation?.messages || [];
+          setMessages(threadMessages);
+        } catch (e) {
+          console.warn('⚠️ Falling back to messages embedded in list response');
+          setMessages(firstConversation?.messages || []);
+        }
       } else {
         // No conversations found, start with empty arrays
         setConversations([]);
@@ -66,9 +101,27 @@ export default function Chat() {
     }
   };
 
-  const handleConversationSelect = (conversation) => {
+  const handleConversationSelect = async (conversation) => {
     setSelectedConversation(conversation);
-    setMessages(conversation?.messages || []);
+    setIsLoading(true);
+    try {
+      // Prefer the dedicated endpoint to fetch a conversation thread
+      let thread = await ChatService.getConversation(conversation.id, { includeMetadata: true });
+      let threadMessages = thread?.data?.messages || thread?.data?.conversation?.messages;
+      // If not available, try the alt endpoint with includeMessages flag
+      if (!Array.isArray(threadMessages) || threadMessages.length === 0) {
+        const alt = await ChatService.getConversationById(conversation.id, { includeMessages: true, messageLimit: 500 });
+        threadMessages = alt?.data?.messages || alt?.data?.conversation?.messages;
+      }
+      setMessages(Array.isArray(threadMessages) ? threadMessages : (conversation?.messages || []));
+    } catch (err) {
+      console.error('❌ Failed to load conversation thread:', err);
+      setMessages(conversation?.messages || []);
+    } finally {
+      setIsLoading(false);
+      // Scroll to bottom after loading
+      setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 0);
+    }
   };
 
   const handleSendMessage = async () => {
@@ -77,7 +130,7 @@ export default function Chat() {
     const userMessage = {
       id: Date.now().toString(),
       userId: '',
-      conversationId: '',
+      conversationId: selectedConversation?.id || '',
       message: inputMessage.trim(),
       sender: 'user',
       messageType: 'text',
@@ -96,14 +149,128 @@ export default function Chat() {
     setIsLoading(true);
 
     try {
+      // Build compact grounded context for AI
+      const now = new Date();
+      const startOfWeek = new Date(now);
+      startOfWeek.setDate(now.getDate() - 7);
+
+      console.log("🔍 Raw data being processed:");
+      console.log("- billsRaw:", billsRaw);
+      console.log("- liveTransactions:", liveTransactions);
+      console.log("- liveGoals:", liveGoals);
+      console.log("- allReceipts:", allReceipts);
+      console.log("- liveSummary:", liveSummary);
+
+      const allBills = (() => {
+        const combined = [];
+        if (Array.isArray(billsRaw)) combined.push(...billsRaw);
+        else if (Array.isArray(billsRaw?.bills)) combined.push(...billsRaw.bills);
+        else if (Array.isArray(billsRaw?.data)) combined.push(...billsRaw.data);
+        else if (Array.isArray(billsRaw?.results)) combined.push(...billsRaw.results);
+        return combined.filter((b, i, self) => i === self.findIndex(x => x.id === b.id));
+      })();
+
+      const upcomingBills = allBills
+        .map(b => ({
+          id: b.id,
+          name: b.name || b.vendor || 'Bill',
+          amount: typeof b.amount === 'string' ? parseFloat(b.amount) : (b.amount || 0),
+          dueDate: b.due_date || b.dueDate || b.nextDueDate
+        }))
+        .filter(b => b.dueDate)
+        .sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate))
+        .slice(0, 8);
+
+      const recentTx = (Array.isArray(liveTransactions) ? liveTransactions : [])
+        .filter(t => new Date(t.date || t.createdAt || t.transaction_date) >= startOfWeek)
+        .sort((a, b) => new Date(b.date || b.createdAt || b.transaction_date) - new Date(a.date || a.createdAt || a.transaction_date))
+        .slice(0, 15)
+        .map(t => ({ id: t.id, amount: Number(t.amount || 0), category: t.category || t.category_name || t.subcategory || 'Other', date: t.date || t.createdAt || t.transaction_date, name: t.merchant || t.name || t.description || 'Transaction' }));
+
+      const goalsSnapshot = (Array.isArray(liveGoals) ? liveGoals : []).slice(0, 8).map(g => ({
+        id: g.id,
+        title: g.title || g.name,
+        category: g.category || 'general',
+        monthly_contribution: g.monthly_contribution || g.monthlyContribution || 0,
+        target_amount: g.target_amount || g.targetAmount || 0,
+        current_amount: g.current_amount || g.currentAmount || 0,
+        target_date: g.target_date || g.targetDate || null
+      }));
+
+      const recentReceipts = (Array.isArray(allReceipts) ? allReceipts : [])
+        .filter(r => {
+          const d = new Date(r.date || r.uploadDate || r.createdAt);
+          return !Number.isNaN(d.getTime()) && d >= startOfWeek;
+        })
+        .sort((a,b) => new Date(b.date || b.uploadDate || b.createdAt) - new Date(a.date || a.uploadDate || a.createdAt))
+        .slice(0, 15)
+        .map(r => ({ id: r.id, amount: Number(r.amount || 0), vendor: r.vendorName || r.vendor || 'Receipt', date: r.date || r.uploadDate || r.createdAt }));
+      const receiptsSummary = {
+        count: recentReceipts.length,
+        totalAmount: recentReceipts.reduce((s, r) => s + (Number.isFinite(r.amount) ? r.amount : 0), 0)
+      };
+
+      const contextSnapshot = {
+        timestamp: now.toISOString(),
+        user: { id: authUser?.id || '', name: authUser?.firstName || authUser?.fullName || '' },
+        financialSummary: liveSummary || {},
+        bills: {
+          upcoming: upcomingBills,
+          total: allBills.length,
+          summary: `${upcomingBills.length} upcoming bills worth $${upcomingBills.reduce((s, b) => s + b.amount, 0).toFixed(2)}`
+        },
+        goals: { 
+          list: goalsSnapshot,
+          total: liveGoals.length,
+          monthlyContributions: goalsSnapshot.reduce((s, g) => s + (g.monthly_contribution || 0), 0)
+        },
+        transactions: {
+          recent: recentTx,
+          weeklyTotal: recentTx.length,
+          weeklySpent: recentTx.filter(t => t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0),
+          weeklyIncome: recentTx.filter(t => t.amount > 0).reduce((s, t) => s + t.amount, 0),
+          allTransactionsCount: liveTransactions.length
+        },
+        receipts: { 
+          recent: recentReceipts, 
+          summary: receiptsSummary,
+          weeklyReceiptSpend: receiptsSummary.totalAmount
+        }
+      };
+
       console.log("🚀 Sending message to chat API:", currentMessage);
-      
-      // Send message to backend API using documented endpoint
+      console.log("📊 Context snapshot being sent:", {
+        billsCount: contextSnapshot.bills.total,
+        transactionsCount: contextSnapshot.transactions.allTransactionsCount,
+        recentTransactionsCount: contextSnapshot.transactions.recent.length,
+        goalsCount: contextSnapshot.goals.total,
+        receiptsCount: contextSnapshot.receipts.recent.length
+      });
+      console.log("📊 Full context snapshot:", JSON.stringify(contextSnapshot, null, 2));
       const response = await ChatService.sendMessage({ 
         message: currentMessage,
         sender: 'user',
         messageType: 'text',
-        isSensitive: false
+        isSensitive: false,
+        conversationId: selectedConversation?.id,
+        metadata: {
+          app_context: contextSnapshot,
+          instructions: `CRITICAL: You have access to the user's live financial data in app_context. You MUST reference this actual data, not make assumptions.
+
+CURRENT DATA SUMMARY:
+- Total Transactions: ${contextSnapshot.transactions.allTransactionsCount}
+- Recent Transactions (7 days): ${contextSnapshot.transactions.recent.length} 
+- Weekly Spending: $${contextSnapshot.transactions.weeklySpent.toFixed(2)}
+- Weekly Income: $${contextSnapshot.transactions.weeklyIncome.toFixed(2)}
+- Total Bills: ${contextSnapshot.bills.total}
+- Upcoming Bills: ${contextSnapshot.bills.upcoming.length} worth $${contextSnapshot.bills.upcoming.reduce((s, b) => s + b.amount, 0).toFixed(2)}
+- Active Goals: ${contextSnapshot.goals.total} with $${contextSnapshot.goals.monthlyContributions} monthly contributions
+- Recent Receipts: ${contextSnapshot.receipts.recent.length} worth $${contextSnapshot.receipts.weeklyReceiptSpend.toFixed(2)}
+
+MANDATORY: Start your response by acknowledging the actual data you see. For example: "Based on your ${contextSnapshot.transactions.recent.length} recent transactions totaling $${contextSnapshot.transactions.weeklySpent.toFixed(2)} in spending..."
+
+NEVER say "no transactions" or "no receipts" if the counts above are > 0. Always use the specific numbers provided.`
+        }
       });
       console.log("✅ Chat API response:", response?.data);
       
@@ -111,7 +278,7 @@ export default function Chat() {
       const aiMessage = {
         id: response.data.id || Date.now().toString(),
         userId: response.data.userId || '',
-        conversationId: response.data.conversationId || '',
+        conversationId: response.data.conversationId || selectedConversation?.id || '',
         message: response.data.message || 'I received your message, but I\'m having trouble processing it right now.',
         sender: response.data.sender || 'ai',
         messageType: response.data.messageType || 'text',
@@ -164,7 +331,7 @@ export default function Chat() {
 
   return (
     <div className="min-h-screen p-6 bg-slate-50">
-      <div className="max-w-4xl mx-auto">
+      <div className="max-w-6xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}

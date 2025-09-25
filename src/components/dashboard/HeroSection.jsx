@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Card, CardContent } from "../ui/card";
 import { Button } from "../ui/button";
 import { Badge } from "../ui/badge";
@@ -11,12 +12,14 @@ import {
   EyeOff,
   ArrowUpRight,
   Loader2,
-  Wallet
+  Wallet,
+  CreditCard
 } from "lucide-react";
 import { motion } from "framer-motion";
 
 export default function HeroSection({ user, financialSummary, loading, error }) {
   const [showBalance, setShowBalance] = useState(true);
+  const navigate = useNavigate();
   
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -174,11 +177,16 @@ export default function HeroSection({ user, financialSummary, loading, error }) 
                   duration: 0.2,
                   ease: "easeInOut"
                 }}
+                onClick={() => navigate('/bills')}
               >
-                <p className="text-sm text-indigo-200 mb-3">Next AI Action</p>
+                <div className="flex items-center justify-between mb-3">
+                  <p className="text-sm text-indigo-200">Next AI Action</p>
+                  <CreditCard className="w-4 h-4 text-indigo-200" />
+                </div>
                 <div className="space-y-1">
-                   <p className="font-bold text-white">
+                  <p className="font-bold text-white flex items-center gap-2">
                     Pay your bills
+                    <ArrowUpRight className="w-4 h-4" />
                   </p>
                   <p className="text-sm text-indigo-200">
                     AI will help you manage your upcoming payments.

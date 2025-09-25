@@ -105,7 +105,7 @@ export default function SmartSavingsBuckets() {
             Goals Buckets
           </h1>
           <p className="text-gray-600 text-lg">
-            User, track and manage your financial goal buckets.
+            {(user?.firstName || user?.fullName?.split(' ')[0] || user?.email?.split('@')[0] || 'User')}, track and manage your financial goal buckets.
           </p>
         </div>
         <div className="flex items-center gap-3">

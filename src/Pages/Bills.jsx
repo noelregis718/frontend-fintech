@@ -964,7 +964,7 @@ function Bills() {
   if (authLoading) {
     return (
       <div className="min-h-screen p-6 bg-slate-50">
-        <div className="max-w-7xl mx-auto space-y-8">
+        <div className="max-w-8xl mx-auto space-y-8 text-xs">
           <div className="flex items-center justify-center h-64">
             <div className="text-center">
               <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
@@ -980,7 +980,7 @@ function Bills() {
   if (!isAuthenticated) {
     return (
       <div className="min-h-screen p-6 bg-slate-50">
-        <div className="max-w-7xl mx-auto space-y-8">
+        <div className="max-w-8xl mx-auto space-y-8 text-xs">
           <div className="flex items-center justify-center h-64">
             <div className="text-center">
               <Receipt className="h-16 w-16 text-gray-400 mx-auto mb-4" />
@@ -997,7 +997,7 @@ function Bills() {
   if (billsError) {
     return (
       <div className="min-h-screen p-6 bg-slate-50">
-        <div className="max-w-7xl mx-auto space-y-8">
+        <div className="max-w-8xl mx-auto space-y-8 text-xs">
           <div className="flex flex-col items-center justify-center h-64 text-center">
             <div className="text-red-500 mb-4">
               <Receipt className="w-12 h-12" />
@@ -1015,7 +1015,7 @@ function Bills() {
 
   return (
     <div className="min-h-screen p-6 bg-white">
-      <div className="max-w-7xl mx-auto space-y-8">
+      <div className="max-w-8xl mx-auto space-y-8 text-xs">
         {/* Header */}
         <div className="flex items-end justify-between gap-4 w-full">
           <div>
@@ -2079,14 +2079,14 @@ function Bills() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50"
+              className="fixed inset-0 flex items-center justify-center p-4 z-50"
               onClick={handleCloseBillDetailsModal}
             >
               <motion.div
                 initial={{ scale: 0.95, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.95, opacity: 0 }}
-                className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto"
+                className="bg-white rounded-lg shadow-xl max-w-6xl w-full text-xs"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="p-6 border-b border-gray-200">
@@ -2342,7 +2342,7 @@ function Bills() {
                 initial={{ scale: 0.95, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.95, opacity: 0 }}
-                className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto"
+                className="bg-white rounded-lg shadow-xl max-w-6xl w-full text-xs"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="p-6 border-b border-gray-200">

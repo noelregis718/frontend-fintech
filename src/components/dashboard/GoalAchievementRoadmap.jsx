@@ -3,9 +3,32 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Badge } from '../ui/badge';
-import { X, Target, Calendar, Users, TrendingUp, CheckCircle, DollarSign, Clock, FileText, BarChart3, Star, Zap } from 'lucide-react';
+import { X, Target, Calendar, Users, TrendingUp, CheckCircle, DollarSign, Clock, FileText, BarChart3, Star, Zap, Plane, Home, Car, GraduationCap, Umbrella, AlertTriangle } from 'lucide-react';
 import { useGoals } from '../../hooks/useGoals';
 import { useAuth } from '../../services/auth/AuthContext';
+
+// Goal category icons mapping
+const categoryIcons = {
+  emergency: AlertTriangle,
+  vacation: Plane,
+  house: Home,
+  car: Car,
+  education: GraduationCap,
+  retirement: Umbrella,
+  general: DollarSign,
+  other: Target
+};
+
+const categoryColors = {
+  emergency: 'bg-red-100 text-red-700 border-red-200',
+  vacation: 'bg-blue-100 text-blue-700 border-blue-200',
+  house: 'bg-green-100 text-green-700 border-green-200',
+  car: 'bg-orange-100 text-orange-700 border-orange-200',
+  education: 'bg-purple-100 text-purple-700 border-purple-200',
+  retirement: 'bg-pink-100 text-pink-700 border-pink-200',
+  general: 'bg-yellow-100 text-yellow-700 border-yellow-200',
+  other: 'bg-gray-100 text-gray-700 border-gray-200'
+};
 
 export default function GoalAchievementRoadmap({ isOpen, onClose }) {
   const { isAuthenticated, loading: authLoading } = useAuth();
@@ -132,19 +155,21 @@ export default function GoalAchievementRoadmap({ isOpen, onClose }) {
     return colorMap[color] || "bg-gray-100 text-gray-600";
   };
 
-  const getMarkerPosition = (index, total) => {
+  const getBaseCampPosition = (index, total) => {
+    // Position base camps along the mountain climbing path
     const positions = [
-      { left: "10%", top: "20%" },
-      { left: "30%", top: "10%" },
-      { left: "50%", top: "70%" },
-      { left: "70%", top: "20%" },
-      { left: "90%", top: "60%" }
+      { left: "5%", top: "95%" },   // Base Camp - Start
+      { left: "25%", top: "75%" },  // Camp 1 - Planning
+      { left: "50%", top: "45%" },  // Camp 2 - Resource Allocation  
+      { left: "80%", top: "20%" },  // Camp 3 - Progress Tracking
+      { left: "95%", top: "15%" }   // Summit - Goal Achievement
     ];
     return positions[index] || positions[0];
   };
 
-  const getPathPoints = () => {
-    return "M 10% 20% Q 20% 10% 30% 10% Q 40% 5% 50% 70% Q 60% 90% 70% 20% Q 80% 15% 90% 60%";
+  const getMountainPath = () => {
+    // Create mountain climbing path from base camp to summit
+    return "M 5% 95% L 15% 80% L 25% 75% L 35% 60% L 50% 45% L 65% 30% L 80% 20% L 95% 15%";
   };
 
   useEffect(() => {
@@ -248,6 +273,10 @@ export default function GoalAchievementRoadmap({ isOpen, onClose }) {
                   <div className="flex gap-3 flex-wrap">
                     {goals.map((goal) => {
                       const isActive = selectedGoal?.id === goal.id;
+                      const goalCategory = goal.category || 'other';
+                      const CategoryIcon = categoryIcons[goalCategory] || Target;
+                      const categoryColor = categoryColors[goalCategory] || categoryColors.other;
+                      
                       return (
                         <motion.div
                           key={goal.id}
@@ -264,7 +293,7 @@ export default function GoalAchievementRoadmap({ isOpen, onClose }) {
                                 : 'hover:bg-transparent hover:text-current hover:border-current'
                             }`}
                           >
-                            <Target className="w-4 h-4" />
+                            <CategoryIcon className="w-4 h-4" />
                             {goal.title}
                           </Button>
                         </motion.div>
@@ -273,12 +302,26 @@ export default function GoalAchievementRoadmap({ isOpen, onClose }) {
                   </div>
 
                   {selectedGoal && (
-                    <div className="space-y-6">
+                    <>
                       {/* Goal Info */}
-                      <div className="bg-gray-50 rounded-lg p-4">
-                        <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                      <div className="bg-gray-50 rounded-lg p-4 mb-6">
+                        <div className="flex items-center gap-3 mb-3">
+                          {(() => {
+                            const goalCategory = selectedGoal.category || 'other';
+                            const CategoryIcon = categoryIcons[goalCategory] || Target;
+                            const categoryColor = categoryColors[goalCategory] || categoryColors.other;
+                            
+                            return (
+                              <div className={`flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium border ${categoryColor}`}>
+                                <CategoryIcon className="w-3 h-3" />
+                                {goalCategory.charAt(0).toUpperCase() + goalCategory.slice(1)}
+                              </div>
+                            );
+                          })()}
+                          <h3 className="text-lg font-semibold text-gray-900">
                           {selectedGoal.title}
                         </h3>
+                        </div>
                         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                           <div>
                             <span className="text-gray-600">Target Amount:</span>
@@ -307,25 +350,117 @@ export default function GoalAchievementRoadmap({ isOpen, onClose }) {
                           Progress Roadmap
                         </h4>
                         
-                        {/* Road Path */}
-                        <div className="relative h-64 mb-8">
+                        {/* Mountain Climbing Goal Achievement */}
+                        <div className="relative h-[600px] mb-8 bg-gradient-to-b from-blue-200 via-blue-100 to-green-100 rounded-xl p-6 shadow-inner overflow-hidden">
+                          <div className="relative w-full h-full">
+                            {/* Sky Background with Clouds */}
+                            <div className="absolute inset-0">
+                              {/* Clouds */}
+                              <div className="absolute top-8 left-1/4 w-20 h-12 bg-white rounded-full opacity-70 animate-pulse"></div>
+                              <div className="absolute top-12 right-1/3 w-16 h-8 bg-white rounded-full opacity-60 animate-pulse" style={{ animationDelay: '1s' }}></div>
+                              <div className="absolute top-6 right-1/4 w-12 h-6 bg-white rounded-full opacity-50 animate-pulse" style={{ animationDelay: '2s' }}></div>
+                              
+                              {/* Sun */}
+                              <div className="absolute top-4 right-4 w-12 h-12 bg-yellow-400 rounded-full shadow-lg animate-pulse" style={{ animationDelay: '0.5s' }}>
+                                <div className="absolute inset-0 bg-yellow-300 rounded-full animate-ping opacity-20"></div>
+                              </div>
+                            </div>
+
+                            {/* Mountain Silhouette */}
                           <svg className="w-full h-full absolute inset-0">
+                              {/* Mountain Background */}
+                              <polygon
+                                points="0,400 200,300 400,250 600,200 800,150 1000,100 1200,400 0,400"
+                                fill="url(#mountainGradient)"
+                                opacity="0.3"
+                              />
+                              <polygon
+                                points="0,450 150,350 300,300 450,250 600,200 750,180 900,450 0,450"
+                                fill="url(#mountainGradient2)"
+                                opacity="0.4"
+                              />
+                              
+                              {/* Gradient Definitions */}
+                              <defs>
+                                <linearGradient id="mountainGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+                                  <stop offset="0%" style={{ stopColor: '#6b7280', stopOpacity: 1 }} />
+                                  <stop offset="100%" style={{ stopColor: '#374151', stopOpacity: 1 }} />
+                                </linearGradient>
+                                <linearGradient id="mountainGradient2" x1="0%" y1="0%" x2="0%" y2="100%">
+                                  <stop offset="0%" style={{ stopColor: '#4b5563', stopOpacity: 1 }} />
+                                  <stop offset="100%" style={{ stopColor: '#1f2937', stopOpacity: 1 }} />
+                                </linearGradient>
+                              </defs>
+                              
+                              {/* Climbing Path */}
                             <path
-                              d={getPathPoints()}
-                              stroke="#6B7280"
+                                d={getMountainPath()}
+                                stroke="#8b5cf6"
                               strokeWidth="4"
                               fill="none"
+                                strokeLinecap="round"
                               strokeDasharray="8,4"
-                            />
+                                className="drop-shadow-lg"
+                              />
+                              
+                              {/* Progress Path - Shows how far you've climbed */}
+                              {(() => {
+                                const progress = Math.min(100, Math.max(0, (selectedGoal.current_amount / selectedGoal.target_amount) * 100));
+                                const progressLength = progress / 100 * 100;
+                                
+                                return (
+                                  <path
+                                    d={getMountainPath()}
+                                    stroke="#10b981"
+                                    strokeWidth="6"
+                                    fill="none"
+                                    strokeLinecap="round"
+                                    strokeDasharray={`${progressLength} 1000`}
+                                    className="drop-shadow-lg"
+                                  />
+                                );
+                              })()}
                           </svg>
 
-                          {/* Stage Markers */}
+                            {/* Elevation Progress Stats */}
+                            <div className="absolute top-4 left-4 bg-white/90 backdrop-blur-sm rounded-lg p-4 shadow-lg border">
+                              <div className="text-sm text-gray-600 mb-1">🏔️ Elevation Progress</div>
+                              <div className="text-2xl font-bold text-gray-900">
+                                {Math.round((selectedGoal.current_amount / selectedGoal.target_amount) * 100)}%
+                              </div>
+                              <div className="text-xs text-gray-500">
+                                ${selectedGoal.current_amount?.toLocaleString()} / ${selectedGoal.target_amount?.toLocaleString()}
+                              </div>
+                              <div className="mt-2 text-xs text-blue-600">
+                                🎯 {selectedGoal.title}
+                              </div>
+                              <div className="mt-2 w-32 bg-gray-200 rounded-full h-3 relative">
+                                <div 
+                                  className="bg-gradient-to-r from-green-400 to-green-600 h-3 rounded-full transition-all duration-1000 relative overflow-hidden"
+                                  style={{ width: `${Math.min(100, (selectedGoal.current_amount / selectedGoal.target_amount) * 100)}%` }}
+                                >
+                                  <div className="absolute inset-0 bg-white/20 animate-pulse"></div>
+                                </div>
+                              </div>
+                            </div>
+
+                            {/* Base Camps and Summit */}
+                            <div className="absolute inset-0">
                           {getGoalStages(selectedGoal).map((stage, index) => {
-                            const position = getMarkerPosition(index, getGoalStages(selectedGoal).length);
+                                const position = getBaseCampPosition(index, getGoalStages(selectedGoal).length);
+                                const isBaseCamp = index === 0;
+                                const isSummit = index === getGoalStages(selectedGoal).length - 1;
+                                const isLeft = index % 2 === 0; // Alternate left/right positioning
+                                
                             return (
+                                  <React.Fragment key={stage.id}>
+                                    {/* Climbing Path Marker */}
                               <motion.div
-                                key={stage.id}
-                                className={`absolute w-12 h-12 rounded-full flex items-center justify-center shadow-lg ${getColorClasses(stage.color, stage.completed)}`}
+                                      className={`absolute w-3 h-3 rounded-full border-2 border-white shadow-lg z-20 ${
+                                        isBaseCamp ? 'bg-green-500' :
+                                        isSummit ? 'bg-yellow-500' :
+                                        stage.completed ? 'bg-purple-500' : 'bg-gray-400'
+                                      }`}
                                 style={{
                                   left: position.left,
                                   top: position.top,
@@ -333,12 +468,110 @@ export default function GoalAchievementRoadmap({ isOpen, onClose }) {
                                 }}
                                 initial={{ scale: 0 }}
                                 animate={{ scale: 1 }}
-                                transition={{ delay: index * 0.1 }}
-                              >
-                                <stage.icon className="w-6 h-6" />
+                                      transition={{ delay: index * 0.2 }}
+                                    />
+                                    
+                                    {/* Flag/Marker Line */}
+                                    <motion.div
+                                      className={`absolute w-0.5 z-10 ${
+                                        stage.completed ? 'bg-purple-500' : 'bg-gray-300'
+                                      }`}
+                                      style={{
+                                        left: position.left,
+                                        top: `${parseFloat(position.top)}%`,
+                                        height: '60px',
+                                        transform: `translateX(${isLeft ? '-50%' : '-50%'}) translateY(-60px)`
+                                      }}
+                                      initial={{ height: 0 }}
+                                      animate={{ height: '60px' }}
+                                      transition={{ delay: index * 0.2 + 0.3 }}
+                                    />
+                                    
+                                    {/* Base Camp/Summit Tent */}
+                                    <motion.div
+                                      className={`absolute w-8 h-8 flex items-center justify-center shadow-md z-15 ${
+                                        isBaseCamp ? 'bg-green-500 border border-green-600' :
+                                        isSummit ? 'bg-yellow-500 border border-yellow-600' :
+                                        stage.completed ? 'bg-purple-500 border border-purple-600' : 'bg-gray-300 border border-gray-400'
+                                      } rounded-t-full`}
+                                      style={{
+                                        left: position.left,
+                                        top: `${parseFloat(position.top) - 10}%`,
+                                        transform: `translateX(${isLeft ? '-70%' : '-30%'}) translateY(-40px)`,
+                                        clipPath: 'polygon(50% 0%, 0% 100%, 100% 100%)'
+                                      }}
+                                      initial={{ scale: 0, y: 15 }}
+                                      animate={{ scale: 1, y: 0 }}
+                                      transition={{ delay: index * 0.2 + 0.5, type: "spring", stiffness: 150 }}
+                                    >
+                                      <div className={`${stage.completed || isBaseCamp || isSummit ? 'text-white' : 'text-gray-600'}`}>
+                                        <stage.icon className="w-3 h-3" />
+                                      </div>
+                                    </motion.div>
+                                    
+                                    {/* Camp Label */}
+                                    <motion.div
+                                      className="absolute text-center max-w-[80px]"
+                                      style={{
+                                        left: position.left,
+                                        top: `${parseFloat(position.top) - 10}%`,
+                                        transform: `translateX(${isLeft ? '-70%' : '-30%'}) translateY(-70px)`
+                                      }}
+                                      initial={{ opacity: 0, y: 10 }}
+                                      animate={{ opacity: 1, y: 0 }}
+                                      transition={{ delay: index * 0.2 + 0.7 }}
+                                    >
+                                      <div className="bg-white/95 backdrop-blur-sm px-1.5 py-1 rounded shadow-sm border text-center">
+                                        <div className="text-[9px] font-bold text-gray-800 leading-tight">
+                                          {isBaseCamp ? '🏕️ BASE CAMP' : 
+                                           isSummit ? '🏔️ SUMMIT' : 
+                                           `⛺ CAMP ${index}`}
+                                        </div>
+                                        <div className="text-[8px] text-gray-700 font-medium leading-tight">
+                                          {stage.title.toUpperCase()}
+                                        </div>
+                                        <div className="text-[8px] text-gray-600">
+                                          {Math.round(stage.progress)}% Complete
+                                        </div>
+                                        {stage.completed && (
+                                          <div className="text-[7px] text-green-600 font-semibold">
+                                            ✅ Reached!
+                                          </div>
+                                        )}
+                                        {isSummit && stage.completed && (
+                                          <div className="text-[7px] text-yellow-600 font-bold">
+                                            🎉 ACHIEVED!
+                                          </div>
+                                        )}
+                                      </div>
                               </motion.div>
+                                  </React.Fragment>
                             );
                           })}
+                            </div>
+                            
+
+                            {/* Weather Effects */}
+                            {(() => {
+                              const progress = Math.min(100, Math.max(0, (selectedGoal.current_amount / selectedGoal.target_amount) * 100));
+                              return progress > 75 ? (
+                                <div className="absolute top-0 left-0 w-full h-1/3 pointer-events-none">
+                                  {[...Array(20)].map((_, i) => (
+                                    <div
+                                      key={i}
+                                      className="absolute w-1 h-1 bg-white rounded-full animate-ping opacity-60"
+                                      style={{
+                                        left: `${Math.random() * 100}%`,
+                                        top: `${Math.random() * 100}%`,
+                                        animationDelay: `${Math.random() * 2}s`,
+                                        animationDuration: `${1 + Math.random()}s`
+                                      }}
+                                    />
+                                  ))}
+                                </div>
+                              ) : null;
+                            })()}
+                          </div>
                         </div>
 
                         {/* Stage Descriptions */}
@@ -377,7 +610,7 @@ export default function GoalAchievementRoadmap({ isOpen, onClose }) {
                           ))}
                         </div>
                       </div>
-                    </div>
+                    </>
                   )}
                 </div>
               ) : (

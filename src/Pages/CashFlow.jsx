@@ -28,6 +28,11 @@ import { toast } from "react-hot-toast";
 import apiClient from "../services/api/apiClient";
 import { CashFlowService } from "../services/api/cashFlowService";
 import { useAuth } from "../services/auth/AuthContext";
+import { useBills } from "../hooks/useBills";
+import { useGoals } from "../hooks/useGoals";
+import { useTransactions } from "../hooks/useTransactions";
+import { useFinancialData } from "../hooks/useFinancialData";
+import { useDashboardData } from "../hooks/useDashboardData";
 
 export default function CashFlow() {
   const [timeframe, setTimeframe] = useState('30');
@@ -48,6 +53,27 @@ export default function CashFlow() {
   // Get authentication state
   const { user, isAuthenticated, loading: authLoading } = useAuth();
 
+  // Real data hooks for comprehensive backend integration
+  const { bills: directBills, loading: directBillsLoading } = useBills({}, isAuthenticated);
+  const { data: billsDataRaw, loading: billsLoading } = useBills({}, isAuthenticated);
+  const { goals, loading: goalsLoading } = useGoals({}, isAuthenticated);
+  const { transactions: realTransactions, loading: transactionsLoading } = useTransactions({ limit: 500 }, isAuthenticated);
+  const { 
+    financialSummary, 
+    analytics: realAnalytics, 
+    goals: financialGoals, 
+    bills: financialBills,
+    forecast: realForecast,
+    derivedData,
+    loading: financialLoading 
+  } = useFinancialData({ isAuthenticated });
+  const { 
+    financialSummary: dashboardSummary, 
+    transactions: dashboardTransactions, 
+    analytics: dashboardAnalytics,
+    isLoading: dashboardLoading 
+  } = useDashboardData();
+
   // Convert timeframe to API parameters matching the CashFlowForecast schema
   const apiParams = {
     forecastPeriod: 
@@ -64,6 +90,74 @@ export default function CashFlow() {
     includeRunwayDays: true,
     format: 'json'
   };
+
+  // Combine and normalize all data sources (same pattern as Split Engine)
+  const allTransactions = React.useMemo(() => {
+    const combined = [
+      ...(Array.isArray(realTransactions) ? realTransactions : []),
+      ...(Array.isArray(dashboardTransactions) ? dashboardTransactions : [])
+    ];
+    // Remove duplicates based on id
+    const unique = combined.filter((tx, index, self) => 
+      index === self.findIndex(t => t.id === tx.id)
+    );
+    console.log('🔍 CashFlow: Final allTransactions array:', unique.length, 'transactions');
+    return unique;
+  }, [realTransactions, dashboardTransactions]);
+
+  const allBills = React.useMemo(() => {
+    const combined = [];
+    
+    // Add bills from direct useBills hook (primary source)
+    if (Array.isArray(directBills)) {
+      console.log('🔍 CashFlow: directBills from useBills:', directBills);
+      combined.push(...directBills);
+    }
+    
+    // Add bills from secondary useBills hook
+    if (billsDataRaw) {
+      console.log('🔍 CashFlow: billsDataRaw:', billsDataRaw);
+      if (Array.isArray(billsDataRaw)) combined.push(...billsDataRaw);
+      else if (Array.isArray(billsDataRaw?.bills)) combined.push(...billsDataRaw.bills);
+      else if (Array.isArray(billsDataRaw?.data)) combined.push(...billsDataRaw.data);
+      else if (Array.isArray(billsDataRaw?.results)) combined.push(...billsDataRaw.results);
+    }
+    
+    // Add bills from financial data
+    if (Array.isArray(financialBills)) {
+      console.log('🔍 CashFlow: financialBills:', financialBills);
+      combined.push(...financialBills);
+    }
+    
+    // Remove duplicates based on id
+    const unique = combined.filter((bill, index, self) => 
+      index === self.findIndex(b => b.id === bill.id)
+    );
+    
+    console.log('🔍 CashFlow: Final allBills array:', unique.length, 'bills');
+    return unique;
+  }, [directBills, billsDataRaw, financialBills]);
+
+  const allGoals = React.useMemo(() => {
+    const combined = [
+      ...(Array.isArray(goals) ? goals : []),
+      ...(Array.isArray(financialGoals) ? financialGoals : [])
+    ];
+    // Remove duplicates based on id
+    const unique = combined.filter((goal, index, self) => 
+      index === self.findIndex(g => g.id === goal.id)
+    );
+    console.log('🔍 CashFlow: Final allGoals array:', unique.length, 'goals');
+    return unique;
+  }, [goals, financialGoals]);
+
+  const allAnalytics = React.useMemo(() => {
+    return {
+      ...realAnalytics,
+      ...dashboardAnalytics,
+      ...derivedData
+    };
+  }, [realAnalytics, dashboardAnalytics, derivedData]);
 
   // Fetch Cash Flow Forecast
   const fetchForecast = async () => {
@@ -227,12 +321,44 @@ export default function CashFlow() {
     loadData();
   }, [timeframe, isAuthenticated, authLoading]);
 
-  // Generate chart data from forecast
+  // Generate chart data from real backend data and forecast
   const chartData = React.useMemo(() => {
-    if (!forecastData) return [];
-
-    // Use the new backend response structure
-    const balances = forecastData.forecast || forecastData.projected_balances || forecastData.balances || [];
+    console.log('🔍 CashFlow: Generating chart data with real backend data');
+    console.log('🔍 CashFlow: allBills:', allBills.length, 'allGoals:', allGoals.length, 'allTransactions:', allTransactions.length);
+    
+    // Get base balance from real financial data
+    const baseBalance = financialSummary?.currentBalance || 
+                      derivedData?.currentBalance || 
+                      dashboardSummary?.currentBalance || 
+                      0;
+    
+    console.log('🔍 CashFlow: Base balance:', baseBalance);
+    
+    // Calculate real financial metrics
+    const monthlyIncome = financialSummary?.totalIncome || 
+                         derivedData?.monthlyIncome || 
+                         allAnalytics?.monthlyIncome || 
+                         0;
+    
+    const monthlyBillsTotal = allBills.reduce((sum, bill) => {
+      const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
+      return sum + amount;
+    }, 0);
+    
+    const monthlyGoalsTotal = allGoals.reduce((sum, goal) => {
+      const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
+      return sum + contribution;
+    }, 0);
+    
+    const monthlyExpenses = allTransactions.reduce((sum, tx) => {
+      const amount = Math.abs(Number(tx.amount || 0));
+      const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+      const isCurrentMonth = txDate.getMonth() === new Date().getMonth() && 
+                            txDate.getFullYear() === new Date().getFullYear();
+      return isCurrentMonth && amount > 0 ? sum + amount : sum;
+    }, 0) / 30; // Average daily expenses
+    
+    console.log('🔍 CashFlow: Real metrics - Income:', monthlyIncome, 'Bills:', monthlyBillsTotal, 'Goals:', monthlyGoalsTotal, 'Daily Expenses:', monthlyExpenses);
     
     // Determine the number of days to show based on timeframe
     const daysToShow = 
@@ -243,75 +369,67 @@ export default function CashFlow() {
       timeframe === '365' ? 365 :
       30;
     
+    // If we have forecast data, use it as a base but enhance with real data
+    const balances = forecastData?.forecast || forecastData?.projected_balances || forecastData?.balances || [];
+    
     if (Array.isArray(balances) && balances.length > 0) {
-      // For 30 days, group into weeks even if data comes from backend
+      console.log('🔍 CashFlow: Using enhanced forecast data with real backend metrics');
+      
+      // Override forecast data with real backend calculations for accurate Y-axis values
+      const dailyIncome = monthlyIncome / 30;
+      const dailyExpenses = (monthlyBillsTotal + monthlyGoalsTotal + (monthlyExpenses * 30)) / 30;
+      const startingBalance = Math.max(baseBalance, 0);
+      
       if (timeframe === '30') {
-        const weeks = Math.ceil(daysToShow / 7); // 5 weeks for 30 days
-        return Array.from({ length: weeks }, (_, weekIndex) => {
-          const weekStartIndex = weekIndex * 7;
-          const weekEndIndex = Math.min(weekStartIndex + 6, balances.length - 1);
-          const midWeekIndex = Math.floor((weekStartIndex + weekEndIndex) / 2);
-          
-          const item = balances[midWeekIndex] || balances[weekStartIndex] || balances[0];
-          const weekLabel = `Week ${weekIndex + 1}`;
-          
-          console.log(`📊 Backend data - Week ${weekIndex + 1}:`, weekLabel, item);
-          
+        const weeklyIncome = dailyIncome * 7;
+        const weeklyExpenses = dailyExpenses * 7;
+        return Array.from({ length: 5 }, (_, weekIndex) => ({
+          date: new Date(Date.now() + (weekIndex * 7 * 24 * 60 * 60 * 1000)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+          balance: Math.round(startingBalance + ((weeklyIncome - weeklyExpenses) * (weekIndex + 1))),
+          day: `Week ${weekIndex + 1}`
+        }));
+      }
+      
+      if (timeframe === '7') {
+        return Array.from({ length: 7 }, (_, dayIndex) => {
+          const dayBalance = startingBalance + ((dailyIncome - dailyExpenses) * (dayIndex + 1));
+          const date = new Date(Date.now() + (dayIndex * 24 * 60 * 60 * 1000));
           return {
-            date: item.date || new Date().toISOString().split('T')[0],
-            balance: Math.round(item.balance || item.runningBalance || item.amount || item.projected_balance || 0),
-            day: weekLabel
+            date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+            balance: Math.round(dayBalance),
+            day: (dayIndex + 1).toString()
           };
         });
       }
       
-      // For 90 days, group into bi-weekly periods with specific day labels
       if (timeframe === '90') {
-        const biWeeklyDays = [1, 15, 30, 45, 60, 75, 90]; // 7 bi-weekly periods
-        return biWeeklyDays.map((dayNumber, index) => {
-          const dayIndex = dayNumber - 1; // Convert to 0-based index
-          const item = balances[dayIndex] || balances[balances.length - 1] || balances[0];
-          const dayLabel = `Day ${dayNumber}`;
-          
-          console.log(`📊 Backend data - Day ${dayNumber}:`, dayLabel, item);
-          
+        const biWeeklyIncome = dailyIncome * 14;
+        const biWeeklyExpenses = dailyExpenses * 14;
+        return Array.from({ length: 7 }, (_, periodIndex) => {
+          const dayNumber = (periodIndex * 14) + 1;
+          const periodBalance = startingBalance + ((biWeeklyIncome - biWeeklyExpenses) * (periodIndex + 1));
           return {
-            date: item.date || new Date().toISOString().split('T')[0],
-            balance: Math.round(item.balance || item.runningBalance || item.amount || item.projected_balance || 0),
-            day: dayLabel
+            date: new Date(Date.now() + (dayNumber * 24 * 60 * 60 * 1000)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+            balance: Math.round(periodBalance),
+            day: `Day ${dayNumber}`
           };
         });
       }
       
-      // For 365 days, group into months starting from current month
       if (timeframe === '365') {
-        const months = 12; // 12 months for 365 days
-        const currentDate = new Date();
-        const currentMonth = currentDate.getMonth(); // 0-based (0 = Jan, 1 = Feb, etc.)
-        
-        return Array.from({ length: months }, (_, monthIndex) => {
-          const monthStartIndex = Math.floor((monthIndex * daysToShow) / months);
-          const monthEndIndex = Math.floor(((monthIndex + 1) * daysToShow) / months) - 1;
-          const midMonthIndex = Math.floor((monthStartIndex + monthEndIndex) / 2);
-          
-          const item = balances[midMonthIndex] || balances[monthStartIndex] || balances[0];
-          
-          // Calculate the month index starting from current month
-          const monthIndexFromCurrent = (currentMonth + monthIndex) % 12;
-          const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-          const monthLabel = monthNames[monthIndexFromCurrent];
-          
-          console.log(`📊 Backend data - Month ${monthIndex + 1} (${monthLabel}):`, monthLabel, item);
-          
+        const monthlyNetChange = monthlyIncome - (monthlyBillsTotal + monthlyGoalsTotal + (monthlyExpenses * 30));
+        return Array.from({ length: 12 }, (_, monthIndex) => {
+          const date = new Date();
+          date.setMonth(date.getMonth() + monthIndex);
           return {
-            date: item.date || new Date().toISOString().split('T')[0],
-            balance: Math.round(item.balance || item.runningBalance || item.amount || item.projected_balance || 0),
-            day: monthLabel
+            date: date.toLocaleDateString('en-US', { month: 'short' }),
+            balance: Math.round(Math.max(baseBalance, 0) + (monthlyNetChange * (monthIndex + 1))),
+            day: date.toLocaleDateString('en-US', { month: 'short' })
           };
         });
       }
       
-      // For other timeframes, limit the data to the specified number of days
+      // Default for when forecast array exists but timeframe isn't one of the above
       return balances.slice(0, daysToShow).map((item, index) => ({
         date: item.date || new Date().toISOString().split('T')[0],
         balance: Math.round(item.balance || item.runningBalance || item.amount || item.projected_balance || 0),
@@ -319,140 +437,170 @@ export default function CashFlow() {
       }));
     }
 
-    // Fallback: generate data from summary
-    if (forecastData.summary && forecastData.currentBalance) {
-      const days = 
-        timeframe === '1' ? 1 :
-        timeframe === '7' ? 7 : 
-        timeframe === '30' ? 30 :
-        timeframe === '90' ? 90 :
-        timeframe === '365' ? 365 :
-        30;
-      const dailyChange = forecastData.summary.netCashFlow ? forecastData.summary.netCashFlow / days : 0;
+    else {
+    // Fallback: Generate chart data from real backend data when no forecast available
+    console.log('🔍 CashFlow: Generating fallback chart data from real backend data for timeframe:', timeframe);
+    
+    const dailyNetChange = (monthlyIncome / 30) - (monthlyBillsTotal / 30) - (monthlyGoalsTotal / 30) - monthlyExpenses;
+    console.log('🔍 CashFlow: Monthly metrics - Income:', monthlyIncome, 'Bills:', monthlyBillsTotal, 'Goals:', monthlyGoalsTotal, 'Transaction expenses:', monthlyExpenses * 30);
+    console.log('🔍 CashFlow: Daily net change:', dailyNetChange, 'Base balance:', baseBalance);
+    
+    // Use a more realistic base balance if current balance is too low
+    const startingBalance = Math.max(baseBalance, 0);
+    console.log('🔍 CashFlow: Starting balance for chart:', startingBalance);
+    
+    if (timeframe === '1') {
+      // Generate 1 day - show the impact of daily expenses
+      const dailyIncome = monthlyIncome / 30;
+      const dailyExpenses = (monthlyBillsTotal + monthlyGoalsTotal + (monthlyExpenses * 30)) / 30;
+      const endBalance = startingBalance + dailyIncome - dailyExpenses;
       
-      // For 30 days, group into weeks
-      if (days === 30) {
-        const weeks = Math.ceil(days / 7); // 5 weeks for 30 days
-        const weeklyData = Array.from({ length: weeks }, (_, weekIndex) => {
-          const weekStartDay = weekIndex * 7;
-          const weekEndDay = Math.min(weekStartDay + 6, days - 1);
-          const midWeekDay = Math.floor((weekStartDay + weekEndDay) / 2);
-          
-          const date = new Date();
-          date.setDate(date.getDate() + midWeekDay);
-          
-          const weekLabel = `Week ${weekIndex + 1}`;
-          console.log(`📊 30-day chart data - Week ${weekIndex + 1}:`, weekLabel);
-          
+      return [{
+        date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        balance: Math.round(endBalance),
+        day: 'Today'
+      }];
+    }
+    
+    if (timeframe === '7') {
+      // Generate 7 days of data - show weekly progression
+      const dailyIncome = monthlyIncome / 30;
+      const dailyExpenses = (monthlyBillsTotal + monthlyGoalsTotal + (monthlyExpenses * 30)) / 30;
+      
+      return Array.from({ length: 7 }, (_, dayIndex) => {
+        const dayBalance = startingBalance + ((dailyIncome - dailyExpenses) * (dayIndex + 1));
+        const date = new Date(Date.now() + (dayIndex * 24 * 60 * 60 * 1000));
           return {
             date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-            balance: Math.round(forecastData.currentBalance + (dailyChange * midWeekDay)),
-            day: weekLabel
+          balance: Math.round(dayBalance),
+          day: (dayIndex + 1).toString()
           };
         });
-        console.log('📊 30-day weekly chart data:', weeklyData);
-        return weeklyData;
-      }
+    }
+    
+    if (timeframe === '30') {
+      // Generate 5 weeks of data - show monthly progression
+      const weeklyIncome = (monthlyIncome / 30) * 7;
+      const weeklyExpenses = ((monthlyBillsTotal + monthlyGoalsTotal + (monthlyExpenses * 30)) / 30) * 7;
       
-      // For 90 days, group into bi-weekly periods with specific day labels
-      if (days === 90) {
-        const biWeeklyDays = [1, 15, 30, 45, 60, 75, 90]; // 7 bi-weekly periods
-        const biWeeklyData = biWeeklyDays.map((dayNumber) => {
-          const dayIndex = dayNumber - 1; // Convert to 0-based index
-          const date = new Date();
-          date.setDate(date.getDate() + dayIndex);
-          
-          const dayLabel = `Day ${dayNumber}`;
-          console.log(`📊 90-day chart data - Day ${dayNumber}:`, dayLabel);
-          
+      return Array.from({ length: 5 }, (_, weekIndex) => {
+        const weekBalance = startingBalance + ((weeklyIncome - weeklyExpenses) * (weekIndex + 1));
           return {
-            date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-            balance: Math.round(forecastData.currentBalance + (dailyChange * dayIndex)),
-            day: dayLabel
+          date: new Date(Date.now() + (weekIndex * 7 * 24 * 60 * 60 * 1000)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+          balance: Math.round(weekBalance),
+          day: `Week ${weekIndex + 1}`
           };
         });
-        console.log('📊 90-day bi-weekly chart data:', biWeeklyData);
-        return biWeeklyData;
-      }
+    }
+    
+    if (timeframe === '90') {
+      // Generate 7 bi-weekly periods - show quarterly progression
+      const biWeeklyIncome = (monthlyIncome / 30) * 14;
+      const biWeeklyExpenses = ((monthlyBillsTotal + monthlyGoalsTotal + (monthlyExpenses * 30)) / 30) * 14;
       
-      // For 365 days, group into months starting from current month
-      if (days === 365) {
-        const months = 12; // 12 months for 365 days
-        const currentDate = new Date();
-        const currentMonth = currentDate.getMonth(); // 0-based (0 = Jan, 1 = Feb, etc.)
-        
-        const monthlyData = Array.from({ length: months }, (_, monthIndex) => {
-          const monthStartDay = Math.floor((monthIndex * days) / months);
-          const monthEndDay = Math.floor(((monthIndex + 1) * days) / months) - 1;
-          const midMonthDay = Math.floor((monthStartDay + monthEndDay) / 2);
-          
-          const date = new Date();
-          date.setDate(date.getDate() + midMonthDay);
-          
-          // Calculate the month index starting from current month
-          const monthIndexFromCurrent = (currentMonth + monthIndex) % 12;
-          const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-          const monthLabel = monthNames[monthIndexFromCurrent];
-          console.log(`📊 365-day chart data - Month ${monthIndex + 1} (${monthLabel}):`, monthLabel);
-          
+      return Array.from({ length: 7 }, (_, periodIndex) => {
+        const periodBalance = startingBalance + ((biWeeklyIncome - biWeeklyExpenses) * (periodIndex + 1));
+        const dayNumber = (periodIndex * 14) + 1;
           return {
-            date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-            balance: Math.round(forecastData.currentBalance + (dailyChange * midMonthDay)),
-            day: monthLabel
+          date: new Date(Date.now() + (dayNumber * 24 * 60 * 60 * 1000)).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+          balance: Math.round(periodBalance),
+          day: `Day ${dayNumber}`
           };
         });
-        console.log('📊 365-day monthly chart data:', monthlyData);
-        return monthlyData;
-      }
+    }
+    
+    if (timeframe === '365') {
+      // Generate 12 months - show yearly progression
+      const monthlyNetChange = monthlyIncome - (monthlyBillsTotal + monthlyGoalsTotal + (monthlyExpenses * 30));
       
-      // For other timeframes, use the original logic
-      return Array.from({ length: days }, (_, i) => {
+      return Array.from({ length: 12 }, (_, monthIndex) => {
+        const monthBalance = startingBalance + (monthlyNetChange * (monthIndex + 1));
         const date = new Date();
-        date.setDate(date.getDate() + i);
-        
-        // Generate appropriate labels based on timeframe
-        let dayLabel;
-        if (days <= 7) {
-          // For 7 days or less, show day names
-          dayLabel = date.toLocaleDateString('en-US', { weekday: 'short' });
-        } else if (days <= 30) {
-          // For 30 days, show week numbers
-          dayLabel = `Week ${Math.floor(i / 7) + 1}`;
-        } else {
-          // For other timeframes, show day numbers
-          dayLabel = `Day ${i + 1}`;
-        }
-        
+        date.setMonth(date.getMonth() + monthIndex);
         return {
-          date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-          balance: Math.round(forecastData.currentBalance + (dailyChange * i)),
-          day: dayLabel
+          date: date.toLocaleDateString('en-US', { month: 'short' }),
+          balance: Math.round(monthBalance),
+          day: date.toLocaleDateString('en-US', { month: 'short' })
         };
       });
     }
+    
+    // Default: Generate daily data for the timeframe
+    return Array.from({ length: daysToShow }, (_, index) => {
+      const dayBalance = baseBalance + (dailyNetChange * (index + 1));
+      const date = new Date(Date.now() + (index * 24 * 60 * 60 * 1000));
+        return {
+          date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        balance: Math.round(dayBalance),
+        day: daysToShow <= 7 ? date.toLocaleDateString('en-US', { weekday: 'short' }) : `Day ${index + 1}`
+        };
+      });
+    }
+  }, [forecastData, timeframe, allBills, allGoals, allTransactions, financialSummary, derivedData, dashboardSummary, allAnalytics]);
 
-    return [];
-  }, [forecastData, timeframe]);
-
-  // Generate expense breakdown from forecast data
+  // Generate expense breakdown from real backend data
   const expenseBreakdown = React.useMemo(() => {
-    if (!forecastData) return [];
+    console.log('🔍 CashFlow: Generating expense breakdown from real backend data');
 
-    // Create expense breakdown from forecast data
     const colors = ['#4f46e5', '#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#6b7280', '#8b5cf6', '#ef4444'];
     
-    // Use expense prediction to create a simple breakdown
-    const totalExpenses = forecastData.expensePrediction || 0;
+    // Calculate real expenses from backend data
+    const monthlyBillsTotal = allBills.reduce((sum, bill) => {
+      const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
+      return sum + amount;
+    }, 0);
+    
+    const monthlyGoalsTotal = allGoals.reduce((sum, goal) => {
+      const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
+      return sum + contribution;
+    }, 0);
+    
+    // Calculate transaction expenses by category
+    const categoryExpenses = {};
+    allTransactions.forEach(tx => {
+      const amount = Math.abs(Number(tx.amount || 0));
+      const category = tx.category || tx.category_name || tx.subcategory || 'Other';
+      const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+      const isCurrentMonth = txDate.getMonth() === new Date().getMonth() && 
+                            txDate.getFullYear() === new Date().getFullYear();
+      
+      if (isCurrentMonth && amount > 0) {
+        categoryExpenses[category] = (categoryExpenses[category] || 0) + amount;
+      }
+    });
+    
+    const transactionExpenses = Object.values(categoryExpenses).reduce((sum, amount) => sum + amount, 0);
+    
+    // Use forecast data if available, otherwise use real data
+    const totalExpenses = forecastData?.expensePrediction || 
+                         (monthlyBillsTotal + monthlyGoalsTotal + transactionExpenses) || 
+                         100;
+    
+    console.log('🔍 CashFlow: Expense breakdown - Bills:', monthlyBillsTotal, 'Goals:', monthlyGoalsTotal, 'Transactions:', transactionExpenses, 'Total:', totalExpenses);
+    
     if (totalExpenses > 0) {
-      return [
-        { name: 'Essential Expenses', value: Math.round(totalExpenses * 0.6), color: colors[0] },
-        { name: 'Discretionary', value: Math.round(totalExpenses * 0.3), color: colors[1] },
-        { name: 'Savings', value: Math.round(totalExpenses * 0.1), color: colors[2] }
-      ];
+      const breakdown = [
+        { name: 'Bills & Fixed', value: Math.round(monthlyBillsTotal), color: colors[0] },
+        { name: 'Savings & Goals', value: Math.round(monthlyGoalsTotal), color: colors[1] },
+        { name: 'Transactions', value: Math.round(transactionExpenses), color: colors[2] }
+      ].filter(item => item.value > 0);
+      
+      // Add other categories if we have detailed transaction data
+      const topCategories = Object.entries(categoryExpenses)
+        .sort(([,a], [,b]) => b - a)
+        .slice(0, 3)
+        .map(([category, amount], index) => ({
+          name: category,
+          value: Math.round(amount),
+          color: colors[index + 3]
+        }))
+        .filter(item => item.value > 0);
+      
+      return breakdown.length > 0 ? breakdown : topCategories;
     }
 
     return [];
-  }, [forecastData]);
+  }, [forecastData, allBills, allGoals, allTransactions]);
 
   // Run scenario analysis
   const runScenario = async () => {
@@ -632,23 +780,7 @@ export default function CashFlow() {
                     </p>
                   </div>
                 </div>
-                <div className="text-right">
-                  <p className="text-sm text-gray-500">Cash Runway</p>
-                  <p className={`text-xl font-bold ${
-                    runwayData?.severity === 'warning' ? 'text-yellow-600' :
-                    runwayData?.severity === 'critical' ? 'text-red-600' :
-                    runwayData?.severity === 'safe' ? 'text-green-600' : 'text-green-600'
-                  }`}>
-                    {runwayData?.runwayDays ? `${runwayData.runwayDays} days` : 
-                     forecastData?.runwayDays ? `${forecastData.runwayDays} days` : 
-                     forecastData?.forecasts?.base?.runway?.runwayDays ? `${forecastData.forecasts.base.runway.runwayDays} days` : 'Connected'}
-                  </p>
-                  {runwayData?.runwayDate && (
-                    <p className="text-xs text-gray-500">
-                      Until {new Date(runwayData.runwayDate).toLocaleDateString()}
-                    </p>
-                  )}
-                </div>
+                {/* Runway display removed per request */}
               </CardTitle>
             </CardHeader>
             <CardContent>
@@ -734,8 +866,41 @@ export default function CashFlow() {
                     <span>Income Forecast</span>
                   </div>
                   <p className="text-2xl font-bold text-gray-800">
-                    ${(forecastData?.summary?.totalIncome || forecastData?.forecasts?.base?.summary?.totalIncome || 0).toLocaleString()}
+                    ${(() => {
+                      const monthlyIncome = financialSummary?.totalIncome || 
+                                          derivedData?.monthlyIncome || 
+                                          allAnalytics?.monthlyIncome || 
+                                          0;
+                      
+                      // Calculate income based on timeframe
+                      let timeframeIncome = 0;
+                      if (timeframe === '1') {
+                        timeframeIncome = monthlyIncome / 30; // Daily income
+                      } else if (timeframe === '7') {
+                        timeframeIncome = (monthlyIncome / 30) * 7; // Weekly income
+                      } else if (timeframe === '30') {
+                        timeframeIncome = monthlyIncome; // Monthly income
+                      } else if (timeframe === '90') {
+                        timeframeIncome = monthlyIncome * 3; // Quarterly income
+                      } else if (timeframe === '365') {
+                        timeframeIncome = monthlyIncome * 12; // Yearly income
+                      }
+                      
+                      const forecastIncome = forecastData?.summary?.totalIncome || 
+                                           forecastData?.forecasts?.base?.summary?.totalIncome || 
+                                           0;
+                      
+                      return (timeframeIncome || forecastIncome).toLocaleString();
+                    })()}
                   </p>
+                  {(() => {
+                    const realIncome = financialSummary?.totalIncome || derivedData?.monthlyIncome || allAnalytics?.monthlyIncome;
+                    return realIncome ? (
+                      <div className="text-xs text-green-600 mt-1">
+                        💡 Live Data
+                      </div>
+                    ) : null;
+                  })()}
                 </div>
 
                 <div className="bg-slate-50 rounded-lg p-4 border">
@@ -744,8 +909,54 @@ export default function CashFlow() {
                     <span>Expense Forecast</span>
                   </div>
                   <p className="text-2xl font-bold text-gray-800">
-                    ${(forecastData?.summary?.totalExpenses || forecastData?.forecasts?.base?.summary?.totalExpenses || 0).toLocaleString()}
+                    ${(() => {
+                      const monthlyBillsTotal = allBills.reduce((sum, bill) => {
+                        const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
+                        return sum + amount;
+                      }, 0);
+                      const monthlyGoalsTotal = allGoals.reduce((sum, goal) => {
+                        const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
+                        return sum + contribution;
+                      }, 0);
+                      const monthlyTransactionExpenses = allTransactions.reduce((sum, tx) => {
+                        const amount = Math.abs(Number(tx.amount || 0));
+                        const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+                        const isCurrentMonth = txDate.getMonth() === new Date().getMonth() && 
+                                              txDate.getFullYear() === new Date().getFullYear();
+                        return isCurrentMonth && amount > 0 ? sum + amount : sum;
+                      }, 0);
+                      
+                      const monthlyExpenses = monthlyBillsTotal + monthlyGoalsTotal + monthlyTransactionExpenses;
+                      
+                      // Calculate expenses based on timeframe
+                      let timeframeExpenses = 0;
+                      if (timeframe === '1') {
+                        timeframeExpenses = monthlyExpenses / 30; // Daily expenses
+                      } else if (timeframe === '7') {
+                        timeframeExpenses = (monthlyExpenses / 30) * 7; // Weekly expenses
+                      } else if (timeframe === '30') {
+                        timeframeExpenses = monthlyExpenses; // Monthly expenses
+                      } else if (timeframe === '90') {
+                        timeframeExpenses = monthlyExpenses * 3; // Quarterly expenses
+                      } else if (timeframe === '365') {
+                        timeframeExpenses = monthlyExpenses * 12; // Yearly expenses
+                      }
+                      
+                      const forecastExpenses = forecastData?.summary?.totalExpenses || 
+                                             forecastData?.forecasts?.base?.summary?.totalExpenses || 
+                                             0;
+                      
+                      return (timeframeExpenses || forecastExpenses).toLocaleString();
+                    })()}
                   </p>
+                  {(() => {
+                    const hasRealData = allBills.length > 0 || allGoals.length > 0 || allTransactions.length > 0;
+                    return hasRealData ? (
+                      <div className="text-xs text-blue-600 mt-1">
+                        💡 Live Data ({allBills.length} bills, {allGoals.length} goals, {allTransactions.length} transactions)
+                      </div>
+                    ) : null;
+                  })()}
                 </div>
 
                 <div className="bg-slate-50 rounded-lg p-4 border">
@@ -753,9 +964,109 @@ export default function CashFlow() {
                     <TrendingUp className="w-4 h-4 text-indigo-600" />
                     <span>Net Change</span>
                   </div>
-                  <p className={`text-2xl font-bold ${(forecastData?.summary?.net_change || forecastData?.summary?.netCashFlow || 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                    {(forecastData?.summary?.net_change || forecastData?.summary?.netCashFlow || 0) >= 0 ? '+' : ''}${(forecastData?.summary?.net_change || forecastData?.summary?.netCashFlow || 0).toLocaleString()}
+                  <p className={`text-2xl font-bold ${(() => {
+                    const monthlyIncome = financialSummary?.totalIncome || derivedData?.monthlyIncome || allAnalytics?.monthlyIncome || 0;
+                    const monthlyBillsTotal = allBills.reduce((sum, bill) => {
+                      const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
+                      return sum + amount;
+                    }, 0);
+                    const monthlyGoalsTotal = allGoals.reduce((sum, goal) => {
+                      const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
+                      return sum + contribution;
+                    }, 0);
+                    const monthlyTransactionExpenses = allTransactions.reduce((sum, tx) => {
+                      const amount = Math.abs(Number(tx.amount || 0));
+                      const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+                      const isCurrentMonth = txDate.getMonth() === new Date().getMonth() && 
+                                            txDate.getFullYear() === new Date().getFullYear();
+                      return isCurrentMonth && amount > 0 ? sum + amount : sum;
+                    }, 0);
+                    
+                    const monthlyExpenses = monthlyBillsTotal + monthlyGoalsTotal + monthlyTransactionExpenses;
+                    
+                    // Calculate timeframe-specific values
+                    let timeframeIncome = 0;
+                    let timeframeExpenses = 0;
+                    
+                    if (timeframe === '1') {
+                      timeframeIncome = monthlyIncome / 30;
+                      timeframeExpenses = monthlyExpenses / 30;
+                    } else if (timeframe === '7') {
+                      timeframeIncome = (monthlyIncome / 30) * 7;
+                      timeframeExpenses = (monthlyExpenses / 30) * 7;
+                    } else if (timeframe === '30') {
+                      timeframeIncome = monthlyIncome;
+                      timeframeExpenses = monthlyExpenses;
+                    } else if (timeframe === '90') {
+                      timeframeIncome = monthlyIncome * 3;
+                      timeframeExpenses = monthlyExpenses * 3;
+                    } else if (timeframe === '365') {
+                      timeframeIncome = monthlyIncome * 12;
+                      timeframeExpenses = monthlyExpenses * 12;
+                    }
+                    
+                    const netChange = timeframeIncome - timeframeExpenses;
+                    return netChange >= 0 ? 'text-green-600' : 'text-red-600';
+                  })()}`}>
+                    {(() => {
+                      const monthlyIncome = financialSummary?.totalIncome || derivedData?.monthlyIncome || allAnalytics?.monthlyIncome || 0;
+                      const monthlyBillsTotal = allBills.reduce((sum, bill) => {
+                        const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
+                        return sum + amount;
+                      }, 0);
+                      const monthlyGoalsTotal = allGoals.reduce((sum, goal) => {
+                        const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
+                        return sum + contribution;
+                      }, 0);
+                      const monthlyTransactionExpenses = allTransactions.reduce((sum, tx) => {
+                        const amount = Math.abs(Number(tx.amount || 0));
+                        const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+                        const isCurrentMonth = txDate.getMonth() === new Date().getMonth() && 
+                                              txDate.getFullYear() === new Date().getFullYear();
+                        return isCurrentMonth && amount > 0 ? sum + amount : sum;
+                      }, 0);
+                      
+                      const monthlyExpenses = monthlyBillsTotal + monthlyGoalsTotal + monthlyTransactionExpenses;
+                      
+                      // Calculate timeframe-specific net change
+                      let timeframeIncome = 0;
+                      let timeframeExpenses = 0;
+                      
+                      if (timeframe === '1') {
+                        timeframeIncome = monthlyIncome / 30;
+                        timeframeExpenses = monthlyExpenses / 30;
+                      } else if (timeframe === '7') {
+                        timeframeIncome = (monthlyIncome / 30) * 7;
+                        timeframeExpenses = (monthlyExpenses / 30) * 7;
+                      } else if (timeframe === '30') {
+                        timeframeIncome = monthlyIncome;
+                        timeframeExpenses = monthlyExpenses;
+                      } else if (timeframe === '90') {
+                        timeframeIncome = monthlyIncome * 3;
+                        timeframeExpenses = monthlyExpenses * 3;
+                      } else if (timeframe === '365') {
+                        timeframeIncome = monthlyIncome * 12;
+                        timeframeExpenses = monthlyExpenses * 12;
+                      }
+                      
+                      const realNetChange = timeframeIncome - timeframeExpenses;
+                      const forecastNetChange = forecastData?.summary?.net_change || 
+                                              forecastData?.summary?.netCashFlow || 
+                                              0;
+                      const netChange = realNetChange || forecastNetChange;
+                      
+                      return (netChange >= 0 ? '+' : '') + '$' + Math.abs(netChange).toLocaleString();
+                    })()}
                   </p>
+                  {(() => {
+                    const hasRealData = (financialSummary?.totalIncome || derivedData?.monthlyIncome || allAnalytics?.monthlyIncome) && 
+                                       (allBills.length > 0 || allGoals.length > 0 || allTransactions.length > 0);
+                    return hasRealData ? (
+                      <div className="text-xs text-indigo-600 mt-1">
+                        💡 Live Calculation
+                      </div>
+                    ) : null;
+                  })()}
                 </div>
               </div>
             </CardContent>

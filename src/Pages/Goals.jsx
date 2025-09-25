@@ -70,12 +70,56 @@ export default function Goals() {
     { value: "emergency", label: "Emergency Fund", color: "bg-red-100 text-red-800", icon: AlertTriangle, iconColor: "text-red-500" },
     { value: "general", label: "General Savings", color: "bg-yellow-100 text-yellow-800", icon: DollarSign, iconColor: "text-yellow-600" },
     { value: "vacation", label: "Vacation", color: "bg-blue-100 text-blue-800", icon: Plane, iconColor: "text-blue-500" },
-    { value: "house", label: "House Down Payment", color: "bg-green-100 text-green-800", icon: Home, iconColor: "text-green-600" },
+    { value: "house", label: "Home Down Payment", color: "bg-green-100 text-green-800", icon: Home, iconColor: "text-green-600" },
     { value: "car", label: "Car Purchase", color: "bg-orange-100 text-orange-800", icon: Car, iconColor: "text-orange-500" },
     { value: "education", label: "Education", color: "bg-purple-100 text-purple-800", icon: GraduationCap, iconColor: "text-purple-500" },
     { value: "retirement", label: "Retirement", color: "bg-pink-100 text-pink-800", icon: Umbrella, iconColor: "text-pink-500" },
     { value: "other", label: "Other", color: "bg-gray-100 text-gray-800", icon: DollarSign, iconColor: "text-gray-500" }
   ];
+
+  // Resolve category info robustly, including aliases and title heuristics
+  const resolveCategoryInfo = (goal) => {
+    if (!goal) return categories.find(c => c.value === 'other');
+    let value = (goal.category || '').toString().toLowerCase();
+    const aliasMap = {
+      home: 'house',
+      mortgage: 'house',
+      'home-loan': 'house',
+      'home_loan': 'house',
+      homeloan: 'house',
+      'home-down-payment': 'house',
+      'home_down_payment': 'house',
+      homedownpayment: 'house',
+      'house-down-payment': 'house',
+      'house_down_payment': 'house',
+      downpayment: 'house',
+    };
+    if (aliasMap[value]) value = aliasMap[value];
+    let info = categories.find(c => c.value === value);
+    if (!info) {
+      const title = (goal.title || '').toLowerCase();
+      if (title.includes('home') || title.includes('house') || title.includes('mortgage') || title.includes('down payment')) {
+        info = categories.find(c => c.value === 'house');
+      } else if (title.includes('vacation') || title.includes('travel')) {
+        info = categories.find(c => c.value === 'vacation');
+      } else if (title.includes('emergency')) {
+        info = categories.find(c => c.value === 'emergency');
+      } else if (title.includes('education') || title.includes('college') || title.includes('tuition')) {
+        info = categories.find(c => c.value === 'education');
+      } else if (title.includes('car') || title.includes('auto')) {
+        info = categories.find(c => c.value === 'car');
+      }
+    }
+    if (!info) {
+      // Fallback: create a generic label from category or title
+      const genericLabel = (goal.category || goal.title || 'Goal')
+        .toString()
+        .replace(/[-_]+/g, ' ')
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+      info = { label: genericLabel, color: 'bg-gray-100 text-gray-800' };
+    }
+    return info;
+  };
 
   // Get authentication state
   const { user, isAuthenticated, loading: authLoading } = useAuth();
@@ -303,7 +347,9 @@ export default function Goals() {
         <div className="flex items-end justify-between gap-4 w-full">
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Goals Buckets</h1>
-            <p className="text-gray-600 mt-1">User, track and manage your financial goal buckets.</p>
+            <p className="text-gray-600 mt-1">
+              {user?.firstName || user?.fullName?.split(' ')[0] || user?.email?.split('@')[0] || 'User'}, track and manage your financial goal buckets.
+            </p>
           </div>
           <div className="flex gap-3">
             <Button 
@@ -451,7 +497,7 @@ export default function Goals() {
             {goals.map((goal) => {
               const progress = (goal.current_amount / goal.target_amount) * 100;
               const daysRemaining = Math.ceil((new Date(goal.target_date) - new Date()) / (1000 * 60 * 60 * 24));
-              const categoryInfo = categories.find(cat => cat.value === goal.category);
+              const categoryInfo = resolveCategoryInfo(goal);
 
               return (
                 <motion.div
@@ -461,12 +507,14 @@ export default function Goals() {
                   className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow cursor-pointer"
                   onClick={() => openGoalModal(goal)}
                 >
-                  <div className="flex items-start justify-between mb-4">
-                    <div>
+                  <div className="flex items-start justify-between mb-4 gap-3">
+                    <div className="min-w-0">
                       <h3 className="font-semibold text-gray-900">{goal.title}</h3>
                       <p className="text-sm text-gray-500">{goal.description}</p>
                     </div>
-                    <Badge className={categoryInfo?.color}>
+                    <Badge className={`${categoryInfo?.color} whitespace-nowrap flex-shrink-0 px-3 max-w-[140px] overflow-hidden text-ellipsis`}
+                      title={categoryInfo?.label}
+                    >
                       {categoryInfo?.label}
                     </Badge>
                   </div>
@@ -742,8 +790,8 @@ export default function Goals() {
                   })()}
                   <div>
                     <h3 className="text-lg font-bold text-gray-900">{selectedGoal.title}</h3>
-                    <span className="inline-block rounded-full bg-red-100 text-red-700 border border-red-200 text-xs px-2 py-1 transition-transform hover:scale-105">
-                      {categories.find(c => c.value === selectedGoal.category)?.label || 'Goal'}
+                      <span className="inline-block rounded-full bg-red-100 text-red-700 border border-red-200 text-xs px-2 py-1 transition-transform hover:scale-105">
+                      {resolveCategoryInfo(selectedGoal)?.label || 'Goal'}
                     </span>
                   </div>
                 </div>

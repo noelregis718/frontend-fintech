@@ -471,7 +471,7 @@ export default function SmartNudges({ onAdvancedSearch }) {
 
         {/* Popup without dark overlay */}
         {showAll && (
-          <div className="fixed z-50 top-16 left-1/2 -translate-x-1/2 w-[95vw] max-w-4xl bg-white border border-gray-200 rounded-xl shadow-2xl max-h-[90vh] flex flex-col">
+          <div className="fixed z-50 top-4 md:top-6 left-1/2 -translate-x-1/2 w-[95vw] max-w-4xl bg-white border border-gray-200 rounded-xl shadow-2xl max-h-[90vh] flex flex-col">
             <div className="flex items-center justify-between p-4 border-b border-gray-200 flex-shrink-0">
               <div className="flex items-center gap-2">
                 <FileText className="w-5 h-5 text-indigo-600" />

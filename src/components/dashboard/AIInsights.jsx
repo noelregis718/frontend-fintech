@@ -15,28 +15,114 @@ import { motion } from "framer-motion";
 import { useAuth } from "../../services/auth/AuthContext";
 import { useBills } from "../../hooks/useBills";
 import { useGoals } from "../../hooks/useGoals";
+import { useTransactions } from "../../hooks/useTransactions";
+import { useFinancialData } from "../../hooks/useFinancialData";
+import { useDashboardData } from "../../hooks/useDashboardData";
 import { CashFlowService } from "../../services/api/cashFlowService";
 import CalendarPopup from "./CalendarPopup";
 import GoalAchievementRoadmap from "./GoalAchievementRoadmap";
 
 export default function AIInsights({ transactions = [], analytics = {} }) {
   const { isAuthenticated, loading: authLoading } = useAuth();
-  const { goals } = useGoals({}, isAuthenticated);
-  const { data: billsDataRaw } = useBills({}, isAuthenticated);
+  
+  // Real data hooks
+  const { goals, loading: goalsLoading } = useGoals({}, isAuthenticated);
+  const { data: billsDataRaw, loading: billsLoading } = useBills({}, isAuthenticated);
+  const { transactions: realTransactions, loading: transactionsLoading } = useTransactions({ limit: 100 }, isAuthenticated);
+  
+  const { 
+    financialSummary, 
+    analytics: realAnalytics, 
+    goals: financialGoals, 
+    bills: financialBills,
+    forecast: realForecast,
+    derivedData,
+    loading: financialLoading 
+  } = useFinancialData({ isAuthenticated });
+  const { 
+    financialSummary: dashboardSummary, 
+    transactions: dashboardTransactions, 
+    analytics: dashboardAnalytics,
+    isLoading: dashboardLoading 
+  } = useDashboardData();
+  
   const [forecast, setForecast] = React.useState(null);
   const [isModalOpen, setIsModalOpen] = React.useState(false);
   const [isCalendarOpen, setIsCalendarOpen] = React.useState(false);
   const [isRoadmapOpen, setIsRoadmapOpen] = React.useState(false);
   const [currentBalance, setCurrentBalance] = React.useState(0);
 
-  // Normalize bills array from hook response variants
-  const bills = React.useMemo(() => {
-    if (!billsDataRaw) return [];
-    if (Array.isArray(billsDataRaw)) return billsDataRaw;
-    if (Array.isArray(billsDataRaw?.data)) return billsDataRaw.data;
-    if (Array.isArray(billsDataRaw?.results)) return billsDataRaw.results;
-    return [];
-  }, [billsDataRaw]);
+  // Combine and normalize all data sources
+  const allTransactions = React.useMemo(() => {
+    const combined = [
+      ...(Array.isArray(transactions) ? transactions : []),
+      ...(Array.isArray(realTransactions) ? realTransactions : []),
+      ...(Array.isArray(dashboardTransactions) ? dashboardTransactions : [])
+    ];
+    // Remove duplicates based on id
+    const unique = combined.filter((tx, index, self) => 
+      index === self.findIndex(t => t.id === tx.id)
+    );
+    return unique;
+  }, [transactions, realTransactions, dashboardTransactions]);
+
+  const allAnalytics = React.useMemo(() => {
+    return {
+      ...analytics,
+      ...realAnalytics,
+      ...dashboardAnalytics,
+      ...derivedData
+    };
+  }, [analytics, realAnalytics, dashboardAnalytics, derivedData]);
+
+  const allGoals = React.useMemo(() => {
+    const combined = [
+      ...(Array.isArray(goals) ? goals : []),
+      ...(Array.isArray(financialGoals) ? financialGoals : [])
+    ];
+    // Remove duplicates based on id
+    const unique = combined.filter((goal, index, self) => 
+      index === self.findIndex(g => g.id === goal.id)
+    );
+    return unique;
+  }, [goals, financialGoals]);
+
+  // Direct bills fetch using useBills hook (same pattern as Bills.jsx)
+  const { bills: directBills, loading: directBillsLoading } = useBills({}, isAuthenticated);
+  
+  // Combine and normalize all bills data sources
+  const allBills = React.useMemo(() => {
+    const combined = [];
+    
+    // Add bills from direct useBills hook (primary source)
+    if (Array.isArray(directBills)) {
+      console.log('🔍 AIInsights: directBills from useBills:', directBills);
+      combined.push(...directBills);
+    }
+    
+    // Add bills from useBills hook (secondary source)
+    if (billsDataRaw) {
+      console.log('🔍 AIInsights: billsDataRaw:', billsDataRaw);
+      if (Array.isArray(billsDataRaw)) combined.push(...billsDataRaw);
+      else if (Array.isArray(billsDataRaw?.bills)) combined.push(...billsDataRaw.bills);
+      else if (Array.isArray(billsDataRaw?.data)) combined.push(...billsDataRaw.data);
+      else if (Array.isArray(billsDataRaw?.results)) combined.push(...billsDataRaw.results);
+    }
+    
+    // Add bills from financial data
+    if (Array.isArray(financialBills)) {
+      console.log('🔍 AIInsights: financialBills:', financialBills);
+      combined.push(...financialBills);
+    }
+    
+    // Remove duplicates based on id
+    const unique = combined.filter((bill, index, self) => 
+      index === self.findIndex(b => b.id === bill.id)
+    );
+    
+    console.log('🔍 AIInsights: Final allBills array:', unique.length, 'bills:', unique);
+    return unique;
+  }, [directBills, billsDataRaw, financialBills]);
 
   // Fetch forecast only if authenticated and modal opens (lazy)
   React.useEffect(() => {
@@ -79,102 +165,346 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
     fetchCurrentBalance();
   }, [isAuthenticated, authLoading]);
 
-  // Utility: infer recurring obligations from transactions when a bill is missing
+  // Enhanced utility: infer recurring obligations from all transaction sources
   const inferRecurringObligations = React.useCallback(() => {
     const obligations = {};
-    const tx = Array.isArray(transactions) ? transactions : [];
+    const tx = allTransactions;
+    
+    // Group transactions by merchant/name and analyze patterns
+    const merchantGroups = {};
     tx.forEach((t) => {
       const name = (t.merchant || t.name || '').toLowerCase();
       const amount = Math.abs(Number(t.amount || t.value || 0));
       if (!amount || !name) return;
-      const isMonthly = (t.recurringFrequency || t.frequency || '').includes('month');
-      if (isMonthly) {
-        const key = name.includes('rent') ? 'Rent' : name.includes('phone') ? 'Phone Bill' : null;
-        if (key) obligations[key] = obligations[key] ? Math.max(obligations[key], amount) : amount;
+      
+      if (!merchantGroups[name]) {
+        merchantGroups[name] = {
+          amounts: [],
+          dates: [],
+          isRecurring: t.isRecurring || false,
+          frequency: t.recurringFrequency || t.frequency || ''
+        };
+      }
+      
+      merchantGroups[name].amounts.push(amount);
+      merchantGroups[name].dates.push(new Date(t.date || t.createdAt));
+    });
+    
+    // Analyze each merchant group for recurring patterns
+    Object.entries(merchantGroups).forEach(([name, data]) => {
+      if (data.amounts.length < 2) return; // Need at least 2 transactions
+      
+      const avgAmount = data.amounts.reduce((a, b) => a + b, 0) / data.amounts.length;
+      const isMonthly = data.frequency.includes('month') || data.isRecurring;
+      
+      // Check for regular intervals (simplified)
+      const intervals = [];
+      for (let i = 1; i < data.dates.length; i++) {
+        const diff = Math.abs(data.dates[i] - data.dates[i-1]);
+        intervals.push(diff / (1000 * 60 * 60 * 24)); // days
+      }
+      
+      const avgInterval = intervals.reduce((a, b) => a + b, 0) / intervals.length;
+      const isRegular = avgInterval >= 25 && avgInterval <= 35; // Monthly-ish
+      
+      if (isMonthly || isRegular) {
+        const key = name.includes('rent') ? 'Rent' : 
+                   name.includes('phone') ? 'Phone Bill' :
+                   name.includes('internet') ? 'Internet' :
+                   name.includes('electric') ? 'Electricity' :
+                   name.includes('water') ? 'Water' :
+                   name.includes('gas') ? 'Gas' :
+                   name.includes('insurance') ? 'Insurance' :
+                   name.includes('loan') ? 'Loan Payment' :
+                   name.charAt(0).toUpperCase() + name.slice(1);
+        
+        obligations[key] = Math.max(obligations[key] || 0, avgAmount);
       }
     });
+    
     return obligations;
-  }, [transactions]);
+  }, [allTransactions]);
 
-  // Build obligations view from bills and inferences
+  // Enhanced obligations view from all data sources - return actual bill objects
   const obligations = React.useMemo(() => {
-    const map = {};
-    bills.forEach((b) => {
-      const label = (b.name || b.vendor || 'Bill').toString();
-      const amt = typeof b.amount === 'string' ? parseFloat(b.amount) : (b.amount || 0);
-      if (amt > 0) map[label] = (map[label] || 0) + amt;
+    console.log('🔍 AIInsights: Computing obligations with allBills:', allBills.length, 'bills');
+    
+    // Primary: Use real bills from backend (return actual bill objects)
+    const billObligations = allBills.map(bill => {
+      const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
+      return {
+        id: bill.id,
+        name: bill.name || bill.vendor || 'Unnamed Bill',
+        amount: amount,
+        frequency: bill.frequency || bill.recurring_frequency || 'monthly',
+        category: bill.category || 'utilities',
+        dueDate: bill.due_date || bill.dueDate || bill.nextDueDate,
+        isPaid: bill.is_paid || bill.isPaid || bill.status === 'paid',
+        status: bill.status || 'pending',
+        type: 'bill',
+        source: 'backend',
+        vendor: bill.vendor,
+        autopay_enabled: bill.autopay_enabled
+      };
     });
+    
+    // Secondary: Add inferred obligations from transactions (only if no bills found)
+    let inferredObligations = [];
+    if (billObligations.length === 0) {
     const inferred = inferRecurringObligations();
-    Object.entries(inferred).forEach(([k, v]) => { if (!map[k]) map[k] = v; });
-    return map;
-  }, [bills, inferRecurringObligations]);
+      inferredObligations = Object.entries(inferred).map(([name, data]) => ({
+        id: `inferred-${name}`,
+        name: name.charAt(0).toUpperCase() + name.slice(1),
+        amount: typeof data === 'number' ? data : data.avgAmount || 0,
+        frequency: 'monthly',
+        category: 'other',
+        type: 'inferred',
+        source: 'transactions'
+      }));
+    }
+    
+    // Tertiary: Add recurring transactions that look like bills
+    const recurringBills = [];
+    if (billObligations.length === 0 && inferredObligations.length === 0) {
+      allTransactions.forEach((t) => {
+        if (t.isRecurring && t.category && 
+            ['utilities', 'rent', 'insurance', 'loan'].includes(t.category.toLowerCase())) {
+          const amt = Math.abs(Number(t.amount || 0));
+          if (amt > 0) {
+            recurringBills.push({
+              id: `recurring-${t.id || Date.now()}`,
+              name: t.category.charAt(0).toUpperCase() + t.category.slice(1),
+              amount: amt,
+              frequency: 'monthly',
+              category: t.category.toLowerCase(),
+              type: 'recurring_transaction',
+              source: 'transactions'
+            });
+          }
+        }
+      });
+    }
+    
+    // Combine all obligations
+    const combined = [...billObligations, ...inferredObligations, ...recurringBills];
+    
+    console.log('🔍 AIInsights: Final obligations:', combined.length, 'obligations:', combined);
+    return combined;
+  }, [allBills, inferRecurringObligations, allTransactions]);
 
-  // Baseline category spends (very light: derive from transactions by category)
+  // Enhanced baseline category spends from all transaction sources
   const baselines = React.useMemo(() => {
     const totals = {};
-    const tx = Array.isArray(transactions) ? transactions : [];
+    const tx = allTransactions;
+    
     tx.forEach((t) => {
-      const cat = (t.category || t.category_name || 'Other').toString();
+      const cat = (t.category || t.category_name || t.subcategory || 'Other').toString();
       const amt = Math.abs(Number(t.amount || t.value || 0));
       if (!amt) return;
       totals[cat] = (totals[cat] || 0) + amt;
     });
-    // crude monthlyization if tx are ~90d
-    Object.keys(totals).forEach((k) => { totals[k] = Math.round((totals[k] / 3) * 100) / 100; });
+    
+    // Calculate monthly averages based on transaction date range
+    const now = new Date();
+    const threeMonthsAgo = new Date(now.getTime() - (90 * 24 * 60 * 60 * 1000));
+    const recentTx = tx.filter(t => {
+      const txDate = new Date(t.date || t.createdAt);
+      return txDate >= threeMonthsAgo;
+    });
+    
+    const daysDiff = Math.max(1, (now - threeMonthsAgo) / (1000 * 60 * 60 * 24));
+    const monthlyFactor = 30 / daysDiff;
+    
+    Object.keys(totals).forEach((k) => { 
+      totals[k] = Math.round((totals[k] * monthlyFactor) * 100) / 100; 
+    });
+    
     return totals;
-  }, [transactions]);
+  }, [allTransactions]);
 
-  // Compute proposed split using simple priority: obligations -> goal minimums -> discretionary
+  // Enhanced proposed split using comprehensive real data
   const proposedSplit = React.useMemo(() => {
-    const income = analytics?.monthlyIncome || analytics?.income || 0;
+    // Get income from multiple sources
+    const income = allAnalytics?.monthlyIncome || 
+                  allAnalytics?.income || 
+                  financialSummary?.totalIncome || 
+                  dashboardSummary?.monthlyIncome || 
+                  allAnalytics?.monthlyIncome || 0;
+    
     let remaining = Number(income) || 0;
     const allocations = [];
 
-    // 1) Obligations
-    Object.entries(obligations).forEach(([name, amt]) => {
-      const amount = Math.min(remaining, Number(amt || 0));
-      if (amount > 0) allocations.push({ type: 'bill', name, amount });
+    // 1) Obligations (bills and recurring payments)
+    obligations.forEach((obligation) => {
+      const amount = Math.min(remaining, Number(obligation.amount || 0));
+      if (amount > 0) {
+        allocations.push({ 
+          type: 'bill', 
+          name: obligation.name, 
+          amount,
+          priority: 'high',
+          description: `${obligation.frequency || 'Monthly'} ${obligation.category || 'payment'} - ${obligation.vendor || 'bill'}`,
+          source: obligation.source,
+          dueDate: obligation.dueDate
+        });
       remaining -= amount;
+      }
     });
 
-    // 2) Goals minimums
+    // 2) Goals with enhanced calculations
     const today = new Date();
-    goals.forEach((g) => {
-      const remainingGoal = Math.max(0, (g.target_amount || 0) - (g.current_amount || 0));
-      const monthsLeft = Math.max(1, Math.ceil(((new Date(g.target_date || today)).getTime() - today.getTime()) / (1000*60*60*24*30)));
-      const minMonthly = Math.min(remaining, Math.ceil(remainingGoal / monthsLeft) || 0);
-      if (minMonthly > 0) allocations.push({ type: 'goal', name: g.title || 'Goal', amount: minMonthly });
+    allGoals.forEach((g) => {
+      const targetAmount = g.target_amount || g.targetAmount || 0;
+      const currentAmount = g.current_amount || g.currentAmount || 0;
+      const remainingGoal = Math.max(0, targetAmount - currentAmount);
+      const targetDate = new Date(g.target_date || g.targetDate || today);
+      const monthsLeft = Math.max(1, Math.ceil((targetDate.getTime() - today.getTime()) / (1000*60*60*24*30)));
+      
+      // Calculate required monthly contribution
+      const requiredMonthly = Math.ceil(remainingGoal / monthsLeft);
+      const minMonthly = Math.min(remaining, requiredMonthly);
+      
+      if (minMonthly > 0) {
+        const priority = g.priority === 'high' ? 'high' : 
+                       g.priority === 'medium' ? 'medium' : 'low';
+        allocations.push({ 
+          type: 'goal', 
+          name: g.title || g.name || 'Goal', 
+          amount: minMonthly,
+          priority,
+          description: `Target: $${targetAmount.toLocaleString()} by ${targetDate.toLocaleDateString()}`
+        });
       remaining -= minMonthly;
+      }
     });
 
-    // 3) Discretionary baseline suggestion (cap to remaining)
-    const discretionaryApprox = Math.min(remaining, Math.round((Object.values(baselines).reduce((a,b)=>a+b,0) * 0.4) || 0));
-    if (discretionaryApprox > 0) allocations.push({ type: 'discretionary', name: 'Discretionary', amount: discretionaryApprox });
-    remaining -= discretionaryApprox;
+    // 3) Emergency fund (if not already a goal)
+    const hasEmergencyFund = allGoals.some(g => 
+      (g.title || g.name || '').toLowerCase().includes('emergency')
+    );
+    if (!hasEmergencyFund && remaining > 0) {
+      const emergencyAmount = Math.min(remaining, 500); // $500/month emergency fund
+      if (emergencyAmount > 0) {
+        allocations.push({ 
+          type: 'emergency', 
+          name: 'Emergency Fund', 
+          amount: emergencyAmount,
+          priority: 'high',
+          description: 'Build emergency savings buffer'
+        });
+        remaining -= emergencyAmount;
+      }
+    }
 
-    // 4) Any surplus to Savings
-    if (remaining > 0) allocations.push({ type: 'savings', name: 'Surplus Savings', amount: remaining });
+    // 4) Discretionary spending (based on historical patterns)
+    const totalBaseline = Object.values(baselines).reduce((a,b) => a + b, 0);
+    const discretionaryCap = Math.min(remaining, Math.round(totalBaseline * 0.3)); // 30% of historical spending
+    if (discretionaryCap > 0) {
+      allocations.push({ 
+        type: 'discretionary', 
+        name: 'Discretionary Spending', 
+        amount: discretionaryCap,
+        priority: 'medium',
+        description: 'Flexible spending for entertainment, dining, etc.'
+      });
+      remaining -= discretionaryCap;
+    }
+
+    // 5) Any surplus to general savings
+    if (remaining > 0) {
+      allocations.push({ 
+        type: 'savings', 
+        name: 'General Savings', 
+        amount: remaining,
+        priority: 'low',
+        description: 'Additional savings beyond goals'
+      });
+    }
 
     return allocations;
-  }, [analytics, obligations, goals, baselines]);
+  }, [allAnalytics, financialSummary, dashboardSummary, obligations, allGoals, baselines]);
 
-  // Recommendations based on simple rules and forecast (if available)
+  // Enhanced recommendations based on comprehensive real data analysis
   const recommendations = React.useMemo(() => {
     const recs = [];
-    // Bill increases are not tracked historically here; provide generic checks
+    const income = allAnalytics?.monthlyIncome || 
+                  financialSummary?.totalIncome || 
+                  dashboardSummary?.monthlyIncome || 0;
     const totalObligations = Object.values(obligations).reduce((a,b)=>a+Number(b||0),0);
-    if ((analytics?.monthlyIncome || 0) && totalObligations > (analytics.monthlyIncome * 0.6)) {
-      recs.push('Essentials exceed 60% of income. Consider reducing discretionary by 10-15%.');
+    
+    // 1) Income vs Obligations Analysis
+    if (income > 0) {
+      const obligationRatio = totalObligations / income;
+      if (obligationRatio > 0.6) {
+        recs.push(`⚠️ High obligation ratio (${Math.round(obligationRatio * 100)}%). Consider reducing discretionary spending by 10-15%.`);
+      } else if (obligationRatio > 0.5) {
+        recs.push(`📊 Obligations at ${Math.round(obligationRatio * 100)}% of income. Monitor closely for any increases.`);
+      }
     }
-    if (goals.some(g => ((g.target_amount||0)-(g.current_amount||0)) > 0 && g.priority === 'high')) {
-      recs.push('High-priority goals need catch-up. Allocate a fixed weekly amount until target date.');
+    
+    // 2) Goals Analysis
+    const highPriorityGoals = allGoals.filter(g => g.priority === 'high' && 
+      ((g.target_amount || 0) - (g.current_amount || 0)) > 0);
+    if (highPriorityGoals.length > 0) {
+      recs.push(`🎯 ${highPriorityGoals.length} high-priority goal(s) need attention. Consider increasing monthly contributions.`);
     }
-    if (forecast?.weeks?.some(w => (w.net || 0) < 0)) {
-      recs.push('Cash-flow risk detected in a week. Temporarily lower Entertainment and Rideshare caps.');
+    
+    // 3) Emergency Fund Analysis
+    const hasEmergencyFund = allGoals.some(g => 
+      (g.title || g.name || '').toLowerCase().includes('emergency')
+    );
+    if (!hasEmergencyFund) {
+      recs.push('🛡️ No emergency fund detected. Consider setting aside $500-1000 monthly for unexpected expenses.');
     }
-    if (recs.length === 0) recs.push('All good. Maintain current plan and review mid-month for adjustments.');
+    
+    // 4) Spending Pattern Analysis
+    const totalSpending = Object.values(baselines).reduce((a,b) => a + b, 0);
+    if (totalSpending > 0 && income > 0) {
+      const spendingRatio = totalSpending / income;
+      if (spendingRatio > 0.8) {
+        recs.push('💸 High spending ratio detected. Review discretionary categories for potential savings.');
+      }
+    }
+    
+    // 5) Cash Flow Analysis
+    const currentForecast = realForecast || forecast;
+    if (currentForecast?.weeks?.some(w => (w.net || 0) < 0)) {
+      recs.push('⚠️ Cash-flow risk detected in upcoming weeks. Consider reducing discretionary spending temporarily.');
+    }
+    
+    // 6) Savings Rate Analysis
+    const totalGoalContributions = proposedSplit
+      .filter(a => a.type === 'goal' || a.type === 'emergency' || a.type === 'savings')
+      .reduce((sum, a) => sum + a.amount, 0);
+    const savingsRate = income > 0 ? totalGoalContributions / income : 0;
+    
+    if (savingsRate < 0.1 && income > 0) {
+      recs.push('💰 Low savings rate detected. Aim for at least 10% of income to savings.');
+    } else if (savingsRate >= 0.2) {
+      recs.push('✅ Excellent savings rate! You\'re building wealth effectively.');
+    }
+    
+    // 7) Transaction Pattern Insights
+    const recentTransactions = allTransactions.filter(t => {
+      const txDate = new Date(t.date || t.createdAt);
+      const thirtyDaysAgo = new Date(Date.now() - (30 * 24 * 60 * 60 * 1000));
+      return txDate >= thirtyDaysAgo;
+    });
+    
+    const avgTransactionAmount = recentTransactions.length > 0 ? 
+      recentTransactions.reduce((sum, t) => sum + Math.abs(t.amount || 0), 0) / recentTransactions.length : 0;
+    
+    if (avgTransactionAmount > 200) {
+      recs.push('💳 Large average transaction size detected. Consider breaking down large purchases.');
+    }
+    
+    // 8) Default positive recommendation
+    if (recs.length === 0) {
+      recs.push('✅ Financial health looks good! Continue current strategy and review monthly.');
+    }
+    
     return recs;
-  }, [analytics, obligations, goals, forecast]);
+  }, [allAnalytics, financialSummary, dashboardSummary, obligations, allGoals, baselines, realForecast, forecast, proposedSplit, allTransactions]);
 
   const insights = [
     {
@@ -263,7 +593,7 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
         ))}
 
         {isModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
+          <div className="fixed inset-0 z-50 flex items-center justify-center">
             <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-4xl mx-4 max-h-[90vh] flex flex-col">
               <div className="p-5 border-b flex items-center justify-between flex-shrink-0">
                 <div className="flex items-center gap-2">
@@ -283,25 +613,129 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
                 <div className="grid md:grid-cols-2 gap-4">
                   <div className="bg-gray-50 rounded-xl p-4 border transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5 hover:border-indigo-200 hover:bg-indigo-50/40 cursor-default">
                     <h4 className="font-semibold text-gray-900 mb-2">Obligations</h4>
-                    {Object.keys(obligations).length === 0 ? (
-                      <p className="text-sm text-gray-500">No obligations detected.</p>
-                    ) : (
-                      <ul className="text-sm text-gray-700 space-y-1">
-                        {Object.entries(obligations).map(([name, amt]) => (
-                          <li key={name} className="flex justify-between"><span>{name}</span><span>${Number(amt).toFixed(0)}</span></li>
-                        ))}
-                      </ul>
-                    )}
+                    {(() => {
+                      console.log('🔍 AIInsights: Rendering obligations, obligations.length:', obligations.length, 'obligations:', obligations);
+                      return obligations.length === 0 ? (
+                        <div className="text-center py-4">
+                          <p className="text-sm text-gray-500">No bills or obligations found.</p>
+                          <p className="text-xs text-gray-400 mt-1">Bills will appear here once added to your account</p>
+                        </div>
+                      ) : (
+                      <div className="space-y-2">
+                        {obligations.map((obligation) => {
+                          const amount = obligation.amount || 0;
+                          const dueDate = obligation.dueDate;
+                          const isPaid = obligation.isPaid || obligation.status === 'paid';
+                          const frequency = obligation.frequency || 'monthly';
+                          const isBackendBill = obligation.source === 'backend';
+                          
+                          return (
+                            <div key={obligation.id} className={`p-3 bg-white rounded-lg border transition-all duration-200 hover:shadow-sm ${
+                              isBackendBill ? 'border-blue-200 bg-blue-50/30' : 'border-gray-200'
+                            }`}>
+                              <div className="flex justify-between items-start">
+                                <div className="flex-1">
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-medium text-gray-900">
+                                      {obligation.name}
+                                    </span>
+                                    {isPaid && (
+                                      <span className="px-2 py-1 text-xs bg-green-100 text-green-600 rounded-full">
+                                        Paid
+                                      </span>
+                                    )}
+                                    {isBackendBill && (
+                                      <span className="px-2 py-1 text-xs bg-blue-100 text-blue-600 rounded-full">
+                                        Active Bill
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="text-xs text-gray-500 mt-1">
+                                    {frequency} • {dueDate ? `Due ${new Date(dueDate).toLocaleDateString()}` : 'No due date'}
+                                  </div>
+                                  {obligation.category && (
+                                    <span className="inline-block px-2 py-1 text-xs bg-gray-100 text-gray-600 rounded-full mt-1">
+                                      {obligation.category}
+                                    </span>
+                                  )}
+                                  {obligation.vendor && (
+                                    <div className="text-xs text-gray-400 mt-1">
+                                      Vendor: {obligation.vendor}
+                                    </div>
+                                  )}
+                                </div>
+                                <div className="text-right">
+                                  <div className="text-lg font-semibold text-gray-900">
+                                    ${amount.toLocaleString()}
+                                  </div>
+                                  <div className="text-xs text-gray-500">
+                                    {frequency} payment
+                                  </div>
+                                  {obligation.autopay_enabled && (
+                                    <div className="text-xs text-green-600 font-medium">
+                                      Autopay ON
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                        
+                        {/* Show total obligations */}
+                        {obligations.length > 0 && (
+                          <div className="mt-3 p-2 bg-indigo-50 rounded-lg border border-indigo-200">
+                            <div className="flex justify-between items-center">
+                              <span className="text-sm font-medium text-indigo-900">Total Monthly Obligations:</span>
+                              <span className="text-lg font-bold text-indigo-600">
+                                ${obligations.reduce((sum, obligation) => sum + (obligation.amount || 0), 0).toLocaleString()}
+                              </span>
+                            </div>
+                            <div className="text-xs text-indigo-600 mt-1">
+                              {obligations.filter(o => o.source === 'backend').length} active bills • {obligations.filter(o => o.source !== 'backend').length} estimated
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                    })()}
                   </div>
                   <div className="bg-gray-50 rounded-xl p-4 border transition-all duration-200 hover:shadow-lg hover:-translate-y-0.5 hover:border-indigo-200 hover:bg-indigo-50/40 cursor-default">
                     <h4 className="font-semibold text-gray-900 mb-2">Goals</h4>
-                    {goals.length === 0 ? (
+                    {allGoals.length === 0 ? (
                       <p className="text-sm text-gray-500">No goals found.</p>
                     ) : (
                       <ul className="text-sm text-gray-700 space-y-1">
-                        {goals.map((g) => (
-                          <li key={g.id || g.title} className="flex justify-between"><span>{g.title}</span><span>${Number(g.monthly_contribution || 0).toFixed(0)}</span></li>
-                        ))}
+                        {allGoals.map((g) => {
+                          const targetAmount = g.target_amount || g.targetAmount || 0;
+                          const currentAmount = g.current_amount || g.currentAmount || 0;
+                          const progress = targetAmount > 0 ? (currentAmount / targetAmount) * 100 : 0;
+                          const monthlyContribution = g.monthly_contribution || g.monthlyContribution || 0;
+                          
+                          return (
+                            <li key={g.id || g.title} className="flex justify-between items-center">
+                              <div className="flex-1">
+                                <div className="flex justify-between">
+                                  <span className="font-medium">{g.title || g.name}</span>
+                                  <span className="text-indigo-600">${Number(monthlyContribution).toFixed(0)}/mo</span>
+                                </div>
+                                <div className="text-xs text-gray-500 mt-1">
+                                  ${currentAmount.toLocaleString()} / ${targetAmount.toLocaleString()} 
+                                  ({Math.round(progress)}% complete)
+                                </div>
+                                {g.priority && (
+                                  <span className={`inline-block px-2 py-1 text-xs rounded-full mt-1 ${
+                                    g.priority === 'high' ? 'bg-red-100 text-red-600' :
+                                    g.priority === 'medium' ? 'bg-yellow-100 text-yellow-600' :
+                                    'bg-green-100 text-green-600'
+                                  }`}>
+                                    {g.priority} priority
+                                  </span>
+                                )}
+                              </div>
+                            </li>
+                          );
+                        })}
                       </ul>
                     )}
                   </div>
@@ -312,22 +746,75 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
                   {proposedSplit.length === 0 ? (
                     <p className="text-sm text-gray-500">Not enough data to compute a split.</p>
                   ) : (
-                    <ul className="text-sm text-gray-700 divide-y">
-                      {proposedSplit.map((a, idx) => (
-                        <li key={idx} className="py-2 flex justify-between">
-                          <span>{a.name}</span>
-                          <span>${Number(a.amount).toFixed(0)}</span>
-                        </li>
-                      ))}
-                    </ul>
+                    <div className="space-y-3">
+                      {proposedSplit.map((a, idx) => {
+                        const priorityColor = a.priority === 'high' ? 'text-red-600' :
+                                            a.priority === 'medium' ? 'text-yellow-600' :
+                                            'text-green-600';
+                        const typeColor = a.type === 'bill' ? 'bg-red-50 border-red-200' :
+                                        a.type === 'goal' ? 'bg-blue-50 border-blue-200' :
+                                        a.type === 'emergency' ? 'bg-orange-50 border-orange-200' :
+                                        a.type === 'discretionary' ? 'bg-purple-50 border-purple-200' :
+                                        'bg-green-50 border-green-200';
+                        
+                        return (
+                          <div key={idx} className={`p-3 rounded-lg border ${typeColor} transition-all duration-200 hover:shadow-md`}>
+                            <div className="flex justify-between items-start">
+                              <div className="flex-1">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-medium text-gray-900">{a.name}</span>
+                                  <span className={`text-xs px-2 py-1 rounded-full ${priorityColor} bg-white`}>
+                                    {a.priority} priority
+                                  </span>
+                                </div>
+                                {a.description && (
+                                  <p className="text-xs text-gray-600 mt-1">{a.description}</p>
+                                )}
+                              </div>
+                              <div className="text-right">
+                                <div className="text-lg font-semibold text-gray-900">
+                                  ${Number(a.amount).toLocaleString()}
+                                </div>
+                                <div className="text-xs text-gray-500 capitalize">
+                                  {a.type} allocation
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                      
+                      {/* Summary */}
+                      <div className="mt-4 p-3 bg-gray-50 rounded-lg border">
+                        <div className="flex justify-between items-center">
+                          <span className="font-semibold text-gray-900">Total Allocated:</span>
+                          <span className="text-lg font-bold text-indigo-600">
+                            ${proposedSplit.reduce((sum, a) => sum + a.amount, 0).toLocaleString()}
+                          </span>
+                        </div>
+                        <div className="text-xs text-gray-500 mt-1">
+                          Based on real financial data and spending patterns
+                        </div>
+                      </div>
+                    </div>
                   )}
                 </div>
 
                 <div className="bg-white rounded-xl p-4 border">
-                  <h4 className="font-semibold text-gray-900 mb-2">Recommendations</h4>
-                  <ul className="list-disc pl-5 text-sm text-gray-700 space-y-1">
-                    {recommendations.map((r, i) => (<li key={i}>{r}</li>))}
-                  </ul>
+                  <h4 className="font-semibold text-gray-900 mb-2">AI Recommendations</h4>
+                  <div className="space-y-3">
+                    {recommendations.map((r, i) => (
+                      <div key={i} className="p-3 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg border border-blue-200">
+                        <div className="flex items-start gap-3">
+                          <div className="flex-shrink-0 w-6 h-6 bg-blue-100 rounded-full flex items-center justify-center">
+                            <span className="text-blue-600 text-xs font-bold">{i + 1}</span>
+                          </div>
+                          <p className="text-sm text-gray-700 leading-relaxed">{r}</p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  
                 </div>
               </div>
               <div className="p-5 border-t flex justify-end gap-2 flex-shrink-0 bg-white">

@@ -1115,10 +1115,14 @@ export default function User() {
                 }
               </h2>
               <p className="text-gray-600 mb-2">{profileData.email || ''}</p>
-              <div className="inline-flex items-center gap-2 bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs font-medium">
+              <button
+                type="button"
+                className="inline-flex items-center gap-2 bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs font-medium transition transform hover:-translate-y-0.5 hover:shadow-md hover:bg-green-200 focus:outline-none focus:ring-2 focus:ring-green-300/60"
+                aria-label="Account status active"
+              >
                 <div className="w-1.5 h-1.5 bg-green-500 rounded-full"></div>
                 Active
-              </div>
+              </button>
             </div>
           </div>
         </div>

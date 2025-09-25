@@ -192,7 +192,7 @@ const ReceiptAnalytics = () => {
       <CardContent>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {/* Total Receipts */}
-          <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-4 rounded-lg">
+          <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-4 rounded-lg transition transform hover:-translate-y-1 hover:shadow-lg hover:shadow-blue-100/60 hover:ring-2 hover:ring-blue-300/40">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-blue-600">Total Receipts</p>
@@ -203,7 +203,7 @@ const ReceiptAnalytics = () => {
           </div>
 
           {/* Total Amount */}
-          <div className="bg-gradient-to-br from-green-50 to-green-100 p-4 rounded-lg">
+          <div className="bg-gradient-to-br from-green-50 to-green-100 p-4 rounded-lg transition transform hover:-translate-y-1 hover:shadow-lg hover:shadow-green-100/60 hover:ring-2 hover:ring-green-300/40">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-green-600">Total Amount</p>
@@ -214,7 +214,7 @@ const ReceiptAnalytics = () => {
           </div>
 
           {/* Average Amount */}
-          <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-lg">
+          <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-lg transition transform hover:-translate-y-1 hover:shadow-lg hover:shadow-purple-100/60 hover:ring-2 hover:ring-purple-300/40">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-purple-600">Average Amount</p>
@@ -225,7 +225,7 @@ const ReceiptAnalytics = () => {
           </div>
 
           {/* Matched Transactions */}
-          <div className="bg-gradient-to-br from-orange-50 to-orange-100 p-4 rounded-lg">
+          <div className="bg-gradient-to-br from-orange-50 to-orange-100 p-4 rounded-lg transition transform hover:-translate-y-1 hover:shadow-lg hover:shadow-orange-100/60 hover:ring-2 hover:ring-orange-300/40">
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm font-medium text-orange-600">Matched Transactions</p>
