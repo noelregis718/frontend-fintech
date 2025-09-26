@@ -1,4 +1,5 @@
 import React from 'react';
+import FloatingChatButton from '../components/chat/FloatingChatButton';
 import { useNavigate } from 'react-router-dom';
 import { 
   ArrowRight, 
@@ -479,6 +480,8 @@ export default function LandingPage() {
           </div>
         </div>
       </footer>
+      {/* Floating AI Chat */}
+      <FloatingChatButton />
     </div>
   );
 }

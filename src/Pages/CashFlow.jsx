@@ -27,6 +27,8 @@ import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip, PieChart a
 import { toast } from "react-hot-toast";
 import apiClient from "../services/api/apiClient";
 import { CashFlowService } from "../services/api/cashFlowService";
+import FloatingChatButton from "../components/chat/FloatingChatButton";
+// Button already imported above
 import { useAuth } from "../services/auth/AuthContext";
 import { useBills } from "../hooks/useBills";
 import { useGoals } from "../hooks/useGoals";
@@ -700,6 +702,26 @@ export default function CashFlow() {
     );
   }
 
+  const [showInsightsPopup, setShowInsightsPopup] = useState(false);
+  const [insightsLoading, setInsightsLoading] = useState(false);
+
+  const openInsightsPopup = async () => {
+    try {
+      setInsightsLoading(true);
+      // Refresh live data just before opening the modal
+      await Promise.all([
+        fetchForecast(),
+        fetchTrends(),
+        fetchAnalytics?.()
+      ].filter(Boolean));
+    } catch (e) {
+      // non-blocking
+    } finally {
+      setInsightsLoading(false);
+      setShowInsightsPopup(true);
+    }
+  };
+
   return (
     <div className="min-h-screen p-6 space-y-6 bg-slate-50">
       <div className="max-w-7xl mx-auto space-y-6">
@@ -1252,6 +1274,11 @@ export default function CashFlow() {
                   </div>
                 )}
               </CardContent>
+              <div className="px-6 pb-6">
+                <Button onClick={openInsightsPopup} className="bg-indigo-600 text-white hover:bg-indigo-700" disabled={insightsLoading}>
+                  View Insights & Risks
+                </Button>
+              </div>
             </Card>
           </motion.div>
         )}
@@ -2012,6 +2039,152 @@ export default function CashFlow() {
           </motion.div>
         )}
       </div>
+
+      {/* Floating AI Chat */}
+      <FloatingChatButton />
+
+      {/* Insights/Risk/Trends Popup */}
+      {showInsightsPopup && (
+        <div className="fixed inset-0 z-[9002] flex items-center justify-center bg-black/60 p-4" onClick={() => setShowInsightsPopup(false)}>
+          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[90vh] overflow-y-auto" onClick={(e)=>e.stopPropagation()}>
+            <div className="p-5 border-b flex items-start justify-between">
+              <div>
+                <h3 className="text-xl font-bold text-gray-900">Live Insights & Trends</h3>
+                <p className="text-sm text-gray-600">Data refreshed on open to reflect latest backend values.</p>
+              </div>
+              <button aria-label="Close" onClick={() => setShowInsightsPopup(false)} className="ml-4 rounded-full p-2 hover:bg-gray-100 text-gray-500">✕</button>
+            </div>
+            <div className="p-5 space-y-6">
+              {/* Confidence */}
+              {forecastData?.confidenceLevel && (
+                <div className="mb-4">
+                  <div className="text-sm font-medium text-gray-800 mb-1">AI Confidence Level</div>
+                  <div className="w-full h-3 bg-gray-100 rounded-full overflow-hidden">
+                    <div className="h-3 bg-blue-400" style={{ width: `${forecastData.confidenceLevel?.percentage || 0}%` }}></div>
+                  </div>
+                  <div className="text-sm text-gray-600 mt-1">{forecastData.confidenceLevel?.label} ({forecastData.confidenceLevel?.percentage || 0}%)</div>
+                </div>
+              )}
+
+              {/* Data Quality */}
+              {forecastData?.dataQuality && (
+                <div className="p-3 bg-gray-50 rounded-lg border mb-4">
+                  <div className="text-sm font-medium text-gray-800">Data Quality</div>
+                  <div className="text-sm text-gray-600">{forecastData.dataQuality.label} • Last Updated: {forecastData.dataQuality.lastUpdated || new Date().toLocaleDateString()}</div>
+                </div>
+              )}
+
+              {/* Risk Assessment */}
+              {forecastData?.risk_factors && forecastData.risk_factors.length > 0 && (
+                <div className="p-3 bg-red-50 border border-red-200 rounded-lg mb-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="text-sm font-semibold text-red-700">Risk Assessment</span>
+                    <span className="text-xs bg-red-100 text-red-800 px-2 py-0.5 rounded-full">{forecastData.risk_factors.length} risks detected</span>
+                  </div>
+                  {forecastData.risk_factors.slice(0,3).map((r,idx)=> (
+                    <div key={idx} className="p-2 bg-white rounded border mb-2">
+                      <div className="text-sm font-medium text-red-700">{r.title || r.type || 'Risk'}</div>
+                      <div className="text-xs text-gray-600">{r.description || r.detail}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Overall Risk Level */}
+              {forecastData?.forecasts?.base?.riskAssessment && (
+                <div className="p-3 bg-purple-50 border border-purple-200 rounded-lg">
+                  <div className="text-sm font-medium text-purple-800 mb-2">Overall Risk Level</div>
+                  <div className="text-lg font-bold">
+                    <span className={`${forecastData.forecasts.base.riskAssessment.level === 'high' ? 'text-red-600' : 'text-yellow-600'}`}>{forecastData.forecasts.base.riskAssessment.level?.toUpperCase()}</span>
+                    <span className="text-sm text-gray-600 ml-2">({forecastData.forecasts.base.riskAssessment.totalRisks || 0} total risks)</span>
+                  </div>
+                </div>
+              )}
+
+              {/* AI Insights */}
+              {(forecastData?.insights && forecastData.insights.length > 0) && (
+                <div className="p-4 bg-indigo-50 border border-indigo-200 rounded-lg">
+                  <div className="text-lg font-semibold text-gray-900 mb-2">AI Insights</div>
+                  <div className="space-y-3">
+                    {forecastData.insights.map((ins, idx) => (
+                      <div key={idx} className="p-3 bg-white rounded-lg border">
+                        <div className="flex items-center justify-between">
+                          <div className="text-sm font-medium text-gray-900">{ins.title}</div>
+                          {ins.severity && <span className={`text-xs px-2 py-0.5 rounded-full ${ins.severity==='high' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>{ins.severity.toUpperCase()}</span>}
+                        </div>
+                        <div className="text-sm text-gray-700 mt-1">{ins.description}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Financial Trends */}
+              {trendsData && (
+                <div className="p-4 bg-gradient-to-r from-purple-50 to-indigo-50 border border-purple-200 rounded-lg">
+                  <div className="text-lg font-semibold text-gray-900 mb-3">Financial Trends</div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div>
+                      <div className="text-sm font-medium text-gray-800 mb-1">Income Analysis</div>
+                      <div className="text-sm text-gray-700">Average: ${trendsData.income?.average?.toLocaleString() || 0}</div>
+                      <div className="text-sm text-gray-700">Median: ${trendsData.income?.median?.toLocaleString() || 0}</div>
+                      <div className="text-sm text-gray-700">Trend: {trendsData.income?.trend ?? 0}%</div>
+                    </div>
+                    <div>
+                      <div className="text-sm font-medium text-gray-800 mb-1">Expense Analysis</div>
+                      <div className="text-sm text-gray-700">Average: ${trendsData.expenses?.average?.toLocaleString() || 0}</div>
+                      <div className="text-sm text-gray-700">Median: ${trendsData.expenses?.median?.toLocaleString() || 0}</div>
+                      <div className="text-sm text-gray-700">Trend: {trendsData.expenses?.trend ?? 0}%</div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Financial Trends Analytics (Spending Analytics) */}
+              {trendsAnalyticsData && (
+                <div className="p-4 bg-white border rounded-lg">
+                  <div className="text-lg font-semibold text-gray-900 mb-3">Financial Trends Analytics</div>
+                  {/* Trend Indicators */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                    <div className="bg-gradient-to-br from-red-50 to-red-100 p-4 rounded-lg">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-medium text-red-600">Spending Trend</p>
+                          <p className="text-2xl font-bold text-red-900 capitalize">{trendsAnalyticsData.spendingTrend || 'stable'}</p>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="bg-gradient-to-br from-green-50 to-green-100 p-4 rounded-lg">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm font-medium text-green-600">Income Trend</p>
+                          <p className="text-2xl font-bold text-green-900 capitalize">{trendsAnalyticsData.incomeTrend || 'stable'}</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Monthly Comparison Summary */}
+                  {trendsAnalyticsData.monthlyComparison && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="p-3 bg-gray-50 rounded-lg border">
+                        <div className="text-sm font-medium text-gray-800 mb-2">Previous Month</div>
+                        <div className="flex justify-between text-sm"><span>Income</span><span className="font-semibold">${trendsAnalyticsData.monthlyComparison.previousMonth?.income || 0}</span></div>
+                        <div className="flex justify-between text-sm"><span>Spending</span><span className="font-semibold">${trendsAnalyticsData.monthlyComparison.previousMonth?.spending || 0}</span></div>
+                      </div>
+                      <div className="p-3 bg-gray-50 rounded-lg border">
+                        <div className="text-sm font-medium text-gray-800 mb-2">Current Month</div>
+                        <div className="flex justify-between text-sm"><span>Income</span><span className="font-semibold">${trendsAnalyticsData.monthlyComparison.currentMonth?.income || 0}</span></div>
+                        <div className="flex justify-between text-sm"><span>Spending</span><span className="font-semibold">${trendsAnalyticsData.monthlyComparison.currentMonth?.spending || 0}</span></div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

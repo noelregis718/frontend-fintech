@@ -15,6 +15,7 @@ export default function CalendarPopup({ isOpen, onClose, currentBalance = 0 }) {
   const [forecastData, setForecastData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [selectedDay, setSelectedDay] = useState(null);
+  const [showDayDetailsModal, setShowDayDetailsModal] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
   
   // Real data hooks (same pattern as Split Engine)
@@ -284,20 +285,20 @@ export default function CalendarPopup({ isOpen, onClose, currentBalance = 0 }) {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60"
         >
           
           <motion.div
             initial={{ scale: 0.95, opacity: 0 }}
             animate={{ scale: 1, opacity: 1 }}
             exit={{ scale: 0.95, opacity: 0 }}
-            className="relative bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[95vh] overflow-hidden flex flex-col"
+          className="relative bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[95vh] overflow-hidden flex flex-col"
           >
             {/* Header */}
-            <div className="p-6 border-b border-gray-200">
+          <div className="p-4 border-b border-gray-200">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
-                  <Calendar className="w-12 h-12 text-indigo-600" />
+                <Calendar className="w-8 h-8 text-indigo-600" />
                   <div>
                     <h2 className="text-2xl font-bold text-gray-900">
                       {monthNames[currentDate.getMonth()]} {currentDate.getFullYear()}
@@ -405,7 +406,10 @@ export default function CalendarPopup({ isOpen, onClose, currentBalance = 0 }) {
                                 ? 'border-purple-500 bg-purple-50' 
                                 : 'border-gray-200 hover:border-gray-300'
                           }`}
-                          onClick={() => setSelectedDay(selectedDay === day ? null : day)}
+                          onClick={() => {
+                            setSelectedDay(day);
+                            setShowDayDetailsModal(true);
+                          }}
                           whileHover={{ scale: 1.02 }}
                           whileTap={{ scale: 0.98 }}
                         >
@@ -415,6 +419,46 @@ export default function CalendarPopup({ isOpen, onClose, currentBalance = 0 }) {
                             }`}>
                               {day}
                             </div>
+                            {/* Presence indicators: tiny icons for bills, transactions, goals */}
+                            {(() => {
+                              const targetDate = new Date(currentDate.getFullYear(), currentDate.getMonth(), day);
+                              const billsForDay = allBills.filter(bill => {
+                                const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate || targetDate);
+                                return dueDate.getDate() === day && 
+                                       dueDate.getMonth() === currentDate.getMonth() && 
+                                       dueDate.getFullYear() === currentDate.getFullYear();
+                              });
+                              const transactionsForDay = allTransactions.filter(tx => {
+                                const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+                                return txDate.getDate() === day && 
+                                       txDate.getMonth() === currentDate.getMonth() && 
+                                       txDate.getFullYear() === currentDate.getFullYear();
+                              });
+                              const goalsForDay = allGoals.filter(goal => {
+                                const contributionDay = goal.contribution_day || goal.contributionDay || 1;
+                                return contributionDay === day || day === 1;
+                              });
+                              const showAny = billsForDay.length || transactionsForDay.length || goalsForDay.length;
+                              return showAny ? (
+                                <div className="absolute top-1 right-1 flex items-center gap-1">
+                                  {billsForDay.length > 0 && (
+                                    <span title={`${billsForDay.length} bill(s)`} className="inline-flex items-center justify-center w-4 h-4 rounded bg-red-100">
+                                      <CreditCard className="w-3 h-3 text-red-600" />
+                                    </span>
+                                  )}
+                                  {transactionsForDay.length > 0 && (
+                                    <span title={`${transactionsForDay.length} transaction(s)`} className="inline-flex items-center justify-center w-4 h-4 rounded bg-blue-100">
+                                      <Receipt className="w-3 h-3 text-blue-600" />
+                                    </span>
+                                  )}
+                                  {goalsForDay.length > 0 && (
+                                    <span title={`${goalsForDay.length} goal(s)`} className="inline-flex items-center justify-center w-4 h-4 rounded bg-green-100">
+                                      <Target className="w-3 h-3 text-green-600" />
+                                    </span>
+                                  )}
+                                </div>
+                              ) : null;
+                            })()}
                             <div className="flex-1 flex items-end">
                               <div className="text-xs text-gray-600 font-medium">
                                 {(() => {
@@ -441,423 +485,291 @@ export default function CalendarPopup({ isOpen, onClose, currentBalance = 0 }) {
                     })}
                   </div>
 
-                  {/* Selected Day Details */}
-                  {selectedDay && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="mt-6 p-6 bg-gradient-to-r from-indigo-50 to-purple-50 rounded-lg border border-indigo-200"
-                    >
-                      <div className="flex items-center gap-2 mb-4">
-                        <DollarSign className="w-5 h-5 text-indigo-600" />
-                        <h3 className="text-lg font-semibold text-gray-900">
-                          {monthNames[currentDate.getMonth()]} {selectedDay}, {currentDate.getFullYear()}
-                        </h3>
-                      </div>
-                      
-                      <div className="text-3xl font-bold text-indigo-600 mb-4">
-                        {(() => {
-                          const dayTotal = getBalanceForDay(selectedDay);
-                          if (dayTotal === 0) {
-                            return '$0.00';
-                          } else if (dayTotal > 0) {
-                            return `+${formatCurrency(dayTotal)}`;
-                          } else {
-                            return formatCurrency(dayTotal);
-                          }
-                        })()}
-                      </div>
-                      
-                      {/* Financial Breakdown */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        {/* Bills for this day */}
-                        {(() => {
-                          const targetDate = new Date(currentDate.getFullYear(), currentDate.getMonth(), selectedDay);
-                          const billsForDay = allBills.filter(bill => {
-                            const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate || targetDate);
-                            return dueDate.getDate() === selectedDay && 
-                                   dueDate.getMonth() === currentDate.getMonth() && 
-                                   dueDate.getFullYear() === currentDate.getFullYear();
-                          });
-                          
-                          return billsForDay.length > 0 ? (
-                            <div className="bg-white p-4 rounded-lg border border-red-200">
-                              <div className="flex items-center gap-2 mb-3">
-                                <CreditCard className="w-4 h-4 text-red-500" />
-                                <h4 className="font-semibold text-gray-900">Bills Due ({billsForDay.length})</h4>
-                              </div>
-                              <div className="space-y-3">
-                                {billsForDay.map((bill, index) => {
-                                  const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
-                                  const isPaid = bill.is_paid || bill.isPaid || bill.status === 'paid';
-                                  
-                                  return (
-                                    <div key={bill.id || index} className={`p-2 rounded border-l-4 ${
-                                      isPaid ? 'border-l-green-400 bg-green-50' : 'border-l-red-400 bg-red-50'
-                                    }`}>
-                                      <div className="flex justify-between items-start">
-                                        <div className="flex-1">
-                                          <div className="flex items-center gap-2">
-                                            <span className="font-medium text-gray-900">
-                                              {bill.name || bill.vendor || 'Bill'}
-                                            </span>
-                                            {isPaid && (
-                                              <span className="px-1.5 py-0.5 text-xs bg-green-100 text-green-700 rounded">
-                                                Paid
-                                              </span>
-                                            )}
-                                            {bill.autopay_enabled && (
-                                              <span className="px-1.5 py-0.5 text-xs bg-blue-100 text-blue-700 rounded">
-                                                Auto
-                                              </span>
-                                            )}
-                                          </div>
-                                          <div className="text-xs text-gray-600 mt-1">
-                                            {bill.category || 'Other'} • {bill.frequency || 'Monthly'}
-                                          </div>
-                                          {bill.vendor && bill.vendor !== bill.name && (
-                                            <div className="text-xs text-gray-500">
-                                              {bill.vendor}
-                                            </div>
-                                          )}
-                                        </div>
-                                        <div className="text-right">
-                                          <div className={`font-semibold ${isPaid ? 'text-green-600' : 'text-red-600'}`}>
-                                            -{formatCurrency(amount)}
-                                          </div>
-                                        </div>
-                                      </div>
+                  {/* Selected Day Details (moved to modal) */}
+                  {selectedDay && showDayDetailsModal && (
+                    <AnimatePresence>
+                      <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+                        className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4"
+                      >
+                        <motion.div
+                          initial={{ scale: 0.95, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          exit={{ scale: 0.95, opacity: 0 }}
+                          className="relative bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[85vh] overflow-hidden"
+                        >
+                          <div className="flex items-center justify-between p-4 border-b">
+                            <div className="flex items-center gap-2">
+                              <DollarSign className="w-5 h-5 text-indigo-600" />
+                              <h3 className="text-base font-semibold text-gray-900">
+                                {monthNames[currentDate.getMonth()]} {selectedDay}, {currentDate.getFullYear()}
+                              </h3>
+                            </div>
+                            <Button variant="ghost" size="sm" className="p-2" onClick={() => setShowDayDetailsModal(false)}>
+                              <X className="w-4 h-4" />
+                            </Button>
+                          </div>
+                          <div className="p-4 overflow-y-auto" style={{ maxHeight: '75vh' }}>
+                            <div className="text-2xl font-bold text-indigo-600 mb-4">
+                              {(() => {
+                                const dayTotal = getBalanceForDay(selectedDay);
+                                if (dayTotal === 0) {
+                                  return '$0.00';
+                                } else if (dayTotal > 0) {
+                                  return `+${formatCurrency(dayTotal)}`;
+                                } else {
+                                  return formatCurrency(dayTotal);
+                                }
+                              })()}
+                            </div>
+                            <div className="grid grid-cols-1 gap-4">
+                              {/* Bills for this day */}
+                              {(() => {
+                                const targetDate = new Date(currentDate.getFullYear(), currentDate.getMonth(), selectedDay);
+                                const billsForDay = allBills.filter(bill => {
+                                  const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate || targetDate);
+                                  return dueDate.getDate() === selectedDay && 
+                                         dueDate.getMonth() === currentDate.getMonth() && 
+                                         dueDate.getFullYear() === currentDate.getFullYear();
+                                });
+                                
+                                return billsForDay.length > 0 ? (
+                                  <div className="bg-white p-4 rounded-lg border border-red-200">
+                                    <div className="flex items-center gap-2 mb-3">
+                                      <CreditCard className="w-4 h-4 text-red-500" />
+                                      <h4 className="font-semibold text-gray-900">Bills Due ({billsForDay.length})</h4>
                                     </div>
-                                  );
-                                })}
-                                <div className="border-t pt-2 mt-2">
-                                  <div className="flex justify-between items-center text-sm font-semibold">
-                                    <span className="text-gray-900">Total Bills Due:</span>
-                                    <span className="text-red-600">
-                                      -{formatCurrency(billsForDay.reduce((sum, bill) => {
+                                    <div className="space-y-3">
+                                      {billsForDay.map((bill, index) => {
                                         const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
-                                        return sum + amount;
-                                      }, 0))}
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          ) : null;
-                        })()}
-                        
-                        {/* Transactions for this day */}
-                        {(() => {
-                          const transactionsForDay = allTransactions.filter(transaction => {
-                            const txDate = new Date(transaction.date || transaction.createdAt || transaction.transaction_date);
-                            return txDate.getDate() === selectedDay && 
-                                   txDate.getMonth() === currentDate.getMonth() && 
-                                   txDate.getFullYear() === currentDate.getFullYear();
-                          });
-                          
-                          return transactionsForDay.length > 0 ? (
-                            <div className="bg-white p-4 rounded-lg border border-blue-200">
-                              <div className="flex items-center gap-2 mb-3">
-                                <Receipt className="w-4 h-4 text-blue-500" />
-                                <h4 className="font-semibold text-gray-900">Transactions ({transactionsForDay.length})</h4>
-                              </div>
-                              <div className="space-y-2 max-h-48 overflow-y-auto">
-                                {transactionsForDay.slice(0, 5).map((tx, index) => {
-                                  const amount = Math.abs(Number(tx.amount || 0));
-                                  const isIncome = (tx.amount || 0) > 0;
-                                  const category = tx.category || tx.category_name || tx.subcategory || 'Other';
-                                  
-                                  return (
-                                    <div key={tx.id || index} className={`p-2 rounded border-l-4 ${
-                                      isIncome ? 'border-l-green-400 bg-green-50' : 'border-l-blue-400 bg-blue-50'
-                                    }`}>
-                                      <div className="flex justify-between items-start">
-                                        <div className="flex-1">
-                                          <div className="font-medium text-gray-900 text-sm">
-                                            {tx.merchant || tx.name || tx.description || 'Transaction'}
-                                          </div>
-                                          <div className="text-xs text-gray-600 mt-1">
-                                            {category}
-                                            {tx.account_name && ` • ${tx.account_name}`}
-                                          </div>
-                                          {tx.location && (
-                                            <div className="text-xs text-gray-500">
-                                              📍 {tx.location}
-                                            </div>
-                                          )}
-                                        </div>
-                                        <div className="text-right">
-                                          <div className={`font-semibold text-sm ${
-                                            isIncome ? 'text-green-600' : 'text-blue-600'
+                                        const isPaid = bill.is_paid || bill.isPaid || bill.status === 'paid';
+                                        
+                                        return (
+                                          <div key={bill.id || index} className={`p-2 rounded border-l-4 ${
+                                            isPaid ? 'border-l-green-400 bg-green-50' : 'border-l-red-400 bg-red-50'
                                           }`}>
-                                            {isIncome ? '+' : '-'}{formatCurrency(amount)}
-                                          </div>
-                                          <div className="text-xs text-gray-500">
-                                            {new Date(tx.date || tx.createdAt || tx.transaction_date).toLocaleTimeString('en-US', {
-                                              hour: '2-digit',
-                                              minute: '2-digit'
-                                            })}
-                                          </div>
-                                        </div>
-                                      </div>
-                                    </div>
-                                  );
-                                })}
-                                {transactionsForDay.length > 5 && (
-                                  <div className="text-center py-2">
-                                    <div className="text-xs text-gray-500">
-                                      +{transactionsForDay.length - 5} more transactions
-                                    </div>
-                                  </div>
-                                )}
-                                <div className="border-t pt-2 mt-2">
-                                  <div className="flex justify-between items-center text-sm font-semibold">
-                                    <span className="text-gray-900">Net Transactions:</span>
-                                    <span className={`${
-                                      transactionsForDay.reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0) >= 0 
-                                        ? 'text-green-600' : 'text-blue-600'
-                                    }`}>
-                                      {(() => {
-                                        const net = transactionsForDay.reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
-                                        return net >= 0 ? `+${formatCurrency(net)}` : formatCurrency(net);
-                                      })()}
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          ) : null;
-                        })()}
-                        
-                        {/* Goals for this day */}
-                        {(() => {
-                          const goalsForDay = allGoals.filter(goal => {
-                            const contributionDay = goal.contribution_day || goal.contributionDay || 1;
-                            return contributionDay === selectedDay || selectedDay === 1;
-                          });
-                          
-                          return goalsForDay.length > 0 ? (
-                            <div className="bg-white p-4 rounded-lg border border-green-200">
-                              <div className="flex items-center gap-2 mb-3">
-                                <Target className="w-4 h-4 text-green-500" />
-                                <h4 className="font-semibold text-gray-900">Goal Contributions ({goalsForDay.length})</h4>
-                              </div>
-                              <div className="space-y-3">
-                                {goalsForDay.map((goal, index) => {
-                                  const monthlyContribution = goal.monthly_contribution || goal.monthlyContribution || 0;
-                                  const targetAmount = goal.target_amount || goal.targetAmount || 0;
-                                  const currentAmount = goal.current_amount || goal.currentAmount || 0;
-                                  const progress = targetAmount > 0 ? (currentAmount / targetAmount) * 100 : 0;
-                                  const category = goal.category || 'general';
-                                  
-                                  return (
-                                    <div key={goal.id || index} className="p-2 rounded border-l-4 border-l-green-400 bg-green-50">
-                                      <div className="flex justify-between items-start">
-                                        <div className="flex-1">
-                                          <div className="flex items-center gap-2">
-                                            <span className="font-medium text-gray-900 text-sm">
-                                              {goal.title || goal.name || 'Goal'}
-                                            </span>
-                                            <span className={`px-1.5 py-0.5 text-xs rounded ${
-                                              goal.priority === 'high' ? 'bg-red-100 text-red-700' :
-                                              goal.priority === 'medium' ? 'bg-yellow-100 text-yellow-700' :
-                                              'bg-gray-100 text-gray-700'
-                                            }`}>
-                                              {goal.priority || 'Low'}
-                                            </span>
-                                          </div>
-                                          <div className="text-xs text-gray-600 mt-1">
-                                            {category.charAt(0).toUpperCase() + category.slice(1)} • {Math.round(progress)}% Complete
-                                          </div>
-                                          <div className="text-xs text-gray-500">
-                                            ${currentAmount?.toLocaleString()} / ${targetAmount?.toLocaleString()}
-                                          </div>
-                                          {goal.target_date && (
-                                            <div className="text-xs text-gray-500">
-                                              Target: {new Date(goal.target_date).toLocaleDateString()}
+                                            <div className="flex justify-between items-start">
+                                              <div className="flex-1">
+                                                <div className="flex items-center gap-2">
+                                                  <span className="font-medium text-gray-900">
+                                                    {bill.name || bill.vendor || 'Bill'}
+                                                  </span>
+                                                  {isPaid && (
+                                                    <span className="px-1.5 py-0.5 text-xs bg-green-100 text-green-700 rounded">
+                                                      Paid
+                                                    </span>
+                                                  )}
+                                                  {bill.autopay_enabled && (
+                                                    <span className="px-1.5 py-0.5 text-xs bg-blue-100 text-blue-700 rounded">
+                                                      Auto
+                                                    </span>
+                                                  )}
+                                                </div>
+                                                <div className="text-xs text-gray-600 mt-1">
+                                                  {bill.category || 'Other'} • {bill.frequency || 'Monthly'}
+                                                </div>
+                                                {bill.vendor && bill.vendor !== bill.name && (
+                                                  <div className="text-xs text-gray-500">
+                                                    {bill.vendor}
+                                                  </div>
+                                                )}
+                                              </div>
+                                              <div className="text-right">
+                                                <div className={`font-semibold ${isPaid ? 'text-green-600' : 'text-red-600'}`}>
+                                                  -{formatCurrency(amount)}
+                                                </div>
+                                              </div>
                                             </div>
-                                          )}
-                                        </div>
-                                        <div className="text-right">
-                                          <div className="font-semibold text-green-600 text-sm">
-                                            -{formatCurrency(monthlyContribution)}
                                           </div>
-                                          <div className="text-xs text-gray-500">
-                                            Monthly
-                                          </div>
-                                        </div>
-                                      </div>
-                                      {/* Progress bar */}
-                                      <div className="mt-2">
-                                        <div className="w-full bg-gray-200 rounded-full h-1.5">
-                                          <div 
-                                            className="bg-green-500 h-1.5 rounded-full transition-all duration-300"
-                                            style={{ width: `${Math.min(100, progress)}%` }}
-                                          ></div>
-                                        </div>
-                                      </div>
-                                    </div>
-                                  );
-                                })}
-                                <div className="border-t pt-2 mt-2">
-                                  <div className="flex justify-between items-center text-sm font-semibold">
-                                    <span className="text-gray-900">Total Goal Contributions:</span>
-                                    <span className="text-green-600">
-                                      -{formatCurrency(goalsForDay.reduce((sum, goal) => sum + (goal.monthly_contribution || goal.monthlyContribution || 0), 0))}
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          ) : null;
-                        })()}
-                        
-                        {/* Income for this day */}
-                        {(() => {
-                          const monthlyIncome = financialSummary?.totalIncome || 
-                                              derivedData?.monthlyIncome || 
-                                              realAnalytics?.monthlyIncome || 0;
-                          
-                          const incomeForDay = [];
-                          
-                          // Add bi-weekly income on 1st and 15th
-                          if (selectedDay === 1 || selectedDay === 15) {
-                            incomeForDay.push({
-                              id: `income-${selectedDay}`,
-                              name: selectedDay === 1 ? 'Monthly Salary (1st half)' : 'Monthly Salary (2nd half)',
-                              amount: monthlyIncome / 2,
-                              type: 'salary',
-                              description: 'Regular paycheck'
-                            });
-                          }
-                          
-                          // Add any income transactions for this day
-                          const incomeTransactions = allTransactions.filter(tx => {
-                            const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-                            return txDate.getDate() === selectedDay && 
-                                   txDate.getMonth() === currentDate.getMonth() && 
-                                   txDate.getFullYear() === currentDate.getFullYear() &&
-                                   (Number(tx.amount) || 0) > 0;
-                          });
-                          
-                          incomeTransactions.forEach(tx => {
-                            incomeForDay.push({
-                              id: tx.id,
-                              name: tx.merchant || tx.name || tx.description || 'Income',
-                              amount: Number(tx.amount) || 0,
-                              type: 'transaction',
-                              description: tx.category || 'Income transaction'
-                            });
-                          });
-                          
-                          return incomeForDay.length > 0 ? (
-                            <div className="bg-white p-4 rounded-lg border border-green-200">
-                              <div className="flex items-center gap-2 mb-3">
-                                <TrendingUp className="w-4 h-4 text-green-500" />
-                                <h4 className="font-semibold text-gray-900">Income ({incomeForDay.length})</h4>
-                              </div>
-                              <div className="space-y-2">
-                                {incomeForDay.map((income, index) => (
-                                  <div key={income.id || index} className="p-2 rounded border-l-4 border-l-green-400 bg-green-50">
-                                    <div className="flex justify-between items-start">
-                                      <div className="flex-1">
-                                        <div className="flex items-center gap-2">
-                                          <span className="font-medium text-gray-900 text-sm">
-                                            {income.name}
-                                          </span>
-                                          <span className={`px-1.5 py-0.5 text-xs rounded ${
-                                            income.type === 'salary' ? 'bg-blue-100 text-blue-700' : 'bg-gray-100 text-gray-700'
-                                          }`}>
-                                            {income.type === 'salary' ? 'Salary' : 'Other'}
+                                        );
+                                      })}
+                                      <div className="border-t pt-2 mt-2">
+                                        <div className="flex justify-between items-center text-sm font-semibold">
+                                          <span className="text-gray-900">Total Bills Due:</span>
+                                          <span className="text-red-600">
+                                            -{formatCurrency(billsForDay.reduce((sum, bill) => {
+                                              const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
+                                              return sum + amount;
+                                            }, 0))}
                                           </span>
                                         </div>
-                                        <div className="text-xs text-gray-600 mt-1">
-                                          {income.description}
-                                        </div>
                                       </div>
-                                      <div className="text-right">
-                                        <div className="font-semibold text-green-600 text-sm">
-                                          +{formatCurrency(income.amount)}
+                                    </div>
+                                  </div>
+                                ) : null;
+                              })()}
+                              
+                              {/* Transactions for this day */}
+                              {(() => {
+                                const transactionsForDay = allTransactions.filter(transaction => {
+                                  const txDate = new Date(transaction.date || transaction.createdAt || transaction.transaction_date);
+                                  return txDate.getDate() === selectedDay && 
+                                         txDate.getMonth() === currentDate.getMonth() && 
+                                         txDate.getFullYear() === currentDate.getFullYear();
+                                });
+                                
+                                return transactionsForDay.length > 0 ? (
+                                  <div className="bg-white p-4 rounded-lg border border-blue-200">
+                                    <div className="flex items-center gap-2 mb-3">
+                                      <Receipt className="w-4 h-4 text-blue-500" />
+                                      <h4 className="font-semibold text-gray-900">Transactions ({transactionsForDay.length})</h4>
+                                    </div>
+                                    <div className="space-y-2 max-h-48 overflow-y-auto">
+                                      {transactionsForDay.slice(0, 5).map((tx, index) => {
+                                        const amount = Math.abs(Number(tx.amount || 0));
+                                        const isIncome = (tx.amount || 0) > 0;
+                                        const category = tx.category || tx.category_name || tx.subcategory || 'Other';
+                                        
+                                        return (
+                                          <div key={tx.id || index} className={`p-2 rounded border-l-4 ${
+                                            isIncome ? 'border-l-green-400 bg-green-50' : 'border-l-blue-400 bg-blue-50'
+                                          }`}>
+                                            <div className="flex justify-between items-start">
+                                              <div className="flex-1">
+                                                <div className="font-medium text-gray-900 text-sm">
+                                                  {tx.merchant || tx.name || tx.description || 'Transaction'}
+                                                </div>
+                                                <div className="text-xs text-gray-600 mt-1">
+                                                  {category}
+                                                  {tx.account_name && ` • ${tx.account_name}`}
+                                                </div>
+                                                {tx.location && (
+                                                  <div className="text-xs text-gray-500">
+                                                    📍 {tx.location}
+                                                  </div>
+                                                )}
+                                              </div>
+                                              <div className="text-right">
+                                                <div className={`font-semibold text-sm ${
+                                                  isIncome ? 'text-green-600' : 'text-blue-600'
+                                                }`}>
+                                                  {isIncome ? '+' : '-'}{formatCurrency(amount)}
+                                                </div>
+                                                <div className="text-xs text-gray-500">
+                                                  {new Date(tx.date || tx.createdAt || tx.transaction_date).toLocaleTimeString('en-US', {
+                                                    hour: '2-digit',
+                                                    minute: '2-digit'
+                                                  })}
+                                                </div>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        );
+                                      })}
+                                      {transactionsForDay.length > 5 && (
+                                        <div className="text-center py-2">
+                                          <div className="text-xs text-gray-500">
+                                            +{transactionsForDay.length - 5} more transactions
+                                          </div>
+                                        </div>
+                                      )}
+                                      <div className="border-t pt-2 mt-2">
+                                        <div className="flex justify-between items-center text-sm font-semibold">
+                                          <span className="text-gray-900">Net Transactions:</span>
+                                          <span className={`${
+                                            transactionsForDay.reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0) >= 0 
+                                              ? 'text-green-600' : 'text-blue-600'
+                                          }`}>
+                                            {(() => {
+                                              const net = transactionsForDay.reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
+                                              return net >= 0 ? `+${formatCurrency(net)}` : formatCurrency(net);
+                                            })()}
+                                          </span>
                                         </div>
                                       </div>
                                     </div>
                                   </div>
-                                ))}
-                                <div className="border-t pt-2 mt-2">
-                                  <div className="flex justify-between items-center text-sm font-semibold">
-                                    <span className="text-gray-900">Total Income:</span>
-                                    <span className="text-green-600">
-                                      +{formatCurrency(incomeForDay.reduce((sum, income) => sum + income.amount, 0))}
-                                    </span>
+                                ) : null;
+                              })()}
+                              
+                              {/* Goals for this day */}
+                              {(() => {
+                                const goalsForDay = allGoals.filter(goal => {
+                                  const contributionDay = goal.contribution_day || goal.contributionDay || 1;
+                                  return contributionDay === selectedDay || selectedDay === 1;
+                                });
+                                
+                                return goalsForDay.length > 0 ? (
+                                  <div className="bg-white p-4 rounded-lg border border-green-200">
+                                    <div className="flex items-center gap-2 mb-3">
+                                      <Target className="w-4 h-4 text-green-500" />
+                                      <h4 className="font-semibold text-gray-900">Goal Contributions ({goalsForDay.length})</h4>
+                                    </div>
+                                    <div className="space-y-3">
+                                      {goalsForDay.map((goal, index) => {
+                                        const monthlyContribution = goal.monthly_contribution || goal.monthlyContribution || 0;
+                                        const targetAmount = goal.target_amount || goal.targetAmount || 0;
+                                        const currentAmount = goal.current_amount || goal.currentAmount || 0;
+                                        const progress = targetAmount > 0 ? (currentAmount / targetAmount) * 100 : 0;
+                                        const category = goal.category || 'general';
+                                        
+                                        return (
+                                          <div key={goal.id || index} className="p-2 rounded border-l-4 border-l-green-400 bg-green-50">
+                                            <div className="flex justify-between items-start">
+                                              <div className="flex-1">
+                                                <div className="flex items-center gap-2">
+                                                  <span className="font-medium text-gray-900 text-sm">
+                                                    {goal.title || goal.name || 'Goal'}
+                                                  </span>
+                                                  <span className={`px-1.5 py-0.5 text-xs rounded ${
+                                                    goal.priority === 'high' ? 'bg-red-100 text-red-700' :
+                                                    goal.priority === 'medium' ? 'bg-yellow-100 text-yellow-700' :
+                                                    'bg-gray-100 text-gray-700'
+                                                  }`}>
+                                                    {goal.priority || 'Low'}
+                                                  </span>
+                                                </div>
+                                                <div className="text-xs text-gray-600 mt-1">
+                                                  {category.charAt(0).toUpperCase() + category.slice(1)} • {Math.round(progress)}% Complete
+                                                </div>
+                                                <div className="text-xs text-gray-500">
+                                                  ${currentAmount?.toLocaleString()} / ${targetAmount?.toLocaleString()}
+                                                </div>
+                                                {goal.target_date && (
+                                                  <div className="text-xs text-gray-500">
+                                                    Target: {new Date(goal.target_date).toLocaleDateString()}
+                                                  </div>
+                                                )}
+                                              </div>
+                                              <div className="text-right">
+                                                <div className="font-semibold text-green-600 text-sm">
+                                                  -{formatCurrency(monthlyContribution)}
+                                                </div>
+                                                <div className="text-xs text-gray-500">
+                                                  Monthly
+                                                </div>
+                                              </div>
+                                            </div>
+                                            <div className="mt-2">
+                                              <div className="w-full bg-gray-200 rounded-full h-1.5">
+                                                <div 
+                                                  className="bg-green-500 h-1.5 rounded-full transition-all duration-300"
+                                                  style={{ width: `${Math.min(100, progress)}%` }}
+                                                ></div>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        );
+                                      })}
+                                      <div className="border-t pt-2 mt-2">
+                                        <div className="flex justify-between items-center text-sm font-semibold">
+                                          <span className="text-gray-900">Total Goal Contributions:</span>
+                                          <span className="text-green-600">
+                                            -{formatCurrency(goalsForDay.reduce((sum, goal) => sum + (goal.monthly_contribution || goal.monthlyContribution || 0), 0))}
+                                          </span>
+                                        </div>
+                                      </div>
+                                    </div>
                                   </div>
-                                </div>
-                              </div>
+                                ) : null;
+                              })()}
                             </div>
-                          ) : null;
-                        })()}
-                        
-                        {/* Upcoming Bills for the month */}
-                        {(() => {
-                          const upcomingBills = allBills.filter(bill => {
-                            const dueDate = new Date(bill.due_date || bill.dueDate);
-                            return dueDate.getMonth() === currentDate.getMonth() && 
-                                   dueDate.getFullYear() === currentDate.getFullYear();
-                          });
-                          
-                          return upcomingBills.length > 0 ? (
-                            <div className="bg-white p-4 rounded-lg border">
-                              <div className="flex items-center gap-2 mb-3">
-                                <CreditCard className="w-4 h-4 text-red-500" />
-                                <h4 className="font-semibold text-gray-900">Upcoming Bills This Month</h4>
-                              </div>
-                              <div className="space-y-2">
-                                {upcomingBills.map((bill, index) => (
-                                  <div key={index} className="flex justify-between items-center text-sm">
-                                    <span className="text-gray-700">{bill.name || bill.vendor || 'Bill'}</span>
-                                    <span className="font-medium text-red-600">
-                                      -{formatCurrency(bill.amount || 0)}
-                                    </span>
-                                  </div>
-                                ))}
-                                <div className="border-t pt-2 mt-2">
-                                  <div className="flex justify-between items-center text-sm font-semibold">
-                                    <span className="text-gray-900">Total Bills:</span>
-                                    <span className="text-red-600">
-                                      -{formatCurrency(upcomingBills.reduce((sum, bill) => sum + (bill.amount || 0), 0))}
-                                    </span>
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          ) : null;
-                        })()}
-                        
-                        {/* Income for this day */}
-                        {(() => {
-                          const isPayday = selectedDay === 1 || selectedDay === 15;
-                          const monthlyIncome = financialSummary?.totalIncome || 
-                                             derivedData?.monthlyIncome || 
-                                             realAnalytics?.monthlyIncome || 0;
-                          
-                          return isPayday && monthlyIncome > 0 ? (
-                            <div className="bg-white p-4 rounded-lg border">
-                              <div className="flex items-center gap-2 mb-3">
-                                <TrendingUp className="w-4 h-4 text-green-500" />
-                                <h4 className="font-semibold text-gray-900">Income</h4>
-                              </div>
-                              <div className="text-sm">
-                                <div className="flex justify-between items-center">
-                                  <span className="text-gray-700">Payday</span>
-                                  <span className="font-medium text-green-600">
-                                    +{formatCurrency(monthlyIncome / 2)}
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-                          ) : null;
-                        })()}
-                      </div>
-                    </motion.div>
+                          </div>
+                        </motion.div>
+                      </motion.div>
+                    </AnimatePresence>
                   )}
                 </div>
               )}

@@ -178,22 +178,21 @@ export class BillService {
 	}
 
 	static async processAutopay(params = {}) {
+		// Temporarily disabled; keep implementation commented for future use
+		/*
 		console.log('🚀 BillService.processAutopay - Calling real backend with params:', params);
 		try {
-			// Default parameters based on the API documentation
 			const requestBody = {
 				dryRun: params.dryRun || false,
 				maxAmount: params.maxAmount || 0
 			};
-			
-			console.log('🚀 BillService.processAutopay - Request body:', requestBody);
 			const response = await apiClient.post('/bills/autopay/process', requestBody);
-			console.log('✅ BillService.processAutopay - Response:', response.data);
 			return response;
 		} catch (error) {
-			console.error('❌ BillService.processAutopay - Error:', error.response?.data || error.message);
 			throw error;
 		}
+		*/
+		throw new Error('processAutopay is temporarily disabled');
 	}
 
 	static async processLateFees() {

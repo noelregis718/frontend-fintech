@@ -587,7 +587,7 @@ export default function Goals() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 z-[9999] flex items-center justify-center p-0"
+            className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
             >
               <motion.div
                 initial={{ scale: 0.95, opacity: 0 }}
@@ -721,9 +721,14 @@ export default function Goals() {
                     <Textarea
                       id="description"
                       value={formData.description}
-                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                      onChange={(e) => {
+                        const next = (e.target.value || '').slice(0, 20);
+                        setFormData({ ...formData, description: next });
+                      }}
                       placeholder="Save for unexpected expenses"
+                      maxLength={20}
                     />
+                    <div className="text-xs text-gray-500 mt-1">{(formData.description || '').length}/20</div>
                   </div>
                   
                   {formError && <FormError message={formError} />}
@@ -771,7 +776,7 @@ export default function Goals() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50"
+            className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50"
           >
             <motion.div
               initial={{ scale: 0.95, opacity: 0 }}

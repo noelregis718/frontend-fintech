@@ -34,6 +34,7 @@ export default function GoalAchievementRoadmap({ isOpen, onClose }) {
   const { isAuthenticated, loading: authLoading } = useAuth();
   const { goals, loading: goalsLoading } = useGoals({}, isAuthenticated);
   const [selectedGoal, setSelectedGoal] = useState(null);
+  const [hoveredStageId, setHoveredStageId] = useState(null);
 
   // Derived headline stats shown beside the title
   const headlineStats = React.useMemo(() => {
@@ -186,7 +187,7 @@ export default function GoalAchievementRoadmap({ isOpen, onClose }) {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60"
           >
             <div className="bg-white rounded-2xl shadow-2xl w-full max-w-6xl mx-4 p-8">
               <div className="flex items-center justify-center h-64">
@@ -207,7 +208,7 @@ export default function GoalAchievementRoadmap({ isOpen, onClose }) {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60"
         >
           <motion.div
             initial={{ scale: 0.95, opacity: 0 }}
@@ -266,7 +267,7 @@ export default function GoalAchievementRoadmap({ isOpen, onClose }) {
             </div>
 
             {/* Content */}
-            <div className="p-6 overflow-y-auto max-h-[calc(90vh-120px)]">
+            <div className="p-6 overflow-y-auto max-h-[calc(90vh-120px)] overflow-x-visible">
               {goals && goals.length > 0 ? (
                 <div className="space-y-6">
                   {/* Goal Selection */}
@@ -351,7 +352,7 @@ export default function GoalAchievementRoadmap({ isOpen, onClose }) {
                         </h4>
                         
                         {/* Mountain Climbing Goal Achievement */}
-                        <div className="relative h-[600px] mb-8 bg-gradient-to-b from-blue-200 via-blue-100 to-green-100 rounded-xl p-6 shadow-inner overflow-hidden">
+                        <div className="relative h-[600px] mb-8 bg-gradient-to-b from-blue-200 via-blue-100 to-green-100 rounded-xl p-6 shadow-inner overflow-visible">
                           <div className="relative w-full h-full">
                             {/* Sky Background with Clouds */}
                             <div className="absolute inset-0">
@@ -454,6 +455,32 @@ export default function GoalAchievementRoadmap({ isOpen, onClose }) {
                                 
                             return (
                                   <React.Fragment key={stage.id}>
+                                    {/* Enlarged hover target area around each camp */}
+                                    <div
+                                      className="absolute z-25"
+                                      style={{
+                                        left: position.left,
+                                        top: position.top,
+                                        transform: 'translate(-50%, -50%)',
+                                        width: '160px',
+                                        height: '160px'
+                                      }}
+                                      onMouseEnter={() => setHoveredStageId(stage.id)}
+                                      onMouseLeave={() => setHoveredStageId(null)}
+                                    ></div>
+                                    {/* Hover target overlapping the tooltip card area */}
+                                    <div
+                                      className="absolute z-25"
+                                      style={{
+                                        left: position.left,
+                                        top: `${parseFloat(position.top) - 10}%`,
+                                        transform: `translateX(${isSummit ? '0' : (isLeft ? '-100%' : '0')}) translateY(-120px)`,
+                                        width: '230px',
+                                        height: '140px'
+                                      }}
+                                      onMouseEnter={() => setHoveredStageId(stage.id)}
+                                      onMouseLeave={() => setHoveredStageId(null)}
+                                    ></div>
                                     {/* Climbing Path Marker */}
                               <motion.div
                                       className={`absolute w-3 h-3 rounded-full border-2 border-white shadow-lg z-20 ${
@@ -469,6 +496,8 @@ export default function GoalAchievementRoadmap({ isOpen, onClose }) {
                                 initial={{ scale: 0 }}
                                 animate={{ scale: 1 }}
                                       transition={{ delay: index * 0.2 }}
+                                      onMouseEnter={() => setHoveredStageId(stage.id)}
+                                      onMouseLeave={() => setHoveredStageId(null)}
                                     />
                                     
                                     {/* Flag/Marker Line */}
@@ -503,11 +532,57 @@ export default function GoalAchievementRoadmap({ isOpen, onClose }) {
                                       initial={{ scale: 0, y: 15 }}
                                       animate={{ scale: 1, y: 0 }}
                                       transition={{ delay: index * 0.2 + 0.5, type: "spring", stiffness: 150 }}
+                                      onMouseEnter={() => setHoveredStageId(stage.id)}
+                                      onMouseLeave={() => setHoveredStageId(null)}
                                     >
                                       <div className={`${stage.completed || isBaseCamp || isSummit ? 'text-white' : 'text-gray-600'}`}>
                                         <stage.icon className="w-3 h-3" />
                                       </div>
                                     </motion.div>
+                                    
+                                    {/* Hover Tooltip for Stage Details */}
+                                    <AnimatePresence>
+                                      {hoveredStageId === stage.id && (
+                                        <motion.div
+                                          initial={{ opacity: 0, y: 6 }}
+                                          animate={{ opacity: 1, y: 0 }}
+                                          exit={{ opacity: 0, y: 6 }}
+                                      className="absolute z-30"
+                                          style={{
+                                            left: position.left,
+                                            top: `${parseFloat(position.top) - 10}%`,
+                                        transform: `translateX(${isSummit ? '0' : (isLeft ? '-100%' : '0')}) translateY(-120px)`
+                                          }}
+                                        >
+                                          <div className="bg-white/95 backdrop-blur-sm border shadow-lg rounded-lg p-3 w-56">
+                                            <div className="flex items-center gap-2 mb-1">
+                                              <stage.icon className={`w-4 h-4 ${
+                                                isBaseCamp ? 'text-green-600' : isSummit ? 'text-yellow-600' : 'text-indigo-600'
+                                              }`} />
+                                              <div className="text-xs font-semibold text-gray-900">
+                                                {isBaseCamp ? 'Base Camp • Goal Setting' : isSummit ? 'Summit • Goal Achievement' : stage.title}
+                                              </div>
+                                            </div>
+                                            <div className="text-[11px] text-gray-700 leading-snug mb-2">
+                                              {isBaseCamp 
+                                                ? `Set up your goal: target, amount, and timeline for ${selectedGoal.title}.` 
+                                                : isSummit 
+                                                  ? `You've reached your ${selectedGoal.title} target. Celebrate and review learnings.`
+                                                  : stage.description}
+                                            </div>
+                                            <div className="w-full bg-gray-200 rounded-full h-1.5 overflow-hidden">
+                                              <div
+                                                className={`${stage.completed ? 'bg-green-500' : 'bg-indigo-400'} h-1.5`}
+                                                style={{ width: `${Math.round(stage.progress)}%` }}
+                                              ></div>
+                                            </div>
+                                            <div className="mt-1 text-[10px] text-gray-600">
+                                              {Math.round(stage.progress)}% complete
+                                            </div>
+                                          </div>
+                                        </motion.div>
+                                      )}
+                                    </AnimatePresence>
                                     
                                     {/* Camp Label */}
                                     <motion.div
@@ -520,6 +595,8 @@ export default function GoalAchievementRoadmap({ isOpen, onClose }) {
                                       initial={{ opacity: 0, y: 10 }}
                                       animate={{ opacity: 1, y: 0 }}
                                       transition={{ delay: index * 0.2 + 0.7 }}
+                                      onMouseEnter={() => setHoveredStageId(stage.id)}
+                                      onMouseLeave={() => setHoveredStageId(null)}
                                     >
                                       <div className="bg-white/95 backdrop-blur-sm px-1.5 py-1 rounded shadow-sm border text-center">
                                         <div className="text-[9px] font-bold text-gray-800 leading-tight">
@@ -574,41 +651,7 @@ export default function GoalAchievementRoadmap({ isOpen, onClose }) {
                           </div>
                         </div>
 
-                        {/* Stage Descriptions */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                          {getGoalStages(selectedGoal).map((stage, index) => (
-                            <motion.div
-                              key={stage.id}
-                              className={`p-4 rounded-lg border-2 ${
-                                stage.completed 
-                                  ? 'border-green-200 bg-green-50' 
-                                  : 'border-gray-200 bg-gray-50'
-                              }`}
-                              initial={{ opacity: 0, y: 20 }}
-                              animate={{ opacity: 1, y: 0 }}
-                              transition={{ delay: index * 0.1 }}
-                            >
-                              <div className="flex items-center gap-3 mb-2">
-                                <div className={`w-8 h-8 rounded-full flex items-center justify-center ${getColorClasses(stage.color, stage.completed)}`}>
-                                  <span className="text-sm font-bold">{stage.id}</span>
-                                </div>
-                                <h5 className="font-semibold text-gray-900">{stage.title}</h5>
-                              </div>
-                              <p className="text-sm text-gray-600">{stage.description}</p>
-                              <div className="mt-2">
-                                <div className="w-full bg-gray-200 rounded-full h-2">
-                                  <div 
-                                    className={`h-2 rounded-full transition-all duration-500 ${
-                                      stage.completed ? 'bg-green-500' : 'bg-gray-400'
-                                    }`}
-                                    style={{ width: `${stage.progress}%` }}
-                                  ></div>
-                                </div>
-                                <p className="text-xs text-gray-500 mt-1">{Math.round(stage.progress)}% complete</p>
-                              </div>
-                            </motion.div>
-                          ))}
-                        </div>
+                        {/* Stage Descriptions removed as the graph now shows these details */}
                       </div>
                     </>
                   )}

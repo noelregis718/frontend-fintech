@@ -593,7 +593,7 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
         ))}
 
         {isModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
             <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-4xl mx-4 max-h-[90vh] flex flex-col">
               <div className="p-5 border-b flex items-center justify-between flex-shrink-0">
                 <div className="flex items-center gap-2">

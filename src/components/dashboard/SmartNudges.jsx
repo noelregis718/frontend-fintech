@@ -99,6 +99,23 @@ export default function SmartNudges({ onAdvancedSearch }) {
       setPopupSelected(data || null);
       if (data) {
         setPopupEditForm({ amount: Number(data.amount || 0), description: data.description || '', merchant: data.merchant || '', category: data.category || '' });
+      }
+    } catch (e) {
+      setPopupSelected(null);
+    } finally {
+      setPopupSelectedLoading(false);
+    }
+  }, []);
+
+  const openEditFor = React.useCallback(async (id) => {
+    if (!id) return;
+    try {
+      setPopupSelectedLoading(true);
+      const res = await TransactionService.getTransactionById(id);
+      const data = res?.data?.data || res?.data || res;
+      setPopupSelected(data || null);
+      if (data) {
+        setPopupEditForm({ amount: Number(data.amount || 0), description: data.description || '', merchant: data.merchant || '', category: data.category || '' });
         setShowEditModal(true);
       }
     } catch (e) {
@@ -469,9 +486,10 @@ export default function SmartNudges({ onAdvancedSearch }) {
           )}
         </div>
 
-        {/* Popup without dark overlay */}
+        {/* All Transactions Popup with overlay */}
         {showAll && (
-          <div className="fixed z-50 top-4 md:top-6 left-1/2 -translate-x-1/2 w-[95vw] max-w-4xl bg-white border border-gray-200 rounded-xl shadow-2xl max-h-[90vh] flex flex-col">
+          <div className="fixed inset-0 z-50 bg-black/60 flex items-start justify-center p-4 md:p-6" onClick={() => setShowAll(false)}>
+            <div className="w-[95vw] max-w-4xl bg-white border border-gray-200 rounded-xl shadow-2xl max-h-[90vh] flex flex-col" onClick={(e)=>e.stopPropagation()}>
             <div className="flex items-center justify-between p-4 border-b border-gray-200 flex-shrink-0">
               <div className="flex items-center gap-2">
                 <FileText className="w-5 h-5 text-indigo-600" />
@@ -650,44 +668,8 @@ export default function SmartNudges({ onAdvancedSearch }) {
                           <div className="flex items-center gap-3">
                             <div className={`w-8 h-8 rounded-full flex items-center justify-center ${isCredit ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}>
                               {isCredit ? <ArrowDownRight className="w-4 h-4" /> : <ArrowUpRight className="w-4 h-4" />}
-          </div>
-
-          {/* Bulk Updates Modal (lightweight) */}
-          {showBulkModal && (
-            <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/30">
-              <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg">
-                <div className="p-4 border-b flex items-center justify-between">
-                  <h4 className="text-sm font-semibold text-gray-900">Bulk Updates</h4>
-                  <button className="p-1 text-gray-500 hover:text-gray-700" onClick={() => setShowBulkModal(false)}>
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-                <div className="p-4 space-y-4">
-                  <p className="text-sm text-gray-600">Apply updates to all transactions currently listed in this popup.</p>
-                  <div className="grid grid-cols-1 gap-3">
-                    <button
-                      className="px-3 py-2 rounded-md border text-sm hover:bg-gray-50"
-                      onClick={() => handleBulkTaxDeductible(true)}
-                      disabled={bulkLoading}
-                    >
-                      {bulkLoading ? 'Applying…' : 'Mark all as Tax Deductible'}
-                    </button>
-                    <button
-                      className="px-3 py-2 rounded-md border text-sm hover:bg-gray-50"
-                      onClick={() => handleBulkTaxDeductible(false)}
-                      disabled={bulkLoading}
-                    >
-                      {bulkLoading ? 'Applying…' : 'Unmark Tax Deductible'}
-                    </button>
-                  </div>
-                </div>
-                <div className="p-4 border-t text-right">
-                  <button className="px-3 py-1.5 text-sm border rounded-md hover:bg-gray-50" onClick={() => setShowBulkModal(false)}>Close</button>
-                </div>
-              </div>
-            </div>
-          )}
-          <div>
+                            </div>
+                            <div>
                               <p className="text-sm font-medium text-gray-900 line-clamp-1">{tx.description || tx.merchant || 'Transaction'}</p>
                               <div className="flex items-center gap-2 text-xs text-gray-500">
                                 <Calendar className="w-3 h-3" />
@@ -696,37 +678,48 @@ export default function SmartNudges({ onAdvancedSearch }) {
                               </div>
                             </div>
                           </div>
-                          <div className="flex items-center gap-2">
-                            <button onClick={() => loadTransactionDetails(tx.id)} className="text-xs px-2 py-1 rounded border border-gray-300 hover:bg-gray-50">View</button>
-                            <button 
-                              onClick={() => handleSplitTransaction(tx)}
-                              className="text-xs px-2 py-1 rounded border border-blue-300 text-blue-600 hover:bg-blue-50 flex items-center gap-1"
-                            >
-                              <Scissors className="w-3 h-3" />
-                              Split
-                            </button>
-                            <button
-                              onClick={async () => {
-                                if (!tx.id) return;
-                                const ok = window.confirm('Delete this transaction? This cannot be undone.');
-                                if (!ok) return;
-                                try {
-                                  await TransactionService.deleteTransaction(tx.id);
-                                  toast.success('Transaction deleted successfully');
-                                  await fetchPopupData(popupPeriod);
-                                } catch (err) {
-                                  toast.error(err?.response?.data?.message || 'Failed to delete');
-                                }
-                              }}
-                              className="text-xs px-2 py-1 rounded border border-red-300 text-red-600 hover:bg-red-50"
-                            >
-                              Delete
-                            </button>
-                            <div className={`flex items-center gap-1 text-sm font-semibold ${isCredit ? 'text-emerald-600' : 'text-rose-600'}`}>
-                              <DollarSign className="w-4 h-4" />
-                              <span>{amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
-                            </div>
+                          <div className={`flex items-center gap-1 text-sm font-semibold ${isCredit ? 'text-emerald-600' : 'text-rose-600'}`}>
+                            <DollarSign className="w-4 h-4" />
+                            <span>{amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                           </div>
+                        </div>
+                        <div className="mt-2 flex items-center gap-2">
+                          <button
+                            onClick={() => loadTransactionDetails(tx.id)}
+                            className="text-xs px-2 py-1 rounded border border-gray-300 hover:bg-gray-50"
+                          >
+                            View
+                          </button>
+                          <button 
+                            onClick={() => openEditFor(tx.id)}
+                            className="text-xs px-2 py-1 rounded border border-indigo-300 text-indigo-600 hover:bg-indigo-50"
+                          >
+                            Edit
+                          </button>
+                          <button 
+                            onClick={() => handleSplitTransaction(tx)}
+                            className="text-xs px-2 py-1 rounded border border-blue-300 text-blue-600 hover:bg-blue-50 flex items-center gap-1"
+                          >
+                            <Scissors className="w-3 h-3" />
+                            Split
+                          </button>
+                          <button
+                            onClick={async () => {
+                              if (!tx.id) return;
+                              const ok = window.confirm('Delete this transaction? This cannot be undone.');
+                              if (!ok) return;
+                              try {
+                                await TransactionService.deleteTransaction(tx.id);
+                                toast.success('Transaction deleted successfully');
+                                await fetchPopupData(popupPeriod);
+                              } catch (err) {
+                                toast.error(err?.response?.data?.message || 'Failed to delete');
+                              }
+                            }}
+                            className="text-xs px-2 py-1 rounded border border-red-300 text-red-600 hover:bg-red-50"
+                          >
+                            Delete
+                          </button>
                         </div>
                       </li>
                     );
@@ -833,11 +826,13 @@ export default function SmartNudges({ onAdvancedSearch }) {
               </div>
             )}
           </div>
+        </div>
         )}
 
-        {/* Add Transaction popup (no dark overlay) */}
+        {/* Add Transaction popup with overlay */}
         {showCreate && (
-          <div className="fixed z-50 top-24 left-1/2 -translate-x-1/2 w-[92vw] max-w-xl bg-white border border-gray-200 rounded-xl shadow-2xl">
+          <div className="fixed inset-0 z-50 bg-black/60 flex items-start justify-center p-4" onClick={() => setShowCreate(false)}>
+            <div className="w-[92vw] max-w-xl bg-white border border-gray-200 rounded-xl shadow-2xl" onClick={(e)=>e.stopPropagation()}>
             <div className="flex items-center justify-between p-4 border-b border-gray-200">
               <h3 className="text-sm font-semibold text-gray-900">Create Transaction</h3>
               <button onClick={() => setShowCreate(false)} className="p-1 text-gray-500 hover:text-gray-700 focus:outline-none">
@@ -933,230 +928,306 @@ export default function SmartNudges({ onAdvancedSearch }) {
               </div>
             </form>
           </div>
+        </div>
+        )}
+
+        {/* Edit Transaction popup with overlay */}
+        {showEditModal && (
+          <div className="fixed inset-0 z-50 bg-black/60 flex items-start justify-center p-4" onClick={() => setShowEditModal(false)}>
+            <div className="w-[92vw] max-w-xl bg-white border border-gray-200 rounded-xl shadow-2xl" onClick={(e)=>e.stopPropagation()}>
+            <div className="flex items-center justify-between p-4 border-b border-gray-200">
+              <h3 className="text-sm font-semibold text-gray-900">Edit Transaction</h3>
+              <button onClick={() => setShowEditModal(false)} className="p-1 text-gray-500 hover:text-gray-700 focus:outline-none">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            {popupSelectedLoading ? (
+              <div className="p-4 flex items-center gap-2 text-gray-600">
+                <Loader2 className="w-4 h-4 animate-spin" /> Loading…
+              </div>
+            ) : (
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (!popupSelected?.id) return;
+                  try {
+                    setPopupEditLoading(true);
+                    const payload = {
+                      amount: popupEditForm.amount,
+                      description: popupEditForm.description,
+                      merchant: popupEditForm.merchant,
+                      category: popupEditForm.category
+                    };
+                    const res = await TransactionService.updateTransaction(popupSelected.id, payload);
+                    const data = res?.data?.data || res?.data || res;
+                    toast.success('Transaction updated');
+                    setPopupSelected(data || popupSelected);
+                    setShowEditModal(false);
+                    await fetchPopupData(popupPeriod);
+                  } catch (err) {
+                    toast.error(err?.response?.data?.message || 'Failed to update');
+                  } finally {
+                    setPopupEditLoading(false);
+                  }
+                }}
+                className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3"
+              >
+                <label className="text-sm text-gray-700">
+                  Amount
+                  <input type="number" step="0.01" className="mt-1 w-full border border-gray-300 rounded-md px-2 py-1"
+                    value={popupEditForm.amount}
+                    onChange={(e)=>setPopupEditForm({ ...popupEditForm, amount: parseFloat(e.target.value || '0') })} />
+                </label>
+                <label className="text-sm text-gray-700">
+                  Category
+                  <input type="text" className="mt-1 w-full border border-gray-300 rounded-md px-2 py-1"
+                    value={popupEditForm.category}
+                    onChange={(e)=>setPopupEditForm({ ...popupEditForm, category: e.target.value })} />
+                </label>
+                <label className="text-sm text-gray-700 md:col-span-2">
+                  Description
+                  <input type="text" className="mt-1 w-full border border-gray-300 rounded-md px-2 py-1"
+                    value={popupEditForm.description}
+                    onChange={(e)=>setPopupEditForm({ ...popupEditForm, description: e.target.value })} />
+                </label>
+                <label className="text-sm text-gray-700">
+                  Merchant
+                  <input type="text" className="mt-1 w-full border border-gray-300 rounded-md px-2 py-1"
+                    value={popupEditForm.merchant}
+                    onChange={(e)=>setPopupEditForm({ ...popupEditForm, merchant: e.target.value })} />
+                </label>
+                <div className="md:col-span-2 flex items-center justify-end gap-2">
+                  <button type="button" onClick={() => setShowEditModal(false)} className="text-sm text-gray-600 hover:underline">Cancel</button>
+                  <button disabled={popupEditLoading} type="submit" className="px-3 py-1.5 rounded-md bg-indigo-600 text-white text-sm disabled:opacity-60">{popupEditLoading ? 'Saving…' : 'Save changes'}</button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+        )}
+
+        {/* Split Transaction Modal */}
+        {showSplitModal && selectedTransactionForSplit && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
+            <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-4xl mx-4 max-h-[90vh] flex flex-col">
+              <div className="p-5 border-b flex items-center justify-between flex-shrink-0">
+                <div className="flex items-center gap-2">
+                  <Scissors className="w-5 h-5 text-blue-600" />
+                  <h3 className="font-semibold text-gray-900">Split Transaction</h3>
+                  <span className="text-sm text-gray-500">
+                    ${parseFloat(selectedTransactionForSplit.amount || 0).toFixed(2)}
+                  </span>
+                </div>
+                <button 
+                  onClick={handleCloseSplitModal}
+                  className="p-1 text-gray-500 hover:text-gray-700 focus:outline-none"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              
+              <div className="flex-1 overflow-y-auto p-5">
+                {/* Original Transaction Info */}
+                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h4 className="font-semibold text-blue-900">{selectedTransactionForSplit.description}</h4>
+                      <p className="text-sm text-blue-700">
+                        {selectedTransactionForSplit.merchant && `${selectedTransactionForSplit.merchant} • `}
+                        {selectedTransactionForSplit.date ? new Date(selectedTransactionForSplit.date).toLocaleDateString() : ''}
+                      </p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-lg font-bold text-blue-900">
+                        ${parseFloat(selectedTransactionForSplit.amount || 0).toFixed(2)}
+                      </p>
+                      <p className="text-sm text-blue-700 capitalize">{selectedTransactionForSplit.category}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Split Configuration */}
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h4 className="text-lg font-semibold">Split Configuration</h4>
+                    <button
+                      onClick={() => setSplits([...splits, { amount: '', description: '', category: 'Other', notes: '' }])}
+                      className="text-sm px-3 py-1 bg-blue-600 text-white rounded hover:bg-blue-700"
+                      disabled={splits.length >= 10}
+                    >
+                      + Add Split
+                    </button>
+                  </div>
+
+                  {/* Total Amount Validation */}
+                  {(() => {
+                    const totalAmount = splits.reduce((sum, split) => sum + (parseFloat(split.amount) || 0), 0);
+                    const originalAmount = parseFloat(selectedTransactionForSplit.amount) || 0;
+                    const isAmountValid = Math.abs(totalAmount - originalAmount) <= 0.01;
+                    
+                    return (
+                      <div className={`p-3 rounded-lg border ${
+                        isAmountValid 
+                          ? 'bg-green-50 border-green-200' 
+                          : 'bg-red-50 border-red-200'
+                      }`}>
+                        <div className="flex items-center gap-2">
+                          <span className={`font-medium ${
+                            isAmountValid ? 'text-green-800' : 'text-red-800'
+                          }`}>
+                            Total Split Amount: ${totalAmount.toFixed(2)}
+                          </span>
+                          <span className="text-sm text-gray-600">
+                            (Original: ${originalAmount.toFixed(2)})
+                          </span>
+                        </div>
+                        {!isAmountValid && (
+                          <p className="text-sm text-red-700 mt-1">
+                            Amounts must match exactly
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })()}
+
+                  {/* Split Forms */}
+                  <div className="space-y-4">
+                    {splits.map((split, index) => (
+                      <div key={index} className="border border-gray-200 rounded-lg p-4">
+                        <div className="flex items-center justify-between mb-4">
+                          <h5 className="font-medium text-gray-900">Split {index + 1}</h5>
+                          {splits.length > 1 && (
+                            <button
+                              onClick={() => setSplits(splits.filter((_, i) => i !== index))}
+                              className="text-sm px-2 py-1 text-red-600 hover:text-red-700"
+                            >
+                              Remove
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {/* Amount */}
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Amount *</label>
+                            <input
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              value={split.amount}
+                              onChange={(e) => {
+                                const newSplits = [...splits];
+                                newSplits[index].amount = e.target.value;
+                                setSplits(newSplits);
+                              }}
+                              placeholder="0.00"
+                              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            />
+                            {splitErrors[`${index}-amount`] && (
+                              <p className="text-sm text-red-600 mt-1">{splitErrors[`${index}-amount`]}</p>
+                            )}
+                          </div>
+
+                          {/* Category */}
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Category *</label>
+                            <select
+                              value={split.category}
+                              onChange={(e) => {
+                                const newSplits = [...splits];
+                                newSplits[index].category = e.target.value;
+                                setSplits(newSplits);
+                              }}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            >
+                              <option value="Food & Dining">Food & Dining</option>
+                              <option value="Transportation">Transportation</option>
+                              <option value="Shopping">Shopping</option>
+                              <option value="Entertainment">Entertainment</option>
+                              <option value="Bills & Utilities">Bills & Utilities</option>
+                              <option value="Healthcare">Healthcare</option>
+                              <option value="Education">Education</option>
+                              <option value="Travel">Travel</option>
+                              <option value="Household">Household</option>
+                              <option value="Other">Other</option>
+                            </select>
+                          </div>
+
+                          {/* Description */}
+                          <div className="md:col-span-2">
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Description *</label>
+                            <input
+                              type="text"
+                              value={split.description}
+                              onChange={(e) => {
+                                const newSplits = [...splits];
+                                newSplits[index].description = e.target.value;
+                                setSplits(newSplits);
+                              }}
+                              placeholder="Enter description for this split"
+                              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            />
+                            {splitErrors[`${index}-description`] && (
+                              <p className="text-sm text-red-600 mt-1">{splitErrors[`${index}-description`]}</p>
+                            )}
+                          </div>
+
+                          {/* Notes */}
+                          <div className="md:col-span-2">
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Notes (Optional)</label>
+                            <textarea
+                              value={split.notes}
+                              onChange={(e) => {
+                                const newSplits = [...splits];
+                                newSplits[index].notes = e.target.value;
+                                setSplits(newSplits);
+                              }}
+                              placeholder="Additional notes for this split"
+                              rows={2}
+                              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
+                            />
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* General Errors */}
+                  {splitErrors.general && (
+                    <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
+                      <p className="text-sm text-red-600">{splitErrors.general}</p>
+                    </div>
+                  )}
+
+                  {splitErrors.total && (
+                    <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
+                      <p className="text-sm text-red-600">{splitErrors.total}</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="p-5 border-t flex justify-end gap-2 flex-shrink-0 bg-white">
+                <button 
+                  onClick={handleCloseSplitModal}
+                  className="px-4 py-2 text-gray-600 border border-gray-300 rounded-md hover:bg-gray-50"
+                  disabled={splitLoading}
+                >
+                  Cancel
+                </button>
+                <button 
+                  onClick={handleSplitSubmit}
+                  disabled={splitLoading || splits.length < 2}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
+                >
+                  {splitLoading ? 'Splitting...' : 'Split Transaction'}
+                </button>
+              </div>
+            </div>
+          </div>
         )}
       </CardContent>
     </Card>
-
-    {/* Split Transaction Modal */}
-    {showSplitModal && selectedTransactionForSplit && (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50">
-        <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-4xl mx-4 max-h-[90vh] flex flex-col">
-          <div className="p-5 border-b flex items-center justify-between flex-shrink-0">
-            <div className="flex items-center gap-2">
-              <Scissors className="w-5 h-5 text-blue-600" />
-              <h3 className="font-semibold text-gray-900">Split Transaction</h3>
-              <span className="text-sm text-gray-500">
-                ${parseFloat(selectedTransactionForSplit.amount || 0).toFixed(2)}
-              </span>
-            </div>
-            <button 
-              onClick={handleCloseSplitModal}
-              className="p-1 text-gray-500 hover:text-gray-700 focus:outline-none"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-          
-          <div className="flex-1 overflow-y-auto p-5">
-            {/* Original Transaction Info */}
-            <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 mb-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h4 className="font-semibold text-blue-900">{selectedTransactionForSplit.description}</h4>
-                  <p className="text-sm text-blue-700">
-                    {selectedTransactionForSplit.merchant && `${selectedTransactionForSplit.merchant} • `}
-                    {selectedTransactionForSplit.date ? new Date(selectedTransactionForSplit.date).toLocaleDateString() : ''}
-                  </p>
-                </div>
-                <div className="text-right">
-                  <p className="text-lg font-bold text-blue-900">
-                    ${parseFloat(selectedTransactionForSplit.amount || 0).toFixed(2)}
-                  </p>
-                  <p className="text-sm text-blue-700 capitalize">{selectedTransactionForSplit.category}</p>
-                </div>
-              </div>
-            </div>
-
-            {/* Split Configuration */}
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <h4 className="text-lg font-semibold">Split Configuration</h4>
-                <button
-                  onClick={() => setSplits([...splits, { amount: '', description: '', category: 'Other', notes: '' }])}
-                  className="text-sm px-3 py-1 bg-blue-600 text-white rounded hover:bg-blue-700"
-                  disabled={splits.length >= 10}
-                >
-                  + Add Split
-                </button>
-              </div>
-
-              {/* Total Amount Validation */}
-              {(() => {
-                const totalAmount = splits.reduce((sum, split) => sum + (parseFloat(split.amount) || 0), 0);
-                const originalAmount = parseFloat(selectedTransactionForSplit.amount) || 0;
-                const isAmountValid = Math.abs(totalAmount - originalAmount) <= 0.01;
-                
-                return (
-                  <div className={`p-3 rounded-lg border ${
-                    isAmountValid 
-                      ? 'bg-green-50 border-green-200' 
-                      : 'bg-red-50 border-red-200'
-                  }`}>
-                    <div className="flex items-center gap-2">
-                      <span className={`font-medium ${
-                        isAmountValid ? 'text-green-800' : 'text-red-800'
-                      }`}>
-                        Total Split Amount: ${totalAmount.toFixed(2)}
-                      </span>
-                      <span className="text-sm text-gray-600">
-                        (Original: ${originalAmount.toFixed(2)})
-                      </span>
-                    </div>
-                    {!isAmountValid && (
-                      <p className="text-sm text-red-700 mt-1">
-                        Amounts must match exactly
-                      </p>
-                    )}
-                  </div>
-                );
-              })()}
-
-              {/* Split Forms */}
-              <div className="space-y-4">
-                {splits.map((split, index) => (
-                  <div key={index} className="border border-gray-200 rounded-lg p-4">
-                    <div className="flex items-center justify-between mb-4">
-                      <h5 className="font-medium text-gray-900">Split {index + 1}</h5>
-                      {splits.length > 1 && (
-                        <button
-                          onClick={() => setSplits(splits.filter((_, i) => i !== index))}
-                          className="text-sm px-2 py-1 text-red-600 hover:text-red-700"
-                        >
-                          Remove
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {/* Amount */}
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Amount *</label>
-                        <input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          value={split.amount}
-                          onChange={(e) => {
-                            const newSplits = [...splits];
-                            newSplits[index].amount = e.target.value;
-                            setSplits(newSplits);
-                          }}
-                          placeholder="0.00"
-                          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        />
-                        {splitErrors[`${index}-amount`] && (
-                          <p className="text-sm text-red-600 mt-1">{splitErrors[`${index}-amount`]}</p>
-                        )}
-                      </div>
-
-                      {/* Category */}
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Category *</label>
-                        <select
-                          value={split.category}
-                          onChange={(e) => {
-                            const newSplits = [...splits];
-                            newSplits[index].category = e.target.value;
-                            setSplits(newSplits);
-                          }}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        >
-                          <option value="Food & Dining">Food & Dining</option>
-                          <option value="Transportation">Transportation</option>
-                          <option value="Shopping">Shopping</option>
-                          <option value="Entertainment">Entertainment</option>
-                          <option value="Bills & Utilities">Bills & Utilities</option>
-                          <option value="Healthcare">Healthcare</option>
-                          <option value="Education">Education</option>
-                          <option value="Travel">Travel</option>
-                          <option value="Household">Household</option>
-                          <option value="Other">Other</option>
-                        </select>
-                      </div>
-
-                      {/* Description */}
-                      <div className="md:col-span-2">
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Description *</label>
-                        <input
-                          type="text"
-                          value={split.description}
-                          onChange={(e) => {
-                            const newSplits = [...splits];
-                            newSplits[index].description = e.target.value;
-                            setSplits(newSplits);
-                          }}
-                          placeholder="Enter description for this split"
-                          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        />
-                        {splitErrors[`${index}-description`] && (
-                          <p className="text-sm text-red-600 mt-1">{splitErrors[`${index}-description`]}</p>
-                        )}
-                      </div>
-
-                      {/* Notes */}
-                      <div className="md:col-span-2">
-                        <label className="block text-sm font-medium text-gray-700 mb-1">Notes (Optional)</label>
-                        <textarea
-                          value={split.notes}
-                          onChange={(e) => {
-                            const newSplits = [...splits];
-                            newSplits[index].notes = e.target.value;
-                            setSplits(newSplits);
-                          }}
-                          placeholder="Additional notes for this split"
-                          rows={2}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-blue-500"
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {/* General Errors */}
-              {splitErrors.general && (
-                <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
-                  <p className="text-sm text-red-600">{splitErrors.general}</p>
-                </div>
-              )}
-
-              {splitErrors.total && (
-                <div className="p-3 bg-red-50 border border-red-200 rounded-lg">
-                  <p className="text-sm text-red-600">{splitErrors.total}</p>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div className="p-5 border-t flex justify-end gap-2 flex-shrink-0 bg-white">
-            <button 
-              onClick={handleCloseSplitModal}
-              className="px-4 py-2 text-gray-600 border border-gray-300 rounded-md hover:bg-gray-50"
-              disabled={splitLoading}
-            >
-              Cancel
-            </button>
-            <button 
-              onClick={handleSplitSubmit}
-              disabled={splitLoading || splits.length < 2}
-              className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-50"
-            >
-              {splitLoading ? 'Splitting...' : 'Split Transaction'}
-            </button>
-          </div>
-        </div>
-      </div>
-    )}
     </>
   );
 }

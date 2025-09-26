@@ -29,6 +29,7 @@ import { billCreateSchema } from "../validation/billSchema";
 import FormError from "../components/common/FormError";
 import Pagination from "../components/common/Pagination";
 import SkeletonList from "../components/common/SkeletonList";
+import FloatingChatButton from "../components/chat/FloatingChatButton";
 import { useBills } from "../hooks/useBills";
 import { useAuth } from "../services/auth/AuthContext";
 import { toast } from "react-hot-toast";
@@ -387,8 +388,8 @@ function Bills() {
     setFilters({
       category: '',
       status: '',
-      sortBy: 'amount',
-      sortOrder: 'asc'
+      sortBy: '',
+      sortOrder: ''
     });
     setCurrentPage(1);
   };
@@ -598,31 +599,24 @@ function Bills() {
     setBillToDelete(null);
   };
 
-  // Function to process autopay
+  // Function to process autopay (disabled for now)
+  /*
   const handleProcessAutopay = async () => {
     try {
       setIsProcessingAutopay(true);
-      console.log('🔄 Processing autopay with params:', autopayParams);
-      
       const response = await processAutopay(autopayParams);
-      console.log('✅ Autopay processing response:', response.data);
-      
       setAutopayResults(response.data.data);
       setShowAutopayModal(true);
-      
       toast.success('Autopay processing completed successfully');
-      
-      // Refresh bills and summary data
       await refetch();
       await fetchSummaryData();
-      
     } catch (error) {
-      console.error('❌ Error processing autopay:', error);
       toast.error('Failed to process autopay');
     } finally {
       setIsProcessingAutopay(false);
     }
   };
+  */
 
   // Fetch summary data
   const fetchSummaryData = async () => {
@@ -972,6 +966,9 @@ function Bills() {
             </div>
           </div>
         </div>
+
+      {/* Floating AI Chat */}
+      <FloatingChatButton />
       </div>
     );
   }
@@ -1020,7 +1017,7 @@ function Bills() {
         <div className="flex items-end justify-between gap-4 w-full">
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Bills Manager</h1>
-            <p className="text-gray-600 mt-1">
+            <p className="text-base md:text-lg text-gray-600 mt-1">
               {user?.firstName || user?.fullName?.split(' ')[0] || user?.email?.split('@')[0] || 'User'}, AI-powered bills manager for tracking and smart payment scheduling
             </p>
           </div>
@@ -1049,40 +1046,41 @@ function Bills() {
               <Plus className="w-4 h-4 mr-2" />
               Add Bill
             </Button>
-            <Button 
-              onClick={handleOpenAutopayConfig}
-              disabled={isProcessingAutopay}
-              className="bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white"
-            >
-              {isProcessingAutopay ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Processing...
-                </>
-              ) : (
-                <>
-                  <CreditCard className="w-4 h-4 mr-2" />
-                  Process Autopay
-                </>
-              )}
-            </Button>
+            {/* Autopay processing action is disabled for now; preserved for future use */}
+            {false && (
+              <Button 
+                onClick={handleOpenAutopayConfig}
+                disabled={isProcessingAutopay}
+                className="bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white"
+              >
+                {isProcessingAutopay ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Processing...
+                  </>
+                ) : (
+                  <>
+                    <CreditCard className="w-4 h-4 mr-2" />
+                    Process Autopay
+                  </>
+                )}
+              </Button>
+            )}
           </div>
         </div>
 
         {/* Filters Section */}
-        <div className="bg-white rounded-lg shadow-sm border p-4">
-          <div className="flex flex-wrap items-center gap-4">
-            <div className="flex items-center gap-2">
-              <Label htmlFor="category-filter" className="text-sm font-medium text-gray-700">
-                Category:
-              </Label>
+        <div className="bg-white rounded-xl shadow-sm border p-4">
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Category */}
+            <div className="relative">
               <select
                 id="category-filter"
                 value={filters.category}
                 onChange={(e) => handleFilterChange('category', e.target.value)}
-                className="px-3 py-1 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="appearance-none pl-3 pr-8 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white shadow-xs hover:border-purple-400"
               >
-                <option value="">All Categories</option>
+                <option value="" disabled hidden>Categories</option>
                 <option value="utilities">Utilities</option>
                 <option value="rent">Rent</option>
                 <option value="insurance">Insurance</option>
@@ -1090,56 +1088,56 @@ function Bills() {
                 <option value="loans">Loans</option>
                 <option value="other">Other</option>
               </select>
+              <ChevronDown className="pointer-events-none w-4 h-4 text-gray-500 absolute right-2 top-1/2 -translate-y-1/2" />
             </div>
 
-            <div className="flex items-center gap-2">
-              <Label htmlFor="status-filter" className="text-sm font-medium text-gray-700">
-                Status:
-              </Label>
+            {/* Status */}
+            <div className="relative">
               <select
                 id="status-filter"
                 value={filters.status}
                 onChange={(e) => handleFilterChange('status', e.target.value)}
-                className="px-3 py-1 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="appearance-none pl-3 pr-8 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white shadow-xs hover:border-purple-400"
               >
-                <option value="">All Status</option>
+                <option value="" disabled hidden>Status</option>
                 <option value="active">Active</option>
                 <option value="paid">Paid</option>
                 <option value="overdue">Overdue</option>
                 <option value="pending">Pending</option>
               </select>
+              <ChevronDown className="pointer-events-none w-4 h-4 text-gray-500 absolute right-2 top-1/2 -translate-y-1/2" />
             </div>
 
-            <div className="flex items-center gap-2">
-              <Label htmlFor="sort-filter" className="text-sm font-medium text-gray-700">
-                Sort By:
-              </Label>
+            {/* Sort By */}
+            <div className="relative">
               <select
                 id="sort-filter"
                 value={filters.sortBy}
                 onChange={(e) => handleFilterChange('sortBy', e.target.value)}
-                className="px-3 py-1 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="appearance-none pl-3 pr-8 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white shadow-xs hover:border-purple-400"
               >
+                <option value="" disabled hidden>Sort By</option>
                 <option value="amount">Amount</option>
                 <option value="due_date">Due Date</option>
                 <option value="name">Name</option>
                 <option value="vendor">Vendor</option>
               </select>
+              <ChevronDown className="pointer-events-none w-4 h-4 text-gray-500 absolute right-2 top-1/2 -translate-y-1/2" />
             </div>
 
-            <div className="flex items-center gap-2">
-              <Label htmlFor="order-filter" className="text-sm font-medium text-gray-700">
-                Order:
-              </Label>
+            {/* Order */}
+            <div className="relative">
               <select
                 id="order-filter"
                 value={filters.sortOrder}
                 onChange={(e) => handleFilterChange('sortOrder', e.target.value)}
-                className="px-3 py-1 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                className="appearance-none pl-3 pr-8 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white shadow-xs hover:border-purple-400"
               >
+                <option value="" disabled hidden>Order</option>
                 <option value="asc">Ascending</option>
                 <option value="desc">Descending</option>
               </select>
+              <ChevronDown className="pointer-events-none w-4 h-4 text-gray-500 absolute right-2 top-1/2 -translate-y-1/2" />
             </div>
 
             <Button
@@ -1639,7 +1637,7 @@ function Bills() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 flex items-center justify-center p-4 z-50"
+              className="fixed inset-0 flex items-center justify-center p-4 z-50 bg-black/60"
             >
               <motion.div
                 initial={{ scale: 0.95, opacity: 0 }}
@@ -1801,7 +1799,7 @@ function Bills() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-transparent flex items-center justify-center p-4 z-50"
+              className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50"
               onClick={handleCloseAiModal}
             >
               <motion.div
@@ -1949,7 +1947,7 @@ function Bills() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-transparent flex items-center justify-center p-4 z-50"
+              className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50"
               onClick={handleCloseAutopayModal}
             >
               <motion.div
@@ -2079,7 +2077,7 @@ function Bills() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 flex items-center justify-center p-4 z-50"
+              className="fixed inset-0 flex items-center justify-center p-4 z-50 bg-black/60"
               onClick={handleCloseBillDetailsModal}
             >
               <motion.div
@@ -2335,7 +2333,7 @@ function Bills() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50"
+              className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50"
               onClick={handleCloseEditForm}
             >
               <motion.div
@@ -2553,7 +2551,7 @@ function Bills() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50"
+              className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50"
               onClick={handleCloseDeleteConfirm}
             >
               <motion.div
@@ -2625,7 +2623,7 @@ function Bills() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50"
+              className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50"
               onClick={handleClosePaymentForm}
             >
               <motion.div
@@ -2732,7 +2730,7 @@ function Bills() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50"
+              className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50"
               onClick={handleCloseAutopayConfig}
             >
               <motion.div
@@ -2831,7 +2829,11 @@ function Bills() {
 export default function BillsWithErrorBoundary() {
   return (
     <BillsErrorBoundary>
-      <Bills />
+      <>
+        <Bills />
+        {/* Ensure floating chat renders regardless of Bills internal returns */}
+        <FloatingChatButton />
+      </>
     </BillsErrorBoundary>
   );
 }

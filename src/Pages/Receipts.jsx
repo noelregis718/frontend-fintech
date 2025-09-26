@@ -17,6 +17,7 @@ import SkeletonList from '../components/common/SkeletonList';
 import { format } from 'date-fns';
 import { useReceipts } from '../hooks/useReceipts';
 import { toast } from 'react-hot-toast';
+import FloatingChatButton from '../components/chat/FloatingChatButton';
 
 // Unified search component for both receipt ID and vendor name
 const UnifiedReceiptSearch = ({ onSearchResults }) => {
@@ -1240,6 +1241,9 @@ export default function ReceiptsPage() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Floating AI Chat */}
+      <FloatingChatButton />
     </div>
   );
 }
