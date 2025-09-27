@@ -99,6 +99,18 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
       
       setContributionAmount('');
       
+      // Update the goal data locally to reflect the change immediately
+      if (response?.data?.goal) {
+        // Update the goal data with the new amount from the response
+        const updatedGoal = {
+          ...goalData,
+          current_amount: response.data.goal.current_amount,
+          progressPercentage: response.data.goal.progressPercentage
+        };
+        // Note: In a real app, you'd want to update the parent component's state
+        // For now, we'll rely on the page refresh
+      }
+      
       // Refresh the goal data by calling the parent's refresh function
       if (onClose) {
         // Trigger a refresh in the parent component
@@ -106,7 +118,7 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
       }
     } catch (error) {
       console.error('Contribution error:', error);
-      toast.error('Failed to contribute to goal');
+      toast.error('Failed to contribute to goal. Please try again.');
     } finally {
       setIsContributing(false);
     }

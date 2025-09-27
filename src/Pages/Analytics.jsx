@@ -5,8 +5,13 @@ import { Badge } from '../components/ui/badge';
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from 'recharts';
 import { AnalyticsService } from '../services/api/analyticsService';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
-import { CheckCircle, TrendingUp, DollarSign, BarChart3 } from 'lucide-react';
+import { CheckCircle, TrendingUp, DollarSign, BarChart3, FileText, Target } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import { useAuth } from '../services/auth/AuthContext';
+import { useBills } from '../hooks/useBills';
+import { useGoals } from '../hooks/useGoals';
+import { useTransactions } from '../hooks/useTransactions';
+import { useReceipts } from '../hooks/useReceipts';
 
 export default function Analytics() {
   const [data, setData] = useState(null);
@@ -14,6 +19,72 @@ export default function Analytics() {
   const [error, setError] = useState(null);
   const [period, setPeriod] = useState('monthly');
   const [groupBy, setGroupBy] = useState('category');
+
+  // Get authentication state
+  const { isAuthenticated } = useAuth();
+
+  // Real data hooks for comprehensive backend integration
+  const { bills: allBills, loading: billsLoading } = useBills({}, isAuthenticated);
+  const { goals: allGoals, loading: goalsLoading } = useGoals({}, isAuthenticated);
+  const { transactions: allTransactions, loading: transactionsLoading } = useTransactions({ limit: 500 }, isAuthenticated);
+  const { allReceipts: allReceipts, loading: receiptsLoading } = useReceipts({}, isAuthenticated);
+
+  // Calculate spending analytics from real backend data
+  const calculateSpendingAnalytics = React.useMemo(() => {
+    console.log('🔍 Analytics: Calculating spending analytics from real backend data');
+    console.log('🔍 Analytics: allBills:', allBills.length, 'allGoals:', allGoals.length, 'allTransactions:', allTransactions.length, 'allReceipts:', allReceipts.length);
+    
+    // Calculate total spending from bills, goals, and transactions
+    const billsTotal = allBills.reduce((sum, bill) => {
+      const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
+      return sum + amount;
+    }, 0);
+    
+    const goalsTotal = allGoals.reduce((sum, goal) => {
+      const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
+      return sum + contribution;
+    }, 0);
+    
+    // Calculate expenses from transactions (negative amounts or positive amounts marked as expenses)
+    const transactionsExpenses = allTransactions.reduce((sum, tx) => {
+      const amount = Math.abs(Number(tx.amount || 0));
+      // Consider all transaction amounts as expenses for spending calculation
+      return sum + amount;
+    }, 0);
+    
+    const totalSpending = billsTotal + goalsTotal + transactionsExpenses;
+    
+    // Calculate total receipts
+    const totalReceipts = allReceipts.length;
+    
+    // Calculate total amount from receipts
+    const receiptsTotal = allReceipts.reduce((sum, receipt) => {
+      const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
+      return sum + amount;
+    }, 0);
+    
+    // Calculate average amount
+    const averageAmount = totalReceipts > 0 ? receiptsTotal / totalReceipts : 0;
+    
+    // Calculate matched transactions (receipts with matched transaction IDs)
+    const matchedTransactions = allReceipts.filter(receipt => 
+      receipt.matchedTransactionId || receipt.matched_transaction_id
+    ).length;
+    
+    const analytics = {
+      totalSpending: Math.round(totalSpending * 100) / 100,
+      totalReceipts: totalReceipts,
+      averageAmount: Math.round(averageAmount * 100) / 100,
+      matchedTransactions: matchedTransactions,
+      billsTotal: Math.round(billsTotal * 100) / 100,
+      goalsTotal: Math.round(goalsTotal * 100) / 100,
+      transactionsTotal: Math.round(transactionsExpenses * 100) / 100,
+      receiptsTotal: Math.round(receiptsTotal * 100) / 100
+    };
+    
+    console.log('✅ Analytics: Calculated spending analytics:', analytics);
+    return analytics;
+  }, [allBills, allGoals, allTransactions, allReceipts]);
 
   const fetchAnalytics = async () => {
     setLoading(true);
@@ -50,9 +121,14 @@ export default function Analytics() {
       loading: loading,
       error: error,
       period: period,
-      groupBy: groupBy
+      groupBy: groupBy,
+      calculateSpendingAnalytics: calculateSpendingAnalytics,
+      allBills: allBills.length,
+      allGoals: allGoals.length,
+      allTransactions: allTransactions.length,
+      allReceipts: allReceipts.length
     });
-  }, [data, loading, error, period, groupBy]);
+  }, [data, loading, error, period, groupBy, calculateSpendingAnalytics, allBills, allGoals, allTransactions, allReceipts]);
 
   return (
     <div className="min-h-screen p-6 bg-slate-50">
@@ -82,7 +158,7 @@ export default function Analytics() {
         {process.env.NODE_ENV === 'development' && (
           <Card className="bg-yellow-50 border-yellow-200">
             <CardHeader>
-              <CardTitle className="text-yellow-800">Debug Info</CardTitle>
+              <CardTitle className="text-yellow-800">Debug Info - Live Data Sources</CardTitle>
             </CardHeader>
             <CardContent>
               <div className="text-sm text-yellow-700">
@@ -91,7 +167,24 @@ export default function Analytics() {
                 <p><strong>Period:</strong> {period}</p>
                 <p><strong>Group By:</strong> {groupBy}</p>
                 <p><strong>Token Status:</strong> {localStorage.getItem('ankfin_token') ? '✅ Present' : '❌ Missing'}</p>
-                <p><strong>Raw Data:</strong></p>
+                
+                <div className="mt-4">
+                  <p><strong>Live Data Sources:</strong></p>
+                  <p>• Bills: {allBills.length} items</p>
+                  <p>• Goals: {allGoals.length} items</p>
+                  <p>• Transactions: {allTransactions.length} items</p>
+                  <p>• Receipts: {allReceipts.length} items</p>
+                </div>
+                
+                <div className="mt-4">
+                  <p><strong>Calculated Analytics:</strong></p>
+                  <p>• Total Spending: ${calculateSpendingAnalytics.totalSpending}</p>
+                  <p>• Total Receipts: {calculateSpendingAnalytics.totalReceipts}</p>
+                  <p>• Average Amount: ${calculateSpendingAnalytics.averageAmount}</p>
+                  <p>• Matched Transactions: {calculateSpendingAnalytics.matchedTransactions}</p>
+                </div>
+                
+                <p><strong>Raw API Data:</strong></p>
                 <pre className="bg-yellow-100 p-2 rounded text-xs overflow-auto max-h-32">
                   {JSON.stringify(data, null, 2)}
                 </pre>
@@ -128,12 +221,76 @@ export default function Analytics() {
           </Card>
         )}
 
-        {/* Analytics Content */}
+        {/* Spending Analytics Cards */}
+        <Card className="border-0 shadow-sm bg-white">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-3">
+              <BarChart3 className="w-6 h-6 text-indigo-600" />
+              <span className="text-xl font-bold text-gray-800">Spending Analytics</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              {/* Total Spending */}
+              <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-4 rounded-lg">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-blue-600">Total Spending</p>
+                    <p className="text-2xl font-bold text-blue-900">${calculateSpendingAnalytics.totalSpending || 0}</p>
+                  </div>
+                  <DollarSign className="w-8 h-8 text-blue-600" />
+                </div>
+              </div>
+
+              {/* Total Receipts */}
+              <div className="bg-gradient-to-br from-green-50 to-green-100 p-4 rounded-lg">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-green-600">Total Receipts</p>
+                    <p className="text-2xl font-bold text-green-900">{calculateSpendingAnalytics.totalReceipts || 0}</p>
+                  </div>
+                  <FileText className="w-8 h-8 text-green-600" />
+                </div>
+              </div>
+
+              {/* Average Amount */}
+              <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-lg">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-purple-600">Average Amount</p>
+                    <p className="text-2xl font-bold text-purple-900">${calculateSpendingAnalytics.averageAmount || 0}</p>
+                  </div>
+                  <TrendingUp className="w-8 h-8 text-purple-600" />
+                </div>
+              </div>
+
+              {/* Matched Transactions */}
+              <div className="bg-gradient-to-br from-orange-50 to-orange-100 p-4 rounded-lg">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <p className="text-sm font-medium text-orange-600">Matched Transactions</p>
+                    <p className="text-2xl font-bold text-orange-900">{calculateSpendingAnalytics.matchedTransactions || 0}</p>
+                  </div>
+                  <Target className="w-8 h-8 text-orange-600" />
+                </div>
+              </div>
+            </div>
+
+            {/* View Insights Button */}
+            <div className="mt-6">
+              <Button className="w-full bg-purple-600 hover:bg-purple-700 text-white">
+                View Insights & Risks
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Analytics Chart */}
         <Card className="border-0 shadow-sm bg-white">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <BarChart3 className="w-5 h-5 text-indigo-600" />
-              Spending Analytics
+              Spending Breakdown
             </CardTitle>
           </CardHeader>
           <CardContent>

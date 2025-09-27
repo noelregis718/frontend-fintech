@@ -14,7 +14,8 @@ import {
   DollarSign,
   Lightbulb,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Plus
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useAuth } from "../services/auth/AuthContext";
@@ -41,6 +42,41 @@ export default function Chat() {
   const [user, setUser] = useState(null);
   const messagesEndRef = useRef(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
+  const [currentChatId, setCurrentChatId] = useState(null);
+
+  // Function to start a new chat
+  const handleNewChat = () => {
+    // Save current conversation if it has messages
+    if (messages.length > 0) {
+      const currentDate = new Date().toLocaleDateString();
+      const newConversation = {
+        id: currentChatId || Date.now().toString(),
+        title: `Financial Chat - ${currentDate}`,
+        messages: [...messages],
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
+        messageCount: messages.length,
+        lastMessage: messages[messages.length - 1]
+      };
+      
+      setConversations(prev => [newConversation, ...prev]);
+    }
+    
+    // Clear current chat and create new chat ID
+    setMessages([]);
+    setSelectedConversation(null);
+    setInputMessage("");
+    setCurrentChatId(Date.now().toString());
+  };
+
+  // Function to update current chat in conversations (only when not active)
+  const updateCurrentChat = () => {
+    // Don't add current chat to conversations list - it's shown separately
+    // This function is kept for future use if needed
+  };
+
+  // No need to update conversations list for current chat
+  // Current chat is shown separately in sidebar
 
   // Live data hooks (read-only)
   const { goals: liveGoals = [] } = useGoals({}, isAuthenticated);
@@ -379,6 +415,26 @@ NEVER say "no transactions" or "no receipts" if the counts above are > 0. Always
                        AI Powered
                      </Badge>
                    </motion.div>
+                   <motion.div
+                     whileHover={{ 
+                       scale: 1.05
+                     }}
+                     transition={{ 
+                       duration: 0.2,
+                       ease: "easeInOut"
+                     }}
+                   >
+                     <Button
+                       type="button"
+                       variant="outline"
+                       size="icon"
+                       onClick={handleNewChat}
+                       className="border-gray-200 text-gray-700 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 transition-all duration-200"
+                       title="Start new chat"
+                     >
+                       <Plus className="w-4 h-4" />
+                     </Button>
+                   </motion.div>
                  </div>
               </CardTitle>
             </CardHeader>
@@ -392,7 +448,29 @@ NEVER say "no transactions" or "no receipts" if the counts above are > 0. Always
                   <p className="text-sm text-gray-500">{conversations.length} conversations</p>
                 </div>
                 <div className="flex-1 overflow-y-auto">
-                  {conversations.map((conversation) => (
+                  {/* Show current active chat if it has messages */}
+                  {messages.length > 0 && currentChatId && (
+                    <div className="p-4 border-b border-gray-100 bg-indigo-50 border-indigo-200">
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1 min-w-0">
+                          <h4 className="font-medium text-gray-900 truncate">
+                            Financial Chat - {new Date().toLocaleDateString()}
+                          </h4>
+                          <p className="text-sm text-gray-500 mt-1 line-clamp-2">
+                            {messages[messages.length - 1]?.message || 'No messages yet'}
+                          </p>
+                          <div className="flex items-center gap-2 mt-2 text-xs text-gray-400">
+                            <span>{messages.length} messages</span>
+                            <span>•</span>
+                            <span>{new Date().toLocaleDateString()}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  
+                  {/* Show saved conversations (excluding current chat) */}
+                  {conversations.filter(conversation => conversation.id !== currentChatId).map((conversation) => (
                     <div
                       key={conversation.id}
                       onClick={() => handleConversationSelect(conversation)}
@@ -415,7 +493,8 @@ NEVER say "no transactions" or "no receipts" if the counts above are > 0. Always
                       </div>
                     </div>
                   ))}
-                  {conversations.length === 0 && (
+                  
+                  {conversations.length === 0 && messages.length === 0 && (
                     <div className="p-4 text-center text-gray-500">
                       <MessageCircle className="w-8 h-8 mx-auto mb-2 text-gray-300" />
                       <p className="text-sm">No conversations yet</p>

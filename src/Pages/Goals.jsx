@@ -478,17 +478,6 @@ export default function Goals() {
                   <Plus className="w-4 h-4 mr-2" />
                   Create Your First Goal
                 </Button>
-                <Button 
-                  onClick={() => {
-                    console.log('🔄 Test modal trigger');
-                    setSelectedGoal({ id: 'test-id', title: 'Test Goal' });
-                    setIsGoalModalOpen(true);
-                  }} 
-                  variant="outline"
-                  className="w-full"
-                >
-                  Test Modal
-                </Button>
               </div>
             </CardContent>
           </Card>

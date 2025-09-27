@@ -876,6 +876,49 @@ POST /api/savings-goals/:id/contribute
 - Achievement notification triggers
 - Rebalancing suggestions for multiple goals
 
+**Request Body**:
+```json
+{
+  "amount": 250,
+  "note": "Monthly salary contribution",
+  "source": "checking_account"
+}
+```
+
+**Response**:
+```json
+{
+  "success": true,
+  "message": "Successfully contributed $250.00 to Emergency Fund",
+  "data": {
+    "goal": {
+      "id": "goal_1",
+      "title": "Emergency Fund",
+      "current_amount": 6750,
+      "target_amount": 10000,
+      "progress_percentage": 67.5,
+      "updated_at": "2024-01-15T14:30:00Z"
+    },
+    "contribution": {
+      "id": "contrib_123",
+      "amount": 250,
+      "note": "Monthly salary contribution",
+      "source": "checking_account",
+      "created_at": "2024-01-15T14:30:00Z"
+    }
+  }
+}
+```
+
+**Error Response**:
+```json
+{
+  "success": false,
+  "error": "Insufficient balance in checking account",
+  "code": "INSUFFICIENT_BALANCE"
+}
+```
+
 **POST /api/savings-goals** - Create New Goal:
 ```json
 {

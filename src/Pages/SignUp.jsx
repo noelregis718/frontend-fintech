@@ -42,6 +42,17 @@ export default function SignUp() {
     password: 'Demo123!' // Pre-fill with working demo credentials
   });
   const [showPassword, setShowPassword] = useState(false);
+  const [loginError, setLoginError] = useState('');
+  const [errorTimeout, setErrorTimeout] = useState(null);
+  
+  // Cleanup timeout on component unmount
+  useEffect(() => {
+    return () => {
+      if (errorTimeout) {
+        clearTimeout(errorTimeout);
+      }
+    };
+  }, [errorTimeout]);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -49,6 +60,15 @@ export default function SignUp() {
       ...prev,
       [name]: value
     }));
+    // Clear error when user starts typing
+    if (loginError) {
+      setLoginError('');
+      // Clear any existing timeout
+      if (errorTimeout) {
+        clearTimeout(errorTimeout);
+        setErrorTimeout(null);
+      }
+    }
   };
 
   const validatePassword = (password) => {
@@ -64,6 +84,13 @@ export default function SignUp() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setLoginError(''); // Clear any previous errors
+    
+    // Clear any existing timeout
+    if (errorTimeout) {
+      clearTimeout(errorTimeout);
+      setErrorTimeout(null);
+    }
     
             try {
           console.log('🔍 SignUp Component - Starting authentication:', {
@@ -184,8 +211,39 @@ export default function SignUp() {
             data: error.response?.data,
             config: error.config
           });
-          const errorMessage = error?.response?.data?.message || error?.message || 'Authentication failed';
-          toast.error(errorMessage);
+          
+          // Handle specific error cases for login
+          if (activeTab === 'signin') {
+            const status = error.response?.status;
+            const errorData = error.response?.data;
+            
+            if (status === 401) {
+              // Check if it's a specific error message from backend
+              if (errorData?.message?.toLowerCase().includes('password')) {
+                setLoginError('Incorrect password. Please try again.');
+              } else if (errorData?.message?.toLowerCase().includes('email') || errorData?.message?.toLowerCase().includes('user')) {
+                setLoginError('No account found with this email address.');
+              } else {
+                setLoginError('Invalid email or password. Please check your credentials.');
+              }
+            } else if (status === 404) {
+              setLoginError('No account found with this email address.');
+            } else {
+              const errorMessage = errorData?.message || error?.message || 'Login failed. Please try again.';
+              setLoginError(errorMessage);
+            }
+            
+            // Set timeout to clear error after 10 seconds
+            const timeout = setTimeout(() => {
+              setLoginError('');
+              setErrorTimeout(null);
+            }, 10000);
+            setErrorTimeout(timeout);
+          } else {
+            // For signup errors, use toast
+            const errorMessage = error?.response?.data?.message || error?.message || 'Authentication failed';
+            toast.error(errorMessage);
+          }
     } finally {
       setLoading(false);
     }
@@ -411,6 +469,13 @@ export default function SignUp() {
                   <p className="text-sm text-gray-600 mb-6">Use your email and password to continue.</p>
 
                   <form onSubmit={handleSubmit} className="space-y-4">
+                    {/* Error Message Display */}
+                    {loginError && (
+                      <div className="bg-red-50 border border-red-200 rounded-lg p-3">
+                        <p className="text-sm text-red-600">{loginError}</p>
+                      </div>
+                    )}
+                    
                     {/* Email Address Field */}
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -421,7 +486,9 @@ export default function SignUp() {
                         name="email"
                         value={formData.email}
                         onChange={handleInputChange}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm"
+                        className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm ${
+                          loginError ? 'border-red-300' : 'border-gray-300'
+                        }`}
                         required
                       />
                     </div>
@@ -438,7 +505,9 @@ export default function SignUp() {
                           value={formData.password}
                           onChange={handleInputChange}
                           placeholder="Enter your password"
-                          className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm"
+                          className={`w-full px-3 py-2 pr-10 border rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm ${
+                            loginError ? 'border-red-300' : 'border-gray-300'
+                          }`}
                           required
                         />
                         <button

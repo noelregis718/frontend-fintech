@@ -831,7 +831,7 @@ export default function SmartNudges({ onAdvancedSearch }) {
 
         {/* Add Transaction popup with overlay */}
         {showCreate && (
-          <div className="fixed inset-0 z-50 bg-black/60 flex items-start justify-center p-4" onClick={() => setShowCreate(false)}>
+          <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onClick={() => setShowCreate(false)}>
             <div className="w-[92vw] max-w-xl bg-white border border-gray-200 rounded-xl shadow-2xl" onClick={(e)=>e.stopPropagation()}>
             <div className="flex items-center justify-between p-4 border-b border-gray-200">
               <h3 className="text-sm font-semibold text-gray-900">Create Transaction</h3>
