@@ -27,6 +27,7 @@ import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip, PieChart a
 import { toast } from "react-hot-toast";
 import apiClient from "../services/api/apiClient";
 import { CashFlowService } from "../services/api/cashFlowService";
+import { TransactionService } from "../services/api/transactionService";
 import FloatingChatButton from "../components/chat/FloatingChatButton";
 // Button already imported above
 import { useAuth } from "../services/auth/AuthContext";
@@ -50,6 +51,7 @@ export default function CashFlow() {
   const [scenariosData, setScenariosData] = useState(null);
   const [analyticsData, setAnalyticsData] = useState(null);
   const [trendsAnalyticsData, setTrendsAnalyticsData] = useState(null);
+  const [transactionCount, setTransactionCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [showInsightsPopup, setShowInsightsPopup] = useState(false);
@@ -79,6 +81,13 @@ export default function CashFlow() {
     analytics: dashboardAnalytics,
     isLoading: dashboardLoading 
   } = useDashboardData();
+
+  // Log dashboard transactions for debugging
+  console.log('🔍 CashFlow: Dashboard transactions data:', {
+    dashboardTransactions: dashboardTransactions?.length || 0,
+    isLoading: dashboardLoading,
+    hasData: !!dashboardTransactions
+  });
 
   // Convert timeframe to API parameters matching the CashFlowForecast schema
   const apiParams = {
@@ -110,6 +119,19 @@ export default function CashFlow() {
     console.log('🔍 CashFlow: Final allTransactions array:', unique.length, 'transactions');
     return unique;
   }, [realTransactions, dashboardTransactions]);
+
+  // Compute final transaction count (prioritize direct API data)
+  const finalTransactionCount = React.useMemo(() => {
+    // Prioritize realTransactions from useTransactions hook (direct API call)
+    const count = realTransactions?.length || dashboardTransactions?.length || allTransactions?.length || 0;
+    console.log('🔍 CashFlow: Final transaction count computed:', count, {
+      fromRealTransactions: realTransactions?.length || 0,
+      fromDashboard: dashboardTransactions?.length || 0,
+      fromAllTransactions: allTransactions?.length || 0,
+      usingRealTransactions: !!(realTransactions?.length)
+    });
+    return count;
+  }, [realTransactions, dashboardTransactions, allTransactions]);
 
   const allBills = React.useMemo(() => {
     const combined = [];
@@ -312,6 +334,84 @@ export default function CashFlow() {
     }
   };
 
+  // Fetch Transaction Count - using same endpoint as Transactions page
+  const fetchTransactionCount = async () => {
+    try {
+      console.log('🚀 Fetching transaction count...');
+      
+      // Try direct API call first (same as Transactions page)
+      const response = await apiClient.get('/transactions?limit=1000&offset=0');
+      console.log('✅ Direct API call response:', response);
+      console.log('✅ Direct API call response.data:', response.data);
+      
+      if (response && response.data) {
+        let transactionsArray = [];
+        
+        // Handle different response structures (same logic as useTransactions hook)
+        if (Array.isArray(response.data)) {
+          transactionsArray = response.data;
+          console.log('🔍 Found transactions in response.data (array)');
+        } else if (response.data.data && Array.isArray(response.data.data)) {
+          transactionsArray = response.data.data;
+          console.log('🔍 Found transactions in response.data.data');
+        } else if (response.data.transactions && Array.isArray(response.data.transactions)) {
+          transactionsArray = response.data.transactions;
+          console.log('🔍 Found transactions in response.data.transactions');
+        } else if (response.data.results && Array.isArray(response.data.results)) {
+          transactionsArray = response.data.results;
+          console.log('🔍 Found transactions in response.data.results');
+        } else {
+          console.log('⚠️ No transactions array found in response structure:', Object.keys(response.data || {}));
+          console.log('⚠️ Full response structure:', response.data);
+        }
+        
+        console.log('🔍 Transaction count:', transactionsArray.length);
+        console.log('🔍 First few transactions:', transactionsArray.slice(0, 3));
+        setTransactionCount(transactionsArray.length);
+      } else {
+        console.log('⚠️ No response data found');
+        setTransactionCount(0);
+      }
+    } catch (err) {
+      console.error('❌ Transaction count fetch error:', err);
+      console.error('❌ Error details:', err.response?.data || err.message);
+      console.error('❌ Error status:', err.response?.status);
+      console.error('❌ Error config:', err.config);
+      
+      // Fallback: try using TransactionService
+      try {
+        console.log('🔄 Trying fallback with TransactionService...');
+        const fallbackResponse = await TransactionService.getTransactions({ 
+          limit: 1000,
+          offset: 0
+        });
+        console.log('✅ Fallback response:', fallbackResponse);
+        
+        if (fallbackResponse && fallbackResponse.data) {
+          let transactionsArray = [];
+          
+          if (Array.isArray(fallbackResponse.data)) {
+            transactionsArray = fallbackResponse.data;
+          } else if (fallbackResponse.data.data && Array.isArray(fallbackResponse.data.data)) {
+            transactionsArray = fallbackResponse.data.data;
+          } else if (fallbackResponse.data.transactions && Array.isArray(fallbackResponse.data.transactions)) {
+            transactionsArray = fallbackResponse.data.transactions;
+          } else if (fallbackResponse.data.results && Array.isArray(fallbackResponse.data.results)) {
+            transactionsArray = fallbackResponse.data.results;
+          }
+          
+          console.log('🔍 Fallback transaction count:', transactionsArray.length);
+          setTransactionCount(transactionsArray.length);
+        } else {
+          setTransactionCount(0);
+        }
+      } catch (fallbackErr) {
+        console.error('❌ Fallback also failed:', fallbackErr);
+        setTransactionCount(0);
+      }
+    }
+  };
+
   // Note: Removed fetchAnalytics() method - all data now comes from single getForecast() call
 
   // Load data when authentication is ready and timeframe changes
@@ -325,7 +425,7 @@ export default function CashFlow() {
       setError(null);
       
       try {
-        // Fetch user profile, forecast, runway, trends, scenarios, analytics, and trends analytics data
+        // Fetch user profile, forecast, runway, trends, scenarios, analytics, trends analytics, and transaction count data
         await Promise.all([
           fetchUserProfile(),
           fetchForecast(),
@@ -333,7 +433,8 @@ export default function CashFlow() {
           fetchTrends(),
           fetchScenarios(),
           fetchAnalytics(),
-          fetchTrendsAnalytics()
+          fetchTrendsAnalytics(),
+          fetchTransactionCount()
         ]);
       } catch (err) {
         console.error('❌ Data loading error:', err);
@@ -345,6 +446,114 @@ export default function CashFlow() {
 
     loadData();
   }, [timeframe, isAuthenticated, authLoading]);
+
+  // Update transaction count when allTransactions changes (primary source)
+  useEffect(() => {
+    if (allTransactions && allTransactions.length >= 0) {
+      console.log('🔄 Updating transaction count from allTransactions:', allTransactions.length);
+      setTransactionCount(allTransactions.length);
+    }
+  }, [allTransactions]);
+
+  // Use realTransactions as primary source (direct API call)
+  useEffect(() => {
+    if (realTransactions && realTransactions.length >= 0) {
+      console.log('🔄 Updating transaction count from realTransactions (direct API call):', realTransactions.length);
+      setTransactionCount(realTransactions.length);
+    } else if (dashboardTransactions && dashboardTransactions.length >= 0) {
+      console.log('🔄 Fallback: Updating transaction count from dashboardTransactions:', dashboardTransactions.length);
+      setTransactionCount(dashboardTransactions.length);
+    }
+  }, [realTransactions, dashboardTransactions]);
+
+  // Enhanced transaction count fetch with comprehensive debugging
+  const fetchDirectTransactionCount = async () => {
+    try {
+      console.log('🚀 Direct fetch: Getting transaction count...');
+      console.log('🔍 Authentication check:', {
+        isAuthenticated,
+        token: localStorage.getItem('ankfin_token') ? 'Present' : 'Missing',
+        sessionToken: sessionStorage.getItem('ankfin_token') ? 'Present' : 'Missing'
+      });
+
+      // Try multiple approaches
+      console.log('📞 Approach 1: TransactionService.getTransactions()');
+      const response1 = await TransactionService.getTransactions({ limit: 1000 });
+      console.log('✅ TransactionService response:', response1);
+      
+      console.log('📞 Approach 2: Direct API call with apiClient');
+      const response2 = await apiClient.get('/transactions?limit=1000');
+      console.log('✅ Direct API response:', response2);
+      
+      console.log('📞 Approach 3: Different parameters');
+      const response3 = await TransactionService.getTransactions({ limit: 50, offset: 0 });
+      console.log('✅ Different params response:', response3);
+      
+      // Process all responses
+      const responses = [response1, response2, response3];
+      let maxCount = 0;
+      
+      responses.forEach((response, index) => {
+        if (response && response.data) {
+          let count = 0;
+          
+          console.log(`🔍 Processing response ${index + 1}:`, {
+            hasData: !!response.data,
+            dataType: typeof response.data,
+            isArray: Array.isArray(response.data),
+            keys: typeof response.data === 'object' ? Object.keys(response.data) : 'N/A'
+          });
+          
+          // Handle different response structures
+          if (Array.isArray(response.data)) {
+            count = response.data.length;
+            console.log(`📊 Response ${index + 1}: Found ${count} transactions in direct array`);
+          } else if (response.data.data && Array.isArray(response.data.data)) {
+            count = response.data.data.length;
+            console.log(`📊 Response ${index + 1}: Found ${count} transactions in data.data`);
+          } else if (response.data.transactions && Array.isArray(response.data.transactions)) {
+            count = response.data.transactions.length;
+            console.log(`📊 Response ${index + 1}: Found ${count} transactions in data.transactions`);
+          } else if (response.data.results && Array.isArray(response.data.results)) {
+            count = response.data.results.length;
+            console.log(`📊 Response ${index + 1}: Found ${count} transactions in data.results`);
+          } else {
+            console.log(`⚠️ Response ${index + 1}: No transactions array found. Structure:`, response.data);
+          }
+          
+          if (count > maxCount) {
+            maxCount = count;
+          }
+        } else {
+          console.log(`❌ Response ${index + 1}: No data found`);
+        }
+      });
+      
+      console.log('🎯 Final count from all approaches:', maxCount);
+      setTransactionCount(maxCount);
+      return maxCount;
+      
+    } catch (error) {
+      console.error('❌ Direct fetch error:', error);
+      console.error('❌ Error details:', {
+        message: error.message,
+        status: error.response?.status,
+        statusText: error.response?.statusText,
+        data: error.response?.data
+      });
+    }
+    return 0;
+  };
+
+  // Also try to fetch fresh count when component mounts
+  useEffect(() => {
+    if (isAuthenticated && !authLoading) {
+      console.log('🔄 Component mounted, fetching fresh transaction count...');
+      fetchTransactionCount();
+      // Also try direct fetch
+      fetchDirectTransactionCount();
+    }
+  }, [isAuthenticated, authLoading]);
 
   // Generate chart data from real backend data and forecast
   const chartData = React.useMemo(() => {
@@ -790,30 +999,55 @@ export default function CashFlow() {
     setIsLoadingScenario(true);
     try {
       console.log('🚀 Running scenario analysis for amount:', scenarioAmount);
-      
-      const payload = {
-        name: 'One-off spend',
-        description: 'Ad-hoc scenario analysis',
-        timeline_months: 1,
-        one_time_expenses: [{ 
-          name: 'Planned spend', 
-          amount: parseFloat(scenarioAmount), 
-          date: new Date().toISOString().slice(0,10) 
-        }],
-        recurring_changes: []
-      };
-      
-      const response = await apiClient.post('/cash-flow/scenarios', payload);
-      console.log('✅ Scenario analysis response:', response.data);
-      
-      const impactAnalysis = response.data?.impact_analysis;
+
+      // Call documented scenarios endpoint (no user-specific payload required)
+      const scenarioRequest = { period: 'monthly', scenarios: ['base', 'optimistic', 'pessimistic'] };
+      const resp = await CashFlowService.generateScenarios(scenarioRequest);
+      const data = resp?.data?.data || resp?.data || {};
+
+      // Extract base scenario aggregates
+      const base = data.forecasts?.base || {};
+      const summary = base.summary || {};
+      const runway = base.runway || {};
+      const riskLevel = base.riskAssessment?.level || 'unknown';
+
+      const spendAmount = parseFloat(scenarioAmount);
+      const finalBalance = Number(summary.finalBalance ?? 0);
+      const netCashFlow = Number(summary.netCashFlow ?? 0);
+      const runwayDays = Number(runway.runwayDays ?? 0);
+
+      // Simple heuristic for advice
+      const projectedFinalAfterSpend = finalBalance - spendAmount;
+      let canAfford = false;
+      let tone = 'neutral'; // 'good' | 'caution' | 'bad'
+
+      if (projectedFinalAfterSpend >= 0 && runwayDays >= 30 && netCashFlow >= 0 && riskLevel !== 'high') {
+        canAfford = true;
+        tone = 'good';
+      } else if (projectedFinalAfterSpend >= -200 && (runwayDays >= 15 || netCashFlow >= -200)) {
+        canAfford = false;
+        tone = 'caution';
+      } else {
+        canAfford = false;
+        tone = 'bad';
+      }
+
+      // Craft message
+      const advice = tone === 'good'
+        ? 'This spend looks manageable given your forecasted cash flow and runway.'
+        : tone === 'caution'
+          ? 'This spend may be okay, but runway or cash flow is tight. Proceed carefully.'
+          : 'Not advisable: projected balance and risks indicate this spend could strain finances.';
+
+      const impactMsg = `After spending ${spendAmount}, projected final balance: ${projectedFinalAfterSpend}. Runway: ${runwayDays} days. Net cash flow: ${netCashFlow}. Risk level: ${riskLevel}.`;
+
       setScenarioResult({
-        can_afford: impactAnalysis?.can_afford || true,
-        impact: impactAnalysis?.impact || 'Scenario created successfully.',
-        recommendation: impactAnalysis?.recommendation || 'Review the forecast panel for detailed impact.',
-        alternative: impactAnalysis?.alternative || null,
+        can_afford: canAfford,
+        impact: impactMsg,
+        recommendation: advice,
+        alternative: tone === 'bad' ? 'Consider reducing the amount or delaying until cash flow improves.' : null,
       });
-      
+
       toast.success('Scenario analysis completed!');
     } catch (error) {
       console.error("❌ Scenario analysis error:", error);
@@ -1757,8 +1991,8 @@ export default function CashFlow() {
           </Card>
         </motion.div>
 
-        {/* Enhanced Spending Analytics with Smart Storytelling */}
-        {analyticsData && (
+        {/* Enhanced Spending Analytics with Smart Storytelling - temporarily disabled */}
+        {false && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -1901,8 +2135,31 @@ export default function CashFlow() {
                     </div>
                     <div className="space-y-2">
                       <div>
-                        <p className="text-xs font-medium text-orange-600">Matched Transactions</p>
-                        <p className="text-xl font-bold text-orange-900">{analyticsData.matchedTransactions || 0}</p>
+                        <p className="text-xs font-medium text-orange-600">Total Transactions</p>
+                        <p className="text-xl font-bold text-orange-900">{finalTransactionCount}</p>
+                        {/* Temporary debug info */}
+                        <div className="text-xs text-gray-500 mt-1">
+                          <p>State: {transactionCount}</p>
+                          <p>Real: {realTransactions?.length || 0}</p>
+                          <p>Dashboard: {dashboardTransactions?.length || 0}</p>
+                          <p>All: {allTransactions?.length || 0}</p>
+                          <p>Final: {finalTransactionCount}</p>
+                          <button 
+                            onClick={fetchDirectTransactionCount}
+                            className="px-2 py-1 bg-blue-500 text-white text-xs rounded mt-1 mr-1"
+                          >
+                            Refresh Count
+                          </button>
+                          <button 
+                            onClick={() => {
+                              console.log('🧪 Test: Setting transaction count to 1');
+                              setTransactionCount(1);
+                            }}
+                            className="px-2 py-1 bg-green-500 text-white text-xs rounded mt-1"
+                          >
+                            Test: Set to 1
+                          </button>
+                        </div>
                       </div>
                       
                       {/* Smart Data Storytelling */}
@@ -1910,12 +2167,10 @@ export default function CashFlow() {
                         <p className="text-xs text-orange-700 font-medium mb-1">🎯 Accuracy:</p>
                         <p className="text-xs text-orange-600">
                           {(() => {
-                            const matchedTransactions = analyticsData.matchedTransactions || 0;
-                            const totalReceipts = analyticsData.totalReceipts || 0;
-                            const matchRate = totalReceipts > 0 ? (matchedTransactions / totalReceipts) * 100 : 0;
-                            if (matchRate > 80) return "Excellent matching - great financial tracking";
-                            if (matchRate > 60) return "Good matching rate - room for improvement";
-                            return "Low matching - consider manual categorization";
+                            if (finalTransactionCount > 100) return "Excellent transaction tracking - comprehensive financial data";
+                            if (finalTransactionCount > 50) return "Good transaction volume - solid financial tracking";
+                            if (finalTransactionCount > 20) return "Moderate transaction count - room for more data";
+                            return "Low transaction count - consider adding more transactions";
                           })()}
                         </p>
                     </div>
@@ -2490,55 +2745,6 @@ export default function CashFlow() {
            </motion.div>
            )}
 
-           {/* AI Confidence Level - Moved to left column */}
-           {forecastData?.confidenceLevel && (
-             <motion.div
-               initial={{ opacity: 0, y: 20 }}
-               animate={{ opacity: 1, y: 0 }}
-               transition={{ delay: 0.6 }}
-             >
-               <Card className="border-0 shadow-sm bg-white">
-                 <CardHeader className="pb-3">
-                   <CardTitle className="flex items-center justify-between">
-                     <div className="flex items-center gap-2">
-                       <div className="p-1.5 bg-blue-500 rounded-lg">
-                         <Brain className="w-3 h-3 text-white" />
-                       </div>
-                       <div>
-                         <span className="text-sm font-bold text-gray-800">AI Confidence</span>
-                         <p className="text-xs text-gray-600 mt-1">Prediction accuracy level</p>
-                       </div>
-                     </div>
-                   </CardTitle>
-                 </CardHeader>
-                 <CardContent className="pt-0">
-                   <div className="p-3 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg border border-blue-200">
-                     <div className="flex items-center gap-3 mb-3">
-                       <div className="flex-1 bg-blue-100 rounded-full h-3">
-                         <div 
-                           className={`bg-gradient-to-r from-blue-500 to-indigo-600 h-3 rounded-full transition-all duration-500 ${
-                             forecastData.confidenceLevel === 'high' ? 'w-[85%]' : 
-                             forecastData.confidenceLevel === 'medium' ? 'w-[65%]' : 'w-[35%]'
-                           }`}
-                         ></div>
-                       </div>
-                       <span className="text-sm font-bold text-blue-800 capitalize min-w-fit">
-                         {forecastData.confidenceLevel === 'high' ? '85%' : 
-                          forecastData.confidenceLevel === 'medium' ? '65%' : '35%'}
-                       </span>
-                     </div>
-                     <div className="flex items-center justify-between text-xs">
-                       <span className="text-blue-700 capitalize font-medium">{forecastData.confidenceLevel} Confidence</span>
-                       <span className="text-blue-600">
-                         {forecastData.confidenceLevel === 'high' ? 'Excellent' : 
-                          forecastData.confidenceLevel === 'medium' ? 'Good' : 'Needs Improvement'}
-                       </span>
-                     </div>
-                   </div>
-                 </CardContent>
-               </Card>
-             </motion.div>
-           )}
            </div>
 
           {/* Right Column - Spending Analysis + Trends & Insights */}
@@ -2646,152 +2852,6 @@ export default function CashFlow() {
             </Card>
           </motion.div>
 
-            {/* Financial Trends Analytics - Moved here */}
-            {trendsAnalyticsData && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4 }}
-          >
-            <Card className="border-0 shadow-sm bg-white">
-              <CardHeader className="pb-3">
-                    <CardTitle className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="p-1.5 bg-purple-500 rounded-lg">
-                          <TrendingUp className="w-4 h-4 text-white" />
-                        </div>
-                        <div>
-                          <span className="text-sm font-bold text-gray-800">Financial Trends</span>
-                          <p className="text-xs text-gray-600">Trend analysis</p>
-                        </div>
-                      </div>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                    {/* Trend Indicators */}
-                    <div className="grid grid-cols-2 gap-3 mb-3">
-                      {/* Spending Trend */}
-                      <div className="bg-gradient-to-br from-red-50 to-red-100 p-3 rounded-lg border border-red-200">
-                        <div className="flex items-center justify-between">
-                          <div>
-                            <p className="text-xs font-medium text-red-600">Spending Trend</p>
-                            <p className="text-sm font-bold text-red-900 capitalize">
-                              {trendsAnalyticsData.spendingTrend || 'stable'}
-                            </p>
-                          </div>
-                          <div className={`w-5 h-5 rounded-full flex items-center justify-center ${
-                            trendsAnalyticsData.spendingTrend === 'increasing' ? 'bg-red-500' :
-                            trendsAnalyticsData.spendingTrend === 'decreasing' ? 'bg-green-500' : 'bg-gray-500'
-                          }`}>
-                            {trendsAnalyticsData.spendingTrend === 'increasing' ? (
-                              <ArrowUpRight className="w-3 h-3 text-white" />
-                            ) : trendsAnalyticsData.spendingTrend === 'decreasing' ? (
-                              <ArrowDownRight className="w-3 h-3 text-white" />
-                            ) : (
-                              <div className="w-2 h-2 bg-white rounded-full"></div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Income Trend */}
-                  <div className="bg-gradient-to-br from-green-50 to-green-100 p-3 rounded-lg border border-green-200">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-xs font-medium text-green-600">Income Trend</p>
-                        <p className="text-sm font-bold text-green-900 capitalize">
-                          {trendsAnalyticsData.incomeTrend || 'stable'}
-                        </p>
-                      </div>
-                      <div className={`w-5 h-5 rounded-full flex items-center justify-center ${
-                        trendsAnalyticsData.incomeTrend === 'increasing' ? 'bg-green-500' :
-                        trendsAnalyticsData.incomeTrend === 'decreasing' ? 'bg-red-500' : 'bg-gray-500'
-                      }`}>
-                        {trendsAnalyticsData.incomeTrend === 'increasing' ? (
-                          <ArrowUpRight className="w-3 h-3 text-white" />
-                        ) : trendsAnalyticsData.incomeTrend === 'decreasing' ? (
-                          <ArrowDownRight className="w-3 h-3 text-white" />
-                        ) : (
-                          <div className="w-2 h-2 bg-white rounded-full"></div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                        </div>
-                        
-                    {/* Monthly Comparison */}
-                    {trendsAnalyticsData.monthlyComparison && (
-                      <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg p-3 border border-blue-200">
-                      <div className="flex items-center gap-2 mb-2">
-                          <Brain className="w-3 h-3 text-blue-600" />
-                          <span className="text-xs font-semibold text-blue-800">Monthly Comparison</span>
-                      </div>
-                      
-                        <div className="grid grid-cols-2 gap-3">
-                          {/* Current Month */}
-                          <div className="bg-white/60 rounded-lg p-2 border border-blue-200">
-                            <div className="flex items-center gap-2 mb-1">
-                              <div className="w-2 h-2 rounded-full bg-blue-500"></div>
-                              <h4 className="text-xs font-semibold text-blue-900">Current Month</h4>
-                            </div>
-                            <div className="space-y-1 text-xs">
-                            <div className="flex justify-between">
-                                <span className="text-blue-700">Income:</span>
-                                <span className="font-medium">${trendsAnalyticsData.monthlyComparison.currentMonth?.income || 0}</span>
-                            </div>
-                            <div className="flex justify-between">
-                                <span className="text-blue-700">Spending:</span>
-                                <span className="font-medium">${trendsAnalyticsData.monthlyComparison.currentMonth?.spending || 0}</span>
-                              </div>
-                              <div className="flex justify-between pt-1 border-t border-blue-200">
-                                <span className="text-blue-800 font-medium">Net:</span>
-                                <span className={`font-bold ${
-                                  ((trendsAnalyticsData.monthlyComparison.currentMonth?.income || 0) - 
-                                   (trendsAnalyticsData.monthlyComparison.currentMonth?.spending || 0)) >= 0 
-                                    ? 'text-green-600' : 'text-red-600'
-                                }`}>
-                                  ${(trendsAnalyticsData.monthlyComparison.currentMonth?.income || 0) - 
-                                    (trendsAnalyticsData.monthlyComparison.currentMonth?.spending || 0)}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                        
-                          {/* Previous Month */}
-                          <div className="bg-white/60 rounded-lg p-2 border border-blue-200">
-                            <div className="flex items-center gap-2 mb-1">
-                              <div className="w-2 h-2 rounded-full bg-gray-500"></div>
-                              <h4 className="text-xs font-semibold text-gray-900">Previous Month</h4>
-                            </div>
-                            <div className="space-y-1 text-xs">
-                            <div className="flex justify-between">
-                                <span className="text-gray-700">Income:</span>
-                                <span className="font-medium">${trendsAnalyticsData.monthlyComparison.previousMonth?.income || 0}</span>
-                            </div>
-                            <div className="flex justify-between">
-                                <span className="text-gray-700">Spending:</span>
-                                <span className="font-medium">${trendsAnalyticsData.monthlyComparison.previousMonth?.spending || 0}</span>
-                              </div>
-                              <div className="flex justify-between pt-1 border-t border-gray-200">
-                                <span className="text-gray-800 font-medium">Net:</span>
-                                <span className={`font-bold ${
-                                  ((trendsAnalyticsData.monthlyComparison.previousMonth?.income || 0) - 
-                                   (trendsAnalyticsData.monthlyComparison.previousMonth?.spending || 0)) >= 0 
-                                    ? 'text-green-600' : 'text-red-600'
-                                }`}>
-                                  ${(trendsAnalyticsData.monthlyComparison.previousMonth?.income || 0) - 
-                                    (trendsAnalyticsData.monthlyComparison.previousMonth?.spending || 0)}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                    )}
-                  </CardContent>
-                </Card>
-              </motion.div>
-            )}
 
             {/* AI Insights - Moved here */}
         {(forecastData?.insights && forecastData.insights.length > 0) && (
@@ -2848,16 +2908,20 @@ export default function CashFlow() {
                             <div className="space-y-1">
                               <h5 className="font-medium text-gray-700 text-xs">Income</h5>
                               <div className="space-y-1 text-xs">
-                              <div className="flex justify-between">
+                                <div className="flex justify-between">
                                   <span className="text-gray-600">Avg:</span>
-                              <span className="font-medium">${trendsData.income?.average || 0}</span>
-                              </div>
-                              <div className="flex justify-between">
-                              <span className="text-gray-600">Trend:</span>
-                              <span className={`font-medium ${trendsData.income?.trend >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                {trendsData.income?.trend >= 0 ? '+' : ''}{trendsData.income?.trend || 0}%
-                              </span>
-                              </div>
+                                  <span className="font-medium">{trendsData.income?.average ?? 0}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-gray-600">Median:</span>
+                                  <span className="font-medium">{trendsData.income?.median ?? 0}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-gray-600">Trend:</span>
+                                  <span className={`font-medium ${Number(trendsData.income?.trend ?? 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                    {Number(trendsData.income?.trend ?? 0) >= 0 ? '+' : ''}{trendsData.income?.trend ?? 0}%
+                                  </span>
+                                </div>
                               </div>
                             </div>
                         
@@ -2865,19 +2929,70 @@ export default function CashFlow() {
                             <div className="space-y-1">
                               <h5 className="font-medium text-gray-700 text-xs">Expenses</h5>
                               <div className="space-y-1 text-xs">
-                              <div className="flex justify-between">
+                                <div className="flex justify-between">
                                   <span className="text-gray-600">Avg:</span>
-                              <span className="font-medium">${trendsData.expenses?.average || 0}</span>
-                              </div>
-                              <div className="flex justify-between">
-                              <span className="text-gray-600">Trend:</span>
-                              <span className={`font-medium ${trendsData.expenses?.trend >= 0 ? 'text-red-600' : 'text-green-600'}`}>
-                                {trendsData.expenses?.trend >= 0 ? '+' : ''}{trendsData.expenses?.trend || 0}%
-                              </span>
-                              </div>
-                              </div>
+                                  <span className="font-medium">{trendsData.expenses?.average ?? 0}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-gray-600">Median:</span>
+                                  <span className="font-medium">{trendsData.expenses?.median ?? 0}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-gray-600">Trend:</span>
+                                  <span className={`font-medium ${Number(trendsData.expenses?.trend ?? 0) >= 0 ? 'text-red-600' : 'text-green-600'}`}>
+                                    {Number(trendsData.expenses?.trend ?? 0) >= 0 ? '+' : ''}{trendsData.expenses?.trend ?? 0}%
+                                  </span>
+                                </div>
                               </div>
                             </div>
+                          </div>
+
+                          {/* Patterns */}
+                          <div className="mt-3 grid grid-cols-3 gap-3 text-xs">
+                            <div className="p-2 bg-white/70 rounded border border-purple-200">
+                              <div className="flex justify-between">
+                                <span className="text-gray-600">Pattern Income</span>
+                                <span className="font-medium">{trendsData.patterns?.income ?? 0}</span>
+                              </div>
+                            </div>
+                            <div className="p-2 bg-white/70 rounded border border-purple-200">
+                              <div className="flex justify-between">
+                                <span className="text-gray-600">Pattern Expenses</span>
+                                <span className="font-medium">{trendsData.patterns?.expenses ?? 0}</span>
+                              </div>
+                            </div>
+                            <div className="p-2 bg-white/70 rounded border border-purple-200">
+                              <div className="flex justify-between">
+                                <span className="text-gray-600">Net Cash Flow</span>
+                                <span className="font-medium">{trendsData.patterns?.netCashFlow ?? 0}</span>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Seasonality */}
+                          {trendsData.seasonality && (
+                            <div className="mt-3">
+                              <h5 className="font-medium text-gray-700 text-xs mb-2">Seasonality</h5>
+                              <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-xs">
+                                {Object.entries(trendsData.seasonality).map(([month, stats]) => (
+                                  <div key={month} className="p-2 bg-white/70 rounded border border-purple-200">
+                                    <div className="flex items-center justify-between">
+                                      <span className="text-gray-700 font-medium">Month {month}</span>
+                                      <span className="text-gray-500">{stats?.count ?? 0}x</span>
+                                    </div>
+                                    <div className="flex justify-between mt-1">
+                                      <span className="text-gray-600">Income</span>
+                                      <span className="font-medium">{stats?.income ?? 0}</span>
+                                    </div>
+                                    <div className="flex justify-between">
+                                      <span className="text-gray-600">Expenses</span>
+                                      <span className="font-medium">{stats?.expenses ?? 0}</span>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
                           </div>
                       )}
                     </div>
@@ -2987,16 +3102,6 @@ export default function CashFlow() {
               <button aria-label="Close" onClick={() => setShowInsightsPopup(false)} className="ml-4 rounded-full p-2 hover:bg-gray-100 text-gray-500">✕</button>
             </div>
             <div className="p-5 space-y-6">
-              {/* Confidence */}
-              {forecastData?.confidenceLevel && (
-                <div className="mb-4">
-                  <div className="text-sm font-medium text-gray-800 mb-1">AI Confidence Level</div>
-                  <div className="w-full h-3 bg-gray-100 rounded-full overflow-hidden">
-                    <div className="h-3 bg-blue-400" style={{ width: `${forecastData.confidenceLevel?.percentage || 0}%` }}></div>
-                  </div>
-                  <div className="text-sm text-gray-600 mt-1">{forecastData.confidenceLevel?.label} ({forecastData.confidenceLevel?.percentage || 0}%)</div>
-                </div>
-              )}
 
               {/* Data Quality */}
               {forecastData?.dataQuality && (

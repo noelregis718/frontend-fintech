@@ -224,7 +224,7 @@ export class CashFlowService {
 			
 			return {
 				success: true,
-				data: response.data,
+				data: response.data?.data || response.data,
 				message: 'Financial trends analyzed successfully'
 			};
 		} catch (error) {

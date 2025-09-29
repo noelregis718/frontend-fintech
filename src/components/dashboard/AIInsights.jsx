@@ -584,7 +584,7 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
                     }
                   }}
                 >
-                  Learn More
+                  View
                   <ArrowRight className="w-3 h-3 ml-1" />
                 </Button>
               </div>

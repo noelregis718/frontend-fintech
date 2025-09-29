@@ -15,9 +15,13 @@ import {
   Lightbulb,
   ChevronLeft,
   ChevronRight,
-  Plus
+  Plus,
+  Square,
+  Mic,
+  MicOff
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { toast } from "react-hot-toast";
 import { useAuth } from "../services/auth/AuthContext";
 import { useBills } from "../hooks/useBills";
 import { useGoals } from "../hooks/useGoals";
@@ -43,6 +47,152 @@ export default function Chat() {
   const messagesEndRef = useRef(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [currentChatId, setCurrentChatId] = useState(null);
+
+  // Speech Synthesis state
+  const [ttsEnabled, setTtsEnabled] = useState(true);
+  const [isSpeaking, setIsSpeaking] = useState(false);
+  const [voice, setVoice] = useState(null);
+  const [speechRate, setSpeechRate] = useState(1.0);
+  // Speech Recognition state
+  const [isListening, setIsListening] = useState(false);
+  const recognitionRef = useRef(null);
+  // Control when to auto-speak AI replies
+  const [shouldSpeakNext, setShouldSpeakNext] = useState(false);
+
+  // Load voices once available
+  useEffect(() => {
+    if (!('speechSynthesis' in window)) return;
+    const loadVoices = () => {
+      const voices = window.speechSynthesis.getVoices();
+      // Prefer an English voice if available
+      const preferred = voices.find(v => /en(-|_)?(US|GB)?/i.test(v.lang)) || voices[0] || null;
+      setVoice(preferred);
+    };
+    loadVoices();
+    window.speechSynthesis.onvoiceschanged = loadVoices;
+    return () => {
+      window.speechSynthesis.onvoiceschanged = null;
+    };
+  }, []);
+
+  const speakText = (text) => {
+    if (!ttsEnabled) return;
+    if (!('speechSynthesis' in window)) {
+      toast.error('Speech synthesis is not supported in this browser.');
+      return;
+    }
+    if (!text) {
+      toast('Nothing to speak yet. Send a message or wait for a reply.');
+      return;
+    }
+    try {
+      try { window.speechSynthesis.resume(); } catch(_e) {}
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      if (voice) utter.voice = voice;
+      utter.rate = speechRate;
+      utter.volume = 1;
+      utter.onstart = () => setIsSpeaking(true);
+      utter.onend = () => setIsSpeaking(false);
+      utter.onerror = () => setIsSpeaking(false);
+      window.speechSynthesis.speak(utter);
+    } catch (_e) {
+      setIsSpeaking(false);
+      toast.error('Unable to start speech.');
+    }
+  };
+
+  // Warm up the TTS engine with a silent utterance to satisfy autoplay policies
+  const warmupTTS = () => {
+    if (!('speechSynthesis' in window)) return;
+    try {
+      const u = new SpeechSynthesisUtterance(' ');
+      if (voice) u.voice = voice;
+      u.rate = 1;
+      u.volume = 0; // silent warmup
+      u.onend = () => {
+        try { window.speechSynthesis.cancel(); } catch(_e) {}
+      };
+      try { window.speechSynthesis.resume(); } catch(_e) {}
+      window.speechSynthesis.speak(u);
+    } catch(_e) {}
+  };
+
+  const stopSpeaking = () => {
+    try {
+      window.speechSynthesis.cancel();
+    } catch (_e) {}
+    setIsSpeaking(false);
+  };
+
+  // Initialize speech recognition (if supported)
+  useEffect(() => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) return; // No recognition support
+
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'en-US';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.continuous = false;
+
+    recognition.onstart = () => setIsListening(true);
+    recognition.onerror = (e) => {
+      console.warn('🎤 Speech recognition error:', e?.error || e);
+      setIsListening(false);
+      toast.error('Microphone error. Please allow mic access and try again.');
+    };
+    recognition.onend = () => setIsListening(false);
+    recognition.onresult = (event) => {
+      try {
+        const transcript = Array.from(event.results)
+          .map(r => r[0]?.transcript || '')
+          .join(' ')
+          .trim();
+        if (transcript) {
+          setInputMessage(transcript);
+          // Ensure next reply is spoken even if other flows adjust the flag
+          setShouldSpeakNext(true);
+          // Auto-send recognized text
+          handleSendMessage(transcript);
+        } else {
+          toast('Did not catch that. Please try again.');
+        }
+      } catch (_e) {
+        toast.error('Unable to process speech.');
+      }
+    };
+
+    recognitionRef.current = recognition;
+    return () => {
+      try { recognition.stop(); } catch(_e) {}
+      recognitionRef.current = null;
+    };
+  }, []);
+
+  const startListening = () => {
+    const recognition = recognitionRef.current;
+    if (!recognition) {
+      toast.error('Speech recognition not supported in this browser.');
+      return;
+    }
+    try {
+      // Ensure the next reply is spoken only for voice-initiated prompts
+      setShouldSpeakNext(true);
+      // Warm up TTS so reply can speak later even after network delay
+      warmupTTS();
+      try { window.speechSynthesis.resume(); } catch(_e) {}
+      recognition.start();
+    } catch (_e) {
+      // start may throw if already started
+    }
+  };
+
+  const stopListening = () => {
+    const recognition = recognitionRef.current;
+    if (!recognition) return;
+    try { recognition.stop(); } catch(_e) {}
+  };
 
   // Function to start a new chat
   const handleNewChat = () => {
@@ -160,14 +310,17 @@ export default function Chat() {
     }
   };
 
-  const handleSendMessage = async () => {
-    if (!inputMessage.trim()) return;
+  const handleSendMessage = async (overrideText) => {
+    const toSend = (overrideText ?? inputMessage).trim();
+    if (!toSend) return;
+    // If this send was typed (no override text), do not auto-speak the reply
+    if (!overrideText) setShouldSpeakNext(false);
 
     const userMessage = {
       id: Date.now().toString(),
       userId: '',
       conversationId: selectedConversation?.id || '',
-      message: inputMessage.trim(),
+      message: toSend,
       sender: 'user',
       messageType: 'text',
       metadata: null,
@@ -180,8 +333,8 @@ export default function Chat() {
     };
 
     setMessages(prev => [...prev, userMessage]);
-    const currentMessage = inputMessage.trim();
-    setInputMessage("");
+    const currentMessage = toSend;
+    setInputMessage(overrideText ? '' : "");
     setIsLoading(true);
 
     try {
@@ -328,6 +481,12 @@ NEVER say "no transactions" or "no receipts" if the counts above are > 0. Always
       };
       
       setMessages(prev => [...prev, aiMessage]);
+      // Speak latest AI message only when last input was via voice
+      if (shouldSpeakNext) {
+        speakText(aiMessage.message);
+        // reset flag so typed prompts won't auto-speak
+        setShouldSpeakNext(false);
+      }
       
     } catch (error) {
       console.error("❌ Error sending message:", error);
@@ -617,6 +776,34 @@ NEVER say "no transactions" or "no receipts" if the counts above are > 0. Always
                     }}
                     disabled={isLoading}
                   />
+                  {/* Voice input button with stop control for both listening and speaking */}
+                  <Button 
+                    size="icon"
+                    type="button"
+                    onClick={() => {
+                      // If assistant is speaking, stop it immediately
+                      if (isSpeaking) {
+                        stopSpeaking();
+                        return;
+                      }
+                      // Toggle listening
+                      if (isListening) {
+                        stopListening();
+                      } else {
+                        startListening();
+                      }
+                    }}
+                    className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-md"
+                    title={isSpeaking ? 'Stop speech' : (isListening ? 'Stop listening' : 'Start voice input')}
+                  >
+                    {isSpeaking ? (
+                      <Square className="w-4 h-4" />
+                    ) : isListening ? (
+                      <MicOff className="w-4 h-4" />
+                    ) : (
+                      <Mic className="w-4 h-4" />
+                    )}
+                  </Button>
                   <Button 
                     size="icon"
                     onClick={handleSendMessage}
