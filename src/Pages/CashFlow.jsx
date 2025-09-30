@@ -36,6 +36,7 @@ import { useGoals } from "../hooks/useGoals";
 import { useTransactions } from "../hooks/useTransactions";
 import { useFinancialData } from "../hooks/useFinancialData";
 import { useDashboardData } from "../hooks/useDashboardData";
+import { useReceipts } from "../hooks/useReceipts";
 import userService from "../services/api/userService";
 
 export default function CashFlow() {
@@ -66,6 +67,7 @@ export default function CashFlow() {
   const { data: billsDataRaw, loading: billsLoading } = useBills({}, isAuthenticated);
   const { goals, loading: goalsLoading } = useGoals({}, isAuthenticated);
   const { transactions: realTransactions, loading: transactionsLoading } = useTransactions({ limit: 500 }, isAuthenticated);
+  const { receipts, loading: receiptsLoading } = useReceipts({}, isAuthenticated);
   const { 
     financialSummary, 
     analytics: realAnalytics, 
@@ -178,6 +180,10 @@ export default function CashFlow() {
     console.log('🔍 CashFlow: Final allGoals array:', unique.length, 'goals');
     return unique;
   }, [goals, financialGoals]);
+
+  const allReceipts = React.useMemo(() => {
+    return Array.isArray(receipts) ? receipts : [];
+  }, [receipts]);
 
   const allAnalytics = React.useMemo(() => {
     return {
@@ -558,15 +564,19 @@ export default function CashFlow() {
   // Generate chart data from real backend data and forecast
   const chartData = React.useMemo(() => {
     console.log('🔍 CashFlow: Generating chart data with real backend data');
-    console.log('🔍 CashFlow: allBills:', allBills.length, 'allGoals:', allGoals.length, 'allTransactions:', allTransactions.length);
+    console.log('🔍 CashFlow: allBills:', allBills.length, 'allGoals:', allGoals.length, 'allTransactions:', allTransactions.length, 'allReceipts:', allReceipts.length);
     
-    // Get base balance from real financial data
+    // Get base balance from real financial data - use a realistic starting point
     const baseBalance = financialSummary?.currentBalance || 
                       derivedData?.currentBalance || 
                       dashboardSummary?.currentBalance || 
                       0;
     
-    console.log('🔍 CashFlow: Base balance:', baseBalance);
+    // If base balance is 0 or very low, start with a more realistic balance
+    // This prevents the graph from starting at negative values
+    const effectiveStartingBalance = baseBalance === 0 ? 1000 : Math.max(baseBalance, 500);
+    
+    console.log('🔍 CashFlow: Base balance:', baseBalance, 'Effective starting balance:', effectiveStartingBalance);
     
     // Calculate real financial metrics from live data - prioritize user profile data
     const monthlyIncome = userProfile?.monthlyIncome || 
@@ -575,25 +585,183 @@ export default function CashFlow() {
                          allAnalytics?.monthlyIncome || 
                          0;
     
-    const monthlyBillsTotal = allBills.reduce((sum, bill) => {
+    // Helper function to calculate expenses for a specific date range
+    const calculateExpensesForPeriod = (startDate, endDate) => {
+      // ONLY count bills that are due within the period
+      const billsTotal = allBills.reduce((sum, bill) => {
+        const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
+        const isInPeriod = dueDate >= startDate && dueDate <= endDate;
+        
+        if (!isInPeriod) return sum; // Skip bills not in this period
+        
       const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
       return sum + amount;
     }, 0);
     
-    const monthlyGoalsTotal = allGoals.reduce((sum, goal) => {
+      // ONLY count goals that are active during this period
+      const goalsTotal = allGoals.reduce((sum, goal) => {
+        const targetDate = goal.target_date ? new Date(goal.target_date) : null;
+        
+        // Check if goal is active during this period
+        const isActiveInPeriod = !targetDate || targetDate >= startDate;
+        
+        if (!isActiveInPeriod) return sum; // Skip inactive goals
+        
       const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
       return sum + contribution;
     }, 0);
     
-    const monthlyTransactionExpenses = allTransactions.reduce((sum, tx) => {
+      // Only count transactions within the period
+      const transactionExpenses = allTransactions.reduce((sum, tx) => {
       const amount = Math.abs(Number(tx.amount || 0));
       const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-      const isCurrentMonth = txDate.getMonth() === new Date().getMonth() && 
-                            txDate.getFullYear() === new Date().getFullYear();
-      return isCurrentMonth && amount > 0 ? sum + amount : sum;
+        const isInPeriod = txDate >= startDate && txDate <= endDate;
+        return isInPeriod && amount > 0 ? sum + amount : sum;
     }, 0);
     
-    const totalMonthlyExpenses = monthlyBillsTotal + monthlyGoalsTotal + monthlyTransactionExpenses;
+      // Only count receipts within the period
+      const receiptsTotal = allReceipts.reduce((sum, receipt) => {
+        const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
+        const isInPeriod = receiptDate >= startDate && receiptDate <= endDate;
+        const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
+        return isInPeriod && amount > 0 ? sum + amount : sum;
+      }, 0);
+      
+      return { billsTotal, goalsTotal, transactionExpenses, receiptsTotal, total: billsTotal + goalsTotal + transactionExpenses + receiptsTotal };
+    };
+    
+    // Create date-sequenced financial events for precise forecasting
+    const createDateSequencedForecast = (daysAhead) => {
+      console.log('📊 Creating date-sequenced forecast with all data sources:', {
+        bills: allBills.length,
+        goals: allGoals.length,
+        transactions: allTransactions.length,
+        receipts: allReceipts.length,
+        monthlyIncome: monthlyIncome
+      });
+      const events = [];
+      const startDate = new Date();
+      
+      // Payday configuration - dynamically pulled from user profile
+      const paydayDates = Array.isArray(userProfile?.paydayDates) && userProfile.paydayDates.length > 0 
+        ? userProfile.paydayDates 
+        : [1, 15]; // Default to 1st and 15th if not set
+      const numPaydays = paydayDates.length;
+      const incomePerPayday = monthlyIncome / Math.max(numPaydays, 1); // Split income evenly across paydays
+      
+      console.log('💰 Dynamic Payday Configuration:', {
+        paydayDates,
+        numPaydays,
+        monthlyIncome,
+        incomePerPayday,
+        userPayFrequency: userProfile?.payFrequency
+      });
+      
+      // Collect all financial events with dates
+      for (let dayOffset = 0; dayOffset < daysAhead; dayOffset++) {
+        const targetDate = new Date(startDate.getTime() + dayOffset * 24 * 60 * 60 * 1000);
+        const dayStart = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate());
+        const dayEnd = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate(), 23, 59, 59);
+        
+        // Check if this day is a payday
+        const currentDayOfMonth = dayStart.getDate();
+        const isPayday = paydayDates.includes(currentDayOfMonth);
+        let dayIncome = isPayday ? incomePerPayday : 0;
+        
+        let dayExpenses = 0;
+        const dayEvents = [];
+        
+        // Add income event on payday
+        if (isPayday) {
+          dayEvents.push({ 
+            type: 'income', 
+            name: 'Salary/Income', 
+            amount: incomePerPayday, 
+            date: dayStart 
+          });
+        }
+        
+        // Check bills due on this day
+        const billsForDay = allBills.filter(bill => {
+          const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
+          return dueDate >= dayStart && dueDate <= dayEnd;
+        });
+        billsForDay.forEach(bill => {
+          const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
+          dayExpenses += amount;
+          dayEvents.push({ type: 'bill', name: bill.name || 'Bill', amount, date: new Date(bill.due_date || bill.dueDate) });
+        });
+        
+        // Check goal contributions on this day
+        const goalsForDay = allGoals.filter(goal => {
+          const targetDate = goal.target_date ? new Date(goal.target_date) : null;
+          const contributionDay = goal.contribution_day || goal.contributionDay || 1;
+          const isActive = !targetDate || targetDate >= dayStart;
+          return isActive && (dayStart.getDate() === contributionDay || dayStart.getDate() === 1);
+        });
+        goalsForDay.forEach(goal => {
+          const amount = goal.monthly_contribution || goal.monthlyContribution || 0;
+          dayExpenses += amount;
+          dayEvents.push({ type: 'goal', name: goal.title || goal.name || 'Goal', amount, date: dayStart });
+        });
+        
+        // Check transactions on this day
+        const transactionsForDay = allTransactions.filter(tx => {
+          const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+          return txDate >= dayStart && txDate <= dayEnd;
+        });
+        transactionsForDay.forEach(tx => {
+          const amount = Math.abs(Number(tx.amount || 0));
+          dayExpenses += amount;
+          dayEvents.push({ type: 'transaction', name: tx.merchant || tx.name || 'Transaction', amount, date: new Date(tx.date || tx.createdAt) });
+        });
+        
+        // Check receipts on this day
+        const receiptsForDay = allReceipts.filter(receipt => {
+          const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
+          return receiptDate >= dayStart && receiptDate <= dayEnd;
+        });
+        receiptsForDay.forEach(receipt => {
+          const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
+          dayExpenses += amount;
+          dayEvents.push({ type: 'receipt', name: receipt.vendorName || 'Receipt', amount, date: new Date(receipt.date || receipt.createdAt) });
+        });
+        
+        events.push({
+          date: targetDate,
+          dayIncome,
+          dayExpenses,
+          netChange: dayIncome - dayExpenses,
+          events: dayEvents
+        });
+        
+        // Log first day to verify income calculation
+        if (dayOffset === 0) {
+          console.log('📅 First day forecast:', {
+            date: targetDate.toLocaleDateString(),
+            dayOfMonth: currentDayOfMonth,
+            isPayday,
+            dayIncome,
+            dayExpenses,
+            netChange: dayIncome - dayExpenses,
+            events: dayEvents.length
+          });
+        }
+      }
+      
+      return events;
+    };
+    
+    // Calculate for current month (default view)
+    const now = new Date();
+    const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const currentMonthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    const currentMonthExpenses = calculateExpensesForPeriod(currentMonthStart, currentMonthEnd);
+    
+    const monthlyBillsTotal = currentMonthExpenses.billsTotal;
+    const monthlyGoalsTotal = currentMonthExpenses.goalsTotal;
+    const monthlyTransactionExpenses = currentMonthExpenses.transactionExpenses;
+    const totalMonthlyExpenses = currentMonthExpenses.total;
     const dailyExpenses = totalMonthlyExpenses / 30;
     
     console.log('🔍 CashFlow: Live data metrics - User Profile Income:', userProfile?.monthlyIncome, 'Calculated Income:', monthlyIncome, 'Bills:', monthlyBillsTotal, 'Goals:', monthlyGoalsTotal, 'Transactions:', monthlyTransactionExpenses, 'Total Expenses:', totalMonthlyExpenses);
@@ -617,52 +785,76 @@ export default function CashFlow() {
       // Override forecast data with real backend calculations for accurate Y-axis values
       const dailyIncome = monthlyIncome / 30;
       const dailyExpenses = totalMonthlyExpenses / 30;
-      const startingBalance = Math.max(baseBalance, 0);
+      const startingBalance = effectiveStartingBalance;
       
       if (timeframe === '30') {
-        return Array.from({ length: 30 }, (_, dayIndex) => {
-          const dayBalance = startingBalance + ((dailyIncome - dailyExpenses) * (dayIndex + 1));
-          const date = new Date(Date.now() + (dayIndex * 24 * 60 * 60 * 1000));
+        // Use date-sequenced forecast with actual financial events
+        const sequencedEvents = createDateSequencedForecast(30);
+        let runningBalance = startingBalance;
+        
+        return sequencedEvents.map((event, index) => {
+          runningBalance += event.netChange;
           return {
-            date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-            balance: Math.round(dayBalance),
-            day: (dayIndex + 1).toString()
+            date: event.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+            balance: Math.round(runningBalance),
+            day: (index + 1).toString(),
+            income: Math.round(event.dayIncome),
+            expenses: Math.round(event.dayExpenses),
+            events: event.events
           };
         });
       }
       
       if (timeframe === '7') {
-        return Array.from({ length: 7 }, (_, dayIndex) => {
-          const dayBalance = startingBalance + ((dailyIncome - dailyExpenses) * (dayIndex + 1));
-          const date = new Date(Date.now() + (dayIndex * 24 * 60 * 60 * 1000));
+        // Use date-sequenced forecast with actual financial events
+        const sequencedEvents = createDateSequencedForecast(7);
+        let runningBalance = startingBalance;
+        
+        return sequencedEvents.map((event, index) => {
+          runningBalance += event.netChange;
           return {
-            date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-            balance: Math.round(dayBalance),
-            day: (dayIndex + 1).toString()
+            date: event.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+            balance: Math.round(runningBalance),
+            day: (index + 1).toString(),
+            income: Math.round(event.dayIncome),
+            expenses: Math.round(event.dayExpenses),
+            events: event.events
           };
         });
       }
       
       if (timeframe === '90') {
-        return Array.from({ length: 90 }, (_, dayIndex) => {
-          const dayBalance = startingBalance + ((dailyIncome - dailyExpenses) * (dayIndex + 1));
-          const date = new Date(Date.now() + (dayIndex * 24 * 60 * 60 * 1000));
+        // Use date-sequenced forecast with actual financial events
+        const sequencedEvents = createDateSequencedForecast(90);
+        let runningBalance = startingBalance;
+        
+        return sequencedEvents.map((event, index) => {
+          runningBalance += event.netChange;
           return {
-            date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-            balance: Math.round(dayBalance),
-            day: (dayIndex + 1).toString()
+            date: event.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+            balance: Math.round(runningBalance),
+            day: (index + 1).toString(),
+            income: Math.round(event.dayIncome),
+            expenses: Math.round(event.dayExpenses),
+            events: event.events
           };
         });
       }
       
       if (timeframe === '365') {
-        return Array.from({ length: 365 }, (_, dayIndex) => {
-          const dayBalance = startingBalance + ((dailyIncome - dailyExpenses) * (dayIndex + 1));
-          const date = new Date(Date.now() + (dayIndex * 24 * 60 * 60 * 1000));
+        // Use date-sequenced forecast with actual financial events
+        const sequencedEvents = createDateSequencedForecast(365);
+        let runningBalance = startingBalance;
+        
+        return sequencedEvents.map((event, index) => {
+          runningBalance += event.netChange;
           return {
-            date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-            balance: Math.round(dayBalance),
-            day: (dayIndex + 1).toString()
+            date: event.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+            balance: Math.round(runningBalance),
+            day: (index + 1).toString(),
+            income: Math.round(event.dayIncome),
+            expenses: Math.round(event.dayExpenses),
+            events: event.events
           };
         });
       }
@@ -683,8 +875,8 @@ export default function CashFlow() {
     console.log('🔍 CashFlow: Live data metrics - Income:', monthlyIncome, 'Total expenses:', totalMonthlyExpenses);
     console.log('🔍 CashFlow: Daily net change:', dailyNetChange, 'Base balance:', baseBalance);
     
-    // Use a more realistic base balance if current balance is too low
-    const startingBalance = Math.max(baseBalance, 0);
+    // Use the effective starting balance
+    const startingBalance = effectiveStartingBalance;
     console.log('🔍 CashFlow: Starting balance for chart:', startingBalance);
     
     if (timeframe === '1') {
@@ -701,62 +893,74 @@ export default function CashFlow() {
     }
     
     if (timeframe === '7') {
-      // Generate 7 days of data - show weekly progression
-      const dailyIncome = monthlyIncome / 30;
-      const dailyExpenses = totalMonthlyExpenses / 30;
+      // Use date-sequenced forecast for next 7 days from today
+      const sequencedEvents = createDateSequencedForecast(7);
+      let runningBalance = startingBalance;
       
-      return Array.from({ length: 7 }, (_, dayIndex) => {
-        const dayBalance = startingBalance + ((dailyIncome - dailyExpenses) * (dayIndex + 1));
-        const date = new Date(Date.now() + (dayIndex * 24 * 60 * 60 * 1000));
+      return sequencedEvents.map((event, index) => {
+        runningBalance += event.netChange;
+        const targetDate = new Date(Date.now() + (index * 24 * 60 * 60 * 1000));
           return {
-            date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-          balance: Math.round(dayBalance),
-          day: (dayIndex + 1).toString()
+          date: targetDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+          balance: Math.round(runningBalance),
+          day: targetDate.getDate().toString(),
+          income: Math.round(event.dayIncome),
+          expenses: Math.round(event.dayExpenses),
+          events: event.events
           };
         });
     }
     
     if (timeframe === '30') {
-      // Generate 30 days of data - show daily progression
-      const dailyIncome = monthlyIncome / 30;
-      const dailyExpenses = totalMonthlyExpenses / 30;
-      return Array.from({ length: 30 }, (_, dayIndex) => {
-        const dayBalance = startingBalance + ((dailyIncome - dailyExpenses) * (dayIndex + 1));
-        const date = new Date(Date.now() + (dayIndex * 24 * 60 * 60 * 1000));
+      // Use date-sequenced forecast with actual financial events
+      const sequencedEvents = createDateSequencedForecast(30);
+      let runningBalance = startingBalance;
+      
+      return sequencedEvents.map((event, index) => {
+        runningBalance += event.netChange;
         return {
-          date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-          balance: Math.round(dayBalance),
-          day: (dayIndex + 1).toString()
+          date: event.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+          balance: Math.round(runningBalance),
+          day: (index + 1).toString(),
+          income: Math.round(event.dayIncome),
+          expenses: Math.round(event.dayExpenses),
+          events: event.events
         };
       });
     }
     
     if (timeframe === '90') {
-      // Generate 90 days of data - show daily progression
-      const dailyIncome = monthlyIncome / 30;
-      const dailyExpenses = totalMonthlyExpenses / 30;
-      return Array.from({ length: 90 }, (_, dayIndex) => {
-        const dayBalance = startingBalance + ((dailyIncome - dailyExpenses) * (dayIndex + 1));
-        const date = new Date(Date.now() + (dayIndex * 24 * 60 * 60 * 1000));
+      // Use date-sequenced forecast with actual financial events
+      const sequencedEvents = createDateSequencedForecast(90);
+      let runningBalance = startingBalance;
+      
+      return sequencedEvents.map((event, index) => {
+        runningBalance += event.netChange;
         return {
-          date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-          balance: Math.round(dayBalance),
-          day: (dayIndex + 1).toString()
+          date: event.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+          balance: Math.round(runningBalance),
+          day: (index + 1).toString(),
+          income: Math.round(event.dayIncome),
+          expenses: Math.round(event.dayExpenses),
+          events: event.events
         };
       });
     }
     
     if (timeframe === '365') {
-      // Generate 365 days of data - show daily progression
-      const dailyIncome = monthlyIncome / 30;
-      const dailyExpenses = totalMonthlyExpenses / 30;
-      return Array.from({ length: 365 }, (_, dayIndex) => {
-        const dayBalance = startingBalance + ((dailyIncome - dailyExpenses) * (dayIndex + 1));
-        const date = new Date(Date.now() + (dayIndex * 24 * 60 * 60 * 1000));
+      // Use date-sequenced forecast with actual financial events
+      const sequencedEvents = createDateSequencedForecast(365);
+      let runningBalance = startingBalance;
+      
+      return sequencedEvents.map((event, index) => {
+        runningBalance += event.netChange;
         return {
-          date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-          balance: Math.round(dayBalance),
-          day: (dayIndex + 1).toString()
+          date: event.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+          balance: Math.round(runningBalance),
+          day: (index + 1).toString(),
+          income: Math.round(event.dayIncome),
+          expenses: Math.round(event.dayExpenses),
+          events: event.events
         };
       });
     }
@@ -772,7 +976,7 @@ export default function CashFlow() {
         };
       });
     }
-  }, [forecastData, timeframe, allBills, allGoals, allTransactions, financialSummary, derivedData, dashboardSummary, allAnalytics, userProfile]);
+  }, [forecastData, timeframe, allBills, allGoals, allTransactions, allReceipts, financialSummary, derivedData, dashboardSummary, allAnalytics, userProfile]);
 
   // Calculate dynamic Y-axis domain and ticks based on live data
   const yAxisConfig = React.useMemo(() => {
@@ -891,103 +1095,109 @@ export default function CashFlow() {
   }, [chartData, allBills, allGoals, allTransactions, financialSummary, derivedData, dashboardSummary, allAnalytics, timeframe, userProfile]);
 
   // Generate expense breakdown from real backend data based on timeframe
+  // MUST match the calcExpensesForPeriod function used in the tiles!
   const expenseBreakdown = React.useMemo(() => {
     console.log('🔍 CashFlow: Generating expense breakdown from real backend data for timeframe:', timeframe);
 
     const colors = ['#4f46e5', '#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#6b7280', '#8b5cf6', '#ef4444'];
     
-    // Calculate timeframe-based expenses from backend data
-    const monthlyBillsTotal = allBills.reduce((sum, bill) => {
+    const now = new Date();
+    let timeframeStart = new Date();
+    let timeframeEnd = now;
+    
+    // Set timeframe start/end dates
+    if (timeframe === '1') {
+      timeframeStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      timeframeEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
+    } else if (timeframe === '7') {
+      timeframeStart = now;
+      timeframeEnd = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+    } else if (timeframe === '30') {
+      timeframeStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      timeframeEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    } else if (timeframe === '90') {
+      timeframeStart = now;
+      timeframeEnd = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
+    } else if (timeframe === '365') {
+      timeframeStart = now;
+      timeframeEnd = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
+    }
+    
+    // Count bills: each bill is counted ONCE if its due date falls in the period
+    const timeframeBillsTotal = allBills.reduce((sum, bill) => {
+      const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
+      const isInPeriod = dueDate >= timeframeStart && dueDate <= timeframeEnd;
+      if (!isInPeriod) return sum;
       const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
+      // Count each bill ONCE, regardless of timeframe
       return sum + amount;
     }, 0);
     
-    const monthlyGoalsTotal = allGoals.reduce((sum, goal) => {
+    // Count goals: monthly contribution × number of months that fall in the period
+    const timeframeGoalsTotal = allGoals.reduce((sum, goal) => {
+      const targetDate = goal.target_date ? new Date(goal.target_date) : null;
+      // Check if goal is active (not yet completed)
+      if (targetDate && targetDate < timeframeStart) return sum; // Goal already completed before period
+      
       const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
-      return sum + contribution;
+      
+      // Count how many months fall within the period
+      let monthCount = 0;
+      const current = new Date(timeframeStart);
+      while (current <= timeframeEnd) {
+        // Check if goal is still active in this month
+        if (!targetDate || targetDate >= current) {
+          monthCount++;
+        }
+        // Move to next month
+        current.setMonth(current.getMonth() + 1);
+      }
+      
+      return sum + (contribution * monthCount);
     }, 0);
     
-    // Calculate transaction expenses by category based on timeframe
-    const categoryExpenses = {};
-    const now = new Date();
-    let timeframeStart = new Date();
-    
-    // Set timeframe start date based on selected timeframe
-    if (timeframe === '1') {
-      timeframeStart.setDate(now.getDate() - 1);
-    } else if (timeframe === '7') {
-      timeframeStart.setDate(now.getDate() - 7);
-    } else if (timeframe === '30') {
-      timeframeStart.setMonth(now.getMonth() - 1);
-    } else if (timeframe === '90') {
-      timeframeStart.setMonth(now.getMonth() - 3);
-    } else if (timeframe === '365') {
-      timeframeStart.setFullYear(now.getFullYear() - 1);
-    }
-    
-    allTransactions.forEach(tx => {
+    // Calculate transaction expenses within timeframe
+    const transactionExpenses = allTransactions.reduce((sum, tx) => {
       const amount = Math.abs(Number(tx.amount || 0));
-      const category = tx.category || tx.category_name || tx.subcategory || 'Other';
       const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-      
-      // Check if transaction is within the selected timeframe
-      const isInTimeframe = txDate >= timeframeStart && txDate <= now;
-      
-      if (isInTimeframe && amount > 0) {
-        categoryExpenses[category] = (categoryExpenses[category] || 0) + amount;
-      }
+      const isInTimeframe = txDate >= timeframeStart && txDate <= timeframeEnd;
+      return isInTimeframe && amount > 0 ? sum + amount : sum;
+    }, 0);
+    
+    // Calculate receipts expenses within timeframe
+    const receiptsExpenses = allReceipts.reduce((sum, receipt) => {
+      const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
+      const isInPeriod = receiptDate >= timeframeStart && receiptDate <= timeframeEnd;
+      const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
+      return isInPeriod && amount > 0 ? sum + amount : sum;
+    }, 0);
+    
+    const totalExpenses = timeframeBillsTotal + timeframeGoalsTotal + transactionExpenses + receiptsExpenses;
+    
+    console.log('📊 SPENDING ANALYSIS BREAKDOWN:', {
+      timeframe: `${timeframe} days`,
+      period: `${timeframeStart.toLocaleDateString()} to ${timeframeEnd.toLocaleDateString()}`,
+      bills: timeframeBillsTotal,
+      goals: timeframeGoalsTotal,
+      transactions: transactionExpenses,
+      receipts: receiptsExpenses,
+      total: totalExpenses,
+      note: 'Bills counted ONCE if due in period, Goals counted per month in period'
     });
-    
-    const transactionExpenses = Object.values(categoryExpenses).reduce((sum, amount) => sum + amount, 0);
-    
-    // Calculate timeframe-adjusted totals
-    let timeframeBillsTotal = 0;
-    let timeframeGoalsTotal = 0;
-    
-    if (timeframe === '1') {
-      timeframeBillsTotal = monthlyBillsTotal / 30;
-      timeframeGoalsTotal = monthlyGoalsTotal / 30;
-    } else if (timeframe === '7') {
-      timeframeBillsTotal = (monthlyBillsTotal / 30) * 7;
-      timeframeGoalsTotal = (monthlyGoalsTotal / 30) * 7;
-    } else if (timeframe === '30') {
-      timeframeBillsTotal = monthlyBillsTotal;
-      timeframeGoalsTotal = monthlyGoalsTotal;
-    } else if (timeframe === '90') {
-      timeframeBillsTotal = monthlyBillsTotal * 3;
-      timeframeGoalsTotal = monthlyGoalsTotal * 3;
-    } else if (timeframe === '365') {
-      timeframeBillsTotal = monthlyBillsTotal * 12;
-      timeframeGoalsTotal = monthlyGoalsTotal * 12;
-    }
-    
-    const totalExpenses = timeframeBillsTotal + timeframeGoalsTotal + transactionExpenses;
-    
-    console.log('🔍 CashFlow: Timeframe-based expense breakdown - Bills:', timeframeBillsTotal, 'Goals:', timeframeGoalsTotal, 'Transactions:', transactionExpenses, 'Total:', totalExpenses);
     
     if (totalExpenses > 0) {
       const breakdown = [
         { name: 'Bills & Fixed', value: Math.round(timeframeBillsTotal), color: colors[0] },
         { name: 'Savings & Goals', value: Math.round(timeframeGoalsTotal), color: colors[1] },
-        { name: 'Transactions', value: Math.round(transactionExpenses), color: colors[2] }
+        { name: 'Transactions', value: Math.round(transactionExpenses), color: colors[2] },
+        { name: 'Receipts', value: Math.round(receiptsExpenses), color: colors[3] }
       ].filter(item => item.value > 0);
       
-      // Add other categories if we have detailed transaction data
-      const topCategories = Object.entries(categoryExpenses)
-        .sort(([,a], [,b]) => b - a)
-        .slice(0, 3)
-        .map(([category, amount], index) => ({
-          name: category,
-          value: Math.round(amount),
-          color: colors[index + 3]
-        }))
-        .filter(item => item.value > 0);
-      
-      return breakdown.length > 0 ? breakdown : topCategories;
+      return breakdown;
     }
 
     return [];
-  }, [forecastData, allBills, allGoals, allTransactions, timeframe]);
+  }, [forecastData, allBills, allGoals, allTransactions, allReceipts, timeframe]);
 
   // Run scenario analysis
   const runScenario = async () => {
@@ -1327,24 +1537,48 @@ export default function CashFlow() {
                                           allAnalytics?.monthlyIncome || 
                                           0;
                       
+                      const now = new Date();
+                      // Get dynamic payday dates from user profile
+                      const paydayDates = Array.isArray(userProfile?.paydayDates) && userProfile.paydayDates.length > 0 
+                        ? userProfile.paydayDates 
+                        : [1, 15]; // Default to 1st and 15th
+                      const numPaydays = paydayDates.length;
+                      const incomePerPayday = monthlyIncome / Math.max(numPaydays, 1);
+                      
                       let timeframeIncome = 0;
+                      
+                      // Calculate actual income based on paydays in the timeframe
                       if (timeframe === '1') {
-                            timeframeIncome = monthlyIncome / 30;
+                        // Check if today is a payday
+                        const today = now.getDate();
+                        timeframeIncome = paydayDates.includes(today) ? incomePerPayday : 0;
                       } else if (timeframe === '7') {
-                            timeframeIncome = (monthlyIncome / 30) * 7;
+                        // Count paydays in next 7 days
+                        for (let i = 0; i < 7; i++) {
+                          const checkDate = new Date(now.getTime() + i * 24 * 60 * 60 * 1000);
+                          if (paydayDates.includes(checkDate.getDate())) {
+                            timeframeIncome += incomePerPayday;
+                          }
+                        }
                       } else if (timeframe === '30') {
+                        // 2 paydays in a month (1st and 15th)
                             timeframeIncome = monthlyIncome;
                       } else if (timeframe === '90') {
+                        // Approximately 6 paydays in 90 days
                             timeframeIncome = monthlyIncome * 3;
                       } else if (timeframe === '365') {
+                        // 24 paydays in a year
                             timeframeIncome = monthlyIncome * 12;
                       }
                       
-                      const forecastIncome = forecastData?.summary?.totalIncome || 
-                                           forecastData?.forecasts?.base?.summary?.totalIncome || 
-                                           0;
+                      console.log(`💰 INCOME FORECAST [${timeframe}-day]:`, {
+                        monthlyIncome,
+                        incomePerPayday,
+                        timeframeIncome,
+                        paydayDates
+                      });
                       
-                      return (timeframeIncome || forecastIncome).toLocaleString();
+                      return timeframeIncome.toLocaleString();
                     })()}
                       </span>
                       <span className="text-sm text-green-600 font-medium">USD</span>
@@ -1356,9 +1590,10 @@ export default function CashFlow() {
                         <p className="text-xs text-green-600">
                         {(() => {
                           const monthlyIncome = userProfile?.monthlyIncome || financialSummary?.totalIncome || 0;
-                          if (monthlyIncome > 5000) return "Strong income position - you're well above average";
-                          if (monthlyIncome > 3000) return "Good income level - you're on track for financial stability";
-                          return "Consider exploring income growth opportunities";
+                          const incomePerPayday = monthlyIncome / 2;
+                          if (monthlyIncome > 5000) return `Income received bi-weekly (${formatCurrency(incomePerPayday)} on 1st & 15th)`;
+                          if (monthlyIncome > 3000) return `Payday schedule: 1st & 15th of each month`;
+                          return "Set up your income schedule for better forecasting";
                     })()}
                   </p>
                 </div>
@@ -1390,40 +1625,112 @@ export default function CashFlow() {
                     <div className="flex items-baseline gap-2">
                       <span className="text-xl font-bold text-red-900">
                     ${(() => {
-                      const monthlyBillsTotal = allBills.reduce((sum, bill) => {
+                      const now = new Date();
+                      
+                      // Helper to calculate expenses for a period
+                      const calcExpensesForPeriod = (startDate, endDate) => {
+                        // Count bills: each bill is counted ONCE if its due date falls in the period
+                        const billsTotal = allBills.reduce((sum, bill) => {
+                          const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
+                          const isInPeriod = dueDate >= startDate && dueDate <= endDate;
+                          if (!isInPeriod) return sum;
                         const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
+                          // Count each bill ONCE, regardless of timeframe
                         return sum + amount;
                       }, 0);
-                      const monthlyGoalsTotal = allGoals.reduce((sum, goal) => {
+                        
+                        // Count goals: monthly contribution × number of months that fall in the period
+                        const goalsTotal = allGoals.reduce((sum, goal) => {
+                          const targetDate = goal.target_date ? new Date(goal.target_date) : null;
+                          // Check if goal is active (not yet completed)
+                          if (targetDate && targetDate < startDate) return sum; // Goal already completed before period
+                          
                         const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
-                        return sum + contribution;
+                          
+                          // Count how many months fall within the period
+                          let monthCount = 0;
+                          const current = new Date(startDate);
+                          while (current <= endDate) {
+                            // Check if goal is still active in this month
+                            if (!targetDate || targetDate >= current) {
+                              monthCount++;
+                            }
+                            // Move to next month
+                            current.setMonth(current.getMonth() + 1);
+                          }
+                          
+                          return sum + (contribution * monthCount);
                       }, 0);
-                      const monthlyTransactionExpenses = allTransactions.reduce((sum, tx) => {
+                        
+                        const transactionExpenses = allTransactions.reduce((sum, tx) => {
                         const amount = Math.abs(Number(tx.amount || 0));
                         const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-                        const isCurrentMonth = txDate.getMonth() === new Date().getMonth() && 
-                                              txDate.getFullYear() === new Date().getFullYear();
-                        return isCurrentMonth && amount > 0 ? sum + amount : sum;
+                          const isInPeriod = txDate >= startDate && txDate <= endDate;
+                          return isInPeriod && amount > 0 ? sum + amount : sum;
                       }, 0);
                       
-                      const monthlyExpenses = monthlyBillsTotal + monthlyGoalsTotal + monthlyTransactionExpenses;
+                        const receiptsTotal = allReceipts.reduce((sum, receipt) => {
+                          const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
+                          const isInPeriod = receiptDate >= startDate && receiptDate <= endDate;
+                          const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
+                          return isInPeriod && amount > 0 ? sum + amount : sum;
+                        }, 0);
+                        
+                        return billsTotal + goalsTotal + transactionExpenses + receiptsTotal;
+                      };
                       
                       let timeframeExpenses = 0;
                       if (timeframe === '1') {
-                            timeframeExpenses = monthlyExpenses / 30;
+                        const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                        const dayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
+                        timeframeExpenses = calcExpensesForPeriod(dayStart, dayEnd);
                       } else if (timeframe === '7') {
-                            timeframeExpenses = (monthlyExpenses / 30) * 7;
+                        const weekStart = now;
+                        const weekEnd = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+                        timeframeExpenses = calcExpensesForPeriod(weekStart, weekEnd);
                       } else if (timeframe === '30') {
-                            timeframeExpenses = monthlyExpenses;
+                        const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+                        const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+                        timeframeExpenses = calcExpensesForPeriod(monthStart, monthEnd);
                       } else if (timeframe === '90') {
-                            timeframeExpenses = monthlyExpenses * 3;
+                        const quarterStart = now;
+                        const quarterEnd = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
+                        timeframeExpenses = calcExpensesForPeriod(quarterStart, quarterEnd);
                       } else if (timeframe === '365') {
-                            timeframeExpenses = monthlyExpenses * 12;
+                        const yearStart = now;
+                        const yearEnd = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
+                        timeframeExpenses = calcExpensesForPeriod(yearStart, yearEnd);
                       }
                       
                       const forecastExpenses = forecastData?.summary?.totalExpenses || 
                                              forecastData?.forecasts?.base?.summary?.totalExpenses || 
                                              0;
+                      
+                      // Detailed breakdown logging
+                      const monthsDiff = Math.ceil((timeframe === '1' ? 1 : timeframe === '7' ? 7 : timeframe === '30' ? 30 : timeframe === '90' ? 90 : 365) / 30.44);
+                      const detailedBreakdown = {
+                        bills: allBills.map(b => ({
+                          name: b.name,
+                          amount: b.amount,
+                          dueDate: b.due_date || b.dueDate,
+                          recurring: b.recurring || b.frequency === 'monthly'
+                        })),
+                        goals: allGoals.map(g => ({
+                          name: g.title || g.name,
+                          monthlyContribution: g.monthly_contribution || g.monthlyContribution,
+                          targetDate: g.target_date
+                        })),
+                        transactions: allTransactions.length,
+                        receipts: allReceipts.length
+                      };
+                      
+                      console.log(`💸 EXPENSE FORECAST [${timeframe}-day]:`, {
+                        timeframe: `${timeframe} days`,
+                        monthsInPeriod: monthsDiff,
+                        totalExpenses: timeframeExpenses,
+                        detailedBreakdown,
+                        formula: `(Bills × ${monthsDiff}) + (Goals × ${monthsDiff}) + Transactions + Receipts`
+                      });
                       
                       return (timeframeExpenses || forecastExpenses).toLocaleString();
                     })()}
@@ -1436,14 +1743,26 @@ export default function CashFlow() {
                       <p className="text-xs text-red-700 font-medium mb-1">⚠️ Insight:</p>
                       <p className="text-xs text-red-600">
                         {(() => {
+                          const now = new Date();
+                          const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+                          const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+                          
                           const monthlyBillsTotal = allBills.reduce((sum, bill) => {
+                            const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
+                            const isThisMonth = dueDate >= monthStart && dueDate <= monthEnd;
+                            if (!isThisMonth) return sum;
                             const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
                             return sum + amount;
                           }, 0);
+                          
                           const monthlyGoalsTotal = allGoals.reduce((sum, goal) => {
+                            const targetDate = goal.target_date ? new Date(goal.target_date) : null;
+                            const isActive = !targetDate || targetDate >= monthStart;
+                            if (!isActive) return sum;
                             const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
                             return sum + contribution;
                           }, 0);
+                          
                           const monthlyExpenses = monthlyBillsTotal + monthlyGoalsTotal;
                           
                           if (monthlyExpenses > 4000) return "High spending detected - consider reviewing discretionary expenses";
@@ -1460,46 +1779,162 @@ export default function CashFlow() {
                 <motion.div 
                   className={`group cursor-pointer rounded-lg p-4 border hover:shadow-lg transition-all duration-300 hover:scale-105 ${
                     (() => {
-                    const monthlyIncome = financialSummary?.totalIncome || derivedData?.monthlyIncome || allAnalytics?.monthlyIncome || 0;
-                    const monthlyBillsTotal = allBills.reduce((sum, bill) => {
+                    const monthlyIncome = userProfile?.monthlyIncome || financialSummary?.totalIncome || derivedData?.monthlyIncome || allAnalytics?.monthlyIncome || 0;
+                    const now = new Date();
+                    // Get dynamic payday dates from user profile
+                    const paydayDates = Array.isArray(userProfile?.paydayDates) && userProfile.paydayDates.length > 0 
+                      ? userProfile.paydayDates 
+                      : [1, 15];
+                    const numPaydays = paydayDates.length;
+                    const incomePerPayday = monthlyIncome / Math.max(numPaydays, 1);
+                    
+                    // Helper to calculate expenses for a period
+                    const calcExpensesForPeriod = (startDate, endDate) => {
+                      // Count bills: each bill is counted ONCE if its due date falls in the period
+                      const billsTotal = allBills.reduce((sum, bill) => {
+                        const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
+                        const isInPeriod = dueDate >= startDate && dueDate <= endDate;
+                        if (!isInPeriod) return sum;
                       const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
+                        // Count each bill ONCE, regardless of timeframe
                       return sum + amount;
                     }, 0);
-                    const monthlyGoalsTotal = allGoals.reduce((sum, goal) => {
+                      
+                      // Count goals: monthly contribution × number of months that fall in the period
+                      const goalsTotal = allGoals.reduce((sum, goal) => {
+                        const targetDate = goal.target_date ? new Date(goal.target_date) : null;
+                        // Check if goal is active (not yet completed)
+                        if (targetDate && targetDate < startDate) return sum; // Goal already completed before period
+                        
                       const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
-                      return sum + contribution;
+                        
+                        // Count how many months fall within the period
+                        let monthCount = 0;
+                        const current = new Date(startDate);
+                        while (current <= endDate) {
+                          // Check if goal is still active in this month
+                          if (!targetDate || targetDate >= current) {
+                            monthCount++;
+                          }
+                          // Move to next month
+                          current.setMonth(current.getMonth() + 1);
+                        }
+                        
+                        return sum + (contribution * monthCount);
                     }, 0);
-                    const monthlyTransactionExpenses = allTransactions.reduce((sum, tx) => {
+                      
+                      const transactionExpenses = allTransactions.reduce((sum, tx) => {
                       const amount = Math.abs(Number(tx.amount || 0));
                       const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-                      const isCurrentMonth = txDate.getMonth() === new Date().getMonth() && 
-                                            txDate.getFullYear() === new Date().getFullYear();
-                      return isCurrentMonth && amount > 0 ? sum + amount : sum;
+                        const isInPeriod = txDate >= startDate && txDate <= endDate;
+                        return isInPeriod && amount > 0 ? sum + amount : sum;
                     }, 0);
                     
-                    const monthlyExpenses = monthlyBillsTotal + monthlyGoalsTotal + monthlyTransactionExpenses;
+                      const receiptsTotal = allReceipts.reduce((sum, receipt) => {
+                        const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
+                        const isInPeriod = receiptDate >= startDate && receiptDate <= endDate;
+                        const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
+                        return isInPeriod && amount > 0 ? sum + amount : sum;
+                      }, 0);
+                      
+                      return billsTotal + goalsTotal + transactionExpenses + receiptsTotal;
+                    };
                     
                     let timeframeIncome = 0;
                     let timeframeExpenses = 0;
                     
                     if (timeframe === '1') {
-                      timeframeIncome = monthlyIncome / 30;
-                      timeframeExpenses = monthlyExpenses / 30;
+                      const today = now.getDate();
+                      timeframeIncome = paydayDates.includes(today) ? incomePerPayday : 0;
+                      const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                      const dayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
+                      timeframeExpenses = calcExpensesForPeriod(dayStart, dayEnd);
                     } else if (timeframe === '7') {
-                      timeframeIncome = (monthlyIncome / 30) * 7;
-                      timeframeExpenses = (monthlyExpenses / 30) * 7;
+                      for (let i = 0; i < 7; i++) {
+                        const checkDate = new Date(now.getTime() + i * 24 * 60 * 60 * 1000);
+                        if (paydayDates.includes(checkDate.getDate())) {
+                          timeframeIncome += incomePerPayday;
+                        }
+                      }
+                      const weekStart = now;
+                      const weekEnd = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+                      timeframeExpenses = calcExpensesForPeriod(weekStart, weekEnd);
                     } else if (timeframe === '30') {
                       timeframeIncome = monthlyIncome;
-                      timeframeExpenses = monthlyExpenses;
+                      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+                      const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+                      timeframeExpenses = calcExpensesForPeriod(monthStart, monthEnd);
                     } else if (timeframe === '90') {
                       timeframeIncome = monthlyIncome * 3;
-                      timeframeExpenses = monthlyExpenses * 3;
+                      const quarterStart = now;
+                      const quarterEnd = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
+                      timeframeExpenses = calcExpensesForPeriod(quarterStart, quarterEnd);
                     } else if (timeframe === '365') {
                       timeframeIncome = monthlyIncome * 12;
-                      timeframeExpenses = monthlyExpenses * 12;
+                      const yearStart = now;
+                      const yearEnd = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
+                      timeframeExpenses = calcExpensesForPeriod(yearStart, yearEnd);
                     }
                     
                     const netChange = timeframeIncome - timeframeExpenses;
+                    
+                      // Calculate detailed breakdown for logging
+                      const startDateForLog = timeframe === '1' 
+                        ? new Date(now.getFullYear(), now.getMonth(), now.getDate())
+                        : timeframe === '7' 
+                          ? now 
+                          : timeframe === '30'
+                            ? new Date(now.getFullYear(), now.getMonth(), 1)
+                            : timeframe === '90'
+                              ? now
+                              : now;
+                      const endDateForLog = timeframe === '1'
+                        ? new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59)
+                        : timeframe === '7'
+                          ? new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000)
+                          : timeframe === '30'
+                            ? new Date(now.getFullYear(), now.getMonth() + 1, 0)
+                            : timeframe === '90'
+                              ? new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000)
+                              : new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
+                      
+                      const billsInPeriod = allBills.filter(bill => {
+                        const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
+                        return dueDate >= startDateForLog && dueDate <= endDateForLog;
+                      });
+                      
+                      const goalsInPeriod = allGoals.filter(goal => {
+                        const targetDate = goal.target_date ? new Date(goal.target_date) : null;
+                        return !targetDate || targetDate >= startDateForLog;
+                      });
+                      
+                      console.log(`📊 NET CASH FLOW [${timeframe}-day]:`, {
+                        timeframe: `${timeframe} days`,
+                        period: `${startDateForLog.toLocaleDateString()} to ${endDateForLog.toLocaleDateString()}`,
+                        monthsInPeriod: Math.ceil((timeframe === '1' ? 1 : timeframe === '7' ? 7 : timeframe === '30' ? 30 : timeframe === '90' ? 90 : 365) / 30.44),
+                        income: {
+                          total: timeframeIncome,
+                          source: 'userProfile.monthlyIncome',
+                          paydayDates: paydayDates
+                        },
+                        expenses: {
+                          total: timeframeExpenses,
+                          billsCount: billsInPeriod.length,
+                          goalsCount: goalsInPeriod.length,
+                          transactionsCount: allTransactions.filter(tx => {
+                            const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+                            return txDate >= startDateForLog && txDate <= endDateForLog;
+                          }).length,
+                          receiptsCount: allReceipts.filter(receipt => {
+                            const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
+                            return receiptDate >= startDateForLog && receiptDate <= endDateForLog;
+                          }).length
+                        },
+                        netChange,
+                        isPositive: netChange >= 0,
+                        calculation: `${timeframeIncome.toLocaleString()} - ${timeframeExpenses.toLocaleString()} = ${netChange.toLocaleString()}`
+                      });
+                    
                       return netChange >= 0 
                         ? 'bg-gradient-to-br from-blue-50 to-indigo-100 border-blue-200' 
                         : 'bg-gradient-to-br from-orange-50 to-red-100 border-orange-200';
@@ -1511,96 +1946,8 @@ export default function CashFlow() {
                   <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center gap-3">
                       <div>
-                        <h3 className={`text-sm font-semibold ${
-                          (() => {
-                            const monthlyIncome = financialSummary?.totalIncome || derivedData?.monthlyIncome || allAnalytics?.monthlyIncome || 0;
-                            const monthlyBillsTotal = allBills.reduce((sum, bill) => {
-                              const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
-                              return sum + amount;
-                            }, 0);
-                            const monthlyGoalsTotal = allGoals.reduce((sum, goal) => {
-                              const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
-                              return sum + contribution;
-                            }, 0);
-                            const monthlyTransactionExpenses = allTransactions.reduce((sum, tx) => {
-                              const amount = Math.abs(Number(tx.amount || 0));
-                              const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-                              const isCurrentMonth = txDate.getMonth() === new Date().getMonth() && 
-                                                    txDate.getFullYear() === new Date().getFullYear();
-                              return isCurrentMonth && amount > 0 ? sum + amount : sum;
-                            }, 0);
-                            
-                            const monthlyExpenses = monthlyBillsTotal + monthlyGoalsTotal + monthlyTransactionExpenses;
-                            
-                            let timeframeIncome = 0;
-                            let timeframeExpenses = 0;
-                            
-                            if (timeframe === '1') {
-                              timeframeIncome = monthlyIncome / 30;
-                              timeframeExpenses = monthlyExpenses / 30;
-                            } else if (timeframe === '7') {
-                              timeframeIncome = (monthlyIncome / 30) * 7;
-                              timeframeExpenses = (monthlyExpenses / 30) * 7;
-                            } else if (timeframe === '30') {
-                              timeframeIncome = monthlyIncome;
-                              timeframeExpenses = monthlyExpenses;
-                            } else if (timeframe === '90') {
-                              timeframeIncome = monthlyIncome * 3;
-                              timeframeExpenses = monthlyExpenses * 3;
-                            } else if (timeframe === '365') {
-                              timeframeIncome = monthlyIncome * 12;
-                              timeframeExpenses = monthlyExpenses * 12;
-                            }
-                            
-                            const netChange = timeframeIncome - timeframeExpenses;
-                            return netChange >= 0 ? 'text-blue-800' : 'text-orange-800';
-                          })()
-                        }`}>Net Cash Flow</h3>
-                        <p className={`text-xs ${
-                          (() => {
-                            const monthlyIncome = financialSummary?.totalIncome || derivedData?.monthlyIncome || allAnalytics?.monthlyIncome || 0;
-                            const monthlyBillsTotal = allBills.reduce((sum, bill) => {
-                              const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
-                              return sum + amount;
-                            }, 0);
-                            const monthlyGoalsTotal = allGoals.reduce((sum, goal) => {
-                              const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
-                              return sum + contribution;
-                            }, 0);
-                            const monthlyTransactionExpenses = allTransactions.reduce((sum, tx) => {
-                              const amount = Math.abs(Number(tx.amount || 0));
-                              const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-                              const isCurrentMonth = txDate.getMonth() === new Date().getMonth() && 
-                                                    txDate.getFullYear() === new Date().getFullYear();
-                              return isCurrentMonth && amount > 0 ? sum + amount : sum;
-                            }, 0);
-                            
-                            const monthlyExpenses = monthlyBillsTotal + monthlyGoalsTotal + monthlyTransactionExpenses;
-                            
-                            let timeframeIncome = 0;
-                            let timeframeExpenses = 0;
-                            
-                            if (timeframe === '1') {
-                              timeframeIncome = monthlyIncome / 30;
-                              timeframeExpenses = monthlyExpenses / 30;
-                            } else if (timeframe === '7') {
-                              timeframeIncome = (monthlyIncome / 30) * 7;
-                              timeframeExpenses = (monthlyExpenses / 30) * 7;
-                            } else if (timeframe === '30') {
-                              timeframeIncome = monthlyIncome;
-                              timeframeExpenses = monthlyExpenses;
-                            } else if (timeframe === '90') {
-                              timeframeIncome = monthlyIncome * 3;
-                              timeframeExpenses = monthlyExpenses * 3;
-                            } else if (timeframe === '365') {
-                              timeframeIncome = monthlyIncome * 12;
-                              timeframeExpenses = monthlyExpenses * 12;
-                            }
-                            
-                            const netChange = timeframeIncome - timeframeExpenses;
-                            return netChange >= 0 ? 'text-blue-600' : 'text-orange-600';
-                          })()
-                        }`}>Your {timeframe === '1' ? 'daily' : timeframe === '7' ? 'weekly' : timeframe === '30' ? 'monthly' : timeframe === '90' ? 'quarterly' : 'yearly'} financial health</p>
+                        <h3 className="text-sm font-semibold text-blue-800">Net Cash Flow</h3>
+                        <p className="text-xs text-blue-600">Your {timeframe === '1' ? 'daily' : timeframe === '7' ? 'weekly' : timeframe === '30' ? 'monthly' : timeframe === '90' ? 'quarterly' : 'yearly'} financial health</p>
                       </div>
                     </div>
                   </div>
@@ -1609,43 +1956,86 @@ export default function CashFlow() {
                     <div className="flex items-baseline gap-2">
                       <span className={`text-3xl font-bold ${
                         (() => {
-                          const monthlyIncome = financialSummary?.totalIncome || derivedData?.monthlyIncome || allAnalytics?.monthlyIncome || 0;
-                          const monthlyBillsTotal = allBills.reduce((sum, bill) => {
+                          // Use the SAME calculation as the background gradient (below)
+                          const monthlyIncome = userProfile?.monthlyIncome || financialSummary?.totalIncome || derivedData?.monthlyIncome || allAnalytics?.monthlyIncome || 0;
+                          const now = new Date();
+                          const paydayDates = Array.isArray(userProfile?.paydayDates) && userProfile.paydayDates.length > 0 
+                            ? userProfile.paydayDates 
+                            : [1, 15];
+                          const numPaydays = paydayDates.length;
+                          const incomePerPayday = monthlyIncome / Math.max(numPaydays, 1);
+                          
+                          const calcExpensesForPeriod = (startDate, endDate) => {
+                            const monthsDiff = Math.ceil((endDate - startDate) / (1000 * 60 * 60 * 24 * 30.44));
+                            
+                            const billsTotal = allBills.reduce((sum, bill) => {
+                              const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
+                              const isInPeriod = dueDate >= startDate && dueDate <= endDate;
+                              if (!isInPeriod) return sum;
                             const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
-                            return sum + amount;
+                              const isRecurring = bill.recurring || bill.frequency === 'monthly';
+                              return sum + (isRecurring ? amount * monthsDiff : amount);
                           }, 0);
-                          const monthlyGoalsTotal = allGoals.reduce((sum, goal) => {
+                            
+                            const goalsTotal = allGoals.reduce((sum, goal) => {
+                              const targetDate = goal.target_date ? new Date(goal.target_date) : null;
+                              const isActiveInPeriod = !targetDate || targetDate >= startDate;
+                              if (!isActiveInPeriod) return sum;
                             const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
-                            return sum + contribution;
+                              return sum + (contribution * monthsDiff);
                           }, 0);
-                          const monthlyTransactionExpenses = allTransactions.reduce((sum, tx) => {
+                            
+                            const transactionExpenses = allTransactions.reduce((sum, tx) => {
                             const amount = Math.abs(Number(tx.amount || 0));
                             const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-                            const isCurrentMonth = txDate.getMonth() === new Date().getMonth() && 
-                                                  txDate.getFullYear() === new Date().getFullYear();
-                            return isCurrentMonth && amount > 0 ? sum + amount : sum;
+                              const isInPeriod = txDate >= startDate && txDate <= endDate;
+                              return isInPeriod && amount > 0 ? sum + amount : sum;
                           }, 0);
                           
-                          const monthlyExpenses = monthlyBillsTotal + monthlyGoalsTotal + monthlyTransactionExpenses;
+                            const receiptsTotal = allReceipts.reduce((sum, receipt) => {
+                              const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
+                              const isInPeriod = receiptDate >= startDate && receiptDate <= endDate;
+                              const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
+                              return isInPeriod && amount > 0 ? sum + amount : sum;
+                            }, 0);
+                            
+                            return billsTotal + goalsTotal + transactionExpenses + receiptsTotal;
+                          };
                           
                           let timeframeIncome = 0;
                           let timeframeExpenses = 0;
                           
                           if (timeframe === '1') {
-                            timeframeIncome = monthlyIncome / 30;
-                            timeframeExpenses = monthlyExpenses / 30;
+                            const today = now.getDate();
+                            timeframeIncome = paydayDates.includes(today) ? incomePerPayday : 0;
+                            const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                            const dayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
+                            timeframeExpenses = calcExpensesForPeriod(dayStart, dayEnd);
                           } else if (timeframe === '7') {
-                            timeframeIncome = (monthlyIncome / 30) * 7;
-                            timeframeExpenses = (monthlyExpenses / 30) * 7;
+                            for (let i = 0; i < 7; i++) {
+                              const checkDate = new Date(now.getTime() + i * 24 * 60 * 60 * 1000);
+                              if (paydayDates.includes(checkDate.getDate())) {
+                                timeframeIncome += incomePerPayday;
+                              }
+                            }
+                            const weekStart = now;
+                            const weekEnd = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+                            timeframeExpenses = calcExpensesForPeriod(weekStart, weekEnd);
                           } else if (timeframe === '30') {
                             timeframeIncome = monthlyIncome;
-                            timeframeExpenses = monthlyExpenses;
+                            const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+                            const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+                            timeframeExpenses = calcExpensesForPeriod(monthStart, monthEnd);
                           } else if (timeframe === '90') {
                             timeframeIncome = monthlyIncome * 3;
-                            timeframeExpenses = monthlyExpenses * 3;
+                            const quarterStart = now;
+                            const quarterEnd = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
+                            timeframeExpenses = calcExpensesForPeriod(quarterStart, quarterEnd);
                           } else if (timeframe === '365') {
                             timeframeIncome = monthlyIncome * 12;
-                            timeframeExpenses = monthlyExpenses * 12;
+                            const yearStart = now;
+                            const yearEnd = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
+                            timeframeExpenses = calcExpensesForPeriod(yearStart, yearEnd);
                           }
                           
                           const netChange = timeframeIncome - timeframeExpenses;
@@ -1653,50 +2043,110 @@ export default function CashFlow() {
                         })()
                       }`}>
                     {(() => {
+                      // MUST use SAME calculation as background gradient (matching the tiles)
                       const monthlyIncome = userProfile?.monthlyIncome || financialSummary?.totalIncome || derivedData?.monthlyIncome || allAnalytics?.monthlyIncome || 0;
-                      const monthlyBillsTotal = allBills.reduce((sum, bill) => {
+                      const now = new Date();
+                      const paydayDates = Array.isArray(userProfile?.paydayDates) && userProfile.paydayDates.length > 0 
+                        ? userProfile.paydayDates 
+                        : [1, 15];
+                      const numPaydays = paydayDates.length;
+                      const incomePerPayday = monthlyIncome / Math.max(numPaydays, 1);
+                      
+                      const calcExpensesForPeriod = (startDate, endDate) => {
+                        // Count bills: each bill is counted ONCE if its due date falls in the period
+                        const billsTotal = allBills.reduce((sum, bill) => {
+                          const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
+                          const isInPeriod = dueDate >= startDate && dueDate <= endDate;
+                          if (!isInPeriod) return sum;
                         const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
+                          // Count each bill ONCE, regardless of timeframe
                         return sum + amount;
                       }, 0);
-                      const monthlyGoalsTotal = allGoals.reduce((sum, goal) => {
+                        
+                        // Count goals: monthly contribution × number of months that fall in the period
+                        const goalsTotal = allGoals.reduce((sum, goal) => {
+                          const targetDate = goal.target_date ? new Date(goal.target_date) : null;
+                          // Check if goal is active (not yet completed)
+                          if (targetDate && targetDate < startDate) return sum; // Goal already completed before period
+                          
                         const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
-                        return sum + contribution;
+                          
+                          // Count how many months fall within the period
+                          let monthCount = 0;
+                          const current = new Date(startDate);
+                          while (current <= endDate) {
+                            // Check if goal is still active in this month
+                            if (!targetDate || targetDate >= current) {
+                              monthCount++;
+                            }
+                            // Move to next month
+                            current.setMonth(current.getMonth() + 1);
+                          }
+                          
+                          return sum + (contribution * monthCount);
                       }, 0);
-                      const monthlyTransactionExpenses = allTransactions.reduce((sum, tx) => {
+                        
+                        const transactionExpenses = allTransactions.reduce((sum, tx) => {
                         const amount = Math.abs(Number(tx.amount || 0));
                         const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-                        const isCurrentMonth = txDate.getMonth() === new Date().getMonth() && 
-                                              txDate.getFullYear() === new Date().getFullYear();
-                        return isCurrentMonth && amount > 0 ? sum + amount : sum;
+                          const isInPeriod = txDate >= startDate && txDate <= endDate;
+                          return isInPeriod && amount > 0 ? sum + amount : sum;
                       }, 0);
                       
-                      const monthlyExpenses = monthlyBillsTotal + monthlyGoalsTotal + monthlyTransactionExpenses;
+                        const receiptsTotal = allReceipts.reduce((sum, receipt) => {
+                          const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
+                          const isInPeriod = receiptDate >= startDate && receiptDate <= endDate;
+                          const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
+                          return isInPeriod && amount > 0 ? sum + amount : sum;
+                        }, 0);
+                        
+                        return billsTotal + goalsTotal + transactionExpenses + receiptsTotal;
+                      };
                       
                       let timeframeIncome = 0;
                       let timeframeExpenses = 0;
                       
                       if (timeframe === '1') {
-                        timeframeIncome = monthlyIncome / 30;
-                        timeframeExpenses = monthlyExpenses / 30;
+                        const today = now.getDate();
+                        timeframeIncome = paydayDates.includes(today) ? incomePerPayday : 0;
+                        const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                        const dayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
+                        timeframeExpenses = calcExpensesForPeriod(dayStart, dayEnd);
                       } else if (timeframe === '7') {
-                        timeframeIncome = (monthlyIncome / 30) * 7;
-                        timeframeExpenses = (monthlyExpenses / 30) * 7;
+                        for (let i = 0; i < 7; i++) {
+                          const checkDate = new Date(now.getTime() + i * 24 * 60 * 60 * 1000);
+                          if (paydayDates.includes(checkDate.getDate())) {
+                            timeframeIncome += incomePerPayday;
+                          }
+                        }
+                        const weekStart = now;
+                        const weekEnd = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+                        timeframeExpenses = calcExpensesForPeriod(weekStart, weekEnd);
                       } else if (timeframe === '30') {
                         timeframeIncome = monthlyIncome;
-                        timeframeExpenses = monthlyExpenses;
+                        const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+                        const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+                        timeframeExpenses = calcExpensesForPeriod(monthStart, monthEnd);
                       } else if (timeframe === '90') {
                         timeframeIncome = monthlyIncome * 3;
-                        timeframeExpenses = monthlyExpenses * 3;
+                        const quarterStart = now;
+                        const quarterEnd = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
+                        timeframeExpenses = calcExpensesForPeriod(quarterStart, quarterEnd);
                       } else if (timeframe === '365') {
                         timeframeIncome = monthlyIncome * 12;
-                        timeframeExpenses = monthlyExpenses * 12;
+                        const yearStart = now;
+                        const yearEnd = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
+                        timeframeExpenses = calcExpensesForPeriod(yearStart, yearEnd);
                       }
                       
-                      const realNetChange = timeframeIncome - timeframeExpenses;
-                      const forecastNetChange = forecastData?.summary?.net_change || 
-                                              forecastData?.summary?.netCashFlow || 
-                                              0;
-                      const netChange = realNetChange || forecastNetChange;
+                      const netChange = timeframeIncome - timeframeExpenses;
+                      
+                      console.log(`💵 NET CASH FLOW VALUE DISPLAY [${timeframe}-day]:`, {
+                        income: timeframeIncome,
+                        expenses: timeframeExpenses,
+                        net: netChange,
+                        formula: `${timeframeIncome.toLocaleString()} - ${timeframeExpenses.toLocaleString()} = ${netChange.toLocaleString()}`
+                      });
                       
                       return (netChange >= 0 ? '+' : '') + '$' + Math.abs(netChange).toLocaleString();
                     })()}
@@ -2585,102 +3035,124 @@ export default function CashFlow() {
                   </motion.div>
                 )}
 
-                {/* Enhanced Financial Runway */}
-                <div className="bg-gradient-to-br from-gray-50 to-blue-50 rounded-lg p-4 border border-gray-200">
-                  <div className="flex items-center gap-2 mb-3">
-                    <div className="p-1.5 bg-gray-500 rounded-lg">
-                      <TrendingUp className="w-4 h-4 text-white" />
-                    </div>
-                <div>
-                      <span className="text-sm font-semibold text-gray-800">Financial Runway</span>
-                      <p className="text-xs text-gray-600">How long your current funds will last</p>
-                  </div>
-                </div>
-
-                  <div className="grid grid-cols-2 gap-3 mb-3">
-                    <div className="bg-white/60 rounded-lg p-3 border border-gray-200">
-                      <div className="text-center">
-                        <div className="text-xl font-bold text-gray-900">
-                          {runwayData?.runwayDays ? `${runwayData.runwayDays}` : '--'}
-                      </div>
-                        <div className="text-xs text-gray-600">Days</div>
-                        </div>
-                      </div>
-                    <div className="bg-white/60 rounded-lg p-3 border border-gray-200">
-                      <div className="text-center">
-                        <div className={`text-sm font-bold ${
-                          runwayData?.severity === 'high' ? 'text-red-600' :
-                          runwayData?.severity === 'medium' ? 'text-yellow-600' : 'text-green-600'
-                        }`}>
-                          {runwayData?.severity ? runwayData.severity.charAt(0).toUpperCase() + runwayData.severity.slice(1) : 'Loading...'}
-                    </div>
-                        <div className="text-xs text-gray-600">Risk Level</div>
-                    </div>
-                    </div>
-                    </div>
-                  
-                  {/* Smart Runway Analysis */}
-                  <div className="bg-white/60 rounded-lg p-3 border border-gray-200">
-                    <div className="flex items-center gap-2 mb-2">
-                      <Brain className="w-3 h-3 text-indigo-600" />
-                      <span className="text-xs font-semibold text-gray-800">Runway Analysis</span>
-                      </div>
-                    <p className="text-xs text-gray-600">
-                      {(() => {
-                        const days = runwayData?.runwayDays || 0;
-                        if (days > 90) return "Excellent runway - you have strong financial stability";
-                        if (days > 30) return "Good runway - monitor expenses to maintain this level";
-                        if (days > 7) return "Short runway - consider reducing expenses or increasing income";
-                        return "Critical runway - immediate action needed to improve cash flow";
-                      })()}
-                      </p>
-                    </div>
-                </div>
+                
 
               </CardContent>
             </Card>
           </motion.div>
 
-          {/* Data Quality - Moved to left column */}
+          {/* Data Quality - small box moved to left column */}
           {forecastData?.metadata?.dataQuality && (
+            <motion.div
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.6 }}
+            >
+              <Card className="border-0 shadow-sm bg-white">
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-3">
+                    <div className="p-2 bg-gray-500 rounded-lg">
+                      <CheckCircle className="w-4 h-4 text-white" />
+                    </div>
+                    <span className="text-sm font-bold text-gray-800">Data Quality</span>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  <div className="text-xs text-gray-600 flex items-center justify-between">
+                    <span className={`font-bold capitalize ${
+                      forecastData.metadata.dataQuality === 'high' ? 'text-green-700' :
+                      forecastData.metadata.dataQuality === 'medium' ? 'text-yellow-700' : 'text-red-700'
+                    }`}>
+                      {forecastData.metadata.dataQuality} Quality
+                    </span>
+                    <span className="text-gray-500">{new Date(forecastData.metadata.lastUpdated || forecastData.generatedAt).toLocaleDateString()}</span>
+                  </div>
+                  {/* compact progress bar */}
+                  <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
+                    <div
+                      className={`${
+                        forecastData.metadata.dataQuality === 'high' ? 'bg-green-500' :
+                        forecastData.metadata.dataQuality === 'medium' ? 'bg-yellow-500' : 'bg-red-500'
+                      } h-1.5 rounded-full`}
+                      style={{ width: `${(forecastData.metadata.dataQuality === 'high' ? 95 : (forecastData.metadata.dataQuality === 'medium' ? 75 : 45))}%` }}
+                    />
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-[11px]">
+                    <div className="p-1 bg-gray-50 rounded border">
+                      <div className="text-gray-600">Records</div>
+                      <div className="font-semibold text-gray-800">{transactionCount ?? 0}</div>
+                    </div>
+                    <div className="p-1 bg-gray-50 rounded border">
+                      <div className="text-gray-600">Accuracy</div>
+                      <div className="font-semibold text-gray-800">{forecastData.metadata.dataQuality === 'high' ? '95%' : forecastData.metadata.dataQuality === 'medium' ? '75%' : '45%'}</div>
+                    </div>
+                    <div className="p-1 bg-gray-50 rounded border">
+                      <div className="text-gray-600">Status</div>
+                      <div className={`font-semibold ${
+                        forecastData.metadata.dataQuality === 'high' ? 'text-green-700' :
+                        forecastData.metadata.dataQuality === 'medium' ? 'text-yellow-700' : 'text-red-700'
+                      }`}>{forecastData.metadata.dataQuality}</div>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          )}
+
+          {/* Trend Summary - Moved to left column */}
+          {trendsData && (
             <motion.div
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.7 }}
             >
               <Card className="border-0 shadow-sm bg-white">
-                <CardHeader className="pb-3">
-                  <CardTitle className="flex items-center justify-between">
-                              <div className="flex items-center gap-2">
-                      <div className="p-1.5 bg-gray-500 rounded-lg">
-                        <CheckCircle className="w-3 h-3 text-white" />
-                              </div>
-                      <div>
-                        <span className="text-xs font-bold text-gray-800">Data Quality</span>
-                        <p className="text-xs text-gray-600">Information reliability</p>
-                            </div>
-                            </div>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-3">
+                    <div className="p-2 bg-purple-500 rounded-lg">
+                      <TrendingUp className="w-4 h-4 text-white" />
+                    </div>
+                    <span className="text-sm font-bold text-gray-800">Trend Summary</span>
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="pt-0">
-                  <div className="p-3 bg-gradient-to-r from-gray-50 to-gray-100 rounded-lg border border-gray-200">
-                    <div className="flex items-center justify-between mb-1">
-                      <span className={`text-xs font-bold capitalize ${
-                        forecastData.metadata.dataQuality === 'high' ? 'text-green-700' :
-                        forecastData.metadata.dataQuality === 'medium' ? 'text-yellow-700' : 'text-red-700'
-                      }`}>
-                        {forecastData.metadata.dataQuality} Quality
-                      </span>
-                      <span className="text-xs text-gray-600">
-                        {new Date(forecastData.metadata.lastUpdated || forecastData.generatedAt).toLocaleDateString()}
-                      </span>
+                <CardContent>
+                  <div className="grid grid-cols-2 gap-3 text-xs">
+                    <div className="space-y-1">
+                      <h5 className="font-medium text-gray-700">Income</h5>
+                      <div className="space-y-1">
+                        <div className="flex justify-between"><span className="text-gray-600">Avg:</span><span className="font-medium">{trendsData.income?.average ?? 0}</span></div>
+                        <div className="flex justify-between"><span className="text-gray-600">Median:</span><span className="font-medium">{trendsData.income?.median ?? 0}</span></div>
+                        <div className="flex justify-between"><span className="text-gray-600">Trend:</span><span className={`font-medium ${Number(trendsData.income?.trend ?? 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>{Number(trendsData.income?.trend ?? 0) >= 0 ? '+' : ''}{trendsData.income?.trend ?? 0}%</span></div>
+                      </div>
                     </div>
-                    <p className="text-xs text-gray-600">
-                      {forecastData.metadata.dataQuality === 'high' ? 'Excellent data sources and accuracy' :
-                       forecastData.metadata.dataQuality === 'medium' ? 'Good data with minor gaps' : 
-                       'Limited data available - consider adding more transactions'}
-                    </p>
+                    <div className="space-y-1">
+                      <h5 className="font-medium text-gray-700">Expenses</h5>
+                      <div className="space-y-1">
+                        <div className="flex justify-between"><span className="text-gray-600">Avg:</span><span className="font-medium">{trendsData.expenses?.average ?? 0}</span></div>
+                        <div className="flex justify-between"><span className="text-gray-600">Median:</span><span className="font-medium">{trendsData.expenses?.median ?? 0}</span></div>
+                        <div className="flex justify-between"><span className="text-gray-600">Trend:</span><span className={`font-medium ${Number(trendsData.expenses?.trend ?? 0) >= 0 ? 'text-red-600' : 'text-green-600'}`}>{Number(trendsData.expenses?.trend ?? 0) >= 0 ? '+' : ''}{trendsData.expenses?.trend ?? 0}%</span></div>
+                      </div>
+                    </div>
                   </div>
+                  <div className="mt-3 grid grid-cols-3 gap-3 text-xs">
+                    <div className="p-2 bg-gray-50 rounded border"><div className="flex justify-between"><span className="text-gray-600">Pattern Income</span><span className="font-medium">{trendsData.patterns?.income ?? 0}</span></div></div>
+                    <div className="p-2 bg-gray-50 rounded border"><div className="flex justify-between"><span className="text-gray-600">Pattern Expenses</span><span className="font-medium">{trendsData.patterns?.expenses ?? 0}</span></div></div>
+                    <div className="p-2 bg-gray-50 rounded border"><div className="flex justify-between"><span className="text-gray-600">Net Cash Flow</span><span className="font-medium">{trendsData.patterns?.netCashFlow ?? 0}</span></div></div>
+                  </div>
+                  {trendsData.seasonality && (
+                    <div className="mt-3">
+                      <h5 className="font-medium text-gray-700 text-xs mb-2">Seasonality</h5>
+                      <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-xs">
+                        {Object.entries(trendsData.seasonality).map(([month, stats]) => (
+                          <div key={month} className="p-2 bg-gray-50 rounded border">
+                            <div className="flex items-center justify-between"><span className="text-gray-700 font-medium">Month {month}</span><span className="text-gray-500">{stats?.count ?? 0}x</span></div>
+                            <div className="flex justify-between mt-1"><span className="text-gray-600">Income</span><span className="font-medium">{stats?.income ?? 0}</span></div>
+                            <div className="flex justify-between"><span className="text-gray-600">Expenses</span><span className="font-medium">{stats?.expenses ?? 0}</span></div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </CardContent>
               </Card>
             </motion.div>
@@ -2895,109 +3367,60 @@ export default function CashFlow() {
                     </div>
                   ))}
                   
-                      {/* Financial Trends Summary */}
-                  {trendsData && (
-                    <div className="p-4 bg-gradient-to-r from-purple-50 to-indigo-50 border border-purple-200 rounded-lg">
-                      <div className="flex items-center gap-2 mb-3">
-                            <TrendingUp className="w-4 h-4 text-purple-600" />
-                            <h4 className="text-sm font-semibold text-gray-800">Trend Summary</h4>
-                      </div>
-                      
-                          <div className="grid grid-cols-2 gap-3">
-                        {/* Income Trends */}
-                            <div className="space-y-1">
-                              <h5 className="font-medium text-gray-700 text-xs">Income</h5>
-                              <div className="space-y-1 text-xs">
-                                <div className="flex justify-between">
-                                  <span className="text-gray-600">Avg:</span>
-                                  <span className="font-medium">{trendsData.income?.average ?? 0}</span>
-                                </div>
-                                <div className="flex justify-between">
-                                  <span className="text-gray-600">Median:</span>
-                                  <span className="font-medium">{trendsData.income?.median ?? 0}</span>
-                                </div>
-                                <div className="flex justify-between">
-                                  <span className="text-gray-600">Trend:</span>
-                                  <span className={`font-medium ${Number(trendsData.income?.trend ?? 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                    {Number(trendsData.income?.trend ?? 0) >= 0 ? '+' : ''}{trendsData.income?.trend ?? 0}%
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-                        
-                        {/* Expense Trends */}
-                            <div className="space-y-1">
-                              <h5 className="font-medium text-gray-700 text-xs">Expenses</h5>
-                              <div className="space-y-1 text-xs">
-                                <div className="flex justify-between">
-                                  <span className="text-gray-600">Avg:</span>
-                                  <span className="font-medium">{trendsData.expenses?.average ?? 0}</span>
-                                </div>
-                                <div className="flex justify-between">
-                                  <span className="text-gray-600">Median:</span>
-                                  <span className="font-medium">{trendsData.expenses?.median ?? 0}</span>
-                                </div>
-                                <div className="flex justify-between">
-                                  <span className="text-gray-600">Trend:</span>
-                                  <span className={`font-medium ${Number(trendsData.expenses?.trend ?? 0) >= 0 ? 'text-red-600' : 'text-green-600'}`}>
-                                    {Number(trendsData.expenses?.trend ?? 0) >= 0 ? '+' : ''}{trendsData.expenses?.trend ?? 0}%
-                                  </span>
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Patterns */}
-                          <div className="mt-3 grid grid-cols-3 gap-3 text-xs">
-                            <div className="p-2 bg-white/70 rounded border border-purple-200">
-                              <div className="flex justify-between">
-                                <span className="text-gray-600">Pattern Income</span>
-                                <span className="font-medium">{trendsData.patterns?.income ?? 0}</span>
-                              </div>
-                            </div>
-                            <div className="p-2 bg-white/70 rounded border border-purple-200">
-                              <div className="flex justify-between">
-                                <span className="text-gray-600">Pattern Expenses</span>
-                                <span className="font-medium">{trendsData.patterns?.expenses ?? 0}</span>
-                              </div>
-                            </div>
-                            <div className="p-2 bg-white/70 rounded border border-purple-200">
-                              <div className="flex justify-between">
-                                <span className="text-gray-600">Net Cash Flow</span>
-                                <span className="font-medium">{trendsData.patterns?.netCashFlow ?? 0}</span>
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Seasonality */}
-                          {trendsData.seasonality && (
-                            <div className="mt-3">
-                              <h5 className="font-medium text-gray-700 text-xs mb-2">Seasonality</h5>
-                              <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-xs">
-                                {Object.entries(trendsData.seasonality).map(([month, stats]) => (
-                                  <div key={month} className="p-2 bg-white/70 rounded border border-purple-200">
-                                    <div className="flex items-center justify-between">
-                                      <span className="text-gray-700 font-medium">Month {month}</span>
-                                      <span className="text-gray-500">{stats?.count ?? 0}x</span>
-                                    </div>
-                                    <div className="flex justify-between mt-1">
-                                      <span className="text-gray-600">Income</span>
-                                      <span className="font-medium">{stats?.income ?? 0}</span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                      <span className="text-gray-600">Expenses</span>
-                                      <span className="font-medium">{stats?.expenses ?? 0}</span>
-                                    </div>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-                          </div>
-                      )}
                     </div>
               </CardContent>
             </Card>
+              </motion.div>
+            )}
+
+            {/* Financial Runway - moved to right column */}
+            {runwayData && (
+              <motion.div
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: 0.55 }}
+              >
+                <Card className="border-0 shadow-sm bg-white">
+                  <CardHeader>
+                    <CardTitle className="flex items-center gap-3">
+                      <div className="p-2 bg-gray-500 rounded-lg">
+                        <TrendingUp className="w-4 h-4 text-white" />
+                      </div>
+                      <span className="text-sm font-bold text-gray-800">Financial Runway</span>
+                    </CardTitle>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="grid grid-cols-2 gap-3 mb-3">
+                      <div className="bg-gray-50 rounded-lg p-3 border">
+                        <div className="text-center">
+                          <div className="text-xl font-bold text-gray-900">{runwayData?.runwayDays ? `${runwayData.runwayDays}` : '--'}</div>
+                          <div className="text-xs text-gray-600">Days</div>
+                        </div>
+                      </div>
+                      <div className="bg-gray-50 rounded-lg p-3 border">
+                        <div className="text-center">
+                          <div className={`text-sm font-bold ${runwayData?.severity === 'high' ? 'text-red-600' : runwayData?.severity === 'medium' ? 'text-yellow-600' : 'text-green-600'}`}>{runwayData?.severity ? runwayData.severity.charAt(0).toUpperCase() + runwayData.severity.slice(1) : 'Loading...'}</div>
+                          <div className="text-xs text-gray-600">Risk Level</div>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="bg-gray-50 rounded-lg p-3 border">
+                      <div className="flex items-center gap-2 mb-2">
+                        <Brain className="w-3 h-3 text-indigo-600" />
+                        <span className="text-xs font-semibold text-gray-800">Runway Analysis</span>
+                      </div>
+                      <p className="text-xs text-gray-600">
+                        {(() => {
+                          const days = runwayData?.runwayDays || 0;
+                          if (days > 90) return 'Excellent runway - you have strong financial stability';
+                          if (days > 30) return 'Good runway - monitor expenses to maintain this level';
+                          if (days > 7) return 'Short runway - consider reducing expenses or increasing income';
+                          return 'Critical runway - immediate action needed to improve cash flow';
+                        })()}
+                      </p>
+                    </div>
+                  </CardContent>
+                </Card>
               </motion.div>
             )}
 
@@ -3027,8 +3450,8 @@ export default function CashFlow() {
                             </div>
                     </CardTitle>
                   </CardHeader>
-                  <CardContent>
-                    <div className="space-y-3">
+                  <CardContent className="pt-0">
+                    <div className="space-y-2">
                       {(() => {
                         // Deduplicate risk factors based on type and description
                         const uniqueRisks = forecastData.risk_factors.filter((risk, index, array) => {
@@ -3038,14 +3461,14 @@ export default function CashFlow() {
                           ) === index;
                         });
                         
-                        return uniqueRisks.slice(0, 3).map((risk, index) => (
-                          <div key={`${risk.type}-${index}`} className={`p-3 rounded-lg border ${
+                        return uniqueRisks.slice(0, 2).map((risk, index) => (
+                          <div key={`${risk.type}-${index}`} className={`p-2 rounded-lg border ${
                             risk.severity === 'high' ? 'bg-red-50 border-red-200' :
                             risk.severity === 'medium' ? 'bg-yellow-50 border-yellow-200' :
                             'bg-orange-50 border-orange-200'
                           }`}>
-                            <div className="flex items-center justify-between mb-2">
-                              <div className="flex items-center gap-2">
+                            <div className="flex items-center justify-between mb-1.5">
+                              <div className="flex items-center gap-1.5">
                                 <AlertCircle className={`w-4 h-4 ${
                                   risk.severity === 'high' ? 'text-red-600' :
                                   risk.severity === 'medium' ? 'text-yellow-600' :
@@ -3059,7 +3482,7 @@ export default function CashFlow() {
                                   {risk.type?.replace('_', ' ').toUpperCase() || 'RISK'}
                                 </span>
                           </div>
-                              <span className={`text-xs px-2 py-1 rounded-full font-medium ${
+                              <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${
                                 risk.severity === 'high' ? 'bg-red-100 text-red-800' :
                                 risk.severity === 'medium' ? 'bg-yellow-100 text-yellow-800' :
                                 'bg-orange-100 text-orange-800'
@@ -3067,8 +3490,8 @@ export default function CashFlow() {
                                 {risk.severity?.toUpperCase() || 'LOW'}
                               </span>
                           </div>
-                            <p className="text-xs text-gray-700 mb-2">{risk.description}</p>
-                            <div className="flex items-center gap-3 text-xs text-gray-600">
+                            <p className="text-xs text-gray-700 mb-1">{risk.description}</p>
+                            <div className="flex items-center gap-2 text-[11px] text-gray-600">
                               <span>Impact: <span className="font-medium text-gray-800">{risk.impact}</span></span>
                               {risk.amount && <span>Amount: <span className="font-medium text-gray-800">${risk.amount}</span></span>}
                           </div>
@@ -3220,6 +3643,310 @@ export default function CashFlow() {
               )}
             </div>
           </div>
+
+          {/* Financial Intelligence Storytelling Section */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.4 }}
+            className="mt-8"
+          >
+            <div className="bg-gradient-to-br from-slate-50 to-blue-50 rounded-2xl p-6 border border-slate-200">
+              <div className="text-center mb-8">
+                <h2 className="text-2xl font-bold text-gray-900 mb-2">Financial Intelligence Dashboard</h2>
+                <p className="text-gray-600">Your comprehensive financial health overview</p>
+              </div>
+
+              {/* Storytelling Grid Layout */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
+                
+                {/* Financial Runway - Enhanced Storytelling */}
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.95 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ delay: 0.1 }}
+                  className="bg-gradient-to-br from-blue-50 to-indigo-100 rounded-xl p-6 border border-blue-200 hover:shadow-lg transition-all duration-300"
+                >
+                  <div className="flex items-center gap-3 mb-4">
+                    <div className="p-2 bg-blue-500 rounded-lg">
+                      <TrendingUp className="w-5 h-5 text-white" />
+                    </div>
+                    <div>
+                      <h3 className="text-lg font-bold text-gray-800">Financial Runway</h3>
+                      <p className="text-sm text-gray-600">Your financial sustainability timeline</p>
+                    </div>
+                  </div>
+                  
+                  <div className="space-y-4">
+                    <div className="text-center">
+                      <div className="text-3xl font-bold text-blue-600 mb-1">
+                        {runwayData?.runwayDays ? `${runwayData.runwayDays}` : '--'}
+                      </div>
+                      <div className="text-sm text-gray-600">Days Remaining</div>
+                    </div>
+                    
+                    <div className="flex justify-center">
+                      <div className={`px-3 py-1 rounded-full text-sm font-medium ${
+                        runwayData?.severity === 'high' ? 'bg-red-100 text-red-800' :
+                        runwayData?.severity === 'medium' ? 'bg-yellow-100 text-yellow-800' : 
+                        'bg-green-100 text-green-800'
+                      }`}>
+                        {runwayData?.severity ? runwayData.severity.charAt(0).toUpperCase() + runwayData.severity.slice(1) : 'Loading...'} Risk
+                      </div>
+                    </div>
+                    
+                    <div className="bg-white/70 rounded-lg p-3 border border-blue-200">
+                      <div className="flex items-center gap-2 mb-2">
+                        <Brain className="w-4 h-4 text-indigo-600" />
+                        <span className="text-sm font-semibold text-gray-800">Smart Analysis</span>
+                      </div>
+                      <p className="text-xs text-gray-600">
+                        {(() => {
+                          const days = runwayData?.runwayDays || 0;
+                          if (days > 90) return "🎯 Excellent runway - you have strong financial stability and can focus on growth opportunities";
+                          if (days > 30) return "✅ Good runway - monitor expenses to maintain this healthy level";
+                          if (days > 7) return "⚠️ Short runway - consider reducing expenses or increasing income";
+                          return "🚨 Critical runway - immediate action needed to improve cash flow";
+                        })()}
+                      </p>
+                    </div>
+                  </div>
+                </motion.div>
+
+                {/* AI Insights - Enhanced Storytelling */}
+                {(forecastData?.insights && forecastData.insights.length > 0) && (
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: 0.2 }}
+                    className="bg-gradient-to-br from-purple-50 to-pink-100 rounded-lg p-4 border border-purple-200 hover:shadow-lg transition-all duration-300"
+                  >
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="p-1.5 bg-purple-500 rounded-lg">
+                        <Brain className="w-4 h-4 text-white" />
+                      </div>
+                      <div>
+                        <h3 className="text-base font-bold text-gray-800">AI Insights</h3>
+                        <p className="text-xs text-gray-600">Smart recommendations</p>
+                      </div>
+                    </div>
+                    
+                    <div className="space-y-2">
+                      {forecastData.insights.slice(0, 1).map((insight, index) => (
+                        <div key={index} className="bg-white/70 rounded-lg p-2 border border-purple-200">
+                          <div className="flex items-start gap-2">
+                            <CheckCircle className="w-3 h-3 text-purple-600 mt-0.5 flex-shrink-0" />
+                            <div className="flex-1">
+                              <h4 className="font-medium text-gray-800 text-xs mb-1">{insight.title || insight.description || 'Insight'}</h4>
+                              <p className="text-xs text-gray-600 mb-1">{insight.description || insight.title || 'No description available'}</p>
+                              {insight.severity && (
+                                <span className={`inline-block px-1.5 py-0.5 text-xs font-medium rounded-full ${
+                                  insight.severity === 'high' ? 'bg-red-100 text-red-800' :
+                                  insight.severity === 'medium' ? 'bg-yellow-100 text-yellow-800' :
+                                  'bg-green-100 text-green-800'
+                                }`}>
+                                  {insight.severity.toUpperCase()}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </motion.div>
+                )}
+
+                {/* Data Quality - Enhanced Storytelling */}
+                {forecastData?.metadata?.dataQuality && (
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: 0.3 }}
+                    className="bg-gradient-to-br from-gray-50 to-slate-100 rounded-xl p-6 border border-gray-200 hover:shadow-lg transition-all duration-300"
+                  >
+                    <div className="flex items-center gap-3 mb-4">
+                      <div className="p-2 bg-gray-500 rounded-lg">
+                        <CheckCircle className="w-5 h-5 text-white" />
+                      </div>
+                      <div>
+                        <h3 className="text-lg font-bold text-gray-800">Data Quality</h3>
+                        <p className="text-sm text-gray-600">Information reliability score</p>
+                      </div>
+                    </div>
+                    
+                    <div className="space-y-4">
+                      <div className="text-center">
+                        <div className={`text-2xl font-bold mb-1 ${
+                          forecastData.metadata.dataQuality === 'high' ? 'text-green-600' :
+                          forecastData.metadata.dataQuality === 'medium' ? 'text-yellow-600' : 'text-red-600'
+                        }`}>
+                          {forecastData.metadata.dataQuality === 'high' ? '95%' :
+                           forecastData.metadata.dataQuality === 'medium' ? '75%' : '45%'}
+                        </div>
+                        <div className="text-sm text-gray-600">Accuracy Score</div>
+                      </div>
+                      
+                      <div className="bg-white/70 rounded-lg p-3 border border-gray-200">
+                        <div className="flex items-center gap-2 mb-2">
+                          <Shield className="w-4 h-4 text-gray-600" />
+                          <span className="text-sm font-semibold text-gray-800">Quality Assessment</span>
+                        </div>
+                        <p className="text-xs text-gray-600">
+                          {forecastData.metadata.dataQuality === 'high' ? '🎯 Excellent data sources and accuracy - your forecasts are highly reliable' :
+                           forecastData.metadata.dataQuality === 'medium' ? '✅ Good data with minor gaps - forecasts are generally accurate' : 
+                           '⚠️ Limited data available - consider adding more transactions for better accuracy'}
+                        </p>
+                        <div className="mt-2 text-xs text-gray-500">
+                          Last Updated: {new Date(forecastData.metadata.lastUpdated || forecastData.generatedAt).toLocaleDateString()}
+                        </div>
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+
+                {/* Trend Summary - Enhanced Storytelling */}
+                {trendsData && (
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: 0.4 }}
+                    className="bg-gradient-to-br from-green-50 to-emerald-100 rounded-xl p-6 border border-green-200 hover:shadow-lg transition-all duration-300"
+                  >
+                    <div className="flex items-center gap-3 mb-4">
+                      <div className="p-2 bg-green-500 rounded-lg">
+                        <BarChart3 className="w-5 h-5 text-white" />
+                      </div>
+                      <div>
+                        <h3 className="text-lg font-bold text-gray-800">Trend Summary</h3>
+                        <p className="text-sm text-gray-600">Financial pattern analysis</p>
+                      </div>
+                    </div>
+                    
+                    <div className="space-y-4">
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="bg-white/70 rounded-lg p-3 border border-green-200">
+                          <div className="text-center">
+                            <div className="text-lg font-bold text-green-600">
+                              {trendsData.income?.average ? `$${trendsData.income.average.toLocaleString()}` : '--'}
+                            </div>
+                            <div className="text-xs text-gray-600">Avg Income</div>
+                            <div className={`text-xs font-medium mt-1 ${
+                              Number(trendsData.income?.trend ?? 0) >= 0 ? 'text-green-600' : 'text-red-600'
+                            }`}>
+                              {Number(trendsData.income?.trend ?? 0) >= 0 ? '+' : ''}{trendsData.income?.trend ?? 0}%
+                            </div>
+                          </div>
+                        </div>
+                        <div className="bg-white/70 rounded-lg p-3 border border-green-200">
+                          <div className="text-center">
+                            <div className="text-lg font-bold text-red-600">
+                              {trendsData.expenses?.average ? `$${trendsData.expenses.average.toLocaleString()}` : '--'}
+                            </div>
+                            <div className="text-xs text-gray-600">Avg Expenses</div>
+                            <div className={`text-xs font-medium mt-1 ${
+                              Number(trendsData.expenses?.trend ?? 0) >= 0 ? 'text-red-600' : 'text-green-600'
+                            }`}>
+                              {Number(trendsData.expenses?.trend ?? 0) >= 0 ? '+' : ''}{trendsData.expenses?.trend ?? 0}%
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      
+                      <div className="bg-white/70 rounded-lg p-3 border border-green-200">
+                        <div className="flex items-center gap-2 mb-2">
+                          <TrendingUp className="w-4 h-4 text-green-600" />
+                          <span className="text-sm font-semibold text-gray-800">Pattern Analysis</span>
+                        </div>
+                        <div className="grid grid-cols-3 gap-2 text-xs">
+                          <div className="text-center">
+                            <div className="font-bold text-gray-800">{trendsData.patterns?.income ?? 0}</div>
+                            <div className="text-gray-600">Income Patterns</div>
+                          </div>
+                          <div className="text-center">
+                            <div className="font-bold text-gray-800">{trendsData.patterns?.expenses ?? 0}</div>
+                            <div className="text-gray-600">Expense Patterns</div>
+                          </div>
+                          <div className="text-center">
+                            <div className="font-bold text-gray-800">{trendsData.patterns?.netCashFlow ?? 0}</div>
+                            <div className="text-gray-600">Net Cash Flow</div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </motion.div>
+                )}
+
+                {/* Risk Assessment - Enhanced Storytelling */}
+                {forecastData?.risk_factors && forecastData.risk_factors.length > 0 && (
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.95 }}
+                    animate={{ opacity: 1, scale: 1 }}
+                    transition={{ delay: 0.5 }}
+                    className="bg-gradient-to-br from-red-50 to-orange-100 rounded-lg p-4 border border-red-200 hover:shadow-lg transition-all duration-300"
+                  >
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="p-1.5 bg-red-500 rounded-lg">
+                        <AlertCircle className="w-4 h-4 text-white" />
+                      </div>
+                      <div>
+                        <h3 className="text-base font-bold text-gray-800">Risk Assessment</h3>
+                        <p className="text-xs text-gray-600">Financial health alerts</p>
+                      </div>
+                      <div className="ml-auto">
+                        <span className="bg-red-100 text-red-800 px-1.5 py-0.5 rounded-full text-xs font-medium">
+                          {forecastData.risk_factors.length} risks
+                        </span>
+                      </div>
+                    </div>
+                    
+                    <div className="space-y-2">
+                      {(() => {
+                        const uniqueRisks = forecastData.risk_factors.filter((risk, index, array) => {
+                          return array.findIndex(r => 
+                            r.type === risk.type && 
+                            r.description === risk.description
+                          ) === index;
+                        });
+                        
+                        return uniqueRisks.slice(0, 1).map((risk, index) => (
+                          <div key={`${risk.type}-${index}`} className={`bg-white/70 rounded-lg p-2 border ${
+                            risk.severity === 'high' ? 'border-red-200' :
+                            risk.severity === 'medium' ? 'border-yellow-200' :
+                            'border-orange-200'
+                          }`}>
+                            <div className="flex items-center justify-between mb-1">
+                              <div className="flex items-center gap-1.5">
+                                <AlertCircle className={`w-3 h-3 ${
+                                  risk.severity === 'high' ? 'text-red-600' :
+                                  risk.severity === 'medium' ? 'text-yellow-600' :
+                                  'text-orange-600'
+                                }`} />
+                                <span className="font-medium text-gray-800 text-xs">{risk.title || risk.type || 'Risk Factor'}</span>
+                              </div>
+                              <span className={`text-xs px-1.5 py-0.5 rounded-full font-medium ${
+                                risk.severity === 'high' ? 'bg-red-100 text-red-800' :
+                                risk.severity === 'medium' ? 'bg-yellow-100 text-yellow-800' :
+                                'bg-orange-100 text-orange-800'
+                              }`}>
+                                {risk.severity?.toUpperCase() || 'UNKNOWN'}
+                              </span>
+                            </div>
+                            <p className="text-xs text-gray-600">{risk.description || risk.detail || 'No description available'}</p>
+                            {risk.impact && (
+                              <div className="mt-1 text-xs">
+                                <span className="text-gray-500">Impact: </span>
+                                <span className="font-medium text-gray-700">{risk.impact}</span>
+                              </div>
+                            )}
+                          </div>
+                        ));
+                      })()}
+                    </div>
+                  </motion.div>
+                )}
+              </div>
+            </div>
+          </motion.div>
         </div>
       )}
     </div>

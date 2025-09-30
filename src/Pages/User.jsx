@@ -40,6 +40,8 @@ export default function User() {
     location: '',
     avatar: '',
     monthlyIncome: '',
+    payFrequency: 'bi-weekly',
+    paydayDates: [1, 15],
     savingsTarget: '',
     riskTolerance: 'low',
     financialGoals: [],
@@ -88,6 +90,8 @@ export default function User() {
 
         // Convert string numbers to numbers for display - keep as strings for form inputs
         const monthlyIncome = profile.monthlyIncome || '';
+        const payFrequency = profile.payFrequency || 'bi-weekly';
+        const paydayDates = profile.paydayDates || [1, 15];
         const savingsTarget = profile.savingsTarget || '';
 
         // Format date for date input (YYYY-MM-DD format)
@@ -128,6 +132,8 @@ export default function User() {
           location: profile.location || '',
           avatar: profile.avatar || profile.profilePictureUrl || '',
           monthlyIncome: monthlyIncome,
+          payFrequency: payFrequency,
+          paydayDates: paydayDates,
           savingsTarget: savingsTarget,
           riskTolerance: profile.riskTolerance || 'low',
           financialGoals: profile.financialGoals || [],
@@ -375,6 +381,7 @@ export default function User() {
   // State for activity modal
   const [isActivityModalOpen, setIsActivityModalOpen] = useState(false);
   const [autoSavingsEnabled, setAutoSavingsEnabled] = useState(true);
+  const [splitEngineEnabled, setSplitEngineEnabled] = useState(true);
 
   const handleLogout = async () => {
     if (!logout) {
@@ -1188,6 +1195,48 @@ export default function User() {
               </div>
 
               <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Pay Frequency</label>
+                {isEditingProfile ? (
+                  <select
+                    value={profileData.payFrequency}
+                    onChange={(e) => setProfileData(prev => ({ ...prev, payFrequency: e.target.value }))}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  >
+                    <option value="weekly">Weekly</option>
+                    <option value="bi-weekly">Bi-Weekly (1st & 15th)</option>
+                    <option value="monthly">Monthly</option>
+                    <option value="bi-monthly">Bi-Monthly</option>
+                  </select>
+                ) : (
+                  <p className="text-gray-900 capitalize">
+                    {profileData.payFrequency === 'bi-weekly' ? 'Bi-Weekly (1st & 15th)' : profileData.payFrequency || 'Bi-weekly'}
+                  </p>
+                )}
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Payday Dates</label>
+                {isEditingProfile ? (
+                  <input
+                    type="text"
+                    value={Array.isArray(profileData.paydayDates) ? profileData.paydayDates.join(', ') : '1, 15'}
+                    onChange={(e) => {
+                      const dates = e.target.value.split(',').map(d => parseInt(d.trim())).filter(d => !isNaN(d) && d >= 1 && d <= 31);
+                      setProfileData(prev => ({ ...prev, paydayDates: dates }));
+                    }}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                    placeholder="e.g., 1, 15"
+                  />
+                ) : (
+                  <p className="text-gray-900">
+                    {Array.isArray(profileData.paydayDates) && profileData.paydayDates.length > 0 
+                      ? profileData.paydayDates.map(d => `${d}${d === 1 ? 'st' : d === 2 ? 'nd' : d === 3 ? 'rd' : 'th'}`).join(', ') 
+                      : '1st, 15th'}
+                  </p>
+                )}
+              </div>
+
+              <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Savings Target</label>
                 {isEditingProfile ? (
                   <input
@@ -1429,17 +1478,29 @@ export default function User() {
           </div>
         </div>
 
-        {/* Activity Status */}
+        {/* Split Engine (with toggle) */}
         <div className="bg-gray-100 rounded-xl p-3 mb-4">
           <div className="flex items-center gap-3">
             <div className="w-7 h-7 bg-green-500 rounded-full flex items-center justify-center">
               <Settings className="w-3.5 h-3.5 text-white" />
             </div>
-            <div>
-              <div className="font-semibold text-gray-900 text-sm">Enabled Split Engine</div>
-              <div className="text-xs text-gray-500">Feature activated</div>
+            <div className="flex-1">
+              <div className="font-semibold text-gray-900 text-sm">Split Engine</div>
+              <div className="text-xs text-gray-500">Auto‑distribute income into buckets</div>
             </div>
-            <div className="ml-auto text-xs text-gray-500">3w ago</div>
+            <button
+              onClick={() => setSplitEngineEnabled(prev => !prev)}
+              className={`relative inline-flex h-6 w-11 items-center rounded-full overflow-hidden transition-colors ${
+                splitEngineEnabled ? 'bg-blue-600' : 'bg-gray-300'
+              }`}
+              aria-label="Toggle Split Engine"
+            >
+              <span
+                className={`inline-block h-6 w-6 transform rounded-full bg-white transition-transform ${
+                  splitEngineEnabled ? 'translate-x-[20px]' : 'translate-x-0'
+                }`}
+              />
+            </button>
           </div>
         </div>
 

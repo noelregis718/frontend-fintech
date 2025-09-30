@@ -29,7 +29,8 @@ export default function Dashboard() {
     isLoading: dashboardLoading, 
     hasError: dashboardError,
     errorMessage,
-    refreshData
+    refreshData,
+    billsCount
   } = useDashboardData();
 
   console.log('🔄 Dashboard: Dashboard data state:', {
@@ -105,6 +106,7 @@ export default function Dashboard() {
           financialSummary={financialSummary}
           loading={dashboardLoading}
           error={dashboardError}
+          billsCount={billsCount}
         />
 
 

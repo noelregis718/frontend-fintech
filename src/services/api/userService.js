@@ -71,6 +71,8 @@ class UserService {
         location: responseData.data?.location || responseData.location || '',
         avatar: responseData.data?.avatar_url || responseData.data?.picture_url || responseData.avatar_url || responseData.picture_url || responseData.data?.avatar || responseData.avatar || responseData.data?.profilePictureUrl || responseData.profilePictureUrl || '',
         monthlyIncome: responseData.data?.monthlyIncome || responseData.monthlyIncome || '',
+        payFrequency: responseData.data?.payFrequency || responseData.payFrequency || responseData.data?.pay_frequency || responseData.pay_frequency || 'bi-weekly',
+        paydayDates: responseData.data?.paydayDates || responseData.paydayDates || responseData.data?.payday_dates || responseData.payday_dates || [1, 15],
         savingsTarget: responseData.data?.savingsTarget || responseData.savingsTarget || '',
         riskTolerance: responseData.data?.riskTolerance || responseData.riskTolerance || 'low',
         financialGoals: responseData.data?.financialGoals || responseData.financialGoals || [],

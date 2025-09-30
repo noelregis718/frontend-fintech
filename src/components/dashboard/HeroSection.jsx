@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 
-export default function HeroSection({ user, financialSummary, loading, error }) {
+export default function HeroSection({ user, financialSummary, loading, error, billsCount = 0 }) {
   const [showBalance, setShowBalance] = useState(true);
   const navigate = useNavigate();
   
@@ -77,7 +77,7 @@ export default function HeroSection({ user, financialSummary, loading, error }) 
                       {loading ? (
                         <Loader2 className="w-4 h-4 animate-spin" />
                       ) : (
-                        `${monthlyExpenses > 0 ? 'Multiple' : '0'} bills auto-scheduled`
+                        `${billsCount} bills auto-scheduled`
                       )}
                     </span>
                   </div>

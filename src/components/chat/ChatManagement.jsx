@@ -27,23 +27,23 @@ const ChatManagement = ({ compactMode = false, initialPrompt = '', showHeader = 
   };
 
   return (
-    <div className={`border rounded-xl bg-white ${compactMode ? '' : 'shadow-sm'}`}>
+    <div className={`border rounded-2xl bg-white ${compactMode ? '' : 'shadow-[0_10px_30px_rgba(2,6,23,0.06)]'} overflow-hidden`}>
       {showHeader && (
-        <div className="px-3 py-2 border-b bg-gray-50 rounded-t-xl flex items-center justify-between">
+        <div className="px-3 py-2 border-b bg-gradient-to-r from-purple-50 to-indigo-50 rounded-t-2xl flex items-center justify-between">
           <div className="text-sm font-semibold text-gray-800">AI Chat</div>
         </div>
       )}
-      <div className={`p-3 overflow-y-auto ${maxHeightClass} space-y-2`}>
+      <div className={`p-3 overflow-y-auto ${maxHeightClass} space-y-2`}> 
         {messages.map((m, i) => (
-          <div key={i} className={`text-sm ${m.role === 'assistant' ? 'text-gray-800' : 'text-gray-900'}`}>
-            <span className={`font-medium ${m.role === 'assistant' ? 'text-purple-600' : 'text-blue-600'}`}>
-              {m.role === 'assistant' ? 'AI' : 'You'}:
-            </span>{' '}
-            <span>{m.content}</span>
+          <div key={i} className={`text-sm flex ${m.role === 'assistant' ? 'justify-start' : 'justify-end'}`}>
+            <div className={`${m.role === 'assistant' ? 'bg-purple-50 text-gray-800' : 'bg-indigo-600 text-white'} px-3 py-2 rounded-xl max-w-[85%] shadow-sm`}>
+              <span className="font-medium mr-1">{m.role === 'assistant' ? 'AI' : 'You'}:</span>
+              <span>{m.content}</span>
+            </div>
           </div>
         ))}
       </div>
-      <form onSubmit={handleSend} className="flex items-center gap-2 p-3 border-t">
+      <form onSubmit={handleSend} className="flex items-center gap-2 p-3 border-t bg-white/70">
         <input
           id="chat-input"
           value={input}
@@ -53,7 +53,7 @@ const ChatManagement = ({ compactMode = false, initialPrompt = '', showHeader = 
         />
         <button
           type="submit"
-          className="px-3 py-2 text-sm rounded-md bg-purple-600 text-white hover:bg-purple-700"
+          className="px-3 py-2 text-sm rounded-md bg-purple-600 text-white hover:bg-purple-700 shadow-sm"
         >
           Send
         </button>

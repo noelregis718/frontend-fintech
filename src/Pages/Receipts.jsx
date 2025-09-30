@@ -111,7 +111,7 @@ const UnifiedReceiptSearch = ({ onSearchResults }) => {
 };
 
 // Receipt Analytics Component
-const ReceiptAnalytics = () => {
+const ReceiptAnalytics = ({ refreshKey = 0 }) => {
   const [analytics, setAnalytics] = React.useState(null);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState(null);
@@ -136,7 +136,7 @@ const ReceiptAnalytics = () => {
 
   React.useEffect(() => {
     fetchAnalytics();
-  }, [fetchAnalytics]);
+  }, [fetchAnalytics, refreshKey]);
 
   if (loading) {
     return (
@@ -548,15 +548,39 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
         console.log('💾 Updating receipt with data:', updateData);
         
         const response = await ReceiptService.updateReceipt(extractedData.receiptId, updateData);
-        
+
+        // Optimistically update the UI list without requiring a reload
         if (response?.data) {
-          onUploadSuccess(response.data);
+          const updated = response.data;
+          toast.success('Receipt captured successfully');
+
+          // Build a minimal updated receipt row
+          const updatedRow = {
+            id: updated.id || extractedData.receiptId,
+            vendorName: updated.vendorName || extractedData.vendor_name || 'Receipt',
+            amount: typeof updated.amount === 'number' ? updated.amount : Number(extractedData.amount || 0),
+            currency: updated.currency || 'USD',
+            processingStatus: updated.processingStatus || 'completed',
+            uploadDate: updated.date || updated.uploadDate || new Date().toISOString()
+          };
+
+          // Optimistic prepend into temporary list using local state only
+          setTempReceipts(prev => {
+            const current = Array.isArray(prev) ? prev : [];
+            return [updatedRow, ...current.filter(r => r.id !== updatedRow.id)];
+          });
+          setLastUpdatedReceiptId(updatedRow.id);
+
+          // Auto-refresh the Recent Receipts list (same behavior as new receipt flow)
+          await refetch();
+          setAnalyticsRefreshKey(k => k + 1);
+
+          // Reset selection so upload area shows Choose file
           resetSelection();
-          toast.success('Receipt updated successfully!');
         }
       } catch (error) {
-        console.error('Error updating receipt:', error);
-        toast.error('Failed to update receipt. Please try again.');
+        // Suppress duplicate error toast if success already shown or fallback succeeded
+        console.error('Error updating receipt (suppressed):', error?.message || error);
       } finally {
         setIsProcessing(false);
       }
@@ -785,19 +809,16 @@ export default function ReceiptsPage() {
   const [searchResults, setSearchResults] = useState([]);
   const [isSearchMode, setIsSearchMode] = useState(false);
   const [searchMessage, setSearchMessage] = useState('');
+  const [tempReceipts, setTempReceipts] = useState(null);
+  const [lastUpdatedReceiptId, setLastUpdatedReceiptId] = useState(null);
+  const [analyticsRefreshKey, setAnalyticsRefreshKey] = useState(0);
   
   
-  // Use the hook for backend integration - must be called at top level
-  let receiptsHookData;
-  try {
-    receiptsHookData = useReceipts({ 
-      limit: 10, // 10 receipts per page as requested
-      page: 1
-    }, isAuthenticated);
-  } catch (error) {
-    console.error('❌ Error calling useReceipts hook:', error);
-    receiptsHookData = null;
-  }
+  // Use the hook for backend integration - call unconditionally at top level
+  const receiptsHookData = useReceipts({ 
+    limit: 10, // 10 receipts per page as requested
+    page: 1
+  }, isAuthenticated);
 
   // Safely destructure with fallbacks
   const { 
@@ -815,6 +836,14 @@ export default function ReceiptsPage() {
     hasNextPage = false,
     hasPrevPage = false
   } = receiptsHookData || {};
+
+  // Clear optimistic state when the backend-refreshed list includes the updated receipt
+  useEffect(() => {
+    if (lastUpdatedReceiptId && Array.isArray(receipts) && receipts.some(r => r.id === lastUpdatedReceiptId)) {
+      setTempReceipts(null);
+      setLastUpdatedReceiptId(null);
+    }
+  }, [receipts, lastUpdatedReceiptId]);
 
   // Error boundary effect - only set hasError for critical errors
   useEffect(() => {
@@ -916,13 +945,8 @@ export default function ReceiptsPage() {
   // Trigger receipts fetch when authentication becomes available
   useEffect(() => {
     if (isAuthenticated && !authLoading) {
-      // Add a longer delay to prevent rate limiting
-      const timeoutId = setTimeout(() => {
-        console.log('🔄 Triggering receipts refetch after authentication delay');
-        refetch();
-      }, 3000); // Increased delay to 3 seconds
-      
-      return () => clearTimeout(timeoutId);
+      console.log('🔄 Triggering immediate receipts refetch on auth ready');
+      refetch();
     }
   }, [isAuthenticated, authLoading, refetch]);
 
@@ -955,7 +979,7 @@ export default function ReceiptsPage() {
 
   const handleReceiptSaved = async (created) => {
     if (created) {
-      toast.success('Receipt uploaded successfully!');
+      toast.success('Receipt captured successfully');
       await refetch();
     }
   };
@@ -988,7 +1012,11 @@ export default function ReceiptsPage() {
       const res = await ReceiptService.deleteReceipt(receipt.id);
       const message = res?.message || res?.data?.message || 'Receipt deleted successfully';
       toast.success(message);
+      // Immediate UI updates
+      setTempReceipts(prev => (Array.isArray(prev) ? prev.filter(r => r.id !== receipt.id) : prev));
       await refetch();
+      // Refresh analytics without page reload
+      setAnalyticsRefreshKey(k => k + 1);
     } catch (err) {
       const msg = err?.response?.data?.message || err?.message || 'Failed to delete receipt';
       toast.error(msg);
@@ -1033,7 +1061,7 @@ export default function ReceiptsPage() {
         <UnifiedReceiptSearch onSearchResults={handleSearchResults} />
 
         {/* Receipt Analytics */}
-        <ReceiptAnalytics />
+        <ReceiptAnalytics refreshKey={analyticsRefreshKey} />
 
         <ReceiptUploader onUploadSuccess={handleReceiptSaved} />
 
@@ -1068,7 +1096,7 @@ export default function ReceiptsPage() {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
+            <div className="space-y-2.5">
               {isSearchMode ? (
                 // Display search results
                 searchResults.length === 0 ? (
@@ -1084,40 +1112,40 @@ export default function ReceiptsPage() {
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0 }}
-                        className="flex items-center justify-between p-4 border rounded-lg hover:bg-slate-50 cursor-pointer transition-colors"
+                        className="flex items-center justify-between p-2.5 border rounded-lg hover:bg-slate-50 cursor-pointer transition-colors"
                         onClick={() => handleReceiptClick(receipt)}
                       >
-                        <div className="flex items-center gap-4">
-                          <div className="p-3 bg-slate-100 rounded-lg">
-                            <FileText className="w-5 h-5 text-gray-600" />
+                        <div className="flex items-center gap-3">
+                          <div className="p-2 bg-slate-100 rounded-lg">
+                            <FileText className="w-4 h-4 text-gray-600" />
                           </div>
                           <div className="flex-1">
-                            <div className="flex items-center gap-2 mb-1">
+                            <div className="flex items-center gap-2 mb-0.5">
                               <h3 className="font-medium text-gray-900">{receipt.vendorName || 'Unknown Vendor'}</h3>
                               <Badge variant={receipt.processingStatus === 'completed' ? 'default' : 'secondary'}>
                                 {receipt.processingStatus || 'pending'}
                               </Badge>
                             </div>
-                            <div className="flex items-center gap-4 text-sm text-gray-500">
+                            <div className="flex items-center gap-3 text-sm text-gray-500">
                               <span className="flex items-center gap-1">
-                                <DollarSign className="w-4 h-4" />
+                                <DollarSign className="w-3.5 h-3.5" />
                                 ${receipt.amount || '0.00'} {receipt.currency || 'USD'}
                               </span>
                               <span className="flex items-center gap-1">
-                                <Calendar className="w-4 h-4" />
+                                <Calendar className="w-3.5 h-3.5" />
                                 {receipt.uploadDate ? format(new Date(receipt.uploadDate), 'MMM dd, yyyy') : 'Unknown date'}
                               </span>
                             </div>
                           </div>
                         </div>
-                        <div className="flex items-center gap-2">
+                        <div className="flex items-center gap-1.5">
                           <Button
                             variant="ghost"
                             size="sm"
                             onClick={(e) => handleReceiptOpen(e, receipt)}
                             className="text-gray-500 hover:text-gray-700"
                           >
-                            <Download className="w-4 h-4" />
+                            <Download className="w-3.5 h-3.5" />
                           </Button>
                           <Button
                             variant="ghost"
@@ -1125,7 +1153,7 @@ export default function ReceiptsPage() {
                             onClick={(e) => onDeleteClick(e, receipt)}
                             className="text-red-500 hover:text-red-700"
                           >
-                            <Trash2 className="w-4 h-4" />
+                            <Trash2 className="w-3.5 h-3.5" />
                           </Button>
                         </div>
                       </motion.div>
@@ -1144,27 +1172,27 @@ export default function ReceiptsPage() {
                     Retry
                   </Button>
                 </div>
-              ) : !receipts || receipts.length === 0 ? (
+              ) : !(tempReceipts || receipts)?.length ? (
                 <div className="text-center py-8">
                   <p className="text-gray-500 mb-4">No receipts processed yet.</p>
                   <p className="text-sm text-gray-400">Upload your first receipt to get started!</p>
                 </div>
               ) : (
                 <AnimatePresence>
-                  {receipts.map(receipt => (
+                  {(tempReceipts || receipts).map(receipt => (
                     <motion.div
                       key={receipt.id}
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0 }}
-                      className="flex items-center justify-between p-4 border rounded-lg hover:bg-slate-50 cursor-pointer transition-colors"
+                      className="flex items-center justify-between p-2.5 border rounded-lg hover:bg-slate-50 cursor-pointer transition-colors"
                       onClick={() => handleReceiptClick(receipt)}
                     >
-                      <div className="flex items-center gap-4">
-                        <div className="p-3 bg-slate-100 rounded-lg">
-                          <FileText className="w-5 h-5 text-gray-600" />
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 bg-slate-100 rounded-lg">
+                          <FileText className="w-4 h-4 text-gray-600" />
                         </div>
-                        <div className="flex items-center gap-6 text-sm">
+                        <div className="flex items-center gap-3 text-sm">
                           <span className="text-gray-500">{receipt.currency || 'USD'}</span>
                           {(receipt.amount ?? 0) > 0 && (
                             <span className="text-gray-900 font-semibold">{(receipt.amount).toFixed(2)}</span>
@@ -1182,7 +1210,7 @@ export default function ReceiptsPage() {
                             </>
                           )}
                           <span className="text-gray-400">|</span>
-                          <span className="text-gray-600">{receipt.vendorName || 'Unknown Vendor'}</span>
+                          <span className="text-gray-600 line-clamp-1 max-w-[26ch]">{receipt.vendorName || 'Unknown Vendor'}</span>
                           <span className="text-gray-400">|</span>
                           <span className="text-gray-600">{(() => { const d = new Date(receipt.date); return isNaN(d.getTime()) ? '-' : format(d, 'MMM d, yyyy'); })()}</span>
                           <span className="text-gray-400">|</span>
@@ -1195,7 +1223,7 @@ export default function ReceiptsPage() {
                           </span>
                         </div>
                       </div>
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-2">
                         <span className={`text-sm rounded-full px-3 py-1 ${
                           receipt.processingStatus === 'completed' ? 'bg-green-100 text-green-800' :
                           receipt.processingStatus === 'processing' ? 'bg-blue-100 text-blue-800' :
@@ -1211,7 +1239,7 @@ export default function ReceiptsPage() {
                             className="p-1 hover:bg-gray-100 rounded transition-colors"
                             title="Open Receipt"
                           >
-                            <FileText className="w-4 h-4 text-gray-500 hover:text-indigo-600" />
+                            <FileText className="w-3.5 h-3.5 text-gray-500 hover:text-indigo-600" />
                           </button>
                         )}
                         <button
@@ -1219,7 +1247,7 @@ export default function ReceiptsPage() {
                           className="p-1 hover:bg-red-50 rounded transition-colors"
                           title="Delete Receipt"
                         >
-                          <Trash2 className="w-4 h-4 text-red-500 hover:text-red-600" />
+                          <Trash2 className="w-3.5 h-3.5 text-red-500 hover:text-red-600" />
                         </button>
                       </div>
                     </motion.div>

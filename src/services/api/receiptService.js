@@ -130,14 +130,10 @@ export class ReceiptService {
 		
 		const queryString = queryParams.toString();
 		const endpoint = queryString ? `/receipts?${queryString}` : '/receipts';
-		const cacheKey = `receipts_${queryString || 'default'}`;
-		
-		// Check cache first
-		const cachedData = cacheManager.get(cacheKey);
-		if (cachedData) {
-			console.log('📖 Returning cached receipts data');
-			return { data: cachedData };
-		}
+        const cacheKey = `receipts_${queryString || 'default'}`;
+        
+        // Note: Disable cache for receipts list to avoid stale empty results
+        // If you want caching, ensure backend returns non-empty lists consistently
 		
 		console.log('🔍 Trying endpoint:', endpoint);
 		
@@ -166,8 +162,11 @@ export class ReceiptService {
 					normalized = { success: true, data: { receipts, pagination: { page, limit, total, pages } } };
 				}
 				
-				// Cache the successful response (normalized)
-				cacheManager.set(cacheKey, normalized, 30 * 60 * 1000);
+                // Do not cache empty lists to prevent sticky "No receipts" state
+                // Optionally cache only when receipts exist
+                if (Array.isArray(normalized?.data?.receipts) && normalized.data.receipts.length > 0) {
+                    cacheManager.set(cacheKey, normalized, 5 * 60 * 1000); // cache for 5 minutes when non-empty
+                }
 				return { data: normalized };
 			} catch (error) {
 				console.log(`❌ Request failed:`, error.response?.status, error.response?.data || error.message);
@@ -190,12 +189,9 @@ export class ReceiptService {
 			}
 		};
 		
-		// Queue the request to prevent rate limiting
-		const requestId = `receipts_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-		return requestQueue.enqueue(requestFn, requestId, {
-			maxRetries: 2,
-			priority: 'normal'
-		});
+        // Make request directly (avoid requestQueue to prevent timeouts here)
+        // Receipts list is lightweight and safe to call directly
+        return requestFn();
 	}
 
 	// Update receipt data
@@ -210,19 +206,35 @@ export class ReceiptService {
 		}
 		
 		try {
+			// Primary attempt: PUT /receipts/:id
 			const response = await apiClient.put(`/receipts/${receiptId}`, updateData, {
 				headers: {
 					'Content-Type': 'application/json',
 					'Accept': 'application/json'
 				}
 			});
-			console.log('✅ Receipt updated successfully:', response.data);
-			
-			// Invalidate receipts cache after update
+			console.log('✅ Receipt updated successfully (PUT):', response.data);
 			this.invalidateReceiptsCache();
-			
 			return response.data;
 		} catch (error) {
+			// Fallback attempt: PATCH if PUT is not supported (404/405)
+			const status = error.response?.status;
+			if (status === 404 || status === 405) {
+				try {
+					const patchResp = await apiClient.patch(`/receipts/${receiptId}`, updateData, {
+						headers: {
+							'Content-Type': 'application/json',
+							'Accept': 'application/json'
+						}
+					});
+					console.log('✅ Receipt updated successfully (PATCH fallback):', patchResp.data);
+					this.invalidateReceiptsCache();
+					return patchResp.data;
+				} catch (patchErr) {
+					console.error('❌ ReceiptService.updateReceipt - PATCH fallback failed:', patchErr.response?.data || patchErr.message);
+					throw patchErr;
+				}
+			}
 			console.error('❌ ReceiptService.updateReceipt - Error:', error.response?.data || error.message);
 			throw error;
 		}

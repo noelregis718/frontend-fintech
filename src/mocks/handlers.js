@@ -8,6 +8,9 @@ export const handlers = [
       email: 'user@example.com',
       full_name: 'John Doe',
       subscription_tier: 'premium',
+      monthlyIncome: 5000,
+      payFrequency: 'bi-weekly', // 'weekly', 'bi-weekly', 'monthly', 'bi-monthly'
+      paydayDates: [1, 15], // Days of month when user gets paid
       preferences: { 
         currency: 'USD', 
         timezone: 'America/New_York',
@@ -309,27 +312,23 @@ export const handlers = [
   // Receipts
   http.get('/api/receipts', () => {
     return HttpResponse.json({ 
-      success: true, 
-      data: [
-        {
-          id: 'receipt1',
-          image_url: '/receipts/receipt1.jpg',
-          extracted_data: {
-            vendor: 'Target',
-            total_amount: 47.85,
-            date: '2024-02-01',
-            category: 'shopping',
-            items: [
-              { name: 'Paper Towels', price: 12.99 },
-              { name: 'Laundry Detergent', price: 15.99 },
-              { name: 'Snacks', price: 18.87 }
-            ]
-          },
-          confidence_score: 0.95,
-          status: 'processed',
-          created_at: '2024-02-01T15:30:00Z'
-        }
-      ]
+      success: true,
+      data: {
+        receipts: [
+          {
+            id: 'eef15812-5153-4f36-8d3b-d75e337ebb72',
+            imageUrl: 'https://ankfin-user-data.s3.us-east-1.amazonaws.com/user_data/Noel_Regis/receipts/9d602d91-0f8e-4d3c-b7b6-8556dc7ac7c9.pdf',
+            processingStatus: 'completed',
+            uploadDate: '2025-09-27T03:04:01.424Z',
+            vendorName: 'Department of Posts',
+            amount: 0,
+            currency: 'USD',
+            matchedTransactionId: null,
+            error: null
+          }
+        ],
+        pagination: { page: 1, limit: 20, total: 1, pages: 1 }
+      }
     });
   }),
 
@@ -367,6 +366,42 @@ export const handlers = [
     });
   }),
 
+  // Update receipt (PUT)
+  http.put('/api/receipts/:id', async ({ params, request }) => {
+    try {
+      const body = await request.json();
+      return HttpResponse.json({
+        success: true,
+        data: {
+          id: params.id,
+          ...body,
+          updatedAt: new Date().toISOString()
+        },
+        message: 'Receipt updated (mock)'
+      });
+    } catch (e) {
+      return HttpResponse.json({ success: false, message: 'Invalid body' }, { status: 400 });
+    }
+  }),
+
+  // Update receipt (PATCH)
+  http.patch('/api/receipts/:id', async ({ params, request }) => {
+    try {
+      const body = await request.json();
+      return HttpResponse.json({
+        success: true,
+        data: {
+          id: params.id,
+          ...body,
+          updatedAt: new Date().toISOString()
+        },
+        message: 'Receipt patched (mock)'
+      });
+    } catch (e) {
+      return HttpResponse.json({ success: false, message: 'Invalid body' }, { status: 400 });
+    }
+  }),
+
   // Goals (alias for savings-goals)
   http.get('/api/goals', () => {
     return HttpResponse.json({ 
@@ -382,6 +417,39 @@ export const handlers = [
           status: 'active'
         }
       ]
+    });
+  }),
+
+  // Financial Summary for Dashboard
+  http.get('/api/dashboard/summary', () => {
+    return HttpResponse.json({
+      success: true,
+      data: {
+        currentBalance: 15000,
+        availableBalance: 12500,
+        monthlyIncome: 5000,
+        monthlyExpenses: 1100,
+        monthlySavings: 3900,
+        weeklyGrowth: 2.5,
+        runwayDays: 136
+      }
+    });
+  }),
+
+  http.get('/api/financial/summary', () => {
+    return HttpResponse.json({
+      success: true,
+      data: {
+        currentBalance: 15000,
+        availableBalance: 12500,
+        totalIncome: 5000,
+        totalExpenses: 1100,
+        netSavings: 3900,
+        accountBalances: [
+          { account_id: 'acc_1', account_name: 'Checking', balance: 10000 },
+          { account_id: 'acc_2', account_name: 'Savings', balance: 5000 }
+        ]
+      }
     });
   }),
 

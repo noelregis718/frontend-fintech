@@ -58,11 +58,7 @@ export function useReceipts(initialParams = {}, isAuthenticated = false) {
 			const cacheKey = 'receipts:all';
 			
 			// Check cache first
-			const cachedData = cacheManager.get(cacheKey);
-			if (cachedData) {
-				console.log('📖 Returning cached receipts data for user:', userId);
-				return { data: cachedData };
-			}
+            // Disable cache read for initial fetch to avoid stale empty state
 
 			// Always fetch ALL receipts, not just current page
 			// This ensures we get the complete list for client-side pagination
@@ -77,10 +73,10 @@ export function useReceipts(initialParams = {}, isAuthenticated = false) {
 			}
 
 			// Cache the response with user-specific key
-			if (response.data && userId) {
-				cacheManager.set(cacheKey, response.data, 30 * 60 * 1000); // 30 minutes cache
-				console.log('💾 Cached receipts data for user:', userId);
-			}
+            if (response.data && userId && Array.isArray(response.data?.data?.receipts) && response.data.data.receipts.length > 0) {
+                cacheManager.set(cacheKey, response.data, 5 * 60 * 1000); // cache only non-empty for 5 minutes
+                console.log('💾 Cached non-empty receipts data for user:', userId);
+            }
 
 			console.log('✅ useReceipts - ALL receipts fetched successfully:', response.data);
 			return response;
