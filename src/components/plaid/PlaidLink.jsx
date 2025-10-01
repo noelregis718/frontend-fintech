@@ -100,7 +100,7 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 	const onPlaidSuccess = useCallback(async (publicToken, metadata) => {
 		setIsConnecting(true);
 		try {
-			const exchangeResponse = await PlaidService.exchangePublicToken({ public_token: publicToken, metadata });
+			const exchangeResponse = await PlaidService.exchangePublicToken({ publicToken: publicToken, metadata });
 			if (exchangeResponse.success) {
 				if (onSuccess) onSuccess(exchangeResponse.data, metadata);
 				toast.success(`Connected ${metadata?.institution?.name || 'bank'}!`);
@@ -125,7 +125,13 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 		if (onExit) onExit(error, metadata);
 	}, [onExit]);
 
-	const { open, ready } = usePlaidLink({ token: linkToken, onSuccess: onPlaidSuccess, onExit: onPlaidExit });
+	const { open, ready } = usePlaidLink({ 
+		token: linkToken, 
+		onSuccess: onPlaidSuccess, 
+		onExit: onPlaidExit,
+		env: process.env.REACT_APP_PLAID_ENV || 'sandbox',
+		clientName: process.env.REACT_APP_PLAID_CLIENT_NAME || 'Ankfin'
+	});
 
 	const handleRetry = () => {
 		setHasFailed(false);
