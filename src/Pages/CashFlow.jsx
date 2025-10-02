@@ -32,11 +32,13 @@ import FloatingChatButton from "../components/chat/FloatingChatButton";
 // Button already imported above
 import { useAuth } from "../services/auth/AuthContext";
 import { useBills } from "../hooks/useBills";
+import { useDashboardPlaid } from "../hooks/useDashboardPlaid";
 import { useGoals } from "../hooks/useGoals";
 import { useTransactions } from "../hooks/useTransactions";
 import { useFinancialData } from "../hooks/useFinancialData";
 import { useDashboardData } from "../hooks/useDashboardData";
 import { useReceipts } from "../hooks/useReceipts";
+import { BillService } from "../services/api/billService";
 import userService from "../services/api/userService";
 
 export default function CashFlow() {
@@ -68,6 +70,98 @@ export default function CashFlow() {
   const { goals, loading: goalsLoading } = useGoals({}, isAuthenticated);
   const { transactions: realTransactions, loading: transactionsLoading } = useTransactions({ limit: 500 }, isAuthenticated);
   const { receipts, loading: receiptsLoading } = useReceipts({}, isAuthenticated);
+  
+  // Fetch upcoming bills to include future bills in the graph
+  const [upcomingBills, setUpcomingBills] = useState([]);
+  const [upcomingBillsLoading, setUpcomingBillsLoading] = useState(false);
+  
+  // Fetch upcoming bills function
+  const fetchUpcomingBills = async (days = 365) => {
+    if (!isAuthenticated || authLoading) return;
+    
+    setUpcomingBillsLoading(true);
+    try {
+      console.log('🔄 CashFlow: Fetching upcoming bills for', days, 'days...');
+      const response = await BillService.getUpcomingBills({ days });
+      console.log('✅ CashFlow: Upcoming bills response:', response.data);
+      
+      let bills = [];
+      if (response.data && response.data.success) {
+        if (Array.isArray(response.data.data)) {
+          bills = response.data.data;
+        } else if (Array.isArray(response.data.data.bills)) {
+          bills = response.data.data.bills;
+        } else if (Array.isArray(response.data.data.results)) {
+          bills = response.data.data.results;
+        }
+      }
+      
+      console.log('✅ CashFlow: Processed upcoming bills:', bills.length, bills);
+      setUpcomingBills(bills);
+    } catch (error) {
+      console.error('❌ CashFlow: Error fetching upcoming bills:', error);
+      setUpcomingBills([]);
+    } finally {
+      setUpcomingBillsLoading(false);
+    }
+  };
+
+  // Extract Plaid-derived goals from transactions (savings patterns)
+  const extractPlaidGoalsFromTransactions = (transactions = []) => {
+    console.log('🔄 CashFlow: Extracting Plaid goals from transactions...');
+    
+    // Group transactions by merchant/category to identify savings patterns
+    const savingsPatterns = {};
+    const savingsCategories = ['savings', 'investment', 'deposit', 'transfer'];
+    
+    transactions.forEach(tx => {
+      const merchant = (tx.merchant || tx.name || '').toLowerCase();
+      const category = (tx.category || '').toLowerCase();
+      const amount = Math.abs(Number(tx.amount || 0));
+      
+      // Look for savings-related transactions
+      const isSavings = savingsCategories.some(cat => 
+        merchant.includes(cat) || category.includes(cat)
+      ) || merchant.includes('savings') || category.includes('savings');
+      
+      if (isSavings && amount > 0) {
+        const key = merchant || category || 'savings';
+        if (!savingsPatterns[key]) {
+          savingsPatterns[key] = {
+            totalAmount: 0,
+            count: 0,
+            lastDate: null,
+            merchant: tx.merchant || tx.name,
+            category: tx.category
+          };
+        }
+        
+        savingsPatterns[key].totalAmount += amount;
+        savingsPatterns[key].count += 1;
+        savingsPatterns[key].lastDate = tx.date || tx.createdAt;
+      }
+    });
+    
+    // Convert patterns to goal-like objects
+    const plaidGoals = Object.entries(savingsPatterns)
+      .filter(([key, pattern]) => pattern.count >= 2 && pattern.totalAmount > 100) // At least 2 transactions, $100+ total
+      .map(([key, pattern]) => ({
+        id: `plaid-goal-${key}`,
+        title: `Savings: ${pattern.merchant || key}`,
+        targetAmount: pattern.totalAmount * 1.5, // Project 50% more
+        currentAmount: pattern.totalAmount,
+        monthlyContribution: pattern.totalAmount / Math.max(1, pattern.count),
+        targetDate: new Date(Date.now() + 6 * 30 * 24 * 60 * 60 * 1000), // 6 months from now
+        category: 'savings',
+        isPlaidDerived: true,
+        lastContribution: pattern.lastDate
+      }));
+    
+    console.log('✅ CashFlow: Extracted Plaid goals:', plaidGoals.length, plaidGoals);
+    return plaidGoals;
+  };
+  // Plaid accounts/balances (prefer Plaid when available)
+  const { plaidAccounts, plaidTotalBalance, plaidDerivedData } = useDashboardPlaid();
   const { 
     financialSummary, 
     analytics: realAnalytics, 
@@ -159,27 +253,82 @@ export default function CashFlow() {
       combined.push(...financialBills);
     }
     
+    // Add upcoming bills (future bills)
+    if (Array.isArray(upcomingBills)) {
+      console.log('🔍 CashFlow: upcomingBills (future bills):', upcomingBills);
+      combined.push(...upcomingBills);
+    }
+    
     // Remove duplicates based on id
     const unique = combined.filter((bill, index, self) => 
       index === self.findIndex(b => b.id === bill.id)
     );
     
-    console.log('🔍 CashFlow: Final allBills array:', unique.length, 'bills');
+    console.log('🔍 CashFlow: Final allBills array:', unique.length, 'bills (including future bills)');
     return unique;
-  }, [directBills, billsDataRaw, financialBills]);
+  }, [directBills, billsDataRaw, financialBills, upcomingBills]);
 
   const allGoals = React.useMemo(() => {
+    // Extract Plaid-derived goals from transactions
+    const plaidGoals = extractPlaidGoalsFromTransactions(allTransactions);
+    
     const combined = [
       ...(Array.isArray(goals) ? goals : []),
-      ...(Array.isArray(financialGoals) ? financialGoals : [])
+      ...(Array.isArray(financialGoals) ? financialGoals : []),
+      ...plaidGoals
     ];
+    
+    // Process and enhance goals with timeframe calculations
+    const processedGoals = combined.map(goal => {
+      const targetDate = goal.target_date ? new Date(goal.target_date) : null;
+      const currentAmount = goal.current_amount || goal.currentAmount || 0;
+      const targetAmount = goal.target_amount || goal.targetAmount || 0;
+      const monthlyContribution = goal.monthly_contribution || goal.monthlyContribution || 0;
+      
+      // Calculate goal completion status and remaining timeframe
+      const isCompleted = currentAmount >= targetAmount;
+      const remainingAmount = Math.max(0, targetAmount - currentAmount);
+      
+      // Calculate months remaining based on target date or amount
+      let monthsRemaining = 0;
+      if (!isCompleted) {
+        if (targetDate) {
+          const now = new Date();
+          monthsRemaining = Math.ceil((targetDate - now) / (1000 * 60 * 60 * 24 * 30.44));
+        } else if (monthlyContribution > 0) {
+          monthsRemaining = Math.ceil(remainingAmount / monthlyContribution);
+        }
+      }
+      
+      return {
+        ...goal,
+        isCompleted,
+        remainingAmount,
+        monthsRemaining: Math.max(0, monthsRemaining),
+        targetDate,
+        currentAmount,
+        targetAmount,
+        monthlyContribution
+      };
+    });
+    
     // Remove duplicates based on id
-    const unique = combined.filter((goal, index, self) => 
+    const unique = processedGoals.filter((goal, index, self) => 
       index === self.findIndex(g => g.id === goal.id)
     );
+    
     console.log('🔍 CashFlow: Final allGoals array:', unique.length, 'goals');
+    console.log('🔍 CashFlow: Goals details:', unique.map(g => ({
+      name: g.title || g.name,
+      targetAmount: g.targetAmount,
+      currentAmount: g.currentAmount,
+      monthlyContribution: g.monthlyContribution,
+      monthsRemaining: g.monthsRemaining,
+      isCompleted: g.isCompleted
+    })));
+    
     return unique;
-  }, [goals, financialGoals]);
+  }, [goals, financialGoals, allTransactions]);
 
   const allReceipts = React.useMemo(() => {
     return Array.isArray(receipts) ? receipts : [];
@@ -561,13 +710,47 @@ export default function CashFlow() {
     }
   }, [isAuthenticated, authLoading]);
 
+  // Fetch upcoming bills when component mounts
+  useEffect(() => {
+    if (isAuthenticated && !authLoading) {
+      console.log('🔄 CashFlow: Fetching upcoming bills for graph...');
+      fetchUpcomingBills(365); // Fetch bills for the next year
+    }
+  }, [isAuthenticated, authLoading]);
+
+  // Force refresh tiles when key data changes
+  useEffect(() => {
+    console.log('🔄 CashFlow: Key data changed, refreshing tiles...', {
+      plaidAccounts: plaidAccounts?.length || 0,
+      plaidTotalBalance,
+      allBills: allBills.length,
+      allGoals: allGoals.length,
+      allTransactions: allTransactions.length,
+      allReceipts: allReceipts.length
+    });
+  }, [plaidAccounts, plaidTotalBalance, allBills, allGoals, allTransactions, allReceipts]);
+
+  // Removed old standalone tile calculations. Tiles now strictly derive from chart data below.
+
   // Generate chart data from real backend data and forecast
   const chartData = React.useMemo(() => {
-    console.log('🔍 CashFlow: Generating chart data with real backend data');
+    console.log('🔍 CashFlow: Generating chart data with Plaid + backend');
     console.log('🔍 CashFlow: allBills:', allBills.length, 'allGoals:', allGoals.length, 'allTransactions:', allTransactions.length, 'allReceipts:', allReceipts.length);
     
-    // Get base balance from real financial data - use a realistic starting point
-    const baseBalance = financialSummary?.currentBalance || 
+    // Log goal details for debugging
+    const activeGoals = allGoals.filter(g => !g.isCompleted);
+    const completedGoals = allGoals.filter(g => g.isCompleted);
+    console.log('🔍 CashFlow: Active goals:', activeGoals.length, activeGoals.map(g => ({
+      name: g.title || g.name,
+      monthsRemaining: g.monthsRemaining,
+      isPlaidDerived: g.isPlaidDerived
+    })));
+    console.log('🔍 CashFlow: Completed goals:', completedGoals.length);
+    
+    // Prefer Plaid totals when available
+    const plaidCurrent = plaidDerivedData?.totalCurrentBalance ?? plaidTotalBalance ?? 0;
+    const baseBalance = (plaidCurrent > 0 ? plaidCurrent : null) ||
+                      financialSummary?.currentBalance || 
                       derivedData?.currentBalance || 
                       dashboardSummary?.currentBalance || 
                       0;
@@ -689,23 +872,91 @@ export default function CashFlow() {
         billsForDay.forEach(bill => {
           const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
           dayExpenses += amount;
-          dayEvents.push({ type: 'bill', name: bill.name || 'Bill', amount, date: new Date(bill.due_date || bill.dueDate) });
+          dayEvents.push({ 
+            type: 'bill', 
+            name: bill.name || 'Bill', 
+            amount, 
+            date: new Date(bill.due_date || bill.dueDate),
+            isFuture: new Date(bill.due_date || bill.dueDate) > new Date()
+          });
         });
         
-        // Check goal contributions on this day
+        // Log bills for debugging
+        if (billsForDay.length > 0) {
+          console.log('📅 Bills for', targetDate.toLocaleDateString(), ':', billsForDay.map(b => ({
+            name: b.name,
+            amount: b.amount,
+            dueDate: b.due_date || b.dueDate,
+            isFuture: new Date(b.due_date || b.dueDate) > new Date()
+          })));
+        }
+        
+        // Check goal contributions on this day (with proper timeframe calculation)
         const goalsForDay = allGoals.filter(goal => {
           const targetDate = goal.target_date ? new Date(goal.target_date) : null;
           const contributionDay = goal.contribution_day || goal.contributionDay || 1;
-          const isActive = !targetDate || targetDate >= dayStart;
-          return isActive && (dayStart.getDate() === contributionDay || dayStart.getDate() === 1);
-        });
-        goalsForDay.forEach(goal => {
-          const amount = goal.monthly_contribution || goal.monthlyContribution || 0;
-          dayExpenses += amount;
-          dayEvents.push({ type: 'goal', name: goal.title || goal.name || 'Goal', amount, date: dayStart });
+          const currentAmount = goal.current_amount || goal.currentAmount || 0;
+          const targetAmount = goal.target_amount || goal.targetAmount || 0;
+          const monthlyContribution = goal.monthly_contribution || goal.monthlyContribution || 0;
+          
+          // Check if goal is still active (not completed)
+          const isGoalCompleted = currentAmount >= targetAmount;
+          if (isGoalCompleted) return false;
+          
+          // Check if we're within the goal's timeframe
+          const isWithinTimeframe = !targetDate || targetDate >= dayStart;
+          if (!isWithinTimeframe) return false;
+          
+          // Check if it's the contribution day (1st of month or custom day)
+          const isContributionDay = dayStart.getDate() === contributionDay || dayStart.getDate() === 1;
+          
+          // For Plaid-derived goals, check if we should continue contributing
+          if (goal.isPlaidDerived) {
+            const monthsRemaining = goal.monthsRemaining || 0;
+            const isStillActive = monthsRemaining > 0;
+            return isContributionDay && isStillActive;
+          }
+          
+          return isContributionDay;
         });
         
-        // Check transactions on this day
+        goalsForDay.forEach(goal => {
+          const amount = goal.monthly_contribution || goal.monthlyContribution || 0;
+          const targetDate = goal.target_date ? new Date(goal.target_date) : null;
+          const currentAmount = goal.current_amount || goal.currentAmount || 0;
+          const targetAmount = goal.target_amount || goal.targetAmount || 0;
+          const remainingAmount = targetAmount - currentAmount;
+          
+          // Calculate remaining months until goal completion
+          const monthsRemaining = targetDate ? 
+            Math.ceil((targetDate - dayStart) / (1000 * 60 * 60 * 24 * 30.44)) : 
+            Math.ceil(remainingAmount / amount);
+          
+          dayExpenses += amount;
+          dayEvents.push({ 
+            type: 'goal', 
+            name: goal.title || goal.name || 'Goal', 
+            amount, 
+            date: dayStart,
+            targetDate: targetDate,
+            monthsRemaining: Math.max(0, monthsRemaining),
+            isActive: true
+          });
+        });
+        
+        // Log goals for debugging
+        if (goalsForDay.length > 0) {
+          console.log('📅 Goals for', targetDate.toLocaleDateString(), ':', goalsForDay.map(g => ({
+            name: g.title || g.name,
+            amount: g.monthly_contribution || g.monthlyContribution,
+            targetDate: g.target_date,
+            currentAmount: g.current_amount || g.currentAmount,
+            targetAmount: g.target_amount || g.targetAmount,
+            monthsRemaining: g.target_date ? Math.ceil((new Date(g.target_date) - dayStart) / (1000 * 60 * 60 * 24 * 30.44)) : 'N/A'
+          })));
+        }
+        
+        // Check transactions on this day (including future transactions from Plaid)
         const transactionsForDay = allTransactions.filter(tx => {
           const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
           return txDate >= dayStart && txDate <= dayEnd;
@@ -713,8 +964,24 @@ export default function CashFlow() {
         transactionsForDay.forEach(tx => {
           const amount = Math.abs(Number(tx.amount || 0));
           dayExpenses += amount;
-          dayEvents.push({ type: 'transaction', name: tx.merchant || tx.name || 'Transaction', amount, date: new Date(tx.date || tx.createdAt) });
+          dayEvents.push({ 
+            type: 'transaction', 
+            name: tx.merchant || tx.name || 'Transaction', 
+            amount, 
+            date: new Date(tx.date || tx.createdAt),
+            isFuture: new Date(tx.date || tx.createdAt) > new Date()
+          });
         });
+        
+        // Log transactions for debugging
+        if (transactionsForDay.length > 0) {
+          console.log('📅 Transactions for', targetDate.toLocaleDateString(), ':', transactionsForDay.map(tx => ({
+            name: tx.merchant || tx.name,
+            amount: tx.amount,
+            date: tx.date || tx.createdAt,
+            isFuture: new Date(tx.date || tx.createdAt) > new Date()
+          })));
+        }
         
         // Check receipts on this day
         const receiptsForDay = allReceipts.filter(receipt => {
@@ -764,6 +1031,7 @@ export default function CashFlow() {
     const totalMonthlyExpenses = currentMonthExpenses.total;
     const dailyExpenses = totalMonthlyExpenses / 30;
     
+    console.log('🔍 CashFlow: Live data metrics - Plaid:', { plaidTotalBalance, plaidCurrent: plaidCurrent });
     console.log('🔍 CashFlow: Live data metrics - User Profile Income:', userProfile?.monthlyIncome, 'Calculated Income:', monthlyIncome, 'Bills:', monthlyBillsTotal, 'Goals:', monthlyGoalsTotal, 'Transactions:', monthlyTransactionExpenses, 'Total Expenses:', totalMonthlyExpenses);
     
     // Determine the number of days to show based on timeframe
@@ -880,16 +1148,20 @@ export default function CashFlow() {
     console.log('🔍 CashFlow: Starting balance for chart:', startingBalance);
     
     if (timeframe === '1') {
-      // Generate 1 day - show the impact of daily expenses
-      const dailyIncome = monthlyIncome / 30;
-      const dailyExpenses = totalMonthlyExpenses / 30;
-      const endBalance = startingBalance + dailyIncome - dailyExpenses;
-      
-      return [{
-        date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-        balance: Math.round(endBalance),
-        day: 'Today'
-      }];
+      // Use the same sequenced event calculation as other timeframes to ensure parity
+      const sequencedEvents = createDateSequencedForecast(1);
+      let runningBalance = startingBalance;
+      return sequencedEvents.map((event) => {
+        runningBalance += event.netChange;
+        return {
+          date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+          balance: Math.round(runningBalance),
+          day: 'Today',
+          income: Math.round(event.dayIncome),
+          expenses: Math.round(event.dayExpenses),
+          events: event.events
+        };
+      });
     }
     
     if (timeframe === '7') {
@@ -1094,18 +1366,112 @@ export default function CashFlow() {
     };
   }, [chartData, allBills, allGoals, allTransactions, financialSummary, derivedData, dashboardSummary, allAnalytics, timeframe, userProfile]);
 
-  // Generate expense breakdown from real backend data based on timeframe
-  // MUST match the calcExpensesForPeriod function used in the tiles!
+  // Final tile values derived strictly from the same series driving the graph.
+  // Prefer explicit per-day income/expenses from chartData. If missing, derive
+  // from balance deltas to exactly mirror the graphed curve.
+  const tileValues = React.useMemo(() => {
+    if (!Array.isArray(chartData) || chartData.length === 0) {
+      return { income: 0, expenses: 0, net: 0 };
+    }
+
+    // Check if the series provides explicit income/expenses
+    const hasExplicitBreakdown = chartData.some(p =>
+      typeof p.income === 'number' || typeof p.expenses === 'number' || typeof p.plaidSpending === 'number'
+    );
+
+    if (hasExplicitBreakdown) {
+      const totals = chartData.reduce((acc, p) => {
+        const income = Math.max(0, Number(p.income || 0));
+        const plaidSpending = Math.max(0, Number(p.plaidSpending || 0));
+        const expenses = Math.max(0, Number(p.expenses || 0)) + plaidSpending;
+        acc.income += income;
+        acc.expenses += expenses;
+        return acc;
+      }, { income: 0, expenses: 0 });
+
+      return {
+        income: Math.round(totals.income),
+        expenses: Math.round(totals.expenses),
+        net: Math.round(totals.income - totals.expenses)
+      };
+    }
+
+    // Fallback: derive from balance deltas across consecutive points
+    // This guarantees tiles equal the net effect shown by the graph when
+    // day-level breakdown is not present.
+    let derivedIncome = 0;
+    let derivedExpenses = 0;
+    for (let i = 1; i < chartData.length; i++) {
+      const prev = Number(chartData[i - 1]?.balance || 0);
+      const curr = Number(chartData[i]?.balance || 0);
+      const delta = curr - prev;
+      if (delta > 0) derivedIncome += delta;
+      else if (delta < 0) derivedExpenses += Math.abs(delta);
+    }
+
+    return {
+      income: Math.round(derivedIncome),
+      expenses: Math.round(derivedExpenses),
+      net: Math.round(derivedIncome - derivedExpenses)
+    };
+  }, [chartData]);
+
+  // Balances shown on the graph for the selected timeframe (start/end)
+  const tileBalances = React.useMemo(() => {
+    if (!Array.isArray(chartData) || chartData.length === 0) {
+      return { start: 0, end: 0, delta: 0 };
+    }
+    const start = Number(chartData[0]?.balance || 0);
+    const end = Number(chartData[chartData.length - 1]?.balance || 0);
+    return {
+      start: Math.round(start),
+      end: Math.round(end),
+      delta: Math.round(end - start)
+    };
+  }, [chartData]);
+
+  // Generate expense breakdown aligned with the chart's event-based calculation
   const expenseBreakdown = React.useMemo(() => {
-    console.log('🔍 CashFlow: Generating expense breakdown from real backend data for timeframe:', timeframe);
+    console.log('🔍 CashFlow: Generating expense breakdown aligned with chart events for timeframe:', timeframe);
 
     const colors = ['#4f46e5', '#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#6b7280', '#8b5cf6', '#ef4444'];
-    
+
+    // 1) Prefer deriving from chartData events for perfect parity with the graph
+    const hasEventBreakdown = Array.isArray(chartData) && chartData.some(d => Array.isArray(d.events) && d.events.length > 0);
+    if (hasEventBreakdown) {
+    // Incorporate Plaid-derived spending if day.events doesn't capture it
+    // We keep event parity first, then add Plaid-only expenses if provided on the day object
+    const totals = chartData.reduce((acc, day) => {
+        const events = Array.isArray(day.events) ? day.events : [];
+        for (const ev of events) {
+          const amount = Math.max(0, Number(ev.amount || 0));
+          if (ev.type === 'bill') acc.bills += amount;
+          else if (ev.type === 'goal') acc.goals += amount;
+          else if (ev.type === 'transaction') acc.transactions += amount;
+          else if (ev.type === 'receipt') acc.receipts += amount;
+        }
+      // Optional plaidDaily fields from chart generator (if present)
+      if (typeof day.plaidSpending === 'number') {
+        acc.transactions += Math.max(0, Number(day.plaidSpending));
+      }
+        return acc;
+      }, { bills: 0, goals: 0, transactions: 0, receipts: 0 });
+
+      const total = totals.bills + totals.goals + totals.transactions + totals.receipts;
+      if (total > 0) {
+        return [
+          { name: 'Bills & Fixed', value: Math.round(totals.bills), color: colors[0] },
+          { name: 'Savings & Goals', value: Math.round(totals.goals), color: colors[1] },
+          { name: 'Transactions', value: Math.round(totals.transactions), color: colors[2] },
+          { name: 'Receipts', value: Math.round(totals.receipts), color: colors[3] }
+        ].filter(item => item.value > 0);
+      }
+    }
+
+    // 2) Fallback to backend/timeframe computation if chart events are not available
     const now = new Date();
     let timeframeStart = new Date();
     let timeframeEnd = now;
-    
-    // Set timeframe start/end dates
     if (timeframe === '1') {
       timeframeStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
       timeframeEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
@@ -1122,82 +1488,67 @@ export default function CashFlow() {
       timeframeStart = now;
       timeframeEnd = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
     }
-    
-    // Count bills: each bill is counted ONCE if its due date falls in the period
-    const timeframeBillsTotal = allBills.reduce((sum, bill) => {
+
+    // Merge live bills with upcomingBills to ensure near-term bills are counted
+    const mergedBills = [
+      ...(Array.isArray(allBills) ? allBills : []),
+      ...(Array.isArray(upcomingBills) ? upcomingBills : [])
+    ];
+    // De-duplicate by id/name+date to avoid double counting
+    const uniqueBills = mergedBills.filter((bill, idx, arr) => {
+      const key = `${bill.id || bill._id || bill.name}-${bill.due_date || bill.dueDate || bill.nextDueDate}`;
+      return idx === arr.findIndex(b => `${b.id || b._id || b.name}-${b.due_date || b.dueDate || b.nextDueDate}` === key);
+    });
+
+    const timeframeBillsTotal = uniqueBills.reduce((sum, bill) => {
       const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
       const isInPeriod = dueDate >= timeframeStart && dueDate <= timeframeEnd;
       if (!isInPeriod) return sum;
       const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
-      // Count each bill ONCE, regardless of timeframe
       return sum + amount;
     }, 0);
-    
-    // Count goals: monthly contribution × number of months that fall in the period
+
     const timeframeGoalsTotal = allGoals.reduce((sum, goal) => {
       const targetDate = goal.target_date ? new Date(goal.target_date) : null;
-      // Check if goal is active (not yet completed)
-      if (targetDate && targetDate < timeframeStart) return sum; // Goal already completed before period
-      
+      if (targetDate && targetDate < timeframeStart) return sum;
       const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
-      
-      // Count how many months fall within the period
       let monthCount = 0;
       const current = new Date(timeframeStart);
       while (current <= timeframeEnd) {
-        // Check if goal is still active in this month
         if (!targetDate || targetDate >= current) {
           monthCount++;
         }
-        // Move to next month
         current.setMonth(current.getMonth() + 1);
       }
-      
       return sum + (contribution * monthCount);
     }, 0);
-    
-    // Calculate transaction expenses within timeframe
+
     const transactionExpenses = allTransactions.reduce((sum, tx) => {
       const amount = Math.abs(Number(tx.amount || 0));
       const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
       const isInTimeframe = txDate >= timeframeStart && txDate <= timeframeEnd;
       return isInTimeframe && amount > 0 ? sum + amount : sum;
     }, 0);
-    
-    // Calculate receipts expenses within timeframe
+
     const receiptsExpenses = allReceipts.reduce((sum, receipt) => {
       const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
       const isInPeriod = receiptDate >= timeframeStart && receiptDate <= timeframeEnd;
       const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
       return isInPeriod && amount > 0 ? sum + amount : sum;
     }, 0);
-    
+
     const totalExpenses = timeframeBillsTotal + timeframeGoalsTotal + transactionExpenses + receiptsExpenses;
-    
-    console.log('📊 SPENDING ANALYSIS BREAKDOWN:', {
-      timeframe: `${timeframe} days`,
-      period: `${timeframeStart.toLocaleDateString()} to ${timeframeEnd.toLocaleDateString()}`,
-      bills: timeframeBillsTotal,
-      goals: timeframeGoalsTotal,
-      transactions: transactionExpenses,
-      receipts: receiptsExpenses,
-      total: totalExpenses,
-      note: 'Bills counted ONCE if due in period, Goals counted per month in period'
-    });
-    
     if (totalExpenses > 0) {
-      const breakdown = [
+      return [
         { name: 'Bills & Fixed', value: Math.round(timeframeBillsTotal), color: colors[0] },
         { name: 'Savings & Goals', value: Math.round(timeframeGoalsTotal), color: colors[1] },
         { name: 'Transactions', value: Math.round(transactionExpenses), color: colors[2] },
         { name: 'Receipts', value: Math.round(receiptsExpenses), color: colors[3] }
       ].filter(item => item.value > 0);
-      
-      return breakdown;
     }
 
     return [];
-  }, [forecastData, allBills, allGoals, allTransactions, allReceipts, timeframe]);
+  }, [chartData, allBills, upcomingBills, allGoals, allTransactions, allReceipts, timeframe]);
 
   // Run scenario analysis
   const runScenario = async () => {
@@ -1505,6 +1856,7 @@ export default function CashFlow() {
                 )}
               </div>
 
+
               {/* Enhanced Interactive Dashboard Widgets */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {/* Income Forecast Widget */}
@@ -1531,58 +1883,13 @@ export default function CashFlow() {
                     <div className="flex items-baseline gap-2">
                       <span className="text-xl font-bold text-green-900">
                     ${(() => {
-                      const monthlyIncome = userProfile?.monthlyIncome || 
-                                          financialSummary?.totalIncome || 
-                                          derivedData?.monthlyIncome || 
-                                          allAnalytics?.monthlyIncome || 
-                                          0;
-                      
-                      const now = new Date();
-                      // Get dynamic payday dates from user profile
-                      const paydayDates = Array.isArray(userProfile?.paydayDates) && userProfile.paydayDates.length > 0 
-                        ? userProfile.paydayDates 
-                        : [1, 15]; // Default to 1st and 15th
-                      const numPaydays = paydayDates.length;
-                      const incomePerPayday = monthlyIncome / Math.max(numPaydays, 1);
-                      
-                      let timeframeIncome = 0;
-                      
-                      // Calculate actual income based on paydays in the timeframe
-                      if (timeframe === '1') {
-                        // Check if today is a payday
-                        const today = now.getDate();
-                        timeframeIncome = paydayDates.includes(today) ? incomePerPayday : 0;
-                      } else if (timeframe === '7') {
-                        // Count paydays in next 7 days
-                        for (let i = 0; i < 7; i++) {
-                          const checkDate = new Date(now.getTime() + i * 24 * 60 * 60 * 1000);
-                          if (paydayDates.includes(checkDate.getDate())) {
-                            timeframeIncome += incomePerPayday;
-                          }
-                        }
-                      } else if (timeframe === '30') {
-                        // 2 paydays in a month (1st and 15th)
-                            timeframeIncome = monthlyIncome;
-                      } else if (timeframe === '90') {
-                        // Approximately 6 paydays in 90 days
-                            timeframeIncome = monthlyIncome * 3;
-                      } else if (timeframe === '365') {
-                        // 24 paydays in a year
-                            timeframeIncome = monthlyIncome * 12;
-                      }
-                      
-                      console.log(`💰 INCOME FORECAST [${timeframe}-day]:`, {
-                        monthlyIncome,
-                        incomePerPayday,
-                        timeframeIncome,
-                        paydayDates
-                      });
-                      
-                      return timeframeIncome.toLocaleString();
+                      console.log('🔍 INCOME TILE RENDERING:', { tileBalances });
+                      return tileBalances.end.toLocaleString();
                     })()}
                       </span>
                       <span className="text-sm text-green-600 font-medium">USD</span>
                     </div>
+                    <div className="text-xs text-green-700">Period income: ${tileValues.income.toLocaleString()} USD</div>
                     
                       {/* Smart Data Storytelling */}
                       <div className="bg-white/60 rounded-lg p-2 border border-green-200">
@@ -1625,118 +1932,13 @@ export default function CashFlow() {
                     <div className="flex items-baseline gap-2">
                       <span className="text-xl font-bold text-red-900">
                     ${(() => {
-                      const now = new Date();
-                      
-                      // Helper to calculate expenses for a period
-                      const calcExpensesForPeriod = (startDate, endDate) => {
-                        // Count bills: each bill is counted ONCE if its due date falls in the period
-                        const billsTotal = allBills.reduce((sum, bill) => {
-                          const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
-                          const isInPeriod = dueDate >= startDate && dueDate <= endDate;
-                          if (!isInPeriod) return sum;
-                        const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
-                          // Count each bill ONCE, regardless of timeframe
-                        return sum + amount;
-                      }, 0);
-                        
-                        // Count goals: monthly contribution × number of months that fall in the period
-                        const goalsTotal = allGoals.reduce((sum, goal) => {
-                          const targetDate = goal.target_date ? new Date(goal.target_date) : null;
-                          // Check if goal is active (not yet completed)
-                          if (targetDate && targetDate < startDate) return sum; // Goal already completed before period
-                          
-                        const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
-                          
-                          // Count how many months fall within the period
-                          let monthCount = 0;
-                          const current = new Date(startDate);
-                          while (current <= endDate) {
-                            // Check if goal is still active in this month
-                            if (!targetDate || targetDate >= current) {
-                              monthCount++;
-                            }
-                            // Move to next month
-                            current.setMonth(current.getMonth() + 1);
-                          }
-                          
-                          return sum + (contribution * monthCount);
-                      }, 0);
-                        
-                        const transactionExpenses = allTransactions.reduce((sum, tx) => {
-                        const amount = Math.abs(Number(tx.amount || 0));
-                        const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-                          const isInPeriod = txDate >= startDate && txDate <= endDate;
-                          return isInPeriod && amount > 0 ? sum + amount : sum;
-                      }, 0);
-                      
-                        const receiptsTotal = allReceipts.reduce((sum, receipt) => {
-                          const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
-                          const isInPeriod = receiptDate >= startDate && receiptDate <= endDate;
-                          const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
-                          return isInPeriod && amount > 0 ? sum + amount : sum;
-                        }, 0);
-                        
-                        return billsTotal + goalsTotal + transactionExpenses + receiptsTotal;
-                      };
-                      
-                      let timeframeExpenses = 0;
-                      if (timeframe === '1') {
-                        const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-                        const dayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
-                        timeframeExpenses = calcExpensesForPeriod(dayStart, dayEnd);
-                      } else if (timeframe === '7') {
-                        const weekStart = now;
-                        const weekEnd = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-                        timeframeExpenses = calcExpensesForPeriod(weekStart, weekEnd);
-                      } else if (timeframe === '30') {
-                        const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-                        const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-                        timeframeExpenses = calcExpensesForPeriod(monthStart, monthEnd);
-                      } else if (timeframe === '90') {
-                        const quarterStart = now;
-                        const quarterEnd = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
-                        timeframeExpenses = calcExpensesForPeriod(quarterStart, quarterEnd);
-                      } else if (timeframe === '365') {
-                        const yearStart = now;
-                        const yearEnd = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
-                        timeframeExpenses = calcExpensesForPeriod(yearStart, yearEnd);
-                      }
-                      
-                      const forecastExpenses = forecastData?.summary?.totalExpenses || 
-                                             forecastData?.forecasts?.base?.summary?.totalExpenses || 
-                                             0;
-                      
-                      // Detailed breakdown logging
-                      const monthsDiff = Math.ceil((timeframe === '1' ? 1 : timeframe === '7' ? 7 : timeframe === '30' ? 30 : timeframe === '90' ? 90 : 365) / 30.44);
-                      const detailedBreakdown = {
-                        bills: allBills.map(b => ({
-                          name: b.name,
-                          amount: b.amount,
-                          dueDate: b.due_date || b.dueDate,
-                          recurring: b.recurring || b.frequency === 'monthly'
-                        })),
-                        goals: allGoals.map(g => ({
-                          name: g.title || g.name,
-                          monthlyContribution: g.monthly_contribution || g.monthlyContribution,
-                          targetDate: g.target_date
-                        })),
-                        transactions: allTransactions.length,
-                        receipts: allReceipts.length
-                      };
-                      
-                      console.log(`💸 EXPENSE FORECAST [${timeframe}-day]:`, {
-                        timeframe: `${timeframe} days`,
-                        monthsInPeriod: monthsDiff,
-                        totalExpenses: timeframeExpenses,
-                        detailedBreakdown,
-                        formula: `(Bills × ${monthsDiff}) + (Goals × ${monthsDiff}) + Transactions + Receipts`
-                      });
-                      
-                      return (timeframeExpenses || forecastExpenses).toLocaleString();
+                      console.log('🔍 EXPENSE TILE RENDERING:', { tileBalances });
+                      return tileBalances.start.toLocaleString();
                     })()}
                       </span>
                       <span className="text-sm text-red-600 font-medium">USD</span>
                     </div>
+                    <div className="text-xs text-red-700">Period expenses: ${tileValues.expenses.toLocaleString()} USD</div>
                     
                     {/* Smart Data Storytelling */}
                     <div className="bg-white/60 rounded-lg p-2 border border-red-200">
@@ -1778,167 +1980,9 @@ export default function CashFlow() {
                 {/* Net Change Widget */}
                 <motion.div 
                   className={`group cursor-pointer rounded-lg p-4 border hover:shadow-lg transition-all duration-300 hover:scale-105 ${
-                    (() => {
-                    const monthlyIncome = userProfile?.monthlyIncome || financialSummary?.totalIncome || derivedData?.monthlyIncome || allAnalytics?.monthlyIncome || 0;
-                    const now = new Date();
-                    // Get dynamic payday dates from user profile
-                    const paydayDates = Array.isArray(userProfile?.paydayDates) && userProfile.paydayDates.length > 0 
-                      ? userProfile.paydayDates 
-                      : [1, 15];
-                    const numPaydays = paydayDates.length;
-                    const incomePerPayday = monthlyIncome / Math.max(numPaydays, 1);
-                    
-                    // Helper to calculate expenses for a period
-                    const calcExpensesForPeriod = (startDate, endDate) => {
-                      // Count bills: each bill is counted ONCE if its due date falls in the period
-                      const billsTotal = allBills.reduce((sum, bill) => {
-                        const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
-                        const isInPeriod = dueDate >= startDate && dueDate <= endDate;
-                        if (!isInPeriod) return sum;
-                      const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
-                        // Count each bill ONCE, regardless of timeframe
-                      return sum + amount;
-                    }, 0);
-                      
-                      // Count goals: monthly contribution × number of months that fall in the period
-                      const goalsTotal = allGoals.reduce((sum, goal) => {
-                        const targetDate = goal.target_date ? new Date(goal.target_date) : null;
-                        // Check if goal is active (not yet completed)
-                        if (targetDate && targetDate < startDate) return sum; // Goal already completed before period
-                        
-                      const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
-                        
-                        // Count how many months fall within the period
-                        let monthCount = 0;
-                        const current = new Date(startDate);
-                        while (current <= endDate) {
-                          // Check if goal is still active in this month
-                          if (!targetDate || targetDate >= current) {
-                            monthCount++;
-                          }
-                          // Move to next month
-                          current.setMonth(current.getMonth() + 1);
-                        }
-                        
-                        return sum + (contribution * monthCount);
-                    }, 0);
-                      
-                      const transactionExpenses = allTransactions.reduce((sum, tx) => {
-                      const amount = Math.abs(Number(tx.amount || 0));
-                      const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-                        const isInPeriod = txDate >= startDate && txDate <= endDate;
-                        return isInPeriod && amount > 0 ? sum + amount : sum;
-                    }, 0);
-                    
-                      const receiptsTotal = allReceipts.reduce((sum, receipt) => {
-                        const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
-                        const isInPeriod = receiptDate >= startDate && receiptDate <= endDate;
-                        const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
-                        return isInPeriod && amount > 0 ? sum + amount : sum;
-                      }, 0);
-                      
-                      return billsTotal + goalsTotal + transactionExpenses + receiptsTotal;
-                    };
-                    
-                    let timeframeIncome = 0;
-                    let timeframeExpenses = 0;
-                    
-                    if (timeframe === '1') {
-                      const today = now.getDate();
-                      timeframeIncome = paydayDates.includes(today) ? incomePerPayday : 0;
-                      const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-                      const dayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
-                      timeframeExpenses = calcExpensesForPeriod(dayStart, dayEnd);
-                    } else if (timeframe === '7') {
-                      for (let i = 0; i < 7; i++) {
-                        const checkDate = new Date(now.getTime() + i * 24 * 60 * 60 * 1000);
-                        if (paydayDates.includes(checkDate.getDate())) {
-                          timeframeIncome += incomePerPayday;
-                        }
-                      }
-                      const weekStart = now;
-                      const weekEnd = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-                      timeframeExpenses = calcExpensesForPeriod(weekStart, weekEnd);
-                    } else if (timeframe === '30') {
-                      timeframeIncome = monthlyIncome;
-                      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-                      const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-                      timeframeExpenses = calcExpensesForPeriod(monthStart, monthEnd);
-                    } else if (timeframe === '90') {
-                      timeframeIncome = monthlyIncome * 3;
-                      const quarterStart = now;
-                      const quarterEnd = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
-                      timeframeExpenses = calcExpensesForPeriod(quarterStart, quarterEnd);
-                    } else if (timeframe === '365') {
-                      timeframeIncome = monthlyIncome * 12;
-                      const yearStart = now;
-                      const yearEnd = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
-                      timeframeExpenses = calcExpensesForPeriod(yearStart, yearEnd);
-                    }
-                    
-                    const netChange = timeframeIncome - timeframeExpenses;
-                    
-                      // Calculate detailed breakdown for logging
-                      const startDateForLog = timeframe === '1' 
-                        ? new Date(now.getFullYear(), now.getMonth(), now.getDate())
-                        : timeframe === '7' 
-                          ? now 
-                          : timeframe === '30'
-                            ? new Date(now.getFullYear(), now.getMonth(), 1)
-                            : timeframe === '90'
-                              ? now
-                              : now;
-                      const endDateForLog = timeframe === '1'
-                        ? new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59)
-                        : timeframe === '7'
-                          ? new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000)
-                          : timeframe === '30'
-                            ? new Date(now.getFullYear(), now.getMonth() + 1, 0)
-                            : timeframe === '90'
-                              ? new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000)
-                              : new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
-                      
-                      const billsInPeriod = allBills.filter(bill => {
-                        const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
-                        return dueDate >= startDateForLog && dueDate <= endDateForLog;
-                      });
-                      
-                      const goalsInPeriod = allGoals.filter(goal => {
-                        const targetDate = goal.target_date ? new Date(goal.target_date) : null;
-                        return !targetDate || targetDate >= startDateForLog;
-                      });
-                      
-                      console.log(`📊 NET CASH FLOW [${timeframe}-day]:`, {
-                        timeframe: `${timeframe} days`,
-                        period: `${startDateForLog.toLocaleDateString()} to ${endDateForLog.toLocaleDateString()}`,
-                        monthsInPeriod: Math.ceil((timeframe === '1' ? 1 : timeframe === '7' ? 7 : timeframe === '30' ? 30 : timeframe === '90' ? 90 : 365) / 30.44),
-                        income: {
-                          total: timeframeIncome,
-                          source: 'userProfile.monthlyIncome',
-                          paydayDates: paydayDates
-                        },
-                        expenses: {
-                          total: timeframeExpenses,
-                          billsCount: billsInPeriod.length,
-                          goalsCount: goalsInPeriod.length,
-                          transactionsCount: allTransactions.filter(tx => {
-                            const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-                            return txDate >= startDateForLog && txDate <= endDateForLog;
-                          }).length,
-                          receiptsCount: allReceipts.filter(receipt => {
-                            const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
-                            return receiptDate >= startDateForLog && receiptDate <= endDateForLog;
-                          }).length
-                        },
-                        netChange,
-                        isPositive: netChange >= 0,
-                        calculation: `${timeframeIncome.toLocaleString()} - ${timeframeExpenses.toLocaleString()} = ${netChange.toLocaleString()}`
-                      });
-                    
-                      return netChange >= 0 
+                    tileValues.net >= 0 
                         ? 'bg-gradient-to-br from-blue-50 to-indigo-100 border-blue-200' 
-                        : 'bg-gradient-to-br from-orange-50 to-red-100 border-orange-200';
-                    })()
+                      : 'bg-gradient-to-br from-orange-50 to-red-100 border-orange-200'
                   }`}
                   whileHover={{ y: -2 }}
                   whileTap={{ scale: 0.98 }}
@@ -1955,200 +1999,17 @@ export default function CashFlow() {
                   <div className="space-y-3">
                     <div className="flex items-baseline gap-2">
                       <span className={`text-3xl font-bold ${
-                        (() => {
-                          // Use the SAME calculation as the background gradient (below)
-                          const monthlyIncome = userProfile?.monthlyIncome || financialSummary?.totalIncome || derivedData?.monthlyIncome || allAnalytics?.monthlyIncome || 0;
-                          const now = new Date();
-                          const paydayDates = Array.isArray(userProfile?.paydayDates) && userProfile.paydayDates.length > 0 
-                            ? userProfile.paydayDates 
-                            : [1, 15];
-                          const numPaydays = paydayDates.length;
-                          const incomePerPayday = monthlyIncome / Math.max(numPaydays, 1);
-                          
-                          const calcExpensesForPeriod = (startDate, endDate) => {
-                            const monthsDiff = Math.ceil((endDate - startDate) / (1000 * 60 * 60 * 24 * 30.44));
-                            
-                            const billsTotal = allBills.reduce((sum, bill) => {
-                              const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
-                              const isInPeriod = dueDate >= startDate && dueDate <= endDate;
-                              if (!isInPeriod) return sum;
-                            const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
-                              const isRecurring = bill.recurring || bill.frequency === 'monthly';
-                              return sum + (isRecurring ? amount * monthsDiff : amount);
-                          }, 0);
-                            
-                            const goalsTotal = allGoals.reduce((sum, goal) => {
-                              const targetDate = goal.target_date ? new Date(goal.target_date) : null;
-                              const isActiveInPeriod = !targetDate || targetDate >= startDate;
-                              if (!isActiveInPeriod) return sum;
-                            const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
-                              return sum + (contribution * monthsDiff);
-                          }, 0);
-                            
-                            const transactionExpenses = allTransactions.reduce((sum, tx) => {
-                            const amount = Math.abs(Number(tx.amount || 0));
-                            const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-                              const isInPeriod = txDate >= startDate && txDate <= endDate;
-                              return isInPeriod && amount > 0 ? sum + amount : sum;
-                          }, 0);
-                          
-                            const receiptsTotal = allReceipts.reduce((sum, receipt) => {
-                              const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
-                              const isInPeriod = receiptDate >= startDate && receiptDate <= endDate;
-                              const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
-                              return isInPeriod && amount > 0 ? sum + amount : sum;
-                            }, 0);
-                            
-                            return billsTotal + goalsTotal + transactionExpenses + receiptsTotal;
-                          };
-                          
-                          let timeframeIncome = 0;
-                          let timeframeExpenses = 0;
-                          
-                          if (timeframe === '1') {
-                            const today = now.getDate();
-                            timeframeIncome = paydayDates.includes(today) ? incomePerPayday : 0;
-                            const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-                            const dayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
-                            timeframeExpenses = calcExpensesForPeriod(dayStart, dayEnd);
-                          } else if (timeframe === '7') {
-                            for (let i = 0; i < 7; i++) {
-                              const checkDate = new Date(now.getTime() + i * 24 * 60 * 60 * 1000);
-                              if (paydayDates.includes(checkDate.getDate())) {
-                                timeframeIncome += incomePerPayday;
-                              }
-                            }
-                            const weekStart = now;
-                            const weekEnd = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-                            timeframeExpenses = calcExpensesForPeriod(weekStart, weekEnd);
-                          } else if (timeframe === '30') {
-                            timeframeIncome = monthlyIncome;
-                            const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-                            const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-                            timeframeExpenses = calcExpensesForPeriod(monthStart, monthEnd);
-                          } else if (timeframe === '90') {
-                            timeframeIncome = monthlyIncome * 3;
-                            const quarterStart = now;
-                            const quarterEnd = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
-                            timeframeExpenses = calcExpensesForPeriod(quarterStart, quarterEnd);
-                          } else if (timeframe === '365') {
-                            timeframeIncome = monthlyIncome * 12;
-                            const yearStart = now;
-                            const yearEnd = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
-                            timeframeExpenses = calcExpensesForPeriod(yearStart, yearEnd);
-                          }
-                          
-                          const netChange = timeframeIncome - timeframeExpenses;
-                          return netChange >= 0 ? 'text-blue-900' : 'text-orange-900';
-                        })()
+                        tileValues.net >= 0 ? 'text-blue-900' : 'text-orange-900'
                       }`}>
                     {(() => {
-                      // MUST use SAME calculation as background gradient (matching the tiles)
-                      const monthlyIncome = userProfile?.monthlyIncome || financialSummary?.totalIncome || derivedData?.monthlyIncome || allAnalytics?.monthlyIncome || 0;
-                      const now = new Date();
-                      const paydayDates = Array.isArray(userProfile?.paydayDates) && userProfile.paydayDates.length > 0 
-                        ? userProfile.paydayDates 
-                        : [1, 15];
-                      const numPaydays = paydayDates.length;
-                      const incomePerPayday = monthlyIncome / Math.max(numPaydays, 1);
-                      
-                      const calcExpensesForPeriod = (startDate, endDate) => {
-                        // Count bills: each bill is counted ONCE if its due date falls in the period
-                        const billsTotal = allBills.reduce((sum, bill) => {
-                          const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
-                          const isInPeriod = dueDate >= startDate && dueDate <= endDate;
-                          if (!isInPeriod) return sum;
-                        const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
-                          // Count each bill ONCE, regardless of timeframe
-                        return sum + amount;
-                      }, 0);
-                        
-                        // Count goals: monthly contribution × number of months that fall in the period
-                        const goalsTotal = allGoals.reduce((sum, goal) => {
-                          const targetDate = goal.target_date ? new Date(goal.target_date) : null;
-                          // Check if goal is active (not yet completed)
-                          if (targetDate && targetDate < startDate) return sum; // Goal already completed before period
-                          
-                        const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
-                          
-                          // Count how many months fall within the period
-                          let monthCount = 0;
-                          const current = new Date(startDate);
-                          while (current <= endDate) {
-                            // Check if goal is still active in this month
-                            if (!targetDate || targetDate >= current) {
-                              monthCount++;
-                            }
-                            // Move to next month
-                            current.setMonth(current.getMonth() + 1);
-                          }
-                          
-                          return sum + (contribution * monthCount);
-                      }, 0);
-                        
-                        const transactionExpenses = allTransactions.reduce((sum, tx) => {
-                        const amount = Math.abs(Number(tx.amount || 0));
-                        const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-                          const isInPeriod = txDate >= startDate && txDate <= endDate;
-                          return isInPeriod && amount > 0 ? sum + amount : sum;
-                      }, 0);
-                      
-                        const receiptsTotal = allReceipts.reduce((sum, receipt) => {
-                          const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
-                          const isInPeriod = receiptDate >= startDate && receiptDate <= endDate;
-                          const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
-                          return isInPeriod && amount > 0 ? sum + amount : sum;
-                        }, 0);
-                        
-                        return billsTotal + goalsTotal + transactionExpenses + receiptsTotal;
-                      };
-                      
-                      let timeframeIncome = 0;
-                      let timeframeExpenses = 0;
-                      
-                      if (timeframe === '1') {
-                        const today = now.getDate();
-                        timeframeIncome = paydayDates.includes(today) ? incomePerPayday : 0;
-                        const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-                        const dayEnd = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59);
-                        timeframeExpenses = calcExpensesForPeriod(dayStart, dayEnd);
-                      } else if (timeframe === '7') {
-                        for (let i = 0; i < 7; i++) {
-                          const checkDate = new Date(now.getTime() + i * 24 * 60 * 60 * 1000);
-                          if (paydayDates.includes(checkDate.getDate())) {
-                            timeframeIncome += incomePerPayday;
-                          }
-                        }
-                        const weekStart = now;
-                        const weekEnd = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
-                        timeframeExpenses = calcExpensesForPeriod(weekStart, weekEnd);
-                      } else if (timeframe === '30') {
-                        timeframeIncome = monthlyIncome;
-                        const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-                        const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-                        timeframeExpenses = calcExpensesForPeriod(monthStart, monthEnd);
-                      } else if (timeframe === '90') {
-                        timeframeIncome = monthlyIncome * 3;
-                        const quarterStart = now;
-                        const quarterEnd = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
-                        timeframeExpenses = calcExpensesForPeriod(quarterStart, quarterEnd);
-                      } else if (timeframe === '365') {
-                        timeframeIncome = monthlyIncome * 12;
-                        const yearStart = now;
-                        const yearEnd = new Date(now.getTime() + 365 * 24 * 60 * 60 * 1000);
-                        timeframeExpenses = calcExpensesForPeriod(yearStart, yearEnd);
-                      }
-                      
-                      const netChange = timeframeIncome - timeframeExpenses;
-                      
-                      console.log(`💵 NET CASH FLOW VALUE DISPLAY [${timeframe}-day]:`, {
-                        income: timeframeIncome,
-                        expenses: timeframeExpenses,
-                        net: netChange,
-                        formula: `${timeframeIncome.toLocaleString()} - ${timeframeExpenses.toLocaleString()} = ${netChange.toLocaleString()}`
+                      console.log('🔍 NET CASH FLOW TILE RENDERING:', {
+                        tileValues,
+                        net: tileValues.net,
+                        isPositive: tileValues.net >= 0,
+                        income: tileValues.income,
+                        expenses: tileValues.expenses
                       });
-                      
-                      return (netChange >= 0 ? '+' : '') + '$' + Math.abs(netChange).toLocaleString();
+                      return (tileValues.net >= 0 ? '+' : '') + '$' + Math.abs(tileValues.net).toLocaleString();
                     })()}
                       </span>
                       <span className={`text-sm font-medium ${

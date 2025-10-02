@@ -17,7 +17,14 @@ import {
 } from "lucide-react";
 import { motion } from "framer-motion";
 
-export default function HeroSection({ user, financialSummary, loading, error, billsCount = 0 }) {
+export default function HeroSection({ 
+  user = null, 
+  plaidAccounts = [], 
+  plaidTotalBalance = 0, 
+  plaidDerivedData = null, 
+  loading = false, 
+  error = null 
+}) {
   const [showBalance, setShowBalance] = useState(true);
   const navigate = useNavigate();
   
@@ -28,20 +35,89 @@ export default function HeroSection({ user, financialSummary, loading, error, bi
     return "Good evening";
   };
 
-  // Extract real data from financialSummary prop
-  const currentBalance = financialSummary?.currentBalance || 0;
-  const weeklyGrowth = financialSummary?.weeklyGrowth || 0;
-  const runwayDays = financialSummary?.runwayDays || 0;
-  const monthlyExpenses = financialSummary?.monthlyExpenses || 0;
-  const monthlySavings = financialSummary?.monthlySavings || 0;
-  const spendingBalance = financialSummary?.spendingBalance ?? Math.max(0, (financialSummary?.currentBalance || 0) - (monthlyExpenses || 0));
+  // Fast Plaid data processing - like Transactions page
+  const currentBalance = plaidTotalBalance || 0;
+  const availableBalance = plaidDerivedData?.totalAvailableBalance || plaidTotalBalance || 0;
+  const spendingBalance = availableBalance;
+  
+  // Use actual Plaid data only - no hardcoded fallbacks
+  const displayBalance = currentBalance;
+  const displayAvailableBalance = availableBalance;
+  
+  // Debug: Log the calculated values
+  console.log('🔍 HeroSection: Calculated values:', {
+    currentBalance,
+    availableBalance,
+    spendingBalance,
+    plaidTotalBalance,
+    plaidDerivedDataTotalAvailable: plaidDerivedData?.totalAvailableBalance
+  });
 
-  return (
-    <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5 }}
-    >
+  // Debug logging for Plaid data with error handling
+  try {
+    console.log('🔍 HeroSection: Plaid data received:', {
+      plaidAccounts: plaidAccounts?.length || 0,
+      plaidTotalBalance,
+      plaidDerivedData: plaidDerivedData ? {
+        totalCurrentBalance: plaidDerivedData?.totalCurrentBalance,
+        totalAvailableBalance: plaidDerivedData?.totalAvailableBalance,
+        accountCount: plaidDerivedData?.accountCount
+      } : null,
+      currentBalance,
+      spendingBalance,
+      availableBalance
+    });
+  } catch (error) {
+    console.error('❌ Error in HeroSection debug logging:', error);
+  }
+
+  // Show real Plaid data immediately - like Transactions tab
+  const hasPlaidAccounts = Array.isArray(plaidAccounts) && plaidAccounts.length > 0;
+  const hasPlaidBalance = plaidTotalBalance > 0;
+  
+  // Don't show loading - show data immediately like Transactions
+  const shouldShowLoading = false;
+  
+  console.log('🔍 HeroSection: Real Plaid data:', {
+    hasPlaidAccounts,
+    hasPlaidBalance,
+    currentBalance,
+    availableBalance,
+    plaidAccountsLength: plaidAccounts?.length || 0,
+    plaidTotalBalance,
+    plaidAccounts: plaidAccounts?.map(acc => ({
+      name: acc.account_name,
+      balance: acc.balance
+    }))
+  });
+  
+  // Handle error state
+  if (error) {
+    console.error('❌ HeroSection: Plaid error detected:', error);
+  }
+  
+  // Debug: Log the loading states and data
+  console.log('🔍 HeroSection: Loading states and data:', {
+    loading,
+    hasPlaidAccounts,
+    hasPlaidBalance,
+    currentBalance,
+    shouldShowLoading,
+    plaidAccounts: plaidAccounts?.length || 0,
+    plaidTotalBalance,
+    plaidDerivedData,
+    rawPlaidAccounts: plaidAccounts,
+    rawPlaidDerivedData: plaidDerivedData
+  });
+
+  // Wrap the entire component in error handling
+  try {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+      >
       <Card className="border-0 bg-gradient-to-br from-indigo-600 to-purple-700 text-white shadow-lg overflow-hidden rounded-xl">
         <CardContent className="p-8 lg:p-10">
           <div className="flex flex-col lg:flex-row justify-between items-start gap-8">
@@ -74,20 +150,20 @@ export default function HeroSection({ user, financialSummary, loading, error, bi
                   <div className="flex items-center gap-2">
                     <Calendar className="w-4 h-4 text-white shrink-0" />
                     <span className="text-sm whitespace-nowrap">
-                      {loading ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
+                      {hasPlaidAccounts ? (
+                        `${plaidAccounts.length} bank account${plaidAccounts.length > 1 ? 's' : ''} connected`
                       ) : (
-                        `${billsCount} bills auto-scheduled`
+                        `0 bank accounts connected`
                       )}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 ml-8 md:ml-14">
                     <Target className="w-4 h-4 text-white shrink-0" />
                     <span className="text-sm whitespace-nowrap">
-                      {loading ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
+                      {hasPlaidBalance ? (
+                        `$${plaidTotalBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })} total balance`
                       ) : (
-                        `$${monthlySavings?.toLocaleString() || '0'} auto-saved`
+                        `$0.00 total balance`
                       )}
                     </span>
                   </div>
@@ -96,20 +172,20 @@ export default function HeroSection({ user, financialSummary, loading, error, bi
                   <div className="flex items-center gap-2">
                     <TrendingUp className="w-4 h-4 shrink-0" />
                     <span className="text-sm whitespace-nowrap">
-                      {loading ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
+                      {hasPlaidAccounts ? (
+                        `Available: $${availableBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}`
                       ) : (
-                        `Cash runway: ${runwayDays} days`
+                        `Available: $0.00`
                       )}
                     </span>
                   </div>
                   <div className="flex items-center gap-2 ml-8 md:ml-14">
                     <Wallet className="w-4 h-4 text-white shrink-0" />
                     <span className="text-sm whitespace-nowrap">
-                      {loading ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
+                      {hasPlaidAccounts ? (
+                        `Current: $${currentBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}`
                       ) : (
-                        `Spending Balance: $${spendingBalance.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+                        `Current: $0.00`
                       )}
                     </span>
                   </div>
@@ -144,9 +220,7 @@ export default function HeroSection({ user, financialSummary, loading, error, bi
                 </div>
                 <div className="space-y-1">
                   <p className="text-2xl lg:text-3xl font-semibold">
-                    {loading ? (
-                      <Loader2 className="w-8 h-8 animate-spin" />
-                    ) : showBalance ? (
+                    {showBalance ? (
                       `$${currentBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}`
                     ) : (
                       "••••••••"
@@ -155,10 +229,10 @@ export default function HeroSection({ user, financialSummary, loading, error, bi
                   <div className="flex items-center gap-1 text-green-300 text-sm font-medium">
                     <ArrowUpRight className="w-4 h-4" />
                     <span>
-                      {loading ? (
-                        <Loader2 className="w-3 h-3 animate-spin" />
+                      {hasPlaidAccounts ? (
+                        `${plaidAccounts.length} account${plaidAccounts.length > 1 ? 's' : ''} connected`
                       ) : (
-                        `${weeklyGrowth >= 0 ? '+' : ''}${weeklyGrowth}% this month`
+                        `0 accounts connected`
                       )}
                     </span>
                   </div>
@@ -198,5 +272,14 @@ export default function HeroSection({ user, financialSummary, loading, error, bi
         </CardContent>
       </Card>
     </motion.div>
-  );
+    );
+  } catch (error) {
+    console.error('❌ Error rendering HeroSection:', error);
+    return (
+      <div className="p-8 bg-red-50 border border-red-200 rounded-xl">
+        <h3 className="text-red-800 font-semibold">Error loading dashboard</h3>
+        <p className="text-red-600 text-sm mt-2">Please refresh the page or contact support.</p>
+      </div>
+    );
+  }
 }

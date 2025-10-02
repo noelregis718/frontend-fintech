@@ -28,6 +28,8 @@ import { useGoals } from "../hooks/useGoals";
 import { useTransactions } from "../hooks/useTransactions";
 import { useFinancialData } from "../hooks/useFinancialData";
 import { useReceipts } from "../hooks/useReceipts";
+import { useDashboardPlaid } from "../hooks/useDashboardPlaid";
+import userService from "../services/api/userService";
 
 export default function Chat() {
   // Auth for enabling hooks
@@ -233,6 +235,34 @@ export default function Chat() {
   const { data: billsRaw } = useBills({}, isAuthenticated);
   const { transactions: liveTransactions = [] } = useTransactions({ limit: 200 }, isAuthenticated);
   const { financialSummary: liveSummary } = useFinancialData({ isAuthenticated });
+  
+  // Add Plaid account data hook (same pattern as User page)
+  const {
+    plaidAccounts: chatPlaidAccounts,
+    plaidTotalBalance: chatPlaidTotalBalance,
+    plaidDerivedData: chatPlaidDerivedData,
+    loading: chatPlaidLoading,
+    error: chatPlaidError,
+    refetch: refetchChatPlaid
+  } = useDashboardPlaid();
+  
+  // Add user profile data hook
+  const [userProfile, setUserProfile] = useState(null);
+  useEffect(() => {
+    const loadUserProfile = async () => {
+      if (!isAuthenticated) return;
+      try {
+        const response = await userService.getProfile();
+        if (response.success && response.data) {
+          setUserProfile(response.data);
+        }
+      } catch (error) {
+        console.warn('⚠️ Failed to load user profile:', error);
+      }
+    };
+    loadUserProfile();
+  }, [isAuthenticated]);
+  
   const receiptsHook = (() => {
     try {
       return useReceipts({ limit: 50, page: 1 }, isAuthenticated) || {};
@@ -313,6 +343,22 @@ export default function Chat() {
   const handleSendMessage = async (overrideText) => {
     const toSend = (overrideText ?? inputMessage).trim();
     if (!toSend) return;
+    
+    // Ensure Plaid data is available before sending
+    if (chatPlaidLoading || !Array.isArray(chatPlaidAccounts) || chatPlaidAccounts.length === 0) {
+      console.log("⏳ Waiting for Plaid data to be ready...");
+      toast.loading("Loading your account data...", { id: 'loading-plaid' });
+      const maxWaitMs = 3000; // up to 3 seconds
+      const startTs = Date.now();
+      while ((Date.now() - startTs) < maxWaitMs) {
+        if (!chatPlaidLoading && Array.isArray(chatPlaidAccounts) && chatPlaidAccounts.length > 0) break;
+        // small delay then re-check
+        // eslint-disable-next-line no-await-in-loop
+        await new Promise(r => setTimeout(r, 250));
+      }
+      toast.dismiss('loading-plaid');
+    }
+    
     // If this send was typed (no override text), do not auto-speak the reply
     if (!overrideText) setShouldSpeakNext(false);
 
@@ -349,6 +395,10 @@ export default function Chat() {
       console.log("- liveGoals:", liveGoals);
       console.log("- allReceipts:", allReceipts);
       console.log("- liveSummary:", liveSummary);
+      console.log("- chatPlaidAccounts:", chatPlaidAccounts);
+      console.log("- chatPlaidTotalBalance:", chatPlaidTotalBalance);
+      console.log("- chatPlaidLoading:", chatPlaidLoading);
+      console.log("- chatPlaidError:", chatPlaidError);
 
       const allBills = (() => {
         const combined = [];
@@ -359,16 +409,41 @@ export default function Chat() {
         return combined.filter((b, i, self) => i === self.findIndex(x => x.id === b.id));
       })();
 
-      const upcomingBills = allBills
+      const today = new Date();
+      const inDays = (n) => new Date(today.getFullYear(), today.getMonth(), today.getDate() + n);
+      const next7 = inDays(7);
+      const next30 = inDays(30);
+      const next90 = inDays(90);
+
+      const normalizedBills = allBills
         .map(b => ({
           id: b.id,
           name: b.name || b.vendor || 'Bill',
           amount: typeof b.amount === 'string' ? parseFloat(b.amount) : (b.amount || 0),
-          dueDate: b.due_date || b.dueDate || b.nextDueDate
+          dueDate: b.due_date || b.dueDate || b.nextDueDate,
+          status: b.status || b.payment_status || null,
+          isPaid: b.is_paid ?? b.paid ?? false,
+          frequency: b.frequency || b.recurring_interval || null,
+          category: b.category || b.type || null,
+          vendor: b.vendor || b.merchant || b.payee || null,
+          notes: b.notes || b.description || null,
+          autopay: b.autopay || b.auto_pay || false
         }))
         .filter(b => b.dueDate)
-        .sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate))
-        .slice(0, 8);
+        .map(b => ({ ...b, due: new Date(b.dueDate) }))
+        .filter(b => !Number.isNaN(b.due.getTime()))
+        .sort((a, b) => a.due - b.due);
+
+      const upcomingBills = normalizedBills.filter(b => b.due >= today).slice(0, 8);
+      const dueSoonBills = normalizedBills.filter(b => b.due >= today && b.due <= next7);
+      const overdueBills = normalizedBills.filter(b => b.due < today && !b.isPaid);
+      const upcomingBillsNext30 = normalizedBills.filter(b => b.due >= today && b.due <= next30);
+      const upcomingBillsNext90 = normalizedBills.filter(b => b.due >= today && b.due <= next90);
+
+      // Current month window
+      const monthStart = new Date(today.getFullYear(), today.getMonth(), 1);
+      const monthEnd = new Date(today.getFullYear(), today.getMonth() + 1, 0);
+      const thisMonthBills = normalizedBills.filter(b => b.due >= monthStart && b.due <= monthEnd);
 
       const recentTx = (Array.isArray(liveTransactions) ? liveTransactions : [])
         .filter(t => new Date(t.date || t.createdAt || t.transaction_date) >= startOfWeek)
@@ -399,19 +474,146 @@ export default function Chat() {
         totalAmount: recentReceipts.reduce((s, r) => s + (Number.isFinite(r.amount) ? r.amount : 0), 0)
       };
 
+      // Build Plaid accounts summary for AI context (same pattern as User page)
+      const plaidAccountsSummary = (Array.isArray(chatPlaidAccounts) ? chatPlaidAccounts : []).map(acc => ({
+        name: acc.account_name || acc.name || 'Account',
+        institution: acc.institution_name || acc.institution || 'Bank',
+        type: acc.type || acc.subtype || 'account',
+        currentBalance: acc.current_balance || acc.balance || 0,
+        availableBalance: acc.available_balance || acc.balance || 0,
+        accountId: acc.account_id || acc.id
+      }));
+
+      // Try to load locally stored buckets created on SmartSavingsBuckets page (if any)
+      let localBuckets = [];
+      try {
+        const rawBuckets = localStorage.getItem('smart_savings_buckets');
+        if (rawBuckets) {
+          const parsed = JSON.parse(rawBuckets);
+          if (Array.isArray(parsed)) localBuckets = parsed;
+        }
+      } catch (e) {
+        console.warn('⚠️ Unable to parse local savings buckets from storage');
+      }
+
       const contextSnapshot = {
         timestamp: now.toISOString(),
-        user: { id: authUser?.id || '', name: authUser?.firstName || authUser?.fullName || '' },
+        user: { 
+          id: authUser?.id || '', 
+          name: authUser?.firstName || authUser?.fullName || '',
+          monthlyIncome: userProfile?.monthlyIncome || 0,
+          payFrequency: userProfile?.payFrequency || 'bi-weekly',
+          paydayDates: userProfile?.paydayDates || [1, 15]
+        },
         financialSummary: liveSummary || {},
+        // Dashboard summary derived from Plaid data available to the dashboard
+        dashboard: {
+          plaid: {
+            accountCount: plaidAccountsSummary.length,
+            totalBalance: chatPlaidTotalBalance || 0,
+            accounts: plaidAccountsSummary
+          }
+        },
+        pages: {
+          userPage: {
+            monthlyIncome: userProfile?.monthlyIncome || 0,
+            payFrequency: userProfile?.payFrequency || 'bi-weekly',
+            paydayDates: userProfile?.paydayDates || [1, 15]
+          },
+          dashboardPage: {
+            hero: {
+              totalBalance: chatPlaidTotalBalance || 0,
+              accounts: plaidAccountsSummary
+            }
+          },
+          billsPage: {
+            allBills: normalizedBills.map(b => ({ id: b.id, name: b.name, amount: b.amount, dueDate: b.due.toISOString(), status: b.status, isPaid: b.isPaid, frequency: b.frequency, category: b.category, vendor: b.vendor, autopay: b.autopay })),
+            counts: {
+              total: allBills.length,
+              overdue: overdueBills.length,
+              next7: dueSoonBills.length,
+              next30: upcomingBillsNext30.length,
+              next90: upcomingBillsNext90.length
+            }
+          },
+          goalsPage: {
+            allGoals: (Array.isArray(liveGoals) ? liveGoals : []),
+            summary: {
+              total: (Array.isArray(liveGoals) ? liveGoals.length : 0),
+              monthlyContributions: (Array.isArray(liveGoals) ? liveGoals.reduce((s,g)=> s + (Number(g.monthly_contribution || g.monthlyContribution || 0)),0) : 0)
+            }
+          },
+          transactionsPage: {
+            all: (Array.isArray(liveTransactions) ? liveTransactions : []),
+            recent: recentTx
+          },
+          receiptsPage: {
+            all: (Array.isArray(allReceipts) ? allReceipts : []),
+            recent: recentReceipts
+          },
+          cashFlowPage: {
+            // Provide inputs the cashflow uses so backend can mirror logic if needed
+            monthlyIncome: userProfile?.monthlyIncome || liveSummary?.totalIncome || 0,
+            billsThisMonth: thisMonthBills.reduce((s,b)=> s + (b.amount || 0), 0),
+            goalsMonthly: (Array.isArray(liveGoals) ? liveGoals.reduce((s,g)=> s + (Number(g.monthly_contribution || g.monthlyContribution || 0)),0) : 0),
+            transactionsRecent: recentTx
+          },
+          bucketsPage: {
+            list: localBuckets,
+            totals: {
+              target: Array.isArray(localBuckets) ? localBuckets.reduce((s,b)=> s + (Number(b.targetAmount)||0),0) : 0,
+              saved: Array.isArray(localBuckets) ? localBuckets.reduce((s,b)=> s + (Number(b.currentBalance)||0),0) : 0
+            }
+          }
+        },
+        plaidAccounts: {
+          accounts: plaidAccountsSummary,
+          totalBalance: chatPlaidTotalBalance || 0,
+          accountCount: plaidAccountsSummary.length,
+          summary: plaidAccountsSummary.length > 0 
+            ? `${plaidAccountsSummary.length} connected account(s) with total balance of $${(chatPlaidTotalBalance || 0).toFixed(2)}`
+            : 'No Plaid accounts connected',
+          breakdown: plaidAccountsSummary.map(acc => 
+            `${acc.institution} ${acc.name}: $${acc.currentBalance.toFixed(2)}`
+          ).join(', ')
+        },
         bills: {
-          upcoming: upcomingBills,
+          upcoming: upcomingBills.map(b => ({ id: b.id, name: b.name, amount: b.amount, dueDate: b.due.toISOString(), vendor: b.vendor })),
+          all: normalizedBills.map(b => ({ id: b.id, name: b.name, amount: b.amount, dueDate: b.due.toISOString(), status: b.status, isPaid: b.isPaid, frequency: b.frequency, category: b.category, vendor: b.vendor, notes: b.notes, autopay: b.autopay })),
+          dueSoon7: {
+            list: dueSoonBills.map(b => ({ id: b.id, name: b.name, amount: b.amount, dueDate: b.due.toISOString(), vendor: b.vendor })),
+            totalAmount: dueSoonBills.reduce((s, b) => s + (b.amount || 0), 0)
+          },
+          overdue: {
+            list: overdueBills.map(b => ({ id: b.id, name: b.name, amount: b.amount, dueDate: b.due.toISOString(), vendor: b.vendor })),
+            totalAmount: overdueBills.reduce((s, b) => s + (b.amount || 0), 0)
+          },
+          next30: {
+            list: upcomingBillsNext30.map(b => ({ id: b.id, name: b.name, amount: b.amount, dueDate: b.due.toISOString() })),
+            totalAmount: upcomingBillsNext30.reduce((s, b) => s + (b.amount || 0), 0)
+          },
+          next90: {
+            list: upcomingBillsNext90.map(b => ({ id: b.id, name: b.name, amount: b.amount, dueDate: b.due.toISOString() })),
+            totalAmount: upcomingBillsNext90.reduce((s, b) => s + (b.amount || 0), 0)
+          },
+          thisMonth: {
+            list: thisMonthBills.map(b => ({ id: b.id, name: b.name, amount: b.amount, dueDate: b.due.toISOString(), vendor: b.vendor })),
+            totalAmount: thisMonthBills.reduce((s, b) => s + (b.amount || 0), 0)
+          },
           total: allBills.length,
-          summary: `${upcomingBills.length} upcoming bills worth $${upcomingBills.reduce((s, b) => s + b.amount, 0).toFixed(2)}`
+          summary: `${upcomingBills.length} upcoming bills worth $${upcomingBills.reduce((s, b) => s + b.amount, 0).toFixed(2)} (7-day: $${dueSoonBills.reduce((s, b) => s + (b.amount || 0), 0).toFixed(2)}, 30-day: $${upcomingBillsNext30.reduce((s, b) => s + (b.amount || 0), 0).toFixed(2)}, 90-day: $${upcomingBillsNext90.reduce((s, b) => s + (b.amount || 0), 0).toFixed(2)}, overdue: $${overdueBills.reduce((s, b) => s + (b.amount || 0), 0).toFixed(2)})`
         },
         goals: { 
           list: goalsSnapshot,
           total: liveGoals.length,
           monthlyContributions: goalsSnapshot.reduce((s, g) => s + (g.monthly_contribution || 0), 0)
+        },
+        // Savings buckets (local, until backed by API)
+        buckets: {
+          list: localBuckets,
+          total: Array.isArray(localBuckets) ? localBuckets.length : 0,
+          totalTarget: Array.isArray(localBuckets) ? localBuckets.reduce((s, b) => s + (Number(b.targetAmount) || 0), 0) : 0,
+          totalSaved: Array.isArray(localBuckets) ? localBuckets.reduce((s, b) => s + (Number(b.currentBalance) || 0), 0) : 0
         },
         transactions: {
           recent: recentTx,
@@ -433,20 +635,49 @@ export default function Chat() {
         transactionsCount: contextSnapshot.transactions.allTransactionsCount,
         recentTransactionsCount: contextSnapshot.transactions.recent.length,
         goalsCount: contextSnapshot.goals.total,
-        receiptsCount: contextSnapshot.receipts.recent.length
+        receiptsCount: contextSnapshot.receipts.recent.length,
+        plaidAccountsCount: contextSnapshot.plaidAccounts.accountCount,
+        plaidTotalBalance: contextSnapshot.plaidAccounts.totalBalance,
+        chatPlaidLoading: chatPlaidLoading,
+        chatPlaidError: chatPlaidError
       });
-      console.log("📊 Full context snapshot:", JSON.stringify(contextSnapshot, null, 2));
+      console.log("📊 Full context snapshot:", JSON.stringify({ ...contextSnapshot, pages: { ...contextSnapshot.pages, transactionsPage: { counts: { total: contextSnapshot.transactions.allTransactionsCount } } } }, null, 2));
+      
+      // Debug: Log the actual Plaid accounts data being sent
+      console.log("🔍 PLAID ACCOUNTS DATA BEING SENT TO AI:", {
+        rawChatPlaidAccounts: chatPlaidAccounts,
+        rawChatPlaidTotalBalance: chatPlaidTotalBalance,
+        processedPlaidAccountsSummary: plaidAccountsSummary,
+        contextPlaidAccounts: contextSnapshot.plaidAccounts
+      });
       const response = await ChatService.sendMessage({ 
         message: currentMessage,
         sender: 'user',
         messageType: 'text',
         isSensitive: false,
         conversationId: selectedConversation?.id,
-        metadata: {
+          metadata: {
           app_context: contextSnapshot,
-          instructions: `CRITICAL: You have access to the user's live financial data in app_context. You MUST reference this actual data, not make assumptions.
+          plaid_data: {
+            accounts: plaidAccountsSummary,
+            total_balance: chatPlaidTotalBalance || 0,
+            account_count: plaidAccountsSummary.length,
+            loading: chatPlaidLoading,
+            error: chatPlaidError,
+            // Redundant raw fields to help backends that don't parse deeply
+            has_plaid: Array.isArray(chatPlaidAccounts) && chatPlaidAccounts.length > 0,
+            raw_accounts: chatPlaidAccounts || [],
+            derived: contextSnapshot.dashboard?.plaid || {}
+          },
+          instructions: `CRITICAL: You have access to the user's live financial data in app_context AND plaid_data. You MUST reference this actual data, not make assumptions.
 
 CURRENT DATA SUMMARY:
+- Plaid Connected Accounts: ${contextSnapshot.plaidAccounts.accountCount} account(s)
+- Total Plaid Balance: $${contextSnapshot.plaidAccounts.totalBalance.toFixed(2)}
+- Account Breakdown: ${contextSnapshot.plaidAccounts.breakdown || 'No accounts'}
+- User Monthly Income: $${contextSnapshot.user.monthlyIncome || 0}
+- Pay Frequency: ${contextSnapshot.user.payFrequency}
+- Payday Dates: ${contextSnapshot.user.paydayDates.join(', ')}
 - Total Transactions: ${contextSnapshot.transactions.allTransactionsCount}
 - Recent Transactions (7 days): ${contextSnapshot.transactions.recent.length} 
 - Weekly Spending: $${contextSnapshot.transactions.weeklySpent.toFixed(2)}
@@ -456,9 +687,11 @@ CURRENT DATA SUMMARY:
 - Active Goals: ${contextSnapshot.goals.total} with $${contextSnapshot.goals.monthlyContributions} monthly contributions
 - Recent Receipts: ${contextSnapshot.receipts.recent.length} worth $${contextSnapshot.receipts.weeklyReceiptSpend.toFixed(2)}
 
-MANDATORY: Start your response by acknowledging the actual data you see. For example: "Based on your ${contextSnapshot.transactions.recent.length} recent transactions totaling $${contextSnapshot.transactions.weeklySpent.toFixed(2)} in spending..."
+MANDATORY: When user asks about their balance, accounts, or financial status, you MUST reference the Plaid account data above. For example: "I can see you have ${contextSnapshot.plaidAccounts.accountCount} connected account(s) with a total balance of $${contextSnapshot.plaidAccounts.totalBalance.toFixed(2)}. Specifically: ${contextSnapshot.plaidAccounts.breakdown}"
 
-NEVER say "no transactions" or "no receipts" if the counts above are > 0. Always use the specific numbers provided.`
+Start your response by acknowledging the actual data you see. For example: "Based on your ${contextSnapshot.transactions.recent.length} recent transactions totaling $${contextSnapshot.transactions.weeklySpent.toFixed(2)} in spending and your ${contextSnapshot.plaidAccounts.accountCount} Plaid account(s) with $${contextSnapshot.plaidAccounts.totalBalance.toFixed(2)} total balance..."
+
+NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always use the specific Plaid account names, institutions, and balances provided.`
         }
       });
       console.log("✅ Chat API response:", response?.data);

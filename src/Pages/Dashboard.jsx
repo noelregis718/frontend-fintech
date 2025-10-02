@@ -14,34 +14,33 @@ import { useAdvancedSearch } from "../hooks/useAdvancedSearch";
 import FloatingChatButton from "../components/chat/FloatingChatButton";
 
 import { useAuth } from "../services/auth/AuthContext";
-import { useDashboardData } from "../hooks/useDashboardData";
+import { useDashboardPlaid } from "../hooks/useDashboardPlaid";
 
 export default function Dashboard() {
   const { user, isAuthenticated, loading: authLoading } = useAuth();
 
   console.log('🔄 Dashboard: Component rendered, isAuthenticated:', isAuthenticated, 'authLoading:', authLoading);
 
-  // Simple dashboard data hook - following User page pattern
-  const { 
-    financialSummary,
-    transactions,
-    analytics,
-    isLoading: dashboardLoading, 
-    hasError: dashboardError,
-    errorMessage,
-    refreshData,
-    billsCount
-  } = useDashboardData();
+  // Use the same pattern as Transactions tab
+  const {
+    plaidAccounts,
+    plaidTotalBalance,
+    plaidDerivedData,
+    loading: plaidLoading,
+    error: plaidError,
+    refetch: refetchPlaid
+  } = useDashboardPlaid();
 
-  console.log('🔄 Dashboard: Dashboard data state:', {
-    financialSummary: !!financialSummary,
-    transactions: transactions?.length || 0,
-    analytics: !!analytics,
-    loading: dashboardLoading,
-    error: dashboardError
+  console.log('🔄 Dashboard: Plaid data from hook:', {
+    accounts: plaidAccounts?.length || 0,
+    totalBalance: plaidTotalBalance || 0,
+    loading: plaidLoading,
+    error: plaidError,
+    plaidAccounts,
+    plaidDerivedData
   });
 
-  const isLoading = authLoading || dashboardLoading;
+  const isLoading = authLoading || plaidLoading;
 
   // Advanced search state
   const [showAdvancedSearch, setShowAdvancedSearch] = useState(false);
@@ -91,7 +90,7 @@ export default function Dashboard() {
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.05 }}
-          className="flex justify-end"
+          className="flex justify-end items-center"
         >
           <RateLimitIndicator showDetails={false} />
         </motion.div>
@@ -100,13 +99,14 @@ export default function Dashboard() {
 
 
         
-        {/* Hero Section with real financial data */}
+        {/* Hero Section with real Plaid data - same pattern as Transactions */}
         <HeroSection 
           user={user} 
-          financialSummary={financialSummary}
-          loading={dashboardLoading}
-          error={dashboardError}
-          billsCount={billsCount}
+          plaidAccounts={plaidAccounts || []}
+          plaidTotalBalance={plaidTotalBalance || 0}
+          plaidDerivedData={plaidDerivedData || {}}
+          loading={plaidLoading}
+          error={plaidError}
         />
 
 
@@ -118,7 +118,7 @@ export default function Dashboard() {
           >
             <div className="grid lg:grid-cols-3 gap-3">
               <div className="lg:col-span-2">
-                <AIInsights transactions={transactions} analytics={analytics} />
+                <AIInsights transactions={[]} analytics={{}} />
               </div>
               <div className="lg:col-span-1">
                 <SmartNudges onAdvancedSearch={() => setShowAdvancedSearch(true)} />

@@ -20,6 +20,7 @@ import { useFinancialData } from "../../hooks/useFinancialData";
 import { useDashboardData } from "../../hooks/useDashboardData";
 import { CashFlowService } from "../../services/api/cashFlowService";
 import CalendarPopup from "./CalendarPopup";
+import { useDashboardPlaid } from "../../hooks/useDashboardPlaid";
 import GoalAchievementRoadmap from "./GoalAchievementRoadmap";
 
 export default function AIInsights({ transactions = [], analytics = {} }) {
@@ -51,6 +52,15 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
   const [isCalendarOpen, setIsCalendarOpen] = React.useState(false);
   const [isRoadmapOpen, setIsRoadmapOpen] = React.useState(false);
   const [currentBalance, setCurrentBalance] = React.useState(0);
+
+  // Reuse the same Plaid data the dashboard tiles use and pass down
+  const {
+    plaidAccounts: insightsPlaidAccounts,
+    plaidTotalBalance: insightsPlaidTotalBalance,
+    plaidDerivedData: insightsPlaidDerivedData,
+    loading: insightsPlaidLoading,
+    error: insightsPlaidError
+  } = useDashboardPlaid();
 
   // Combine and normalize all data sources
   const allTransactions = React.useMemo(() => {
@@ -829,6 +839,11 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
           isOpen={isCalendarOpen}
           onClose={() => setIsCalendarOpen(false)}
           currentBalance={currentBalance}
+          plaidAccounts={insightsPlaidAccounts}
+          plaidTotalBalance={insightsPlaidTotalBalance}
+          plaidDerivedData={insightsPlaidDerivedData}
+          plaidLoading={insightsPlaidLoading}
+          plaidError={insightsPlaidError}
         />
 
         {/* Goal Achievement Roadmap Popup */}

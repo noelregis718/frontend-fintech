@@ -10,9 +10,19 @@ import { useTransactions } from '../../hooks/useTransactions';
 import { useFinancialData } from '../../hooks/useFinancialData';
 import { useAuth } from '../../services/auth/AuthContext';
 import { useDashboardData } from '../../hooks/useDashboardData';
+import { useDashboardPlaid } from '../../hooks/useDashboardPlaid';
 import userService from '../../services/api/userService';
 
-export default function CalendarPopup({ isOpen, onClose, currentBalance = 0 }) {
+export default function CalendarPopup({ 
+  isOpen, 
+  onClose, 
+  currentBalance = 0,
+  plaidAccounts: propsPlaidAccounts,
+  plaidTotalBalance: propsPlaidTotalBalance,
+  plaidDerivedData: propsPlaidDerivedData,
+  plaidLoading: propsPlaidLoading,
+  plaidError: propsPlaidError
+}) {
   const [currentDate, setCurrentDate] = useState(new Date());
   const [forecastData, setForecastData] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -41,6 +51,22 @@ export default function CalendarPopup({ isOpen, onClose, currentBalance = 0 }) {
     analytics: dashboardAnalytics,
     isLoading: dashboardLoading 
   } = useDashboardData();
+
+  // Live Plaid data (same pattern as Dashboard)
+  const {
+    plaidAccounts: calendarPlaidAccounts,
+    plaidTotalBalance: calendarPlaidTotalBalance,
+    plaidDerivedData: calendarPlaidDerivedData,
+    loading: calendarPlaidLoading,
+    error: calendarPlaidError
+  } = useDashboardPlaid();
+
+  // Prefer props (from Dashboard) over local hook to keep parity with tiles
+  const effectivePlaidAccounts = propsPlaidAccounts ?? calendarPlaidAccounts;
+  const effectivePlaidTotalBalance = propsPlaidTotalBalance ?? calendarPlaidTotalBalance;
+  const effectivePlaidDerivedData = propsPlaidDerivedData ?? calendarPlaidDerivedData;
+  const effectivePlaidLoading = propsPlaidLoading ?? calendarPlaidLoading;
+  const effectivePlaidError = propsPlaidError ?? calendarPlaidError;
 
   // Combine and normalize all data sources (same as Split Engine)
   const allBills = useMemo(() => {
@@ -152,14 +178,28 @@ export default function CalendarPopup({ isOpen, onClose, currentBalance = 0 }) {
       });
       
       console.log('✅ CalendarPopup: Live forecast response:', response.data);
-      setForecastData(response.data);
+      // Override/augment balances with live Plaid when present
+      const liveBalance = (effectivePlaidTotalBalance && effectivePlaidTotalBalance > 0)
+        ? effectivePlaidTotalBalance
+        : (response.data?.currentBalance ?? currentBalance);
+      setForecastData({ 
+        ...response.data, 
+        currentBalance: liveBalance,
+        plaid: {
+          accounts: effectivePlaidAccounts || [],
+          totalBalance: effectivePlaidTotalBalance || 0,
+          derived: effectivePlaidDerivedData || {},
+          loading: effectivePlaidLoading,
+          error: effectivePlaidError
+        }
+      });
       setLastUpdated(new Date());
     } catch (error) {
       console.error('❌ CalendarPopup: Error fetching live forecast data:', error);
       // Set fallback data with current balance
       setForecastData({
         forecast: [],
-        currentBalance: currentBalance,
+        currentBalance: (effectivePlaidTotalBalance && effectivePlaidTotalBalance > 0) ? effectivePlaidTotalBalance : currentBalance,
         predictedBalance: currentBalance
       });
       setLastUpdated(new Date());
@@ -306,10 +346,9 @@ export default function CalendarPopup({ isOpen, onClose, currentBalance = 0 }) {
     const result = {};
 
     // Get starting balance from backend
-    const baseBalance = financialSummary?.currentBalance || 
-                       derivedData?.currentBalance || 
-                       dashboardSummary?.currentBalance || 
-                       0;
+    const baseBalance = (effectivePlaidTotalBalance && effectivePlaidTotalBalance > 0)
+      ? effectivePlaidTotalBalance
+      : (financialSummary?.currentBalance || derivedData?.currentBalance || dashboardSummary?.currentBalance || 0);
 
     // Calculate cumulative balance day by day using backend data
     let running = baseBalance;
@@ -371,6 +410,19 @@ export default function CalendarPopup({ isOpen, onClose, currentBalance = 0 }) {
                       <div className="flex items-center gap-1">
                         <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
                         <span className="text-gray-600">{allTransactions.length} transactions</span>
+                      </div>
+                      {/* Plaid summary chips */}
+                      <div className="flex items-center gap-1">
+                        <div className="w-2 h-2 bg-indigo-500 rounded-full"></div>
+                        <span className="text-gray-600">
+                          {(calendarPlaidAccounts?.length || 0)} account{(calendarPlaidAccounts?.length || 0) === 1 ? '' : 's'}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <div className="w-2 h-2 bg-purple-500 rounded-full"></div>
+                        <span className="text-gray-600">
+                          Total: {formatCurrency(calendarPlaidTotalBalance || 0)}
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -564,6 +616,39 @@ export default function CalendarPopup({ isOpen, onClose, currentBalance = 0 }) {
                                 }
                               })()}
                             </div>
+                          {/* Plaid accounts snapshot */}
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                            <div className="bg-white p-4 rounded-lg border">
+                              <div className="text-sm text-gray-600 mb-2">Plaid total balance</div>
+                              <div className="text-xl font-semibold text-gray-900">
+                                {formatCurrency(calendarPlaidTotalBalance || 0)}
+                              </div>
+                              {calendarPlaidLoading && (
+                                <div className="text-xs text-gray-500 mt-1">Fetching accounts…</div>
+                              )}
+                              {calendarPlaidError && (
+                                <div className="text-xs text-red-600 mt-1">{String(calendarPlaidError)}</div>
+                              )}
+                            </div>
+                            <div className="bg-white p-4 rounded-lg border">
+                              <div className="text-sm text-gray-600 mb-2">Accounts</div>
+                              <div className="space-y-2 max-h-36 overflow-y-auto">
+                                {(calendarPlaidAccounts || []).map((acc, idx) => (
+                                  <div key={acc.account_id || acc.id || idx} className="flex justify-between text-sm">
+                                    <div className="text-gray-700">
+                                      {acc.institution_name || 'Bank'} • {acc.account_name || acc.name || 'Account'}
+                                    </div>
+                                    <div className="font-medium text-gray-900">
+                                      {formatCurrency(acc.current_balance || acc.balance || 0)}
+                                    </div>
+                                  </div>
+                                ))}
+                                {(calendarPlaidAccounts?.length || 0) === 0 && (
+                                  <div className="text-xs text-gray-500">No linked accounts</div>
+                                )}
+                              </div>
+                            </div>
+                          </div>
                             <div className="grid grid-cols-1 gap-4">
                               {/* Bills for this day */}
                               {(() => {

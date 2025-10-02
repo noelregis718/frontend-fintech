@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { BillService } from "../services/api/billService";
+import { TransactionService } from "../services/api/transactionService";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
@@ -243,6 +244,41 @@ function Bills() {
     
     console.log('📋 Calculated upcoming bills:', upcomingBills);
     return upcomingBills;
+  };
+
+  // Extract Plaid-derived bills from transactions (recurring vendors etc.)
+  const extractPlaidBillsFromTransactions = (txns = []) => {
+    // Heuristic: pick transactions with recurring flag or categories that map to bills
+    const billish = txns.filter(tx => {
+      const cat = (tx.category || tx.categories || []).map(c => (typeof c === 'string' ? c.toLowerCase() : c)).join(' ');
+      const isRecurring = !!tx.isRecurring || !!tx.recurring || (tx.recurringPattern && tx.recurringPattern !== 'none');
+      const billCategory = /utilities|telecom|internet|phone|water|electric|rent|mortgage|insurance|subscription|streaming|loan|credit card|bill/.test(cat);
+      return isRecurring || billCategory;
+    });
+
+    const mapped = billish.map((t, i) => {
+      const amount = Math.abs(typeof t.amount === 'string' ? parseFloat(t.amount) : (t.amount ?? 0));
+      const due = t.nextDueDate || t.expectedDate || t.date;
+      return {
+        id: t.id || `plaid_tx_${i}`,
+        name: t.merchant || t.name || 'Bill',
+        vendor: t.merchant || t.name || '',
+        amount,
+        dueDate: due ? new Date(due).toISOString() : null,
+        nextDueDate: t.nextDueDate || null,
+        category: (t.category && t.category[0]) || 'utilities',
+        frequency: t.recurringPattern || 'monthly',
+        isRecurring: t.isRecurring ?? true,
+        status: 'pending',
+        aiDetected: true,
+        source: 'plaid'
+      };
+    });
+
+    // Deduplicate by vendor+amount+month
+    const key = b => `${(b.vendor||'').toLowerCase()}_${b.amount}_${(b.dueDate||'').slice(0,7)}`;
+    const seen = new Set();
+    return mapped.filter(b => { const k = key(b); if (seen.has(k)) return false; seen.add(k); return true; });
   };
 
   // Calculate summary data from bills if API summary is not available
@@ -641,33 +677,74 @@ function Bills() {
     }
   };
 
-  // Fetch upcoming bills
+  // Fetch upcoming bills (robust extraction of backend shapes mapped from Plaid)
   const fetchUpcomingBills = async (days = 30) => {
     if (!isAuthenticated || authLoading) return;
-    
+
+    // Normalize various backend bill shapes to a single shape the UI expects
+    const normalizeBill = (raw, idx) => {
+      const amount = typeof raw.amount === 'string' ? parseFloat(raw.amount) : (raw.amount ?? 0);
+      const due = raw.due_date || raw.dueDate || raw.next_due_date || raw.nextDueDate || raw.next_payment_date;
+      return {
+        id: raw.id || raw.bill_id || raw._id || `${idx}`,
+        name: raw.name || raw.merchant || raw.vendor || raw.description || 'Bill',
+        vendor: raw.vendor || raw.merchant || raw.name || '',
+        amount,
+        dueDate: due ? new Date(due).toISOString() : null,
+        nextDueDate: raw.nextDueDate || raw.next_due_date || null,
+        category: raw.category || raw.type || 'utilities',
+        frequency: raw.frequency || raw.interval || 'monthly',
+        isRecurring: raw.isRecurring ?? true,
+        status: raw.status || 'pending',
+        aiDetected: !!raw.aiDetected
+      };
+    };
+
     setUpcomingLoading(true);
     try {
       console.log('🔄 Fetching upcoming bills for', days, 'days...');
-      const response = await BillService.getUpcomingBills({ days });
-      console.log('✅ Upcoming bills response:', response.data);
-      
-      if (response.data && response.data.success) {
-        // Handle the response format: { success: true, data: [] }
-        const bills = response.data.data || [];
-        console.log('📋 Upcoming bills data from API:', bills);
-        setUpcomingBills(bills);
+      const [upcomingRes, txRes] = await Promise.all([
+        BillService.getUpcomingBills({ days }).catch(() => null),
+        // Pull recent transactions to infer Plaid bills
+        TransactionService.getTransactions({ limit: 500 }).catch(() => null)
+      ]);
+
+      console.log('✅ Upcoming bills response:', upcomingRes?.data);
+      console.log('✅ Transactions for Plaid-bill extraction:', txRes?.data);
+
+      let upstream = [];
+      const body = upcomingRes?.data;
+      if (body) {
+        if (Array.isArray(body)) upstream = body; // rare: API returns array
+        else if (Array.isArray(body.data)) upstream = body.data;
+        else if (Array.isArray(body.results)) upstream = body.results;
+        else if (Array.isArray(body.bills)) upstream = body.bills;
+        else if (Array.isArray(body?.data?.items)) upstream = body.data.items;
+      }
+
+      const normalized = (upstream || []).map(normalizeBill);
+      let plaidBills = [];
+      const txData = txRes?.data?.data || txRes?.data || [];
+      if (Array.isArray(txData)) {
+        plaidBills = extractPlaidBillsFromTransactions(txData);
+      } else if (Array.isArray(txData?.results)) {
+        plaidBills = extractPlaidBillsFromTransactions(txData.results);
+      }
+
+      // Merge backend upcoming bills (existing feature) with Plaid-derived bills (new)
+      const merged = [...normalized, ...plaidBills];
+      if (merged.length > 0) {
+        // Sort by due date ascending
+        merged.sort((a, b) => new Date(a.dueDate || a.nextDueDate) - new Date(b.dueDate || b.nextDueDate));
+        setUpcomingBills(merged);
       } else {
-        console.warn('⚠️ Upcoming bills response not successful:', response.data);
-        // Fallback: calculate upcoming bills from main bills list
+        // Final fallback: derive from the currently loaded backend bill list
         const calculatedBills = calculateUpcomingBills(bills, days);
-        console.log('📋 Using calculated upcoming bills:', calculatedBills);
         setUpcomingBills(calculatedBills);
       }
     } catch (error) {
       console.error('❌ Error fetching upcoming bills:', error);
-      // Fallback: calculate upcoming bills from main bills list
       const calculatedBills = calculateUpcomingBills(bills, days);
-      console.log('📋 Using calculated upcoming bills as fallback:', calculatedBills);
       setUpcomingBills(calculatedBills);
     } finally {
       setUpcomingLoading(false);
@@ -1799,14 +1876,14 @@ function Bills() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50"
+              className="fixed inset-x-0 top-14 bottom-0 bg-white z-50 overflow-hidden"
               onClick={handleCloseAiModal}
             >
               <motion.div
-                initial={{ scale: 0.95, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.95, opacity: 0 }}
-                className="bg-white rounded-lg shadow-xl max-w-4xl w-full p-4"
+                initial={{ y: 20, opacity: 0 }}
+                animate={{ y: 0, opacity: 1 }}
+                exit={{ y: 20, opacity: 0 }}
+                className="mx-auto h-full max-w-6xl px-4 pb-4 flex flex-col"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="flex items-center justify-between mb-4">
@@ -1823,7 +1900,7 @@ function Bills() {
                 </div>
 
                 {aiDetectionResults && (
-                  <div className="space-y-4">
+                  <div className="space-y-4 overflow-y-auto border rounded-lg p-3 bg-white h-full">
                     {/* Detection Summary */}
                     <div className="bg-gray-50 rounded-lg p-3">
                       <div className="grid grid-cols-3 gap-3 text-center">

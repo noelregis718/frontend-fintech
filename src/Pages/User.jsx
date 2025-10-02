@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { User as UserIcon, Camera, CreditCard, Settings, Shield, Calendar, Phone, Mail, MapPin, Edit, Plus, CheckCircle, Clock, Save, X, Lock, Eye, EyeOff, Loader2, Target, LogOut } from 'lucide-react';
 import { useAuth } from '../services/auth/AuthContext';
 import { PlaidService } from '../services/api/plaidService';
+import { useDashboardPlaid } from '../hooks/useDashboardPlaid';
 import { AuthService } from '../services/api/authService';
 import userService from '../services/api/userService';
 import { toast } from 'react-hot-toast';
@@ -1021,6 +1022,15 @@ export default function User() {
     }
   };
 
+  // Fetch connected accounts for Bank Connections section (reuse dashboard hook)
+  const {
+    plaidAccounts: userPlaidAccounts,
+    plaidTotalBalance: userPlaidTotal,
+    loading: userPlaidLoading,
+    error: userPlaidError,
+    refetch: refetchUserPlaid
+  } = useDashboardPlaid();
+
   const handleAccountRemoved = (itemId) => {
     console.log('🗑️ Account removed:', itemId);
     toast.success('Account disconnected successfully');
@@ -1449,7 +1459,50 @@ export default function User() {
         <div className="bg-white rounded-2xl p-6 mb-4 shadow-sm border border-gray-100">
           <h2 className="text-lg font-bold text-gray-900 mb-3">Bank Connections</h2>
           <p className="text-gray-600 mb-4">Connect your bank account securely via Plaid.</p>
-          <PlaidLink onSuccess={handlePlaidSuccess} onError={handlePlaidError} />
+          <div className="space-y-4">
+            <PlaidLink 
+              onSuccess={async (...args) => {
+                await handlePlaidSuccess(...args);
+                // Refresh connected accounts after successful link
+                try { await refetchUserPlaid(); } catch {}
+              }} 
+              onError={handlePlaidError} 
+            />
+
+            {/* Connected Accounts List */}
+            <div className="mt-4">
+              <div className="flex items-center justify-between mb-2">
+                <div className="text-sm text-gray-600">
+                  {userPlaidLoading ? 'Loading accounts…' : `${userPlaidAccounts?.length || 0} bank account${(userPlaidAccounts?.length||0) !== 1 ? 's' : ''} connected`}
+                </div>
+                <div className="text-sm font-semibold text-gray-900">
+                  Total: ${ (userPlaidTotal || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }) }
+                </div>
+              </div>
+
+              {userPlaidError && (
+                <div className="text-sm text-red-600">Failed to load accounts</div>
+              )}
+
+              <div className="divide-y divide-gray-100 border rounded-xl">
+                {(userPlaidAccounts || []).map((acc, idx) => (
+                  <div key={acc.account_id || idx} className="flex items-center justify-between p-3">
+                    <div className="min-w-0">
+                      <div className="font-medium text-gray-900 truncate">{acc.institution_name || 'Bank'} — {acc.account_name || 'Account'}</div>
+                      <div className="text-xs text-gray-500">{acc.type || ''}{acc.subtype ? ` • ${acc.subtype}` : ''}</div>
+                    </div>
+                    <div className="text-right">
+                      <div className="text-sm font-semibold text-gray-900">${(acc.current_balance ?? acc.balance ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</div>
+                      <div className="text-xs text-gray-500">Available: ${(acc.available_balance ?? acc.balance ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</div>
+                    </div>
+                  </div>
+                ))}
+                {(!userPlaidLoading && (!userPlaidAccounts || userPlaidAccounts.length === 0)) && (
+                  <div className="p-3 text-sm text-gray-500">No bank connections yet.</div>
+                )}
+              </div>
+            </div>
+          </div>
         </div>
 
         {/* Goal-Based Auto-Savings (slim line with toggle) */}
