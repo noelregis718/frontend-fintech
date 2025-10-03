@@ -15,11 +15,11 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 	const [retryCount, setRetryCount] = useState(0);
 	const [hasFailed, setHasFailed] = useState(false);
 
-		// Build payload following previous working implementation pattern
-		const buildCreateTokenPayload = () => {
-			// Minimal payload structure that worked in previous implementation
-			return {};
-		};
+	// Build payload following previous working implementation pattern
+	const buildCreateTokenPayload = () => {
+		// Minimal payload structure that worked in previous implementation
+		return {};
+	};
 
 	// Fetch Link token following Plaid API Documentation
 	const createLinkToken = async () => {
@@ -28,30 +28,29 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 			return;
 		}
 		setIsCreatingToken(true);
-		
+
 		try {
 			const payload = buildCreateTokenPayload();
 			console.log('🔄 Creating Plaid link token with proper API spec:', payload);
 			console.log('🔍 Environment check:', {
-				hasClientId: !!process.env.REACT_APP_PLAID_CLIENT_ID,
-				hasSecret: !!process.env.REACT_APP_PLAID_SECRET,
-				env: process.env.REACT_APP_PLAID_ENV
+				hasClientId: !!(import.meta.env.VITE_PLAID_CLIENT_ID || import.meta.env.REACT_APP_PLAID_CLIENT_ID),
+				env: import.meta.env.VITE_PLAID_ENV || import.meta.env.REACT_APP_PLAID_ENV || 'sandbox'
 			});
-			
+
 			const response = await PlaidService.createLinkToken(payload);
-			
+
 			console.log('🔍 Full response from PlaidService:', response);
-			
+
 			if (response.success) {
 				// Extract link_token from Plaid API response - try multiple possible fields
-				const token = response.data?.link_token || 
-				             response.data?.linkToken || 
-				             response.data?.data?.link_token ||
-				             response.link_token ||
-				             response.data;
-				
+				const token = response.data?.link_token ||
+					response.data?.linkToken ||
+					response.data?.data?.link_token ||
+					response.link_token ||
+					response.data;
+
 				console.log('🔍 Extracted token:', token ? `${token.substring(0, 20)}...` : 'No token found');
-				
+
 				if (token) {
 					console.log('✅ Link token created successfully');
 					setLinkToken(token);
@@ -61,14 +60,14 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 					console.error('❌ No token found in response data:', response.data);
 				}
 			}
-			
+
 			const message = response.error || 'Failed to create link token';
 			console.error('❌ Link token creation failed:', message);
 			console.error('❌ Full response:', response);
 			setHasFailed(true);
 			toast.error(`Failed to initialize bank connection: ${message}`);
 			if (onError) onError(message);
-			
+
 		} catch (error) {
 			console.error('❌ Plaid createLinkToken error:', error);
 			console.error('❌ Error details:', {
@@ -76,11 +75,11 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 				status: error.response?.status,
 				data: error.response?.data
 			});
-			
-			const apiMessage = error?.response?.data?.error_message || 
-			                  error?.response?.data?.message || 
-			                  error?.message || 
-			                  'Unknown error';
+
+			const apiMessage = error?.response?.data?.error_message ||
+				error?.response?.data?.message ||
+				error?.message ||
+				'Unknown error';
 			setHasFailed(true);
 			toast.error(`Failed to initialize bank connection: ${apiMessage}`);
 			if (onError) onError(apiMessage);
@@ -98,9 +97,24 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 	}, [retryCount, hasFailed]);
 
 	const onPlaidSuccess = useCallback(async (publicToken, metadata) => {
+		// Prevent duplicate requests if already connecting
+		if (isConnecting) {
+			console.log('🚫 PlaidLink: Ignoring duplicate success callback');
+			return;
+		}
+
 		setIsConnecting(true);
 		try {
-			const exchangeResponse = await PlaidService.exchangePublicToken({ publicToken: publicToken, metadata });
+			console.log('🔄 PlaidLink: Exchanging public token:', {
+				publicTokenPreview: publicToken ? `${publicToken.substring(0, 20)}...` : null,
+				institutionName: metadata?.institution?.name
+			});
+
+			const exchangeResponse = await PlaidService.exchangePublicToken({
+				publicToken: publicToken,
+				metadata
+			});
+
 			if (exchangeResponse.success) {
 				if (onSuccess) onSuccess(exchangeResponse.data, metadata);
 				toast.success(`Connected ${metadata?.institution?.name || 'bank'}!`);
@@ -109,13 +123,14 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 				if (onError) onError(exchangeResponse.error);
 			}
 		} catch (error) {
+			console.error('❌ PlaidLink: Exchange error:', error);
 			const apiMessage = error?.response?.data?.message || error?.message || 'Unknown error';
 			toast.error('Failed to complete connection.');
 			if (onError) onError(apiMessage);
 		} finally {
 			setIsConnecting(false);
 		}
-	}, [onSuccess, onError]);
+	}, [onSuccess, onError, isConnecting]);
 
 	const onPlaidExit = useCallback((error, metadata) => {
 		if (error) {
@@ -125,12 +140,12 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 		if (onExit) onExit(error, metadata);
 	}, [onExit]);
 
-	const { open, ready } = usePlaidLink({ 
-		token: linkToken, 
-		onSuccess: onPlaidSuccess, 
+	const { open, ready } = usePlaidLink({
+		token: linkToken,
+		onSuccess: onPlaidSuccess,
 		onExit: onPlaidExit,
-		env: process.env.REACT_APP_PLAID_ENV || 'sandbox',
-		clientName: process.env.REACT_APP_PLAID_CLIENT_NAME || 'Ankfin'
+		env: import.meta.env.VITE_PLAID_ENV || import.meta.env.REACT_APP_PLAID_ENV || 'sandbox',
+		clientName: import.meta.env.VITE_PLAID_CLIENT_NAME || import.meta.env.REACT_APP_PLAID_CLIENT_NAME || 'Ankfin'
 	});
 
 	const handleRetry = () => {
@@ -145,7 +160,7 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 			handleRetry();
 			return;
 		}
-		
+
 		if (!ready || !linkToken) {
 			toast.loading('Preparing Plaid...', { id: 'plaid-prepare' });
 			setTimeout(() => toast.dismiss('plaid-prepare'), 800);
@@ -155,7 +170,7 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 	};
 
 	const loading = isCreatingToken || isConnecting || (!ready && !hasFailed);
-	const buttonClass = hasFailed 
+	const buttonClass = hasFailed
 		? `w-full bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-700 hover:to-red-700 text-white font-semibold ${className}`
 		: `w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-semibold ${className}`;
 
