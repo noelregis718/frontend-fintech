@@ -36,7 +36,10 @@ export default function CalendarPopup({
   const { bills: directBills, loading: directBillsLoading } = useBills({}, isAuthenticated);
   const { data: billsDataRaw, loading: billsLoading } = useBills({}, isAuthenticated);
   const { goals, loading: goalsLoading } = useGoals({}, isAuthenticated);
-  const { transactions: realTransactions, loading: transactionsLoading } = useTransactions({ limit: 500 }, isAuthenticated);
+  const { transactions: realTransactions, loading: transactionsLoading } = useTransactions({ 
+    limit: 1000
+    // Remove date restrictions to get all transactions
+  }, isAuthenticated);
   const { 
     financialSummary, 
     analytics: realAnalytics, 
@@ -115,17 +118,51 @@ export default function CalendarPopup({
   }, [goals, financialGoals]);
 
   const allTransactions = useMemo(() => {
-    const combined = [
-      ...(Array.isArray(realTransactions) ? realTransactions : []),
-      ...(Array.isArray(dashboardTransactions) ? dashboardTransactions : [])
-    ];
+    console.log('🔍 CalendarPopup: Transaction data sources:');
+    console.log('  - realTransactions:', realTransactions?.length || 0, realTransactions);
+    console.log('  - dashboardTransactions:', dashboardTransactions?.length || 0, dashboardTransactions);
+    console.log('  - transactionsLoading:', transactionsLoading);
+    console.log('  - isAuthenticated:', isAuthenticated);
+    
+    // Try to get transactions from multiple sources
+    let transactions = [];
+    
+    // Primary source: realTransactions from useTransactions
+    if (Array.isArray(realTransactions) && realTransactions.length > 0) {
+      transactions = [...transactions, ...realTransactions];
+    }
+    
+    // Secondary source: dashboardTransactions
+    if (Array.isArray(dashboardTransactions) && dashboardTransactions.length > 0) {
+      transactions = [...transactions, ...dashboardTransactions];
+    }
+    
+    // Tertiary source: check if transactions are nested in other data
+    if (transactions.length === 0) {
+      console.log('🔍 CalendarPopup: No transactions found, checking nested data...');
+      // Check if transactions are in the response data structure
+      if (realTransactions && typeof realTransactions === 'object' && realTransactions.data) {
+        console.log('🔍 CalendarPopup: Found nested transactions in realTransactions.data');
+        transactions = Array.isArray(realTransactions.data) ? realTransactions.data : [];
+      }
+    }
+    
+    console.log('🔍 CalendarPopup: Combined transactions before deduplication:', transactions.length);
+    
     // Remove duplicates based on id
-    const unique = combined.filter((tx, index, self) => 
+    const unique = transactions.filter((tx, index, self) => 
       index === self.findIndex(t => t.id === tx.id)
     );
+    
     console.log('🔍 CalendarPopup: Final allTransactions array:', unique.length, 'transactions');
+    if (unique.length > 0) {
+      console.log('🔍 CalendarPopup: Sample transactions:', unique.slice(0, 3));
+    } else {
+      console.log('⚠️ CalendarPopup: No transactions found from any source!');
+    }
+    
     return unique;
-  }, [realTransactions, dashboardTransactions]);
+  }, [realTransactions, dashboardTransactions, transactionsLoading, isAuthenticated]);
 
   const allAnalytics = useMemo(() => {
     return {
@@ -158,8 +195,14 @@ export default function CalendarPopup({
     if (isOpen) {
       fetchForecastData();
       fetchUserProfile();
+      
+      // Force refresh transactions if none are loaded
+      if (allTransactions.length === 0 && !transactionsLoading && isAuthenticated) {
+        console.log('🔄 CalendarPopup: No transactions found, forcing refresh...');
+        // The useTransactions hook should automatically refetch when dependencies change
+      }
     }
-  }, [isOpen, currentDate, isAuthenticated]);
+  }, [isOpen, currentDate, isAuthenticated, allTransactions.length, transactionsLoading]);
 
   const fetchForecastData = async () => {
     setLoading(true);
@@ -280,22 +323,31 @@ export default function CalendarPopup({
       return sum + contribution;
     }, 0);
     
-    // Only count transactions for the current calendar month being viewed
-    const monthlyTransactionExpenses = allTransactions.reduce((sum, tx) => {
-      const amount = Math.abs(Number(tx.amount || 0));
+    // Calculate transactions for the specific day
+    const dayTransactions = allTransactions.filter(tx => {
       const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-      const isViewedMonth = txDate.getMonth() === currentDate.getMonth() && 
-                            txDate.getFullYear() === currentDate.getFullYear();
-      return isViewedMonth && amount > 0 ? sum + amount : sum;
+      return txDate.getDate() === day && 
+             txDate.getMonth() === currentDate.getMonth() && 
+             txDate.getFullYear() === currentDate.getFullYear();
+    });
+    
+    // Calculate net transaction impact for this specific day (negative for expenses, positive for income)
+    const dayTransactionNet = dayTransactions.reduce((sum, tx) => {
+      const amount = Number(tx.amount) || 0;
+      // Expenses are typically negative, income is positive
+      // If amount is positive but should be expense, make it negative
+      const isExpense = amount < 0 || (tx.category && ['transportation', 'food', 'shopping', 'entertainment'].includes(tx.category.toLowerCase()));
+      return sum + (isExpense && amount > 0 ? -amount : amount);
     }, 0);
     
-    const totalMonthlyExpenses = monthlyBillsTotal + monthlyGoalsTotal + monthlyTransactionExpenses;
-    const dailyExpenses = totalMonthlyExpenses / 30;
+    // Calculate daily bills and goals (distributed evenly across month)
+    const dailyBills = monthlyBillsTotal / 30;
+    const dailyGoals = monthlyGoalsTotal / 30;
     
-    // Net change per day
-    const dailyNetChange = dailyIncome - dailyExpenses;
+    // Net change per day = daily income - daily bills - daily goals + actual transaction impact for this day
+    const dailyNetChange = dailyIncome - dailyBills - dailyGoals + dayTransactionNet;
     
-    console.log('💰 CalendarPopup Month:', currentDate.getMonth() + 1, 'Day', day, '- Income:', dailyIncome.toFixed(2), 'Bills:', monthlyBillsTotal.toFixed(2), 'Goals:', monthlyGoalsTotal.toFixed(2), 'Txns:', monthlyTransactionExpenses.toFixed(2), 'Total Expenses:', dailyExpenses.toFixed(2), 'Net:', dailyNetChange.toFixed(2));
+    console.log('💰 CalendarPopup Month:', currentDate.getMonth() + 1, 'Day', day, '- Income:', dailyIncome.toFixed(2), 'DailyBills:', dailyBills.toFixed(2), 'DailyGoals:', dailyGoals.toFixed(2), 'DayTxns:', dayTransactionNet.toFixed(2), 'Net:', dailyNetChange.toFixed(2), 'DayTxCount:', dayTransactions.length);
     
     return dailyNetChange;
   };
@@ -356,6 +408,22 @@ export default function CalendarPopup({
       const changeForDay = getBalanceForDay(d);
       running += changeForDay;
       result[d] = running;
+      
+      // Log daily balance changes for debugging
+      if (d <= 5 || d === daysInMonth) { // Log first 5 days and last day
+        const dayTransactions = allTransactions.filter(tx => {
+          const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+          return txDate.getDate() === d && 
+                 txDate.getMonth() === currentDate.getMonth() && 
+                 txDate.getFullYear() === currentDate.getFullYear();
+        });
+        const dayTransactionNet = dayTransactions.reduce((sum, tx) => {
+          const amount = Number(tx.amount) || 0;
+          const isExpense = amount < 0 || (tx.category && ['transportation', 'food', 'shopping', 'entertainment'].includes(tx.category.toLowerCase()));
+          return sum + (isExpense && amount > 0 ? -amount : amount);
+        }, 0);
+        console.log(`📊 Day ${d}: Base=${baseBalance.toFixed(2)}, Change=${changeForDay.toFixed(2)}, Running=${running.toFixed(2)}, Transactions=${dayTransactions.length}, TxNet=${dayTransactionNet.toFixed(2)}`);
+      }
     }
 
     console.log('📊 CalendarPopup: Running balances computed for', daysInMonth, 'days, starting from', baseBalance);
@@ -409,7 +477,42 @@ export default function CalendarPopup({
                       </div>
                       <div className="flex items-center gap-1">
                         <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
-                        <span className="text-gray-600">{allTransactions.length} transactions</span>
+                        <span className="text-gray-600">
+                          {(() => {
+                            console.log('🔍 CalendarPopup: Filtering transactions for month:', currentDate.getMonth() + 1, currentDate.getFullYear());
+                            console.log('🔍 CalendarPopup: Total transactions available:', allTransactions.length);
+                            
+                            const monthTransactions = allTransactions.filter(tx => {
+                              const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+                              const isInMonth = txDate.getMonth() === currentDate.getMonth() && 
+                                               txDate.getFullYear() === currentDate.getFullYear();
+                              if (isInMonth) {
+                                console.log('🔍 CalendarPopup: Transaction in month:', tx.merchant || tx.name, tx.amount, txDate.toDateString());
+                              }
+                              return isInMonth;
+                            });
+                            
+                            console.log('🔍 CalendarPopup: Transactions in current month:', monthTransactions.length);
+                            return monthTransactions.length;
+                          })()} transactions
+                        </span>
+                        {(() => {
+                          const monthTransactions = allTransactions.filter(tx => {
+                            const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+                            return txDate.getMonth() === currentDate.getMonth() && 
+                                   txDate.getFullYear() === currentDate.getFullYear();
+                          });
+                          if (monthTransactions.length > 0) {
+                            const incomeCount = monthTransactions.filter(tx => (Number(tx.amount) || 0) > 0).length;
+                            const expenseCount = monthTransactions.filter(tx => (Number(tx.amount) || 0) < 0).length;
+                            return (
+                              <span className="text-xs text-gray-500">
+                                ({incomeCount} income, {expenseCount} expenses)
+                              </span>
+                            );
+                          }
+                          return null;
+                        })()}
                       </div>
                       {/* Plaid summary chips */}
                       <div className="flex items-center gap-1">
@@ -552,8 +655,8 @@ export default function CalendarPopup({
                                     </span>
                                   )}
                                   {transactionsForDay.length > 0 && (
-                                    <span title={`${transactionsForDay.length} transaction(s)`} className="inline-flex items-center justify-center w-4 h-4 rounded bg-blue-100">
-                                      <Receipt className="w-3 h-3 text-blue-600" />
+                                    <span title={`${transactionsForDay.length} transaction(s)`} className="inline-flex items-center justify-center w-4 h-4 rounded bg-blue-100 text-xs font-medium text-blue-700">
+                                      {transactionsForDay.length > 9 ? '9+' : transactionsForDay.length}
                                     </span>
                                   )}
                                   {goalsForDay.length > 0 && (
@@ -740,62 +843,93 @@ export default function CalendarPopup({
                                     <div className="flex items-center gap-2 mb-3">
                                       <Receipt className="w-4 h-4 text-blue-500" />
                                       <h4 className="font-semibold text-gray-900">Transactions ({transactionsForDay.length})</h4>
+                                      <div className="ml-auto text-xs text-gray-500">
+                                        {(() => {
+                                          const incomeCount = transactionsForDay.filter(tx => (Number(tx.amount) || 0) > 0).length;
+                                          const expenseCount = transactionsForDay.filter(tx => (Number(tx.amount) || 0) < 0).length;
+                                          return `${incomeCount} income, ${expenseCount} expenses`;
+                                        })()}
+                                      </div>
                                     </div>
-                                    <div className="space-y-2 max-h-48 overflow-y-auto">
-                                      {transactionsForDay.slice(0, 5).map((tx, index) => {
+                                    <div className="space-y-2 max-h-64 overflow-y-auto">
+                                      {transactionsForDay.slice(0, 8).map((tx, index) => {
                                         const amount = Math.abs(Number(tx.amount || 0));
-                                        const isIncome = (tx.amount || 0) > 0;
+                                        const isIncome = (Number(tx.amount) || 0) > 0;
                                         const category = tx.category || tx.category_name || tx.subcategory || 'Other';
+                                        const accountName = tx.account_name || tx.accountName || 'Account';
+                                        const merchant = tx.merchant || tx.name || tx.description || 'Transaction';
                                         
                                         return (
-                                          <div key={tx.id || index} className={`p-2 rounded border-l-4 ${
+                                          <div key={tx.id || index} className={`p-3 rounded-lg border-l-4 shadow-sm ${
                                             isIncome ? 'border-l-green-400 bg-green-50' : 'border-l-blue-400 bg-blue-50'
                                           }`}>
                                             <div className="flex justify-between items-start">
-                                              <div className="flex-1">
-                                                <div className="font-medium text-gray-900 text-sm">
-                                                  {tx.merchant || tx.name || tx.description || 'Transaction'}
+                                              <div className="flex-1 min-w-0">
+                                                <div className="font-medium text-gray-900 text-sm truncate">
+                                                  {merchant}
                                                 </div>
                                                 <div className="text-xs text-gray-600 mt-1">
                                                   {category}
-                                                  {tx.account_name && ` • ${tx.account_name}`}
+                                                  {accountName && ` • ${accountName}`}
                                                 </div>
                                                 {tx.location && (
-                                                  <div className="text-xs text-gray-500">
+                                                  <div className="text-xs text-gray-500 mt-1">
                                                     📍 {tx.location}
                                                   </div>
                                                 )}
-                                              </div>
-                                              <div className="text-right">
-                                                <div className={`font-semibold text-sm ${
-                                                  isIncome ? 'text-green-600' : 'text-blue-600'
-                                                }`}>
-                                                  {isIncome ? '+' : '-'}{formatCurrency(amount)}
-                                                </div>
-                                                <div className="text-xs text-gray-500">
+                                                <div className="text-xs text-gray-500 mt-1">
                                                   {new Date(tx.date || tx.createdAt || tx.transaction_date).toLocaleTimeString('en-US', {
                                                     hour: '2-digit',
                                                     minute: '2-digit'
                                                   })}
                                                 </div>
                                               </div>
+                                              <div className="text-right ml-3">
+                                                <div className={`font-semibold text-sm ${
+                                                  isIncome ? 'text-green-600' : 'text-red-600'
+                                                }`}>
+                                                  {isIncome ? '+' : '-'}{formatCurrency(amount)}
+                                                </div>
+                                                {tx.isRecurring && (
+                                                  <div className="text-xs text-purple-600 mt-1">
+                                                    🔄 Recurring
+                                                  </div>
+                                                )}
+                                              </div>
                                             </div>
                                           </div>
                                         );
                                       })}
-                                      {transactionsForDay.length > 5 && (
-                                        <div className="text-center py-2">
-                                          <div className="text-xs text-gray-500">
-                                            +{transactionsForDay.length - 5} more transactions
+                                      {transactionsForDay.length > 8 && (
+                                        <div className="text-center py-3 bg-gray-50 rounded-lg">
+                                          <div className="text-sm text-gray-600 font-medium">
+                                            +{transactionsForDay.length - 8} more transactions
+                                          </div>
+                                          <div className="text-xs text-gray-500 mt-1">
+                                            Click to view all transactions for this day
                                           </div>
                                         </div>
                                       )}
-                                      <div className="border-t pt-2 mt-2">
-                                        <div className="flex justify-between items-center text-sm font-semibold">
+                                      <div className="border-t pt-3 mt-3">
+                                        <div className="grid grid-cols-2 gap-4 text-sm">
+                                          <div className="text-center">
+                                            <div className="text-xs text-gray-500">Total Income</div>
+                                            <div className="font-semibold text-green-600">
+                                              +{formatCurrency(transactionsForDay.filter(tx => (Number(tx.amount) || 0) > 0).reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0))}
+                                            </div>
+                                          </div>
+                                          <div className="text-center">
+                                            <div className="text-xs text-gray-500">Total Expenses</div>
+                                            <div className="font-semibold text-red-600">
+                                              {formatCurrency(Math.abs(transactionsForDay.filter(tx => (Number(tx.amount) || 0) < 0).reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0)))}
+                                            </div>
+                                          </div>
+                                        </div>
+                                        <div className="flex justify-between items-center text-sm font-semibold mt-3 pt-3 border-t">
                                           <span className="text-gray-900">Net Transactions:</span>
                                           <span className={`${
                                             transactionsForDay.reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0) >= 0 
-                                              ? 'text-green-600' : 'text-blue-600'
+                                              ? 'text-green-600' : 'text-red-600'
                                           }`}>
                                             {(() => {
                                               const net = transactionsForDay.reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);

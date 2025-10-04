@@ -1,27 +1,8 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronDown } from 'lucide-react';
 
 export default function OnboardingStep4() {
   const navigate = useNavigate();
-  const [monthlyIncome, setMonthlyIncome] = useState('5,000');
-  const [payFrequency, setPayFrequency] = useState('Monthly');
-  const [risk, setRisk] = useState('Moderate – Balanced approach');
-  const [isRiskOpen, setIsRiskOpen] = useState(false);
-  const [isPayFrequencyOpen, setIsPayFrequencyOpen] = useState(false);
-
-  const riskOptions = [
-    'Conservative – Safety first',
-    'Moderate – Balanced approach',
-    'Aggressive – Higher risk, higher reward'
-  ];
-
-  const payFrequencyOptions = [
-    'Weekly',
-    'Bi-Weekly',
-    'Monthly',
-    'Semi-Monthly'
-  ];
 
   return (
     <div className="min-h-screen bg-white">
@@ -29,8 +10,8 @@ export default function OnboardingStep4() {
         {/* Header */}
         <div className="flex items-start justify-between mb-4">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Tell Us About Your Income</h1>
-            <p className="text-sm text-gray-500 mt-1">Help us understand your financial situation</p>
+            <h1 className="text-2xl font-bold text-gray-900">How AI CFO Works</h1>
+            <p className="text-sm text-gray-500 mt-1">Understanding automation and intelligence</p>
           </div>
           <div className="text-xs px-3 py-1 rounded-full bg-purple-100 text-purple-700 group cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-200/50 hover:bg-purple-200">Step 4 of 7</div>
         </div>
@@ -43,94 +24,65 @@ export default function OnboardingStep4() {
         {/* Card Container */}
         <div className="rounded-2xl border border-gray-200 bg-white shadow-sm">
           <div className="px-8 py-10">
-            <p className="text-center text-gray-600 mb-10">This helps our AI create accurate forecasts and optimize your money allocation.</p>
+            <p className="text-gray-600 text-center max-w-4xl mx-auto">
+              Your AI analyzes spending patterns, predicts cash flow, and automatically optimizes your
+              finances 24/7.
+            </p>
 
-            <div className="max-w-lg mx-auto space-y-4">
-              {/* Monthly Income */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Monthly Income</label>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">$</span>
-                  <input
-                    type="text"
-                    value={monthlyIncome}
-                    onChange={(e) => setMonthlyIncome(e.target.value)}
-                    className="w-full pl-7 pr-10 py-3 rounded-lg border border-gray-200 bg-gray-50 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 transition-all duration-200 hover:border-purple-300 hover:bg-white hover:shadow-md hover:shadow-purple-100"
-                  />
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-8">
+              {/* Split Engine */}
+              <div className="rounded-2xl border border-purple-200 bg-purple-50 p-6 hover:shadow-lg hover:border-purple-300 transition-all duration-300 cursor-pointer">
+                <div className="flex items-start gap-3">
+                  <div className="text-purple-600 text-xl">🕘</div>
+                  <div>
+                    <div className="font-semibold text-gray-900">Split Engine</div>
+                    <p className="text-sm text-gray-600 mt-1">
+                      Automatically divides every paycheck into bills, savings, and spending buckets based on your goals and spending patterns.
+                    </p>
+                    <div className="inline-block mt-3 text-xs px-2 py-1 rounded-full bg-purple-100 text-purple-700">Always Active</div>
+                  </div>
                 </div>
               </div>
 
-              {/* Pay Frequency */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Pay Frequency</label>
-                <div className="relative">
-                  <button
-                    onClick={() => setIsPayFrequencyOpen(!isPayFrequencyOpen)}
-                    className="w-full flex items-center justify-between pr-4 pl-4 py-3 rounded-lg border border-gray-200 bg-gray-50 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 text-left transition-all duration-200 hover:border-purple-300 hover:bg-white hover:shadow-md hover:shadow-purple-100"
-                  >
-                    <span>{payFrequency}</span>
-                    <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isPayFrequencyOpen ? 'rotate-180' : ''}`} />
-                  </button>
-                  
-                  {isPayFrequencyOpen && (
-                    <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-200 rounded-lg shadow-lg z-10">
-                      {payFrequencyOptions.map((option, index) => (
-                        <button
-                          key={index}
-                          onClick={() => {
-                            setPayFrequency(option);
-                            setIsPayFrequencyOpen(false);
-                          }}
-                          className={`w-full px-4 py-3 text-left text-sm hover:bg-gray-50 transition-colors duration-150 ${
-                            index === 0 ? 'rounded-t-lg' : ''
-                          } ${
-                            index === payFrequencyOptions.length - 1 ? 'rounded-b-lg' : ''
-                          } ${
-                            payFrequency === option ? 'bg-purple-50 text-purple-700' : 'text-gray-700'
-                          }`}
-                        >
-                          {option}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+              {/* Cash Flow Forecasting */}
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 hover:shadow-lg hover:border-emerald-300 transition-all duration-300 cursor-pointer">
+                <div className="flex items-start gap-3">
+                  <div className="text-emerald-600 text-xl">📈</div>
+                  <div>
+                    <div className="font-semibold text-gray-900">Cash Flow Forecasting</div>
+                    <p className="text-sm text-gray-600 mt-1">
+                      Predicts your future cash flow using machine learning, helping you avoid surprises and plan ahead.
+                    </p>
+                    <div className="inline-block mt-3 text-xs px-2 py-1 rounded-full bg-emerald-100 text-emerald-700">94% Accuracy</div>
+                  </div>
                 </div>
               </div>
 
-              {/* Risk Tolerance */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Risk Tolerance</label>
-                <div className="relative">
-                  <button
-                    onClick={() => setIsRiskOpen(!isRiskOpen)}
-                    className="w-full flex items-center justify-between pr-4 pl-4 py-3 rounded-lg border border-gray-200 bg-gray-50 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 text-left transition-all duration-200 hover:border-purple-300 hover:bg-white hover:shadow-md hover:shadow-purple-100"
-                  >
-                    <span>{risk}</span>
-                    <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform duration-200 ${isRiskOpen ? 'rotate-180' : ''}`} />
-                  </button>
-                  
-                  {isRiskOpen && (
-                    <div className="absolute top-full left-0 right-0 mt-2 bg-white border border-gray-200 rounded-lg shadow-lg z-10">
-                      {riskOptions.map((option, index) => (
-                        <button
-                          key={index}
-                          onClick={() => {
-                            setRisk(option);
-                            setIsRiskOpen(false);
-                          }}
-                          className={`w-full px-4 py-3 text-left text-sm hover:bg-gray-50 transition-colors duration-150 ${
-                            index === 0 ? 'rounded-t-lg' : ''
-                          } ${
-                            index === riskOptions.length - 1 ? 'rounded-b-lg' : ''
-                          } ${
-                            risk === option ? 'bg-purple-50 text-purple-700' : 'text-gray-700'
-                          }`}
-                        >
-                          {option}
-                        </button>
-                      ))}
-                    </div>
-                  )}
+              {/* Goal Automation */}
+              <div className="rounded-2xl border border-cyan-200 bg-cyan-50 p-6 hover:shadow-lg hover:border-cyan-300 transition-all duration-300 cursor-pointer">
+                <div className="flex items-start gap-3">
+                  <div className="text-cyan-600 text-xl">🎯</div>
+                  <div>
+                    <div className="font-semibold text-gray-900">Goal Automation</div>
+                    <p className="text-sm text-gray-600 mt-1">
+                      Creates separate savings buckets for each goal and automatically transfers money based on your priorities.
+                    </p>
+                    <div className="inline-block mt-3 text-xs px-2 py-1 rounded-full bg-cyan-100 text-cyan-700">Smart Transfers</div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Behavioral Nudges */}
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 hover:shadow-lg hover:border-amber-300 transition-all duration-300 cursor-pointer">
+                <div className="flex items-start gap-3">
+                  <div className="text-amber-600 text-xl">✨</div>
+                  <div>
+                    <div className="font-semibold text-gray-900">Behavioral Nudges</div>
+                    <p className="text-sm text-gray-600 mt-1">
+                      Sends smart reminders and suggestions to help you build healthy financial habits and avoid overspending.
+                    </p>
+                    <div className="inline-block mt-3 text-xs px-2 py-1 rounded-full bg-amber-100 text-amber-700">Personalized</div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -144,12 +96,16 @@ export default function OnboardingStep4() {
               <button onClick={() => navigate('/onboarding/step-3')} className="text-sm text-gray-500 hover:text-gray-700">Back</button>
               <button onClick={() => navigate('/app')} className="text-sm text-gray-500 hover:text-gray-700">Skip Setup</button>
             </div>
-            <button onClick={() => navigate('/onboarding/step-5')} className="inline-flex items-center justify-center px-5 py-2 rounded-lg bg-gradient-to-r from-purple-600 to-purple-800 text-white text-sm font-semibold hover:from-purple-700 hover:to-purple-900 transition-all">Continue<span className="ml-2">→</span></button>
+            <button
+              onClick={() => navigate('/onboarding/step-5')}
+              className="inline-flex items-center justify-center px-5 py-2 rounded-lg bg-gradient-to-r from-purple-600 to-purple-800 text-white text-sm font-semibold hover:from-purple-700 hover:to-purple-900 transition-all"
+            >
+              Continue
+              <span className="ml-2">→</span>
+            </button>
           </div>
         </div>
       </div>
     </div>
   );
 }
-
-

@@ -38,6 +38,7 @@ import { useTransactions } from "../hooks/useTransactions";
 import { useFinancialData } from "../hooks/useFinancialData";
 import { useDashboardData } from "../hooks/useDashboardData";
 import { useReceipts } from "../hooks/useReceipts";
+import { usePlaidCashFlow } from "../hooks/usePlaidCashFlow";
 import { BillService } from "../services/api/billService";
 import userService from "../services/api/userService";
 
@@ -162,6 +163,23 @@ export default function CashFlow() {
   };
   // Plaid accounts/balances (prefer Plaid when available)
   const { plaidAccounts, plaidTotalBalance, plaidDerivedData } = useDashboardPlaid();
+  
+  // Real Plaid cash flow data - this is the main data source now
+  const {
+    income: plaidIncome,
+    expenses: plaidExpenses,
+    net: plaidNet,
+    currentBalance: plaidCurrentBalance,
+    accountCount: plaidAccountCount,
+    transactions: plaidTransactions,
+    incomeTransactions,
+    expenseTransactions,
+    loading: plaidCashFlowLoading,
+    error: plaidCashFlowError,
+    refetch: refetchPlaidCashFlow,
+    getMonthlyAverages
+  } = usePlaidCashFlow(timeframe);
+  
   const { 
     financialSummary, 
     analytics: realAnalytics, 
@@ -1366,10 +1384,23 @@ export default function CashFlow() {
     };
   }, [chartData, allBills, allGoals, allTransactions, financialSummary, derivedData, dashboardSummary, allAnalytics, timeframe, userProfile]);
 
-  // Final tile values derived strictly from the same series driving the graph.
-  // Prefer explicit per-day income/expenses from chartData. If missing, derive
-  // from balance deltas to exactly mirror the graphed curve.
+  // Use real Plaid data for tile values - this is the primary data source
   const tileValues = React.useMemo(() => {
+    // Prioritize real Plaid data over chart calculations
+    if (plaidIncome > 0 || plaidExpenses > 0) {
+      console.log('✅ CashFlow: Using real Plaid data for tiles:', {
+        income: plaidIncome,
+        expenses: plaidExpenses,
+        net: plaidNet
+      });
+      return {
+        income: plaidIncome,
+        expenses: plaidExpenses,
+        net: plaidNet
+      };
+    }
+
+    // Fallback to chart data if no Plaid data available
     if (!Array.isArray(chartData) || chartData.length === 0) {
       return { income: 0, expenses: 0, net: 0 };
     }
@@ -1397,8 +1428,6 @@ export default function CashFlow() {
     }
 
     // Fallback: derive from balance deltas across consecutive points
-    // This guarantees tiles equal the net effect shown by the graph when
-    // day-level breakdown is not present.
     let derivedIncome = 0;
     let derivedExpenses = 0;
     for (let i = 1; i < chartData.length; i++) {
@@ -1414,10 +1443,21 @@ export default function CashFlow() {
       expenses: Math.round(derivedExpenses),
       net: Math.round(derivedIncome - derivedExpenses)
     };
-  }, [chartData]);
+  }, [plaidIncome, plaidExpenses, plaidNet, chartData]);
 
-  // Balances shown on the graph for the selected timeframe (start/end)
+  // Use real Plaid balance data for tiles
   const tileBalances = React.useMemo(() => {
+    // Prioritize real Plaid balance data
+    if (plaidCurrentBalance > 0) {
+      console.log('✅ CashFlow: Using real Plaid balance for tiles:', plaidCurrentBalance);
+      return {
+        start: plaidCurrentBalance,
+        end: plaidCurrentBalance,
+        delta: 0 // Current balance doesn't change in this context
+      };
+    }
+
+    // Fallback to chart data if no Plaid balance available
     if (!Array.isArray(chartData) || chartData.length === 0) {
       return { start: 0, end: 0, delta: 0 };
     }
@@ -1428,7 +1468,7 @@ export default function CashFlow() {
       end: Math.round(end),
       delta: Math.round(end - start)
     };
-  }, [chartData]);
+  }, [plaidCurrentBalance, chartData]);
 
   // Generate expense breakdown aligned with the chart's event-based calculation
   const expenseBreakdown = React.useMemo(() => {
@@ -1871,8 +1911,8 @@ export default function CashFlow() {
                         <ArrowUpRight className="w-4 h-4 text-white" />
                   </div>
                       <div>
-                        <h3 className="text-sm font-semibold text-green-800">Income Forecast</h3>
-                        <p className="text-xs text-green-600">Expected {timeframe === '1' ? 'daily' : timeframe === '7' ? 'weekly' : timeframe === '30' ? 'monthly' : timeframe === '90' ? 'quarterly' : 'yearly'} income</p>
+                        <h3 className="text-sm font-semibold text-green-800">Real Income</h3>
+                        <p className="text-xs text-green-600">Actual {timeframe === '1' ? 'daily' : timeframe === '7' ? 'weekly' : timeframe === '30' ? 'monthly' : timeframe === '90' ? 'quarterly' : 'yearly'} income from Plaid</p>
                       </div>
                     </div>
                     <div className="text-right">
@@ -1882,26 +1922,29 @@ export default function CashFlow() {
                   <div className="space-y-2">
                     <div className="flex items-baseline gap-2">
                       <span className="text-xl font-bold text-green-900">
-                    ${(() => {
-                      console.log('🔍 INCOME TILE RENDERING:', { tileBalances });
-                      return tileBalances.end.toLocaleString();
-                    })()}
+                        ${tileValues.income.toLocaleString()}
                       </span>
                       <span className="text-sm text-green-600 font-medium">USD</span>
                     </div>
-                    <div className="text-xs text-green-700">Period income: ${tileValues.income.toLocaleString()} USD</div>
+                    <div className="text-xs text-green-700">
+                      {plaidAccountCount > 0 ? (
+                        `From ${plaidAccountCount} connected account${plaidAccountCount > 1 ? 's' : ''}`
+                      ) : (
+                        'Connect accounts to see real income data'
+                      )}
+                    </div>
                     
                       {/* Smart Data Storytelling */}
                       <div className="bg-white/60 rounded-lg p-2 border border-green-200">
                         <p className="text-xs text-green-700 font-medium mb-1">💡 Insight:</p>
                         <p className="text-xs text-green-600">
                         {(() => {
-                          const monthlyIncome = userProfile?.monthlyIncome || financialSummary?.totalIncome || 0;
-                          const incomePerPayday = monthlyIncome / 2;
-                          if (monthlyIncome > 5000) return `Income received bi-weekly (${formatCurrency(incomePerPayday)} on 1st & 15th)`;
-                          if (monthlyIncome > 3000) return `Payday schedule: 1st & 15th of each month`;
-                          return "Set up your income schedule for better forecasting";
-                    })()}
+                          if (plaidIncome > 0) {
+                            const incomeCount = incomeTransactions?.length || 0;
+                            return `Based on ${incomeCount} income transaction${incomeCount > 1 ? 's' : ''} from your bank accounts`;
+                          }
+                          return "Connect your bank accounts to see real income data";
+                        })()}
                   </p>
                 </div>
 
@@ -1920,8 +1963,8 @@ export default function CashFlow() {
                         <ArrowDownRight className="w-4 h-4 text-white" />
                       </div>
                       <div>
-                        <h3 className="text-sm font-semibold text-red-800">Expense Forecast</h3>
-                        <p className="text-xs text-red-600">Expected {timeframe === '1' ? 'daily' : timeframe === '7' ? 'weekly' : timeframe === '30' ? 'monthly' : timeframe === '90' ? 'quarterly' : 'yearly'} spending</p>
+                        <h3 className="text-sm font-semibold text-red-800">Real Expenses</h3>
+                        <p className="text-xs text-red-600">Actual {timeframe === '1' ? 'daily' : timeframe === '7' ? 'weekly' : timeframe === '30' ? 'monthly' : timeframe === '90' ? 'quarterly' : 'yearly'} spending from Plaid</p>
                       </div>
                     </div>
                     <div className="text-right">
@@ -1931,46 +1974,31 @@ export default function CashFlow() {
                   <div className="space-y-2">
                     <div className="flex items-baseline gap-2">
                       <span className="text-xl font-bold text-red-900">
-                    ${(() => {
-                      console.log('🔍 EXPENSE TILE RENDERING:', { tileBalances });
-                      return tileBalances.start.toLocaleString();
-                    })()}
+                        ${tileValues.expenses.toLocaleString()}
                       </span>
                       <span className="text-sm text-red-600 font-medium">USD</span>
                     </div>
-                    <div className="text-xs text-red-700">Period expenses: ${tileValues.expenses.toLocaleString()} USD</div>
+                    <div className="text-xs text-red-700">
+                      {plaidAccountCount > 0 ? (
+                        `From ${plaidAccountCount} connected account${plaidAccountCount > 1 ? 's' : ''}`
+                      ) : (
+                        'Connect accounts to see real expense data'
+                      )}
+                    </div>
                     
                     {/* Smart Data Storytelling */}
                     <div className="bg-white/60 rounded-lg p-2 border border-red-200">
                       <p className="text-xs text-red-700 font-medium mb-1">⚠️ Insight:</p>
                       <p className="text-xs text-red-600">
                         {(() => {
-                          const now = new Date();
-                          const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-                          const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-                          
-                          const monthlyBillsTotal = allBills.reduce((sum, bill) => {
-                            const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
-                            const isThisMonth = dueDate >= monthStart && dueDate <= monthEnd;
-                            if (!isThisMonth) return sum;
-                            const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
-                            return sum + amount;
-                          }, 0);
-                          
-                          const monthlyGoalsTotal = allGoals.reduce((sum, goal) => {
-                            const targetDate = goal.target_date ? new Date(goal.target_date) : null;
-                            const isActive = !targetDate || targetDate >= monthStart;
-                            if (!isActive) return sum;
-                            const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
-                            return sum + contribution;
-                          }, 0);
-                          
-                          const monthlyExpenses = monthlyBillsTotal + monthlyGoalsTotal;
-                          
-                          if (monthlyExpenses > 4000) return "High spending detected - consider reviewing discretionary expenses";
-                          if (monthlyExpenses > 2500) return "Moderate spending level - good balance for most budgets";
-                          return "Conservative spending - great job managing expenses";
-                    })()}
+                          if (plaidExpenses > 0) {
+                            const expenseCount = expenseTransactions?.length || 0;
+                            if (plaidExpenses > 4000) return `High spending detected - ${expenseCount} transactions totaling $${plaidExpenses.toLocaleString()}`;
+                            if (plaidExpenses > 2500) return `Moderate spending - ${expenseCount} transactions from your accounts`;
+                            return `Conservative spending - ${expenseCount} transaction${expenseCount > 1 ? 's' : ''} from your bank accounts`;
+                          }
+                          return "Connect your bank accounts to see real expense data";
+                        })()}
                   </p>
                 </div>
 
@@ -1990,8 +2018,8 @@ export default function CashFlow() {
                   <div className="flex items-center justify-between mb-4">
                     <div className="flex items-center gap-3">
                       <div>
-                        <h3 className="text-sm font-semibold text-blue-800">Net Cash Flow</h3>
-                        <p className="text-xs text-blue-600">Your {timeframe === '1' ? 'daily' : timeframe === '7' ? 'weekly' : timeframe === '30' ? 'monthly' : timeframe === '90' ? 'quarterly' : 'yearly'} financial health</p>
+                        <h3 className="text-sm font-semibold text-blue-800">Real Net Cash Flow</h3>
+                        <p className="text-xs text-blue-600">Actual {timeframe === '1' ? 'daily' : timeframe === '7' ? 'weekly' : timeframe === '30' ? 'monthly' : timeframe === '90' ? 'quarterly' : 'yearly'} financial health from Plaid</p>
                       </div>
                     </div>
                   </div>
@@ -2001,16 +2029,7 @@ export default function CashFlow() {
                       <span className={`text-3xl font-bold ${
                         tileValues.net >= 0 ? 'text-blue-900' : 'text-orange-900'
                       }`}>
-                    {(() => {
-                      console.log('🔍 NET CASH FLOW TILE RENDERING:', {
-                        tileValues,
-                        net: tileValues.net,
-                        isPositive: tileValues.net >= 0,
-                        income: tileValues.income,
-                        expenses: tileValues.expenses
-                      });
-                      return (tileValues.net >= 0 ? '+' : '') + '$' + Math.abs(tileValues.net).toLocaleString();
-                    })()}
+                        {(tileValues.net >= 0 ? '+' : '') + '$' + Math.abs(tileValues.net).toLocaleString()}
                       </span>
                       <span className={`text-sm font-medium ${
                         (() => {
@@ -2242,56 +2261,16 @@ export default function CashFlow() {
                         })()
                       }`}>
                         {(() => {
-                          const monthlyIncome = financialSummary?.totalIncome || derivedData?.monthlyIncome || allAnalytics?.monthlyIncome || 0;
-                          const monthlyBillsTotal = allBills.reduce((sum, bill) => {
-                            const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
-                            return sum + amount;
-                          }, 0);
-                          const monthlyGoalsTotal = allGoals.reduce((sum, goal) => {
-                            const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
-                            return sum + contribution;
-                          }, 0);
-                          const monthlyTransactionExpenses = allTransactions.reduce((sum, tx) => {
-                            const amount = Math.abs(Number(tx.amount || 0));
-                            const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-                            const isCurrentMonth = txDate.getMonth() === new Date().getMonth() && 
-                                                  txDate.getFullYear() === new Date().getFullYear();
-                            return isCurrentMonth && amount > 0 ? sum + amount : sum;
-                          }, 0);
-                          
-                          const monthlyExpenses = monthlyBillsTotal + monthlyGoalsTotal + monthlyTransactionExpenses;
-                          
-                          let timeframeIncome = 0;
-                          let timeframeExpenses = 0;
-                          
-                          if (timeframe === '1') {
-                            timeframeIncome = monthlyIncome / 30;
-                            timeframeExpenses = monthlyExpenses / 30;
-                          } else if (timeframe === '7') {
-                            timeframeIncome = (monthlyIncome / 30) * 7;
-                            timeframeExpenses = (monthlyExpenses / 30) * 7;
-                          } else if (timeframe === '30') {
-                            timeframeIncome = monthlyIncome;
-                            timeframeExpenses = monthlyExpenses;
-                          } else if (timeframe === '90') {
-                            timeframeIncome = monthlyIncome * 3;
-                            timeframeExpenses = monthlyExpenses * 3;
-                          } else if (timeframe === '365') {
-                            timeframeIncome = monthlyIncome * 12;
-                            timeframeExpenses = monthlyExpenses * 12;
-                          }
-                          
-                          const netChange = timeframeIncome - timeframeExpenses;
-                          if (netChange >= 0) {
-                            if (netChange > 1000) return "Excellent! You're building wealth effectively";
-                            if (netChange > 500) return "Great job! Strong positive cash flow";
-                            return "Good progress - you're staying ahead";
-                          } else {
-                            if (Math.abs(netChange) > 1000) return "Consider reducing expenses or increasing income";
-                            if (Math.abs(netChange) > 500) return "Monitor spending closely to avoid debt";
+                          if (plaidNet !== 0) {
+                            if (plaidNet >= 1000) return "Excellent! You're building wealth effectively with real income";
+                            if (plaidNet >= 500) return "Great job! Strong positive cash flow from your accounts";
+                            if (plaidNet > 0) return "Good progress - you're staying ahead with real data";
+                            if (plaidNet <= -1000) return "Consider reducing expenses or increasing income based on your spending";
+                            if (plaidNet <= -500) return "Monitor spending closely to avoid debt";
                             return "Small deficit - easy to adjust";
                           }
-                    })()}
+                          return "Connect your bank accounts to see real cash flow data";
+                        })()}
                   </p>
                 </div>
                     

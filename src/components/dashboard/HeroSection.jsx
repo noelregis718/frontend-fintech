@@ -44,32 +44,6 @@ export default function HeroSection({
   const displayBalance = currentBalance;
   const displayAvailableBalance = availableBalance;
   
-  // Debug: Log the calculated values
-  console.log('🔍 HeroSection: Calculated values:', {
-    currentBalance,
-    availableBalance,
-    spendingBalance,
-    plaidTotalBalance,
-    plaidDerivedDataTotalAvailable: plaidDerivedData?.totalAvailableBalance
-  });
-
-  // Debug logging for Plaid data with error handling
-  try {
-    console.log('🔍 HeroSection: Plaid data received:', {
-      plaidAccounts: plaidAccounts?.length || 0,
-      plaidTotalBalance,
-      plaidDerivedData: plaidDerivedData ? {
-        totalCurrentBalance: plaidDerivedData?.totalCurrentBalance,
-        totalAvailableBalance: plaidDerivedData?.totalAvailableBalance,
-        accountCount: plaidDerivedData?.accountCount
-      } : null,
-      currentBalance,
-      spendingBalance,
-      availableBalance
-    });
-  } catch (error) {
-    console.error('❌ Error in HeroSection debug logging:', error);
-  }
 
   // Show real Plaid data immediately - like Transactions tab
   const hasPlaidAccounts = Array.isArray(plaidAccounts) && plaidAccounts.length > 0;

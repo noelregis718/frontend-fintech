@@ -184,16 +184,6 @@ export default function PlaidAccounts() {
                   <p className="text-gray-500">Loading accounts...</p>
                 </div>
               </div>
-            ) : error ? (
-              <div className="flex items-center justify-center py-12">
-                <div className="text-center">
-                  <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
-                  <p className="text-gray-600 mb-4">Failed to load accounts</p>
-                  <Button onClick={loadAccounts} variant="outline">
-                    Retry
-                  </Button>
-                </div>
-              </div>
             ) : accounts.length === 0 ? (
               <div className="flex items-center justify-center py-12">
                 <div className="text-center">
