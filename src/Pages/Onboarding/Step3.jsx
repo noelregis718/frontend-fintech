@@ -14,12 +14,7 @@ export default function OnboardingStep3() {
   const handlePlaidSuccess = (data, metadata) => {
     console.log('✅ Plaid connection successful:', data, metadata);
     setIsConnected(true);
-    toast.success(`Successfully connected ${metadata?.institution?.name || 'bank account'}!`);
-    
-    // Optional: Navigate to next step after successful connection
-    setTimeout(() => {
-      navigate('/onboarding/step-4');
-    }, 2000);
+    toast.success(`Successfully connected ${metadata?.institution?.name || 'bank account'}! You can now continue to the next step.`);
   };
 
   // Error handler for PlaidLink component
@@ -36,6 +31,15 @@ export default function OnboardingStep3() {
       toast.error('Account connection was cancelled or failed');
     }
   };
+
+  // Handle continue button click with validation
+  const handleContinue = () => {
+    if (!isConnected) {
+      toast.error('Please connect your account before continuing. Click "Connect Account" to proceed.');
+      return;
+    }
+    navigate('/onboarding/step-4');
+  };
   return (
     <div className="min-h-screen bg-white">
       <div className="max-w-6xl mx-auto px-6 pt-8 pb-24">
@@ -45,7 +49,7 @@ export default function OnboardingStep3() {
             <h1 className="text-2xl font-bold text-gray-900">Connect Your Financial Accounts</h1>
             <p className="text-sm text-gray-500 mt-1">Secure, encrypted, and private</p>
           </div>
-          <div className="text-xs px-3 py-1 rounded-full bg-purple-100 text-purple-700 group cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-200/50 hover:bg-purple-200">Step 3 of 7</div>
+          <div className="text-xs px-3 py-1 rounded-full bg-purple-100 text-purple-700 group cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-200/50 hover:bg-purple-200">Step 3 of 6</div>
         </div>
 
         {/* Progress Bar */}
@@ -117,7 +121,7 @@ export default function OnboardingStep3() {
             <div className="flex items-center gap-4">
               <button onClick={() => navigate('/onboarding/step-2')} className="text-sm text-gray-500 hover:text-gray-700">Back</button>
             </div>
-            <button onClick={() => navigate('/onboarding/step-4')} className="inline-flex items-center justify-center px-5 py-2 rounded-lg bg-gradient-to-r from-purple-600 to-purple-800 text-white text-sm font-semibold hover:from-purple-700 hover:to-purple-900 transition-all">
+            <button onClick={handleContinue} className="inline-flex items-center justify-center px-5 py-2 rounded-lg bg-gradient-to-r from-purple-600 to-purple-800 text-white text-sm font-semibold hover:from-purple-700 hover:to-purple-900 transition-all">
               Continue<span className="ml-2">→</span>
             </button>
           </div>

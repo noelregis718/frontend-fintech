@@ -20,7 +20,6 @@ const OnboardingStep3 = React.lazy(() => import('./Pages/Onboarding/Step3'));
 const OnboardingStep4 = React.lazy(() => import('./Pages/Onboarding/Step4'));
 const OnboardingStep5 = React.lazy(() => import('./Pages/Onboarding/Step5'));
 const OnboardingStep6 = React.lazy(() => import('./Pages/Onboarding/Step6'));
-const OnboardingStep7 = React.lazy(() => import('./Pages/Onboarding/Step7'));
 const Dashboard = React.lazy(() => import('./Pages/Dashboard'));
 const Transactions = React.lazy(() => import('./Pages/Transactions'));
 const Bills = React.lazy(() => import('./Pages/Bills'));
@@ -65,7 +64,6 @@ function App() {
           <Route path="/onboarding/step-4" element={<OnboardingStep4 />} />
           <Route path="/onboarding/step-5" element={<OnboardingStep5 />} />
           <Route path="/onboarding/step-6" element={<OnboardingStep6 />} />
-          <Route path="/onboarding/step-7" element={<OnboardingStep7 />} />
 
           {/* App Routes - Single Layout with nested routes */}
           <Route path="/app/*" element={<AppLayout />} />

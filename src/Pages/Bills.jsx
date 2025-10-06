@@ -393,23 +393,20 @@ function Bills() {
   }, [pagination, billsPerPage]);
 
   // Pagination handlers
-  const handlePageChange = (newPage) => {
-    if (newPage >= 1 && newPage <= totalPages) {
-      setCurrentPage(newPage);
-    }
-  };
-
-  const handlePrevPage = () => {
+  const goToPrevPage = () => {
     if (currentPage > 1) {
       setCurrentPage(currentPage - 1);
     }
   };
 
-  const handleNextPage = () => {
+  const goToNextPage = () => {
     if (currentPage < totalPages) {
       setCurrentPage(currentPage + 1);
     }
   };
+
+  const hasPrevPage = currentPage > 1;
+  const hasNextPage = currentPage < totalPages;
 
   // Filter handlers
   const handleFilterChange = (key, value) => {
@@ -1549,32 +1546,6 @@ function Bills() {
             </div>
           </div>
 
-          {/* Pagination */}
-          <div className="px-6 py-3 border-b border-gray-200">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Button 
-                  variant="outline" 
-                  size="sm" 
-                  onClick={handlePrevPage}
-                  disabled={currentPage <= 1 || billsLoading}
-                >
-                  Prev
-                </Button>
-                <span className="text-sm text-gray-500">
-                  Page {currentPage} of {totalPages}
-                </span>
-                <Button 
-                  variant="outline" 
-                  size="sm" 
-                  onClick={handleNextPage}
-                  disabled={currentPage >= totalPages || billsLoading}
-                >
-                  Next
-                </Button>
-              </div>
-            </div>
-          </div>
 
           {/* Bills Content */}
           <div className="p-6">
@@ -1688,17 +1659,14 @@ function Bills() {
                 </div>
                 
                 {/* Pagination Component */}
-                {totalPages > 1 && (
-                  <div className="mt-6">
-                    <Pagination
-                      currentPage={currentPage}
-                      totalPages={totalPages}
-                      onPageChange={handlePageChange}
-                      onPrevPage={handlePrevPage}
-                      onNextPage={handleNextPage}
-                      hasNextPage={currentPage < totalPages}
-                      hasPrevPage={currentPage > 1}
-                      loading={billsLoading}
+                {bills && bills.length > 0 && (
+                  <div className="pt-2">
+                    <Pagination 
+                      page={currentPage}
+                      onPrev={goToPrevPage}
+                      onNext={goToNextPage}
+                      disabledPrev={!hasPrevPage || billsLoading}
+                      disabledNext={!hasNextPage || billsLoading}
                     />
                   </div>
                 )}

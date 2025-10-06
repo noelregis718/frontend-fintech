@@ -126,7 +126,7 @@ const userId = user?.id || user?._id || user?.email;
 
 ### Onboarding Routes
 - Start: `/onboarding/step-1`
-- Steps: `/onboarding/step-2` through `/onboarding/step-7`
+- Steps: `/onboarding/step-2` through `/onboarding/step-6`
 - Completion: Redirects to `/app`
 
 ## Testing Guide
@@ -144,7 +144,7 @@ const userId = user?.id || user?._id || user?.email;
 2. Go to `/signup?tab=signup`
 3. Create a new account
 4. **Expected**: Redirected to `/onboarding/step-1`
-5. Complete all 7 steps
+5. Complete all 6 steps
 6. **Expected**: Redirected to `/app` dashboard
 
 #### Test 2: Returning User Login

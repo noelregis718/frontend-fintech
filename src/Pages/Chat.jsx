@@ -78,7 +78,11 @@ export default function Chat() {
   }, []);
 
   const speakText = (text) => {
-    if (!ttsEnabled) return;
+    console.log('speakText called with:', { text: text.substring(0, 50) + '...', ttsEnabled, speechSynthesis: 'speechSynthesis' in window });
+    if (!ttsEnabled) {
+      console.log('Speech synthesis disabled by user');
+      return;
+    }
     if (!('speechSynthesis' in window)) {
       toast.error('Speech synthesis is not supported in this browser.');
       return;
@@ -94,11 +98,25 @@ export default function Chat() {
       if (voice) utter.voice = voice;
       utter.rate = speechRate;
       utter.volume = 1;
-      utter.onstart = () => setIsSpeaking(true);
-      utter.onend = () => setIsSpeaking(false);
-      utter.onerror = () => setIsSpeaking(false);
+      utter.onstart = () => {
+        console.log('Speech synthesis started');
+        setIsSpeaking(true);
+      };
+      utter.onend = () => {
+        console.log('Speech synthesis ended');
+        setIsSpeaking(false);
+      };
+      utter.onerror = (event) => {
+        console.error('Speech synthesis error:', event);
+        setIsSpeaking(false);
+        // Don't show error toast for interrupted speech (user intentionally stopped it)
+        if (event.error !== 'interrupted') {
+          toast.error('Speech synthesis error occurred.');
+        }
+      };
       window.speechSynthesis.speak(utter);
     } catch (_e) {
+      console.error('Failed to start speech synthesis:', _e);
       setIsSpeaking(false);
       toast.error('Unable to start speech.');
     }
@@ -123,8 +141,12 @@ export default function Chat() {
   const stopSpeaking = () => {
     try {
       window.speechSynthesis.cancel();
-    } catch (_e) {}
-    setIsSpeaking(false);
+      setIsSpeaking(false);
+      console.log('Speech stopped by user');
+    } catch (_e) {
+      console.error('Error stopping speech:', _e);
+      setIsSpeaking(false);
+    }
   };
 
   // Initialize speech recognition (if supported)
@@ -152,15 +174,19 @@ export default function Chat() {
           .join(' ')
           .trim();
         if (transcript) {
+          console.log('Speech recognized:', transcript);
           setInputMessage(transcript);
-          // Ensure next reply is spoken even if other flows adjust the flag
+          // Ensure next reply is spoken since this was voice input
+          console.log('Setting shouldSpeakNext to true for voice input');
           setShouldSpeakNext(true);
-          // Auto-send recognized text
+          console.log('Current ttsEnabled state:', ttsEnabled);
+          // Send message with voice flag
           handleSendMessage(transcript);
         } else {
           toast('Did not catch that. Please try again.');
         }
       } catch (_e) {
+        console.error('Speech recognition processing error:', _e);
         toast.error('Unable to process speech.');
       }
     };
@@ -181,19 +207,33 @@ export default function Chat() {
     try {
       // Ensure the next reply is spoken only for voice-initiated prompts
       setShouldSpeakNext(true);
+      console.log('Starting voice input - shouldSpeakNext set to true');
+      console.log('Speech toggle state:', ttsEnabled);
       // Warm up TTS so reply can speak later even after network delay
-      warmupTTS();
-      try { window.speechSynthesis.resume(); } catch(_e) {}
+      if (ttsEnabled) {
+        warmupTTS();
+        try { window.speechSynthesis.resume(); } catch(_e) {}
+        toast.success('Listening... Speak now (speech enabled)');
+      } else {
+        toast.success('Listening... Speak now (speech disabled)');
+      }
       recognition.start();
     } catch (_e) {
-      // start may throw if already started
+      console.error('Failed to start speech recognition:', _e);
+      toast.error('Unable to start voice input');
     }
   };
 
   const stopListening = () => {
     const recognition = recognitionRef.current;
     if (!recognition) return;
-    try { recognition.stop(); } catch(_e) {}
+    try { 
+      recognition.stop(); 
+      console.log('Stopped listening');
+      toast.success('Stopped listening');
+    } catch (_e) {
+      console.error('Failed to stop speech recognition:', _e);
+    }
   };
 
   // Function to start a new chat
@@ -347,7 +387,6 @@ export default function Chat() {
     // Ensure Plaid data is available before sending
     if (chatPlaidLoading || !Array.isArray(chatPlaidAccounts) || chatPlaidAccounts.length === 0) {
       console.log("⏳ Waiting for Plaid data to be ready...");
-      toast.loading("Loading your account data...", { id: 'loading-plaid' });
       const maxWaitMs = 3000; // up to 3 seconds
       const startTs = Date.now();
       while ((Date.now() - startTs) < maxWaitMs) {
@@ -356,11 +395,15 @@ export default function Chat() {
         // eslint-disable-next-line no-await-in-loop
         await new Promise(r => setTimeout(r, 250));
       }
-      toast.dismiss('loading-plaid');
     }
     
     // If this send was typed (no override text), do not auto-speak the reply
-    if (!overrideText) setShouldSpeakNext(false);
+    if (!overrideText) {
+      setShouldSpeakNext(false);
+      console.log('Text input detected - shouldSpeakNext set to false');
+    } else {
+      console.log('Voice input detected - shouldSpeakNext should remain true, current value:', shouldSpeakNext);
+    }
 
     const userMessage = {
       id: Date.now().toString(),
@@ -378,10 +421,15 @@ export default function Chat() {
       createdAt: new Date().toISOString()
     };
 
+    // Add user message to chat immediately
     setMessages(prev => [...prev, userMessage]);
     const currentMessage = toSend;
-    setInputMessage(overrideText ? '' : "");
+    // Clear input immediately for better UX
+    setInputMessage("");
+    // Set loading state
     setIsLoading(true);
+    
+    console.log('User message added to chat:', userMessage);
 
     try {
       // Build compact grounded context for AI
@@ -715,10 +763,21 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
       
       setMessages(prev => [...prev, aiMessage]);
       // Speak latest AI message only when last input was via voice
-      if (shouldSpeakNext) {
-        speakText(aiMessage.message);
+      console.log('Speech response check:', { shouldSpeakNext, ttsEnabled, message: aiMessage.message.substring(0, 50) + '...' });
+      if (shouldSpeakNext && ttsEnabled) {
+        console.log('Speaking AI response:', aiMessage.message);
+        // Add a small delay to ensure message is displayed before speaking
+        setTimeout(() => {
+          console.log('About to speak:', aiMessage.message);
+          speakText(aiMessage.message);
+        }, 1000);
         // reset flag so typed prompts won't auto-speak
         setShouldSpeakNext(false);
+      } else if (shouldSpeakNext && !ttsEnabled) {
+        console.log('Speech disabled - not speaking AI response');
+        setShouldSpeakNext(false);
+      } else {
+        console.log('Text input - not speaking AI response');
       }
       
     } catch (error) {
@@ -1000,10 +1059,13 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                     value={inputMessage}
                     onChange={(e) => setInputMessage(e.target.value)}
                     placeholder="Ask about your finances, budgets, or goals..."
-                    className="flex-1 bg-transparent border-0 focus-visible:ring-0 focus-visible:ring-offset-0"
+                    className={`flex-1 bg-transparent border-0 focus-visible:ring-0 focus-visible:ring-offset-0 ${
+                      isLoading ? 'opacity-50 cursor-not-allowed' : ''
+                    }`}
                     onKeyPress={(e) => {
                       if (e.key === 'Enter' && !e.shiftKey) {
                         e.preventDefault();
+                        console.log('Enter key pressed, input:', inputMessage);
                         handleSendMessage();
                       }
                     }}
@@ -1026,8 +1088,20 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                         startListening();
                       }
                     }}
-                    className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-md"
-                    title={isSpeaking ? 'Stop speech' : (isListening ? 'Stop listening' : 'Start voice input')}
+                    className={`rounded-md transition-all duration-200 ${
+                      isSpeaking 
+                        ? 'bg-red-600 hover:bg-red-700 text-white' 
+                        : isListening 
+                          ? 'bg-orange-600 hover:bg-orange-700 text-white animate-pulse' 
+                          : 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                    }`}
+                    title={
+                      isSpeaking 
+                        ? 'Stop speech' 
+                        : isListening 
+                          ? 'Stop listening' 
+                          : 'Start voice input (will speak response if speech is enabled)'
+                    }
                   >
                     {isSpeaking ? (
                       <Square className="w-4 h-4" />
@@ -1039,9 +1113,16 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                   </Button>
                   <Button 
                     size="icon"
-                    onClick={handleSendMessage}
+                    onClick={() => {
+                      console.log('Send button clicked, input:', inputMessage);
+                      handleSendMessage();
+                    }}
                     disabled={!inputMessage.trim() || isLoading}
-                    className="bg-indigo-600 hover:bg-indigo-700 text-white rounded-md"
+                    className={`rounded-md transition-all duration-200 ${
+                      isLoading 
+                        ? 'bg-gray-400 cursor-not-allowed' 
+                        : 'bg-indigo-600 hover:bg-indigo-700'
+                    } text-white`}
                   >
                     <Send className="w-4 h-4 text-white" />
                   </Button>
