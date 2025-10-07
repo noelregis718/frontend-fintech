@@ -24,6 +24,9 @@ export default function CalendarPopup({
   plaidError: propsPlaidError
 }) {
   const [currentDate, setCurrentDate] = useState(new Date());
+  const [jumpDateInput, setJumpDateInput] = useState('');
+  const [jumpMonth, setJumpMonth] = useState(new Date().getMonth());
+  const [jumpYear, setJumpYear] = useState(new Date().getFullYear());
   const [forecastData, setForecastData] = useState(null);
   const [loading, setLoading] = useState(false);
   const [selectedDay, setSelectedDay] = useState(null);
@@ -259,6 +262,22 @@ export default function CalendarPopup({
     });
   };
 
+  const handleJumpToDate = () => {
+    if (!jumpDateInput) return;
+    const parsed = new Date(jumpDateInput);
+    if (isNaN(parsed.getTime())) return;
+    setCurrentDate(new Date(parsed.getFullYear(), parsed.getMonth(), 1));
+    setSelectedDay(parsed.getDate());
+    setShowDayDetailsModal(true);
+  };
+
+  const handleMonthYearApply = () => {
+    const safeYear = Number(jumpYear);
+    const safeMonth = Number(jumpMonth);
+    if (Number.isNaN(safeYear) || Number.isNaN(safeMonth)) return;
+    setCurrentDate(new Date(safeYear, safeMonth, 1));
+  };
+
   const getDaysInMonth = (date) => {
     const year = date.getFullYear();
     const month = date.getMonth();
@@ -439,6 +458,9 @@ export default function CalendarPopup({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && typeof onClose === 'function') onClose();
+          }}
         >
           
           <motion.div
@@ -447,13 +469,24 @@ export default function CalendarPopup({
             exit={{ scale: 0.95, opacity: 0 }}
           className="relative bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[95vh] overflow-hidden flex flex-col"
           >
+            {/* Top-right close button */}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={onClose}
+              className="absolute top-3 right-3 p-2 rounded-full hover:bg-gray-100"
+              aria-label="Close"
+              title="Close"
+            >
+              <X className="w-4 h-4" />
+            </Button>
             {/* Header */}
           <div className="p-4 border-b border-gray-200">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-4">
-                <Calendar className="w-8 h-8 text-indigo-600" />
                   <div>
-                    <h2 className="text-2xl font-bold text-gray-900">
+                    <h2 className="text-2xl font-bold text-gray-900 flex items-center gap-2">
+                      <Calendar className="w-6 h-6 text-indigo-600" />
                       {monthNames[currentDate.getMonth()]} {currentDate.getFullYear()}
                     </h2>
                     <p className="text-sm text-gray-600">
@@ -464,6 +497,98 @@ export default function CalendarPopup({
                         Last updated: {lastUpdated.toLocaleTimeString()}
                       </p>
                     )}
+                    {/* Controls toolbar: moved to sit below title and above summary */}
+                    <div className="mt-3">
+                      <div className="flex items-center gap-2 md:gap-2.5 bg-white/70 backdrop-blur-sm ring-1 ring-gray-200 rounded-xl px-3 py-2 shadow-sm hover:shadow-md transition w-full flex-wrap md:flex-nowrap">
+                        {/* Quick month/year selectors */}
+                        <select
+                          className="bg-white rounded-full text-sm px-3 py-1.5 ring-1 ring-gray-300 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
+                          value={jumpMonth}
+                          onChange={(e) => setJumpMonth(Number(e.target.value))}
+                          aria-label="Select month"
+                        >
+                          {monthNames.map((m, idx) => (
+                            <option key={m} value={idx}>{m}</option>
+                          ))}
+                        </select>
+                        <select
+                          className="bg-white rounded-full text-sm px-3 py-1.5 ring-1 ring-gray-300 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
+                          value={jumpYear}
+                          onChange={(e) => setJumpYear(Number(e.target.value))}
+                          aria-label="Select year"
+                        >
+                          {(() => {
+                            const years = [];
+                            const base = new Date().getFullYear();
+                            for (let y = base - 10; y <= base + 10; y++) years.push(y);
+                            return years.map(y => <option key={y} value={y}>{y}</option>);
+                          })()}
+                        </select>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={handleMonthYearApply}
+                          className="px-3 py-1.5 rounded-full shadow-sm text-sm bg-white hover:bg-gray-50 ring-1 ring-indigo-200 text-indigo-700"
+                          title="Go to month/year"
+                        >
+                          Go
+                        </Button>
+
+                        <span className="hidden md:block w-px h-6 bg-gray-200" />
+
+                        {/* Jump directly to exact date */}
+                        <input
+                          type="date"
+                          className="bg-white rounded-full text-sm px-3 py-1.5 ring-1 ring-gray-300 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
+                          value={jumpDateInput}
+                          onChange={(e) => setJumpDateInput(e.target.value)}
+                          aria-label="Jump to date"
+                        />
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={handleJumpToDate}
+                          className="px-3 py-1.5 rounded-full shadow-sm text-sm bg-white hover:bg-gray-50 ring-1 ring-indigo-200 text-indigo-700"
+                          title="Open selected date"
+                        >
+                          Jump
+                        </Button>
+                        <span className="hidden md:block w-px h-6 bg-gray-200" />
+
+                        {/* Toolbar actions on the right */}
+                        <div className="ml-auto shrink-0 flex items-center gap-1.5">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={fetchForecastData}
+                            disabled={loading}
+                            className="p-2 rounded-full shadow-sm bg-white hover:bg-gray-50 ring-1 ring-gray-200"
+                            title="Refresh live data"
+                          >
+                            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => navigateMonth(-1)}
+                            className="p-2 rounded-full shadow-sm bg-white hover:bg-gray-50 ring-1 ring-gray-200"
+                            title="Previous month"
+                          >
+                            <ChevronLeft className="w-4 h-4" />
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => navigateMonth(1)}
+                            className="p-2 rounded-full shadow-sm bg-white hover:bg-gray-50 ring-1 ring-gray-200"
+                            title="Next month"
+                          >
+                            <ChevronRight className="w-4 h-4" />
+                          </Button>
+                          {/* Close button moved to top-right of modal */}
+                        </div>
+                      </div>
+                    </div>
                     
                     {/* Real Data Summary */}
                     <div className="mt-3 flex flex-wrap gap-4 text-xs">
@@ -530,42 +655,7 @@ export default function CalendarPopup({
                     </div>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={fetchForecastData}
-                    disabled={loading}
-                    className="p-2"
-                    title="Refresh live data"
-                  >
-                    <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => navigateMonth(-1)}
-                    className="p-2"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => navigateMonth(1)}
-                    className="p-2"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={onClose}
-                    className="p-2 ml-2"
-                  >
-                    <X className="w-4 h-4" />
-                  </Button>
-                </div>
+                
               </div>
             </div>
 

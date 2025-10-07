@@ -453,23 +453,46 @@ export default function SmartNudges({ onAdvancedSearch }) {
               className="rounded-md border border-gray-200 overflow-y-auto overflow-x-hidden pr-1"
               style={{ maxHeight: 320, scrollbarWidth: 'thin', scrollbarColor: '#d1d5db #f3f4f6' }}
             >
-              <ul className="divide-y divide-gray-200">
+              <ul className="divide-y divide-gray-100">
               {transactions.map((tx) => {
                 const isCredit = (tx.type || '').toLowerCase() === 'credit';
                 const amount = Number(tx.amount) || 0;
+                const categoryRaw = (tx.category || tx.category_name || tx.subcategory || '').toString();
+                const category = categoryRaw
+                  .toLowerCase()
+                  .split('_')
+                  .map(s => s.charAt(0).toUpperCase() + s.slice(1))
+                  .join(' ') || 'General';
+                const typeLabel = (tx.transaction_type || tx.type || '').toString().replace(/_/g, ' ').toLowerCase();
                 return (
                   <li key={tx.id || `${tx.date}-${tx.description}`} className="p-3 bg-white">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
-                        <div className={`w-8 h-8 rounded-full flex items-center justify-center ${isCredit ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}>
+                        <div className={`w-9 h-9 rounded-full flex items-center justify-center shadow-sm ${isCredit ? 'bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200' : 'bg-rose-50 text-rose-600 ring-1 ring-rose-200'}`}>
                           {isCredit ? <ArrowDownRight className="w-4 h-4" /> : <ArrowUpRight className="w-4 h-4" />}
                         </div>
                         <div>
-                          <p className="text-sm font-medium text-gray-900 line-clamp-1">{tx.description || tx.merchant || 'Transaction'}</p>
-                          <div className="flex items-center gap-2 text-xs text-gray-500">
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm font-semibold text-gray-900 line-clamp-1">{tx.description || tx.merchant || 'Transaction'}</p>
+                            {typeLabel && (
+                              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-700 tracking-wide">
+                                {typeLabel.replace(/\b\w/g, c => c.toUpperCase())}
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 text-[11px] text-gray-500 mt-0.5">
                             <Calendar className="w-3 h-3" />
                             <span>{tx.date ? new Date(tx.date).toLocaleDateString() : '—'}</span>
-                            {tx.category && <span className="px-1.5 py-0.5 rounded bg-gray-100 text-gray-700">{tx.category}</span>}
+                            {category && (
+                              <span className="px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200">
+                                {category}
+                              </span>
+                            )}
+                            {tx.account_name && (
+                              <span className="px-1.5 py-0.5 rounded-full bg-gray-50 text-gray-600 ring-1 ring-gray-200">
+                                {tx.account_name}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>

@@ -58,8 +58,8 @@ export default function Chat() {
   // Speech Recognition state
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = useRef(null);
-  // Control when to auto-speak AI replies
-  const [shouldSpeakNext, setShouldSpeakNext] = useState(false);
+  // Track last input method for auto-speak policy ('voice' | 'text')
+  const [lastInputMethod, setLastInputMethod] = useState('text');
 
   // Load voices once available
   useEffect(() => {
@@ -178,7 +178,7 @@ export default function Chat() {
           setInputMessage(transcript);
           // Ensure next reply is spoken since this was voice input
           console.log('Setting shouldSpeakNext to true for voice input');
-          setShouldSpeakNext(true);
+          setLastInputMethod('voice');
           console.log('Current ttsEnabled state:', ttsEnabled);
           // Send message with voice flag
           handleSendMessage(transcript);
@@ -206,8 +206,8 @@ export default function Chat() {
     }
     try {
       // Ensure the next reply is spoken only for voice-initiated prompts
-      setShouldSpeakNext(true);
-      console.log('Starting voice input - shouldSpeakNext set to true');
+      setLastInputMethod('voice');
+      console.log('Starting voice input - lastInputMethod set to voice');
       console.log('Speech toggle state:', ttsEnabled);
       // Warm up TTS so reply can speak later even after network delay
       if (ttsEnabled) {
@@ -397,13 +397,10 @@ export default function Chat() {
       }
     }
     
-    // If this send was typed (no override text), do not auto-speak the reply
-    if (!overrideText) {
-      setShouldSpeakNext(false);
-      console.log('Text input detected - shouldSpeakNext set to false');
-    } else {
-      console.log('Voice input detected - shouldSpeakNext should remain true, current value:', shouldSpeakNext);
-    }
+    // Determine input method for this message synchronously
+    const inputMethod = overrideText ? 'voice' : 'text';
+    setLastInputMethod(inputMethod);
+    console.log(`Input method for this send: ${inputMethod}`);
 
     const userMessage = {
       id: Date.now().toString(),
@@ -763,19 +760,19 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
       
       setMessages(prev => [...prev, aiMessage]);
       // Speak latest AI message only when last input was via voice
-      console.log('Speech response check:', { shouldSpeakNext, ttsEnabled, message: aiMessage.message.substring(0, 50) + '...' });
-      if (shouldSpeakNext && ttsEnabled) {
+      console.log('Speech response check:', { inputMethod, ttsEnabled, message: aiMessage.message.substring(0, 50) + '...' });
+      if (inputMethod === 'voice' && ttsEnabled) {
         console.log('Speaking AI response:', aiMessage.message);
         // Add a small delay to ensure message is displayed before speaking
         setTimeout(() => {
           console.log('About to speak:', aiMessage.message);
           speakText(aiMessage.message);
         }, 1000);
-        // reset flag so typed prompts won't auto-speak
-        setShouldSpeakNext(false);
-      } else if (shouldSpeakNext && !ttsEnabled) {
+        // reset to text so only explicit voice prompts trigger speech
+        setLastInputMethod('text');
+      } else if (inputMethod === 'voice' && !ttsEnabled) {
         console.log('Speech disabled - not speaking AI response');
-        setShouldSpeakNext(false);
+        setLastInputMethod('text');
       } else {
         console.log('Text input - not speaking AI response');
       }

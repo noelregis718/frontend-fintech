@@ -779,6 +779,64 @@ export default function CashFlow() {
     
     console.log('🔍 CashFlow: Base balance:', baseBalance, 'Effective starting balance:', effectiveStartingBalance);
     
+    // If we have live Plaid transactions, build the series directly from them so tiles and graph match
+    if (Array.isArray(plaidTransactions) && plaidTransactions.length > 0) {
+      try {
+        const now = new Date();
+        const plaidDays = 
+          timeframe === '1' ? 1 :
+          timeframe === '7' ? 7 : 
+          timeframe === '30' ? 30 :
+          timeframe === '90' ? 90 :
+          timeframe === '365' ? 365 : 30;
+
+        // Build a bucket for each day in range (earliest -> latest)
+        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (plaidDays - 1));
+        const dayKeys = [];
+        for (let i = 0; i < plaidDays; i++) {
+          const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+          const key = d.toISOString().slice(0, 10);
+          dayKeys.push(key);
+        }
+
+        const buckets = Object.fromEntries(dayKeys.map(k => [k, { income: 0, expenses: 0, net: 0, dateObj: new Date(k) }]));
+
+        // Filter transactions into timeframe and aggregate by day
+        plaidTransactions.forEach(tx => {
+          const d = new Date(tx.date || tx.createdAt || tx.transaction_date);
+          if (d < new Date(start)) return;
+          if (d > now) return;
+          const key = d.toISOString().slice(0, 10);
+          if (!buckets[key]) return;
+          const amt = Number(tx.amount || 0);
+          if (amt > 0) buckets[key].income += amt; else buckets[key].expenses += Math.abs(amt);
+          buckets[key].net += amt;
+        });
+
+        // Compute starting balance so that ending balance equals current Plaid balance
+        const plaidEnding = Number(plaidCurrentBalance || plaidDerivedData?.totalCurrentBalance || plaidTotalBalance || 0);
+        const totalDelta = dayKeys.reduce((s, k) => s + (buckets[k]?.net || 0), 0);
+        let running = Math.round(plaidEnding - totalDelta);
+
+        const series = dayKeys.map((k, idx) => {
+          running += buckets[k].net;
+          return {
+            date: buckets[k].dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+            day: (idx + 1).toString(),
+            balance: Math.round(running),
+            income: Math.round(buckets[k].income),
+            expenses: Math.round(buckets[k].expenses),
+            events: []
+          };
+        });
+
+        // Ensure we always return something usable
+        if (series.length > 0) return series;
+      } catch (_e) {
+        console.warn('⚠️ CashFlow: Plaid-driven chart generation failed, falling back to existing logic');
+      }
+    }
+
     // Calculate real financial metrics from live data - prioritize user profile data
     const monthlyIncome = userProfile?.monthlyIncome || 
                          financialSummary?.totalIncome || 
@@ -1929,24 +1987,10 @@ export default function CashFlow() {
                     <div className="text-xs text-green-700">
                       {plaidAccountCount > 0 ? (
                         `From ${plaidAccountCount} connected account${plaidAccountCount > 1 ? 's' : ''}`
-                      ) : (
-                        'Connect accounts to see real income data'
-                      )}
+                      ) : null}
                     </div>
                     
-                      {/* Smart Data Storytelling */}
-                      <div className="bg-white/60 rounded-lg p-2 border border-green-200">
-                        <p className="text-xs text-green-700 font-medium mb-1">💡 Insight:</p>
-                        <p className="text-xs text-green-600">
-                        {(() => {
-                          if (plaidIncome > 0) {
-                            const incomeCount = incomeTransactions?.length || 0;
-                            return `Based on ${incomeCount} income transaction${incomeCount > 1 ? 's' : ''} from your bank accounts`;
-                          }
-                          return "Connect your bank accounts to see real income data";
-                        })()}
-                  </p>
-                </div>
+                    {/* Insight removed as requested */}
 
                   </div>
                 </motion.div>
@@ -1981,26 +2025,10 @@ export default function CashFlow() {
                     <div className="text-xs text-red-700">
                       {plaidAccountCount > 0 ? (
                         `From ${plaidAccountCount} connected account${plaidAccountCount > 1 ? 's' : ''}`
-                      ) : (
-                        'Connect accounts to see real expense data'
-                      )}
+                      ) : null}
                     </div>
                     
-                    {/* Smart Data Storytelling */}
-                    <div className="bg-white/60 rounded-lg p-2 border border-red-200">
-                      <p className="text-xs text-red-700 font-medium mb-1">⚠️ Insight:</p>
-                      <p className="text-xs text-red-600">
-                        {(() => {
-                          if (plaidExpenses > 0) {
-                            const expenseCount = expenseTransactions?.length || 0;
-                            if (plaidExpenses > 4000) return `High spending detected - ${expenseCount} transactions totaling $${plaidExpenses.toLocaleString()}`;
-                            if (plaidExpenses > 2500) return `Moderate spending - ${expenseCount} transactions from your accounts`;
-                            return `Conservative spending - ${expenseCount} transaction${expenseCount > 1 ? 's' : ''} from your bank accounts`;
-                          }
-                          return "Connect your bank accounts to see real expense data";
-                        })()}
-                  </p>
-                </div>
+                    {/* Insight removed as requested */}
 
                   </div>
                 </motion.div>
@@ -2019,7 +2047,6 @@ export default function CashFlow() {
                     <div className="flex items-center gap-3">
                       <div>
                         <h3 className="text-sm font-semibold text-blue-800">Real Net Cash Flow</h3>
-                        <p className="text-xs text-blue-600">Actual {timeframe === '1' ? 'daily' : timeframe === '7' ? 'weekly' : timeframe === '30' ? 'monthly' : timeframe === '90' ? 'quarterly' : 'yearly'} financial health from Plaid</p>
                       </div>
                     </div>
                   </div>
@@ -2077,202 +2104,6 @@ export default function CashFlow() {
                         })()
                       }`}>USD</span>
                     </div>
-                    
-                    {/* Smart Data Storytelling */}
-                    <div className={`rounded-lg p-3 border ${
-                      (() => {
-                        const monthlyIncome = financialSummary?.totalIncome || derivedData?.monthlyIncome || allAnalytics?.monthlyIncome || 0;
-                        const monthlyBillsTotal = allBills.reduce((sum, bill) => {
-                          const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
-                          return sum + amount;
-                        }, 0);
-                        const monthlyGoalsTotal = allGoals.reduce((sum, goal) => {
-                          const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
-                          return sum + contribution;
-                        }, 0);
-                        const monthlyTransactionExpenses = allTransactions.reduce((sum, tx) => {
-                          const amount = Math.abs(Number(tx.amount || 0));
-                          const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-                          const isCurrentMonth = txDate.getMonth() === new Date().getMonth() && 
-                                                txDate.getFullYear() === new Date().getFullYear();
-                          return isCurrentMonth && amount > 0 ? sum + amount : sum;
-                        }, 0);
-                        
-                        const monthlyExpenses = monthlyBillsTotal + monthlyGoalsTotal + monthlyTransactionExpenses;
-                        
-                        let timeframeIncome = 0;
-                        let timeframeExpenses = 0;
-                        
-                        if (timeframe === '1') {
-                          timeframeIncome = monthlyIncome / 30;
-                          timeframeExpenses = monthlyExpenses / 30;
-                        } else if (timeframe === '7') {
-                          timeframeIncome = (monthlyIncome / 30) * 7;
-                          timeframeExpenses = (monthlyExpenses / 30) * 7;
-                        } else if (timeframe === '30') {
-                          timeframeIncome = monthlyIncome;
-                          timeframeExpenses = monthlyExpenses;
-                        } else if (timeframe === '90') {
-                          timeframeIncome = monthlyIncome * 3;
-                          timeframeExpenses = monthlyExpenses * 3;
-                        } else if (timeframe === '365') {
-                          timeframeIncome = monthlyIncome * 12;
-                          timeframeExpenses = monthlyExpenses * 12;
-                        }
-                        
-                        const netChange = timeframeIncome - timeframeExpenses;
-                        return netChange >= 0 
-                          ? 'bg-white/60 border-blue-200' 
-                          : 'bg-white/60 border-orange-200';
-                      })()
-                    }`}>
-                      <p className={`text-xs font-medium mb-1 ${
-                        (() => {
-                          const monthlyIncome = financialSummary?.totalIncome || derivedData?.monthlyIncome || allAnalytics?.monthlyIncome || 0;
-                          const monthlyBillsTotal = allBills.reduce((sum, bill) => {
-                            const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
-                            return sum + amount;
-                          }, 0);
-                          const monthlyGoalsTotal = allGoals.reduce((sum, goal) => {
-                            const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
-                            return sum + contribution;
-                          }, 0);
-                          const monthlyTransactionExpenses = allTransactions.reduce((sum, tx) => {
-                            const amount = Math.abs(Number(tx.amount || 0));
-                            const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-                            const isCurrentMonth = txDate.getMonth() === new Date().getMonth() && 
-                                                  txDate.getFullYear() === new Date().getFullYear();
-                            return isCurrentMonth && amount > 0 ? sum + amount : sum;
-                          }, 0);
-                          
-                          const monthlyExpenses = monthlyBillsTotal + monthlyGoalsTotal + monthlyTransactionExpenses;
-                          
-                          let timeframeIncome = 0;
-                          let timeframeExpenses = 0;
-                          
-                          if (timeframe === '1') {
-                            timeframeIncome = monthlyIncome / 30;
-                            timeframeExpenses = monthlyExpenses / 30;
-                          } else if (timeframe === '7') {
-                            timeframeIncome = (monthlyIncome / 30) * 7;
-                            timeframeExpenses = (monthlyExpenses / 30) * 7;
-                          } else if (timeframe === '30') {
-                            timeframeIncome = monthlyIncome;
-                            timeframeExpenses = monthlyExpenses;
-                          } else if (timeframe === '90') {
-                            timeframeIncome = monthlyIncome * 3;
-                            timeframeExpenses = monthlyExpenses * 3;
-                          } else if (timeframe === '365') {
-                            timeframeIncome = monthlyIncome * 12;
-                            timeframeExpenses = monthlyExpenses * 12;
-                          }
-                          
-                          const netChange = timeframeIncome - timeframeExpenses;
-                          return netChange >= 0 ? 'text-blue-700' : 'text-orange-700';
-                        })()
-                      }`}>
-                        {(() => {
-                          const monthlyIncome = financialSummary?.totalIncome || derivedData?.monthlyIncome || allAnalytics?.monthlyIncome || 0;
-                          const monthlyBillsTotal = allBills.reduce((sum, bill) => {
-                            const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
-                            return sum + amount;
-                          }, 0);
-                          const monthlyGoalsTotal = allGoals.reduce((sum, goal) => {
-                            const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
-                            return sum + contribution;
-                          }, 0);
-                          const monthlyTransactionExpenses = allTransactions.reduce((sum, tx) => {
-                            const amount = Math.abs(Number(tx.amount || 0));
-                            const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-                            const isCurrentMonth = txDate.getMonth() === new Date().getMonth() && 
-                                                  txDate.getFullYear() === new Date().getFullYear();
-                            return isCurrentMonth && amount > 0 ? sum + amount : sum;
-                          }, 0);
-                          
-                          const monthlyExpenses = monthlyBillsTotal + monthlyGoalsTotal + monthlyTransactionExpenses;
-                          
-                          let timeframeIncome = 0;
-                          let timeframeExpenses = 0;
-                          
-                          if (timeframe === '1') {
-                            timeframeIncome = monthlyIncome / 30;
-                            timeframeExpenses = monthlyExpenses / 30;
-                          } else if (timeframe === '7') {
-                            timeframeIncome = (monthlyIncome / 30) * 7;
-                            timeframeExpenses = (monthlyExpenses / 30) * 7;
-                          } else if (timeframe === '30') {
-                            timeframeIncome = monthlyIncome;
-                            timeframeExpenses = monthlyExpenses;
-                          } else if (timeframe === '90') {
-                            timeframeIncome = monthlyIncome * 3;
-                            timeframeExpenses = monthlyExpenses * 3;
-                          } else if (timeframe === '365') {
-                            timeframeIncome = monthlyIncome * 12;
-                            timeframeExpenses = monthlyExpenses * 12;
-                          }
-                          
-                          const netChange = timeframeIncome - timeframeExpenses;
-                          return netChange >= 0 ? '🎯 Financial Health:' : '⚠️ Attention Needed:';
-                        })()}
-                      </p>
-                      <p className={`text-xs ${
-                        (() => {
-                          const monthlyIncome = financialSummary?.totalIncome || derivedData?.monthlyIncome || allAnalytics?.monthlyIncome || 0;
-                          const monthlyBillsTotal = allBills.reduce((sum, bill) => {
-                            const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
-                            return sum + amount;
-                          }, 0);
-                          const monthlyGoalsTotal = allGoals.reduce((sum, goal) => {
-                            const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
-                            return sum + contribution;
-                          }, 0);
-                          const monthlyTransactionExpenses = allTransactions.reduce((sum, tx) => {
-                            const amount = Math.abs(Number(tx.amount || 0));
-                            const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-                            const isCurrentMonth = txDate.getMonth() === new Date().getMonth() && 
-                                                  txDate.getFullYear() === new Date().getFullYear();
-                            return isCurrentMonth && amount > 0 ? sum + amount : sum;
-                          }, 0);
-                          
-                          const monthlyExpenses = monthlyBillsTotal + monthlyGoalsTotal + monthlyTransactionExpenses;
-                          
-                          let timeframeIncome = 0;
-                          let timeframeExpenses = 0;
-                          
-                          if (timeframe === '1') {
-                            timeframeIncome = monthlyIncome / 30;
-                            timeframeExpenses = monthlyExpenses / 30;
-                          } else if (timeframe === '7') {
-                            timeframeIncome = (monthlyIncome / 30) * 7;
-                            timeframeExpenses = (monthlyExpenses / 30) * 7;
-                          } else if (timeframe === '30') {
-                            timeframeIncome = monthlyIncome;
-                            timeframeExpenses = monthlyExpenses;
-                          } else if (timeframe === '90') {
-                            timeframeIncome = monthlyIncome * 3;
-                            timeframeExpenses = monthlyExpenses * 3;
-                          } else if (timeframe === '365') {
-                            timeframeIncome = monthlyIncome * 12;
-                            timeframeExpenses = monthlyExpenses * 12;
-                          }
-                          
-                          const netChange = timeframeIncome - timeframeExpenses;
-                          return netChange >= 0 ? 'text-blue-600' : 'text-orange-600';
-                        })()
-                      }`}>
-                        {(() => {
-                          if (plaidNet !== 0) {
-                            if (plaidNet >= 1000) return "Excellent! You're building wealth effectively with real income";
-                            if (plaidNet >= 500) return "Great job! Strong positive cash flow from your accounts";
-                            if (plaidNet > 0) return "Good progress - you're staying ahead with real data";
-                            if (plaidNet <= -1000) return "Consider reducing expenses or increasing income based on your spending";
-                            if (plaidNet <= -500) return "Monitor spending closely to avoid debt";
-                            return "Small deficit - easy to adjust";
-                          }
-                          return "Connect your bank accounts to see real cash flow data";
-                        })()}
-                  </p>
-                </div>
                     
                   </div>
                 </motion.div>
@@ -3004,50 +2835,50 @@ export default function CashFlow() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.8 }}
-              className="flex-1"
+              className="w-full"
             >
-              <Card className="border-0 shadow-sm bg-white h-full">
-                <CardHeader className="pb-3">
+              <Card className="border-0 shadow-sm bg-white">
+                <CardHeader className="py-2">
                   <CardTitle className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <div className="p-1.5 bg-purple-500 rounded-lg">
                         <Shield className="w-3 h-3 text-white" />
                       </div>
                       <div>
-                        <span className="text-base font-bold text-gray-800">Overall Risk Level</span>
-                        <p className="text-xs text-gray-600">Financial health overview</p>
+                        <span className="text-sm font-bold text-gray-800">Overall Risk Level</span>
+                        <p className="text-[10px] text-gray-600">Financial health</p>
                       </div>
                     </div>
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="pt-0 flex-1 flex flex-col">
-                  <div className="p-4 bg-gradient-to-r from-purple-50 to-indigo-50 rounded-lg border border-purple-200 flex-1 flex flex-col justify-between">
-                    <div className="flex items-center justify-between mb-4">
-                      <span className={`text-lg font-bold ${
+                <CardContent className="pt-0">
+                  <div className="p-3 bg-gradient-to-r from-purple-50 to-indigo-50 rounded-lg border border-purple-200">
+                    <div className="flex items-center justify-between mb-2">
+                      <span className={`text-base font-bold ${
                           forecastData.forecasts.base.riskAssessment.level === 'high' ? 'text-red-600' :
                           forecastData.forecasts.base.riskAssessment.level === 'medium' ? 'text-yellow-600' :
                           'text-green-600'
                         }`}>
                           {forecastData.forecasts.base.riskAssessment.level?.toUpperCase() || 'UNKNOWN'}
                         </span>
-                      <span className="text-sm text-gray-600">
+                      <span className="text-xs text-gray-600">
                         {forecastData.forecasts.base.riskAssessment.totalRisks || 0} total risks
                         </span>
                       </div>
                     
                       {forecastData.forecasts.base.riskAssessment.breakdown && (
-                      <div className="grid grid-cols-3 gap-3 text-sm">
-                        <div className="text-center p-3 bg-red-100 rounded-lg">
-                          <div className="font-bold text-red-800 text-lg">{forecastData.forecasts.base.riskAssessment.breakdown.high || 0}</div>
-                          <div className="text-red-600 text-sm">High</div>
+                      <div className="grid grid-cols-3 gap-2 text-xs">
+                        <div className="text-center p-2 bg-red-100 rounded-lg">
+                          <div className="font-bold text-red-800 text-base">{forecastData.forecasts.base.riskAssessment.breakdown.high || 0}</div>
+                          <div className="text-red-600 text-xs">High</div>
                         </div>
-                        <div className="text-center p-3 bg-yellow-100 rounded-lg">
-                          <div className="font-bold text-yellow-800 text-lg">{forecastData.forecasts.base.riskAssessment.breakdown.medium || 0}</div>
-                          <div className="text-yellow-600 text-sm">Medium</div>
+                        <div className="text-center p-2 bg-yellow-100 rounded-lg">
+                          <div className="font-bold text-yellow-800 text-base">{forecastData.forecasts.base.riskAssessment.breakdown.medium || 0}</div>
+                          <div className="text-yellow-600 text-xs">Medium</div>
                         </div>
-                        <div className="text-center p-3 bg-green-100 rounded-lg">
-                          <div className="font-bold text-green-800 text-lg">{forecastData.forecasts.base.riskAssessment.breakdown.low || 0}</div>
-                          <div className="text-green-600 text-sm">Low</div>
+                        <div className="text-center p-2 bg-green-100 rounded-lg">
+                          <div className="font-bold text-green-800 text-base">{forecastData.forecasts.base.riskAssessment.breakdown.low || 0}</div>
+                          <div className="text-green-600 text-xs">Low</div>
                         </div>
                       </div>
                       )}

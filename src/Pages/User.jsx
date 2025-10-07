@@ -1480,7 +1480,8 @@ export default function User() {
                 </div>
               </div>
 
-              {userPlaidError && (
+              {/* Intentionally hide the generic failure line from UI */}
+              {false && userPlaidError && (
                 <div className="text-sm text-red-600">Failed to load accounts</div>
               )}
 
@@ -1721,8 +1722,8 @@ export default function User() {
 
         {/* Password Reset Modal */}
         {isPasswordResetOpen && (
-          <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
-            <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl">
+          <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4" onClick={handlePasswordResetCancel}>
+            <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl" onClick={(e) => e.stopPropagation()}>
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-lg font-bold text-gray-900">Change Password</h3>
                 <button 
@@ -1866,13 +1867,13 @@ export default function User() {
 
         {/* Activity Modal */}
         {isActivityModalOpen && (
-          <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4">
+          <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4" onClick={handleCloseActivityModal}>
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               exit={{ opacity: 0, scale: 0.95 }}
               transition={{ duration: 0.2 }}
-              className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[80vh] overflow-hidden"
+              className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[80vh] overflow-hidden" onClick={(e) => e.stopPropagation()}
             >
               {/* Modal Header */}
               <div className="bg-gradient-to-r from-purple-600 to-purple-800 text-white p-6">

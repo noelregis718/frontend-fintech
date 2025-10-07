@@ -102,7 +102,7 @@ const FloatingChatButton = () => {
     <>
       <button
         aria-label="Open AI Chat"
-        onClick={() => setOpen(true)}
+        onDoubleClick={() => setOpen(true)}
         onMouseDown={startBtnDrag}
         onTouchStart={startBtnDrag}
         className="fixed z-[9000] w-14 h-14 rounded-2xl transition-all duration-200 flex items-center justify-center cursor-grab active:cursor-grabbing bg-transparent ring-2 ring-gray-300/70 shadow-[0_6px_18px_rgba(0,0,0,0.12)]"

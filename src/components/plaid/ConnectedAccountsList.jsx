@@ -224,7 +224,6 @@ export default function ConnectedAccountsList({
           <div className="flex items-center gap-3 p-4 bg-red-50 border border-red-200 rounded-lg">
             <AlertCircle className="w-6 h-6 text-red-500" />
             <div>
-              <p className="font-medium text-red-800">Failed to load accounts</p>
               <p className="text-sm text-red-600">{error}</p>
             </div>
             <Button 
