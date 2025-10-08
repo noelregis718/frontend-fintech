@@ -35,7 +35,33 @@ export class PlaidCashFlowService {
         };
       }
       
-      const transactions = transactionsResponse.data.data || transactionsResponse.data || [];
+      // Robust extraction for various response shapes
+      const raw = transactionsResponse.data || {};
+      let transactions = [];
+      if (Array.isArray(raw)) {
+        transactions = raw;
+      } else if (Array.isArray(raw.data)) {
+        transactions = raw.data;
+      } else if (raw.data && Array.isArray(raw.data.transactions)) {
+        transactions = raw.data.transactions;
+      } else if (Array.isArray(raw.transactions)) {
+        transactions = raw.transactions;
+      } else if (raw.data && raw.data.data && Array.isArray(raw.data.data)) {
+        transactions = raw.data.data;
+      } else if (raw.data && raw.data.data && Array.isArray(raw.data.data.transactions)) {
+        transactions = raw.data.data.transactions;
+      } else {
+        transactions = [];
+      }
+
+      // Normalize critical fields so downstream code can rely on them
+      transactions = (transactions || []).map(t => ({
+        ...t,
+        amount: Number(t.amount || 0),
+        // ensure we always have a usable date
+        date: t.date || t.transaction_date || t.createdAt || t.created_at || t.posted_at || null,
+        type: t.type || t.transaction_type || t.tx_type || ''
+      }));
       const accounts = balancesResponse.data.accounts || [];
       const currentBalance = balancesResponse.data.totalBalance || 0;
       

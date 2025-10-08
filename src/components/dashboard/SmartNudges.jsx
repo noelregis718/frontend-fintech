@@ -20,6 +20,7 @@ import {
   Scissors,
   Search
 } from "lucide-react";
+import { useDashboardPlaid } from '../../hooks/useDashboardPlaid';
 
 export default function SmartNudges({ onAdvancedSearch }) {
   const [txLoading, setTxLoading] = React.useState(false);
@@ -355,6 +356,12 @@ export default function SmartNudges({ onAdvancedSearch }) {
     date: new Date().toISOString().slice(0,10)
   });
 
+  // Connected accounts used to filter transactions
+  const { plaidAccounts } = useDashboardPlaid();
+  // Build fast lookup sets for filtering
+  const allowedAccountIds = React.useMemo(() => new Set((plaidAccounts || []).map(a => a.account_id || a.id).filter(Boolean)), [plaidAccounts]);
+  const allowedItemIds = React.useMemo(() => new Set((plaidAccounts || []).map(a => a.item_id || a.plaid_item_id || a.itemId).filter(Boolean)), [plaidAccounts]);
+
   const fetchTransactions = React.useCallback(async () => {
     setTxLoading(true);
     setTxError(null);
@@ -369,20 +376,45 @@ export default function SmartNudges({ onAdvancedSearch }) {
         endpoint = '/transactions?limit=50&offset=0';
         res = await apiClient.get(endpoint);
       }
-      const list = res?.data?.data?.transactions || res?.data?.transactions || [];
-      setTransactions(Array.isArray(list) ? list : []);
+      let list = res?.data?.data?.transactions || res?.data?.transactions || [];
+      list = Array.isArray(list) ? list : [];
+      // Filter by currently connected Plaid accounts
+      try {
+        if (allowedAccountIds.size > 0 || allowedItemIds.size > 0) {
+          list = list.filter(tx => {
+            const txAccountId = tx.account_id || tx.accountId || tx.account?.account_id || tx.account?.id || null;
+            const txItemId = tx.item_id || tx.plaid_item_id || tx.itemId || tx.account?.item_id || null;
+            if (txAccountId && allowedAccountIds.size > 0) return allowedAccountIds.has(txAccountId);
+            if (txItemId && allowedItemIds.size > 0) return allowedItemIds.has(txItemId);
+            // If we can't determine ownership, hide it to avoid showing stale transactions
+            return false;
+          });
+        }
+      } catch (_e) {}
+      setTransactions(list);
     } catch (err) {
       setTxError(err?.response?.data?.message || err?.message || 'Failed to load transactions');
       setTransactions([]);
     } finally {
       setTxLoading(false);
     }
-  }, []);
+  }, [allowedAccountIds, allowedItemIds]);
 
   React.useEffect(() => {
     fetchTransactions();
     fetchAnalytics();
+    const handler = () => {
+      fetchTransactions();
+      fetchAnalytics();
+    };
+    window.addEventListener('ankfin:transactions:refresh', handler);
+    return () => window.removeEventListener('ankfin:transactions:refresh', handler);
   }, [fetchTransactions, fetchAnalytics]);
+
+  // Keep the filter in sync with connected accounts
+  React.useEffect(() => {
+    fetchTransactions();
+  }, [allowedAccountIds, allowedItemIds]);
 
   return (
     <>

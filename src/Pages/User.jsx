@@ -1487,7 +1487,7 @@ export default function User() {
 
               <div className="divide-y divide-gray-100 border rounded-xl">
                 {(userPlaidAccounts || []).map((acc, idx) => (
-                  <div key={acc.account_id || idx} className="flex items-center justify-between p-3">
+                  <div key={acc.account_id || acc.item_id || idx} className="flex items-center justify-between p-3">
                     <div className="min-w-0">
                       <div className="font-medium text-gray-900 truncate">{acc.institution_name || 'Bank'} — {acc.account_name || 'Account'}</div>
                       <div className="text-xs text-gray-500">{acc.type || ''}{acc.subtype ? ` • ${acc.subtype}` : ''}</div>
@@ -1495,6 +1495,55 @@ export default function User() {
                     <div className="text-right">
                       <div className="text-sm font-semibold text-gray-900">${(acc.current_balance ?? acc.balance ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</div>
                       <div className="text-xs text-gray-500">Available: ${(acc.available_balance ?? acc.balance ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</div>
+                      <div className="mt-2 flex gap-2 justify-end">
+                        <button
+                          onClick={async () => {
+                            if (!window.confirm(`Disconnect ${acc.institution_name || 'this bank'}?`)) return;
+                            try {
+                              // Determine the correct Plaid item id (STRICT: must be an item id)
+                              let plaidItemId = acc.item_id || null;
+                              if (!plaidItemId) {
+                                // Fallback: fetch items list and safely normalize to an array before searching
+                                const itemsRes = await PlaidService.getItems();
+                                let items = [];
+                                const raw = itemsRes?.data;
+                                if (Array.isArray(raw)) items = raw;
+                                else if (Array.isArray(raw?.items)) items = raw.items;
+                                else if (Array.isArray(raw?.data)) items = raw.data;
+                                else if (Array.isArray(itemsRes?.items)) items = itemsRes.items;
+                                else items = [];
+
+                                const instName = acc.institution_name || acc.institution?.name || '';
+                                let match = Array.isArray(items) ? items.find(it => (it.institution_name || it.name || it.institution?.name) === instName) : null;
+                                if (!match && Array.isArray(items)) {
+                                  // Fallback: try matching by account id inside item accounts
+                                  const targetAccountId = acc.account_id || acc.id || '';
+                                  match = items.find(it => Array.isArray(it.accounts) && it.accounts.some(a => (a.account_id || a.id) === targetAccountId));
+                                }
+                                plaidItemId = match?.item_id || match?.id || null;
+                              }
+                              if (!plaidItemId) {
+                                return toast.error('Missing Plaid item id for this connection. Please refresh and try again.');
+                              }
+
+                              const res = await PlaidService.removeItem(plaidItemId);
+                              if (res.success) {
+                                toast.success('Bank disconnected');
+                                try { await refetchUserPlaid(); } catch {}
+                                // Notify dashboard/widgets to refresh transactions now that a connection is removed
+                                try { window.dispatchEvent(new CustomEvent('ankfin:transactions:refresh')); } catch {}
+                              } else {
+                                toast.error(res.error || 'Failed to disconnect');
+                              }
+                            } catch (e) {
+                              toast.error(e?.response?.data?.message || e?.message || 'Failed to disconnect');
+                            }
+                          }}
+                          className="px-2 py-1 text-xs rounded bg-red-50 text-red-600 hover:bg-red-100 border border-red-200"
+                        >
+                          Disconnect
+                        </button>
+                      </div>
                     </div>
                   </div>
                 ))}

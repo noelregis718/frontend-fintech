@@ -801,20 +801,33 @@ export default function CashFlow() {
 
         const buckets = Object.fromEntries(dayKeys.map(k => [k, { income: 0, expenses: 0, net: 0, dateObj: new Date(k) }]));
 
-        // Filter transactions into timeframe and aggregate by day
+        // Filter transactions into timeframe and aggregate by day (normalize shape)
         plaidTransactions.forEach(tx => {
           const d = new Date(tx.date || tx.createdAt || tx.transaction_date);
           if (d < new Date(start)) return;
           if (d > now) return;
           const key = d.toISOString().slice(0, 10);
           if (!buckets[key]) return;
-          const amt = Number(tx.amount || 0);
-          if (amt > 0) buckets[key].income += amt; else buckets[key].expenses += Math.abs(amt);
-          buckets[key].net += amt;
+
+          const rawAmount = Number(tx.amount || 0) || 0;
+          const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+
+          // In Plaid, expenses are often positive amounts; use type to determine sign
+          let signed = rawAmount;
+          if (type) {
+            if (type === 'income' || type === 'credit') signed = Math.abs(rawAmount);
+            else if (type === 'debit' || type === 'expense' || type === 'payment') signed = -Math.abs(rawAmount);
+          } else {
+            // Fallback: treat positive as expense (negative net), negative as income
+            signed = rawAmount >= 0 ? -Math.abs(rawAmount) : Math.abs(rawAmount);
+          }
+
+          if (signed >= 0) buckets[key].income += Math.abs(signed); else buckets[key].expenses += Math.abs(signed);
+          buckets[key].net += signed;
         });
 
         // Compute starting balance so that ending balance equals current Plaid balance
-        const plaidEnding = Number(plaidCurrentBalance || plaidDerivedData?.totalCurrentBalance || plaidTotalBalance || 0);
+        const plaidEnding = Number(plaidCurrentBalance ?? plaidDerivedData?.totalCurrentBalance ?? plaidTotalBalance ?? 0);
         const totalDelta = dayKeys.reduce((s, k) => s + (buckets[k]?.net || 0), 0);
         let running = Math.round(plaidEnding - totalDelta);
 
@@ -834,6 +847,80 @@ export default function CashFlow() {
         if (series.length > 0) return series;
       } catch (_e) {
         console.warn('⚠️ CashFlow: Plaid-driven chart generation failed, falling back to existing logic');
+      }
+    }
+
+    // If Plaid tx are unavailable, drive the chart directly from unified transactions list
+    if (Array.isArray(allTransactions) && allTransactions.length > 0) {
+      try {
+        const now = new Date();
+        const rangeDays = 
+          timeframe === '1' ? 1 :
+          timeframe === '7' ? 7 :
+          timeframe === '30' ? 30 :
+          timeframe === '90' ? 90 :
+          timeframe === '365' ? 365 : 30;
+
+        // Build daily keys for the selected range
+        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (rangeDays - 1));
+        const dayKeys = [];
+        for (let i = 0; i < rangeDays; i++) {
+          const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+          dayKeys.push(d.toISOString().slice(0, 10));
+        }
+
+        const buckets = Object.fromEntries(dayKeys.map(k => [k, { income: 0, expenses: 0, net: 0, dateObj: new Date(k) }]));
+
+        // Aggregate by transaction type/date: credits increase balance, debits decrease
+        allTransactions.forEach(tx => {
+          const d = new Date(tx.date || tx.createdAt || tx.transaction_date);
+          if (d < new Date(start) || d > now) return;
+          const key = d.toISOString().slice(0, 10);
+          if (!buckets[key]) return;
+
+          const rawAmount = Number(tx.amount || 0) || 0;
+          const type = String(tx.type || tx.transaction_type || '').toLowerCase();
+
+          // Normalize sign using type when available; default to positive=credit, negative=debit
+          let signed = rawAmount;
+          if (type) {
+            if (type === 'income' || type === 'credit') signed = Math.abs(rawAmount);
+            else if (type === 'debit' || type === 'expense' || type === 'payment') signed = -Math.abs(rawAmount);
+          }
+
+          if (signed >= 0) buckets[key].income += Math.abs(signed); else buckets[key].expenses += Math.abs(signed);
+          buckets[key].net += signed;
+        });
+
+        // Choose an ending balance; prefer Plaid when present, otherwise use summaries
+        const endingBalance = Number(
+          plaidCurrentBalance ??
+          plaidDerivedData?.totalCurrentBalance ??
+          plaidTotalBalance ??
+          financialSummary?.currentBalance ??
+          derivedData?.currentBalance ??
+          dashboardSummary?.currentBalance ??
+          0
+        );
+
+        const totalDelta = dayKeys.reduce((sum, k) => sum + (buckets[k]?.net || 0), 0);
+        let running = Math.round(endingBalance - totalDelta);
+
+        const series = dayKeys.map((k, idx) => {
+          running += buckets[k].net;
+          return {
+            date: buckets[k].dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+            day: (idx + 1).toString(),
+            balance: Math.round(running),
+            income: Math.round(buckets[k].income),
+            expenses: Math.round(buckets[k].expenses),
+            events: []
+          };
+        });
+
+        if (series.length > 0) return series;
+      } catch (_e2) {
+        console.warn('⚠️ CashFlow: allTransactions-driven chart generation failed, continuing with forecast logic');
       }
     }
 
@@ -1442,8 +1529,9 @@ export default function CashFlow() {
     };
   }, [chartData, allBills, allGoals, allTransactions, financialSummary, derivedData, dashboardSummary, allAnalytics, timeframe, userProfile]);
 
-  // Use real Plaid data for tile values - this is the primary data source
+  // Use live transactions/Plaid for tile values (timeframe-aware)
   const tileValues = React.useMemo(() => {
+    // 1) Try Plaid cash-flow summary first
     // Prioritize real Plaid data over chart calculations
     if (plaidIncome > 0 || plaidExpenses > 0) {
       console.log('✅ CashFlow: Using real Plaid data for tiles:', {
@@ -1458,7 +1546,41 @@ export default function CashFlow() {
       };
     }
 
-    // Fallback to chart data if no Plaid data available
+    // 2) Compute directly from transactions for selected timeframe
+    if (Array.isArray(allTransactions) && allTransactions.length > 0) {
+      const now = new Date();
+      const days = timeframe === '1' ? 1 : timeframe === '7' ? 7 : timeframe === '30' ? 30 : timeframe === '90' ? 90 : timeframe === '365' ? 365 : 30;
+      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1));
+
+      let incomeTotal = 0;
+      let expenseTotal = 0;
+
+      allTransactions.forEach(tx => {
+        const d = new Date(tx.date || tx.createdAt || tx.transaction_date);
+        if (d < start || d > now) return;
+        const rawAmount = Number(tx.amount || 0) || 0;
+        const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+
+        let signed = rawAmount;
+        if (type) {
+          if (type === 'income' || type === 'credit') signed = Math.abs(rawAmount);
+          else if (type === 'debit' || type === 'expense' || type === 'payment') signed = -Math.abs(rawAmount);
+        } else {
+          // Fallback heuristic: positive => income, negative => expense
+          signed = rawAmount >= 0 ? Math.abs(rawAmount) : -Math.abs(rawAmount);
+        }
+
+        if (signed >= 0) incomeTotal += Math.abs(signed); else expenseTotal += Math.abs(signed);
+      });
+
+      if (incomeTotal > 0 || expenseTotal > 0) {
+        const totals = { income: Math.round(incomeTotal), expenses: Math.round(expenseTotal) };
+        console.log('✅ CashFlow: Using transactions-derived data for tiles:', totals);
+        return { ...totals, net: Math.round(totals.income - totals.expenses) };
+      }
+    }
+
+    // 3) Fallback to chart data if nothing else available
     if (!Array.isArray(chartData) || chartData.length === 0) {
       return { income: 0, expenses: 0, net: 0 };
     }

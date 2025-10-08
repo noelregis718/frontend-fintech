@@ -11,6 +11,7 @@ import { useFinancialData } from '../../hooks/useFinancialData';
 import { useAuth } from '../../services/auth/AuthContext';
 import { useDashboardData } from '../../hooks/useDashboardData';
 import { useDashboardPlaid } from '../../hooks/useDashboardPlaid';
+import apiClient from '../../services/api/apiClient';
 import userService from '../../services/api/userService';
 
 export default function CalendarPopup({ 
@@ -67,12 +68,66 @@ export default function CalendarPopup({
     error: calendarPlaidError
   } = useDashboardPlaid();
 
+  // Also load Plaid time-bound transactions for the displayed month using TransactionService params
+  const monthRange = React.useMemo(() => {
+    const start = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
+    const end = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0);
+    return {
+      startDate: start.toISOString().split('T')[0],
+      endDate: end.toISOString().split('T')[0]
+    };
+  }, [currentDate]);
+
+  // When accounts change or a disconnect occurs, trigger a reload of month transactions
+  const [txRefreshTick, setTxRefreshTick] = React.useState(0);
+  React.useEffect(() => {
+    const handler = () => setTxRefreshTick(prev => prev + 1);
+    window.addEventListener('ankfin:transactions:refresh', handler);
+    return () => window.removeEventListener('ankfin:transactions:refresh', handler);
+  }, []);
+
+  // Fetch Plaid-backed transactions directly like SmartNudges does
+  const [plaidMonthTransactions, setPlaidMonthTransactions] = React.useState([]);
+  const [monthTxLoading, setMonthTxLoading] = React.useState(false);
+  React.useEffect(() => {
+    if (!isAuthenticated) return;
+    let isCancelled = false;
+    (async () => {
+      setMonthTxLoading(true);
+      try {
+        console.log('🔄 CalendarPopup: Fetching month transactions for:', monthRange);
+        let endpoint = `/transactions?limit=1000&offset=0&startDate=${encodeURIComponent(monthRange.startDate)}&endDate=${encodeURIComponent(monthRange.endDate)}&sortBy=date&sortOrder=desc`;
+        let res;
+        try {
+          res = await apiClient.get(endpoint);
+        } catch (err) {
+          // Fallback without start/end if server rejects
+          endpoint = `/transactions?limit=1000&offset=0&sortBy=date&sortOrder=desc`;
+          res = await apiClient.get(endpoint);
+        }
+        const list = res?.data?.data?.transactions || res?.data?.transactions || res?.data?.data || [];
+        console.log('✅ CalendarPopup: Fetched month transactions:', Array.isArray(list) ? list.length : 0, list);
+        if (!isCancelled) setPlaidMonthTransactions(Array.isArray(list) ? list : []);
+      } catch (e) {
+        console.error('❌ CalendarPopup: Error fetching month transactions:', e);
+        if (!isCancelled) setPlaidMonthTransactions([]);
+      } finally {
+        if (!isCancelled) setMonthTxLoading(false);
+      }
+    })();
+    return () => { isCancelled = true; };
+  }, [monthRange.startDate, monthRange.endDate, isAuthenticated, txRefreshTick]);
+
   // Prefer props (from Dashboard) over local hook to keep parity with tiles
   const effectivePlaidAccounts = propsPlaidAccounts ?? calendarPlaidAccounts;
   const effectivePlaidTotalBalance = propsPlaidTotalBalance ?? calendarPlaidTotalBalance;
   const effectivePlaidDerivedData = propsPlaidDerivedData ?? calendarPlaidDerivedData;
   const effectivePlaidLoading = propsPlaidLoading ?? calendarPlaidLoading;
   const effectivePlaidError = propsPlaidError ?? calendarPlaidError;
+
+  // Build quick lookup sets for active accounts to filter transactions
+  const allowedAccountIds = React.useMemo(() => new Set((effectivePlaidAccounts || []).map(a => a.account_id || a.id).filter(Boolean)), [effectivePlaidAccounts]);
+  const allowedItemIds = React.useMemo(() => new Set((effectivePlaidAccounts || []).map(a => a.item_id || a.plaid_item_id || a.itemId).filter(Boolean)), [effectivePlaidAccounts]);
 
   // Combine and normalize all data sources (same as Split Engine)
   const allBills = useMemo(() => {
@@ -139,6 +194,17 @@ export default function CalendarPopup({
     if (Array.isArray(dashboardTransactions) && dashboardTransactions.length > 0) {
       transactions = [...transactions, ...dashboardTransactions];
     }
+
+    // Tertiary source: transactions fetched directly for viewed month
+    if (Array.isArray(plaidMonthTransactions) && plaidMonthTransactions.length > 0) {
+      const start = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
+      const end = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0, 23, 59, 59);
+      const monthPlaid = plaidMonthTransactions.filter(tx => {
+        const d = new Date(tx.date || tx.createdAt || tx.transaction_date);
+        return d >= start && d <= end;
+      });
+      transactions = [...transactions, ...monthPlaid];
+    }
     
     // Tertiary source: check if transactions are nested in other data
     if (transactions.length === 0) {
@@ -152,10 +218,22 @@ export default function CalendarPopup({
     
     console.log('🔍 CalendarPopup: Combined transactions before deduplication:', transactions.length);
     
+    // Filter by active accounts (account_id or item_id) to drop removed connections
+    if (allowedAccountIds.size > 0 || allowedItemIds.size > 0) {
+      transactions = transactions.filter(tx => {
+        const txAccountId = tx.account_id || tx.accountId || tx.account?.account_id || tx.account?.id || null;
+        const txItemId = tx.item_id || tx.plaid_item_id || tx.itemId || tx.account?.item_id || null;
+        if (txAccountId && allowedAccountIds.size > 0) return allowedAccountIds.has(txAccountId);
+        if (txItemId && allowedItemIds.size > 0) return allowedItemIds.has(txItemId);
+        return false;
+      });
+    }
+    
     // Remove duplicates based on id
-    const unique = transactions.filter((tx, index, self) => 
-      index === self.findIndex(t => t.id === tx.id)
-    );
+    const unique = transactions.filter((tx, index, self) => {
+      const key = tx.id || `${tx.date || tx.createdAt || tx.transaction_date}-${tx.amount}-${tx.description || tx.merchant || ''}`;
+      return index === self.findIndex(t => (t.id || `${t.date || t.createdAt || t.transaction_date}-${t.amount}-${t.description || t.merchant || ''}`) === key);
+    });
     
     console.log('🔍 CalendarPopup: Final allTransactions array:', unique.length, 'transactions');
     if (unique.length > 0) {
@@ -165,7 +243,7 @@ export default function CalendarPopup({
     }
     
     return unique;
-  }, [realTransactions, dashboardTransactions, transactionsLoading, isAuthenticated]);
+  }, [realTransactions, dashboardTransactions, transactionsLoading, isAuthenticated, currentDate, plaidMonthTransactions, allowedAccountIds, allowedItemIds]);
 
   const allAnalytics = useMemo(() => {
     return {
@@ -301,74 +379,60 @@ export default function CalendarPopup({
     return days;
   };
 
-  const getBalanceForDay = (day) => {
-    const targetDate = new Date(currentDate.getFullYear(), currentDate.getMonth(), day);
-    
-    // Calculate real financial metrics from backend data (same as CashFlow page)
-    const monthlyIncome = userProfile?.monthlyIncome || 
-                         financialSummary?.totalIncome || 
-                         derivedData?.monthlyIncome || 
-                         allAnalytics?.monthlyIncome || 
-                         0;
-    
-    const dailyIncome = monthlyIncome / 30;
-    
-    // ONLY count bills that are due in the CURRENT VIEWED MONTH
-    const monthlyBillsTotal = allBills.reduce((sum, bill) => {
-      const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
-      const isSameMonth = dueDate.getMonth() === currentDate.getMonth() && 
-                         dueDate.getFullYear() === currentDate.getFullYear();
-      
-      if (!isSameMonth) return sum; // Skip bills not in this month
-      
+  // NEW: Build event list for a single day (no per-day averaging)
+  const getEventsForDay = (day) => {
+    const events = [];
+    const dayStart = new Date(currentDate.getFullYear(), currentDate.getMonth(), day);
+    const dayEnd = new Date(currentDate.getFullYear(), currentDate.getMonth(), day, 23, 59, 59);
+
+    // Bills due exactly on this day
+    allBills.forEach(bill => {
+      const due = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
+      if (due >= dayStart && due <= dayEnd) {
       const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
-      return sum + amount;
-    }, 0);
-    
-    // ONLY count goals that have contributions in the CURRENT VIEWED MONTH
-    // Goals with target_date or contribution_day in this month
-    const monthlyGoalsTotal = allGoals.reduce((sum, goal) => {
-      const targetDate = goal.target_date ? new Date(goal.target_date) : null;
-      const contributionDay = goal.contribution_day || goal.contributionDay || 1;
-      
-      // Check if goal target date is in the future or in this month
-      const isActiveThisMonth = !targetDate || 
-                               (targetDate.getFullYear() > currentDate.getFullYear()) ||
-                               (targetDate.getFullYear() === currentDate.getFullYear() && targetDate.getMonth() >= currentDate.getMonth());
-      
-      if (!isActiveThisMonth) return sum; // Skip goals that already passed
-      
-      const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
-      return sum + contribution;
-    }, 0);
-    
-    // Calculate transactions for the specific day
-    const dayTransactions = allTransactions.filter(tx => {
-      const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-      return txDate.getDate() === day && 
-             txDate.getMonth() === currentDate.getMonth() && 
-             txDate.getFullYear() === currentDate.getFullYear();
+        events.push({ kind: 'bill', label: bill.name || 'Bill', amount: amount, color: 'red' });
+      }
     });
-    
-    // Calculate net transaction impact for this specific day (negative for expenses, positive for income)
-    const dayTransactionNet = dayTransactions.reduce((sum, tx) => {
-      const amount = Number(tx.amount) || 0;
-      // Expenses are typically negative, income is positive
-      // If amount is positive but should be expense, make it negative
-      const isExpense = amount < 0 || (tx.category && ['transportation', 'food', 'shopping', 'entertainment'].includes(tx.category.toLowerCase()));
-      return sum + (isExpense && amount > 0 ? -amount : amount);
-    }, 0);
-    
-    // Calculate daily bills and goals (distributed evenly across month)
-    const dailyBills = monthlyBillsTotal / 30;
-    const dailyGoals = monthlyGoalsTotal / 30;
-    
-    // Net change per day = daily income - daily bills - daily goals + actual transaction impact for this day
-    const dailyNetChange = dailyIncome - dailyBills - dailyGoals + dayTransactionNet;
-    
-    console.log('💰 CalendarPopup Month:', currentDate.getMonth() + 1, 'Day', day, '- Income:', dailyIncome.toFixed(2), 'DailyBills:', dailyBills.toFixed(2), 'DailyGoals:', dailyGoals.toFixed(2), 'DayTxns:', dayTransactionNet.toFixed(2), 'Net:', dailyNetChange.toFixed(2), 'DayTxCount:', dayTransactions.length);
-    
-    return dailyNetChange;
+
+    // Goal autopay/contribution on its configured day of month
+    allGoals.forEach(goal => {
+      const contributionDay = goal.contribution_day || goal.contributionDay || 1;
+      const isContributionToday = day === contributionDay;
+      const targetDate = goal.target_date ? new Date(goal.target_date) : null;
+      const isActive = !targetDate || targetDate >= dayStart;
+      if (isContributionToday && isActive) {
+        const amount = goal.monthly_contribution || goal.monthlyContribution || 0;
+        if (amount > 0) events.push({ kind: 'goal', label: goal.title || goal.name || 'Goal', amount, color: 'red' });
+      }
+    });
+
+    // Transactions on this day (credit = green, debit/expense = red)
+    const txs = allTransactions.filter(tx => {
+      const t = new Date(tx.date || tx.createdAt || tx.transaction_date);
+      return t >= dayStart && t <= dayEnd;
+    });
+    txs.forEach(tx => {
+      const raw = Number(tx.amount || 0) || 0;
+      const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+      // Normalize sign by type; fallback to sign of amount
+      let signed = raw;
+      if (type === 'credit' || type === 'income' || type === 'deposit') signed = Math.abs(raw);
+      else if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'withdrawal') signed = -Math.abs(raw);
+      const isCredit = signed >= 0;
+      events.push({ kind: 'transaction', label: tx.description || tx.merchant || 'Transaction', amount: Math.abs(signed), color: isCredit ? 'green' : 'red', direction: isCredit ? 'in' : 'out' });
+    });
+
+    // Receipts on this day (treated as expense unless tagged otherwise)
+    const receipts = (derivedData?.receipts || []).filter(r => {
+      const d = new Date(r.date || r.uploadDate || r.createdAt);
+      return d >= dayStart && d <= dayEnd;
+    });
+    receipts.forEach(r => {
+      const amount = typeof r.amount === 'string' ? parseFloat(r.amount) : (r.amount || 0);
+      if (amount) events.push({ kind: 'receipt', label: r.merchant || 'Receipt', amount: Math.abs(amount), color: 'red' });
+    });
+
+    return events;
   };
 
   // Debug function to log real data
@@ -409,46 +473,64 @@ export default function CalendarPopup({
   const isCurrentMonth = currentDate.getMonth() === today.getMonth() && 
                         currentDate.getFullYear() === today.getFullYear();
 
-  // Running monthly balance after each day (income minus bills/transactions/goals)
-  const runningBalances = React.useMemo(() => {
+  // Build dayEvents map for the month (used to render colored badges in cells)
+  const dayEvents = React.useMemo(() => {
     const year = currentDate.getFullYear();
     const month = currentDate.getMonth();
     const daysInMonth = new Date(year, month + 1, 0).getDate();
     const result = {};
-
-    // Get starting balance from backend
-    const baseBalance = (effectivePlaidTotalBalance && effectivePlaidTotalBalance > 0)
-      ? effectivePlaidTotalBalance
-      : (financialSummary?.currentBalance || derivedData?.currentBalance || dashboardSummary?.currentBalance || 0);
-
-    // Calculate cumulative balance day by day using backend data
-    let running = baseBalance;
     for (let d = 1; d <= daysInMonth; d++) {
-      const changeForDay = getBalanceForDay(d);
-      running += changeForDay;
-      result[d] = running;
-      
-      // Log daily balance changes for debugging
-      if (d <= 5 || d === daysInMonth) { // Log first 5 days and last day
-        const dayTransactions = allTransactions.filter(tx => {
-          const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-          return txDate.getDate() === d && 
-                 txDate.getMonth() === currentDate.getMonth() && 
-                 txDate.getFullYear() === currentDate.getFullYear();
-        });
-        const dayTransactionNet = dayTransactions.reduce((sum, tx) => {
-          const amount = Number(tx.amount) || 0;
-          const isExpense = amount < 0 || (tx.category && ['transportation', 'food', 'shopping', 'entertainment'].includes(tx.category.toLowerCase()));
-          return sum + (isExpense && amount > 0 ? -amount : amount);
-        }, 0);
-        console.log(`📊 Day ${d}: Base=${baseBalance.toFixed(2)}, Change=${changeForDay.toFixed(2)}, Running=${running.toFixed(2)}, Transactions=${dayTransactions.length}, TxNet=${dayTransactionNet.toFixed(2)}`);
-      }
+      result[d] = getEventsForDay(d);
     }
-
-    console.log('📊 CalendarPopup: Running balances computed for', daysInMonth, 'days, starting from', baseBalance);
-
     return result;
-  }, [currentDate, userProfile, allBills, allTransactions, allGoals, financialSummary, derivedData, dashboardSummary, allAnalytics]);
+  }, [currentDate, allBills, allGoals, allTransactions, derivedData]);
+
+  // Helper to fetch full, typed details for the selected day (for modal)
+  const getDetailedEventsForSelectedDay = React.useCallback(() => {
+    if (!selectedDay) return { bills: [], goals: [], transactions: [], receipts: [], creditsTotal: 0, debitsTotal: 0 };
+    const events = dayEvents[selectedDay] || [];
+    const year = currentDate.getFullYear();
+    const month = currentDate.getMonth();
+    const dayStart = new Date(year, month, selectedDay);
+    const dayEnd = new Date(year, month, selectedDay, 23, 59, 59);
+
+    const billsForDay = allBills.filter(bill => {
+      const due = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
+      return due >= dayStart && due <= dayEnd;
+    });
+    const goalsForDay = allGoals.filter(goal => {
+      const contributionDay = goal.contribution_day || goal.contributionDay || 1;
+      const targetDate = goal.target_date ? new Date(goal.target_date) : null;
+      const isActive = !targetDate || targetDate >= dayStart;
+      return isActive && contributionDay === selectedDay;
+    });
+    const transactionsForDay = allTransactions.filter(tx => {
+      const d = new Date(tx.date || tx.createdAt || tx.transaction_date);
+      return d >= dayStart && d <= dayEnd;
+    });
+    const receiptsForDay = (derivedData?.receipts || []).filter(r => {
+      const d = new Date(r.date || r.uploadDate || r.createdAt);
+      return d >= dayStart && d <= dayEnd;
+    });
+
+    // Totals by credit/debit using normalized sign
+    let creditsTotal = 0; let debitsTotal = 0;
+    transactionsForDay.forEach(tx => {
+      const raw = Number(tx.amount || 0) || 0;
+      const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+      let signed = raw;
+      if (type === 'credit' || type === 'income' || type === 'deposit') signed = Math.abs(raw);
+      else if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'withdrawal') signed = -Math.abs(raw);
+      if (signed >= 0) creditsTotal += Math.abs(signed); else debitsTotal += Math.abs(signed);
+    });
+    // Bills, goals, receipts treated as debits
+    const addAmount = (n) => { if (n > 0) debitsTotal += n; };
+    billsForDay.forEach(b => addAmount(typeof b.amount === 'string' ? parseFloat(b.amount) : (b.amount || 0)));
+    goalsForDay.forEach(g => addAmount(g.monthly_contribution || g.monthlyContribution || 0));
+    receiptsForDay.forEach(r => addAmount(typeof r.amount === 'string' ? parseFloat(r.amount) : (r.amount || 0)));
+
+    return { bills: billsForDay, goals: goalsForDay, transactions: transactionsForDay, receipts: receiptsForDay, creditsTotal, debitsTotal, events };
+  }, [selectedDay, currentDate, dayEvents, allBills, allGoals, allTransactions, derivedData]);
 
   return (
     <AnimatePresence>
@@ -604,32 +686,38 @@ export default function CalendarPopup({
                         <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
                         <span className="text-gray-600">
                           {(() => {
-                            console.log('🔍 CalendarPopup: Filtering transactions for month:', currentDate.getMonth() + 1, currentDate.getFullYear());
-                            console.log('🔍 CalendarPopup: Total transactions available:', allTransactions.length);
-                            
-                            const monthTransactions = allTransactions.filter(tx => {
-                              const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-                              const isInMonth = txDate.getMonth() === currentDate.getMonth() && 
-                                               txDate.getFullYear() === currentDate.getFullYear();
-                              if (isInMonth) {
-                                console.log('🔍 CalendarPopup: Transaction in month:', tx.merchant || tx.name, tx.amount, txDate.toDateString());
-                              }
-                              return isInMonth;
-                            });
-                            
-                            console.log('🔍 CalendarPopup: Transactions in current month:', monthTransactions.length);
-                            return monthTransactions.length;
+                            // Primary: use filtered allTransactions
+                            let monthSet = new Map();
+                            const inMonth = (tx) => {
+                              const d = new Date(tx.date || tx.createdAt || tx.transaction_date);
+                              return d.getMonth() === currentDate.getMonth() && d.getFullYear() === currentDate.getFullYear();
+                            };
+                            const addTx = (tx) => {
+                              const key = tx.id || `${tx.date || tx.createdAt || tx.transaction_date}-${tx.amount}-${tx.description || tx.merchant || ''}`;
+                              if (!monthSet.has(key)) monthSet.set(key, tx);
+                            };
+                            (allTransactions || []).forEach(tx => { if (inMonth(tx)) addTx(tx); });
+                            // Fallback: if nothing came through filtered pipeline, include raw plaidMonthTransactions for the month
+                            if (monthSet.size === 0 && Array.isArray(plaidMonthTransactions)) {
+                              plaidMonthTransactions.forEach(tx => { if (inMonth(tx)) addTx(tx); });
+                            }
+                            return monthSet.size;
                           })()} transactions
                         </span>
                         {(() => {
-                          const monthTransactions = allTransactions.filter(tx => {
-                            const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-                            return txDate.getMonth() === currentDate.getMonth() && 
-                                   txDate.getFullYear() === currentDate.getFullYear();
-                          });
-                          if (monthTransactions.length > 0) {
-                            const incomeCount = monthTransactions.filter(tx => (Number(tx.amount) || 0) > 0).length;
-                            const expenseCount = monthTransactions.filter(tx => (Number(tx.amount) || 0) < 0).length;
+                          // Reuse the same robust set for counts by type
+                          let monthList = [];
+                          const inMonth = (tx) => {
+                            const d = new Date(tx.date || tx.createdAt || tx.transaction_date);
+                            return d.getMonth() === currentDate.getMonth() && d.getFullYear() === currentDate.getFullYear();
+                          };
+                          (allTransactions || []).forEach(tx => { if (inMonth(tx)) monthList.push(tx); });
+                          if (monthList.length === 0 && Array.isArray(plaidMonthTransactions)) {
+                            plaidMonthTransactions.forEach(tx => { if (inMonth(tx)) monthList.push(tx); });
+                          }
+                          const incomeCount = monthList.filter(tx => (Number(tx.amount) || 0) > 0 || String(tx.type || tx.transaction_type || '').toLowerCase() === 'credit').length;
+                          const expenseCount = monthList.filter(tx => (Number(tx.amount) || 0) < 0 || String(tx.type || tx.transaction_type || '').toLowerCase() === 'debit').length;
+                          if ((monthList || []).length > 0) {
                             return (
                               <span className="text-xs text-gray-500">
                                 ({incomeCount} income, {expenseCount} expenses)
@@ -683,8 +771,9 @@ export default function CalendarPopup({
                         return <div key={index} className="h-20" />;
                       }
 
-                      const balance = getBalanceForDay(day);
-                      const runningBalance = runningBalances[day] || 0;
+                      const events = dayEvents[day] || [];
+                      const hasDebit = events.some(e => e.color === 'red');
+                      const hasCredit = events.some(e => e.color === 'green');
                       const isToday = isCurrentMonth && day === today.getDate();
                       const isSelected = selectedDay === day;
                       
@@ -698,11 +787,7 @@ export default function CalendarPopup({
                                 ? 'border-purple-500 bg-purple-50' 
                                 : 'border-gray-200'
                           } ${
-                            balance > 0
-                              ? 'hover:bg-green-100 hover:border-green-400'
-                              : balance < 0
-                                ? 'hover:bg-red-100 hover:border-red-400'
-                                : 'hover:bg-gray-50 hover:border-gray-300'
+                            hasCredit ? 'hover:bg-green-50 hover:border-green-300' : hasDebit ? 'hover:bg-red-50 hover:border-red-300' : 'hover:bg-gray-50 hover:border-gray-300'
                           }`}
                           onClick={() => {
                             setSelectedDay(day);
@@ -717,52 +802,30 @@ export default function CalendarPopup({
                             }`}>
                               {day}
                             </div>
-                            {/* Presence indicators: tiny icons for bills, transactions, goals */}
-                            {(() => {
-                              const targetDate = new Date(currentDate.getFullYear(), currentDate.getMonth(), day);
-                              const billsForDay = allBills.filter(bill => {
-                                const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate || targetDate);
-                                return dueDate.getDate() === day && 
-                                       dueDate.getMonth() === currentDate.getMonth() && 
-                                       dueDate.getFullYear() === currentDate.getFullYear();
-                              });
-                              const transactionsForDay = allTransactions.filter(tx => {
-                                const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-                                return txDate.getDate() === day && 
-                                       txDate.getMonth() === currentDate.getMonth() && 
-                                       txDate.getFullYear() === currentDate.getFullYear();
-                              });
-                              const goalsForDay = allGoals.filter(goal => {
-                                const contributionDay = goal.contribution_day || goal.contributionDay || 1;
-                                return contributionDay === day || day === 1;
-                              });
-                              const showAny = billsForDay.length || transactionsForDay.length || goalsForDay.length;
-                              return showAny ? (
+                            {/* Event markers from dayEvents */}
+                            {events.length > 0 ? (
                                 <div className="absolute top-1 right-1 flex items-center gap-1">
-                                  {billsForDay.length > 0 && (
-                                    <span title={`${billsForDay.length} bill(s)`} className="inline-flex items-center justify-center w-4 h-4 rounded bg-red-100">
-                                      <CreditCard className="w-3 h-3 text-red-600" />
-                                    </span>
-                                  )}
-                                  {transactionsForDay.length > 0 && (
-                                    <span title={`${transactionsForDay.length} transaction(s)`} className="inline-flex items-center justify-center w-4 h-4 rounded bg-blue-100 text-xs font-medium text-blue-700">
-                                      {transactionsForDay.length > 9 ? '9+' : transactionsForDay.length}
-                                    </span>
-                                  )}
-                                  {goalsForDay.length > 0 && (
-                                    <span title={`${goalsForDay.length} goal(s)`} className="inline-flex items-center justify-center w-4 h-4 rounded bg-green-100">
-                                      <Target className="w-3 h-3 text-green-600" />
-                                    </span>
+                                {events.filter(e => e.color === 'red').length > 0 && (
+                                  <span className="inline-block w-2 h-2 rounded-full bg-red-500" title={`${events.filter(e => e.color === 'red').length} debits`} />
+                                )}
+                                {events.filter(e => e.color === 'green').length > 0 && (
+                                  <span className="inline-block w-2 h-2 rounded-full bg-green-500" title={`${events.filter(e => e.color === 'green').length} credits`} />
                                   )}
                                 </div>
-                              ) : null;
-                            })()}
+                            ) : null}
                             <div className="flex-1 flex items-end">
-                              <div className={`text-xs font-semibold ${
-                                runningBalance > 0 ? 'text-green-700' : runningBalance < 0 ? 'text-red-700' : 'text-gray-600'
-                              }`}>
-                                {formatCurrency(runningBalance)}
+                              {events.length > 0 && (
+                                <div className="space-y-0.5">
+                                  {events.slice(0,2).map((e, idx) => (
+                                    <div key={idx} className={`text-xs ${e.color === 'green' ? 'text-green-700' : 'text-red-700'}`}>
+                                      {e.color === 'green' ? '+' : '-'}{formatCurrency(e.amount)}
                               </div>
+                                  ))}
+                                  {events.length > 2 && (
+                                    <div className="text-[10px] text-gray-500">+{events.length - 2} more</div>
+                                  )}
+                                </div>
+                              )}
                             </div>
                           </div>
                         </motion.div>
@@ -797,18 +860,19 @@ export default function CalendarPopup({
                             </Button>
                           </div>
                           <div className="p-4 overflow-y-auto" style={{ maxHeight: '75vh' }}>
-                            <div className="text-2xl font-bold text-indigo-600 mb-4">
                               {(() => {
-                                const dayTotal = getBalanceForDay(selectedDay);
-                                if (dayTotal === 0) {
-                                  return '$0.00';
-                                } else if (dayTotal > 0) {
-                                  return `+${formatCurrency(dayTotal)}`;
-                                } else {
-                                  return formatCurrency(dayTotal);
-                                }
-                              })()}
+                              const details = getDetailedEventsForSelectedDay();
+                              return (
+                                <div className="mb-4">
+                                  <div className="text-sm text-gray-600">Totals</div>
+                                  <div className="flex items-baseline gap-4">
+                                    <div className="text-xl font-bold text-green-600">+{formatCurrency(details.creditsTotal)}</div>
+                                    <div className="text-xl font-bold text-red-600">-{formatCurrency(details.debitsTotal)}</div>
+                                    <div className="text-xl font-bold text-indigo-700">{formatCurrency(details.creditsTotal - details.debitsTotal)}</div>
                             </div>
+                                </div>
+                              );
+                            })()}
                           {/* Plaid accounts snapshot */}
                           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
                             <div className="bg-white p-4 rounded-lg border">
@@ -845,14 +909,7 @@ export default function CalendarPopup({
                             <div className="grid grid-cols-1 gap-4">
                               {/* Bills for this day */}
                               {(() => {
-                                const targetDate = new Date(currentDate.getFullYear(), currentDate.getMonth(), selectedDay);
-                                const billsForDay = allBills.filter(bill => {
-                                  const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate || targetDate);
-                                  return dueDate.getDate() === selectedDay && 
-                                         dueDate.getMonth() === currentDate.getMonth() && 
-                                         dueDate.getFullYear() === currentDate.getFullYear();
-                                });
-                                
+                                const { bills: billsForDay } = getDetailedEventsForSelectedDay();
                                 return billsForDay.length > 0 ? (
                                   <div className="bg-white p-4 rounded-lg border border-red-200">
                                     <div className="flex items-center gap-2 mb-3">
@@ -921,13 +978,7 @@ export default function CalendarPopup({
                               
                               {/* Transactions for this day */}
                               {(() => {
-                                const transactionsForDay = allTransactions.filter(transaction => {
-                                  const txDate = new Date(transaction.date || transaction.createdAt || transaction.transaction_date);
-                                  return txDate.getDate() === selectedDay && 
-                                         txDate.getMonth() === currentDate.getMonth() && 
-                                         txDate.getFullYear() === currentDate.getFullYear();
-                                });
-                                
+                                const { transactions: transactionsForDay } = getDetailedEventsForSelectedDay();
                                 return transactionsForDay.length > 0 ? (
                                   <div className="bg-white p-4 rounded-lg border border-blue-200">
                                     <div className="flex items-center gap-2 mb-3">
@@ -1035,11 +1086,7 @@ export default function CalendarPopup({
                               
                               {/* Goals for this day */}
                               {(() => {
-                                const goalsForDay = allGoals.filter(goal => {
-                                  const contributionDay = goal.contribution_day || goal.contributionDay || 1;
-                                  return contributionDay === selectedDay || selectedDay === 1;
-                                });
-                                
+                                const { goals: goalsForDay } = getDetailedEventsForSelectedDay();
                                 return goalsForDay.length > 0 ? (
                                   <div className="bg-white p-4 rounded-lg border border-green-200">
                                     <div className="flex items-center gap-2 mb-3">
