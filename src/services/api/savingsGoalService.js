@@ -252,6 +252,53 @@ export class SavingsGoalService {
 		return response;
 	}
 
+	static async getUnitAccountInfo(goalId) {
+		console.log('🚀 SavingsGoalService.getUnitAccountInfo - Calling backend:', goalId);
+		const response = await apiClient.get(`/savings-goals/${goalId}/unit-account`);
+		console.log('✅ SavingsGoalService.getUnitAccountInfo - Response:', response.data);
+		return response;
+	}
+
+	static async createUnitAccount(goalId) {
+		console.log('🚀 SavingsGoalService.createUnitAccount - Creating Unit account for goal:', goalId);
+		const response = await apiClient.post(`/savings-goals/${goalId}/unit-account`);
+		console.log('✅ SavingsGoalService.createUnitAccount - Response:', response.data);
+		return response;
+	}
+
+	static async getFundingAccounts() {
+		console.log('🚀 SavingsGoalService.getFundingAccounts - Fetching Plaid funding sources');
+		const response = await apiClient.get('/savings-goals/funding-accounts');
+		console.log('✅ SavingsGoalService.getFundingAccounts - Response:', response.data);
+		return response;
+	}
+
+	static async fundGoalViaAch(goalId, { plaidAccountId, amount, description }) {
+		console.log('🚀 SavingsGoalService.fundGoalViaAch - Initiating ACH transfer:', {
+			goalId,
+			plaidAccountId,
+			amount,
+			description
+		});
+
+		const payload = {
+			plaidAccountId,
+			amount: parseFloat(amount),
+			description
+		};
+
+		const response = await apiClient.post(`/savings-goals/${goalId}/fund-ach`, payload);
+		console.log('✅ SavingsGoalService.fundGoalViaAch - Response:', response.data);
+		return response;
+	}
+
+	static async getAchTransferStatus(paymentId) {
+		console.log('🚀 SavingsGoalService.getAchTransferStatus - Checking status:', paymentId);
+		const response = await apiClient.get(`/savings-goals/ach-status/${paymentId}`);
+		console.log('✅ SavingsGoalService.getAchTransferStatus - Response:', response.data);
+		return response;
+	}
+
 	// Automation
 	static async processAutoContributions() {
 		console.log('🚀 SavingsGoalService.processAutoContributions - Calling real backend');
@@ -281,17 +328,6 @@ export class SavingsGoalService {
 			return response;
 		} catch (error) {
 			console.error('❌ SavingsGoalService.bulkUpdateGoals - Error:', error.response?.data || error.message);
-			throw error;
-		}
-	}
-
-	// Get AI-powered savings goal suggestions
-	static async getAISuggestions() {
-		try {
-			const response = await apiClient.get('/savings-goals/ai/suggestions');
-			return response.data;
-		} catch (error) {
-			console.error('Error fetching AI suggestions:', error);
 			throw error;
 		}
 	}
