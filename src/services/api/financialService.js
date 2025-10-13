@@ -24,7 +24,7 @@ class FinancialService {
   static async rateLimitedRequest(url, options, signal = null) {
     const cacheKey = `${url}_${JSON.stringify(options)}`;
     const now = Date.now();
-    
+
     // Check circuit breaker first
     if (this.isCircuitBreakerOpen(url)) {
       console.log('🔴 FinancialService: Circuit breaker open for', url, '- using cached data');
@@ -34,7 +34,7 @@ class FinancialService {
       }
       throw new Error(`Circuit breaker open for ${url}`);
     }
-    
+
     // Check cache first (extended duration)
     if (requestCache.has(cacheKey)) {
       const cached = requestCache.get(cacheKey);
@@ -43,12 +43,12 @@ class FinancialService {
         return cached.response.clone();
       }
     }
-    
+
     // Check if request is already in progress (deduplication)
     if (activeRequests.has(cacheKey)) {
       console.log('🔄 FinancialService: Request already in progress, deduplicating...', url);
       const existingPromise = activeRequests.get(cacheKey);
-      
+
       // Wait for existing request with extended timeout
       const timeoutPromise = new Promise((_, reject) => {
         setTimeout(() => {
@@ -56,26 +56,26 @@ class FinancialService {
           reject(new Error('Request deduplication timeout'));
         }, QUEUE_TIMEOUT);
       });
-      
+
       return Promise.race([existingPromise, timeoutPromise]);
     }
-    
+
     // Check concurrent request limit
     if (activeRequests.size >= MAX_CONCURRENT_REQUESTS) {
       console.log('🔄 FinancialService: Max concurrent requests reached, queuing...', url);
       await new Promise(resolve => setTimeout(resolve, RATE_LIMIT_DELAY * 3));
     }
-    
+
     // Create new request promise with cancellation support
     const requestPromise = this.makeRequest(url, options, signal);
     activeRequests.set(cacheKey, requestPromise);
-    
+
     try {
       const response = await requestPromise;
-      
+
       // Update request statistics
       this.updateRequestStats(url, true);
-      
+
       // Cache successful responses
       if (response.ok) {
         requestCache.set(cacheKey, {
@@ -83,17 +83,17 @@ class FinancialService {
           timestamp: now
         });
       }
-      
+
       return response;
     } catch (error) {
       // Update request statistics
       this.updateRequestStats(url, false);
-      
+
       // Check if circuit breaker should be opened
       if (this.shouldOpenCircuitBreaker(url)) {
         this.openCircuitBreaker(url);
       }
-      
+
       console.error('❌ FinancialService: Request failed for', url, error.message);
       throw error;
     } finally {
@@ -101,22 +101,22 @@ class FinancialService {
       activeRequests.delete(cacheKey);
     }
   }
-  
+
   // Make actual HTTP request with enhanced timeout and cancellation
   static async makeRequest(url, options, signal = null) {
     // Add delay to prevent rate limiting
     await new Promise(resolve => setTimeout(resolve, RATE_LIMIT_DELAY));
-    
+
     // Create abort controller for timeout
     const controller = new AbortController();
     const timeoutId = setTimeout(() => {
       console.warn('⚠️ FinancialService: Request timeout for', url);
       controller.abort();
     }, REQUEST_TIMEOUT);
-    
+
     // Combine signals if provided
     const combinedSignal = signal ? this.combineSignals([signal, controller.signal]) : controller.signal;
-    
+
     try {
       const response = await fetch(url, {
         ...options,
@@ -133,11 +133,11 @@ class FinancialService {
       throw error;
     }
   }
-  
+
   // Helper to combine multiple abort signals
   static combineSignals(signals) {
     const controller = new AbortController();
-    
+
     signals.forEach(signal => {
       if (signal.aborted) {
         controller.abort();
@@ -145,34 +145,34 @@ class FinancialService {
         signal.addEventListener('abort', () => controller.abort());
       }
     });
-    
+
     return controller.signal;
   }
-  
+
   // Circuit breaker methods
   static isCircuitBreakerOpen(url) {
     const breaker = circuitBreaker.get(url);
     if (!breaker) return false;
-    
+
     const now = Date.now();
     if (now - breaker.lastFailure > CIRCUIT_BREAKER_TIMEOUT) {
       // Circuit breaker timeout expired, reset it
       circuitBreaker.delete(url);
       return false;
     }
-    
+
     return breaker.isOpen;
   }
-  
+
   static shouldOpenCircuitBreaker(url) {
     const stats = requestStats.get(url);
     if (!stats) return false;
-    
+
     // Open circuit breaker if failure rate is high
     const failureRate = stats.failures / (stats.successes + stats.failures);
     return stats.failures >= CIRCUIT_BREAKER_THRESHOLD && failureRate > 0.5;
   }
-  
+
   static openCircuitBreaker(url) {
     console.log('🔴 FinancialService: Opening circuit breaker for', url);
     circuitBreaker.set(url, {
@@ -181,19 +181,19 @@ class FinancialService {
       failureCount: 0
     });
   }
-  
+
   static updateRequestStats(url, success) {
     const stats = requestStats.get(url) || { successes: 0, failures: 0 };
-    
+
     if (success) {
       stats.successes++;
     } else {
       stats.failures++;
     }
-    
+
     requestStats.set(url, stats);
   }
-  
+
   // Clear cache method
   static clearCache() {
     requestCache.clear();
@@ -203,7 +203,7 @@ class FinancialService {
     requestStats.clear();
     console.log('🔄 FinancialService: Cache, active requests, and circuit breakers cleared');
   }
-  
+
   // Force clear stuck requests
   static clearStuckRequests() {
     console.log('🔄 FinancialService: Clearing stuck requests...');
@@ -212,7 +212,7 @@ class FinancialService {
     circuitBreaker.clear();
     console.log('✅ FinancialService: Stuck requests cleared');
   }
-  
+
   // Cancel all active requests
   static cancelAllRequests() {
     console.log('🔄 FinancialService: Cancelling all active requests...');
@@ -222,14 +222,14 @@ class FinancialService {
     activeRequests.clear();
     console.log('✅ FinancialService: All active requests cancelled');
   }
-  
+
   // Reset circuit breaker for specific URL
   static resetCircuitBreaker(url) {
     circuitBreaker.delete(url);
     requestStats.delete(url);
     console.log('🔄 FinancialService: Circuit breaker reset for', url);
   }
-  
+
   // Get request statistics
   static getRequestStats() {
     return {
@@ -250,7 +250,7 @@ class FinancialService {
 
       const token = getToken();
       console.log('🔍 FinancialService: Token status:', token ? 'Found' : 'Not found');
-      
+
       if (!token) {
         console.log('❌ FinancialService: No token found, returning error');
         return {
@@ -303,7 +303,7 @@ class FinancialService {
         try {
           const transactionsData = await transactionsResponse.json();
           console.log('🔍 FinancialService: Transactions response structure:', Object.keys(transactionsData));
-          
+
           // Handle different response structures
           if (Array.isArray(transactionsData)) {
             transactions = transactionsData;

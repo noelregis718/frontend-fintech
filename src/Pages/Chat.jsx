@@ -5,11 +5,11 @@ import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Badge } from "../components/ui/badge";
 import MarkdownRenderer from "../components/common/MarkdownRenderer";
-import { 
-  MessageCircle, 
-  Send, 
-  Sparkles, 
-  TrendingUp, 
+import {
+  MessageCircle,
+  Send,
+  Sparkles,
+  TrendingUp,
   Target,
   DollarSign,
   Lightbulb,
@@ -97,7 +97,7 @@ export default function Chat() {
       return;
     }
     try {
-      try { window.speechSynthesis.resume(); } catch(_e) {}
+      try { window.speechSynthesis.resume(); } catch (_e) { }
       window.speechSynthesis.cancel();
       const utter = new SpeechSynthesisUtterance(text);
       if (voice) utter.voice = voice;
@@ -136,11 +136,11 @@ export default function Chat() {
       u.rate = 1;
       u.volume = 0; // silent warmup
       u.onend = () => {
-        try { window.speechSynthesis.cancel(); } catch(_e) {}
+        try { window.speechSynthesis.cancel(); } catch (_e) { }
       };
-      try { window.speechSynthesis.resume(); } catch(_e) {}
+      try { window.speechSynthesis.resume(); } catch (_e) { }
       window.speechSynthesis.speak(u);
-    } catch(_e) {}
+    } catch (_e) { }
   };
 
   const stopSpeaking = () => {
@@ -198,7 +198,7 @@ export default function Chat() {
 
     recognitionRef.current = recognition;
     return () => {
-      try { recognition.stop(); } catch(_e) {}
+      try { recognition.stop(); } catch (_e) { }
       recognitionRef.current = null;
     };
   }, []);
@@ -217,7 +217,7 @@ export default function Chat() {
       // Warm up TTS so reply can speak later even after network delay
       if (ttsEnabled) {
         warmupTTS();
-        try { window.speechSynthesis.resume(); } catch(_e) {}
+        try { window.speechSynthesis.resume(); } catch (_e) { }
         toast.success('Listening... Speak now (speech enabled)');
       } else {
         toast.success('Listening... Speak now (speech disabled)');
@@ -232,8 +232,8 @@ export default function Chat() {
   const stopListening = () => {
     const recognition = recognitionRef.current;
     if (!recognition) return;
-    try { 
-      recognition.stop(); 
+    try {
+      recognition.stop();
       console.log('Stopped listening');
       toast.success('Stopped listening');
     } catch (_e) {
@@ -255,10 +255,10 @@ export default function Chat() {
         messageCount: messages.length,
         lastMessage: messages[messages.length - 1]
       };
-      
+
       setConversations(prev => [newConversation, ...prev]);
     }
-    
+
     // Clear current chat and create new chat ID
     setMessages([]);
     setSelectedConversation(null);
@@ -280,7 +280,7 @@ export default function Chat() {
   const { data: billsRaw } = useBills({}, isAuthenticated);
   const { transactions: liveTransactions = [] } = useTransactions({ limit: 200 }, isAuthenticated);
   const { financialSummary: liveSummary } = useFinancialData({ isAuthenticated });
-  
+
   // Add Plaid account data hook (same pattern as User page)
   const {
     plaidAccounts: chatPlaidAccounts,
@@ -290,7 +290,7 @@ export default function Chat() {
     error: chatPlaidError,
     refetch: refetchChatPlaid
   } = useDashboardPlaid();
-  
+
   // Add user profile data hook
   const [userProfile, setUserProfile] = useState(null);
   useEffect(() => {
@@ -307,7 +307,7 @@ export default function Chat() {
     };
     loadUserProfile();
   }, [isAuthenticated]);
-  
+
   const receiptsHook = (() => {
     try {
       return useReceipts({ limit: 50, page: 1 }, isAuthenticated) || {};
@@ -328,11 +328,11 @@ export default function Chat() {
   const loadData = async () => {
     try {
       console.log("🔄 Loading chat conversations...");
-      
+
       // Single API call to get conversations using documented endpoint
       const res = await ChatService.getConversations({ isActive: true });
       console.log("✅ Chat conversations loaded:", res?.data);
-      
+
       // Handle response format from documented endpoint
       if (res?.data?.conversations && res.data.conversations.length > 0) {
         setConversations(res.data.conversations);
@@ -388,7 +388,7 @@ export default function Chat() {
   const handleSendMessage = async (overrideText) => {
     const toSend = (overrideText ?? inputMessage).trim();
     if (!toSend) return;
-    
+
     // Ensure Plaid data is available before sending
     if (chatPlaidLoading || !Array.isArray(chatPlaidAccounts) || chatPlaidAccounts.length === 0) {
       console.log("⏳ Waiting for Plaid data to be ready...");
@@ -401,7 +401,7 @@ export default function Chat() {
         await new Promise(r => setTimeout(r, 250));
       }
     }
-    
+
     // Determine input method for this message synchronously
     const inputMethod = overrideText ? 'voice' : 'text';
     setLastInputMethod(inputMethod);
@@ -430,7 +430,7 @@ export default function Chat() {
     setInputMessage("");
     // Set loading state
     setIsLoading(true);
-    
+
     console.log('User message added to chat:', userMessage);
 
     try {
@@ -516,7 +516,7 @@ export default function Chat() {
           const d = new Date(r.date || r.uploadDate || r.createdAt);
           return !Number.isNaN(d.getTime()) && d >= startOfWeek;
         })
-        .sort((a,b) => new Date(b.date || b.uploadDate || b.createdAt) - new Date(a.date || a.uploadDate || a.createdAt))
+        .sort((a, b) => new Date(b.date || b.uploadDate || b.createdAt) - new Date(a.date || a.uploadDate || a.createdAt))
         .slice(0, 15)
         .map(r => ({ id: r.id, amount: Number(r.amount || 0), vendor: r.vendorName || r.vendor || 'Receipt', date: r.date || r.uploadDate || r.createdAt }));
       const receiptsSummary = {
@@ -548,8 +548,8 @@ export default function Chat() {
 
       const contextSnapshot = {
         timestamp: now.toISOString(),
-        user: { 
-          id: authUser?.id || '', 
+        user: {
+          id: authUser?.id || '',
           name: authUser?.firstName || authUser?.fullName || '',
           monthlyIncome: userProfile?.monthlyIncome || 0,
           payFrequency: userProfile?.payFrequency || 'bi-weekly',
@@ -590,7 +590,7 @@ export default function Chat() {
             allGoals: (Array.isArray(liveGoals) ? liveGoals : []),
             summary: {
               total: (Array.isArray(liveGoals) ? liveGoals.length : 0),
-              monthlyContributions: (Array.isArray(liveGoals) ? liveGoals.reduce((s,g)=> s + (Number(g.monthly_contribution || g.monthlyContribution || 0)),0) : 0)
+              monthlyContributions: (Array.isArray(liveGoals) ? liveGoals.reduce((s, g) => s + (Number(g.monthly_contribution || g.monthlyContribution || 0)), 0) : 0)
             }
           },
           transactionsPage: {
@@ -604,15 +604,15 @@ export default function Chat() {
           cashFlowPage: {
             // Provide inputs the cashflow uses so backend can mirror logic if needed
             monthlyIncome: userProfile?.monthlyIncome || liveSummary?.totalIncome || 0,
-            billsThisMonth: thisMonthBills.reduce((s,b)=> s + (b.amount || 0), 0),
-            goalsMonthly: (Array.isArray(liveGoals) ? liveGoals.reduce((s,g)=> s + (Number(g.monthly_contribution || g.monthlyContribution || 0)),0) : 0),
+            billsThisMonth: thisMonthBills.reduce((s, b) => s + (b.amount || 0), 0),
+            goalsMonthly: (Array.isArray(liveGoals) ? liveGoals.reduce((s, g) => s + (Number(g.monthly_contribution || g.monthlyContribution || 0)), 0) : 0),
             transactionsRecent: recentTx
           },
           bucketsPage: {
             list: localBuckets,
             totals: {
-              target: Array.isArray(localBuckets) ? localBuckets.reduce((s,b)=> s + (Number(b.targetAmount)||0),0) : 0,
-              saved: Array.isArray(localBuckets) ? localBuckets.reduce((s,b)=> s + (Number(b.currentBalance)||0),0) : 0
+              target: Array.isArray(localBuckets) ? localBuckets.reduce((s, b) => s + (Number(b.targetAmount) || 0), 0) : 0,
+              saved: Array.isArray(localBuckets) ? localBuckets.reduce((s, b) => s + (Number(b.currentBalance) || 0), 0) : 0
             }
           }
         },
@@ -620,10 +620,10 @@ export default function Chat() {
           accounts: plaidAccountsSummary,
           totalBalance: chatPlaidTotalBalance || 0,
           accountCount: plaidAccountsSummary.length,
-          summary: plaidAccountsSummary.length > 0 
+          summary: plaidAccountsSummary.length > 0
             ? `${plaidAccountsSummary.length} connected account(s) with total balance of $${(chatPlaidTotalBalance || 0).toFixed(2)}`
             : 'No Plaid accounts connected',
-          breakdown: plaidAccountsSummary.map(acc => 
+          breakdown: plaidAccountsSummary.map(acc =>
             `${acc.institution} ${acc.name}: $${acc.currentBalance.toFixed(2)}`
           ).join(', ')
         },
@@ -653,7 +653,7 @@ export default function Chat() {
           total: allBills.length,
           summary: `${upcomingBills.length} upcoming bills worth $${upcomingBills.reduce((s, b) => s + b.amount, 0).toFixed(2)} (7-day: $${dueSoonBills.reduce((s, b) => s + (b.amount || 0), 0).toFixed(2)}, 30-day: $${upcomingBillsNext30.reduce((s, b) => s + (b.amount || 0), 0).toFixed(2)}, 90-day: $${upcomingBillsNext90.reduce((s, b) => s + (b.amount || 0), 0).toFixed(2)}, overdue: $${overdueBills.reduce((s, b) => s + (b.amount || 0), 0).toFixed(2)})`
         },
-        goals: { 
+        goals: {
           list: goalsSnapshot,
           total: liveGoals.length,
           monthlyContributions: goalsSnapshot.reduce((s, g) => s + (g.monthly_contribution || 0), 0)
@@ -672,8 +672,8 @@ export default function Chat() {
           weeklyIncome: recentTx.filter(t => t.amount > 0).reduce((s, t) => s + t.amount, 0),
           allTransactionsCount: liveTransactions.length
         },
-        receipts: { 
-          recent: recentReceipts, 
+        receipts: {
+          recent: recentReceipts,
           summary: receiptsSummary,
           weeklyReceiptSpend: receiptsSummary.totalAmount
         }
@@ -692,7 +692,7 @@ export default function Chat() {
         chatPlaidError: chatPlaidError
       });
       console.log("📊 Full context snapshot:", JSON.stringify({ ...contextSnapshot, pages: { ...contextSnapshot.pages, transactionsPage: { counts: { total: contextSnapshot.transactions.allTransactionsCount } } } }, null, 2));
-      
+
       // Debug: Log the actual Plaid accounts data being sent
       console.log("🔍 PLAID ACCOUNTS DATA BEING SENT TO AI:", {
         rawChatPlaidAccounts: chatPlaidAccounts,
@@ -700,13 +700,13 @@ export default function Chat() {
         processedPlaidAccountsSummary: plaidAccountsSummary,
         contextPlaidAccounts: contextSnapshot.plaidAccounts
       });
-      const response = await ChatService.sendMessage({ 
+      const response = await ChatService.sendMessage({
         message: currentMessage,
         sender: 'user',
         messageType: 'text',
         isSensitive: false,
         conversationId: selectedConversation?.id,
-          metadata: {
+        metadata: {
           app_context: contextSnapshot,
           plaid_data: {
             accounts: plaidAccountsSummary,
@@ -745,7 +745,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
         }
       });
       console.log("✅ Chat API response:", response?.data);
-      
+
       // Use the response data directly (already transformed by service)
       const aiMessage = {
         id: response.data.id || Date.now().toString(),
@@ -762,7 +762,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
         parentMessageId: response.data.parentMessageId || null,
         createdAt: response.data.createdAt || new Date().toISOString()
       };
-      
+
       setMessages(prev => [...prev, aiMessage]);
       // Speak latest AI message only when last input was via voice
       console.log('Speech response check:', { inputMethod, ttsEnabled, message: aiMessage.message.substring(0, 50) + '...' });
@@ -781,10 +781,10 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
       } else {
         console.log('Text input - not speaking AI response');
       }
-      
+
     } catch (error) {
       console.error("❌ Error sending message:", error);
-      
+
       // Create error response using ChatMessage schema
       const errorResponse = {
         id: Date.now().toString(),
@@ -836,316 +836,311 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                   <h1 className="text-xl font-bold text-gray-800">AI Financial Advisor</h1>
                   <p className="text-sm text-gray-500">Your personal CFO assistant</p>
                 </div>
-                 <div className="flex items-center gap-2">
-                   <Button
-                     type="button"
-                     variant="outline"
-                     size="icon"
-                     aria-label={isSidebarOpen ? "Close conversations" : "Open conversations"}
-                     className="border-gray-200 text-gray-700 hover:bg-indigo-50 hover:text-indigo-700"
-                     onClick={() => setIsSidebarOpen((prev) => !prev)}
-                   >
-                     {isSidebarOpen ? (
-                       <ChevronLeft className="w-4 h-4" />
-                     ) : (
-                       <ChevronRight className="w-4 h-4" />
-                     )}
-                   </Button>
-                 </div>
-                 <div className="ml-auto flex gap-2 items-center">
-                   {/* Voice Agent Button */}
-                   <motion.div
-                     whileHover={{ scale: 1.05 }}
-                     transition={{ duration: 0.2, ease: "easeInOut" }}
-                   >
-                     <Button
-                       type="button"
-                       variant="outline"
-                       size="sm"
-                       onClick={() => setIsVoiceAgentOpen(true)}
-                       className="border-blue-200 text-blue-700 hover:bg-blue-50 hover:border-blue-300 transition-all duration-200 flex items-center gap-2"
-                     >
-                       <Phone className="w-4 h-4" />
-                       Voice Chat
-                     </Button>
-                   </motion.div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    aria-label={isSidebarOpen ? "Close conversations" : "Open conversations"}
+                    className="border-gray-200 text-gray-700 hover:bg-indigo-50 hover:text-indigo-700"
+                    onClick={() => setIsSidebarOpen((prev) => !prev)}
+                  >
+                    {isSidebarOpen ? (
+                      <ChevronLeft className="w-4 h-4" />
+                    ) : (
+                      <ChevronRight className="w-4 h-4" />
+                    )}
+                  </Button>
+                </div>
+                <div className="ml-auto flex gap-2 items-center">
+                  {/* Voice Agent Button */}
+                  <motion.div
+                    whileHover={{ scale: 1.05 }}
+                    transition={{ duration: 0.2, ease: "easeInOut" }}
+                  >
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setIsVoiceAgentOpen(true)}
+                      className="border-blue-200 text-blue-700 hover:bg-blue-50 hover:border-blue-300 transition-all duration-200 flex items-center gap-2"
+                    >
+                      <Phone className="w-4 h-4" />
+                      Voice Chat
+                    </Button>
+                  </motion.div>
 
-                   <motion.div
-                     whileHover={{ 
-                       scale: 1.05
-                     }}
-                     transition={{ 
-                       duration: 0.2,
-                       ease: "easeInOut"
-                     }}
-                     className="cursor-pointer"
-                   >
-                     <Badge className="bg-gray-100 text-gray-800 border-gray-200 hover:bg-indigo-50 hover:border-indigo-200 hover:text-indigo-700 transition-all duration-200 focus:outline-none focus:ring-0">
-                       <Sparkles className="w-3 h-3 mr-1" />
-                       AI Powered
-                     </Badge>
-                   </motion.div>
-                   <motion.div
-                     whileHover={{ 
-                       scale: 1.05
-                     }}
-                     transition={{ 
-                       duration: 0.2,
-                       ease: "easeInOut"
-                     }}
-                   >
-                     <Button
-                       type="button"
-                       variant="outline"
-                       size="icon"
-                       onClick={handleNewChat}
-                       className="border-gray-200 text-gray-700 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 transition-all duration-200"
-                       title="Start new chat"
-                     >
-                       <Plus className="w-4 h-4" />
-                     </Button>
-                   </motion.div>
-                 </div>
+                  <motion.div
+                    whileHover={{
+                      scale: 1.05
+                    }}
+                    transition={{
+                      duration: 0.2,
+                      ease: "easeInOut"
+                    }}
+                    className="cursor-pointer"
+                  >
+                    <Badge className="bg-gray-100 text-gray-800 border-gray-200 hover:bg-indigo-50 hover:border-indigo-200 hover:text-indigo-700 transition-all duration-200 focus:outline-none focus:ring-0">
+                      <Sparkles className="w-3 h-3 mr-1" />
+                      AI Powered
+                    </Badge>
+                  </motion.div>
+                  <motion.div
+                    whileHover={{
+                      scale: 1.05
+                    }}
+                    transition={{
+                      duration: 0.2,
+                      ease: "easeInOut"
+                    }}
+                  >
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      onClick={handleNewChat}
+                      className="border-gray-200 text-gray-700 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 transition-all duration-200"
+                      title="Start new chat"
+                    >
+                      <Plus className="w-4 h-4" />
+                    </Button>
+                  </motion.div>
+                </div>
               </CardTitle>
             </CardHeader>
 
             <CardContent className="flex-1 flex p-0 overflow-hidden">
               {/* Conversations Sidebar */}
               {isSidebarOpen && (
-              <div className="w-80 border-r border-gray-200 bg-gray-50 flex flex-col">
-                <div className="p-4 border-b border-gray-200">
-                  <h3 className="font-semibold text-gray-800">Conversations</h3>
-                  <p className="text-sm text-gray-500">{conversations.length} conversations</p>
-                </div>
-                <div className="flex-1 overflow-y-auto">
-                  {/* Show current active chat if it has messages */}
-                  {messages.length > 0 && currentChatId && (
-                    <div className="p-4 border-b border-gray-100 bg-indigo-50 border-indigo-200">
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1 min-w-0">
-                          <h4 className="font-medium text-gray-900 truncate">
-                            Financial Chat - {new Date().toLocaleDateString()}
-                          </h4>
-                          <p className="text-sm text-gray-500 mt-1 line-clamp-2">
-                            {messages[messages.length - 1]?.message || 'No messages yet'}
-                          </p>
-                          <div className="flex items-center gap-2 mt-2 text-xs text-gray-400">
-                            <span>{messages.length} messages</span>
-                            <span>•</span>
-                            <span>{new Date().toLocaleDateString()}</span>
+                <div className="w-80 border-r border-gray-200 bg-gray-50 flex flex-col">
+                  <div className="p-4 border-b border-gray-200">
+                    <h3 className="font-semibold text-gray-800">Conversations</h3>
+                    <p className="text-sm text-gray-500">{conversations.length} conversations</p>
+                  </div>
+                  <div className="flex-1 overflow-y-auto">
+                    {/* Show current active chat if it has messages */}
+                    {messages.length > 0 && currentChatId && (
+                      <div className="p-4 border-b border-gray-100 bg-indigo-50 border-indigo-200">
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1 min-w-0">
+                            <h4 className="font-medium text-gray-900 truncate">
+                              Financial Chat - {new Date().toLocaleDateString()}
+                            </h4>
+                            <p className="text-sm text-gray-500 mt-1 line-clamp-2">
+                              {messages[messages.length - 1]?.message || 'No messages yet'}
+                            </p>
+                            <div className="flex items-center gap-2 mt-2 text-xs text-gray-400">
+                              <span>{messages.length} messages</span>
+                              <span>•</span>
+                              <span>{new Date().toLocaleDateString()}</span>
+                            </div>
                           </div>
                         </div>
                       </div>
-                    </div>
-                  )}
-                  
-                  {/* Show saved conversations (excluding current chat) */}
-                  {conversations.filter(conversation => conversation.id !== currentChatId).map((conversation) => (
-                    <div
-                      key={conversation.id}
-                      onClick={() => handleConversationSelect(conversation)}
-                      className={`p-4 border-b border-gray-100 cursor-pointer hover:bg-gray-100 transition-colors ${
-                        selectedConversation?.id === conversation.id ? 'bg-indigo-50 border-indigo-200' : ''
-                      }`}
-                    >
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1 min-w-0">
-                          <h4 className="font-medium text-gray-900 truncate">{conversation.title}</h4>
-                          <p className="text-sm text-gray-500 mt-1 line-clamp-2">
-                            {conversation.lastMessage?.message || 'No messages yet'}
-                          </p>
-                          <div className="flex items-center gap-2 mt-2 text-xs text-gray-400">
-                            <span>{conversation.messageCount} messages</span>
-                            <span>•</span>
-                            <span>{new Date(conversation.updatedAt).toLocaleDateString()}</span>
+                    )}
+
+                    {/* Show saved conversations (excluding current chat) */}
+                    {conversations.filter(conversation => conversation.id !== currentChatId).map((conversation) => (
+                      <div
+                        key={conversation.id}
+                        onClick={() => handleConversationSelect(conversation)}
+                        className={`p-4 border-b border-gray-100 cursor-pointer hover:bg-gray-100 transition-colors ${selectedConversation?.id === conversation.id ? 'bg-indigo-50 border-indigo-200' : ''
+                          }`}
+                      >
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1 min-w-0">
+                            <h4 className="font-medium text-gray-900 truncate">{conversation.title}</h4>
+                            <p className="text-sm text-gray-500 mt-1 line-clamp-2">
+                              {conversation.lastMessage?.message || 'No messages yet'}
+                            </p>
+                            <div className="flex items-center gap-2 mt-2 text-xs text-gray-400">
+                              <span>{conversation.messageCount} messages</span>
+                              <span>•</span>
+                              <span>{new Date(conversation.updatedAt).toLocaleDateString()}</span>
+                            </div>
                           </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
-                  
-                  {conversations.length === 0 && messages.length === 0 && (
-                    <div className="p-4 text-center text-gray-500">
-                      <MessageCircle className="w-8 h-8 mx-auto mb-2 text-gray-300" />
-                      <p className="text-sm">No conversations yet</p>
-                      <p className="text-xs">Start a new chat below</p>
-                    </div>
-                  )}
+                    ))}
+
+                    {conversations.length === 0 && messages.length === 0 && (
+                      <div className="p-4 text-center text-gray-500">
+                        <MessageCircle className="w-8 h-8 mx-auto mb-2 text-gray-300" />
+                        <p className="text-sm">No conversations yet</p>
+                        <p className="text-xs">Start a new chat below</p>
+                      </div>
+                    )}
+                  </div>
                 </div>
-              </div>
               )}
 
               {/* Messages Area */}
               <div className="flex-1 flex flex-col">
                 <div className="flex-1 overflow-y-auto p-6 space-y-6">
-                <AnimatePresence>
-                  {messages.map((message, index) => (
+                  <AnimatePresence>
+                    {messages.map((message, index) => (
+                      <motion.div
+                        key={index}
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0, y: -20 }}
+                        transition={{ duration: 0.3 }}
+                        className={`flex items-end gap-3 ${message.sender === 'user' ? 'justify-end' : 'justify-start'}`}
+                      >
+                        {message.sender === 'ai' && (
+                          <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-white">
+                            <Sparkles className="w-5 h-5" />
+                          </div>
+                        )}
+                        <div className={`max-w-[80%] p-3 rounded-2xl ${message.sender === 'user'
+                            ? 'bg-indigo-600 text-white rounded-br-lg'
+                            : 'bg-slate-100 text-gray-800 rounded-bl-lg'
+                          }`}>
+                          {message.sender === 'user' ? (
+                            <p className="whitespace-pre-wrap text-sm">{message.message}</p>
+                          ) : (
+                            <div className="text-sm">
+                              <MarkdownRenderer content={message.message} />
+                            </div>
+                          )}
+
+                          {/* Show additional schema information for AI messages */}
+                          {message.sender === 'ai' && (
+                            <div className="mt-2 text-xs opacity-70">
+                              {message.aiModel && (
+                                <span className="inline-block mr-2">🤖 {message.aiModel}</span>
+                              )}
+                              {message.processingTime && (
+                                <span className="inline-block mr-2">⏱️ {message.processingTime}ms</span>
+                              )}
+                              {message.messageType && message.messageType !== 'text' && (
+                                <span className="inline-block mr-2">📝 {message.messageType}</span>
+                              )}
+                              {message.isSensitive && (
+                                <span className="inline-block mr-2">⚠️ Sensitive</span>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </motion.div>
+                    ))}
+                  </AnimatePresence>
+
+                  {isLoading && (
                     <motion.div
-                      key={index}
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0, y: -20 }}
-                      transition={{ duration: 0.3 }}
-                      className={`flex items-end gap-3 ${message.sender === 'user' ? 'justify-end' : 'justify-start'}`}
+                      className="flex items-end gap-3 justify-start"
                     >
-                      {message.sender === 'ai' && (
-                        <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-white">
-                          <Sparkles className="w-5 h-5"/>
+                      <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-white">
+                        <Sparkles className="w-5 h-5" />
+                      </div>
+                      <div className="max-w-[80%] p-3 rounded-2xl bg-slate-100">
+                        <div className="flex items-center gap-2">
+                          <div className="flex gap-1">
+                            <div className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce" />
+                            <div className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce [animation-delay:0.1s]" />
+                            <div className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce [animation-delay:0.2s]" />
+                          </div>
                         </div>
-                      )}
-                      <div className={`max-w-[80%] p-3 rounded-2xl ${
-                        message.sender === 'user' 
-                          ? 'bg-indigo-600 text-white rounded-br-lg' 
-                          : 'bg-slate-100 text-gray-800 rounded-bl-lg'
-                      }`}>
-                        {message.sender === 'user' ? (
-                          <p className="whitespace-pre-wrap text-sm">{message.message}</p>
-                        ) : (
-                          <div className="text-sm">
-                            <MarkdownRenderer content={message.message} />
-                          </div>
-                        )}
-                        
-                        {/* Show additional schema information for AI messages */}
-                        {message.sender === 'ai' && (
-                          <div className="mt-2 text-xs opacity-70">
-                            {message.aiModel && (
-                              <span className="inline-block mr-2">🤖 {message.aiModel}</span>
-                            )}
-                            {message.processingTime && (
-                              <span className="inline-block mr-2">⏱️ {message.processingTime}ms</span>
-                            )}
-                            {message.messageType && message.messageType !== 'text' && (
-                              <span className="inline-block mr-2">📝 {message.messageType}</span>
-                            )}
-                            {message.isSensitive && (
-                              <span className="inline-block mr-2">⚠️ Sensitive</span>
-                            )}
-                          </div>
-                        )}
                       </div>
                     </motion.div>
-                  ))}
-                </AnimatePresence>
-
-                {isLoading && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="flex items-end gap-3 justify-start"
-                  >
-                     <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-white">
-                        <Sparkles className="w-5 h-5"/>
-                      </div>
-                    <div className="max-w-[80%] p-3 rounded-2xl bg-slate-100">
-                      <div className="flex items-center gap-2">
-                        <div className="flex gap-1">
-                          <div className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce" />
-                          <div className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce [animation-delay:0.1s]" />
-                          <div className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce [animation-delay:0.2s]" />
-                        </div>
-                      </div>
-                    </div>
-                  </motion.div>
-                )}
-                <div ref={messagesEndRef} />
+                  )}
+                  <div ref={messagesEndRef} />
                 </div>
 
                 {/* Quick Questions */}
-              {messages.length <= 1 && !isLoading && (
-                <div className="px-6 pb-4 border-t pt-4">
-                  <p className="text-sm text-gray-600 mb-3">Quick questions to get started:</p>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                    {quickQuestions.map((question, index) => (
-                      <Button
-                        key={index}
-                        variant="outline"
-                        className="justify-start text-left h-auto py-3 px-4 bg-gray-100 border-gray-200 hover:bg-gray-200 hover:border-gray-300"
-                        onClick={() => handleQuickQuestion(question.text)}
-                      >
-                        <question.icon className="w-4 h-4 mr-2 text-gray-700" />
-                        <span className="text-sm text-gray-700">{question.text}</span>
-                      </Button>
-                    ))}
+                {messages.length <= 1 && !isLoading && (
+                  <div className="px-6 pb-4 border-t pt-4">
+                    <p className="text-sm text-gray-600 mb-3">Quick questions to get started:</p>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                      {quickQuestions.map((question, index) => (
+                        <Button
+                          key={index}
+                          variant="outline"
+                          className="justify-start text-left h-auto py-3 px-4 bg-gray-100 border-gray-200 hover:bg-gray-200 hover:border-gray-300"
+                          onClick={() => handleQuickQuestion(question.text)}
+                        >
+                          <question.icon className="w-4 h-4 mr-2 text-gray-700" />
+                          <span className="text-sm text-gray-700">{question.text}</span>
+                        </Button>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
                 {/* Input Area */}
                 <div className="border-t bg-white p-4">
-                <div className="flex gap-3 items-center bg-slate-100 rounded-lg p-2">
-                  <Input
-                    value={inputMessage}
-                    onChange={(e) => setInputMessage(e.target.value)}
-                    placeholder="Ask about your finances, budgets, or goals..."
-                    className={`flex-1 bg-transparent border-0 focus-visible:ring-0 focus-visible:ring-offset-0 ${
-                      isLoading ? 'opacity-50 cursor-not-allowed' : ''
-                    }`}
-                    onKeyPress={(e) => {
-                      if (e.key === 'Enter' && !e.shiftKey) {
-                        e.preventDefault();
-                        console.log('Enter key pressed, input:', inputMessage);
+                  <div className="flex gap-3 items-center bg-slate-100 rounded-lg p-2">
+                    <Input
+                      value={inputMessage}
+                      onChange={(e) => setInputMessage(e.target.value)}
+                      placeholder="Ask about your finances, budgets, or goals..."
+                      className={`flex-1 bg-transparent border-0 focus-visible:ring-0 focus-visible:ring-offset-0 ${isLoading ? 'opacity-50 cursor-not-allowed' : ''
+                        }`}
+                      onKeyPress={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault();
+                          console.log('Enter key pressed, input:', inputMessage);
+                          handleSendMessage();
+                        }
+                      }}
+                      disabled={isLoading}
+                    />
+                    {/* Voice input button with stop control for both listening and speaking */}
+                    <Button
+                      size="icon"
+                      type="button"
+                      onClick={() => {
+                        // If assistant is speaking, stop it immediately
+                        if (isSpeaking) {
+                          stopSpeaking();
+                          return;
+                        }
+                        // Toggle listening
+                        if (isListening) {
+                          stopListening();
+                        } else {
+                          startListening();
+                        }
+                      }}
+                      className={`rounded-md transition-all duration-200 ${isSpeaking
+                          ? 'bg-red-600 hover:bg-red-700 text-white'
+                          : isListening
+                            ? 'bg-orange-600 hover:bg-orange-700 text-white animate-pulse'
+                            : 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                        }`}
+                      title={
+                        isSpeaking
+                          ? 'Stop speech'
+                          : isListening
+                            ? 'Stop listening'
+                            : 'Start voice input (will speak response if speech is enabled)'
+                      }
+                    >
+                      {isSpeaking ? (
+                        <Square className="w-4 h-4" />
+                      ) : isListening ? (
+                        <MicOff className="w-4 h-4" />
+                      ) : (
+                        <Mic className="w-4 h-4" />
+                      )}
+                    </Button>
+                    <Button
+                      size="icon"
+                      onClick={() => {
+                        console.log('Send button clicked, input:', inputMessage);
                         handleSendMessage();
-                      }
-                    }}
-                    disabled={isLoading}
-                  />
-                  {/* Voice input button with stop control for both listening and speaking */}
-                  <Button 
-                    size="icon"
-                    type="button"
-                    onClick={() => {
-                      // If assistant is speaking, stop it immediately
-                      if (isSpeaking) {
-                        stopSpeaking();
-                        return;
-                      }
-                      // Toggle listening
-                      if (isListening) {
-                        stopListening();
-                      } else {
-                        startListening();
-                      }
-                    }}
-                    className={`rounded-md transition-all duration-200 ${
-                      isSpeaking 
-                        ? 'bg-red-600 hover:bg-red-700 text-white' 
-                        : isListening 
-                          ? 'bg-orange-600 hover:bg-orange-700 text-white animate-pulse' 
-                          : 'bg-indigo-600 hover:bg-indigo-700 text-white'
-                    }`}
-                    title={
-                      isSpeaking 
-                        ? 'Stop speech' 
-                        : isListening 
-                          ? 'Stop listening' 
-                          : 'Start voice input (will speak response if speech is enabled)'
-                    }
-                  >
-                    {isSpeaking ? (
-                      <Square className="w-4 h-4" />
-                    ) : isListening ? (
-                      <MicOff className="w-4 h-4" />
-                    ) : (
-                      <Mic className="w-4 h-4" />
-                    )}
-                  </Button>
-                  <Button 
-                    size="icon"
-                    onClick={() => {
-                      console.log('Send button clicked, input:', inputMessage);
-                      handleSendMessage();
-                    }}
-                    disabled={!inputMessage.trim() || isLoading}
-                    className={`rounded-md transition-all duration-200 ${
-                      isLoading 
-                        ? 'bg-gray-400 cursor-not-allowed' 
-                        : 'bg-indigo-600 hover:bg-indigo-700'
-                    } text-white`}
-                  >
-                    <Send className="w-4 h-4 text-white" />
-                  </Button>
-                </div>
+                      }}
+                      disabled={!inputMessage.trim() || isLoading}
+                      className={`rounded-md transition-all duration-200 ${isLoading
+                          ? 'bg-gray-400 cursor-not-allowed'
+                          : 'bg-indigo-600 hover:bg-indigo-700'
+                        } text-white`}
+                    >
+                      <Send className="w-4 h-4 text-white" />
+                    </Button>
+                  </div>
                 </div>
               </div>
             </CardContent>
