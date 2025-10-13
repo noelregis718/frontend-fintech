@@ -18,7 +18,8 @@ import {
   Plus,
   Square,
   Mic,
-  MicOff
+  MicOff,
+  Phone
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "react-hot-toast";
@@ -30,6 +31,7 @@ import { useFinancialData } from "../hooks/useFinancialData";
 import { useReceipts } from "../hooks/useReceipts";
 import { useDashboardPlaid } from "../hooks/useDashboardPlaid";
 import userService from "../services/api/userService";
+import VoiceAgent from "../components/chat/VoiceAgent";
 
 export default function Chat() {
   // Auth for enabling hooks
@@ -49,6 +51,9 @@ export default function Chat() {
   const messagesEndRef = useRef(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [currentChatId, setCurrentChatId] = useState(null);
+
+  // Voice Agent state
+  const [isVoiceAgentOpen, setIsVoiceAgentOpen] = useState(false);
 
   // Speech Synthesis state
   const [ttsEnabled, setTtsEnabled] = useState(true);
@@ -848,6 +853,23 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                    </Button>
                  </div>
                  <div className="ml-auto flex gap-2 items-center">
+                   {/* Voice Agent Button */}
+                   <motion.div
+                     whileHover={{ scale: 1.05 }}
+                     transition={{ duration: 0.2, ease: "easeInOut" }}
+                   >
+                     <Button
+                       type="button"
+                       variant="outline"
+                       size="sm"
+                       onClick={() => setIsVoiceAgentOpen(true)}
+                       className="border-blue-200 text-blue-700 hover:bg-blue-50 hover:border-blue-300 transition-all duration-200 flex items-center gap-2"
+                     >
+                       <Phone className="w-4 h-4" />
+                       Voice Chat
+                     </Button>
+                   </motion.div>
+
                    <motion.div
                      whileHover={{ 
                        scale: 1.05
@@ -1130,6 +1152,14 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
           </Card>
         </motion.div>
       </div>
+
+      {/* Voice Agent Modal */}
+      <VoiceAgent
+        isOpen={isVoiceAgentOpen}
+        onClose={() => setIsVoiceAgentOpen(false)}
+        userId={authUser?.id}
+        conversationId={currentChatId}
+      />
     </div>
   );
 }

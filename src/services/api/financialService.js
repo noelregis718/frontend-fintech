@@ -1,8 +1,9 @@
 import { getToken } from '../storage/tokenStorage';
 import { ENV } from '../../config/environment';
 
-// API base URL
-const API_BASE_URL = ENV.apiUrl;
+// API base URL - ensure trailing slash
+const API_BASE_URL = ENV.apiUrl.endsWith('/') ? ENV.apiUrl : `${ENV.apiUrl}/`;
+
 
 // Request cache and rate limiting
 const requestCache = new Map();
@@ -699,7 +700,7 @@ class FinancialService {
       }
 
       // Try to fetch Plaid accounts (with rate limiting)
-      const response = await FinancialService.rateLimitedRequest(`${API_BASE_URL}plaid/accounts`, {
+      const response = await FinancialService.rateLimitedRequest(`${API_BASE_URL}plaid/items`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -710,10 +711,13 @@ class FinancialService {
       if (response.ok) {
         try {
           const accountsData = await response.json();
-          console.log('✅ FinancialService: Account balances fetched successfully:', accountsData);
+          const accounts = Array.isArray(accountsData?.data)
+            ? accountsData.data.flatMap((item) => item.accounts || [])
+            : [];
+          console.log('✅ FinancialService: Account balances fetched successfully:', accounts);
           return {
             success: true,
-            data: accountsData.data
+            data: accounts
           };
         } catch (jsonError) {
           console.error('❌ FinancialService: Error parsing account balances JSON:', jsonError);
