@@ -3,7 +3,6 @@ import { ChatService } from "../services/api/chatService";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
-import { Badge } from "../components/ui/badge";
 import MarkdownRenderer from "../components/common/MarkdownRenderer";
 import {
   MessageCircle,
@@ -15,11 +14,9 @@ import {
   Lightbulb,
   ChevronLeft,
   ChevronRight,
-  Plus,
   Square,
   Mic,
-  MicOff,
-  Phone
+  MicOff
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "react-hot-toast";
@@ -32,6 +29,8 @@ import { useReceipts } from "../hooks/useReceipts";
 import { useDashboardPlaid } from "../hooks/useDashboardPlaid";
 import userService from "../services/api/userService";
 import VoiceAgent from "../components/chat/VoiceAgent";
+import VoiceChatButton from "../components/ui/VoiceChatButton";
+import PlusButton from "../components/ui/PlusButton";
 
 export default function Chat() {
   // Auth for enabling hooks
@@ -853,58 +852,26 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                   </Button>
                 </div>
                 <div className="ml-auto flex gap-2 items-center">
-                  {/* Voice Agent Button */}
-                  <motion.div
-                    whileHover={{ scale: 1.05 }}
-                    transition={{ duration: 0.2, ease: "easeInOut" }}
-                  >
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setIsVoiceAgentOpen(true)}
-                      className="border-blue-200 text-blue-700 hover:bg-blue-50 hover:border-blue-300 transition-all duration-200 flex items-center gap-2"
-                    >
-                      <Phone className="w-4 h-4" />
-                      Voice Chat
-                    </Button>
-                  </motion.div>
+                  {/* Voice Chat Button */}
+                  <VoiceChatButton
+                    onClick={() => setIsVoiceAgentOpen(true)}
+                    isActive={isVoiceAgentOpen}
+                    size="sm"
+                    showAIPowered={false}
+                  />
 
-                  <motion.div
-                    whileHover={{
-                      scale: 1.05
-                    }}
-                    transition={{
-                      duration: 0.2,
-                      ease: "easeInOut"
-                    }}
-                    className="cursor-pointer"
-                  >
-                    <Badge className="bg-gray-100 text-gray-800 border-gray-200 hover:bg-indigo-50 hover:border-indigo-200 hover:text-indigo-700 transition-all duration-200 focus:outline-none focus:ring-0">
-                      <Sparkles className="w-3 h-3 mr-1" />
-                      AI Powered
-                    </Badge>
-                  </motion.div>
-                  <motion.div
-                    whileHover={{
-                      scale: 1.05
-                    }}
-                    transition={{
-                      duration: 0.2,
-                      ease: "easeInOut"
-                    }}
-                  >
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="icon"
-                      onClick={handleNewChat}
-                      className="border-gray-200 text-gray-700 hover:bg-indigo-50 hover:text-indigo-700 hover:border-indigo-200 transition-all duration-200"
-                      title="Start new chat"
-                    >
-                      <Plus className="w-4 h-4" />
-                    </Button>
-                  </motion.div>
+                  {/* AI Powered Badge */}
+                  <PlusButton
+                    variant="ai-powered"
+                    size="sm"
+                  />
+
+                  {/* New Chat Plus Button */}
+                  <PlusButton
+                    variant="new-chat"
+                    onNewChat={handleNewChat}
+                    size="sm"
+                  />
                 </div>
               </CardTitle>
             </CardHeader>

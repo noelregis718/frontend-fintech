@@ -25,6 +25,7 @@ const Transactions = React.lazy(() => import('./Pages/Transactions'));
 const Bills = React.lazy(() => import('./Pages/Bills'));
 const Goals = React.lazy(() => import('./Pages/Goals'));
 const Analytics = React.lazy(() => import('./Pages/Analytics'));
+const NewAnalytics = React.lazy(() => import('./Pages/NewAnalytics'));
 const CashFlow = React.lazy(() => import('./Pages/CashFlow'));
 const Chat = React.lazy(() => import('./Pages/Chat'));
 const PlaidAccounts = React.lazy(() => import('./Pages/PlaidAccounts'));
@@ -71,6 +72,7 @@ function App() {
           <Route path="/bills/*" element={<AppLayout />} />
           <Route path="/goals/*" element={<AppLayout />} />
           <Route path="/analytics/*" element={<AppLayout />} />
+          <Route path="/new-analytics/*" element={<AppLayout />} />
           <Route path="/cash-flow/*" element={<AppLayout />} />
           <Route path="/chat/*" element={<AppLayout />} />
           <Route path="/plaid-accounts/*" element={<AppLayout />} />

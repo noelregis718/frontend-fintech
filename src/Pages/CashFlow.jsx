@@ -50,8 +50,6 @@ export default function CashFlow() {
   
   // API Data States
   const [forecastData, setForecastData] = useState(null);
-  const [runwayData, setRunwayData] = useState(null);
-  const [trendsData, setTrendsData] = useState(null);
   const [scenariosData, setScenariosData] = useState(null);
   const [analyticsData, setAnalyticsData] = useState(null);
   const [trendsAnalyticsData, setTrendsAnalyticsData] = useState(null);
@@ -407,51 +405,6 @@ export default function CashFlow() {
     }
   };
 
-  // Fetch Financial Runway
-  const fetchRunway = async () => {
-    try {
-      console.log('🔄 Fetching runway data...');
-      const response = await CashFlowService.getRunway();
-      console.log('✅ Runway response:', response);
-      
-      if (response.success && response.data) {
-        // Handle different response formats
-        const runwayInfo = response.data.data || response.data;
-        console.log('📊 Runway data extracted:', runwayInfo);
-        
-        // Extract the specific values we need
-        const runwayData = {
-          runwayDays: runwayInfo.runwayDays || runwayInfo.runway_days || 0,
-          runwayDate: runwayInfo.runwayDate || runwayInfo.runway_date || '',
-          severity: runwayInfo.severity || 'unknown'
-        };
-        
-        console.log('🎯 Processed runway data:', runwayData);
-        setRunwayData(runwayData);
-      } else {
-        console.log('❌ No runway data received');
-        setRunwayData(null);
-      }
-    } catch (err) {
-      console.error('❌ Error fetching runway data:', err);
-      setRunwayData(null);
-    }
-  };
-
-  // Fetch Financial Trends
-  const fetchTrends = async () => {
-    try {
-      const response = await CashFlowService.getTrends();
-      
-      if (response.success && response.data) {
-        setTrendsData(response.data);
-      } else {
-        setTrendsData(null);
-      }
-    } catch (err) {
-      setTrendsData(null);
-    }
-  };
 
   // Fetch Scenario-based forecasts
   const fetchScenarios = async () => {
@@ -602,8 +555,6 @@ export default function CashFlow() {
         await Promise.all([
           fetchUserProfile(),
           fetchForecast(),
-          fetchRunway(),
-          fetchTrends(),
           fetchScenarios(),
           fetchAnalytics(),
           fetchTrendsAnalytics(),
@@ -1845,8 +1796,6 @@ export default function CashFlow() {
       // Refresh forecast, runway, trends, scenarios, analytics, and trends analytics data
       await Promise.all([
         fetchForecast(),
-        fetchRunway(),
-        fetchTrends(),
         fetchScenarios(),
         fetchAnalytics(),
         fetchTrendsAnalytics()
@@ -1899,7 +1848,6 @@ export default function CashFlow() {
       // Refresh live data just before opening the modal
       await Promise.all([
         fetchForecast(),
-        fetchTrends(),
         fetchAnalytics?.()
       ].filter(Boolean));
     } catch (e) {
@@ -2834,122 +2782,7 @@ export default function CashFlow() {
             </Card>
           </motion.div>
 
-          {/* Data Quality - small box moved to left column */}
-          {forecastData?.metadata?.dataQuality && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.6 }}
-            >
-              <Card className="border-0 shadow-sm bg-white">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-3">
-                    <div className="p-2 bg-gray-500 rounded-lg">
-                      <CheckCircle className="w-4 h-4 text-white" />
-                    </div>
-                    <span className="text-sm font-bold text-gray-800">Data Quality</span>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-2">
-                  <div className="text-xs text-gray-600 flex items-center justify-between">
-                    <span className={`font-bold capitalize ${
-                      forecastData.metadata.dataQuality === 'high' ? 'text-green-700' :
-                      forecastData.metadata.dataQuality === 'medium' ? 'text-yellow-700' : 'text-red-700'
-                    }`}>
-                      {forecastData.metadata.dataQuality} Quality
-                    </span>
-                    <span className="text-gray-500">{new Date(forecastData.metadata.lastUpdated || forecastData.generatedAt).toLocaleDateString()}</span>
-                  </div>
-                  {/* compact progress bar */}
-                  <div className="w-full h-1.5 bg-gray-200 rounded-full overflow-hidden">
-                    <div
-                      className={`${
-                        forecastData.metadata.dataQuality === 'high' ? 'bg-green-500' :
-                        forecastData.metadata.dataQuality === 'medium' ? 'bg-yellow-500' : 'bg-red-500'
-                      } h-1.5 rounded-full`}
-                      style={{ width: `${(forecastData.metadata.dataQuality === 'high' ? 95 : (forecastData.metadata.dataQuality === 'medium' ? 75 : 45))}%` }}
-                    />
-                  </div>
-                  <div className="grid grid-cols-3 gap-2 text-[11px]">
-                    <div className="p-1 bg-gray-50 rounded border">
-                      <div className="text-gray-600">Records</div>
-                      <div className="font-semibold text-gray-800">{transactionCount ?? 0}</div>
-                    </div>
-                    <div className="p-1 bg-gray-50 rounded border">
-                      <div className="text-gray-600">Accuracy</div>
-                      <div className="font-semibold text-gray-800">{forecastData.metadata.dataQuality === 'high' ? '95%' : forecastData.metadata.dataQuality === 'medium' ? '75%' : '45%'}</div>
-                    </div>
-                    <div className="p-1 bg-gray-50 rounded border">
-                      <div className="text-gray-600">Status</div>
-                      <div className={`font-semibold ${
-                        forecastData.metadata.dataQuality === 'high' ? 'text-green-700' :
-                        forecastData.metadata.dataQuality === 'medium' ? 'text-yellow-700' : 'text-red-700'
-                      }`}>{forecastData.metadata.dataQuality}</div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-          )}
 
-          {/* Trend Summary - Moved to left column */}
-          {trendsData && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.7 }}
-            >
-              <Card className="border-0 shadow-sm bg-white">
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-3">
-                    <div className="p-2 bg-purple-500 rounded-lg">
-                      <TrendingUp className="w-4 h-4 text-white" />
-                    </div>
-                    <span className="text-sm font-bold text-gray-800">Trend Summary</span>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-2 gap-3 text-xs">
-                    <div className="space-y-1">
-                      <h5 className="font-medium text-gray-700">Income</h5>
-                      <div className="space-y-1">
-                        <div className="flex justify-between"><span className="text-gray-600">Avg:</span><span className="font-medium">{trendsData.income?.average ?? 0}</span></div>
-                        <div className="flex justify-between"><span className="text-gray-600">Median:</span><span className="font-medium">{trendsData.income?.median ?? 0}</span></div>
-                        <div className="flex justify-between"><span className="text-gray-600">Trend:</span><span className={`font-medium ${Number(trendsData.income?.trend ?? 0) >= 0 ? 'text-green-600' : 'text-red-600'}`}>{Number(trendsData.income?.trend ?? 0) >= 0 ? '+' : ''}{trendsData.income?.trend ?? 0}%</span></div>
-                      </div>
-                    </div>
-                    <div className="space-y-1">
-                      <h5 className="font-medium text-gray-700">Expenses</h5>
-                      <div className="space-y-1">
-                        <div className="flex justify-between"><span className="text-gray-600">Avg:</span><span className="font-medium">{trendsData.expenses?.average ?? 0}</span></div>
-                        <div className="flex justify-between"><span className="text-gray-600">Median:</span><span className="font-medium">{trendsData.expenses?.median ?? 0}</span></div>
-                        <div className="flex justify-between"><span className="text-gray-600">Trend:</span><span className={`font-medium ${Number(trendsData.expenses?.trend ?? 0) >= 0 ? 'text-red-600' : 'text-green-600'}`}>{Number(trendsData.expenses?.trend ?? 0) >= 0 ? '+' : ''}{trendsData.expenses?.trend ?? 0}%</span></div>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="mt-3 grid grid-cols-3 gap-3 text-xs">
-                    <div className="p-2 bg-gray-50 rounded border"><div className="flex justify-between"><span className="text-gray-600">Pattern Income</span><span className="font-medium">{trendsData.patterns?.income ?? 0}</span></div></div>
-                    <div className="p-2 bg-gray-50 rounded border"><div className="flex justify-between"><span className="text-gray-600">Pattern Expenses</span><span className="font-medium">{trendsData.patterns?.expenses ?? 0}</span></div></div>
-                    <div className="p-2 bg-gray-50 rounded border"><div className="flex justify-between"><span className="text-gray-600">Net Cash Flow</span><span className="font-medium">{trendsData.patterns?.netCashFlow ?? 0}</span></div></div>
-                  </div>
-                  {trendsData.seasonality && (
-                    <div className="mt-3">
-                      <h5 className="font-medium text-gray-700 text-xs mb-2">Seasonality</h5>
-                      <div className="grid grid-cols-2 md:grid-cols-3 gap-2 text-xs">
-                        {Object.entries(trendsData.seasonality).map(([month, stats]) => (
-                          <div key={month} className="p-2 bg-gray-50 rounded border">
-                            <div className="flex items-center justify-between"><span className="text-gray-700 font-medium">Month {month}</span><span className="text-gray-500">{stats?.count ?? 0}x</span></div>
-                            <div className="flex justify-between mt-1"><span className="text-gray-600">Income</span><span className="font-medium">{stats?.income ?? 0}</span></div>
-                            <div className="flex justify-between"><span className="text-gray-600">Expenses</span><span className="font-medium">{stats?.expenses ?? 0}</span></div>
-                          </div>
-                        ))}
-                      </div>
-                    </div>
-                  )}
-                </CardContent>
-              </Card>
-            </motion.div>
-          )}
 
           {/* Overall Risk Level - Moved to left column */}
                   {forecastData?.forecasts?.base?.riskAssessment && (
@@ -3166,136 +2999,7 @@ export default function CashFlow() {
               </motion.div>
             )}
 
-            {/* Financial Runway - moved to right column */}
-            {runwayData && (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.55 }}
-              >
-                <Card className="border-0 shadow-sm bg-white">
-                  <CardHeader>
-                    <CardTitle className="flex items-center gap-3">
-                      <div className="p-2 bg-gray-500 rounded-lg">
-                        <TrendingUp className="w-4 h-4 text-white" />
-                      </div>
-                      <span className="text-sm font-bold text-gray-800">Financial Runway</span>
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent>
-                    <div className="grid grid-cols-2 gap-3 mb-3">
-                      <div className="bg-gray-50 rounded-lg p-3 border">
-                        <div className="text-center">
-                          <div className="text-xl font-bold text-gray-900">{runwayData?.runwayDays ? `${runwayData.runwayDays}` : '--'}</div>
-                          <div className="text-xs text-gray-600">Days</div>
-                        </div>
-                      </div>
-                      <div className="bg-gray-50 rounded-lg p-3 border">
-                        <div className="text-center">
-                          <div className={`text-sm font-bold ${runwayData?.severity === 'high' ? 'text-red-600' : runwayData?.severity === 'medium' ? 'text-yellow-600' : 'text-green-600'}`}>{runwayData?.severity ? runwayData.severity.charAt(0).toUpperCase() + runwayData.severity.slice(1) : 'Loading...'}</div>
-                          <div className="text-xs text-gray-600">Risk Level</div>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="bg-gray-50 rounded-lg p-3 border">
-                      <div className="flex items-center gap-2 mb-2">
-                        <Brain className="w-3 h-3 text-indigo-600" />
-                        <span className="text-xs font-semibold text-gray-800">Runway Analysis</span>
-                      </div>
-                      <p className="text-xs text-gray-600">
-                        {(() => {
-                          const days = runwayData?.runwayDays || 0;
-                          if (days > 90) return 'Excellent runway - you have strong financial stability';
-                          if (days > 30) return 'Good runway - monitor expenses to maintain this level';
-                          if (days > 7) return 'Short runway - consider reducing expenses or increasing income';
-                          return 'Critical runway - immediate action needed to improve cash flow';
-                        })()}
-                      </p>
-                    </div>
-                  </CardContent>
-                </Card>
-              </motion.div>
-            )}
 
-            {/* Risk Assessment - Moved to be directly below Trend Summary */}
-            {forecastData?.risk_factors && forecastData.risk_factors.length > 0 && (
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.5 }}
-              >
-                <Card className="border-0 shadow-sm bg-white">
-                  <CardHeader>
-                    <CardTitle className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="p-2 bg-red-500 rounded-lg">
-                          <AlertCircle className="w-4 h-4 text-white" />
-                              </div>
-                        <div>
-                          <span className="text-sm font-bold text-gray-800">Risk Assessment</span>
-                          <p className="text-xs text-gray-600 mt-1">Financial health alerts</p>
-                              </div>
-                              </div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs bg-red-100 text-red-800 px-2 py-1 rounded-full font-medium">
-                          {forecastData.risk_factors.length} risks
-                        </span>
-                            </div>
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="pt-0">
-                    <div className="space-y-2">
-                      {(() => {
-                        // Deduplicate risk factors based on type and description
-                        const uniqueRisks = forecastData.risk_factors.filter((risk, index, array) => {
-                          return array.findIndex(r => 
-                            r.type === risk.type && 
-                            r.description === risk.description
-                          ) === index;
-                        });
-                        
-                        return uniqueRisks.slice(0, 2).map((risk, index) => (
-                          <div key={`${risk.type}-${index}`} className={`p-2 rounded-lg border ${
-                            risk.severity === 'high' ? 'bg-red-50 border-red-200' :
-                            risk.severity === 'medium' ? 'bg-yellow-50 border-yellow-200' :
-                            'bg-orange-50 border-orange-200'
-                          }`}>
-                            <div className="flex items-center justify-between mb-1.5">
-                              <div className="flex items-center gap-1.5">
-                                <AlertCircle className={`w-4 h-4 ${
-                                  risk.severity === 'high' ? 'text-red-600' :
-                                  risk.severity === 'medium' ? 'text-yellow-600' :
-                                  'text-orange-600'
-                                }`} />
-                                <span className={`text-xs font-bold ${
-                                  risk.severity === 'high' ? 'text-red-800' :
-                                  risk.severity === 'medium' ? 'text-yellow-800' :
-                                  'text-orange-800'
-                                }`}>
-                                  {risk.type?.replace('_', ' ').toUpperCase() || 'RISK'}
-                                </span>
-                          </div>
-                              <span className={`text-[10px] px-1.5 py-0.5 rounded-full font-medium ${
-                                risk.severity === 'high' ? 'bg-red-100 text-red-800' :
-                                risk.severity === 'medium' ? 'bg-yellow-100 text-yellow-800' :
-                                'bg-orange-100 text-orange-800'
-                              }`}>
-                                {risk.severity?.toUpperCase() || 'LOW'}
-                              </span>
-                          </div>
-                            <p className="text-xs text-gray-700 mb-1">{risk.description}</p>
-                            <div className="flex items-center gap-2 text-[11px] text-gray-600">
-                              <span>Impact: <span className="font-medium text-gray-800">{risk.impact}</span></span>
-                              {risk.amount && <span>Amount: <span className="font-medium text-gray-800">${risk.amount}</span></span>}
-                          </div>
-                        </div>
-                        ));
-                      })()}
-                </div>
-              </CardContent>
-            </Card>
-          </motion.div>
-        )}
 
 
           </div>
@@ -3453,58 +3157,6 @@ export default function CashFlow() {
               {/* Storytelling Grid Layout */}
               <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
                 
-                {/* Financial Runway - Enhanced Storytelling */}
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.95 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: 0.1 }}
-                  className="bg-gradient-to-br from-blue-50 to-indigo-100 rounded-xl p-6 border border-blue-200 hover:shadow-lg transition-all duration-300"
-                >
-                  <div className="flex items-center gap-3 mb-4">
-                    <div className="p-2 bg-blue-500 rounded-lg">
-                      <TrendingUp className="w-5 h-5 text-white" />
-                    </div>
-                    <div>
-                      <h3 className="text-lg font-bold text-gray-800">Financial Runway</h3>
-                      <p className="text-sm text-gray-600">Your financial sustainability timeline</p>
-                    </div>
-                  </div>
-                  
-                  <div className="space-y-4">
-                    <div className="text-center">
-                      <div className="text-3xl font-bold text-blue-600 mb-1">
-                        {runwayData?.runwayDays ? `${runwayData.runwayDays}` : '--'}
-                      </div>
-                      <div className="text-sm text-gray-600">Days Remaining</div>
-                    </div>
-                    
-                    <div className="flex justify-center">
-                      <div className={`px-3 py-1 rounded-full text-sm font-medium ${
-                        runwayData?.severity === 'high' ? 'bg-red-100 text-red-800' :
-                        runwayData?.severity === 'medium' ? 'bg-yellow-100 text-yellow-800' : 
-                        'bg-green-100 text-green-800'
-                      }`}>
-                        {runwayData?.severity ? runwayData.severity.charAt(0).toUpperCase() + runwayData.severity.slice(1) : 'Loading...'} Risk
-                      </div>
-                    </div>
-                    
-                    <div className="bg-white/70 rounded-lg p-3 border border-blue-200">
-                      <div className="flex items-center gap-2 mb-2">
-                        <Brain className="w-4 h-4 text-indigo-600" />
-                        <span className="text-sm font-semibold text-gray-800">Smart Analysis</span>
-                      </div>
-                      <p className="text-xs text-gray-600">
-                        {(() => {
-                          const days = runwayData?.runwayDays || 0;
-                          if (days > 90) return "🎯 Excellent runway - you have strong financial stability and can focus on growth opportunities";
-                          if (days > 30) return "✅ Good runway - monitor expenses to maintain this healthy level";
-                          if (days > 7) return "⚠️ Short runway - consider reducing expenses or increasing income";
-                          return "🚨 Critical runway - immediate action needed to improve cash flow";
-                        })()}
-                      </p>
-                    </div>
-                  </div>
-                </motion.div>
 
                 {/* AI Insights - Enhanced Storytelling */}
                 {(forecastData?.insights && forecastData.insights.length > 0) && (
@@ -3549,194 +3201,8 @@ export default function CashFlow() {
                   </motion.div>
                 )}
 
-                {/* Data Quality - Enhanced Storytelling */}
-                {forecastData?.metadata?.dataQuality && (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ delay: 0.3 }}
-                    className="bg-gradient-to-br from-gray-50 to-slate-100 rounded-xl p-6 border border-gray-200 hover:shadow-lg transition-all duration-300"
-                  >
-                    <div className="flex items-center gap-3 mb-4">
-                      <div className="p-2 bg-gray-500 rounded-lg">
-                        <CheckCircle className="w-5 h-5 text-white" />
-                      </div>
-                      <div>
-                        <h3 className="text-lg font-bold text-gray-800">Data Quality</h3>
-                        <p className="text-sm text-gray-600">Information reliability score</p>
-                      </div>
-                    </div>
-                    
-                    <div className="space-y-4">
-                      <div className="text-center">
-                        <div className={`text-2xl font-bold mb-1 ${
-                          forecastData.metadata.dataQuality === 'high' ? 'text-green-600' :
-                          forecastData.metadata.dataQuality === 'medium' ? 'text-yellow-600' : 'text-red-600'
-                        }`}>
-                          {forecastData.metadata.dataQuality === 'high' ? '95%' :
-                           forecastData.metadata.dataQuality === 'medium' ? '75%' : '45%'}
-                        </div>
-                        <div className="text-sm text-gray-600">Accuracy Score</div>
-                      </div>
-                      
-                      <div className="bg-white/70 rounded-lg p-3 border border-gray-200">
-                        <div className="flex items-center gap-2 mb-2">
-                          <Shield className="w-4 h-4 text-gray-600" />
-                          <span className="text-sm font-semibold text-gray-800">Quality Assessment</span>
-                        </div>
-                        <p className="text-xs text-gray-600">
-                          {forecastData.metadata.dataQuality === 'high' ? '🎯 Excellent data sources and accuracy - your forecasts are highly reliable' :
-                           forecastData.metadata.dataQuality === 'medium' ? '✅ Good data with minor gaps - forecasts are generally accurate' : 
-                           '⚠️ Limited data available - consider adding more transactions for better accuracy'}
-                        </p>
-                        <div className="mt-2 text-xs text-gray-500">
-                          Last Updated: {new Date(forecastData.metadata.lastUpdated || forecastData.generatedAt).toLocaleDateString()}
-                        </div>
-                      </div>
-                    </div>
-                  </motion.div>
-                )}
 
-                {/* Trend Summary - Enhanced Storytelling */}
-                {trendsData && (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ delay: 0.4 }}
-                    className="bg-gradient-to-br from-green-50 to-emerald-100 rounded-xl p-6 border border-green-200 hover:shadow-lg transition-all duration-300"
-                  >
-                    <div className="flex items-center gap-3 mb-4">
-                      <div className="p-2 bg-green-500 rounded-lg">
-                        <BarChart3 className="w-5 h-5 text-white" />
-                      </div>
-                      <div>
-                        <h3 className="text-lg font-bold text-gray-800">Trend Summary</h3>
-                        <p className="text-sm text-gray-600">Financial pattern analysis</p>
-                      </div>
-                    </div>
-                    
-                    <div className="space-y-4">
-                      <div className="grid grid-cols-2 gap-3">
-                        <div className="bg-white/70 rounded-lg p-3 border border-green-200">
-                          <div className="text-center">
-                            <div className="text-lg font-bold text-green-600">
-                              {trendsData.income?.average ? `$${trendsData.income.average.toLocaleString()}` : '--'}
-                            </div>
-                            <div className="text-xs text-gray-600">Avg Income</div>
-                            <div className={`text-xs font-medium mt-1 ${
-                              Number(trendsData.income?.trend ?? 0) >= 0 ? 'text-green-600' : 'text-red-600'
-                            }`}>
-                              {Number(trendsData.income?.trend ?? 0) >= 0 ? '+' : ''}{trendsData.income?.trend ?? 0}%
-                            </div>
-                          </div>
-                        </div>
-                        <div className="bg-white/70 rounded-lg p-3 border border-green-200">
-                          <div className="text-center">
-                            <div className="text-lg font-bold text-red-600">
-                              {trendsData.expenses?.average ? `$${trendsData.expenses.average.toLocaleString()}` : '--'}
-                            </div>
-                            <div className="text-xs text-gray-600">Avg Expenses</div>
-                            <div className={`text-xs font-medium mt-1 ${
-                              Number(trendsData.expenses?.trend ?? 0) >= 0 ? 'text-red-600' : 'text-green-600'
-                            }`}>
-                              {Number(trendsData.expenses?.trend ?? 0) >= 0 ? '+' : ''}{trendsData.expenses?.trend ?? 0}%
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                      
-                      <div className="bg-white/70 rounded-lg p-3 border border-green-200">
-                        <div className="flex items-center gap-2 mb-2">
-                          <TrendingUp className="w-4 h-4 text-green-600" />
-                          <span className="text-sm font-semibold text-gray-800">Pattern Analysis</span>
-                        </div>
-                        <div className="grid grid-cols-3 gap-2 text-xs">
-                          <div className="text-center">
-                            <div className="font-bold text-gray-800">{trendsData.patterns?.income ?? 0}</div>
-                            <div className="text-gray-600">Income Patterns</div>
-                          </div>
-                          <div className="text-center">
-                            <div className="font-bold text-gray-800">{trendsData.patterns?.expenses ?? 0}</div>
-                            <div className="text-gray-600">Expense Patterns</div>
-                          </div>
-                          <div className="text-center">
-                            <div className="font-bold text-gray-800">{trendsData.patterns?.netCashFlow ?? 0}</div>
-                            <div className="text-gray-600">Net Cash Flow</div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </motion.div>
-                )}
 
-                {/* Risk Assessment - Enhanced Storytelling */}
-                {forecastData?.risk_factors && forecastData.risk_factors.length > 0 && (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ delay: 0.5 }}
-                    className="bg-gradient-to-br from-red-50 to-orange-100 rounded-lg p-4 border border-red-200 hover:shadow-lg transition-all duration-300"
-                  >
-                    <div className="flex items-center gap-2 mb-3">
-                      <div className="p-1.5 bg-red-500 rounded-lg">
-                        <AlertCircle className="w-4 h-4 text-white" />
-                      </div>
-                      <div>
-                        <h3 className="text-base font-bold text-gray-800">Risk Assessment</h3>
-                        <p className="text-xs text-gray-600">Financial health alerts</p>
-                      </div>
-                      <div className="ml-auto">
-                        <span className="bg-red-100 text-red-800 px-1.5 py-0.5 rounded-full text-xs font-medium">
-                          {forecastData.risk_factors.length} risks
-                        </span>
-                      </div>
-                    </div>
-                    
-                    <div className="space-y-2">
-                      {(() => {
-                        const uniqueRisks = forecastData.risk_factors.filter((risk, index, array) => {
-                          return array.findIndex(r => 
-                            r.type === risk.type && 
-                            r.description === risk.description
-                          ) === index;
-                        });
-                        
-                        return uniqueRisks.slice(0, 1).map((risk, index) => (
-                          <div key={`${risk.type}-${index}`} className={`bg-white/70 rounded-lg p-2 border ${
-                            risk.severity === 'high' ? 'border-red-200' :
-                            risk.severity === 'medium' ? 'border-yellow-200' :
-                            'border-orange-200'
-                          }`}>
-                            <div className="flex items-center justify-between mb-1">
-                              <div className="flex items-center gap-1.5">
-                                <AlertCircle className={`w-3 h-3 ${
-                                  risk.severity === 'high' ? 'text-red-600' :
-                                  risk.severity === 'medium' ? 'text-yellow-600' :
-                                  'text-orange-600'
-                                }`} />
-                                <span className="font-medium text-gray-800 text-xs">{risk.title || risk.type || 'Risk Factor'}</span>
-                              </div>
-                              <span className={`text-xs px-1.5 py-0.5 rounded-full font-medium ${
-                                risk.severity === 'high' ? 'bg-red-100 text-red-800' :
-                                risk.severity === 'medium' ? 'bg-yellow-100 text-yellow-800' :
-                                'bg-orange-100 text-orange-800'
-                              }`}>
-                                {risk.severity?.toUpperCase() || 'UNKNOWN'}
-                              </span>
-                            </div>
-                            <p className="text-xs text-gray-600">{risk.description || risk.detail || 'No description available'}</p>
-                            {risk.impact && (
-                              <div className="mt-1 text-xs">
-                                <span className="text-gray-500">Impact: </span>
-                                <span className="font-medium text-gray-700">{risk.impact}</span>
-                              </div>
-                            )}
-                          </div>
-                        ));
-                      })()}
-                    </div>
-                  </motion.div>
-                )}
               </div>
             </div>
           </motion.div>

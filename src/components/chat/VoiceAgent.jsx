@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Mic, MicOff, Phone, PhoneOff, Volume2, VolumeX, Activity } from 'lucide-react';
+import { Mic, MicOff, Phone, PhoneOff, Volume2, VolumeX, Activity, Sparkles, Zap, Loader2 } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { getToken } from '../../services/storage/tokenStorage';
 
 const API_URL = (
@@ -466,35 +467,158 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null }) => {
     if (!isOpen) return null;
 
     return (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-            <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl max-h-[80vh] flex flex-col">
+        <AnimatePresence>
+            <motion.div 
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+            >
+                <motion.div 
+                    initial={{ scale: 0.9, opacity: 0, y: 20 }}
+                    animate={{ scale: 1, opacity: 1, y: 0 }}
+                    exit={{ scale: 0.9, opacity: 0, y: 20 }}
+                    transition={{ type: "spring", stiffness: 300, damping: 30 }}
+                    className="bg-white/95 backdrop-blur-lg rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col border border-white/20"
+                >
                 {/* Header */}
-                <div className="p-4 border-b flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                        <Volume2 className="w-5 h-5 text-blue-600" />
-                        <h2 className="text-xl font-semibold">Voice Assistant</h2>
+                    <motion.div 
+                        initial={{ y: -20, opacity: 0 }}
+                        animate={{ y: 0, opacity: 1 }}
+                        transition={{ delay: 0.1 }}
+                        className="p-6 border-b border-gray-200/50 flex items-center justify-between bg-gradient-to-r from-blue-50/50 to-purple-50/50"
+                    >
+                        <div className="flex items-center gap-3">
+                            <motion.div
+                                animate={isConnected ? { 
+                                    scale: [1, 1.1, 1],
+                                    rotate: [0, 5, -5, 0]
+                                } : {}}
+                                transition={{ 
+                                    duration: 2,
+                                    repeat: isConnected ? Infinity : 0,
+                                    repeatDelay: 1
+                                }}
+                                className="relative"
+                            >
+                                <Volume2 className="w-6 h-6 text-blue-600" />
+                                {isConnected && (
+                                    <motion.div
+                                        initial={{ scale: 0 }}
+                                        animate={{ scale: 1 }}
+                                        className="absolute -top-1 -right-1 w-3 h-3 bg-green-500 rounded-full"
+                                    />
+                                )}
+                            </motion.div>
+                            <div>
+                                <h2 className="text-xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+                                    Voice Assistant
+                                </h2>
+                                <p className="text-sm text-gray-600">AI-powered conversation</p>
+                            </div>
+                        </div>
+                        
+                        <div className="flex items-center gap-3">
+                            <AnimatePresence>
                         {isConnected && (
-                            <span className="flex items-center gap-1 text-sm text-green-600">
-                                <Activity className="w-4 h-4 animate-pulse" />
+                                    <motion.div
+                                        initial={{ scale: 0, opacity: 0 }}
+                                        animate={{ scale: 1, opacity: 1 }}
+                                        exit={{ scale: 0, opacity: 0 }}
+                                        className="flex items-center gap-2 px-3 py-1.5 bg-green-100 text-green-700 rounded-full text-sm font-medium"
+                                    >
+                                        <motion.div
+                                            animate={{ scale: [1, 1.2, 1] }}
+                                            transition={{ 
+                                                duration: 1.5,
+                                                repeat: Infinity,
+                                                ease: "easeInOut"
+                                            }}
+                                        >
+                                            <Activity className="w-4 h-4" />
+                                        </motion.div>
                                 Connected
-                            </span>
-                        )}
-                    </div>
-                    <button
+                                    </motion.div>
+                                )}
+                            </AnimatePresence>
+                            
+                            <motion.button
+                                whileHover={{ scale: 1.1, rotate: 90 }}
+                                whileTap={{ scale: 0.9 }}
                         onClick={onClose}
-                        className="text-gray-500 hover:text-gray-700"
+                                className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500 hover:text-gray-700 transition-colors"
                     >
                         ✕
-                    </button>
+                            </motion.button>
                 </div>
+                    </motion.div>
 
                 {/* Content */}
-                <div className="flex-1 overflow-y-auto p-4">
+                <div className="flex-1 overflow-y-auto p-6">
+                    <AnimatePresence>
                     {error && (
-                        <div className="bg-red-50 border border-red-200 rounded-lg p-4 mb-4">
-                            <p className="text-red-800 text-sm">{error}</p>
+                            <motion.div
+                                initial={{ opacity: 0, y: -10, scale: 0.95 }}
+                                animate={{ opacity: 1, y: 0, scale: 1 }}
+                                exit={{ opacity: 0, y: -10, scale: 0.95 }}
+                                className="bg-red-50 border border-red-200 rounded-xl p-4 mb-6 shadow-sm"
+                            >
+                                <div className="flex items-center gap-2">
+                                    <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
+                                    <p className="text-red-800 text-sm font-medium">{error}</p>
                         </div>
-                    )}
+                            </motion.div>
+                        )}
+                    </AnimatePresence>
+
+                    {/* Voice Wave Animation */}
+                    <motion.div 
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.2 }}
+                        className="flex flex-col items-center justify-center py-8 mb-6"
+                    >
+                        <div className="relative">
+                            {/* Voice Wave Visualization */}
+                            <div className="flex items-center gap-1 mb-4">
+                                {[1, 2, 3, 4, 5, 4, 3, 2, 1].map((height, index) => (
+                                    <motion.div
+                                        key={index}
+                                        animate={isListening || isSpeaking ? {
+                                            scaleY: [0.3, height * 0.3, 0.3]
+                                        } : { scaleY: 0.1 }}
+                                        transition={{
+                                            duration: 0.6,
+                                            repeat: isListening || isSpeaking ? Infinity : 0,
+                                            delay: index * 0.1,
+                                            ease: "easeInOut"
+                                        }}
+                                        className="w-1 bg-gradient-to-t from-blue-500 to-purple-500 rounded-full"
+                                        style={{ height: `${height * 8}px` }}
+                                    />
+                                ))}
+                            </div>
+                            
+                            {/* Status Text */}
+                            <motion.div
+                                key={isListening ? 'listening' : isSpeaking ? 'speaking' : isConnected ? 'connected' : 'disconnected'}
+                                initial={{ opacity: 0, y: 10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                className="text-center"
+                            >
+                                <p className="text-lg font-semibold text-gray-800 mb-1">
+                                    {isListening ? 'Listening...' : 
+                                     isSpeaking ? 'Speaking...' : 
+                                     isConnected ? 'Ready to chat' : 'Not connected'}
+                                </p>
+                                <p className="text-sm text-gray-600">
+                                    {isListening ? 'Speak naturally into your microphone' :
+                                     isSpeaking ? 'AI is responding to your message' :
+                                     isConnected ? 'Click the microphone to start talking' : 'Click connect to start'}
+                                </p>
+                            </motion.div>
+                        </div>
+                    </motion.div>
 
                     {/* Function Call Indicator */}
                     {currentFunction && (
@@ -546,40 +670,85 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null }) => {
                 </div>
 
                 {/* Controls */}
-                <div className="p-4 border-t bg-gray-50">
+                <motion.div 
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.3 }}
+                    className="p-6 border-t border-gray-200/50 bg-gradient-to-r from-gray-50/50 to-blue-50/30"
+                >
                     {!isConnected ? (
-                        <button
+                        <motion.button
+                            whileHover={{ scale: 1.02 }}
+                            whileTap={{ scale: 0.98 }}
                             onClick={connectToVoiceAgent}
                             disabled={isConnecting}
-                            className="w-full bg-blue-600 text-white py-3 rounded-lg font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                            className="w-full bg-gradient-to-r from-blue-600 to-purple-600 text-white py-4 rounded-xl font-semibold hover:from-blue-700 hover:to-purple-700 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-3 shadow-lg hover:shadow-xl transition-all duration-200"
+                        >
+                            {isConnecting ? (
+                                <>
+                                    <motion.div
+                                        animate={{ rotate: 360 }}
+                                        transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+                                    >
+                                        <Loader2 className="w-5 h-5" />
+                                    </motion.div>
+                                    Connecting...
+                                </>
+                            ) : (
+                                <>
+                                    <motion.div
+                                        whileHover={{ rotate: [0, -10, 10, 0] }}
+                                        transition={{ duration: 0.3 }}
                         >
                             <Phone className="w-5 h-5" />
-                            {isConnecting ? 'Connecting...' : 'Start Voice Chat'}
-                        </button>
+                                    </motion.div>
+                                    Start Voice Chat
+                                </>
+                            )}
+                        </motion.button>
                     ) : (
-                        <div className="flex gap-2">
-                            <button
+                        <div className="flex gap-3">
+                            {/* Mute/Unmute Button */}
+                            <motion.button
+                                whileHover={{ scale: 1.02 }}
+                                whileTap={{ scale: 0.98 }}
                                 onClick={toggleMute}
-                                className={`flex-1 py-3 rounded-lg font-medium flex items-center justify-center gap-2 ${isMuted
-                                        ? 'bg-red-600 text-white hover:bg-red-700'
-                                        : 'bg-gray-200 text-gray-800 hover:bg-gray-300'
-                                    }`}
+                                className={`flex-1 py-4 px-4 rounded-xl font-semibold flex items-center justify-center gap-3 transition-all duration-200 shadow-md hover:shadow-lg ${
+                                    isMuted 
+                                        ? 'bg-red-100 text-red-700 hover:bg-red-200 border border-red-200' 
+                                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-200'
+                                }`}
+                            >
+                                <motion.div
+                                    animate={isMuted ? { scale: [1, 1.2, 1] } : {}}
+                                    transition={{ duration: 0.5, repeat: isMuted ? Infinity : 0 }}
                             >
                                 {isMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+                                </motion.div>
                                 {isMuted ? 'Unmute' : 'Mute'}
-                            </button>
-                            <button
+                            </motion.button>
+                            
+                            {/* End Call Button */}
+                            <motion.button
+                                whileHover={{ scale: 1.02 }}
+                                whileTap={{ scale: 0.98 }}
                                 onClick={disconnect}
-                                className="flex-1 bg-red-600 text-white py-3 rounded-lg font-medium hover:bg-red-700 flex items-center justify-center gap-2"
+                                className="flex-1 py-4 px-4 rounded-xl font-semibold bg-red-100 text-red-700 hover:bg-red-200 border border-red-200 flex items-center justify-center gap-3 transition-all duration-200 shadow-md hover:shadow-lg"
+                            >
+                                <motion.div
+                                    whileHover={{ rotate: [0, -15, 15, 0] }}
+                                    transition={{ duration: 0.3 }}
                             >
                                 <PhoneOff className="w-5 h-5" />
+                                </motion.div>
                                 End Call
-                            </button>
+                            </motion.button>
                         </div>
                     )}
-                </div>
-            </div>
-        </div>
+                </motion.div>
+            </motion.div>
+        </motion.div>
+        </AnimatePresence>
     );
 };
 

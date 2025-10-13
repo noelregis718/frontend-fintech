@@ -1,6 +1,7 @@
 export function createPageUrl(pageName) {
   const routes = {
     Dashboard: "/app",
+    NewAnalytics: "/new-analytics",
     Chat: "/chat",
     Goals: "/goals",
     // SmartSavingsBuckets removed

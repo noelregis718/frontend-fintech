@@ -8,6 +8,7 @@ const Transactions = React.lazy(() => import('./Pages/Transactions'));
 const Bills = React.lazy(() => import('./Pages/Bills'));
 const Goals = React.lazy(() => import('./Pages/Goals'));
 const Analytics = React.lazy(() => import('./Pages/Analytics'));
+const NewAnalytics = React.lazy(() => import('./Pages/NewAnalytics'));
 const CashFlow = React.lazy(() => import('./Pages/CashFlow'));
 const Chat = React.lazy(() => import('./Pages/Chat'));
 const PlaidAccounts = React.lazy(() => import('./Pages/PlaidAccounts'));
@@ -30,6 +31,8 @@ const getComponentForPath = (pathname) => {
       return <Goals />;
     case '/analytics':
       return <Analytics />;
+    case '/new-analytics':
+      return <NewAnalytics />;
     case '/cash-flow':
       return <CashFlow />;
     case '/chat':

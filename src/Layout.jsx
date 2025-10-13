@@ -15,7 +15,9 @@ import {
   Briefcase, // New import
   ShieldCheck, // New import
   FileText, // New import
-  LogOut // New import
+  LogOut, // New import
+  BarChart3, // Analytics import
+  LineChart // NewAnalytics import
 } from "lucide-react";
 import {
   Sidebar,
@@ -40,6 +42,11 @@ const navigationItems = [
     title: "Dashboard",
     url: createPageUrl("Dashboard"),
     icon: Home,
+  },
+  {
+    title: "Analytics",
+    url: createPageUrl("NewAnalytics"),
+    icon: LineChart,
   },
   {
     title: "AI Assistant",
