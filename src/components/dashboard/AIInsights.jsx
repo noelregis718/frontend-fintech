@@ -16,11 +16,11 @@ import { useAuth } from "../../services/auth/AuthContext";
 import { useBills } from "../../hooks/useBills";
 import { useGoals } from "../../hooks/useGoals";
 import { useTransactions } from "../../hooks/useTransactions";
-import { useFinancialData } from "../../hooks/useFinancialData";
+// Removed useFinancialData import - using centralized context instead
 import { useDashboardData } from "../../hooks/useDashboardData";
 import { CashFlowService } from "../../services/api/cashFlowService";
 import CalendarPopup from "./CalendarPopup";
-import { useDashboardPlaid } from "../../hooks/useDashboardPlaid";
+import { useFinancialDataContext } from "../../contexts/FinancialDataContext";
 import GoalAchievementRoadmap from "./GoalAchievementRoadmap";
 
 export default function AIInsights({ transactions = [], analytics = {} }) {
@@ -31,15 +31,25 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
   const { data: billsDataRaw, loading: billsLoading } = useBills({}, isAuthenticated);
   const { transactions: realTransactions, loading: transactionsLoading } = useTransactions({ limit: 100 }, isAuthenticated);
   
-  const { 
-    financialSummary, 
-    analytics: realAnalytics, 
-    goals: financialGoals, 
-    bills: financialBills,
-    forecast: realForecast,
-    derivedData,
-    loading: financialLoading 
-  } = useFinancialData({ isAuthenticated });
+  // Reuse the same Plaid data the dashboard tiles use and pass down
+  const {
+    plaidAccounts: insightsPlaidAccounts,
+    plaidTotalBalance: insightsPlaidTotalBalance,
+    plaidDerivedData: insightsPlaidDerivedData,
+    plaidLoading: insightsPlaidLoading,
+    plaidError: insightsPlaidError
+  } = useFinancialDataContext();
+
+  // Use centralized financial data instead of separate hook
+  const financialSummary = insightsPlaidDerivedData;
+  const derivedData = insightsPlaidDerivedData;
+  const financialLoading = insightsPlaidLoading;
+  
+  // Use empty defaults for missing data
+  const realAnalytics = {};
+  const financialGoals = [];
+  const financialBills = [];
+  const realForecast = {};
   const { 
     financialSummary: dashboardSummary, 
     transactions: dashboardTransactions, 
@@ -52,15 +62,6 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
   const [isCalendarOpen, setIsCalendarOpen] = React.useState(false);
   const [isRoadmapOpen, setIsRoadmapOpen] = React.useState(false);
   const [currentBalance, setCurrentBalance] = React.useState(0);
-
-  // Reuse the same Plaid data the dashboard tiles use and pass down
-  const {
-    plaidAccounts: insightsPlaidAccounts,
-    plaidTotalBalance: insightsPlaidTotalBalance,
-    plaidDerivedData: insightsPlaidDerivedData,
-    loading: insightsPlaidLoading,
-    error: insightsPlaidError
-  } = useDashboardPlaid();
 
   // Combine and normalize all data sources
   const allTransactions = React.useMemo(() => {

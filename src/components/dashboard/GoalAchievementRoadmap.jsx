@@ -95,53 +95,96 @@ export default function GoalAchievementRoadmap({ isOpen, onClose }) {
     const startDate = new Date(goal.created_at || today);
     const totalDays = Math.ceil((targetDate - startDate) / (1000 * 60 * 60 * 24));
     const daysElapsed = Math.ceil((today - startDate) / (1000 * 60 * 60 * 24));
-    const progress = Math.min(100, Math.max(0, (goal.current_amount / goal.target_amount) * 100));
+    
+    // Calculate overall goal progress based on current amount vs target
+    const overallProgress = Math.min(100, Math.max(0, (goal.current_amount / goal.target_amount) * 100));
+    
+    // Calculate expected progress based on time elapsed vs total timeline
+    const timeBasedProgress = Math.min(100, Math.max(0, (daysElapsed / totalDays) * 100));
+    
+    // Calculate planning phase progress based on goal allocation and current deposits
+    // Planning is considered complete when user has allocated monthly contributions AND started saving
+    const hasAllocatedMonthly = (goal.monthly_contribution || 0) > 0;
+    const hasStartedSaving = (goal.current_amount || 0) > 0;
+    const planningProgress = hasAllocatedMonthly && hasStartedSaving ? Math.min(100, overallProgress * 1.2) : 
+                           hasAllocatedMonthly ? 50 : 
+                           hasStartedSaving ? 25 : 0;
+    
+    // Calculate resource allocation progress based on current vs expected monthly contributions
+    const expectedContributions = Math.max(1, Math.ceil(daysElapsed / 30)) * (goal.monthly_contribution || 0);
+    const resourceAllocationProgress = expectedContributions > 0 ? 
+      Math.min(100, ((goal.current_amount || 0) / expectedContributions) * 100) : 0;
+    
+    // Calculate remaining amount and timeline info
+    const remainingAmount = Math.max(0, goal.target_amount - (goal.current_amount || 0));
+    const remainingMonths = Math.max(1, Math.ceil((targetDate - today) / (1000 * 60 * 60 * 24 * 30)));
+    const monthlyTarget = goal.monthly_contribution || 0;
+    const isOnTrack = monthlyTarget > 0 && remainingAmount <= (remainingMonths * monthlyTarget);
     
     return [
       {
         id: 1,
         title: "Goal Setting",
-        description: `Define your ${goal.title} target with clear objectives and timeline.`,
+        description: `Successfully defined your ${goal.title} target: $${goal.target_amount?.toLocaleString()} by ${new Date(goal.target_date).toLocaleDateString()}.`,
         icon: Target,
         color: "blue",
         completed: true,
-        progress: 100
+        progress: 100,
+        details: `Target: $${goal.target_amount?.toLocaleString()} | Deadline: ${new Date(goal.target_date).toLocaleDateString()}`
       },
       {
         id: 2,
         title: "Planning Phase",
-        description: `Create a strategic plan for achieving your ${goal.title} goal within the timeline.`,
+        description: hasAllocatedMonthly && hasStartedSaving 
+          ? `Strategic plan created with $${monthlyTarget.toLocaleString()}/month contributions. Progress: ${Math.round(planningProgress)}%`
+          : hasAllocatedMonthly 
+            ? `Monthly contribution set to $${monthlyTarget.toLocaleString()}. Start making deposits to complete planning.`
+            : hasStartedSaving
+              ? `Started saving $${(goal.current_amount || 0).toLocaleString()}. Set up monthly contributions to complete planning.`
+              : `Create a strategic plan for achieving your ${goal.title} goal within the timeline.`,
         icon: Calendar,
         color: "red",
-        completed: daysElapsed > 0,
-        progress: Math.min(100, (daysElapsed / totalDays) * 100)
+        completed: hasAllocatedMonthly && hasStartedSaving,
+        progress: Math.round(planningProgress),
+        details: `Monthly Target: $${monthlyTarget.toLocaleString()} | Current: $${(goal.current_amount || 0).toLocaleString()}`
       },
       {
         id: 3,
         title: "Resource Allocation",
-        description: `Allocate monthly contributions of $${goal.monthly_contribution || 0} towards your goal.`,
+        description: goal.current_amount > 0 
+          ? `Allocated $${monthlyTarget.toLocaleString()}/month. Current deposits: $${(goal.current_amount || 0).toLocaleString()} (${Math.round(resourceAllocationProgress)}% of expected)`
+          : `Set up monthly contributions of $${monthlyTarget.toLocaleString()} towards your goal.`,
         icon: DollarSign,
         color: "red",
         completed: goal.current_amount > 0,
-        progress: progress
+        progress: Math.round(resourceAllocationProgress),
+        details: `Expected: $${expectedContributions.toLocaleString()} | Actual: $${(goal.current_amount || 0).toLocaleString()}`
       },
       {
         id: 4,
         title: "Progress Tracking",
-        description: `Monitor your progress with current amount of $${goal.current_amount || 0} towards $${goal.target_amount}.`,
+        description: overallProgress > 25 
+          ? `Excellent progress! $${(goal.current_amount || 0).toLocaleString()} saved (${Math.round(overallProgress)}% complete). ${isOnTrack ? 'On track!' : 'Consider increasing contributions.'}`
+          : `Monitor your progress: $${(goal.current_amount || 0).toLocaleString()} towards $${goal.target_amount.toLocaleString()} (${Math.round(overallProgress)}% complete).`,
         icon: BarChart3,
         color: "green",
-        completed: progress > 25,
-        progress: progress
+        completed: overallProgress > 25,
+        progress: Math.round(overallProgress),
+        details: `Progress: ${Math.round(overallProgress)}% | Remaining: $${remainingAmount.toLocaleString()}`
       },
       {
         id: 5,
         title: "Goal Achievement",
-        description: `Complete your ${goal.title} goal and celebrate your financial success!`,
+        description: overallProgress >= 100 
+          ? `🎉 Congratulations! You've achieved your ${goal.title} goal! Total saved: $${(goal.current_amount || 0).toLocaleString()}`
+          : `Complete your ${goal.title} goal and celebrate your financial success! ${remainingAmount > 0 ? `$${remainingAmount.toLocaleString()} remaining.` : ''}`,
         icon: CheckCircle,
         color: "yellow",
-        completed: progress >= 100,
-        progress: progress
+        completed: overallProgress >= 100,
+        progress: Math.round(overallProgress),
+        details: overallProgress >= 100 
+          ? `🎉 Goal Achieved! $${(goal.current_amount || 0).toLocaleString()} saved`
+          : `Remaining: $${remainingAmount.toLocaleString()} | ${remainingMonths} months left`
       }
     ];
   };

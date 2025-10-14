@@ -5,6 +5,7 @@ import App from './App';
 import { Toaster } from 'react-hot-toast';
 import ErrorBoundary from './components/common/ErrorBoundary';
 import { AuthProvider } from './services/auth/AuthContext';
+import { FinancialDataProvider } from './contexts/FinancialDataContext';
 import { Provider } from 'react-redux';
 import { store } from './store';
 
@@ -26,8 +27,10 @@ const renderApp = () => {
       <ErrorBoundary>
         <Provider store={store}>
           <AuthProvider>
-            <App />
-            <Toaster position="top-right" />
+            <FinancialDataProvider>
+              <App />
+              <Toaster position="top-right" />
+            </FinancialDataProvider>
           </AuthProvider>
         </Provider>
       </ErrorBoundary>

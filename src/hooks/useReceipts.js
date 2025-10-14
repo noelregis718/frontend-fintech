@@ -4,19 +4,18 @@ import { ReceiptService } from '../services/api/receiptService';
 import cacheManager from '../utils/cacheManager';
 
 export function useReceipts(initialParams = {}, isAuthenticated = false) {
-	try {
-		// Set sensible default parameters that the backend expects
-		const defaultParams = {
-			limit: 10, // Changed to 10 receipts per page as requested
-			page: 1,
-			...initialParams
-		};
+	// Set sensible default parameters that the backend expects
+	const defaultParams = {
+		limit: 10, // Changed to 10 receipts per page as requested
+		page: 1,
+		...initialParams
+	};
 
-		const [params, setParams] = useState(defaultParams);
-		const [currentPage, setCurrentPage] = useState(1);
-		const [totalPages, setTotalPages] = useState(1);
-		const [initialDelay, setInitialDelay] = useState(true);
-		const isUpdatingRef = React.useRef(false);
+	const [params, setParams] = useState(defaultParams);
+	const [currentPage, setCurrentPage] = useState(1);
+	const [totalPages, setTotalPages] = useState(1);
+	const [initialDelay, setInitialDelay] = useState(true);
+	const isUpdatingRef = React.useRef(false);
 
 	// Add initial delay to prevent immediate API calls
 	useEffect(() => {
@@ -370,24 +369,4 @@ export function useReceipts(initialParams = {}, isAuthenticated = false) {
 		hasNextPage: currentPage < totalPages && totalPages > 1,
 		hasPrevPage: currentPage > 1,
 	};
-	} catch (error) {
-		console.error('❌ Error in useReceipts hook:', error);
-		// Return safe fallback values
-		return {
-			receipts: [],
-			allReceipts: [],
-			loading: false,
-			error: error.message || 'An error occurred',
-			uploadReceipt: () => Promise.reject(error),
-			refetch: () => Promise.reject(error),
-			refreshPagination: () => {},
-			currentPage: 1,
-			totalPages: 1,
-			goToNextPage: () => {},
-			goToPrevPage: () => {},
-			goToPage: () => {},
-			hasNextPage: false,
-			hasPrevPage: false,
-		};
-	}
 }

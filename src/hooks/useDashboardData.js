@@ -1,13 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../services/auth/AuthContext';
-import dashboardService from '../services/api/dashboardService';
-import userService from '../services/api/userService';
-import { CashFlowService } from '../services/api/cashFlowService';
+import { useFinancialDataContext } from '../contexts/FinancialDataContext';
 import { useBills } from './useBills';
 import { useGoals } from './useGoals';
 import { useTransactions } from './useTransactions';
-import { useFinancialData } from './useFinancialData';
-import { usePlaidData } from './usePlaidData';
 
 export const useDashboardData = () => {
   // Safely get auth context with error handling
@@ -28,18 +24,15 @@ export const useDashboardData = () => {
   // const { transactions: allTransactions, loading: transactionsLoading } = useTransactions({ limit: 100 }, isAuthenticated);
   // const { financialSummary: financialData, loading: financialLoading } = useFinancialData({ isAuthenticated: isAuthenticated && !loading });
   
-  // Fetch Plaid account data - only once when authenticated
+  // Use centralized financial data instead of separate hooks
   const { 
-    accountBalances: plaidAccounts, 
-    totalBalance: plaidTotalBalance, 
-    derivedData: plaidDerivedData,
-    loading: plaidLoading, 
-    error: plaidError,
-    refetch: refetchPlaidData 
-  } = usePlaidData({ 
-    isAuthenticated: isAuthenticated && !loading,
-    refreshInterval: 0 // Disable auto-refresh completely
-  });
+    plaidAccounts, 
+    plaidTotalBalance, 
+    plaidDerivedData,
+    plaidLoading, 
+    plaidError,
+    refetchPlaid: refetchPlaidData 
+  } = useFinancialDataContext();
   
   // Remove all backend data states - only use Plaid data
   // const [userProfile, setUserProfile] = useState(null);
@@ -77,7 +70,6 @@ export const useDashboardData = () => {
   // Manual refresh function - only refresh Plaid data
   const refreshData = () => {
     if (isAuthenticated && !loading) {
-      console.log('🔄 Manually refreshing Plaid data only...');
       refetchPlaidData();
     }
   };

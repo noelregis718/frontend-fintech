@@ -7,10 +7,10 @@ import { CashFlowService } from '../../services/api/cashFlowService';
 import { useBills } from '../../hooks/useBills';
 import { useGoals } from '../../hooks/useGoals';
 import { useTransactions } from '../../hooks/useTransactions';
-import { useFinancialData } from '../../hooks/useFinancialData';
+// Removed useFinancialData import - using centralized context instead
 import { useAuth } from '../../services/auth/AuthContext';
 import { useDashboardData } from '../../hooks/useDashboardData';
-import { useDashboardPlaid } from '../../hooks/useDashboardPlaid';
+import { useFinancialDataContext } from '../../contexts/FinancialDataContext';
 import apiClient from '../../services/api/apiClient';
 import userService from '../../services/api/userService';
 
@@ -25,7 +25,6 @@ export default function CalendarPopup({
   plaidError: propsPlaidError
 }) {
   const [currentDate, setCurrentDate] = useState(new Date());
-  const [jumpDateInput, setJumpDateInput] = useState('');
   const [jumpMonth, setJumpMonth] = useState(new Date().getMonth());
   const [jumpYear, setJumpYear] = useState(new Date().getFullYear());
   const [forecastData, setForecastData] = useState(null);
@@ -44,29 +43,31 @@ export default function CalendarPopup({
     limit: 1000
     // Remove date restrictions to get all transactions
   }, isAuthenticated);
-  const { 
-    financialSummary, 
-    analytics: realAnalytics, 
-    goals: financialGoals, 
-    bills: financialBills,
-    derivedData,
-    loading: financialLoading 
-  } = useFinancialData({ isAuthenticated });
+  // Use centralized financial data instead of separate API calls
+  const {
+    plaidAccounts: calendarPlaidAccounts,
+    plaidTotalBalance: calendarPlaidTotalBalance,
+    plaidDerivedData: calendarPlaidDerivedData,
+    plaidLoading: calendarPlaidLoading,
+    plaidError: calendarPlaidError,
+    receipts: contextReceipts
+  } = useFinancialDataContext();
+
+  // Use centralized financial data instead of separate hook
+  const financialSummary = calendarPlaidDerivedData;
+  const derivedData = calendarPlaidDerivedData;
+  const financialLoading = calendarPlaidLoading;
+  
+  // Use empty defaults for missing data
+  const realAnalytics = {};
+  const financialGoals = [];
+  const financialBills = [];
   const { 
     financialSummary: dashboardSummary, 
     transactions: dashboardTransactions, 
     analytics: dashboardAnalytics,
     isLoading: dashboardLoading 
   } = useDashboardData();
-
-  // Live Plaid data (same pattern as Dashboard)
-  const {
-    plaidAccounts: calendarPlaidAccounts,
-    plaidTotalBalance: calendarPlaidTotalBalance,
-    plaidDerivedData: calendarPlaidDerivedData,
-    loading: calendarPlaidLoading,
-    error: calendarPlaidError
-  } = useDashboardPlaid();
 
   // Also load Plaid time-bound transactions for the displayed month using TransactionService params
   const monthRange = React.useMemo(() => {
@@ -340,14 +341,6 @@ export default function CalendarPopup({
     });
   };
 
-  const handleJumpToDate = () => {
-    if (!jumpDateInput) return;
-    const parsed = new Date(jumpDateInput);
-    if (isNaN(parsed.getTime())) return;
-    setCurrentDate(new Date(parsed.getFullYear(), parsed.getMonth(), 1));
-    setSelectedDay(parsed.getDate());
-    setShowDayDetailsModal(true);
-  };
 
   const handleMonthYearApply = () => {
     const safeYear = Number(jumpYear);
@@ -384,53 +377,98 @@ export default function CalendarPopup({
     const events = [];
     const dayStart = new Date(currentDate.getFullYear(), currentDate.getMonth(), day);
     const dayEnd = new Date(currentDate.getFullYear(), currentDate.getMonth(), day, 23, 59, 59);
+    
+    // Check if we're looking at a past month
+    const today = new Date();
+    const currentMonth = today.getMonth();
+    const currentYear = today.getFullYear();
+    const viewingMonth = currentDate.getMonth();
+    const viewingYear = currentDate.getFullYear();
+    const isPastMonth = viewingYear < currentYear || (viewingYear === currentYear && viewingMonth < currentMonth);
+    const isCurrentMonth = viewingYear === currentYear && viewingMonth === currentMonth;
+    const isFutureMonth = viewingYear > currentYear || (viewingYear === currentYear && viewingMonth > currentMonth);
 
-    // Bills due exactly on this day
-    allBills.forEach(bill => {
-      const due = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
-      if (due >= dayStart && due <= dayEnd) {
-      const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
-        events.push({ kind: 'bill', label: bill.name || 'Bill', amount: amount, color: 'red' });
-      }
-    });
+    // For past months, only show data if there were goals/bills created in those months
+    // For current and future months, show all data normally
+    let shouldShowData = true;
+    
+    if (isPastMonth) {
+      // Check if there were any goals or bills created in this past month
+      const monthStart = new Date(viewingYear, viewingMonth, 1);
+      const monthEnd = new Date(viewingYear, viewingMonth + 1, 0, 23, 59, 59);
+      
+      const hasGoalsInMonth = allGoals.some(goal => {
+        const goalCreated = new Date(goal.created_at || goal.createdAt || goal.date_created);
+        return goalCreated >= monthStart && goalCreated <= monthEnd;
+      });
+      
+      const hasBillsInMonth = allBills.some(bill => {
+        const billCreated = new Date(bill.created_at || bill.createdAt || bill.date_created);
+        return billCreated >= monthStart && billCreated <= monthEnd;
+      });
+      
+      shouldShowData = hasGoalsInMonth || hasBillsInMonth;
+    }
 
-    // Goal autopay/contribution on its configured day of month
-    allGoals.forEach(goal => {
-      const contributionDay = goal.contribution_day || goal.contributionDay || 1;
-      const isContributionToday = day === contributionDay;
-      const targetDate = goal.target_date ? new Date(goal.target_date) : null;
-      const isActive = !targetDate || targetDate >= dayStart;
-      if (isContributionToday && isActive) {
-        const amount = goal.monthly_contribution || goal.monthlyContribution || 0;
-        if (amount > 0) events.push({ kind: 'goal', label: goal.title || goal.name || 'Goal', amount, color: 'red' });
-      }
-    });
+    // Bills due exactly on this day (only if we should show data for this month)
+    if (shouldShowData) {
+      allBills.forEach(bill => {
+        const due = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
+        if (due >= dayStart && due <= dayEnd) {
+          const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
+          events.push({ kind: 'bill', label: bill.name || 'Bill', amount: amount, color: 'red' });
+        }
+      });
+
+      // Goal autopay/contribution on its configured day of month (only if we should show data for this month)
+      allGoals.forEach(goal => {
+        const contributionDay = goal.contribution_day || goal.contributionDay || 1;
+        const isContributionToday = day === contributionDay;
+        const targetDate = goal.target_date ? new Date(goal.target_date) : null;
+        const isActive = !targetDate || targetDate >= dayStart;
+        if (isContributionToday && isActive) {
+          const amount = goal.monthly_contribution || goal.monthlyContribution || 0;
+          if (amount > 0) events.push({ kind: 'goal', label: goal.title || goal.name || 'Goal', amount, color: 'red' });
+        }
+      });
+    }
 
     // Transactions on this day (credit = green, debit/expense = red)
-    const txs = allTransactions.filter(tx => {
-      const t = new Date(tx.date || tx.createdAt || tx.transaction_date);
-      return t >= dayStart && t <= dayEnd;
-    });
-    txs.forEach(tx => {
-      const raw = Number(tx.amount || 0) || 0;
-      const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
-      // Normalize sign by type; fallback to sign of amount
-      let signed = raw;
-      if (type === 'credit' || type === 'income' || type === 'deposit') signed = Math.abs(raw);
-      else if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'withdrawal') signed = -Math.abs(raw);
-      const isCredit = signed >= 0;
-      events.push({ kind: 'transaction', label: tx.description || tx.merchant || 'Transaction', amount: Math.abs(signed), color: isCredit ? 'green' : 'red', direction: isCredit ? 'in' : 'out' });
-    });
+    if (shouldShowData) {
+      const txs = allTransactions.filter(tx => {
+        const t = new Date(tx.date || tx.createdAt || tx.transaction_date);
+        return t >= dayStart && t <= dayEnd;
+      });
+      txs.forEach(tx => {
+        const raw = Number(tx.amount || 0) || 0;
+        const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+        // Normalize sign by type; fallback to sign of amount
+        let signed = raw;
+        if (type === 'credit' || type === 'income' || type === 'deposit') signed = Math.abs(raw);
+        else if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'withdrawal') signed = -Math.abs(raw);
+        const isCredit = signed >= 0;
+        events.push({ kind: 'transaction', label: tx.description || tx.merchant || 'Transaction', amount: Math.abs(signed), color: isCredit ? 'green' : 'red', direction: isCredit ? 'in' : 'out' });
+      });
+    }
 
-    // Receipts on this day (treated as expense unless tagged otherwise)
-    const receipts = (derivedData?.receipts || []).filter(r => {
-      const d = new Date(r.date || r.uploadDate || r.createdAt);
-      return d >= dayStart && d <= dayEnd;
-    });
-    receipts.forEach(r => {
-      const amount = typeof r.amount === 'string' ? parseFloat(r.amount) : (r.amount || 0);
-      if (amount) events.push({ kind: 'receipt', label: r.merchant || 'Receipt', amount: Math.abs(amount), color: 'red' });
-    });
+    // Receipts captured on this day (from FinancialDataContext)
+    // Only show receipts for current month and future months, or past months if there were goals/bills created then
+    if (shouldShowData) {
+      const receipts = (contextReceipts || []).filter(r => {
+        const d = new Date(r.date || r.uploadDate || r.createdAt);
+        return d >= dayStart && d <= dayEnd;
+      });
+      receipts.forEach(r => {
+        const amount = typeof r.amount === 'string' ? parseFloat(r.amount) : (r.amount || 0);
+        if (amount) events.push({ 
+          kind: 'receipt', 
+          label: r.vendorName || r.merchant || 'Receipt Captured', 
+          amount: Math.abs(amount), 
+          color: 'blue', // Blue color to distinguish from transactions
+          icon: 'receipt' // Add icon identifier
+        });
+      });
+    }
 
     return events;
   };
@@ -450,8 +488,12 @@ export default function CalendarPopup({
   React.useEffect(() => {
     if (isOpen) {
       debugRealData();
+      console.log('🔍 CalendarPopup: Receipt data from context:', {
+        receiptsCount: contextReceipts?.length || 0,
+        receipts: contextReceipts?.slice(0, 3) || [] // Show first 3 receipts for debugging
+      });
     }
-  }, [isOpen, allBills, allGoals, allTransactions, financialSummary]);
+  }, [isOpen, allBills, allGoals, allTransactions, financialSummary, contextReceipts]);
 
   const formatCurrency = (amount) => {
     return new Intl.NumberFormat('en-US', {
@@ -472,6 +514,99 @@ export default function CalendarPopup({
   const today = new Date();
   const isCurrentMonth = currentDate.getMonth() === today.getMonth() && 
                         currentDate.getFullYear() === today.getFullYear();
+
+  // Helper function to calculate filtered counts for the current month
+  const getFilteredMonthCounts = React.useMemo(() => {
+    const today = new Date();
+    const currentMonth = today.getMonth();
+    const currentYear = today.getFullYear();
+    const viewingMonth = currentDate.getMonth();
+    const viewingYear = currentDate.getFullYear();
+    const isPastMonth = viewingYear < currentYear || (viewingYear === currentYear && viewingMonth < currentMonth);
+    
+    let billsCount = 0;
+    let goalsCount = 0;
+    let transactionsCount = 0;
+    let receiptsCount = 0;
+    
+    if (isPastMonth) {
+      // For past months, only count if there were goals/bills created in those months
+      const monthStart = new Date(viewingYear, viewingMonth, 1);
+      const monthEnd = new Date(viewingYear, viewingMonth + 1, 0, 23, 59, 59);
+      
+      const hasGoalsInMonth = allGoals.some(goal => {
+        const goalCreated = new Date(goal.created_at || goal.createdAt || goal.date_created);
+        return goalCreated >= monthStart && goalCreated <= monthEnd;
+      });
+      
+      const hasBillsInMonth = allBills.some(bill => {
+        const billCreated = new Date(bill.created_at || bill.createdAt || bill.date_created);
+        return billCreated >= monthStart && billCreated <= monthEnd;
+      });
+      
+      const shouldShowData = hasGoalsInMonth || hasBillsInMonth;
+      
+      if (shouldShowData) {
+        // Count bills due in this month
+        billsCount = allBills.filter(bill => {
+          const due = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
+          return due >= monthStart && due <= monthEnd;
+        }).length;
+        
+        // Count goals with contributions in this month
+        goalsCount = allGoals.filter(goal => {
+          const targetDate = goal.target_date ? new Date(goal.target_date) : null;
+          const isActive = !targetDate || targetDate >= monthStart;
+          return isActive;
+        }).length;
+        
+        // Count transactions in this month
+        const monthTransactions = allTransactions.filter(tx => {
+          const t = new Date(tx.date || tx.createdAt || tx.transaction_date);
+          return t >= monthStart && t <= monthEnd;
+        });
+        transactionsCount = monthTransactions.length;
+        
+        // Count receipts in this month
+        receiptsCount = (contextReceipts || []).filter(r => {
+          const d = new Date(r.date || r.uploadDate || r.createdAt);
+          return d >= monthStart && d <= monthEnd;
+        }).length;
+      }
+    } else {
+      // For current and future months, count everything normally
+      const monthStart = new Date(viewingYear, viewingMonth, 1);
+      const monthEnd = new Date(viewingYear, viewingMonth + 1, 0, 23, 59, 59);
+      
+      // Count bills due in this month
+      billsCount = allBills.filter(bill => {
+        const due = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
+        return due >= monthStart && due <= monthEnd;
+      }).length;
+      
+      // Count goals with contributions in this month
+      goalsCount = allGoals.filter(goal => {
+        const targetDate = goal.target_date ? new Date(goal.target_date) : null;
+        const isActive = !targetDate || targetDate >= monthStart;
+        return isActive;
+      }).length;
+      
+      // Count transactions in this month
+      const monthTransactions = allTransactions.filter(tx => {
+        const t = new Date(tx.date || tx.createdAt || tx.transaction_date);
+        return t >= monthStart && t <= monthEnd;
+      });
+      transactionsCount = monthTransactions.length;
+      
+      // Count receipts in this month
+      receiptsCount = (contextReceipts || []).filter(r => {
+        const d = new Date(r.date || r.uploadDate || r.createdAt);
+        return d >= monthStart && d <= monthEnd;
+      }).length;
+    }
+    
+    return { billsCount, goalsCount, transactionsCount, receiptsCount };
+  }, [currentDate, allBills, allGoals, allTransactions, contextReceipts]);
 
   // Build dayEvents map for the month (used to render colored badges in cells)
   const dayEvents = React.useMemo(() => {
@@ -508,7 +643,7 @@ export default function CalendarPopup({
       const d = new Date(tx.date || tx.createdAt || tx.transaction_date);
       return d >= dayStart && d <= dayEnd;
     });
-    const receiptsForDay = (derivedData?.receipts || []).filter(r => {
+    const receiptsForDay = (contextReceipts || []).filter(r => {
       const d = new Date(r.date || r.uploadDate || r.createdAt);
       return d >= dayStart && d <= dayEnd;
     });
@@ -530,7 +665,7 @@ export default function CalendarPopup({
     receiptsForDay.forEach(r => addAmount(typeof r.amount === 'string' ? parseFloat(r.amount) : (r.amount || 0)));
 
     return { bills: billsForDay, goals: goalsForDay, transactions: transactionsForDay, receipts: receiptsForDay, creditsTotal, debitsTotal, events };
-  }, [selectedDay, currentDate, dayEvents, allBills, allGoals, allTransactions, derivedData]);
+  }, [selectedDay, currentDate, dayEvents, allBills, allGoals, allTransactions, contextReceipts]);
 
   return (
     <AnimatePresence>
@@ -618,25 +753,6 @@ export default function CalendarPopup({
 
                         <span className="hidden md:block w-px h-6 bg-gray-200" />
 
-                        {/* Jump directly to exact date */}
-                        <input
-                          type="date"
-                          className="bg-white rounded-full text-sm px-3 py-1.5 ring-1 ring-gray-300 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 transition"
-                          value={jumpDateInput}
-                          onChange={(e) => setJumpDateInput(e.target.value)}
-                          aria-label="Jump to date"
-                        />
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={handleJumpToDate}
-                          className="px-3 py-1.5 rounded-full shadow-sm text-sm bg-white hover:bg-gray-50 ring-1 ring-indigo-200 text-indigo-700"
-                          title="Open selected date"
-                        >
-                          Jump
-                        </Button>
-                        <span className="hidden md:block w-px h-6 bg-gray-200" />
-
                         {/* Toolbar actions on the right */}
                         <div className="ml-auto shrink-0 flex items-center gap-1.5">
                           <Button
@@ -676,48 +792,65 @@ export default function CalendarPopup({
                     <div className="mt-3 flex flex-wrap gap-4 text-xs">
                       <div className="flex items-center gap-1">
                         <div className="w-2 h-2 bg-red-500 rounded-full"></div>
-                        <span className="text-gray-600">{allBills.length} bills</span>
+                        <span className="text-gray-600">{getFilteredMonthCounts.billsCount} bills</span>
                       </div>
                       <div className="flex items-center gap-1">
                         <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                        <span className="text-gray-600">{allGoals.length} goals</span>
+                        <span className="text-gray-600">{getFilteredMonthCounts.goalsCount} goals</span>
                       </div>
                       <div className="flex items-center gap-1">
                         <div className="w-2 h-2 bg-blue-500 rounded-full"></div>
                         <span className="text-gray-600">
-                          {(() => {
-                            // Primary: use filtered allTransactions
-                            let monthSet = new Map();
-                            const inMonth = (tx) => {
-                              const d = new Date(tx.date || tx.createdAt || tx.transaction_date);
-                              return d.getMonth() === currentDate.getMonth() && d.getFullYear() === currentDate.getFullYear();
-                            };
-                            const addTx = (tx) => {
-                              const key = tx.id || `${tx.date || tx.createdAt || tx.transaction_date}-${tx.amount}-${tx.description || tx.merchant || ''}`;
-                              if (!monthSet.has(key)) monthSet.set(key, tx);
-                            };
-                            (allTransactions || []).forEach(tx => { if (inMonth(tx)) addTx(tx); });
-                            // Fallback: if nothing came through filtered pipeline, include raw plaidMonthTransactions for the month
-                            if (monthSet.size === 0 && Array.isArray(plaidMonthTransactions)) {
-                              plaidMonthTransactions.forEach(tx => { if (inMonth(tx)) addTx(tx); });
-                            }
-                            return monthSet.size;
-                          })()} transactions
+                          {getFilteredMonthCounts.transactionsCount} transactions
                         </span>
                         {(() => {
-                          // Reuse the same robust set for counts by type
-                          let monthList = [];
-                          const inMonth = (tx) => {
-                            const d = new Date(tx.date || tx.createdAt || tx.transaction_date);
-                            return d.getMonth() === currentDate.getMonth() && d.getFullYear() === currentDate.getFullYear();
-                          };
-                          (allTransactions || []).forEach(tx => { if (inMonth(tx)) monthList.push(tx); });
-                          if (monthList.length === 0 && Array.isArray(plaidMonthTransactions)) {
-                            plaidMonthTransactions.forEach(tx => { if (inMonth(tx)) monthList.push(tx); });
-                          }
-                          const incomeCount = monthList.filter(tx => (Number(tx.amount) || 0) > 0 || String(tx.type || tx.transaction_type || '').toLowerCase() === 'credit').length;
-                          const expenseCount = monthList.filter(tx => (Number(tx.amount) || 0) < 0 || String(tx.type || tx.transaction_type || '').toLowerCase() === 'debit').length;
-                          if ((monthList || []).length > 0) {
+                          // Use filtered transaction data for income/expense breakdown
+                          if (getFilteredMonthCounts.transactionsCount > 0) {
+                            const today = new Date();
+                            const currentMonth = today.getMonth();
+                            const currentYear = today.getFullYear();
+                            const viewingMonth = currentDate.getMonth();
+                            const viewingYear = currentDate.getFullYear();
+                            const isPastMonth = viewingYear < currentYear || (viewingYear === currentYear && viewingMonth < currentMonth);
+                            
+                            let monthTransactions = [];
+                            
+                            if (isPastMonth) {
+                              // For past months, only include if there were goals/bills created then
+                              const monthStart = new Date(viewingYear, viewingMonth, 1);
+                              const monthEnd = new Date(viewingYear, viewingMonth + 1, 0, 23, 59, 59);
+                              
+                              const hasGoalsInMonth = allGoals.some(goal => {
+                                const goalCreated = new Date(goal.created_at || goal.createdAt || goal.date_created);
+                                return goalCreated >= monthStart && goalCreated <= monthEnd;
+                              });
+                              
+                              const hasBillsInMonth = allBills.some(bill => {
+                                const billCreated = new Date(bill.created_at || bill.createdAt || bill.date_created);
+                                return billCreated >= monthStart && billCreated <= monthEnd;
+                              });
+                              
+                              const shouldShowData = hasGoalsInMonth || hasBillsInMonth;
+                              
+                              if (shouldShowData) {
+                                monthTransactions = allTransactions.filter(tx => {
+                                  const t = new Date(tx.date || tx.createdAt || tx.transaction_date);
+                                  return t >= monthStart && t <= monthEnd;
+                                });
+                              }
+                            } else {
+                              // For current and future months, include all transactions
+                              const monthStart = new Date(viewingYear, viewingMonth, 1);
+                              const monthEnd = new Date(viewingYear, viewingMonth + 1, 0, 23, 59, 59);
+                              monthTransactions = allTransactions.filter(tx => {
+                                const t = new Date(tx.date || tx.createdAt || tx.transaction_date);
+                                return t >= monthStart && t <= monthEnd;
+                              });
+                            }
+                            
+                            const incomeCount = monthTransactions.filter(tx => (Number(tx.amount) || 0) > 0 || String(tx.type || tx.transaction_type || '').toLowerCase() === 'credit').length;
+                            const expenseCount = monthTransactions.filter(tx => (Number(tx.amount) || 0) < 0 || String(tx.type || tx.transaction_type || '').toLowerCase() === 'debit').length;
+                            
                             return (
                               <span className="text-xs text-gray-500">
                                 ({incomeCount} income, {expenseCount} expenses)
@@ -774,6 +907,7 @@ export default function CalendarPopup({
                       const events = dayEvents[day] || [];
                       const hasDebit = events.some(e => e.color === 'red');
                       const hasCredit = events.some(e => e.color === 'green');
+                      const hasReceipt = events.some(e => e.kind === 'receipt');
                       const isToday = isCurrentMonth && day === today.getDate();
                       const isSelected = selectedDay === day;
                       
@@ -810,16 +944,23 @@ export default function CalendarPopup({
                                 )}
                                 {events.filter(e => e.color === 'green').length > 0 && (
                                   <span className="inline-block w-2 h-2 rounded-full bg-green-500" title={`${events.filter(e => e.color === 'green').length} credits`} />
-                                  )}
+                                )}
+                                {events.filter(e => e.kind === 'receipt').length > 0 && (
+                                  <Receipt className="w-3 h-3 text-blue-500" title={`${events.filter(e => e.kind === 'receipt').length} receipts captured`} />
+                                )}
                                 </div>
                             ) : null}
                             <div className="flex-1 flex items-end">
                               {events.length > 0 && (
                                 <div className="space-y-0.5">
                                   {events.slice(0,2).map((e, idx) => (
-                                    <div key={idx} className={`text-xs ${e.color === 'green' ? 'text-green-700' : 'text-red-700'}`}>
-                                      {e.color === 'green' ? '+' : '-'}{formatCurrency(e.amount)}
-                              </div>
+                                    <div key={idx} className={`text-xs ${
+                                      e.color === 'green' ? 'text-green-700' : 
+                                      e.color === 'blue' ? 'text-blue-700' : 
+                                      'text-red-700'
+                                    }`}>
+                                      {e.kind === 'receipt' ? '📄' : e.color === 'green' ? '+' : '-'}{formatCurrency(e.amount)}
+                                    </div>
                                   ))}
                                   {events.length > 2 && (
                                     <div className="text-[10px] text-gray-500">+{events.length - 2} more</div>
@@ -1154,6 +1295,74 @@ export default function CalendarPopup({
                                           <span className="text-gray-900">Total Goal Contributions:</span>
                                           <span className="text-green-600">
                                             -{formatCurrency(goalsForDay.reduce((sum, goal) => sum + (goal.monthly_contribution || goal.monthlyContribution || 0), 0))}
+                                          </span>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                ) : null;
+                              })()}
+                              
+                              {/* Receipts captured on this day */}
+                              {(() => {
+                                const { receipts: receiptsForDay } = getDetailedEventsForSelectedDay();
+                                return receiptsForDay.length > 0 ? (
+                                  <div className="bg-white p-4 rounded-lg border border-blue-200">
+                                    <div className="flex items-center gap-2 mb-3">
+                                      <Receipt className="w-4 h-4 text-blue-500" />
+                                      <h4 className="font-semibold text-gray-900">Receipts Captured ({receiptsForDay.length})</h4>
+                                    </div>
+                                    <div className="space-y-3">
+                                      {receiptsForDay.map((receipt, index) => {
+                                        const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
+                                        const vendorName = receipt.vendorName || receipt.merchant || 'Receipt';
+                                        const category = receipt.category || 'Other';
+                                        const uploadDate = receipt.uploadDate || receipt.createdAt || receipt.date;
+                                        
+                                        return (
+                                          <div key={receipt.id || index} className="p-3 rounded-lg border-l-4 border-l-blue-400 bg-blue-50">
+                                            <div className="flex justify-between items-start">
+                                              <div className="flex-1 min-w-0">
+                                                <div className="font-medium text-gray-900 text-sm truncate">
+                                                  📄 {vendorName}
+                                                </div>
+                                                <div className="text-xs text-gray-600 mt-1">
+                                                  {category}
+                                                </div>
+                                                {receipt.description && (
+                                                  <div className="text-xs text-gray-500 mt-1">
+                                                    {receipt.description}
+                                                  </div>
+                                                )}
+                                                <div className="text-xs text-gray-500 mt-1">
+                                                  Captured: {new Date(uploadDate).toLocaleString('en-US', {
+                                                    month: 'short',
+                                                    day: 'numeric',
+                                                    hour: '2-digit',
+                                                    minute: '2-digit'
+                                                  })}
+                                                </div>
+                                              </div>
+                                              <div className="text-right ml-3">
+                                                <div className="font-semibold text-blue-600 text-sm">
+                                                  -{formatCurrency(amount)}
+                                                </div>
+                                                <div className="text-xs text-gray-500">
+                                                  Expense
+                                                </div>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        );
+                                      })}
+                                      <div className="border-t pt-3 mt-3">
+                                        <div className="flex justify-between items-center text-sm font-semibold">
+                                          <span className="text-gray-900">Total Receipt Amount:</span>
+                                          <span className="text-blue-600">
+                                            -{formatCurrency(receiptsForDay.reduce((sum, receipt) => {
+                                              const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
+                                              return sum + amount;
+                                            }, 0))}
                                           </span>
                                         </div>
                                       </div>

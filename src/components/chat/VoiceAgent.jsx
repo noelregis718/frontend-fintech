@@ -26,6 +26,9 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null }) => {
     const [isSpeaking, setIsSpeaking] = useState(false);
     const [isListening, setIsListening] = useState(false);
     const [isMuted, setIsMuted] = useState(false);
+    const [uiLevel, setUiLevel] = useState(0); // UI-only mic level (0..1)
+    // Eye animation state (pupil offsets and overall eye roll)
+    const [eyeState, setEyeState] = useState({ dx: 0, dy: 0, roll: 0 });
 
     // Transcripts
     const [transcripts, setTranscripts] = useState([]);
@@ -81,6 +84,16 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null }) => {
                             maxAmplitude = absSample;
                         }
                     }
+
+                    // Broadcast UI level for mascot animation (0..1)
+                    try {
+                        window.dispatchEvent(new CustomEvent('voice-level', { detail: { level: Math.min(1, maxAmplitude * 2) } }));
+                    } catch {}
+                    // Local UI level with light smoothing
+                    setUiLevel(prev => {
+                        const target = Math.min(1, maxAmplitude * 2);
+                        return prev * 0.8 + target * 0.2;
+                    });
 
                     // Track silence/speech state
                     if (maxAmplitude >= SILENCE_THRESHOLD) {
@@ -185,6 +198,7 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null }) => {
                 setIsConnected(true);
                 setIsConnecting(false);
                 setIsListening(true);
+                try { window.dispatchEvent(new CustomEvent('voice-state', { detail: { connected: true, listening: true, speaking: false } })); } catch {}
             };
 
             ws.onmessage = (event) => {
@@ -196,6 +210,7 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null }) => {
                 console.error('WebSocket readyState:', ws.readyState);
                 console.error('WebSocket URL:', wsUrl);
                 setError('Connection error occurred');
+                try { window.dispatchEvent(new CustomEvent('voice-state', { detail: { connected: false } })); } catch {}
             };
 
             ws.onclose = (event) => {
@@ -204,6 +219,7 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null }) => {
                 setIsConnected(false);
                 setIsListening(false);
                 cleanupAudio();
+                try { window.dispatchEvent(new CustomEvent('voice-state', { detail: { connected: false, listening: false, speaking: false } })); } catch {}
             };
 
         } catch (err) {
@@ -235,10 +251,16 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null }) => {
                     playAudioQueue();
                 }
                 setIsSpeaking(true);
+                // Eyes look up with a slight roll while the assistant speaks
+                setEyeState({ dx: 1.5, dy: -3, roll: 8 });
+                try { window.dispatchEvent(new CustomEvent('voice-state', { detail: { speaking: true, listening: false } })); } catch {}
                 break;
 
             case 'audio.done':
                 setIsSpeaking(false);
+                // Return to listening look
+                setEyeState({ dx: -1, dy: 2.5, roll: -6 });
+                try { window.dispatchEvent(new CustomEvent('voice-state', { detail: { speaking: false, listening: true } })); } catch {}
                 break;
 
             case 'transcript.user':
@@ -247,6 +269,8 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null }) => {
                     text: message.text,
                     timestamp: new Date()
                 }]);
+                // While user talks, glance down-left
+                setEyeState({ dx: -2, dy: 3, roll: -8 });
                 break;
 
             case 'text.delta':
@@ -571,53 +595,115 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null }) => {
                         )}
                     </AnimatePresence>
 
-                    {/* Voice Wave Animation */}
+                    {/* Mascot Animation (replaces voice bars) */}
                     <motion.div 
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: 0.2 }}
                         className="flex flex-col items-center justify-center py-8 mb-6"
                     >
-                        <div className="relative">
-                            {/* Voice Wave Visualization */}
-                            <div className="flex items-center gap-1 mb-4">
-                                {[1, 2, 3, 4, 5, 4, 3, 2, 1].map((height, index) => (
-                                    <motion.div
-                                        key={index}
-                                        animate={isListening || isSpeaking ? {
-                                            scaleY: [0.3, height * 0.3, 0.3]
-                                        } : { scaleY: 0.1 }}
-                                        transition={{
-                                            duration: 0.6,
-                                            repeat: isListening || isSpeaking ? Infinity : 0,
-                                            delay: index * 0.1,
-                                            ease: "easeInOut"
-                                        }}
-                                        className="w-1 bg-gradient-to-t from-blue-500 to-purple-500 rounded-full"
-                                        style={{ height: `${height * 8}px` }}
+                        <motion.div
+                            animate={{ 
+                                // Stronger baseline jump and squash/stretch
+                                y: -34 * Math.min(1, (isSpeaking ? 0.55 : isListening ? 0.35 : 0) + uiLevel),
+                                scaleX: 1 + 0.16 * Math.min(1, (isSpeaking || isListening ? 0.4 : 0) + uiLevel),
+                                scaleY: 1 - 0.16 * Math.min(1, (isSpeaking || isListening ? 0.4 : 0) + uiLevel)
+                            }}
+                            transition={{ type: 'spring', stiffness: 320, damping: 16 }}
+                            className="relative"
+                            aria-hidden
+                        >
+                            <svg width="220" height="220" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
+                                <defs>
+                                    <radialGradient id="fuzzModal" cx="50%" cy="40%" r="60%">
+                                        <stop offset="0%" stopColor="#b39ddb" />
+                                        <stop offset="100%" stopColor="#7e57c2" />
+                                    </radialGradient>
+                                </defs>
+                                {/* Spikes */}
+                                {Array.from({ length: 24 }).map((_, i) => {
+                                    const angle = (i / 24) * Math.PI * 2;
+                                    const x1 = 50 + Math.cos(angle) * 34;
+                                    const y1 = 55 + Math.sin(angle) * 34;
+                                    const x2 = 50 + Math.cos(angle) * 44;
+                                    const y2 = 55 + Math.sin(angle) * 44;
+                                    return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#6a1b9a" strokeWidth="2.2" strokeLinecap="round" />
+                                })}
+                                {/* Body */}
+                                <circle cx="50" cy="55" r="36" fill="url(#fuzzModal)" />
+                                {/* Eyes with blinks and gaze control */}
+                                <motion.g animate={{ rotate: eyeState.roll }} transformOrigin="50 50">
+                                    {/* Eye whites: blink when idle; squint/widen rhythm when speaking */}
+                                    <motion.ellipse
+                                        cx="38" cy="48" rx="7" ry="9" fill="#fff"
+                                        animate={isSpeaking ? { scaleY: [1, 0.7, 1.1, 1] } : { scaleY: [1, 1, 0.05, 1] }}
+                                        transition={isSpeaking ? { duration: 0.6, repeat: Infinity, ease: 'easeInOut' } : { duration: 0.18, repeat: Infinity, repeatDelay: 3.4 }}
                                     />
-                                ))}
-                            </div>
-                            
-                            {/* Status Text */}
-                            <motion.div
-                                key={isListening ? 'listening' : isSpeaking ? 'speaking' : isConnected ? 'connected' : 'disconnected'}
-                                initial={{ opacity: 0, y: 10 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                className="text-center"
-                            >
-                                <p className="text-lg font-semibold text-gray-800 mb-1">
-                                    {isListening ? 'Listening...' : 
-                                     isSpeaking ? 'Speaking...' : 
-                                     isConnected ? 'Ready to chat' : 'Not connected'}
-                                </p>
-                                <p className="text-sm text-gray-600">
-                                    {isListening ? 'Speak naturally into your microphone' :
-                                     isSpeaking ? 'AI is responding to your message' :
-                                     isConnected ? 'Click the microphone to start talking' : 'Click connect to start'}
-                                </p>
-                            </motion.div>
-                        </div>
+                                    <motion.ellipse
+                                        cx="62" cy="48" rx="7" ry="9" fill="#fff"
+                                        animate={isSpeaking ? { scaleY: [1, 0.7, 1.1, 1] } : { scaleY: [1, 1, 0.05, 1] }}
+                                        transition={isSpeaking ? { duration: 0.6, repeat: Infinity, ease: 'easeInOut', delay: 0.1 } : { duration: 0.18, repeat: Infinity, repeatDelay: 4.6 }}
+                                    />
+                                    {/* Pupils follow dx/dy; when speaking, travel top-to-bottom loop */}
+                                    <motion.circle
+                                        cx={38 + eyeState.dx}
+                                        animate={isSpeaking ? { cy: [48.5 + eyeState.dy - 2, 52.5 + eyeState.dy + 2, 49.5 + eyeState.dy] } : { cy: 50.5 + eyeState.dy }}
+                                        transition={isSpeaking ? { duration: 0.9, repeat: Infinity, ease: 'easeInOut' } : { type: 'tween', duration: 0.15 }}
+                                        r="3.2" fill="#4527a0"
+                                    />
+                                    <motion.circle
+                                        cx={62 + eyeState.dx}
+                                        animate={isSpeaking ? { cy: [48.5 + eyeState.dy - 2, 52.5 + eyeState.dy + 2, 49.5 + eyeState.dy] } : { cy: 50.5 + eyeState.dy }}
+                                        transition={isSpeaking ? { duration: 0.9, repeat: Infinity, ease: 'easeInOut', delay: 0.05 } : { type: 'tween', duration: 0.15 }}
+                                        r="3.2" fill="#4527a0"
+                                    />
+                                </motion.g>
+                                {/* Mouth reacts to level with visible teeth */}
+                                {(() => {
+                                    // Baseline openness when speaking so mouth visibly opens even without mic input
+                                    const baseOpen = isSpeaking ? 0.45 : 0;
+                                    const openness = Math.min(1, baseOpen + uiLevel);
+                                    const open = openness > 0.05 && (isSpeaking || isListening);
+                                    const rx = open ? 6 + 10 * openness : 9;
+                                    const ry = open ? 3 + 10 * openness : 2.2;
+                                    const cy = open ? 66 : 63;
+                                    const teethHeight = Math.max(1.2, 3.5 + 6 * openness);
+                                    return (
+                                        <g>
+                                            {/* Outer mouth */}
+                                            <ellipse cx="50" cy={cy} rx={rx} ry={ry} fill="#4527a0" />
+                                            {/* Teeth (top) */}
+                                            {open && (
+                                                <rect x={50 - rx + 1.2} y={cy - ry + 0.8} width={(rx - 1.2) * 2} height={Math.min(ry, teethHeight)} rx="1" ry="1" fill="#ffffff" />
+                                            )}
+                                            {/* Tongue hint when very open */}
+                                            {open && openness > 0.35 && (
+                                                <ellipse cx="50" cy={cy + ry / 2} rx={rx * 0.45} ry={ry * 0.35} fill="#8e24aa" />
+                                            )}
+                                        </g>
+                                    );
+                                })()}
+                            </svg>
+                        </motion.div>
+
+                        {/* Status Text */}
+                        <motion.div
+                            key={isListening ? 'listening' : isSpeaking ? 'speaking' : isConnected ? 'connected' : 'disconnected'}
+                            initial={{ opacity: 0, y: 10 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="text-center mt-4"
+                        >
+                            <p className="text-lg font-semibold text-gray-800 mb-1">
+                                {isListening ? 'Listening...' : 
+                                    isSpeaking ? 'Speaking...' : 
+                                    isConnected ? 'Ready to chat' : 'Not connected'}
+                            </p>
+                            <p className="text-sm text-gray-600">
+                                {isListening ? 'Speak naturally into your microphone' :
+                                    isSpeaking ? 'AI is responding to your message' :
+                                    isConnected ? 'Click the microphone to start talking' : 'Click connect to start'}
+                            </p>
+                        </motion.div>
                     </motion.div>
 
                     {/* Function Call Indicator */}

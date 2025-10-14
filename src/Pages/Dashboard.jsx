@@ -14,33 +14,39 @@ import { useAdvancedSearch } from "../hooks/useAdvancedSearch";
 import FloatingChatButton from "../components/chat/FloatingChatButton";
 
 import { useAuth } from "../services/auth/AuthContext";
-import { useDashboardPlaid } from "../hooks/useDashboardPlaid";
+import { useFinancialDataContext } from "../contexts/FinancialDataContext";
 
 export default function Dashboard() {
   const { user, isAuthenticated, loading: authLoading } = useAuth();
 
   console.log('🔄 Dashboard: Component rendered, isAuthenticated:', isAuthenticated, 'authLoading:', authLoading);
 
-  // Use the same pattern as Transactions tab
+  // Use centralized financial data context
   const {
     plaidAccounts,
     plaidTotalBalance,
     plaidDerivedData,
-    loading: plaidLoading,
-    error: plaidError,
-    refetch: refetchPlaid
-  } = useDashboardPlaid();
+    plaidLoading,
+    plaidError,
+    transactions: realTransactions,
+    transactionsLoading,
+    transactionsError,
+    refetchPlaid,
+    refetchTransactions,
+    refetchAll
+  } = useFinancialDataContext();
 
-  console.log('🔄 Dashboard: Plaid data from hook:', {
+  console.log('🔄 Dashboard: Financial data from context:', {
     accounts: plaidAccounts?.length || 0,
     totalBalance: plaidTotalBalance || 0,
-    loading: plaidLoading,
-    error: plaidError,
-    plaidAccounts,
-    plaidDerivedData
+    transactionsCount: realTransactions?.length || 0,
+    plaidLoading,
+    transactionsLoading,
+    plaidError,
+    transactionsError
   });
 
-  const isLoading = authLoading || plaidLoading;
+  const isLoading = authLoading || plaidLoading || transactionsLoading;
 
   // Advanced search state
   const [showAdvancedSearch, setShowAdvancedSearch] = useState(false);
@@ -118,10 +124,22 @@ export default function Dashboard() {
           >
             <div className="grid lg:grid-cols-3 gap-3">
               <div className="lg:col-span-2">
-                <AIInsights transactions={[]} analytics={{}} />
+                <AIInsights 
+                  transactions={realTransactions || []} 
+                  analytics={{
+                    totalTransactions: realTransactions?.length || 0,
+                    totalIncome: realTransactions?.filter(tx => (tx.type || '').toLowerCase().includes('income') || (tx.type || '').toLowerCase().includes('credit')).reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0) || 0,
+                    totalExpenses: realTransactions?.filter(tx => !(tx.type || '').toLowerCase().includes('income') && !(tx.type || '').toLowerCase().includes('credit')).reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0) || 0
+                  }} 
+                />
               </div>
               <div className="lg:col-span-1">
-                <SmartNudges onAdvancedSearch={() => setShowAdvancedSearch(true)} />
+                <SmartNudges 
+                  onAdvancedSearch={() => setShowAdvancedSearch(true)} 
+                  transactions={realTransactions || []}
+                  loading={transactionsLoading}
+                  error={transactionsError}
+                />
               </div>
             </div>
           </motion.div>

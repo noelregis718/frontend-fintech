@@ -24,9 +24,8 @@ import { useAuth } from "../services/auth/AuthContext";
 import { useBills } from "../hooks/useBills";
 import { useGoals } from "../hooks/useGoals";
 import { useTransactions } from "../hooks/useTransactions";
-import { useFinancialData } from "../hooks/useFinancialData";
 import { useReceipts } from "../hooks/useReceipts";
-import { useDashboardPlaid } from "../hooks/useDashboardPlaid";
+import { useFinancialDataContext } from "../contexts/FinancialDataContext";
 import userService from "../services/api/userService";
 import VoiceAgent from "../components/chat/VoiceAgent";
 import VoiceChatButton from "../components/ui/VoiceChatButton";
@@ -278,17 +277,18 @@ export default function Chat() {
   const { goals: liveGoals = [] } = useGoals({}, isAuthenticated);
   const { data: billsRaw } = useBills({}, isAuthenticated);
   const { transactions: liveTransactions = [] } = useTransactions({ limit: 200 }, isAuthenticated);
-  const { financialSummary: liveSummary } = useFinancialData({ isAuthenticated });
+  // Use centralized financial data instead of separate hook
+  const { plaidDerivedData: liveSummary } = useFinancialDataContext();
 
   // Add Plaid account data hook (same pattern as User page)
   const {
     plaidAccounts: chatPlaidAccounts,
     plaidTotalBalance: chatPlaidTotalBalance,
     plaidDerivedData: chatPlaidDerivedData,
-    loading: chatPlaidLoading,
-    error: chatPlaidError,
-    refetch: refetchChatPlaid
-  } = useDashboardPlaid();
+    plaidLoading: chatPlaidLoading,
+    plaidError: chatPlaidError,
+    refetchPlaid: refetchChatPlaid
+  } = useFinancialDataContext();
 
   // Add user profile data hook
   const [userProfile, setUserProfile] = useState(null);

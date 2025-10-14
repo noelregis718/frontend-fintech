@@ -20,12 +20,17 @@ import {
   Scissors,
   Search
 } from "lucide-react";
-import { useDashboardPlaid } from '../../hooks/useDashboardPlaid';
+import { useFinancialDataContext } from '../../contexts/FinancialDataContext';
 
-export default function SmartNudges({ onAdvancedSearch }) {
+export default function SmartNudges({ onAdvancedSearch, transactions: passedTransactions, loading: passedLoading, error: passedError }) {
   const [txLoading, setTxLoading] = React.useState(false);
   const [txError, setTxError] = React.useState(null);
   const [transactions, setTransactions] = React.useState([]);
+  
+  // Use passed transactions if available, otherwise use local state
+  const displayTransactions = passedTransactions || transactions;
+  const displayLoading = passedLoading !== undefined ? passedLoading : txLoading;
+  const displayError = passedError !== undefined ? passedError : txError;
   const [showAll, setShowAll] = React.useState(false);
   const [showCreate, setShowCreate] = React.useState(false);
   const [createLoading, setCreateLoading] = React.useState(false);
@@ -36,7 +41,7 @@ export default function SmartNudges({ onAdvancedSearch }) {
   const [popupSpending, setPopupSpending] = React.useState(null);
   const [popupDuplicates, setPopupDuplicates] = React.useState(null);
   const [showBulkModal, setShowBulkModal] = React.useState(false);
-  const [bulkCategory, setBulkCategory] = React.useState('Clothes');
+  const [bulkCategory, setBulkCategory] = React.useState('');
   const [bulkLoading, setBulkLoading] = React.useState(false);
   const [aiLoading, setAiLoading] = React.useState(false);
   const [popupSelected, setPopupSelected] = React.useState(null);
@@ -235,13 +240,13 @@ export default function SmartNudges({ onAdvancedSearch }) {
       {
         amount: '',
         description: '',
-        category: 'Food & Dining',
+        category: 'Other',
         notes: ''
       },
       {
         amount: '',
         description: '',
-        category: 'Household',
+        category: 'Other',
         notes: ''
       }
     ]);
@@ -348,16 +353,16 @@ export default function SmartNudges({ onAdvancedSearch }) {
   };
 
   const [createForm, setCreateForm] = React.useState({
-    amount: 10,
-    description: 'T-Shirt',
-    merchant: 'Walmart',
-    category: 'Clothes',
-    type: 'credit',
+    amount: 0,
+    description: '',
+    merchant: '',
+    category: '',
+    type: 'debit',
     date: new Date().toISOString().slice(0,10)
   });
 
   // Connected accounts used to filter transactions
-  const { plaidAccounts } = useDashboardPlaid();
+  const { plaidAccounts } = useFinancialDataContext();
   // Build fast lookup sets for filtering
   const allowedAccountIds = React.useMemo(() => new Set((plaidAccounts || []).map(a => a.account_id || a.id).filter(Boolean)), [plaidAccounts]);
   const allowedItemIds = React.useMemo(() => new Set((plaidAccounts || []).map(a => a.item_id || a.plaid_item_id || a.itemId).filter(Boolean)), [plaidAccounts]);
@@ -378,10 +383,15 @@ export default function SmartNudges({ onAdvancedSearch }) {
       }
       let list = res?.data?.data?.transactions || res?.data?.transactions || [];
       list = Array.isArray(list) ? list : [];
-      // Filter by currently connected Plaid accounts
+      // Filter by currently connected Plaid accounts (but keep receipt transactions)
       try {
         if (allowedAccountIds.size > 0 || allowedItemIds.size > 0) {
           list = list.filter(tx => {
+            // Always include receipt transactions
+            if (tx.source === 'receipt' || tx.isReceipt) {
+              return true;
+            }
+            
             const txAccountId = tx.account_id || tx.accountId || tx.account?.account_id || tx.account?.id || null;
             const txItemId = tx.item_id || tx.plaid_item_id || tx.itemId || tx.account?.item_id || null;
             if (txAccountId && allowedAccountIds.size > 0) return allowedAccountIds.has(txAccountId);
@@ -401,20 +411,27 @@ export default function SmartNudges({ onAdvancedSearch }) {
   }, [allowedAccountIds, allowedItemIds]);
 
   React.useEffect(() => {
-    fetchTransactions();
+    // Only fetch transactions if no passed transactions are provided
+    if (!passedTransactions) {
+      fetchTransactions();
+    }
     fetchAnalytics();
     const handler = () => {
-      fetchTransactions();
+      if (!passedTransactions) {
+        fetchTransactions();
+      }
       fetchAnalytics();
     };
     window.addEventListener('ankfin:transactions:refresh', handler);
     return () => window.removeEventListener('ankfin:transactions:refresh', handler);
-  }, [fetchTransactions, fetchAnalytics]);
+  }, [fetchTransactions, fetchAnalytics, passedTransactions]);
 
   // Keep the filter in sync with connected accounts
   React.useEffect(() => {
-    fetchTransactions();
-  }, [allowedAccountIds, allowedItemIds]);
+    if (!passedTransactions) {
+      fetchTransactions();
+    }
+  }, [allowedAccountIds, allowedItemIds, passedTransactions, fetchTransactions]);
 
   return (
     <>
@@ -426,7 +443,7 @@ export default function SmartNudges({ onAdvancedSearch }) {
             <span className="text-sm font-semibold text-gray-800 whitespace-nowrap">Transactions</span>
           </div>
           <div className="flex items-center">
-            <button onClick={() => { setShowAll(true); fetchPopupData('week'); }} title="Know more"
+            <button onClick={() => { setShowAll(true); }} title="Know more"
               className="text-[11px] text-gray-600 hover:text-indigo-600 focus:outline-none inline-flex items-center gap-1">
               <Info className="w-3.5 h-3.5" /> Know More
             </button>
@@ -470,13 +487,13 @@ export default function SmartNudges({ onAdvancedSearch }) {
             </div>
           </div>
 
-          {txLoading ? (
+          {displayLoading ? (
             <div className="flex items-center gap-2 text-gray-600">
               <Loader2 className="w-4 h-4 animate-spin" /> Loading...
             </div>
-          ) : txError ? (
-            <p className="text-sm text-red-600">{txError}</p>
-          ) : transactions.length === 0 ? (
+          ) : displayError ? (
+            <p className="text-sm text-red-600">{displayError}</p>
+          ) : displayTransactions.length === 0 ? (
             <div className="flex items-center gap-2 text-gray-500">
               <FileText className="w-4 h-4" /> No transactions found.
             </div>
@@ -486,7 +503,7 @@ export default function SmartNudges({ onAdvancedSearch }) {
               style={{ maxHeight: 320, scrollbarWidth: 'thin', scrollbarColor: '#d1d5db #f3f4f6' }}
             >
               <ul className="divide-y divide-gray-100">
-              {transactions.map((tx) => {
+              {displayTransactions.map((tx) => {
                 const isCredit = (tx.type || '').toLowerCase() === 'credit';
                 const amount = Number(tx.amount) || 0;
                 const categoryRaw = (tx.category || tx.category_name || tx.subcategory || '').toString();
@@ -506,6 +523,11 @@ export default function SmartNudges({ onAdvancedSearch }) {
                         <div>
                           <div className="flex items-center gap-2">
                             <p className="text-sm font-semibold text-gray-900 line-clamp-1">{tx.description || tx.merchant || 'Transaction'}</p>
+                            {(tx.source === 'receipt' || tx.isReceipt) && (
+                              <Badge variant="secondary" className="text-xs px-1.5 py-0.5 bg-blue-100 text-blue-700">
+                                Receipt
+                              </Badge>
+                            )}
                             {typeLabel && (
                               <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-700 tracking-wide">
                                 {typeLabel.replace(/\b\w/g, c => c.toUpperCase())}
@@ -564,56 +586,82 @@ export default function SmartNudges({ onAdvancedSearch }) {
                   Bulk Updates
                 </button>
                 <div className="rounded-md bg-gray-100 p-0.5">
-                  <button onClick={() => fetchPopupData('week')} className={`px-2 py-1 text-xs rounded ${popupPeriod==='week' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-600'}`}>Week</button>
-                  <button onClick={() => fetchPopupData('month')} className={`px-2 py-1 text-xs rounded ${popupPeriod==='month' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-600'}`}>Month</button>
-                  <button onClick={() => fetchPopupData('quarter')} className={`px-2 py-1 text-xs rounded ${popupPeriod==='quarter' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-600'}`}>Quarter</button>
-                  <button onClick={() => fetchPopupData('year')} className={`px-2 py-1 text-xs rounded ${popupPeriod==='year' ? 'bg-white shadow-sm text-gray-900' : 'text-gray-600'}`}>Year</button>
+                  <span className="px-2 py-1 text-xs text-gray-600">All Transactions</span>
                 </div>
                 <button onClick={() => setShowAll(false)} className="p-1 text-gray-500 hover:text-gray-700 focus:outline-none">
                   <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
-            {(popupAnalytics || popupSpending) && (
+            {displayTransactions.length > 0 && (
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3 p-4 border-b border-gray-200 flex-shrink-0">
                 <div className="rounded-lg bg-gray-50 p-3">
                   <p className="text-xs text-gray-500">Total Transactions</p>
-                  <p className="text-sm font-semibold text-gray-900">{popupAnalytics?.statistics?.totalTransactions ?? 0}</p>
+                  <p className="text-sm font-semibold text-gray-900">{displayTransactions.length}</p>
                 </div>
                 <div className="rounded-lg bg-emerald-50 p-3">
                   <p className="text-xs text-emerald-700">Total Income</p>
-                  <p className="text-sm font-semibold text-emerald-700">${(popupAnalytics?.statistics?.totalIncome ?? 0).toLocaleString()}</p>
+                  <p className="text-sm font-semibold text-emerald-700">${displayTransactions
+                    .filter(tx => (tx.type || '').toLowerCase().includes('income') || (tx.type || '').toLowerCase().includes('credit'))
+                    .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0)
+                    .toLocaleString()}</p>
                 </div>
                 <div className="rounded-lg bg-rose-50 p-3">
                   <p className="text-xs text-rose-700">Total Expenses</p>
-                  <p className="text-sm font-semibold text-rose-700">${(popupAnalytics?.statistics?.totalExpenses ?? 0).toLocaleString()}</p>
+                  <p className="text-sm font-semibold text-rose-700">${displayTransactions
+                    .filter(tx => !(tx.type || '').toLowerCase().includes('income') && !(tx.type || '').toLowerCase().includes('credit'))
+                    .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0)
+                    .toLocaleString()}</p>
                 </div>
                 <div className="rounded-lg bg-indigo-50 p-3">
                   <p className="text-xs text-indigo-700">Net Cash Flow</p>
-                  <p className="text-sm font-semibold text-indigo-700">${(popupAnalytics?.statistics?.netCashFlow ?? 0).toLocaleString()}</p>
+                  <p className="text-sm font-semibold text-indigo-700">${(displayTransactions
+                    .filter(tx => (tx.type || '').toLowerCase().includes('income') || (tx.type || '').toLowerCase().includes('credit'))
+                    .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0) - 
+                    displayTransactions
+                    .filter(tx => !(tx.type || '').toLowerCase().includes('income') && !(tx.type || '').toLowerCase().includes('credit'))
+                    .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0)
+                  ).toLocaleString()}</p>
                 </div>
               </div>
             )}
-            {popupSpending && (
-              <div className="p-4 border-b border-gray-200 flex-shrink-0">
-                <div className="flex items-center justify-between">
-                  <p className="text-sm font-medium text-gray-900">Spending by Category</p>
-                  <span className="text-xs text-gray-600">Total: ${ (popupSpending.totalSpending ?? 0).toLocaleString() }</span>
+            {displayTransactions.length > 0 && (() => {
+              // Calculate spending by category from real transactions
+              const categorySpending = displayTransactions.reduce((acc, tx) => {
+                const category = tx.category || tx.category_name || 'Uncategorized';
+                const amount = Number(tx.amount) || 0;
+                if (!acc[category]) {
+                  acc[category] = 0;
+                }
+                acc[category] += amount;
+                return acc;
+              }, {});
+
+              const categoryArray = Object.entries(categorySpending)
+                .map(([category, amount]) => ({ category, amount }))
+                .sort((a, b) => b.amount - a.amount);
+
+              return (
+                <div className="p-4 border-b border-gray-200 flex-shrink-0">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm font-medium text-gray-900">Spending by Category</p>
+                    <span className="text-xs text-gray-600">Total: ${Object.values(categorySpending).reduce((sum, amount) => sum + amount, 0).toLocaleString()}</span>
+                  </div>
+                  {categoryArray.length > 0 ? (
+                    <ul className="mt-2 grid grid-cols-1 md:grid-cols-2 gap-2">
+                      {categoryArray.map((c, i) => (
+                        <li key={i} className="flex items-center justify-between bg-gray-50 rounded-md p-2">
+                          <span className="text-sm text-gray-700">{c.category}</span>
+                          <span className="text-sm font-semibold text-gray-900">${c.amount.toLocaleString()}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="mt-2 text-xs text-gray-500">No category data available.</p>
+                  )}
                 </div>
-                {Array.isArray(popupSpending.categories) && popupSpending.categories.length > 0 ? (
-                  <ul className="mt-2 grid grid-cols-1 md:grid-cols-2 gap-2">
-                    {popupSpending.categories.map((c, i) => (
-                      <li key={i} className="flex items-center justify-between bg-gray-50 rounded-md p-2">
-                        <span className="text-sm text-gray-700">{c.category || 'Uncategorized'}</span>
-                        <span className="text-sm font-semibold text-gray-900">${(c.amount ?? 0).toLocaleString()}</span>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="mt-2 text-xs text-gray-500">No category data for this period.</p>
-                )}
-              </div>
-            )}
+              );
+            })()}
             {popupDuplicates && Array.isArray(popupDuplicates.duplicates) && (
               <div className="p-4 border-b border-gray-200 flex-shrink-0">
                 <div className="flex items-center justify-between">
@@ -702,19 +750,22 @@ export default function SmartNudges({ onAdvancedSearch }) {
                 scrollbarWidth: 'thin',
                 scrollbarColor: '#d1d5db #f3f4f6'
               }}
-              onLoad={() => fetchPopupData(popupPeriod)}
             >
-              {popupTxLoading ? (
+              {displayLoading ? (
                 <div className="p-4 flex items-center gap-2 text-gray-600">
                   <Loader2 className="w-4 h-4 animate-spin" /> Loading...
                 </div>
-              ) : popupTransactions.length === 0 ? (
+              ) : displayError ? (
+                <div className="p-4 flex items-center gap-2 text-red-600">
+                  <FileText className="w-4 h-4" /> {displayError}
+                </div>
+              ) : displayTransactions.length === 0 ? (
                 <div className="p-4 flex items-center gap-2 text-gray-500">
                   <FileText className="w-4 h-4" /> No transactions found.
                 </div>
               ) : (
                 <ul className="divide-y divide-gray-200 min-h-0 pb-2">
-                  {popupTransactions.map((tx) => {
+                  {displayTransactions.map((tx) => {
                     const isCredit = (tx.type || '').toLowerCase() === 'credit';
                     const amount = Number(tx.amount) || 0;
                     return (
@@ -725,7 +776,14 @@ export default function SmartNudges({ onAdvancedSearch }) {
                               {isCredit ? <ArrowDownRight className="w-4 h-4" /> : <ArrowUpRight className="w-4 h-4" />}
                             </div>
                             <div>
-                              <p className="text-sm font-medium text-gray-900 line-clamp-1">{tx.description || tx.merchant || 'Transaction'}</p>
+                              <div className="flex items-center gap-2">
+                                <p className="text-sm font-medium text-gray-900 line-clamp-1">{tx.description || tx.merchant || 'Transaction'}</p>
+                                {(tx.source === 'receipt' || tx.isReceipt) && (
+                                  <Badge variant="secondary" className="text-xs px-1.5 py-0.5 bg-blue-100 text-blue-700">
+                                    Receipt
+                                  </Badge>
+                                )}
+                              </div>
                               <div className="flex items-center gap-2 text-xs text-gray-500">
                                 <Calendar className="w-3 h-3" />
                                 <span>{tx.date ? new Date(tx.date).toLocaleDateString() : '—'}</span>

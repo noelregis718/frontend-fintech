@@ -73,6 +73,18 @@ export class AuthService {
 		}
 	}
 
+	static async requestPasswordChangeVerification(payload) {
+		console.log('🚀 AuthService.requestPasswordChangeVerification - Calling real backend:', payload);
+		try {
+			const response = await apiClient.post('/auth/request-password-change-verification', payload);
+			console.log('✅ AuthService.requestPasswordChangeVerification - Response:', response.data);
+			return response;
+		} catch (error) {
+			console.error('❌ AuthService.requestPasswordChangeVerification - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
 	static async changePassword(payload) {
 		console.log('🚀 AuthService.changePassword - Calling real backend:', payload);
 		try {

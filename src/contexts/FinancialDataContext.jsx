@@ -1,0 +1,340 @@
+import React, { createContext, useContext, useCallback, useEffect, useState } from 'react';
+import { useAuth } from '../services/auth/AuthContext';
+import { BalanceService } from '../services/api/balanceService';
+import { TransactionService } from '../services/api/transactionService';
+import { PlaidService } from '../services/api/plaidService';
+import { ReceiptService } from '../services/api/receiptService';
+
+const FinancialDataContext = createContext();
+
+export const useFinancialDataContext = () => {
+  const context = useContext(FinancialDataContext);
+  if (!context) {
+    throw new Error('useFinancialDataContext must be used within a FinancialDataProvider');
+  }
+  return context;
+};
+
+export const FinancialDataProvider = ({ children }) => {
+  const { isAuthenticated, loading: authLoading } = useAuth();
+  
+  // State for all financial data
+  const [plaidData, setPlaidData] = useState({
+    accounts: [],
+    totalBalance: 0,
+    derivedData: {},
+    loading: false,
+    error: null
+  });
+  
+  const [transactionsData, setTransactionsData] = useState({
+    transactions: [],
+    loading: false,
+    error: null
+  });
+  
+  const [plaidItemsData, setPlaidItemsData] = useState({
+    items: [],
+    balances: [],
+    loading: false,
+    error: null
+  });
+  
+  const [receiptsData, setReceiptsData] = useState({
+    receipts: [],
+    loading: false,
+    error: null
+  });
+  
+  // Track if data is already being fetched to prevent multiple calls
+  const [isFetchingPlaid, setIsFetchingPlaid] = useState(false);
+  const [isFetchingTransactions, setIsFetchingTransactions] = useState(false);
+  const [isFetchingPlaidItems, setIsFetchingPlaidItems] = useState(false);
+  const [isFetchingReceipts, setIsFetchingReceipts] = useState(false);
+
+  // Fetch Plaid balance data
+  const fetchPlaidData = useCallback(async () => {
+    if (!isAuthenticated || isFetchingPlaid) return;
+    
+    setIsFetchingPlaid(true);
+    setPlaidData(prev => ({ ...prev, loading: true, error: null }));
+    
+    try {
+      const response = await BalanceService.getBalanceSummary();
+      const summary = response.data;
+      
+      if (summary && summary.accounts) {
+        setPlaidData({
+          accounts: summary.accounts,
+          totalBalance: summary.totalBalance,
+          derivedData: summary.derivedData,
+          loading: false,
+          error: null
+        });
+      } else {
+        setPlaidData({
+          accounts: [],
+          totalBalance: 0,
+          derivedData: {},
+          loading: false,
+          error: 'No balance data available'
+        });
+      }
+    } catch (error) {
+      setPlaidData(prev => ({
+        ...prev,
+        loading: false,
+        error: error.message || 'Failed to fetch balance data'
+      }));
+    } finally {
+      setIsFetchingPlaid(false);
+    }
+  }, [isAuthenticated, isFetchingPlaid]);
+
+  // Fetch transactions data
+  const fetchTransactionsData = useCallback(async () => {
+    if (!isAuthenticated || isFetchingTransactions) return;
+    
+    setIsFetchingTransactions(true);
+    setTransactionsData(prev => ({ ...prev, loading: true, error: null }));
+    
+    try {
+      const response = await TransactionService.getTransactions({ limit: 100 });
+      
+      let transactions = [];
+      if (response && response.data) {
+        if (Array.isArray(response.data)) {
+          transactions = response.data;
+        } else if (response.data.transactions && Array.isArray(response.data.transactions)) {
+          transactions = response.data.transactions;
+        } else if (response.data.data && Array.isArray(response.data.data)) {
+          transactions = response.data.data;
+        }
+      }
+      
+      setTransactionsData({
+        transactions,
+        loading: false,
+        error: null
+      });
+    } catch (error) {
+      setTransactionsData(prev => ({
+        ...prev,
+        loading: false,
+        error: error.message || 'Failed to fetch transactions data'
+      }));
+    } finally {
+      setIsFetchingTransactions(false);
+    }
+  }, [isAuthenticated, isFetchingTransactions]);
+
+  // Fetch receipts data and convert to transaction format
+  const fetchReceiptsData = useCallback(async () => {
+    if (!isAuthenticated || isFetchingReceipts) return;
+    
+    setIsFetchingReceipts(true);
+    setReceiptsData(prev => ({ ...prev, loading: true, error: null }));
+    
+    try {
+      const response = await ReceiptService.getReceipts({ limit: 1000 });
+      
+      let receipts = [];
+      if (response && response.data) {
+        if (Array.isArray(response.data)) {
+          receipts = response.data;
+        } else if (response.data.data && response.data.data.receipts && Array.isArray(response.data.data.receipts)) {
+          receipts = response.data.data.receipts;
+        } else if (response.data.receipts && Array.isArray(response.data.receipts)) {
+          receipts = response.data.receipts;
+        }
+      }
+      
+      setReceiptsData({
+        receipts,
+        loading: false,
+        error: null
+      });
+    } catch (error) {
+      setReceiptsData(prev => ({
+        ...prev,
+        loading: false,
+        error: error.message || 'Failed to fetch receipts data'
+      }));
+    } finally {
+      setIsFetchingReceipts(false);
+    }
+  }, [isAuthenticated, isFetchingReceipts]);
+
+  // Skip separate Plaid items fetching - use data from balance service instead
+  const fetchPlaidItemsData = useCallback(async () => {
+    // Skip this to avoid duplicate API calls - use balance data instead
+    setPlaidItemsData({
+      items: plaidData.accounts || [],
+      balances: [],
+      loading: false,
+      error: null
+    });
+  }, [plaidData.accounts]);
+
+  // Update Plaid items data when Plaid data changes (separate effect to avoid circular dependency)
+  useEffect(() => {
+    if (plaidData.accounts && plaidData.accounts.length > 0) {
+      setPlaidItemsData({
+        items: plaidData.accounts,
+        balances: [],
+        loading: false,
+        error: null
+      });
+    }
+  }, [plaidData.accounts]);
+
+  // Initial data fetch when authenticated - simplified to avoid multiple calls
+  useEffect(() => {
+    if (isAuthenticated && !authLoading) {
+      // Fetch only the essential data to avoid multiple API calls
+      Promise.all([
+        fetchPlaidData(),
+        fetchTransactionsData(),
+        fetchReceiptsData()
+      ]).catch(error => {
+        // Silent error handling to reduce console noise
+      });
+    } else if (!isAuthenticated) {
+      // Clear all data when not authenticated
+      setPlaidData({
+        accounts: [],
+        totalBalance: 0,
+        derivedData: {},
+        loading: false,
+        error: null
+      });
+      setTransactionsData({
+        transactions: [],
+        loading: false,
+        error: null
+      });
+      setPlaidItemsData({
+        items: [],
+        balances: [],
+        loading: false,
+        error: null
+      });
+      setReceiptsData({
+        receipts: [],
+        loading: false,
+        error: null
+      });
+    }
+  }, [isAuthenticated, authLoading, fetchPlaidData, fetchTransactionsData, fetchReceiptsData]);
+
+  // Manual refresh functions
+  const refetchPlaidData = useCallback(() => {
+    if (isAuthenticated) {
+      fetchPlaidData();
+    }
+  }, [isAuthenticated, fetchPlaidData]);
+
+  const refetchTransactionsData = useCallback(() => {
+    if (isAuthenticated) {
+      fetchTransactionsData();
+    }
+  }, [isAuthenticated, fetchTransactionsData]);
+
+  const refetchPlaidItemsData = useCallback(() => {
+    if (isAuthenticated) {
+      fetchPlaidItemsData();
+    }
+  }, [isAuthenticated, fetchPlaidItemsData]);
+
+  const refetchReceiptsData = useCallback(() => {
+    if (isAuthenticated) {
+      fetchReceiptsData();
+    }
+  }, [isAuthenticated, fetchReceiptsData]);
+
+  const refetchAllData = useCallback(() => {
+    if (isAuthenticated) {
+      Promise.all([
+        fetchPlaidData(),
+        fetchTransactionsData(),
+        fetchPlaidItemsData(),
+        fetchReceiptsData()
+      ]).catch(error => {
+        // Silent error handling
+      });
+    }
+  }, [isAuthenticated, fetchPlaidData, fetchTransactionsData, fetchPlaidItemsData, fetchReceiptsData]);
+
+  // Convert receipts to transaction format and merge with Plaid transactions
+  const allTransactions = React.useMemo(() => {
+    const plaidTransactions = transactionsData.transactions || [];
+    const receipts = receiptsData.receipts || [];
+    
+    // Convert receipts to transaction format
+    const receiptTransactions = receipts.map(receipt => ({
+      id: `receipt_${receipt.id || receipt._id || Date.now()}`,
+      amount: -(Math.abs(typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0))), // Negative for expense
+      date: receipt.date || receipt.uploadDate || receipt.createdAt || new Date().toISOString(),
+      description: receipt.vendorName || receipt.merchant || receipt.description || 'Receipt',
+      merchant: receipt.vendorName || receipt.merchant || 'Receipt',
+      category: receipt.category || 'Other',
+      type: 'expense',
+      transaction_type: 'debit',
+      source: 'receipt',
+      receipt_id: receipt.id || receipt._id,
+      account_name: 'Receipt',
+      isReceipt: true
+    }));
+    
+    // Combine Plaid transactions and receipt transactions
+    const combined = [...plaidTransactions, ...receiptTransactions];
+    
+    // Remove duplicates based on id and sort by date (newest first)
+    const unique = combined.filter((tx, index, self) => 
+      index === self.findIndex(t => t.id === tx.id)
+    ).sort((a, b) => new Date(b.date || b.createdAt) - new Date(a.date || a.createdAt));
+    
+    return unique;
+  }, [transactionsData.transactions, receiptsData.receipts]);
+
+  const value = {
+    // Plaid balance data (for Dashboard, HeroSection, etc.)
+    plaidAccounts: plaidData.accounts,
+    plaidTotalBalance: plaidData.totalBalance,
+    plaidDerivedData: plaidData.derivedData,
+    plaidLoading: plaidData.loading,
+    plaidError: plaidData.error,
+    refetchPlaid: refetchPlaidData,
+    
+    // Transactions data (for Dashboard, SmartNudges, etc.) - now includes receipts
+    transactions: allTransactions,
+    transactionsLoading: transactionsData.loading || receiptsData.loading,
+    transactionsError: transactionsData.error || receiptsData.error,
+    refetchTransactions: refetchTransactionsData,
+    
+    // Raw Plaid items data (for components that need it)
+    plaidItems: plaidItemsData.items,
+    plaidItemsLoading: plaidItemsData.loading,
+    plaidItemsError: plaidItemsData.error,
+    refetchPlaidItems: refetchPlaidItemsData,
+    
+    // Receipts data (raw receipts for components that need them)
+    receipts: receiptsData.receipts,
+    receiptsLoading: receiptsData.loading,
+    receiptsError: receiptsData.error,
+    refetchReceipts: refetchReceiptsData,
+    
+    // Combined refresh function
+    refetchAll: refetchAllData,
+    
+    // Loading states
+    isLoading: plaidData.loading || transactionsData.loading || plaidItemsData.loading || receiptsData.loading,
+    hasError: plaidData.error || transactionsData.error || plaidItemsData.error || receiptsData.error
+  };
+
+  return (
+    <FinancialDataContext.Provider value={value}>
+      {children}
+    </FinancialDataContext.Provider>
+  );
+};

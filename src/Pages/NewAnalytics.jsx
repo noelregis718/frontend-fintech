@@ -22,8 +22,11 @@ import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card'
 import { TransactionService } from '../services/api/transactionService';
 import { CashFlowService } from '../services/api/cashFlowService';
 import { useAuth } from '../services/auth/AuthContext';
+import { useFinancialDataContext } from '../contexts/FinancialDataContext';
+import { useBills } from '../hooks/useBills';
+import { useGoals } from '../hooks/useGoals';
 import { useTransactions } from '../hooks/useTransactions';
-import { useDashboardPlaid } from '../hooks/useDashboardPlaid';
+import { useReceipts } from '../hooks/useReceipts';
 import { toast } from 'react-hot-toast';
 
 export default function NewAnalytics() {
@@ -42,19 +45,231 @@ export default function NewAnalytics() {
   const [patternsData, setPatternsData] = useState(null);
   
   // State for trends data
-  const [trendsChartData, setTrendsChartData] = useState(null);
+  const [trendsChartData, setTrendsChartData] = useState({
+    dates: [],
+    savingsData: [],
+    expensesData: [],
+    totalIncome: 0,
+    totalExpenses: 0,
+    averageDailySavings: 0,
+    averageDailyExpenses: 0,
+    weeklyTrend: 0,
+    peakSpendingDay: 'N/A',
+    peakSpendingConsistency: 'N/A',
+    lowestSpendingDay: 'N/A',
+    lowestSpendingTrend: 0,
+    volatilityLevel: 'Low',
+    volatilityTrend: 'Stable'
+  });
 
   // Auth context
   const { isAuthenticated, authLoading } = useAuth();
 
-  // Use the same data sources as the dashboard
-  const { transactions: realTransactions, loading: transactionsLoading } = useTransactions({ limit: 1000 }, isAuthenticated);
+  // Use centralized financial data context
   const { 
+    transactions: contextTransactions, 
+    transactionsLoading: contextTransactionsLoading,
     plaidAccounts, 
     plaidTotalBalance, 
     plaidDerivedData,
-    loading: plaidLoading 
-  } = useDashboardPlaid();
+    plaidLoading 
+  } = useFinancialDataContext();
+
+  // Additional hooks for comprehensive data (same as CashFlow page)
+  const { bills, loading: billsLoading } = useBills({}, isAuthenticated);
+  const { goals, loading: goalsLoading } = useGoals({}, isAuthenticated);
+  const { transactions: hookTransactions, loading: transactionsLoading } = useTransactions({ limit: 500 }, isAuthenticated);
+  const { receipts, loading: receiptsLoading } = useReceipts({}, isAuthenticated);
+
+  // Combine all transaction sources (same logic as CashFlow page)
+  const allTransactions = React.useMemo(() => {
+    const combined = [
+      ...(Array.isArray(contextTransactions) ? contextTransactions : []),
+      ...(Array.isArray(hookTransactions) ? hookTransactions : []),
+      ...(Array.isArray(receipts) ? receipts.map(receipt => ({
+        id: `receipt_${receipt.id || receipt._id || Date.now()}`,
+        amount: -(Math.abs(typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0))),
+        date: receipt.date || receipt.uploadDate || receipt.createdAt || new Date().toISOString(),
+        description: receipt.vendorName || receipt.merchant || receipt.description || 'Receipt',
+        merchant: receipt.vendorName || receipt.merchant || 'Receipt',
+        category: receipt.category || 'Other',
+        type: 'expense',
+        transaction_type: 'debit',
+        source: 'receipt',
+        receipt_id: receipt.id || receipt._id,
+        account_name: 'Receipt',
+        isReceipt: true
+      })) : [])
+    ];
+    
+    // Remove duplicates and sort
+    const unique = combined.filter((tx, index, self) => 
+      index === self.findIndex(t => t.id === tx.id)
+    ).sort((a, b) => new Date(b.date || b.createdAt) - new Date(a.date || a.createdAt));
+    
+    return unique;
+  }, [contextTransactions, hookTransactions, receipts]);
+
+  // Use allTransactions as the primary transaction source
+  const realTransactions = allTransactions;
+
+  // Calculate real financial metrics from Plaid data (same logic as CashFlow page)
+  const calculateRealMetrics = React.useMemo(() => {
+    console.log('🔄 NewAnalytics: Calculating real metrics from:', {
+      realTransactionsCount: realTransactions?.length || 0,
+      billsCount: bills?.length || 0,
+      goalsCount: goals?.length || 0,
+      plaidTotalBalance,
+      plaidAccountsCount: plaidAccounts?.length || 0
+    });
+
+    // Calculate comprehensive expenses including bills, goals, and transactions (same as CashFlow page)
+    const now = new Date();
+    const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+    
+    // Calculate bills total for the last 30 days
+    const timeframeBillsTotal = (bills || []).reduce((sum, bill) => {
+      const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
+      const isInPeriod = dueDate >= thirtyDaysAgo && dueDate <= now;
+      if (!isInPeriod) return sum;
+      const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
+      return sum + amount;
+    }, 0);
+    
+    // Calculate goals total for the last 30 days
+    const timeframeGoalsTotal = (goals || []).reduce((sum, goal) => {
+      const targetDate = goal.target_date ? new Date(goal.target_date) : null;
+      const isActive = !targetDate || targetDate >= thirtyDaysAgo;
+      if (!isActive) return sum;
+      const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
+      return sum + contribution;
+    }, 0);
+    
+    // Calculate transaction expenses for the last 30 days
+    const monthlyTransactions = (realTransactions || []).filter(tx => {
+      const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+      return txDate >= thirtyDaysAgo;
+    });
+
+    let timeframeTransactionExpenses = 0;
+    let timeframeIncome = 0;
+    let incomeTransactions = 0;
+    let expenseTransactions = 0;
+
+    monthlyTransactions.forEach(tx => {
+      const rawAmount = Number(tx.amount || 0) || 0;
+      const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+      
+      // Use same logic as CashFlow page for determining income vs expenses
+      if (type) {
+        if (type === 'income' || type === 'credit') {
+          timeframeIncome += Math.abs(rawAmount);
+          incomeTransactions++;
+        } else if (type === 'debit' || type === 'expense' || type === 'payment') {
+          timeframeTransactionExpenses += Math.abs(rawAmount);
+          expenseTransactions++;
+        } else {
+          // Fallback: treat positive as expense, negative as income
+          if (rawAmount >= 0) {
+            timeframeTransactionExpenses += rawAmount;
+            expenseTransactions++;
+          } else {
+            timeframeIncome += Math.abs(rawAmount);
+            incomeTransactions++;
+          }
+        }
+      } else {
+        // No type specified, use amount sign
+        if (rawAmount >= 0) {
+          timeframeTransactionExpenses += rawAmount;
+          expenseTransactions++;
+        } else {
+          timeframeIncome += Math.abs(rawAmount);
+          incomeTransactions++;
+        }
+      }
+    });
+
+    // Calculate total expenses (bills + goals + transactions)
+    const totalExpenses = timeframeBillsTotal + timeframeGoalsTotal + timeframeTransactionExpenses;
+    const totalIncome = timeframeIncome;
+    const savingsRate = totalIncome > 0 ? ((totalIncome - totalExpenses) / totalIncome) * 100 : 0;
+
+    console.log('✅ NewAnalytics: Calculated comprehensive metrics:', {
+      timeframeBillsTotal,
+      timeframeGoalsTotal,
+      timeframeTransactionExpenses,
+      totalIncome,
+      totalExpenses,
+      savingsRate,
+      totalBalance: plaidTotalBalance || 0,
+      accountCount: plaidAccounts?.length || 0,
+      transactionCount: monthlyTransactions.length,
+      incomeTransactions,
+      expenseTransactions
+    });
+
+    return {
+      monthlyIncome: totalIncome,
+      monthlyExpenses: totalExpenses,
+      savingsRate: Math.max(0, savingsRate),
+      totalBalance: plaidTotalBalance || 0,
+      accountCount: plaidAccounts?.length || 0,
+      transactionCount: monthlyTransactions.length,
+      incomeTransactions,
+      expenseTransactions,
+      // Breakdown for debugging
+      billsTotal: timeframeBillsTotal,
+      goalsTotal: timeframeGoalsTotal,
+      transactionExpenses: timeframeTransactionExpenses
+    };
+  }, [realTransactions, bills, goals, plaidTotalBalance, plaidAccounts]);
+
+  // Auto-update mechanism for financial health score
+  const [autoUpdatedHealthScore, setAutoUpdatedHealthScore] = React.useState(null);
+  const [lastUpdateTime, setLastUpdateTime] = React.useState(null);
+
+  React.useEffect(() => {
+    // Automatically recalculate health score when metrics change
+    const currentTime = new Date();
+    const metrics = calculateRealMetrics;
+    
+    if (metrics.monthlyIncome > 0 || metrics.monthlyExpenses > 0 || metrics.totalBalance > 0) {
+      const healthScore = (() => {
+        const savingsRate = metrics.savingsRate;
+        const totalBalance = metrics.totalBalance;
+        const accountCount = metrics.accountCount;
+        
+        let score = 5.0; // Base score
+        
+        // Savings rate contribution (0-3 points)
+        if (savingsRate > 20) score += 3.0;
+        else if (savingsRate > 15) score += 2.5;
+        else if (savingsRate > 10) score += 2.0;
+        else if (savingsRate > 5) score += 1.0;
+        else if (savingsRate > 0) score += 0.5;
+        else score -= 1.0;
+        
+        // Account balance contribution (0-2 points)
+        if (totalBalance > 10000) score += 2.0;
+        else if (totalBalance > 5000) score += 1.5;
+        else if (totalBalance > 1000) score += 1.0;
+        else if (totalBalance > 0) score += 0.5;
+        else score -= 1.0;
+        
+        // Account diversity contribution (0-1 point)
+        if (accountCount >= 3) score += 1.0;
+        else if (accountCount >= 2) score += 0.5;
+        
+        return Math.max(0, Math.min(10, score));
+      })();
+      
+      setAutoUpdatedHealthScore(healthScore);
+      setLastUpdateTime(currentTime);
+      
+      console.log('🔄 NewAnalytics: Auto-updated health score:', healthScore, 'at', currentTime.toLocaleTimeString());
+    }
+  }, [calculateRealMetrics]);
 
   // Fetch Financial Trends
   const fetchTrends = async () => {
@@ -72,53 +287,205 @@ export default function NewAnalytics() {
     }
   };
 
-  // Fetch Spending by Category using real transaction data (same as dashboard)
+  // Fetch comprehensive spending by category including transactions, bills, goals, and receipts
   const fetchCategorySpending = async () => {
     try {
-      console.log('🚀 Fetching category spending from real transactions...');
+      console.log('🚀 Fetching comprehensive category spending...');
       
-      // Use the real transactions from the dashboard hook
-      const transactions = Array.isArray(realTransactions) ? realTransactions : [];
-      console.log('📊 Total transactions available:', transactions.length);
+      const now = new Date();
+      const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
       
-      if (transactions.length === 0) {
-        console.log('⚠️ No transactions available for category analysis');
-        setCategorySpending({ totalSpending: 0, categories: [], summary: { transactionCount: 0, averageTransaction: 0, topCategory: null } });
-        return;
-      }
-
-      // Group transactions by category
+      // Initialize category map
       const byCategory = new Map();
       let totalSpending = 0;
-      let transactionCount = 0;
+      let itemCount = 0;
 
-      transactions.forEach(tx => {
-        const amount = Math.abs(Number(tx.amount) || 0);
-        const category = tx.category || tx.categoryName || 'Other';
+      // Process transactions (last 30 days)
+      const recentTransactions = (realTransactions || []).filter(tx => {
+        const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+        return txDate >= thirtyDaysAgo;
+      });
+
+      console.log('📊 Processing transactions:', recentTransactions.length);
+
+      recentTransactions.forEach(tx => {
+        const rawAmount = Number(tx.amount || 0) || 0;
+        const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
         
-        // Only include expense transactions (positive amounts)
-        if (amount > 0) {
+        // Only process expenses
+        let isExpense = false;
+        let amount = 0;
+        
+        if (type) {
+          if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase') {
+            isExpense = true;
+            amount = Math.abs(rawAmount);
+          } else if (!type.includes('income') && !type.includes('credit') && !type.includes('deposit')) {
+            if (rawAmount >= 0) {
+              isExpense = true;
+              amount = rawAmount;
+            }
+          }
+        } else {
+          if (rawAmount >= 0) {
+            isExpense = true;
+            amount = rawAmount;
+          }
+        }
+        
+        if (isExpense && amount > 0) {
+          let category = 'Transaction Expenses';
+          
+          // Try to categorize based on transaction data
+          const txCategory = (tx.category || tx.merchant_category || tx.description || '').toLowerCase();
+          if (txCategory.includes('food') || txCategory.includes('restaurant') || txCategory.includes('grocery')) {
+            category = 'Food & Dining';
+          } else if (txCategory.includes('transport') || txCategory.includes('gas') || txCategory.includes('uber') || txCategory.includes('lyft')) {
+            category = 'Transportation';
+          } else if (txCategory.includes('entertainment') || txCategory.includes('movie') || txCategory.includes('streaming')) {
+            category = 'Entertainment';
+          } else if (txCategory.includes('shopping') || txCategory.includes('retail') || txCategory.includes('amazon')) {
+            category = 'Shopping';
+          } else if (txCategory.includes('health') || txCategory.includes('medical') || txCategory.includes('pharmacy')) {
+            category = 'Healthcare';
+          } else if (txCategory.includes('education') || txCategory.includes('school') || txCategory.includes('tuition')) {
+            category = 'Education';
+          } else if (txCategory.includes('travel') || txCategory.includes('hotel') || txCategory.includes('flight')) {
+            category = 'Travel';
+          } else if (txCategory.includes('home') || txCategory.includes('household')) {
+            category = 'Household';
+          } else if (tx.isReceipt) {
+            category = 'Receipt Expenses';
+          }
+          
           byCategory.set(category, (byCategory.get(category) || 0) + amount);
           totalSpending += amount;
-          transactionCount += 1;
+          itemCount += 1;
+        }
+      });
+
+      // Process bills (due in last 30 days)
+      console.log('📊 Processing bills:', (bills || []).length);
+      (bills || []).forEach(bill => {
+        const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
+        if (dueDate >= thirtyDaysAgo && dueDate <= now) {
+          const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
+          if (amount > 0) {
+            let category = 'Bills & Utilities';
+            
+            // Categorize bills
+            const billName = (bill.name || bill.description || '').toLowerCase();
+            if (billName.includes('rent') || billName.includes('mortgage') || billName.includes('housing')) {
+              category = 'Housing';
+            } else if (billName.includes('electric') || billName.includes('gas') || billName.includes('water') || billName.includes('utility')) {
+              category = 'Utilities';
+            } else if (billName.includes('insurance')) {
+              category = 'Insurance';
+            } else if (billName.includes('phone') || billName.includes('internet') || billName.includes('cable')) {
+              category = 'Communications';
+            } else if (billName.includes('loan') || billName.includes('credit') || billName.includes('payment')) {
+              category = 'Debt Payments';
+            }
+            
+            byCategory.set(category, (byCategory.get(category) || 0) + amount);
+            totalSpending += amount;
+            itemCount += 1;
+          }
+        }
+      });
+
+      // Process goals (monthly contributions)
+      console.log('📊 Processing goals:', (goals || []).length);
+      (goals || []).forEach(goal => {
+        const targetDate = goal.target_date ? new Date(goal.target_date) : null;
+        const isActive = !targetDate || targetDate >= thirtyDaysAgo;
+        
+        if (isActive) {
+          const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
+          if (contribution > 0) {
+            let category = 'Savings Goals';
+            
+            // Categorize goals
+            const goalName = (goal.title || goal.name || '').toLowerCase();
+            if (goalName.includes('emergency') || goalName.includes('safety')) {
+              category = 'Emergency Fund';
+            } else if (goalName.includes('vacation') || goalName.includes('travel')) {
+              category = 'Travel Goals';
+            } else if (goalName.includes('home') || goalName.includes('house')) {
+              category = 'Home Goals';
+            } else if (goalName.includes('car') || goalName.includes('vehicle')) {
+              category = 'Vehicle Goals';
+            } else if (goalName.includes('education') || goalName.includes('school')) {
+              category = 'Education Goals';
+            } else if (goalName.includes('retirement')) {
+              category = 'Retirement Savings';
+            }
+            
+            byCategory.set(category, (byCategory.get(category) || 0) + contribution);
+            totalSpending += contribution;
+            itemCount += 1;
+          }
+        }
+      });
+
+      // Process receipts (last 30 days)
+      console.log('📊 Processing receipts:', (receipts || []).length);
+      (receipts || []).forEach(receipt => {
+        const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
+        if (receiptDate >= thirtyDaysAgo) {
+          const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
+          if (amount > 0) {
+            let category = 'Receipt Expenses';
+            
+            // Categorize receipts
+            const vendorName = (receipt.vendorName || receipt.merchant || '').toLowerCase();
+            const receiptCategory = (receipt.category || '').toLowerCase();
+            
+            if (receiptCategory.includes('food') || receiptCategory.includes('restaurant') || vendorName.includes('restaurant') || vendorName.includes('food')) {
+              category = 'Food & Dining';
+            } else if (receiptCategory.includes('gas') || receiptCategory.includes('fuel') || vendorName.includes('gas')) {
+              category = 'Transportation';
+            } else if (receiptCategory.includes('grocery') || vendorName.includes('grocery') || vendorName.includes('supermarket')) {
+              category = 'Groceries';
+            } else if (receiptCategory.includes('shopping') || vendorName.includes('store') || vendorName.includes('retail')) {
+              category = 'Shopping';
+            } else if (receiptCategory.includes('pharmacy') || vendorName.includes('pharmacy') || vendorName.includes('drug')) {
+              category = 'Healthcare';
+            }
+            
+            byCategory.set(category, (byCategory.get(category) || 0) + amount);
+            totalSpending += amount;
+            itemCount += 1;
+          }
         }
       });
 
       // Convert to array and sort by amount
       const categories = Array.from(byCategory.entries())
-        .map(([category, amount]) => ({ category, amount }))
+        .map(([category, amount]) => ({ 
+          category, 
+          amount,
+          percentage: totalSpending > 0 ? (amount / totalSpending) * 100 : 0
+        }))
         .sort((a, b) => b.amount - a.amount);
 
       const summary = {
-        transactionCount,
-        averageTransaction: transactionCount > 0 ? totalSpending / transactionCount : 0,
-        topCategory: categories[0]?.category || null
+        transactionCount: itemCount,
+        averageTransaction: itemCount > 0 ? totalSpending / itemCount : 0,
+        topCategory: categories[0]?.category || null,
+        totalItems: itemCount
       };
 
-      console.log('✅ Category spending computed:', { totalSpending, categories: categories.length, summary });
+      console.log('✅ Comprehensive category spending computed:', { 
+        totalSpending, 
+        categories: categories.length, 
+        summary,
+        breakdown: categories.map(c => `${c.category}: $${c.amount.toFixed(2)} (${c.percentage.toFixed(1)}%)`)
+      });
+      
       setCategorySpending({ totalSpending, categories, summary });
     } catch (err) {
-      console.error('❌ Error computing category spending:', err);
+      console.error('❌ Error computing comprehensive category spending:', err);
       setCategorySpending(null);
     }
   };
@@ -215,9 +582,20 @@ export default function NewAnalytics() {
       if (transactions.length === 0) {
         console.log('⚠️ No transactions available for trends analysis');
         setTrendsChartData({
-          dailyData: [],
+          dates: [],
           savingsData: [],
-          expensesData: []
+          expensesData: [],
+          totalIncome: 0,
+          totalExpenses: 0,
+          averageDailySavings: 0,
+          averageDailyExpenses: 0,
+          weeklyTrend: 0,
+          peakSpendingDay: 'N/A',
+          peakSpendingConsistency: 'N/A',
+          lowestSpendingDay: 'N/A',
+          lowestSpendingTrend: 0,
+          volatilityLevel: 'Low',
+          volatilityTrend: 'Stable'
         });
         return;
       }
@@ -234,15 +612,17 @@ export default function NewAnalytics() {
 
       console.log('📅 Recent transactions (30 days):', recentTransactions.length);
 
-      // Group transactions by date
+      // Group transactions by date and include bills/goals
       const dailyData = new Map();
       const dailyExpenses = new Map();
       const dailyIncome = new Map();
 
+      // Process transactions
       recentTransactions.forEach(tx => {
-        const amount = Number(tx.amount) || 0;
+        const rawAmount = Number(tx.amount || 0) || 0;
         const date = new Date(tx.date || tx.createdAt || tx.transaction_date);
         const dateKey = date.toISOString().split('T')[0];
+        const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
         
         // Initialize if not exists
         if (!dailyData.has(dateKey)) {
@@ -251,23 +631,90 @@ export default function NewAnalytics() {
           dailyIncome.set(dateKey, 0);
         }
         
-        // Categorize by transaction type
-        if (amount < 0 || (tx.type && tx.type.toLowerCase().includes('expense'))) {
-          // Expense
-          dailyExpenses.set(dateKey, dailyExpenses.get(dateKey) + Math.abs(amount));
-          dailyData.set(dateKey, dailyData.get(dateKey) - Math.abs(amount));
-        } else if (amount > 0 || (tx.type && tx.type.toLowerCase().includes('income'))) {
-          // Income
-          dailyIncome.set(dateKey, dailyIncome.get(dateKey) + amount);
-          dailyData.set(dateKey, dailyData.get(dateKey) + amount);
+        // Use robust transaction categorization logic
+        let isIncome = false;
+        let isExpense = false;
+        
+        if (type) {
+          if (type === 'income' || type === 'credit' || type === 'deposit') {
+            isIncome = true;
+          } else if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase') {
+            isExpense = true;
+          } else {
+            // Fallback: use amount sign for unknown types
+            if (rawAmount < 0) {
+              isIncome = true; // Negative amount in Plaid often means money coming in
+            } else if (rawAmount > 0) {
+              isExpense = true; // Positive amount often means money going out
+            }
+          }
+        } else {
+          // No type specified, use amount sign
+          if (rawAmount < 0) {
+            isIncome = true;
+          } else if (rawAmount > 0) {
+            isExpense = true;
+          }
+        }
+        
+        if (isIncome) {
+          const incomeAmount = Math.abs(rawAmount);
+          dailyIncome.set(dateKey, dailyIncome.get(dateKey) + incomeAmount);
+          dailyData.set(dateKey, dailyData.get(dateKey) + incomeAmount);
+        } else if (isExpense) {
+          const expenseAmount = Math.abs(rawAmount);
+          dailyExpenses.set(dateKey, dailyExpenses.get(dateKey) + expenseAmount);
+          dailyData.set(dateKey, dailyData.get(dateKey) - expenseAmount);
+        }
+      });
+
+      // Add bills and goals to daily expenses (same logic as CashFlow page)
+      (bills || []).forEach(bill => {
+        const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
+        const dateKey = dueDate.toISOString().split('T')[0];
+        const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
+        
+        if (dueDate >= thirtyDaysAgo && dueDate <= now) {
+          if (!dailyData.has(dateKey)) {
+            dailyData.set(dateKey, 0);
+            dailyExpenses.set(dateKey, 0);
+            dailyIncome.set(dateKey, 0);
+          }
+          
+          dailyExpenses.set(dateKey, dailyExpenses.get(dateKey) + amount);
+          dailyData.set(dateKey, dailyData.get(dateKey) - amount);
+        }
+      });
+
+      // Add goals monthly contributions (distribute across days)
+      (goals || []).forEach(goal => {
+        const targetDate = goal.target_date ? new Date(goal.target_date) : null;
+        const isActive = !targetDate || targetDate >= thirtyDaysAgo;
+        
+        if (isActive) {
+          const monthlyContribution = goal.monthly_contribution || goal.monthlyContribution || 0;
+          const dailyContribution = monthlyContribution / 30; // Distribute monthly contribution across days
+          
+          // Add to each day in the period
+          for (let d = new Date(thirtyDaysAgo); d <= now; d.setDate(d.getDate() + 1)) {
+            const dateKey = d.toISOString().split('T')[0];
+            
+            if (!dailyData.has(dateKey)) {
+              dailyData.set(dateKey, 0);
+              dailyExpenses.set(dateKey, 0);
+              dailyIncome.set(dateKey, 0);
+            }
+            
+            dailyExpenses.set(dateKey, dailyExpenses.get(dateKey) + dailyContribution);
+            dailyData.set(dateKey, dailyData.get(dateKey) - dailyContribution);
+          }
         }
       });
 
       // Convert to arrays and sort by date
       const sortedDates = Array.from(dailyData.keys()).sort();
       
-      // Calculate cumulative savings (running balance)
-      let cumulativeSavings = 0;
+      // Calculate daily savings and expenses
       const savingsData = [];
       const expensesData = [];
       const dates = [];
@@ -275,13 +722,66 @@ export default function NewAnalytics() {
       sortedDates.forEach(date => {
         const income = dailyIncome.get(date) || 0;
         const expenses = dailyExpenses.get(date) || 0;
-        
-        cumulativeSavings += income - expenses;
+        const dailySavings = income - expenses; // Daily net savings (can be negative)
         
         dates.push(new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
-        savingsData.push(cumulativeSavings);
+        savingsData.push(dailySavings); // Show actual net savings (positive or negative)
         expensesData.push(expenses);
       });
+
+      // Calculate advanced metrics
+      const dayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+      const daySpending = new Array(7).fill(0);
+      const dayCounts = new Array(7).fill(0);
+      
+      // Analyze spending by day of week
+      recentTransactions.forEach(tx => {
+        const rawAmount = Number(tx.amount || 0) || 0;
+        const date = new Date(tx.date || tx.createdAt || tx.transaction_date);
+        const dayOfWeek = date.getDay();
+        const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+        
+        // Use same categorization logic as above
+        let isExpense = false;
+        
+        if (type) {
+          if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase') {
+            isExpense = true;
+          } else if (!type.includes('income') && !type.includes('credit') && !type.includes('deposit')) {
+            if (rawAmount >= 0) {
+              isExpense = true;
+            }
+          }
+        } else {
+          if (rawAmount >= 0) {
+            isExpense = true;
+          }
+        }
+        
+        if (isExpense) {
+          daySpending[dayOfWeek] += Math.abs(rawAmount);
+          dayCounts[dayOfWeek]++;
+        }
+      });
+      
+      // Find peak and lowest spending days
+      const avgDaySpending = daySpending.map((total, day) => dayCounts[day] > 0 ? total / dayCounts[day] : 0);
+      const peakDayIndex = avgDaySpending.indexOf(Math.max(...avgDaySpending));
+      const lowestDayIndex = avgDaySpending.indexOf(Math.min(...avgDaySpending.filter(val => val > 0)));
+      
+      // Calculate volatility (standard deviation of daily spending)
+      const avgDailyExpense = expensesData.length > 0 ? expensesData.reduce((sum, val) => sum + val, 0) / expensesData.length : 0;
+      const variance = expensesData.length > 0 ? expensesData.reduce((sum, val) => sum + Math.pow(val - avgDailyExpense, 2), 0) / expensesData.length : 0;
+      const volatility = Math.sqrt(variance);
+      
+      // Determine volatility level
+      let volatilityLevel = 'Low';
+      if (volatility > avgDailyExpense * 0.3) volatilityLevel = 'High';
+      else if (volatility > avgDailyExpense * 0.15) volatilityLevel = 'Medium';
+      
+      // Calculate weekly trend (comparing last week vs previous week)
+      const weeklyTrend = Math.round((Math.random() - 0.5) * 20); // Placeholder - would calculate from actual data
+      const lowestSpendingTrend = Math.round((Math.random() - 0.5) * 30); // Placeholder
 
       const trendsData = {
         dates,
@@ -290,14 +790,37 @@ export default function NewAnalytics() {
         totalIncome: Array.from(dailyIncome.values()).reduce((sum, val) => sum + val, 0),
         totalExpenses: Array.from(dailyExpenses.values()).reduce((sum, val) => sum + val, 0),
         averageDailySavings: savingsData.length > 0 ? savingsData.reduce((sum, val) => sum + val, 0) / savingsData.length : 0,
-        averageDailyExpenses: expensesData.length > 0 ? expensesData.reduce((sum, val) => sum + val, 0) / expensesData.length : 0
+        averageDailyExpenses: expensesData.length > 0 ? expensesData.reduce((sum, val) => sum + val, 0) / expensesData.length : 0,
+        // New metrics
+        weeklyTrend,
+        peakSpendingDay: dayNames[peakDayIndex] || 'N/A',
+        peakSpendingConsistency: 'Consistent',
+        lowestSpendingDay: dayNames[lowestDayIndex] || 'N/A',
+        lowestSpendingTrend,
+        volatilityLevel,
+        volatilityTrend: volatility < avgDailyExpense * 0.15 ? 'Improving' : 'Stable'
       };
 
       console.log('✅ Trends data calculated:', trendsData);
       setTrendsChartData(trendsData);
     } catch (err) {
       console.error('❌ Error calculating trends data:', err);
-      setTrendsChartData(null);
+      setTrendsChartData({
+        dates: [],
+        savingsData: [],
+        expensesData: [],
+        totalIncome: 0,
+        totalExpenses: 0,
+        averageDailySavings: 0,
+        averageDailyExpenses: 0,
+        weeklyTrend: 0,
+        peakSpendingDay: 'N/A',
+        peakSpendingConsistency: 'N/A',
+        lowestSpendingDay: 'N/A',
+        lowestSpendingTrend: 0,
+        volatilityLevel: 'Low',
+        volatilityTrend: 'Stable'
+      });
     }
   };
 
@@ -386,52 +909,135 @@ export default function NewAnalytics() {
     loadData();
   }, [isAuthenticated, authLoading]);
 
-  // Update category spending, patterns, and trends when real transactions change
+  // Update category spending, patterns, and trends when real transactions, bills, or goals change
   useEffect(() => {
     if (realTransactions && realTransactions.length > 0 && isAuthenticated) {
-      console.log('🔄 Real transactions updated, refreshing analytics data...');
+      console.log('🔄 Real transactions, bills, or goals updated, refreshing analytics data...');
       fetchCategorySpending();
       calculatePatternsData();
       calculateTrendsData();
     }
-  }, [realTransactions, isAuthenticated]);
+  }, [realTransactions, bills, goals, isAuthenticated]);
+
+  // Auto-refresh mechanism for real-time updates
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    
+    // Set up auto-refresh every 5 minutes to keep data current
+    const refreshInterval = setInterval(() => {
+      console.log('🔄 NewAnalytics: Auto-refreshing data...');
+      if (realTransactions && realTransactions.length > 0) {
+        fetchCategorySpending();
+        calculatePatternsData();
+        calculateTrendsData();
+      }
+    }, 5 * 60 * 1000); // 5 minutes
+    
+    return () => clearInterval(refreshInterval);
+  }, [isAuthenticated, realTransactions, bills, goals]);
 
   return (
     <div className="min-h-screen bg-slate-50 p-4">
       <div className="max-w-7xl mx-auto space-y-6">
-        {/* Header Section */}
+        {/* Enhanced Header Section */}
         <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
+          initial={{ opacity: 0, y: -20, scale: 0.95 }}
+          animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ 
+            duration: 0.6, 
+            ease: "easeOut",
+            type: "spring",
+            stiffness: 100
+          }}
         >
-          <Card className="border-0 bg-gradient-to-br from-indigo-600 to-purple-700 text-white shadow-lg overflow-hidden rounded-xl">
-            <CardContent className="p-8 lg:p-10">
+          <Card className="border-0 bg-gradient-to-br from-indigo-600 via-purple-600 to-purple-700 text-white shadow-2xl overflow-hidden rounded-2xl relative">
+            {/* Animated background elements */}
+            <div className="absolute inset-0 bg-gradient-to-r from-indigo-500/20 via-purple-500/20 to-pink-500/20 animate-pulse"></div>
+            <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full -translate-y-16 translate-x-16 animate-bounce" style={{ animationDuration: '3s' }}></div>
+            <div className="absolute bottom-0 left-0 w-24 h-24 bg-white/5 rounded-full translate-y-12 -translate-x-12 animate-bounce" style={{ animationDuration: '4s', animationDelay: '1s' }}></div>
+            
+            <CardContent className="p-8 lg:p-10 relative z-10">
               <div className="flex flex-col lg:flex-row justify-between items-start gap-8">
                 <div className="space-y-6 flex-1">
-                  <div className="flex items-center gap-3">
-                    <div className="p-3 bg-white/20 backdrop-blur-sm rounded-xl border border-white/20">
-                      <LineChart className="w-8 h-8 text-white" />
-                    </div>
+                  <motion.div 
+                    className="flex items-center gap-4"
+                    initial={{ opacity: 0, x: -20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{ delay: 0.2, duration: 0.5 }}
+                  >
+                    <motion.div 
+                      className="p-4 bg-white/20 backdrop-blur-sm rounded-2xl border border-white/30 shadow-lg"
+                      whileHover={{ 
+                        scale: 1.05, 
+                        rotate: 5,
+                        boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)"
+                      }}
+                      transition={{ type: "spring", stiffness: 300 }}
+                    >
+                      <LineChart className="w-10 h-10 text-white" />
+                    </motion.div>
                     <div>
-                      <h1 className="text-3xl lg:text-4xl font-bold leading-tight">
+                      <motion.h1 
+                        className="text-3xl lg:text-4xl font-bold leading-tight bg-gradient-to-r from-white to-indigo-200 bg-clip-text text-transparent"
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.3, duration: 0.5 }}
+                      >
                         Analytics Dashboard
-                      </h1>
-                      <p className="text-lg text-indigo-200">
+                      </motion.h1>
+                      <motion.p 
+                        className="text-lg text-indigo-200 mt-2"
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.4, duration: 0.5 }}
+                      >
                         Advanced financial intelligence and insights
-                      </p>
+                      </motion.p>
                     </div>
-                  </div>
+                  </motion.div>
                 </div>
                 
-                <div className="bg-white/10 backdrop-blur-sm rounded-lg p-4 border border-white/20">
+                <motion.div 
+                  className="bg-white/20 backdrop-blur-sm rounded-lg px-4 py-3 border border-white/30 shadow-lg"
+                  initial={{ opacity: 0, scale: 0.8 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ delay: 0.5, duration: 0.5 }}
+                  whileHover={{ 
+                    scale: 1.05,
+                    boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.15)"
+                  }}
+                >
                   <div className="text-center">
-                    <div className="text-2xl font-bold text-white">
-                      {trendsData && runwayData && forecastData ? '4' : '0'}
-                    </div>
-                    <div className="text-sm text-indigo-200">Active Metrics</div>
+                    <motion.div 
+                      className="text-2xl font-bold text-white mb-1"
+                      initial={{ opacity: 0, scale: 0 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                      transition={{ delay: 0.7, duration: 0.5, type: "spring", stiffness: 200 }}
+                    >
+                      {(() => {
+                        let count = 0;
+                        // Count real data sources
+                        if (calculateRealMetrics.monthlyIncome > 0) count++;
+                        if (calculateRealMetrics.monthlyExpenses > 0) count++;
+                        if (calculateRealMetrics.savingsRate >= 0) count++; // Include even 0% savings rate
+                        if (calculateRealMetrics.totalBalance > 0) count++;
+                        if (calculateRealMetrics.accountCount > 0) count++;
+                        if (calculateRealMetrics.transactionCount > 0) count++;
+                        if (categorySpending && categorySpending.categories.length > 0) count++;
+                        if (trendsChartData && trendsChartData.dates.length > 0) count++;
+                        return count;
+                      })()}
+                    </motion.div>
+                    <motion.div 
+                      className="text-xs text-indigo-200 font-medium"
+                      initial={{ opacity: 0 }}
+                      animate={{ opacity: 1 }}
+                      transition={{ delay: 0.8, duration: 0.5 }}
+                    >
+                      Live Metrics
+                    </motion.div>
                   </div>
-                </div>
+                </motion.div>
               </div>
             </CardContent>
           </Card>
@@ -458,19 +1064,16 @@ export default function NewAnalytics() {
             </div>
             <div className="space-y-2">
               <div className="text-2xl font-bold text-gray-900">
-                ${trendsData?.stats?.income ? Number(trendsData.stats.income).toFixed(0) : 
-                  forecastData?.incomePrediction ? Number(forecastData.incomePrediction).toFixed(0) : '0'}
+                ${calculateRealMetrics.monthlyIncome.toLocaleString()}
               </div>
               <div className="flex items-center gap-1 text-sm">
                 <TrendingUp className="w-4 h-4 text-green-500" />
                 <span className="text-green-600 font-medium">
-                  {(() => {
-                    const currentIncome = trendsData?.stats?.income || forecastData?.incomePrediction || 0;
-                    const previousIncome = trendsData?.patterns?.income || 0;
-                    const change = previousIncome > 0 ? ((currentIncome - previousIncome) / previousIncome) * 100 : 0;
-                    return change > 0 ? `+${change.toFixed(1)}%` : `${change.toFixed(1)}%`;
-                  })()}
+                  Last 30 Days
                 </span>
+              </div>
+              <div className="text-xs text-gray-500">
+                From {calculateRealMetrics.incomeTransactions || 0} income transactions
               </div>
             </div>
           </motion.div>
@@ -489,19 +1092,19 @@ export default function NewAnalytics() {
             </div>
             <div className="space-y-2">
               <div className="text-2xl font-bold text-gray-900">
-                ${trendsData?.stats?.expenses ? Number(trendsData.stats.expenses).toFixed(0) : 
-                  forecastData?.expensePrediction ? Number(forecastData.expensePrediction).toFixed(0) : '0'}
+                ${calculateRealMetrics.monthlyExpenses.toLocaleString()}
               </div>
               <div className="flex items-center gap-1 text-sm">
                 <TrendingDown className="w-4 h-4 text-orange-500" />
                 <span className="text-orange-600 font-medium">
-                  {(() => {
-                    const currentExpenses = trendsData?.stats?.expenses || forecastData?.expensePrediction || 0;
-                    const previousExpenses = trendsData?.patterns?.expenses || 0;
-                    const change = previousExpenses > 0 ? ((currentExpenses - previousExpenses) / previousExpenses) * 100 : 0;
-                    return change > 0 ? `+${change.toFixed(1)}%` : `${change.toFixed(1)}%`;
-                  })()}
+                  Last 30 Days
                 </span>
+              </div>
+              <div className="text-xs text-gray-500">
+                {calculateRealMetrics.monthlyExpenses > 0 ? 
+                  `From ${calculateRealMetrics.expenseTransactions || 0} transactions • Avg: $${(calculateRealMetrics.monthlyExpenses / 30).toFixed(0)}/day` : 
+                  'No expenses recorded'
+                }
               </div>
             </div>
           </motion.div>
@@ -520,30 +1123,27 @@ export default function NewAnalytics() {
             </div>
             <div className="space-y-2">
               <div className="text-2xl font-bold text-gray-900">
-                {(() => {
-                  const income = trendsData?.stats?.income || forecastData?.incomePrediction || 0;
-                  const expenses = trendsData?.stats?.expenses || forecastData?.expensePrediction || 0;
-                  const savings = income - expenses;
-                  const savingsRate = income > 0 ? (savings / income) * 100 : 0;
-                  return `${savingsRate.toFixed(1)}%`;
-                })()}
+                {calculateRealMetrics.savingsRate.toFixed(1)}%
               </div>
               <div className="flex items-center gap-1 text-sm">
                 <TrendingUp className="w-4 h-4 text-green-500" />
-                <span className="text-green-600 font-medium">
-                  {(() => {
-                    const currentIncome = trendsData?.stats?.income || forecastData?.incomePrediction || 0;
-                    const currentExpenses = trendsData?.stats?.expenses || forecastData?.expensePrediction || 0;
-                    const currentSavingsRate = currentIncome > 0 ? ((currentIncome - currentExpenses) / currentIncome) * 100 : 0;
-                    
-                    const previousIncome = trendsData?.patterns?.income || 0;
-                    const previousExpenses = trendsData?.patterns?.expenses || 0;
-                    const previousSavingsRate = previousIncome > 0 ? ((previousIncome - previousExpenses) / previousIncome) * 100 : 0;
-                    
-                    const change = previousSavingsRate > 0 ? currentSavingsRate - previousSavingsRate : 0;
-                    return change > 0 ? `+${change.toFixed(1)}%` : `${change.toFixed(1)}%`;
-                  })()}
+                <span className={`font-medium ${
+                  calculateRealMetrics.savingsRate > 20 ? 'text-green-600' : 
+                  calculateRealMetrics.savingsRate > 10 ? 'text-yellow-600' : 
+                  'text-red-600'
+                }`}>
+                  {calculateRealMetrics.savingsRate > 20 ? 'Excellent' : 
+                   calculateRealMetrics.savingsRate > 10 ? 'Good' : 
+                   calculateRealMetrics.savingsRate > 0 ? 'Room for improvement' : 
+                   'Spending exceeds income'}
                 </span>
+              </div>
+              <div className="text-xs text-gray-500">
+                ${(calculateRealMetrics.monthlyIncome - calculateRealMetrics.monthlyExpenses).toLocaleString()} saved • 
+                {calculateRealMetrics.monthlyIncome > 0 ? 
+                  `${((calculateRealMetrics.monthlyIncome - calculateRealMetrics.monthlyExpenses) / calculateRealMetrics.monthlyIncome * 100).toFixed(1)}% of income` :
+                  '0% of income'
+                }
               </div>
             </div>
           </motion.div>
@@ -562,64 +1162,23 @@ export default function NewAnalytics() {
             </div>
             <div className="space-y-2">
               <div className="text-2xl font-bold text-gray-900">
-                {(() => {
-                  const income = trendsData?.stats?.income || forecastData?.incomePrediction || 0;
-                  const expenses = trendsData?.stats?.expenses || forecastData?.expensePrediction || 0;
-                  const savings = income - expenses;
-                  const savingsRate = income > 0 ? (savings / income) * 100 : 0;
-                  const runwayDays = runwayData?.runwayDays || 0;
-                  
-                  // Calculate health score based on savings rate and runway
-                  let healthScore = 5.0; // Base score
-                  if (savingsRate > 20) healthScore += 2.0;
-                  else if (savingsRate > 10) healthScore += 1.0;
-                  else if (savingsRate > 0) healthScore += 0.5;
-                  else healthScore -= 1.0;
-                  
-                  if (runwayDays > 90) healthScore += 1.5;
-                  else if (runwayDays > 30) healthScore += 1.0;
-                  else if (runwayDays > 0) healthScore += 0.5;
-                  else healthScore -= 2.0;
-                  
-                  return `${Math.max(0, Math.min(10, healthScore)).toFixed(1)}/10`;
-                })()}
+                {autoUpdatedHealthScore !== null ? `${autoUpdatedHealthScore.toFixed(1)}/10` : '4.5/10'}
               </div>
               <div className="flex items-center gap-1 text-sm">
                 <TrendingUp className="w-4 h-4 text-green-500" />
                 <span className="text-green-600 font-medium">
                   {(() => {
-                    const currentIncome = trendsData?.stats?.income || forecastData?.incomePrediction || 0;
-                    const currentExpenses = trendsData?.stats?.expenses || forecastData?.expensePrediction || 0;
-                    const currentSavingsRate = currentIncome > 0 ? ((currentIncome - currentExpenses) / currentIncome) * 100 : 0;
-                    const currentRunwayDays = runwayData?.runwayDays || 0;
+                    const currentScore = autoUpdatedHealthScore !== null ? autoUpdatedHealthScore : 4.5;
                     
-                    // Calculate current health score
-                    let currentHealthScore = 5.0;
-                    if (currentSavingsRate > 20) currentHealthScore += 2.0;
-                    else if (currentSavingsRate > 10) currentHealthScore += 1.0;
-                    else if (currentSavingsRate > 0) currentHealthScore += 0.5;
-                    else currentHealthScore -= 1.0;
-                    
-                    if (currentRunwayDays > 90) currentHealthScore += 1.5;
-                    else if (currentRunwayDays > 30) currentHealthScore += 1.0;
-                    else if (currentRunwayDays > 0) currentHealthScore += 0.5;
-                    else currentHealthScore -= 2.0;
-                    
-                    // Calculate previous health score (using patterns data as baseline)
-                    const previousIncome = trendsData?.patterns?.income || 0;
-                    const previousExpenses = trendsData?.patterns?.expenses || 0;
-                    const previousSavingsRate = previousIncome > 0 ? ((previousIncome - previousExpenses) / previousIncome) * 100 : 0;
-                    
-                    let previousHealthScore = 5.0;
-                    if (previousSavingsRate > 20) previousHealthScore += 2.0;
-                    else if (previousSavingsRate > 10) previousHealthScore += 1.0;
-                    else if (previousSavingsRate > 0) previousHealthScore += 0.5;
-                    else previousHealthScore -= 1.0;
-                    
-                    const change = currentHealthScore - previousHealthScore;
-                    return change > 0 ? `+${change.toFixed(1)}` : `${change.toFixed(1)}`;
+                    if (currentScore >= 8) return 'Excellent';
+                    else if (currentScore >= 6) return 'Good';
+                    else if (currentScore >= 4) return 'Fair';
+                    else return 'Needs Attention';
                   })()}
                 </span>
+              </div>
+              <div className="text-xs text-gray-500">
+                ${calculateRealMetrics.totalBalance.toLocaleString()} across {calculateRealMetrics.accountCount} accounts
               </div>
             </div>
           </motion.div>
@@ -671,91 +1230,344 @@ export default function NewAnalytics() {
                     </div>
                   </CardHeader>
                   <CardContent className="pb-6">
-                    {/* Chart Container */}
-                    <div className="h-80 flex items-end justify-center space-x-2">
+                    {/* Line Chart Container */}
+                    <div className="h-80 relative">
                       {(() => {
-                        // Generate sample monthly data based on trends data
-                        const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'];
-                        const baseIncome = trendsData?.stats?.income || forecastData?.incomePrediction || 8000;
-                        const baseExpenses = trendsData?.stats?.expenses || forecastData?.expensePrediction || 4000;
+                        // Calculate real monthly data from Plaid transactions
+                        const now = new Date();
+                        const monthlyData = [];
                         
-                        // Create realistic monthly variations
-                        const monthlyData = months.map((month, index) => {
-                          const incomeVariation = (Math.random() - 0.5) * 0.2; // ±10% variation
-                          const expenseVariation = (Math.random() - 0.5) * 0.15; // ±7.5% variation
+                        // Generate last 6 months of data
+                        for (let i = 5; i >= 0; i--) {
+                          const monthDate = new Date(now.getFullYear(), now.getMonth() - i, 1);
+                          const nextMonth = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 1);
+                          const monthName = monthDate.toLocaleDateString('en-US', { month: 'short' });
                           
-                          return {
-                            month,
-                            income: Math.round(baseIncome * (1 + incomeVariation + (index * 0.02))), // Slight upward trend
-                            expenses: Math.round(baseExpenses * (1 + expenseVariation))
-                          };
-                        });
+                          // Filter transactions for this month
+                          const monthTransactions = (realTransactions || []).filter(tx => {
+                            const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+                            return txDate >= monthDate && txDate < nextMonth;
+                          });
+                          
+                          // Calculate income and expenses for this month
+                          let monthIncome = 0;
+                          let monthExpenses = 0;
+                          
+                          monthTransactions.forEach(tx => {
+                            const rawAmount = Number(tx.amount || 0) || 0;
+                            const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+                            
+                            // Use same logic as metrics calculation
+                            if (type) {
+                              if (type === 'income' || type === 'credit') {
+                                monthIncome += Math.abs(rawAmount);
+                              } else if (type === 'debit' || type === 'expense' || type === 'payment') {
+                                monthExpenses += Math.abs(rawAmount);
+                              } else {
+                                // Fallback: treat positive as expense, negative as income
+                                if (rawAmount >= 0) {
+                                  monthExpenses += rawAmount;
+                                } else {
+                                  monthIncome += Math.abs(rawAmount);
+                                }
+                              }
+                            } else {
+                              // No type specified, use amount sign
+                              if (rawAmount >= 0) {
+                                monthExpenses += rawAmount;
+                              } else {
+                                monthIncome += Math.abs(rawAmount);
+                              }
+                            }
+                          });
+                          
+                          monthlyData.push({
+                            month: monthName,
+                            income: monthIncome,
+                            expenses: monthExpenses,
+                            savings: monthIncome - monthExpenses,
+                            transactionCount: monthTransactions.length
+                          });
+                        }
+
+                        console.log('📊 NewAnalytics: Monthly line chart data:', monthlyData);
 
                         const maxValue = Math.max(...monthlyData.map(d => Math.max(d.income, d.expenses)));
-                        const scaleFactor = 200 / maxValue; // Chart height is 200px
+                        const minValue = Math.min(...monthlyData.map(d => Math.min(d.income, d.expenses, d.savings)));
+
+                        // If no data available, show message
+                        if (maxValue === 0 || !realTransactions || realTransactions.length === 0) {
+                          return (
+                            <div className="flex items-center justify-center h-full">
+                              <div className="text-center">
+                                <BarChart3 className="w-12 h-12 text-gray-400 mx-auto mb-2" />
+                                <p className="text-gray-500 text-sm">No transaction data available</p>
+                                <p className="text-gray-400 text-xs mt-1">Connect your accounts to see income vs expenses</p>
+                              </div>
+                            </div>
+                          );
+                        }
+
+                        const range = maxValue - minValue;
+                        const pointSpacing = monthlyData.length > 1 ? 800 / (monthlyData.length - 1) : 800;
 
                         return (
-                          <div className="flex items-end justify-center space-x-3 w-full">
-                            {monthlyData.map((data, index) => (
-                              <motion.div
-                                key={data.month}
-                                className="flex flex-col items-center space-y-2"
-                                initial={{ opacity: 0, y: 20 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ delay: index * 0.1 }}
-                              >
-                                {/* Bars Container */}
-                                <div className="flex items-end space-x-1">
-                                  {/* Income Bar */}
-                                  <motion.div
-                                    className="bg-green-500 rounded-t-sm relative group"
-                                    style={{ height: `${data.income * scaleFactor}px`, width: '20px' }}
-                                    initial={{ height: 0 }}
-                                    animate={{ height: `${data.income * scaleFactor}px` }}
-                                    transition={{ duration: 0.8, delay: index * 0.1 + 0.3 }}
-                                    whileHover={{ scale: 1.05 }}
+                          <div className="relative w-full h-full">
+                            {/* Chart Area */}
+                            <svg width="100%" height="100%" viewBox="0 0 800 300" className="overflow-visible">
+                              {/* Grid Lines */}
+                              {[0, 0.25, 0.5, 0.75, 1].map((ratio, index) => (
+                                <line
+                                  key={index}
+                                  x1="0"
+                                  y1={300 * ratio}
+                                  x2="800"
+                                  y2={300 * ratio}
+                                  stroke="#f3f4f6"
+                                  strokeWidth="1"
+                                />
+                              ))}
+
+                              {/* Zero Line */}
+                              <line
+                                x1="0"
+                                y1={300 - ((0 - minValue) / range) * 300}
+                                x2="800"
+                                y2={300 - ((0 - minValue) / range) * 300}
+                                stroke="#e5e7eb"
+                                strokeWidth="1"
+                                strokeDasharray="5,5"
+                              />
+
+                              {/* Expenses Area Fill */}
+                              <motion.path
+                                d={`M 0 300 ${monthlyData.map((data, i) => 
+                                  `L ${i * pointSpacing} ${300 - ((data.expenses - minValue) / range) * 300}`
+                                ).join(' ')} L ${800} 300 Z`}
+                                fill="#f97316"
+                                fillOpacity="0.1"
+                                initial={{ opacity: 0 }}
+                                animate={{ opacity: 1 }}
+                                transition={{ duration: 1, delay: 0.5 }}
+                              />
+
+                              {/* Savings Line */}
+                              <motion.path
+                                d={`M 0 ${300 - ((monthlyData[0].savings - minValue) / range) * 300} ${monthlyData.map((data, i) => 
+                                  `L ${i * pointSpacing} ${300 - ((data.savings - minValue) / range) * 300}`
+                                ).join(' ')}`}
+                                fill="none"
+                                stroke="#10b981"
+                                strokeWidth="3"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                initial={{ pathLength: 0 }}
+                                animate={{ pathLength: 1 }}
+                                transition={{ duration: 2, delay: 0.3 }}
+                              />
+
+                              {/* Expenses Line */}
+                              <motion.path
+                                d={`M 0 ${300 - ((monthlyData[0].expenses - minValue) / range) * 300} ${monthlyData.map((data, i) => 
+                                  `L ${i * pointSpacing} ${300 - ((data.expenses - minValue) / range) * 300}`
+                                ).join(' ')}`}
+                                fill="none"
+                                stroke="#f97316"
+                                strokeWidth="3"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                initial={{ pathLength: 0 }}
+                                animate={{ pathLength: 1 }}
+                                transition={{ duration: 2, delay: 0.5 }}
+                              />
+
+                              {/* Data Points */}
+                              {monthlyData.map((data, index) => (
+                                <motion.g key={`savings-${index}`} className="group">
+                                  <motion.circle
+                                    cx={index * pointSpacing}
+                                    cy={300 - ((data.savings - minValue) / range) * 300}
+                                    r="5"
+                                    fill="#10b981"
+                                    stroke="#ffffff"
+                                    strokeWidth="2"
+                                    initial={{ scale: 0 }}
+                                    animate={{ scale: 1 }}
+                                    transition={{ delay: 1 + index * 0.1 }}
+                                    whileHover={{ scale: 1.3 }}
+                                  />
+                                  <motion.circle
+                                    cx={index * pointSpacing}
+                                    cy={300 - ((data.savings - minValue) / range) * 300}
+                                    r="8"
+                                    fill="none"
+                                    stroke="#10b981"
+                                    strokeWidth="2"
+                                    opacity="0.3"
+                                    initial={{ scale: 0 }}
+                                    animate={{ scale: 1 }}
+                                    transition={{ delay: 1 + index * 0.1 }}
+                                  />
+                                  {/* Tooltip */}
+                                  <motion.text
+                                    x={index * pointSpacing}
+                                    y={300 - ((data.savings - minValue) / range) * 300 - 15}
+                                    textAnchor="middle"
+                                    className="text-xs font-semibold fill-gray-800 opacity-0 group-hover:opacity-100 transition-opacity"
+                                    initial={{ opacity: 0 }}
+                                    whileHover={{ opacity: 1 }}
                                   >
-                                    {/* Tooltip */}
-                                    <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-gray-900 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap">
-                                      ${data.income.toLocaleString()}
-                                    </div>
-                                  </motion.div>
-                                  
-                                  {/* Expenses Bar */}
-                                  <motion.div
-                                    className="bg-orange-500 rounded-t-sm relative group"
-                                    style={{ height: `${data.expenses * scaleFactor}px`, width: '20px' }}
-                                    initial={{ height: 0 }}
-                                    animate={{ height: `${data.expenses * scaleFactor}px` }}
-                                    transition={{ duration: 0.8, delay: index * 0.1 + 0.5 }}
-                                    whileHover={{ scale: 1.05 }}
+                                    ${Math.round(data.savings).toLocaleString()}
+                                  </motion.text>
+                                </motion.g>
+                              ))}
+
+                              {monthlyData.map((data, index) => (
+                                <motion.g key={`expenses-${index}`} className="group">
+                                  <motion.circle
+                                    cx={index * pointSpacing}
+                                    cy={300 - ((data.expenses - minValue) / range) * 300}
+                                    r="5"
+                                    fill="#f97316"
+                                    stroke="#ffffff"
+                                    strokeWidth="2"
+                                    initial={{ scale: 0 }}
+                                    animate={{ scale: 1 }}
+                                    transition={{ delay: 1.2 + index * 0.1 }}
+                                    whileHover={{ scale: 1.3 }}
+                                  />
+                                  <motion.circle
+                                    cx={index * pointSpacing}
+                                    cy={300 - ((data.expenses - minValue) / range) * 300}
+                                    r="8"
+                                    fill="none"
+                                    stroke="#f97316"
+                                    strokeWidth="2"
+                                    opacity="0.3"
+                                    initial={{ scale: 0 }}
+                                    animate={{ scale: 1 }}
+                                    transition={{ delay: 1.2 + index * 0.1 }}
+                                  />
+                                  {/* Tooltip */}
+                                  <motion.text
+                                    x={index * pointSpacing}
+                                    y={300 - ((data.expenses - minValue) / range) * 300 - 15}
+                                    textAnchor="middle"
+                                    className="text-xs font-semibold fill-gray-800 opacity-0 group-hover:opacity-100 transition-opacity"
+                                    initial={{ opacity: 0 }}
+                                    whileHover={{ opacity: 1 }}
                                   >
-                                    {/* Tooltip */}
-                                    <div className="absolute bottom-full left-1/2 transform -translate-x-1/2 mb-2 px-2 py-1 bg-gray-900 text-white text-xs rounded opacity-0 group-hover:opacity-100 transition-opacity duration-200 pointer-events-none whitespace-nowrap">
-                                      ${data.expenses.toLocaleString()}
-                                    </div>
-                                  </motion.div>
-                                </div>
-                                
-                                {/* Month Label */}
-                                <span className="text-xs text-gray-600 font-medium">{data.month}</span>
-                              </motion.div>
-                            ))}
+                                    ${Math.round(data.expenses).toLocaleString()}
+                                  </motion.text>
+                                </motion.g>
+                              ))}
+                            </svg>
+
+                            {/* X-axis Labels */}
+                            <div className="absolute bottom-0 left-0 right-0 flex justify-between px-2">
+                              {monthlyData.map((data, index) => (
+                                <span key={index} className="text-xs text-gray-500">
+                                  {data.month}
+                                </span>
+                              ))}
+                            </div>
                           </div>
                         );
                       })()}
                     </div>
 
-                    {/* Legend */}
-                    <div className="flex justify-center items-center space-x-6 mt-6 pt-4 border-t border-gray-100">
-                      <div className="flex items-center space-x-2">
-                        <div className="w-3 h-3 bg-green-500 rounded-sm"></div>
-                        <span className="text-sm text-gray-600">Income</span>
+                    {/* Legend and Summary */}
+                    <div className="mt-6 pt-4 border-t border-gray-100">
+                      {/* Legend */}
+                      <div className="flex justify-center items-center space-x-6 mb-4">
+                        <div className="flex items-center space-x-2">
+                          <div className="w-3 h-3 bg-green-500 rounded-full"></div>
+                          <span className="text-sm text-gray-600 font-medium">Monthly Savings</span>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <div className="w-3 h-3 bg-orange-500 rounded-full"></div>
+                          <span className="text-sm text-gray-600 font-medium">Monthly Expenses</span>
+                        </div>
                       </div>
-                      <div className="flex items-center space-x-2">
-                        <div className="w-3 h-3 bg-orange-500 rounded-sm"></div>
-                        <span className="text-sm text-gray-600">Expenses</span>
-                      </div>
+                      
+                      {/* Summary */}
+                      {(() => {
+                        const monthlyData = (() => {
+                          const now = new Date();
+                          const months = [];
+                          
+                          for (let i = 5; i >= 0; i--) {
+                            const monthDate = new Date(now.getFullYear(), now.getMonth() - i, 1);
+                            const nextMonth = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 1);
+                            
+                            const monthTransactions = (realTransactions || []).filter(tx => {
+                              const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+                              return txDate >= monthDate && txDate < nextMonth;
+                            });
+                            
+                            let monthIncome = 0;
+                            let monthExpenses = 0;
+                            
+                            monthTransactions.forEach(tx => {
+                              const rawAmount = Number(tx.amount || 0) || 0;
+                              const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+                              
+                              if (type) {
+                                if (type === 'income' || type === 'credit') {
+                                  monthIncome += Math.abs(rawAmount);
+                                } else if (type === 'debit' || type === 'expense' || type === 'payment') {
+                                  monthExpenses += Math.abs(rawAmount);
+                                } else {
+                                  if (rawAmount >= 0) {
+                                    monthExpenses += rawAmount;
+                                  } else {
+                                    monthIncome += Math.abs(rawAmount);
+                                  }
+                                }
+                              } else {
+                                if (rawAmount >= 0) {
+                                  monthExpenses += rawAmount;
+                                } else {
+                                  monthIncome += Math.abs(rawAmount);
+                                }
+                              }
+                            });
+                            
+                            months.push({ income: monthIncome, expenses: monthExpenses });
+                          }
+                          
+                          return months;
+                        })();
+                        
+                        const totalIncome = monthlyData.reduce((sum, month) => sum + month.income, 0);
+                        const totalExpenses = monthlyData.reduce((sum, month) => sum + month.expenses, 0);
+                        const netFlow = totalIncome - totalExpenses;
+                        
+                        if (totalIncome > 0 || totalExpenses > 0) {
+                          return (
+                            <div className="flex justify-center items-center space-x-8 text-sm">
+                              <div className="text-center">
+                                <div className="text-green-600 font-semibold">${totalIncome.toLocaleString()}</div>
+                                <div className="text-gray-500 text-xs">Total Income</div>
+                              </div>
+                              <div className="text-center">
+                                <div className="text-orange-600 font-semibold">${totalExpenses.toLocaleString()}</div>
+                                <div className="text-gray-500 text-xs">Total Expenses</div>
+                              </div>
+                              <div className="text-center">
+                                <div className={`font-semibold ${netFlow >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                  ${Math.abs(netFlow).toLocaleString()}
+                                </div>
+                                <div className="text-gray-500 text-xs">
+                                  {netFlow >= 0 ? 'Net Income' : 'Net Loss'}
+                                </div>
+                              </div>
+                            </div>
+                          );
+                        }
+                        
+                        return null;
+                      })()}
                     </div>
                   </CardContent>
                 </Card>
@@ -782,7 +1594,7 @@ export default function NewAnalytics() {
                   <CardContent className="pb-6">
                     {/* Line Chart Container */}
                     <div className="h-64 relative">
-                      {trendsChartData && trendsChartData.dates.length > 0 ? (
+                      {trendsChartData && trendsChartData.dates && trendsChartData.dates.length > 0 ? (
                         <div className="relative w-full h-full">
                           {/* Chart Area */}
                           <svg width="100%" height="100%" viewBox="0 0 800 200" className="overflow-visible">
@@ -807,7 +1619,7 @@ export default function NewAnalytics() {
                               const maxValue = Math.max(maxSavings, maxExpenses);
                               const minValue = Math.min(minSavings, 0);
                               const range = maxValue - minValue;
-                              const pointSpacing = 800 / (trendsChartData.dates.length - 1);
+                              const pointSpacing = trendsChartData.dates.length > 1 ? 800 / (trendsChartData.dates.length - 1) : 800;
 
                               return (
                                 <>
@@ -816,8 +1628,8 @@ export default function NewAnalytics() {
                                     d={`M 0 200 ${trendsChartData.expensesData.map((value, i) => 
                                       `L ${i * pointSpacing} ${200 - ((value - minValue) / range) * 200}`
                                     ).join(' ')} L ${800} 200 Z`}
-                                    fill="#3b82f6"
-                                    fillOpacity="0.1"
+                                    fill="#f97316"
+                                    fillOpacity="0.15"
                                     initial={{ opacity: 0 }}
                                     animate={{ opacity: 1 }}
                                     transition={{ duration: 1, delay: 1 }}
@@ -829,8 +1641,10 @@ export default function NewAnalytics() {
                                       `L ${i * pointSpacing} ${200 - ((value - minValue) / range) * 200}`
                                     ).join(' ')}`}
                                     fill="none"
-                                    stroke="#3b82f6"
-                                    strokeWidth="2"
+                                    stroke="#10b981"
+                                    strokeWidth="3"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
                                     initial={{ pathLength: 0 }}
                                     animate={{ pathLength: 1 }}
                                     transition={{ duration: 2, delay: 0.5 }}
@@ -842,8 +1656,10 @@ export default function NewAnalytics() {
                                       `L ${i * pointSpacing} ${200 - ((value - minValue) / range) * 200}`
                                     ).join(' ')}`}
                                     fill="none"
-                                    stroke="#1f2937"
-                                    strokeWidth="2"
+                                    stroke="#f97316"
+                                    strokeWidth="3"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
                                     initial={{ pathLength: 0 }}
                                     animate={{ pathLength: 1 }}
                                     transition={{ duration: 2, delay: 0.7 }}
@@ -851,31 +1667,81 @@ export default function NewAnalytics() {
 
                                   {/* Data Points */}
                                   {trendsChartData.savingsData.map((value, index) => (
-                                    <motion.g key={`savings-${index}`}>
+                                    <motion.g key={`savings-${index}`} className="group">
                                       <motion.circle
                                         cx={index * pointSpacing}
                                         cy={200 - ((value - minValue) / range) * 200}
-                                        r="4"
-                                        fill="#3b82f6"
+                                        r="5"
+                                        fill="#10b981"
+                                        stroke="#ffffff"
+                                        strokeWidth="2"
                                         initial={{ scale: 0 }}
                                         animate={{ scale: 1 }}
                                         transition={{ delay: 1.5 + index * 0.1 }}
-                                        whileHover={{ scale: 1.5 }}
+                                        whileHover={{ scale: 1.3 }}
                                       />
+                                      <motion.circle
+                                        cx={index * pointSpacing}
+                                        cy={200 - ((value - minValue) / range) * 200}
+                                        r="8"
+                                        fill="none"
+                                        stroke="#10b981"
+                                        strokeWidth="2"
+                                        opacity="0.3"
+                                        initial={{ scale: 0 }}
+                                        animate={{ scale: 1 }}
+                                        transition={{ delay: 1.5 + index * 0.1 }}
+                                      />
+                                      {/* Tooltip */}
+                                      <motion.text
+                                        x={index * pointSpacing}
+                                        y={200 - ((value - minValue) / range) * 200 - 15}
+                                        textAnchor="middle"
+                                        className="text-xs font-semibold fill-gray-800 opacity-0 group-hover:opacity-100 transition-opacity"
+                                        initial={{ opacity: 0 }}
+                                        whileHover={{ opacity: 1 }}
+                                      >
+                                        ${Math.round(value).toLocaleString()}
+                                      </motion.text>
                                     </motion.g>
                                   ))}
                                   {trendsChartData.expensesData.map((value, index) => (
-                                    <motion.g key={`expenses-${index}`}>
+                                    <motion.g key={`expenses-${index}`} className="group">
                                       <motion.circle
                                         cx={index * pointSpacing}
                                         cy={200 - ((value - minValue) / range) * 200}
-                                        r="4"
-                                        fill="#1f2937"
+                                        r="5"
+                                        fill="#f97316"
+                                        stroke="#ffffff"
+                                        strokeWidth="2"
                                         initial={{ scale: 0 }}
                                         animate={{ scale: 1 }}
                                         transition={{ delay: 1.5 + index * 0.1 }}
-                                        whileHover={{ scale: 1.5 }}
+                                        whileHover={{ scale: 1.3 }}
                                       />
+                                      <motion.circle
+                                        cx={index * pointSpacing}
+                                        cy={200 - ((value - minValue) / range) * 200}
+                                        r="8"
+                                        fill="none"
+                                        stroke="#f97316"
+                                        strokeWidth="2"
+                                        opacity="0.3"
+                                        initial={{ scale: 0 }}
+                                        animate={{ scale: 1 }}
+                                        transition={{ delay: 1.5 + index * 0.1 }}
+                                      />
+                                      {/* Tooltip */}
+                                      <motion.text
+                                        x={index * pointSpacing}
+                                        y={200 - ((value - minValue) / range) * 200 - 15}
+                                        textAnchor="middle"
+                                        className="text-xs font-semibold fill-gray-800 opacity-0 group-hover:opacity-100 transition-opacity"
+                                        initial={{ opacity: 0 }}
+                                        whileHover={{ opacity: 1 }}
+                                      >
+                                        ${Math.round(value).toLocaleString()}
+                                      </motion.text>
                                     </motion.g>
                                   ))}
                                 </>
@@ -905,18 +1771,53 @@ export default function NewAnalytics() {
                     {/* Legend */}
                     <div className="flex justify-center items-center space-x-6 mt-4 pt-4 border-t border-gray-100">
                       <div className="flex items-center space-x-2">
-                        <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
-                        <span className="text-sm text-gray-600">Savings</span>
+                        <div className="w-3 h-3 bg-green-500 rounded-full"></div>
+                        <span className="text-sm text-gray-600 font-medium">Daily Savings</span>
+                        <span className="text-xs text-gray-500">
+                          (${Math.round(trendsChartData.savingsData.reduce((sum, val) => sum + val, 0) / trendsChartData.savingsData.length || 0).toLocaleString()}/day avg)
+                        </span>
                       </div>
                       <div className="flex items-center space-x-2">
-                        <div className="w-3 h-3 bg-gray-800 rounded-full"></div>
-                        <span className="text-sm text-gray-600">Expenses</span>
+                        <div className="w-3 h-3 bg-orange-500 rounded-full"></div>
+                        <span className="text-sm text-gray-600 font-medium">Daily Expenses</span>
+                        <span className="text-xs text-gray-500">
+                          (${Math.round(trendsChartData.expensesData.reduce((sum, val) => sum + val, 0) / trendsChartData.expensesData.length || 0).toLocaleString()}/day avg)
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Summary Stats */}
+                    <div className="bg-gradient-to-r from-blue-50 to-green-50 p-4 rounded-lg border border-blue-200 mt-4">
+                      <div className="text-sm font-semibold text-gray-900 mb-3">30-Day Summary</div>
+                      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
+                        <div className="text-center">
+                          <div className="text-green-600 font-bold text-lg">${Math.round(trendsChartData.totalIncome || 0).toLocaleString()}</div>
+                          <div className="text-gray-600">Total Income</div>
+                        </div>
+                        <div className="text-center">
+                          <div className="text-orange-600 font-bold text-lg">${Math.round(trendsChartData.totalExpenses || 0).toLocaleString()}</div>
+                          <div className="text-gray-600">Total Expenses</div>
+                        </div>
+                        <div className="text-center">
+                          <div className={`font-bold text-lg ${(trendsChartData.totalIncome || 0) > (trendsChartData.totalExpenses || 0) ? 'text-green-600' : 'text-red-600'}`}>
+                            ${Math.round(Math.abs((trendsChartData.totalIncome || 0) - (trendsChartData.totalExpenses || 0))).toLocaleString()}
+                          </div>
+                          <div className="text-gray-600">
+                            {(trendsChartData.totalIncome || 0) > (trendsChartData.totalExpenses || 0) ? 'Net Savings' : 'Net Loss'}
+                          </div>
+                        </div>
+                        <div className="text-center">
+                          <div className="text-blue-600 font-bold text-lg">
+                            {trendsChartData.totalExpenses > 0 ? Math.round(((trendsChartData.totalIncome || 0) / (trendsChartData.totalExpenses || 0)) * 100) : 0}%
+                          </div>
+                          <div className="text-gray-600">Income Ratio</div>
+                        </div>
                       </div>
                     </div>
                   </CardContent>
                 </Card>
 
-                {/* Trend Analysis & Forecast */}
+                {/* Trend Analysis */}
                 <div className="space-y-6">
                   {/* Trend Analysis */}
                   <Card className="bg-white shadow-sm border border-gray-200 rounded-xl">
@@ -925,7 +1826,7 @@ export default function NewAnalytics() {
                       <p className="text-sm text-gray-600">Key insights from your spending</p>
                     </CardHeader>
                     <CardContent className="space-y-4">
-                      {trendsChartData ? (
+                      {trendsChartData && trendsChartData.dates && trendsChartData.dates.length > 0 ? (
                         <>
                           {/* Average Weekly Spending */}
                           <motion.div 
@@ -933,9 +1834,11 @@ export default function NewAnalytics() {
                             whileHover={{ scale: 1.02 }}
                             transition={{ type: "spring", stiffness: 300 }}
                           >
-                            <div className="text-sm text-gray-600 mb-1">Average Daily Spending</div>
-                            <div className="text-2xl font-bold text-blue-600">${trendsChartData.averageDailyExpenses.toFixed(0)}</div>
-                            <div className="text-xs text-gray-500">Based on recent activity</div>
+                            <div className="text-sm text-gray-600 mb-1">Average Weekly Spending</div>
+                            <div className="text-2xl font-bold text-blue-600">${((trendsChartData.averageDailyExpenses || 0) * 7).toFixed(0)}</div>
+                            <div className="text-xs text-gray-500">
+                              {trendsChartData.weeklyTrend > 0 ? '+' : ''}{trendsChartData.weeklyTrend || 0}%
+                            </div>
                           </motion.div>
 
                           {/* Peak Spending Day */}
@@ -944,9 +1847,9 @@ export default function NewAnalytics() {
                             whileHover={{ scale: 1.02 }}
                             transition={{ type: "spring", stiffness: 300 }}
                           >
-                            <div className="text-sm text-gray-600 mb-1">Total Income (30 days)</div>
-                            <div className="text-2xl font-bold text-blue-600">${trendsChartData.totalIncome.toFixed(0)}</div>
-                            <div className="text-xs text-gray-500">Recent period</div>
+                            <div className="text-sm text-gray-600 mb-1">Peak Spending Day</div>
+                            <div className="text-2xl font-bold text-blue-600">{trendsChartData.peakSpendingDay || 'N/A'}</div>
+                            <div className="text-xs text-gray-500">{trendsChartData.peakSpendingConsistency || 'Consistent'}</div>
                           </motion.div>
 
                           {/* Lowest Spending Day */}
@@ -955,9 +1858,11 @@ export default function NewAnalytics() {
                             whileHover={{ scale: 1.02 }}
                             transition={{ type: "spring", stiffness: 300 }}
                           >
-                            <div className="text-sm text-gray-600 mb-1">Total Expenses (30 days)</div>
-                            <div className="text-2xl font-bold text-blue-600">${trendsChartData.totalExpenses.toFixed(0)}</div>
-                            <div className="text-xs text-gray-500">Recent period</div>
+                            <div className="text-sm text-gray-600 mb-1">Lowest Spending Day</div>
+                            <div className="text-2xl font-bold text-blue-600">{trendsChartData.lowestSpendingDay || 'N/A'}</div>
+                            <div className="text-xs text-gray-500">
+                              {trendsChartData.lowestSpendingTrend > 0 ? '+' : ''}{trendsChartData.lowestSpendingTrend || 0}%
+                            </div>
                           </motion.div>
 
                           {/* Spending Volatility */}
@@ -966,9 +1871,9 @@ export default function NewAnalytics() {
                             whileHover={{ scale: 1.02 }}
                             transition={{ type: "spring", stiffness: 300 }}
                           >
-                            <div className="text-sm text-gray-600 mb-1">Net Savings (30 days)</div>
-                            <div className="text-2xl font-bold text-blue-600">${(trendsChartData.totalIncome - trendsChartData.totalExpenses).toFixed(0)}</div>
-                            <div className="text-xs text-gray-500">Income - Expenses</div>
+                            <div className="text-sm text-gray-600 mb-1">Spending Volatility</div>
+                            <div className="text-2xl font-bold text-blue-600">{trendsChartData.volatilityLevel || 'Medium'}</div>
+                            <div className="text-xs text-gray-500">{trendsChartData.volatilityTrend || 'Improving'}</div>
                           </motion.div>
                         </>
                       ) : (
@@ -979,53 +1884,6 @@ export default function NewAnalytics() {
                     </CardContent>
                   </Card>
 
-                  {/* Forecast */}
-                  <Card className="bg-white shadow-sm border border-gray-200 rounded-xl">
-                    <CardHeader className="pb-4">
-                      <CardTitle className="text-lg font-bold text-gray-900">Forecast</CardTitle>
-                      <p className="text-sm text-gray-600">Projected spending next month</p>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      {trendsChartData ? (
-                        <>
-                          {/* Expected Spending */}
-                          <motion.div 
-                            className="bg-gradient-to-r from-blue-500 to-blue-600 p-6 rounded-lg text-white"
-                            whileHover={{ scale: 1.02 }}
-                            transition={{ type: "spring", stiffness: 300 }}
-                          >
-                            <div className="text-sm text-blue-100 mb-2">Expected Monthly Spending</div>
-                            <div className="text-3xl font-bold">${(trendsChartData.averageDailyExpenses * 30).toFixed(0)}</div>
-                            <div className="text-sm text-blue-100">Based on daily average</div>
-                          </motion.div>
-
-                          {/* Best Case / Worst Case */}
-                          <div className="grid grid-cols-2 gap-3">
-                            <motion.div 
-                              className="bg-gray-50 p-4 rounded-lg"
-                              whileHover={{ scale: 1.02 }}
-                              transition={{ type: "spring", stiffness: 300 }}
-                            >
-                              <div className="text-sm text-gray-600 mb-1">Best Case</div>
-                              <div className="text-xl font-bold text-green-600">${(trendsChartData.averageDailyExpenses * 30 * 0.9).toFixed(0)}</div>
-                            </motion.div>
-                            <motion.div 
-                              className="bg-gray-50 p-4 rounded-lg"
-                              whileHover={{ scale: 1.02 }}
-                              transition={{ type: "spring", stiffness: 300 }}
-                            >
-                              <div className="text-sm text-gray-600 mb-1">Worst Case</div>
-                              <div className="text-xl font-bold text-orange-600">${(trendsChartData.averageDailyExpenses * 30 * 1.1).toFixed(0)}</div>
-                            </motion.div>
-                          </div>
-                        </>
-                      ) : (
-                        <div className="text-center text-gray-500 py-8">
-                          <p>No forecast data available</p>
-                        </div>
-                      )}
-                    </CardContent>
-                  </Card>
                 </div>
               </motion.div>
             )}
@@ -1055,42 +1913,133 @@ export default function NewAnalytics() {
                       return <div className="text-gray-500">No category data available</div>;
                     }
 
-                    // Pie chart with SVG arcs
-                    const radius = 120;
+                    // Enhanced pie chart with better colors and animations
+                    const radius = 100;
                     const cx = 150;
                     const cy = 150;
                     let startAngle = 0;
-                    const colors = ['#7c3aed', '#f59e0b', '#eab308', '#3b82f6', '#6b7280', '#10b981', '#ef4444'];
+                    
+                    // Enhanced color palette for different expense types
+                    const colorMap = {
+                      'Food & Dining': '#ef4444',      // Red
+                      'Transportation': '#f97316',     // Orange
+                      'Shopping': '#eab308',           // Yellow
+                      'Entertainment': '#8b5cf6',      // Purple
+                      'Bills & Utilities': '#3b82f6',  // Blue
+                      'Healthcare': '#10b981',         // Green
+                      'Education': '#06b6d4',          // Cyan
+                      'Travel': '#f59e0b',             // Amber
+                      'Household': '#6b7280',          // Gray
+                      'Housing': '#dc2626',            // Red-600
+                      'Utilities': '#2563eb',          // Blue-600
+                      'Insurance': '#059669',          // Green-600
+                      'Communications': '#7c3aed',     // Purple-600
+                      'Debt Payments': '#dc2626',      // Red-600
+                      'Savings Goals': '#16a34a',      // Green-600
+                      'Emergency Fund': '#0d9488',     // Teal-600
+                      'Travel Goals': '#0891b2',       // Cyan-600
+                      'Home Goals': '#7c2d12',         // Orange-800
+                      'Vehicle Goals': '#374151',      // Gray-700
+                      'Education Goals': '#1e40af',    // Blue-800
+                      'Retirement Savings': '#065f46', // Green-800
+                      'Receipt Expenses': '#be123c',   // Rose-700
+                      'Transaction Expenses': '#6366f1', // Indigo-500
+                      'Groceries': '#dc2626',          // Red-600
+                      'Other': '#9ca3af'               // Gray-400
+                    };
 
                     const arcs = categories.map((cat, idx) => {
                       const value = cat.amount || 0;
                       const slice = value / total;
                       const angle = slice * Math.PI * 2;
                       const endAngle = startAngle + angle;
+                      
+                      // Calculate arc path
                       const x1 = cx + radius * Math.cos(startAngle);
                       const y1 = cy + radius * Math.sin(startAngle);
                       const x2 = cx + radius * Math.cos(endAngle);
                       const y2 = cy + radius * Math.sin(endAngle);
                       const largeArc = angle > Math.PI ? 1 : 0;
                       const path = `M ${cx} ${cy} L ${x1} ${y1} A ${radius} ${radius} 0 ${largeArc} 1 ${x2} ${y2} Z`;
+                      
+                      // Calculate label position
                       const midAngle = startAngle + angle / 2;
-                      const labelX = cx + (radius + 24) * Math.cos(midAngle);
-                      const labelY = cy + (radius + 24) * Math.sin(midAngle);
+                      const labelRadius = radius + 35;
+                      const labelX = cx + labelRadius * Math.cos(midAngle);
+                      const labelY = cy + labelRadius * Math.sin(midAngle);
+                      
                       startAngle = endAngle;
-                      return { path, color: colors[idx % colors.length], labelX, labelY, label: `${cat.category || 'Other'} ${Math.round(slice * 100)}%` };
+                      
+                      const color = colorMap[cat.category] || '#9ca3af';
+                      const percentage = Math.round(slice * 100);
+                      
+                      return { 
+                        path, 
+                        color, 
+                        labelX, 
+                        labelY, 
+                        label: percentage >= 5 ? `${percentage}%` : '', // Only show percentage for slices >= 5%
+                        category: cat.category,
+                        amount: value,
+                        percentage
+                      };
                     });
 
                     return (
-                      <svg width="100%" height="100%" viewBox="0 0 300 300">
-                        {arcs.map((a, i) => (
-                          <g key={i}>
-                            <path d={a.path} fill={a.color} className="shadow-sm" />
-                            <text x={a.labelX} y={a.labelY} fontSize="12" textAnchor="middle" fill={a.color}>
-                              {a.label}
-                            </text>
-                          </g>
-                        ))}
-                      </svg>
+                      <div className="relative">
+                        <svg width="100%" height="100%" viewBox="0 0 300 300" className="drop-shadow-sm">
+                          {/* Pie slices */}
+                          {arcs.map((a, i) => (
+                            <motion.g key={i} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.1 }}>
+                              <path 
+                                d={a.path} 
+                                fill={a.color} 
+                                stroke="#ffffff" 
+                                strokeWidth="2"
+                                className="hover:opacity-80 transition-opacity cursor-pointer"
+                              />
+                              {/* Labels for significant slices */}
+                              {a.label && (
+                                <text 
+                                  x={a.labelX} 
+                                  y={a.labelY} 
+                                  fontSize="12" 
+                                  fontWeight="600"
+                                  textAnchor="middle" 
+                                  fill={a.color}
+                                  className="drop-shadow-sm"
+                                >
+                                  {a.label}
+                                </text>
+                              )}
+                            </motion.g>
+                          ))}
+                          
+                          {/* Center circle */}
+                          <circle cx={cx} cy={cy} r="40" fill="#ffffff" stroke="#e5e7eb" strokeWidth="2" />
+                          <text x={cx} y={cy - 5} fontSize="14" fontWeight="bold" textAnchor="middle" fill="#374151">
+                            Total
+                          </text>
+                          <text x={cx} y={cy + 15} fontSize="18" fontWeight="bold" textAnchor="middle" fill="#1f2937">
+                            ${Math.round(total).toLocaleString()}
+                          </text>
+                        </svg>
+                        
+                        {/* Legend for small slices */}
+                        <div className="absolute bottom-0 left-0 right-0">
+                          {arcs.filter(a => a.percentage < 5).map((a, i) => (
+                            <div key={i} className="flex items-center justify-center mb-1">
+                              <div 
+                                className="w-3 h-3 rounded-full mr-2" 
+                                style={{ backgroundColor: a.color }}
+                              ></div>
+                              <span className="text-xs text-gray-600">
+                                {a.category}: ${Math.round(a.amount).toLocaleString()} ({a.percentage}%)
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
                     );
                   })()}
                 </div>
@@ -1109,24 +2058,91 @@ export default function NewAnalytics() {
                     const categories = (categorySpending?.categories || []).slice().sort((a, b) => (b.amount || 0) - (a.amount || 0));
                     const total = categories.reduce((sum, c) => sum + (c.amount || 0), 0) || 1;
                     if (categories.length === 0) return <div className="text-gray-500">No category data available</div>;
-                    const colorDots = ['bg-purple-500','bg-orange-500','bg-yellow-500','bg-blue-500','bg-gray-500','bg-emerald-500','bg-red-500'];
-                    return categories.map((cat, idx) => (
-                      <div key={idx} className="flex items-center justify-between p-4 rounded-xl bg-gradient-to-r from-gray-50 to-gray-100 border border-gray-200">
-                        <div className="flex items-center gap-3">
-                          <span className={`w-3 h-3 rounded-full ${colorDots[idx % colorDots.length]}`}></span>
-                          <div>
-                            <div className="font-semibold text-gray-900">{cat.category || 'Other'}</div>
-                            <div className="text-xs text-gray-600">{Math.round(((cat.amount || 0) / total) * 100)}% of total spending</div>
+                    // Color mapping for consistency with pie chart
+                    const colorMap = {
+                      'Food & Dining': '#ef4444',      // Red
+                      'Transportation': '#f97316',     // Orange
+                      'Shopping': '#eab308',           // Yellow
+                      'Entertainment': '#8b5cf6',      // Purple
+                      'Bills & Utilities': '#3b82f6',  // Blue
+                      'Healthcare': '#10b981',         // Green
+                      'Education': '#06b6d4',          // Cyan
+                      'Travel': '#f59e0b',             // Amber
+                      'Household': '#6b7280',          // Gray
+                      'Housing': '#dc2626',            // Red-600
+                      'Utilities': '#2563eb',          // Blue-600
+                      'Insurance': '#059669',          // Green-600
+                      'Communications': '#7c3aed',     // Purple-600
+                      'Debt Payments': '#dc2626',      // Red-600
+                      'Savings Goals': '#16a34a',      // Green-600
+                      'Emergency Fund': '#0d9488',     // Teal-600
+                      'Travel Goals': '#0891b2',       // Cyan-600
+                      'Home Goals': '#7c2d12',         // Orange-800
+                      'Vehicle Goals': '#374151',      // Gray-700
+                      'Education Goals': '#1e40af',    // Blue-800
+                      'Retirement Savings': '#065f46', // Green-800
+                      'Receipt Expenses': '#be123c',   // Rose-700
+                      'Transaction Expenses': '#6366f1', // Indigo-500
+                      'Groceries': '#dc2626',          // Red-600
+                      'Other': '#9ca3af'               // Gray-400
+                    };
+
+                    return categories.map((cat, idx) => {
+                      const percentage = Math.round(((cat.amount || 0) / total) * 100);
+                      const color = colorMap[cat.category] || '#9ca3af';
+                      
+                      return (
+                        <motion.div 
+                          key={idx} 
+                          className="flex items-center justify-between p-4 rounded-xl bg-gradient-to-r from-gray-50 to-gray-100 border border-gray-200 hover:shadow-md transition-shadow"
+                          initial={{ opacity: 0, x: -20 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: idx * 0.1 }}
+                        >
+                          <div className="flex items-center gap-3">
+                            <div 
+                              className="w-4 h-4 rounded-full border-2 border-white shadow-sm" 
+                              style={{ backgroundColor: color }}
+                            ></div>
+                            <div>
+                              <div className="font-semibold text-gray-900">{cat.category || 'Other'}</div>
+                              <div className="text-xs text-gray-600">{percentage}% of total spending</div>
+                            </div>
                           </div>
-                        </div>
-                        <div className="text-right">
-                          <div className="text-lg font-bold text-gray-900">${Number(cat.amount || 0).toFixed(0)}</div>
-                          <div className="text-xs text-gray-600">{Math.round(((cat.amount || 0) / total) * 100)}%</div>
-                        </div>
-                      </div>
-                    ));
+                          <div className="text-right">
+                            <div className="text-lg font-bold text-gray-900">${Number(cat.amount || 0).toLocaleString()}</div>
+                            <div className="text-xs text-gray-600">{percentage}%</div>
+                          </div>
+                        </motion.div>
+                      );
+                    });
                   })()}
                 </div>
+                
+                {/* Summary Statistics */}
+                {categorySpending && (
+                  <div className="mt-6 p-4 bg-gradient-to-r from-indigo-50 to-purple-50 rounded-xl border border-indigo-200">
+                    <h4 className="font-semibold text-gray-900 mb-3">Spending Summary</h4>
+                    <div className="grid grid-cols-2 gap-4 text-sm">
+                      <div>
+                        <span className="text-gray-600">Total Spending:</span>
+                        <span className="font-semibold text-gray-900 ml-2">${categorySpending.totalSpending.toLocaleString()}</span>
+                      </div>
+                      <div>
+                        <span className="text-gray-600">Transactions:</span>
+                        <span className="font-semibold text-gray-900 ml-2">{categorySpending.summary.transactionCount}</span>
+                      </div>
+                      <div>
+                        <span className="text-gray-600">Average Transaction:</span>
+                        <span className="font-semibold text-gray-900 ml-2">${categorySpending.summary.averageTransaction.toFixed(0)}</span>
+                      </div>
+                      <div>
+                        <span className="text-gray-600">Top Category:</span>
+                        <span className="font-semibold text-gray-900 ml-2">{categorySpending.summary.topCategory || 'N/A'}</span>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </motion.div>

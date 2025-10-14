@@ -32,10 +32,10 @@ import FloatingChatButton from "../components/chat/FloatingChatButton";
 // Button already imported above
 import { useAuth } from "../services/auth/AuthContext";
 import { useBills } from "../hooks/useBills";
-import { useDashboardPlaid } from "../hooks/useDashboardPlaid";
+import { useFinancialDataContext } from "../contexts/FinancialDataContext";
 import { useGoals } from "../hooks/useGoals";
 import { useTransactions } from "../hooks/useTransactions";
-import { useFinancialData } from "../hooks/useFinancialData";
+// Removed useFinancialData import - using centralized context instead
 import { useDashboardData } from "../hooks/useDashboardData";
 import { useReceipts } from "../hooks/useReceipts";
 import { usePlaidCashFlow } from "../hooks/usePlaidCashFlow";
@@ -159,8 +159,13 @@ export default function CashFlow() {
     console.log('✅ CashFlow: Extracted Plaid goals:', plaidGoals.length, plaidGoals);
     return plaidGoals;
   };
-  // Plaid accounts/balances (prefer Plaid when available)
-  const { plaidAccounts, plaidTotalBalance, plaidDerivedData } = useDashboardPlaid();
+  // Use centralized financial data instead of separate API calls
+  const { 
+    plaidAccounts, 
+    plaidTotalBalance, 
+    plaidDerivedData,
+    transactions: contextTransactions 
+  } = useFinancialDataContext();
   
   // Real Plaid cash flow data - this is the main data source now
   const {
@@ -178,21 +183,24 @@ export default function CashFlow() {
     getMonthlyAverages
   } = usePlaidCashFlow(timeframe);
   
-  const { 
-    financialSummary, 
-    analytics: realAnalytics, 
-    goals: financialGoals, 
-    bills: financialBills,
-    forecast: realForecast,
-    derivedData,
-    loading: financialLoading 
-  } = useFinancialData({ isAuthenticated });
+  // Use centralized financial data instead of separate hook
+  const financialSummary = plaidDerivedData;
+  const derivedData = plaidDerivedData;
+  const financialLoading = false; // Data already loaded from context
+  
+  // Get other data from useDashboardData
   const { 
     financialSummary: dashboardSummary, 
     transactions: dashboardTransactions, 
     analytics: dashboardAnalytics,
     isLoading: dashboardLoading 
   } = useDashboardData();
+  
+  // Use empty defaults for missing data
+  const realAnalytics = dashboardAnalytics || {};
+  const financialGoals = [];
+  const financialBills = [];
+  const realForecast = {};
 
   // Log dashboard transactions for debugging
   console.log('🔍 CashFlow: Dashboard transactions data:', {
@@ -221,6 +229,7 @@ export default function CashFlow() {
   // Combine and normalize all data sources (same pattern as Split Engine)
   const allTransactions = React.useMemo(() => {
     const combined = [
+      ...(Array.isArray(contextTransactions) ? contextTransactions : []),
       ...(Array.isArray(realTransactions) ? realTransactions : []),
       ...(Array.isArray(dashboardTransactions) ? dashboardTransactions : [])
     ];
@@ -228,22 +237,23 @@ export default function CashFlow() {
     const unique = combined.filter((tx, index, self) => 
       index === self.findIndex(t => t.id === tx.id)
     );
-    console.log('🔍 CashFlow: Final allTransactions array:', unique.length, 'transactions');
+    console.log('🔍 CashFlow: Final allTransactions array:', unique.length, 'transactions (includes receipts from context)');
     return unique;
-  }, [realTransactions, dashboardTransactions]);
+  }, [contextTransactions, realTransactions, dashboardTransactions]);
 
-  // Compute final transaction count (prioritize direct API data)
+  // Compute final transaction count (prioritize context data which includes receipts)
   const finalTransactionCount = React.useMemo(() => {
-    // Prioritize realTransactions from useTransactions hook (direct API call)
-    const count = realTransactions?.length || dashboardTransactions?.length || allTransactions?.length || 0;
+    // Prioritize contextTransactions which include receipts from FinancialDataContext
+    const count = contextTransactions?.length || realTransactions?.length || dashboardTransactions?.length || allTransactions?.length || 0;
     console.log('🔍 CashFlow: Final transaction count computed:', count, {
+      fromContextTransactions: contextTransactions?.length || 0,
       fromRealTransactions: realTransactions?.length || 0,
       fromDashboard: dashboardTransactions?.length || 0,
       fromAllTransactions: allTransactions?.length || 0,
-      usingRealTransactions: !!(realTransactions?.length)
+      usingContextTransactions: !!(contextTransactions?.length)
     });
     return count;
-  }, [realTransactions, dashboardTransactions, allTransactions]);
+  }, [contextTransactions, realTransactions, dashboardTransactions, allTransactions]);
 
   const allBills = React.useMemo(() => {
     const combined = [];
@@ -916,15 +926,10 @@ export default function CashFlow() {
         return isInPeriod && amount > 0 ? sum + amount : sum;
     }, 0);
     
-      // Only count receipts within the period
-      const receiptsTotal = allReceipts.reduce((sum, receipt) => {
-        const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
-        const isInPeriod = receiptDate >= startDate && receiptDate <= endDate;
-        const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
-        return isInPeriod && amount > 0 ? sum + amount : sum;
-      }, 0);
+      // Receipts are now included in allTransactions from FinancialDataContext, so we don't count them separately
+      // This prevents double counting in the spending analysis
       
-      return { billsTotal, goalsTotal, transactionExpenses, receiptsTotal, total: billsTotal + goalsTotal + transactionExpenses + receiptsTotal };
+      return { billsTotal, goalsTotal, transactionExpenses, receiptsTotal: 0, total: billsTotal + goalsTotal + transactionExpenses };
     };
     
     // Create date-sequenced financial events for precise forecasting
@@ -1097,16 +1102,8 @@ export default function CashFlow() {
           })));
         }
         
-        // Check receipts on this day
-        const receiptsForDay = allReceipts.filter(receipt => {
-          const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
-          return receiptDate >= dayStart && receiptDate <= dayEnd;
-        });
-        receiptsForDay.forEach(receipt => {
-          const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
-          dayExpenses += amount;
-          dayEvents.push({ type: 'receipt', name: receipt.vendorName || 'Receipt', amount, date: new Date(receipt.date || receipt.createdAt) });
-        });
+        // Receipts are now included in allTransactions from FinancialDataContext, so we don't process them separately
+        // This prevents double counting in the spending analysis
         
         events.push({
           date: targetDate,
@@ -1482,99 +1479,76 @@ export default function CashFlow() {
 
   // Use live transactions/Plaid for tile values (timeframe-aware)
   const tileValues = React.useMemo(() => {
-    // 1) Try Plaid cash-flow summary first
-    // Prioritize real Plaid data over chart calculations
-    if (plaidIncome > 0 || plaidExpenses > 0) {
-      console.log('✅ CashFlow: Using real Plaid data for tiles:', {
-        income: plaidIncome,
-        expenses: plaidExpenses,
-        net: plaidNet
-      });
-      return {
-        income: plaidIncome,
-        expenses: plaidExpenses,
-        net: plaidNet
-      };
-    }
-
-    // 2) Compute directly from transactions for selected timeframe
-    if (Array.isArray(allTransactions) && allTransactions.length > 0) {
-      const now = new Date();
-      const days = timeframe === '1' ? 1 : timeframe === '7' ? 7 : timeframe === '30' ? 30 : timeframe === '90' ? 90 : timeframe === '365' ? 365 : 30;
-      const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1));
-
-      let incomeTotal = 0;
-      let expenseTotal = 0;
-
-      allTransactions.forEach(tx => {
-        const d = new Date(tx.date || tx.createdAt || tx.transaction_date);
-        if (d < start || d > now) return;
-        const rawAmount = Number(tx.amount || 0) || 0;
-        const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
-
-        let signed = rawAmount;
-        if (type) {
-          if (type === 'income' || type === 'credit') signed = Math.abs(rawAmount);
-          else if (type === 'debit' || type === 'expense' || type === 'payment') signed = -Math.abs(rawAmount);
-        } else {
-          // Fallback heuristic: positive => income, negative => expense
-          signed = rawAmount >= 0 ? Math.abs(rawAmount) : -Math.abs(rawAmount);
-        }
-
-        if (signed >= 0) incomeTotal += Math.abs(signed); else expenseTotal += Math.abs(signed);
-      });
-
-      if (incomeTotal > 0 || expenseTotal > 0) {
-        const totals = { income: Math.round(incomeTotal), expenses: Math.round(expenseTotal) };
-        console.log('✅ CashFlow: Using transactions-derived data for tiles:', totals);
-        return { ...totals, net: Math.round(totals.income - totals.expenses) };
-      }
-    }
-
-    // 3) Fallback to chart data if nothing else available
-    if (!Array.isArray(chartData) || chartData.length === 0) {
-      return { income: 0, expenses: 0, net: 0 };
-    }
-
-    // Check if the series provides explicit income/expenses
-    const hasExplicitBreakdown = chartData.some(p =>
-      typeof p.income === 'number' || typeof p.expenses === 'number' || typeof p.plaidSpending === 'number'
-    );
-
-    if (hasExplicitBreakdown) {
-      const totals = chartData.reduce((acc, p) => {
-        const income = Math.max(0, Number(p.income || 0));
-        const plaidSpending = Math.max(0, Number(p.plaidSpending || 0));
-        const expenses = Math.max(0, Number(p.expenses || 0)) + plaidSpending;
-        acc.income += income;
-        acc.expenses += expenses;
-        return acc;
-      }, { income: 0, expenses: 0 });
-
-      return {
-        income: Math.round(totals.income),
-        expenses: Math.round(totals.expenses),
-        net: Math.round(totals.income - totals.expenses)
-      };
-    }
-
-    // Fallback: derive from balance deltas across consecutive points
-    let derivedIncome = 0;
-    let derivedExpenses = 0;
-    for (let i = 1; i < chartData.length; i++) {
-      const prev = Number(chartData[i - 1]?.balance || 0);
-      const curr = Number(chartData[i]?.balance || 0);
-      const delta = curr - prev;
-      if (delta > 0) derivedIncome += delta;
-      else if (delta < 0) derivedExpenses += Math.abs(delta);
-    }
-
+    // Calculate comprehensive expenses including bills, goals, and transactions
+    const now = new Date();
+    const days = timeframe === '1' ? 1 : timeframe === '7' ? 7 : timeframe === '30' ? 30 : timeframe === '90' ? 90 : timeframe === '365' ? 365 : 30;
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1));
+    
+    // Calculate bills total for the timeframe
+    const timeframeBillsTotal = allBills.reduce((sum, bill) => {
+      const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
+      const isInPeriod = dueDate >= start && dueDate <= now;
+      if (!isInPeriod) return sum;
+      const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
+      return sum + amount;
+    }, 0);
+    
+    // Calculate goals total for the timeframe
+    const timeframeGoalsTotal = allGoals.reduce((sum, goal) => {
+      const targetDate = goal.target_date ? new Date(goal.target_date) : null;
+      const isActive = !targetDate || targetDate >= start;
+      if (!isActive) return sum;
+      const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
+      return sum + contribution;
+    }, 0);
+    
+    // Calculate transaction expenses for the timeframe
+    const timeframeTransactionExpenses = allTransactions.reduce((sum, tx) => {
+      const amount = Math.abs(Number(tx.amount || 0));
+      const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+      const isInTimeframe = txDate >= start && txDate <= now;
+      return isInTimeframe && amount > 0 ? sum + amount : sum;
+    }, 0);
+    
+    // Calculate income from transactions
+    const timeframeIncome = allTransactions.reduce((sum, tx) => {
+      const rawAmount = Number(tx.amount || 0) || 0;
+      const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+      let signed = rawAmount;
+      if (type === 'income' || type === 'credit') signed = Math.abs(rawAmount);
+      else if (type === 'debit' || type === 'expense' || type === 'payment') signed = -Math.abs(rawAmount);
+      else signed = rawAmount >= 0 ? Math.abs(rawAmount) : -Math.abs(rawAmount);
+      
+      const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+      const isInTimeframe = txDate >= start && txDate <= now;
+      return isInTimeframe && signed >= 0 ? sum + Math.abs(signed) : sum;
+    }, 0);
+    
+    const totalExpenses = timeframeBillsTotal + timeframeGoalsTotal + timeframeTransactionExpenses;
+    const netCashFlow = timeframeIncome - totalExpenses;
+    
+    console.log('✅ CashFlow: Using comprehensive calculation for tiles:', {
+      income: timeframeIncome,
+      expenses: totalExpenses,
+      net: netCashFlow,
+      breakdown: {
+        bills: timeframeBillsTotal,
+        goals: timeframeGoalsTotal,
+        transactions: timeframeTransactionExpenses
+      },
+      timeframe: `${timeframe} days`,
+      summary: `Total expenses: $${Math.round(totalExpenses)} = $${Math.round(timeframeBillsTotal)} bills + $${Math.round(timeframeGoalsTotal)} goals + $${Math.round(timeframeTransactionExpenses)} transactions`
+    });
+    
     return {
-      income: Math.round(derivedIncome),
-      expenses: Math.round(derivedExpenses),
-      net: Math.round(derivedIncome - derivedExpenses)
+      income: Math.round(timeframeIncome),
+      expenses: Math.round(totalExpenses),
+      net: Math.round(netCashFlow)
     };
-  }, [plaidIncome, plaidExpenses, plaidNet, chartData]);
+
+    // Fallback: if no data available, return zeros
+    return { income: 0, expenses: 0, net: 0 };
+  }, [allBills, allGoals, allTransactions, timeframe]);
 
   // Use real Plaid balance data for tiles
   const tileBalances = React.useMemo(() => {
@@ -1619,22 +1593,22 @@ export default function CashFlow() {
           if (ev.type === 'bill') acc.bills += amount;
           else if (ev.type === 'goal') acc.goals += amount;
           else if (ev.type === 'transaction') acc.transactions += amount;
-          else if (ev.type === 'receipt') acc.receipts += amount;
+          // Receipts are now included as transactions from FinancialDataContext, so we don't count them separately
         }
       // Optional plaidDaily fields from chart generator (if present)
       if (typeof day.plaidSpending === 'number') {
         acc.transactions += Math.max(0, Number(day.plaidSpending));
       }
         return acc;
-      }, { bills: 0, goals: 0, transactions: 0, receipts: 0 });
+      }, { bills: 0, goals: 0, transactions: 0 });
 
-      const total = totals.bills + totals.goals + totals.transactions + totals.receipts;
+      const total = totals.bills + totals.goals + totals.transactions;
       if (total > 0) {
         return [
           { name: 'Bills & Fixed', value: Math.round(totals.bills), color: colors[0] },
           { name: 'Savings & Goals', value: Math.round(totals.goals), color: colors[1] },
-          { name: 'Transactions', value: Math.round(totals.transactions), color: colors[2] },
-          { name: 'Receipts', value: Math.round(totals.receipts), color: colors[3] }
+          { name: 'Transactions', value: Math.round(totals.transactions), color: colors[2] }
+          // Receipts are now included in Transactions from FinancialDataContext
         ].filter(item => item.value > 0);
       }
     }
@@ -1701,25 +1675,41 @@ export default function CashFlow() {
       return isInTimeframe && amount > 0 ? sum + amount : sum;
     }, 0);
 
-    const receiptsExpenses = allReceipts.reduce((sum, receipt) => {
-      const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
-      const isInPeriod = receiptDate >= timeframeStart && receiptDate <= timeframeEnd;
-      const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
-      return isInPeriod && amount > 0 ? sum + amount : sum;
-    }, 0);
+    // Don't count receipts separately since they're already included in allTransactions from FinancialDataContext
+    // const receiptsExpenses = allReceipts.reduce((sum, receipt) => {
+    //   const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
+    //   const isInPeriod = receiptDate >= timeframeStart && receiptDate <= timeframeEnd;
+    //   const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
+    //   return isInPeriod && amount > 0 ? sum + amount : sum;
+    // }, 0);
 
-    const totalExpenses = timeframeBillsTotal + timeframeGoalsTotal + transactionExpenses + receiptsExpenses;
+    const totalExpenses = timeframeBillsTotal + timeframeGoalsTotal + transactionExpenses;
+    
+    console.log('🔍 CashFlow: Expense breakdown calculation (no double counting):', {
+      timeframeBillsTotal,
+      timeframeGoalsTotal,
+      transactionExpenses,
+      totalExpenses,
+      transactionCount: allTransactions.length,
+      receiptsCount: allReceipts.length,
+      breakdown: {
+        bills: Math.round(timeframeBillsTotal),
+        goals: Math.round(timeframeGoalsTotal),
+        transactions: Math.round(transactionExpenses)
+      }
+    });
+    
     if (totalExpenses > 0) {
       return [
         { name: 'Bills & Fixed', value: Math.round(timeframeBillsTotal), color: colors[0] },
         { name: 'Savings & Goals', value: Math.round(timeframeGoalsTotal), color: colors[1] },
-        { name: 'Transactions', value: Math.round(transactionExpenses), color: colors[2] },
-        { name: 'Receipts', value: Math.round(receiptsExpenses), color: colors[3] }
+        { name: 'Transactions', value: Math.round(transactionExpenses), color: colors[2] }
+        // Receipts are now included in Transactions from FinancialDataContext
       ].filter(item => item.value > 0);
     }
 
     return [];
-  }, [chartData, allBills, upcomingBills, allGoals, allTransactions, allReceipts, timeframe]);
+  }, [chartData, allBills, upcomingBills, allGoals, allTransactions, timeframe]);
 
   // Run scenario analysis
   const runScenario = async () => {
@@ -2040,7 +2030,7 @@ export default function CashFlow() {
                   </div>
                       <div>
                         <h3 className="text-sm font-semibold text-green-800">Real Income</h3>
-                        <p className="text-xs text-green-600">Actual {timeframe === '1' ? 'daily' : timeframe === '7' ? 'weekly' : timeframe === '30' ? 'monthly' : timeframe === '90' ? 'quarterly' : 'yearly'} income from Plaid</p>
+                        <p className="text-xs text-green-600">Actual {timeframe === '1' ? 'daily' : timeframe === '7' ? 'weekly' : timeframe === '30' ? 'monthly' : timeframe === '90' ? 'quarterly' : 'yearly'} income from all sources</p>
                       </div>
                     </div>
                     <div className="text-right">
@@ -2078,7 +2068,7 @@ export default function CashFlow() {
                       </div>
                       <div>
                         <h3 className="text-sm font-semibold text-red-800">Real Expenses</h3>
-                        <p className="text-xs text-red-600">Actual {timeframe === '1' ? 'daily' : timeframe === '7' ? 'weekly' : timeframe === '30' ? 'monthly' : timeframe === '90' ? 'quarterly' : 'yearly'} spending from Plaid</p>
+                        <p className="text-xs text-red-600">Actual {timeframe === '1' ? 'daily' : timeframe === '7' ? 'weekly' : timeframe === '30' ? 'monthly' : timeframe === '90' ? 'quarterly' : 'yearly'} spending including bills & goals</p>
                       </div>
                     </div>
                     <div className="text-right">
@@ -3203,10 +3193,10 @@ export default function CashFlow() {
 
 
 
-              </div>
-            </div>
-          </motion.div>
-        </div>
+                      </div>
+                    </div>
+                  </motion.div>
+                      </div>
       )}
     </div>
   );

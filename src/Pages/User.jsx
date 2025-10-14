@@ -1,9 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { User as UserIcon, Camera, CreditCard, Settings, Shield, Calendar, Phone, Mail, MapPin, Edit, Plus, CheckCircle, Clock, Save, X, Lock, Eye, EyeOff, Loader2, Target, LogOut } from 'lucide-react';
+import { User as UserIcon, Camera, CreditCard, Settings, Shield, Calendar, Phone, Mail, MapPin, Edit, Plus, CheckCircle, Clock, Save, X, Lock, Eye, EyeOff, Loader2, Target, LogOut, ArrowLeft } from 'lucide-react';
 import { useAuth } from '../services/auth/AuthContext';
 import { PlaidService } from '../services/api/plaidService';
-import { useDashboardPlaid } from '../hooks/useDashboardPlaid';
+import { useFinancialDataContext } from '../contexts/FinancialDataContext';
 import { AuthService } from '../services/api/authService';
 import userService from '../services/api/userService';
 import { toast } from 'react-hot-toast';
@@ -378,6 +378,12 @@ export default function User() {
   });
   const [passwordResetLoading, setPasswordResetLoading] = useState(false);
   const [passwordResetSuccess, setPasswordResetSuccess] = useState(false);
+  
+  // Email verification state for password change
+  const [passwordChangeStep, setPasswordChangeStep] = useState('form'); // 'form', 'verify', 'success'
+  const [verificationCode, setVerificationCode] = useState('');
+  const [verificationLoading, setVerificationLoading] = useState(false);
+  const [emailSent, setEmailSent] = useState(false);
   
   // State for activity modal
   const [isActivityModalOpen, setIsActivityModalOpen] = useState(false);
@@ -881,18 +887,53 @@ export default function User() {
     setPasswordResetLoading(true);
 
     try {
+      // Step 1: Request email verification for password change
+      const response = await AuthService.requestPasswordChangeVerification({
+        currentPassword: passwordData.currentPassword,
+        newPassword: passwordData.newPassword,
+        email: user?.email || user?.email_address
+      });
+
+      // Display success message
+      const successMessage = response?.data?.message || 'Verification email sent successfully';
+      toast.success(successMessage);
+
+      // Move to verification step
+      setPasswordChangeStep('verify');
+      setEmailSent(true);
+
+    } catch (error) {
+      console.error('❌ Password change verification request error:', error);
+      const errorMessage = error?.response?.data?.message || error?.message || 'Failed to send verification email. Please try again.';
+      toast.error(errorMessage);
+    } finally {
+      setPasswordResetLoading(false);
+    }
+  };
+
+  const handleVerificationSubmit = async () => {
+    if (!verificationCode || verificationCode.length < 4) {
+      toast.error('Please enter a valid verification code');
+      return;
+    }
+
+    setVerificationLoading(true);
+
+    try {
+      // Step 2: Submit verification code and change password
       let response;
-      // Call real backend endpoint to change password
       try {
         response = await AuthService.changePassword({
           currentPassword: passwordData.currentPassword,
-          newPassword: passwordData.newPassword
+          newPassword: passwordData.newPassword,
+          verificationCode: verificationCode
         });
       } catch (primaryErr) {
         // Try common alternative payload keys if backend expects different names
         response = await AuthService.changePassword({
           oldPassword: passwordData.currentPassword,
-          newPassword: passwordData.newPassword
+          newPassword: passwordData.newPassword,
+          verificationCode: verificationCode
         });
       }
 
@@ -900,35 +941,32 @@ export default function User() {
       const successMessage = response?.data?.message || 'Password changed successfully';
       toast.success(successMessage);
 
-      // Reset form
-      setPasswordData({
-        currentPassword: '',
-        newPassword: '',
-        confirmPassword: ''
-      });
-      setPasswordResetSuccess(true);
-      setIsPasswordResetOpen(false);
+      // Move to success step
+      setPasswordChangeStep('success');
       
       // Add activity
       const newActivity = {
         id: Date.now(),
         type: 'security',
         title: 'Password updated',
-        description: 'Account password changed successfully',
+        description: 'Account password changed successfully with email verification',
         timestamp: 'Just now',
         icon: Lock,
         color: 'green'
       };
       setRecentActivity(prev => [newActivity, ...prev.slice(0, 2)]);
       
-      // Hide success message after 3 seconds
-      setTimeout(() => setPasswordResetSuccess(false), 3000);
-      
+      // Auto-close modal after 3 seconds
+      setTimeout(() => {
+        handlePasswordResetCancel();
+      }, 3000);
+
     } catch (error) {
-      const message = error?.response?.data?.message || error?.message || 'Failed to update password. Please try again.';
-      toast.error(message);
+      console.error('❌ Password change verification error:', error);
+      const errorMessage = error?.response?.data?.message || error?.message || 'Invalid verification code. Please try again.';
+      toast.error(errorMessage);
     } finally {
-      setPasswordResetLoading(false);
+      setVerificationLoading(false);
     }
   };
 
@@ -944,6 +982,12 @@ export default function User() {
       confirm: false
     });
     setIsPasswordResetOpen(false);
+    
+    // Reset email verification state
+    setPasswordChangeStep('form');
+    setVerificationCode('');
+    setVerificationLoading(false);
+    setEmailSent(false);
   };
 
   // Activity modal handlers
@@ -1026,10 +1070,10 @@ export default function User() {
   const {
     plaidAccounts: userPlaidAccounts,
     plaidTotalBalance: userPlaidTotal,
-    loading: userPlaidLoading,
-    error: userPlaidError,
-    refetch: refetchUserPlaid
-  } = useDashboardPlaid();
+    plaidLoading: userPlaidLoading,
+    plaidError: userPlaidError,
+    refetchPlaid: refetchUserPlaid
+  } = useFinancialDataContext();
 
   const handleAccountRemoved = (itemId) => {
     console.log('🗑️ Account removed:', itemId);
@@ -1774,7 +1818,21 @@ export default function User() {
           <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4" onClick={handlePasswordResetCancel}>
             <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl" onClick={(e) => e.stopPropagation()}>
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-bold text-gray-900">Change Password</h3>
+                <div className="flex items-center gap-3">
+                  {passwordChangeStep === 'verify' && (
+                    <button
+                      onClick={() => setPasswordChangeStep('form')}
+                      className="text-gray-400 hover:text-gray-600 transition-colors"
+                    >
+                      <ArrowLeft className="w-5 h-5" />
+                    </button>
+                  )}
+                  <h3 className="text-lg font-bold text-gray-900">
+                    {passwordChangeStep === 'form' && 'Change Password'}
+                    {passwordChangeStep === 'verify' && 'Verify Email'}
+                    {passwordChangeStep === 'success' && 'Password Changed'}
+                  </h3>
+                </div>
                 <button 
                   onClick={handlePasswordResetCancel}
                   className="text-gray-400 hover:text-gray-600 transition-colors"
@@ -1783,125 +1841,224 @@ export default function User() {
                 </button>
               </div>
               
-              <div className="space-y-4">
-                {/* Current Password */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Current Password</label>
-                  <div className="relative">
-                    <input
-                      type={showPasswords.current ? "text" : "password"}
-                      value={passwordData.currentPassword}
-                      onChange={(e) => handlePasswordChange('currentPassword', e.target.value)}
-                      className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm"
-                      placeholder="Enter current password"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => togglePasswordVisibility('current')}
-                      className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                    >
-                      {showPasswords.current ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
+              {/* Step 1: Password Form */}
+              {passwordChangeStep === 'form' && (
+                <div className="space-y-4">
+                  {/* Current Password */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Current Password</label>
+                    <div className="relative">
+                      <input
+                        type={showPasswords.current ? "text" : "password"}
+                        value={passwordData.currentPassword}
+                        onChange={(e) => handlePasswordChange('currentPassword', e.target.value)}
+                        className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm"
+                        placeholder="Enter current password"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => togglePasswordVisibility('current')}
+                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                      >
+                        {showPasswords.current ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
                   </div>
-                </div>
 
-                {/* New Password */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">New Password</label>
-                  <div className="relative">
-                    <input
-                      type={showPasswords.new ? "text" : "password"}
-                      value={passwordData.newPassword}
-                      onChange={(e) => handlePasswordChange('newPassword', e.target.value)}
-                      className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm"
-                      placeholder="Enter new password"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => togglePasswordVisibility('new')}
-                      className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                    >
-                      {showPasswords.new ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                    </button>
-                  </div>
-                  {passwordData.newPassword && (
-                    <div className="mt-2 text-xs">
-                      <div className="text-gray-600 mb-1">Password requirements:</div>
-                      <div className="space-y-1">
-                        <div className={`flex items-center gap-1 ${passwordData.newPassword.length >= 8 ? 'text-green-600' : 'text-gray-400'}`}>
-                          <div className={`w-1 h-1 rounded-full ${passwordData.newPassword.length >= 8 ? 'bg-green-600' : 'bg-gray-400'}`}></div>
-                          At least 8 characters
-                        </div>
-                        <div className={`flex items-center gap-1 ${/[A-Z]/.test(passwordData.newPassword) ? 'text-green-600' : 'text-gray-400'}`}>
-                          <div className={`w-1 h-1 rounded-full ${/[A-Z]/.test(passwordData.newPassword) ? 'bg-green-600' : 'bg-gray-400'}`}></div>
-                          One uppercase letter
-                        </div>
-                        <div className={`flex items-center gap-1 ${/[a-z]/.test(passwordData.newPassword) ? 'text-green-600' : 'text-gray-400'}`}>
-                          <div className={`w-1 h-1 rounded-full ${/[a-z]/.test(passwordData.newPassword) ? 'bg-green-600' : 'bg-gray-400'}`}></div>
-                          One lowercase letter
-                        </div>
-                        <div className={`flex items-center gap-1 ${/\d/.test(passwordData.newPassword) ? 'text-green-600' : 'text-gray-400'}`}>
-                          <div className={`w-1 h-1 rounded-full ${/\d/.test(passwordData.newPassword) ? 'bg-green-600' : 'bg-gray-400'}`}></div>
-                          One number
-                        </div>
-                        <div className={`flex items-center gap-1 ${/[!@#$%^&*(),.?":{}|<>]/.test(passwordData.newPassword) ? 'text-green-600' : 'text-gray-400'}`}>
-                          <div className={`w-1 h-1 rounded-full ${/[!@#$%^&*(),.?":{}|<>]/.test(passwordData.newPassword) ? 'bg-green-600' : 'bg-gray-400'}`}></div>
-                          One special character
+                  {/* New Password */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">New Password</label>
+                    <div className="relative">
+                      <input
+                        type={showPasswords.new ? "text" : "password"}
+                        value={passwordData.newPassword}
+                        onChange={(e) => handlePasswordChange('newPassword', e.target.value)}
+                        className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm"
+                        placeholder="Enter new password"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => togglePasswordVisibility('new')}
+                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                      >
+                        {showPasswords.new ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                    {passwordData.newPassword && (
+                      <div className="mt-2 text-xs">
+                        <div className="text-gray-600 mb-1">Password requirements:</div>
+                        <div className="space-y-1">
+                          <div className={`flex items-center gap-1 ${passwordData.newPassword.length >= 8 ? 'text-green-600' : 'text-gray-400'}`}>
+                            <div className={`w-1 h-1 rounded-full ${passwordData.newPassword.length >= 8 ? 'bg-green-600' : 'bg-gray-400'}`}></div>
+                            At least 8 characters
+                          </div>
+                          <div className={`flex items-center gap-1 ${/[A-Z]/.test(passwordData.newPassword) ? 'text-green-600' : 'text-gray-400'}`}>
+                            <div className={`w-1 h-1 rounded-full ${/[A-Z]/.test(passwordData.newPassword) ? 'bg-green-600' : 'bg-gray-400'}`}></div>
+                            One uppercase letter
+                          </div>
+                          <div className={`flex items-center gap-1 ${/[a-z]/.test(passwordData.newPassword) ? 'text-green-600' : 'text-gray-400'}`}>
+                            <div className={`w-1 h-1 rounded-full ${/[a-z]/.test(passwordData.newPassword) ? 'bg-green-600' : 'bg-gray-400'}`}></div>
+                            One lowercase letter
+                          </div>
+                          <div className={`flex items-center gap-1 ${/\d/.test(passwordData.newPassword) ? 'text-green-600' : 'text-gray-400'}`}>
+                            <div className={`w-1 h-1 rounded-full ${/\d/.test(passwordData.newPassword) ? 'bg-green-600' : 'bg-gray-400'}`}></div>
+                            One number
+                          </div>
+                          <div className={`flex items-center gap-1 ${/[!@#$%^&*(),.?":{}|<>]/.test(passwordData.newPassword) ? 'text-green-600' : 'text-gray-400'}`}>
+                            <div className={`w-1 h-1 rounded-full ${/[!@#$%^&*(),.?":{}|<>]/.test(passwordData.newPassword) ? 'bg-green-600' : 'bg-gray-400'}`}></div>
+                            One special character
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  )}
-                </div>
+                    )}
+                  </div>
 
-                {/* Confirm Password */}
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1">Confirm New Password</label>
-                  <div className="relative">
+                  {/* Confirm Password */}
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Confirm New Password</label>
+                    <div className="relative">
+                      <input
+                        type={showPasswords.confirm ? "text" : "password"}
+                        value={passwordData.confirmPassword}
+                        onChange={(e) => handlePasswordChange('confirmPassword', e.target.value)}
+                        className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm"
+                        placeholder="Confirm new password"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => togglePasswordVisibility('confirm')}
+                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                      >
+                        {showPasswords.confirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                    {passwordData.confirmPassword && (
+                      <div className={`mt-1 text-xs ${passwordData.newPassword === passwordData.confirmPassword ? 'text-green-600' : 'text-red-600'}`}>
+                        {passwordData.newPassword === passwordData.confirmPassword ? '✓ Passwords match' : '✗ Passwords do not match'}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Step 2: Email Verification */}
+              {passwordChangeStep === 'verify' && (
+                <div className="space-y-4">
+                  <div className="text-center py-4">
+                    <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                      <Mail className="w-8 h-8 text-blue-600" />
+                    </div>
+                    <h4 className="text-lg font-semibold text-gray-900 mb-2">Check Your Email</h4>
+                    <p className="text-sm text-gray-600 mb-4">
+                      We've sent a verification code to <span className="font-medium text-gray-900">{user?.email || user?.email_address}</span>
+                    </p>
+                    <p className="text-xs text-gray-500 mb-6">
+                      Enter the 6-digit code from your email to complete the password change.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Verification Code</label>
                     <input
-                      type={showPasswords.confirm ? "text" : "password"}
-                      value={passwordData.confirmPassword}
-                      onChange={(e) => handlePasswordChange('confirmPassword', e.target.value)}
-                      className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm"
-                      placeholder="Confirm new password"
+                      type="text"
+                      value={verificationCode}
+                      onChange={(e) => setVerificationCode(e.target.value)}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm text-center text-lg tracking-widest"
+                      placeholder="000000"
+                      maxLength="6"
                     />
+                  </div>
+
+                  <div className="text-center">
                     <button
-                      type="button"
-                      onClick={() => togglePasswordVisibility('confirm')}
-                      className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                      onClick={() => {
+                        // Resend verification email
+                        handlePasswordReset();
+                      }}
+                      className="text-sm text-blue-600 hover:text-blue-800 underline"
                     >
-                      {showPasswords.confirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      Didn't receive the email? Resend code
                     </button>
                   </div>
-                  {passwordData.confirmPassword && (
-                    <div className={`mt-1 text-xs ${passwordData.newPassword === passwordData.confirmPassword ? 'text-green-600' : 'text-red-600'}`}>
-                      {passwordData.newPassword === passwordData.confirmPassword ? '✓ Passwords match' : '✗ Passwords do not match'}
-                    </div>
-                  )}
                 </div>
-              </div>
+              )}
+
+              {/* Step 3: Success */}
+              {passwordChangeStep === 'success' && (
+                <div className="space-y-4">
+                  <div className="text-center py-4">
+                    <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                      <CheckCircle className="w-8 h-8 text-green-600" />
+                    </div>
+                    <h4 className="text-lg font-semibold text-gray-900 mb-2">Password Changed Successfully!</h4>
+                    <p className="text-sm text-gray-600">
+                      Your password has been updated securely with email verification.
+                    </p>
+                  </div>
+                </div>
+              )}
               
-                             <div className="flex gap-3 mt-6">
-                 <button
-                   onClick={handlePasswordResetCancel}
-                   className="flex-1 px-4 py-2 bg-gradient-to-r from-gray-500 to-gray-600 text-white rounded-lg hover:from-gray-600 hover:to-gray-700 transition-all shadow-sm hover:shadow-md text-sm font-medium"
-                 >
-                   Cancel
-                 </button>
-                 <button
-                   onClick={handlePasswordReset}
-                   disabled={passwordResetLoading}
-                   className="flex-1 px-4 py-2 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                 >
-                   {passwordResetLoading ? (
-                     <>
-                       <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                       Updating...
-                     </>
-                   ) : (
-                     'Update Password'
-                   )}
-                 </button>
-               </div>
+              {/* Action Buttons */}
+              {passwordChangeStep === 'form' && (
+                <div className="flex gap-3 mt-6">
+                  <button
+                    onClick={handlePasswordResetCancel}
+                    className="flex-1 px-4 py-2 bg-gradient-to-r from-gray-500 to-gray-600 text-white rounded-lg hover:from-gray-600 hover:to-gray-700 transition-all shadow-sm hover:shadow-md text-sm font-medium"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handlePasswordReset}
+                    disabled={passwordResetLoading}
+                    className="flex-1 px-4 py-2 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  >
+                    {passwordResetLoading ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                        Sending Email...
+                      </>
+                    ) : (
+                      'Send Verification Email'
+                    )}
+                  </button>
+                </div>
+              )}
+
+              {passwordChangeStep === 'verify' && (
+                <div className="flex gap-3 mt-6">
+                  <button
+                    onClick={handlePasswordResetCancel}
+                    className="flex-1 px-4 py-2 bg-gradient-to-r from-gray-500 to-gray-600 text-white rounded-lg hover:from-gray-600 hover:to-gray-700 transition-all shadow-sm hover:shadow-md text-sm font-medium"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleVerificationSubmit}
+                    disabled={verificationLoading || verificationCode.length < 4}
+                    className="flex-1 px-4 py-2 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  >
+                    {verificationLoading ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                        Verifying...
+                      </>
+                    ) : (
+                      'Verify & Change Password'
+                    )}
+                  </button>
+                </div>
+              )}
+
+              {passwordChangeStep === 'success' && (
+                <div className="flex gap-3 mt-6">
+                  <button
+                    onClick={handlePasswordResetCancel}
+                    className="w-full px-4 py-2 bg-gradient-to-r from-green-600 to-green-800 text-white rounded-lg hover:from-green-700 hover:to-green-900 transition-all shadow-sm hover:shadow-md text-sm font-medium"
+                  >
+                    Close
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         )}

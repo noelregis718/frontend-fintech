@@ -138,6 +138,7 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
     fetchAnalytics();
   }, [fetchAnalytics, refreshKey]);
 
+  // All hooks are now called before any conditional returns
   if (loading) {
     return (
       <Card className="bg-white shadow-sm border-0">

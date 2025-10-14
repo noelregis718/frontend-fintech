@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
 import ProtectedRoute from './services/auth/ProtectedRoute';
 import Layout from './Layout';
 import AppLayout from './AppLayout';
+import { FinancialDataProvider } from './contexts/FinancialDataContext';
 
 // Lazy load pages
 const LandingPage = React.lazy(() => import('./Pages/LandingPage'));
