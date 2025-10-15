@@ -189,7 +189,7 @@ export default function TransactionsPage() {
   // Show error state
   if (error) {
     return (
-      <div className="min-h-screen p-6 bg-slate-50">
+      <div className="min-h-screen p-6 bg-[#f2ebfa]">
         <div className="max-w-7xl mx-auto space-y-8">
           <div className="flex flex-col items-center justify-center h-64 text-center">
             <div className="text-red-500 mb-4">
@@ -207,7 +207,7 @@ export default function TransactionsPage() {
   }
 
   return (
-    <div className="min-h-screen p-6 bg-slate-50">
+    <div className="min-h-screen p-6 bg-[#f2ebfa]">
       <div className="max-w-7xl mx-auto space-y-8">
         <div className="flex items-end justify-between gap-4 w-full">
           <div>

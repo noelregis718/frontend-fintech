@@ -436,71 +436,71 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
   return (
     <>
       <Card className="border-0 shadow-sm bg-white">
-      <CardHeader>
+      <CardHeader className="py-3">
         <CardTitle className="flex items-center justify-between">
           <div className="flex items-center gap-1">
-            <FileText className="w-5 h-5 text-indigo-600" />
-            <span className="text-sm font-semibold text-gray-800 whitespace-nowrap">Transactions</span>
+            <FileText className="w-4 h-4 text-indigo-600" />
+            <span className="text-xs font-semibold text-gray-800 whitespace-nowrap">Transactions</span>
           </div>
           <div className="flex items-center">
             <button onClick={() => { setShowAll(true); }} title="Know more"
-              className="text-[11px] text-gray-600 hover:text-indigo-600 focus:outline-none inline-flex items-center gap-1">
-              <Info className="w-3.5 h-3.5" /> Know More
+              className="text-[10px] text-gray-600 hover:text-indigo-600 focus:outline-none inline-flex items-center gap-1">
+              <Info className="w-3 h-3" /> Know More
             </button>
             <span className="mx-2 text-gray-300">|</span>
             <button onClick={() => setShowCreate(true)} title="Add transaction"
-              className="text-[11px] text-gray-600 hover:text-indigo-600 focus:outline-none inline-flex items-center gap-1">
+              className="text-[10px] text-gray-600 hover:text-indigo-600 focus:outline-none inline-flex items-center gap-1">
               + Add
             </button>
           </div>
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-2">
         {/* Analytics summary */}
         {analytics && (
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-3">
-            <div className="rounded-lg bg-gray-50 p-3">
-              <p className="text-xs text-gray-500">Total Transactions</p>
-              <p className="text-sm font-semibold text-gray-900">{analytics.statistics?.totalTransactions ?? 0}</p>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-2">
+            <div className="rounded-lg bg-gray-50 p-2">
+              <p className="text-[10px] text-gray-500">Total Transactions</p>
+              <p className="text-xs font-semibold text-gray-900">{analytics.statistics?.totalTransactions ?? 0}</p>
             </div>
-            <div className="rounded-lg bg-emerald-50 p-3">
-              <p className="text-xs text-emerald-700">Total Income</p>
-              <p className="text-sm font-semibold text-emerald-700">${(analytics.statistics?.totalIncome ?? 0).toLocaleString()}</p>
+            <div className="rounded-lg bg-emerald-50 p-2">
+              <p className="text-[10px] text-emerald-700">Total Income</p>
+              <p className="text-xs font-semibold text-emerald-700">${(analytics.statistics?.totalIncome ?? 0).toLocaleString()}</p>
             </div>
-            <div className="rounded-lg bg-rose-50 p-3">
-              <p className="text-xs text-rose-700">Total Expenses</p>
-              <p className="text-sm font-semibold text-rose-700">${(analytics.statistics?.totalExpenses ?? 0).toLocaleString()}</p>
+            <div className="rounded-lg bg-rose-50 p-2">
+              <p className="text-[10px] text-rose-700">Total Expenses</p>
+              <p className="text-xs font-semibold text-rose-700">${(analytics.statistics?.totalExpenses ?? 0).toLocaleString()}</p>
             </div>
-            <div className="rounded-lg bg-indigo-50 p-3">
-              <p className="text-xs text-indigo-700">Net Cash Flow</p>
-              <p className="text-sm font-semibold text-indigo-700">${(analytics.statistics?.netCashFlow ?? 0).toLocaleString()}</p>
+            <div className="rounded-lg bg-indigo-50 p-2">
+              <p className="text-[10px] text-indigo-700">Net Cash Flow</p>
+              <p className="text-xs font-semibold text-indigo-700">${(analytics.statistics?.netCashFlow ?? 0).toLocaleString()}</p>
             </div>
           </div>
         )}
 
         {/* Keep container height similar to previous nudges box for layout consistency */}
-        <div className="mt-2 min-h-[280px]">
-          <div className="flex items-center justify-between mb-2">
-            <p className="text-sm font-medium text-gray-900">Recent transactions</p>
+        <div className="mt-1 min-h-[200px]">
+          <div className="flex items-center justify-between mb-1.5">
+            <p className="text-xs font-medium text-gray-900">Recent transactions</p>
             <div className="flex items-center gap-3">
-              <button onClick={fetchTransactions} className="text-xs text-indigo-600 hover:underline focus:outline-none">Refresh</button>
+              <button onClick={fetchTransactions} className="text-[10px] text-indigo-600 hover:underline focus:outline-none">Refresh</button>
             </div>
           </div>
 
           {displayLoading ? (
             <div className="flex items-center gap-2 text-gray-600">
-              <Loader2 className="w-4 h-4 animate-spin" /> Loading...
+              <Loader2 className="w-3.5 h-3.5 animate-spin" /> <span className="text-xs">Loading...</span>
             </div>
           ) : displayError ? (
-            <p className="text-sm text-red-600">{displayError}</p>
+            <p className="text-xs text-red-600">{displayError}</p>
           ) : displayTransactions.length === 0 ? (
             <div className="flex items-center gap-2 text-gray-500">
-              <FileText className="w-4 h-4" /> No transactions found.
+              <FileText className="w-3.5 h-3.5" /> <span className="text-xs">No transactions found.</span>
             </div>
           ) : (
             <div 
               className="rounded-md border border-gray-200 overflow-y-auto overflow-x-hidden pr-1"
-              style={{ maxHeight: 320, scrollbarWidth: 'thin', scrollbarColor: '#d1d5db #f3f4f6' }}
+              style={{ maxHeight: 240, scrollbarWidth: 'thin', scrollbarColor: '#d1d5db #f3f4f6' }}
             >
               <ul className="divide-y divide-gray-100">
               {displayTransactions.map((tx) => {
@@ -514,44 +514,44 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
                   .join(' ') || 'General';
                 const typeLabel = (tx.transaction_type || tx.type || '').toString().replace(/_/g, ' ').toLowerCase();
                 return (
-                  <li key={tx.id || `${tx.date}-${tx.description}`} className="p-3 bg-white">
+                  <li key={tx.id || `${tx.date}-${tx.description}`} className="p-2 bg-white">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
-                        <div className={`w-9 h-9 rounded-full flex items-center justify-center shadow-sm ${isCredit ? 'bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200' : 'bg-rose-50 text-rose-600 ring-1 ring-rose-200'}`}>
-                          {isCredit ? <ArrowDownRight className="w-4 h-4" /> : <ArrowUpRight className="w-4 h-4" />}
+                        <div className={`w-7 h-7 rounded-full flex items-center justify-center shadow-sm ${isCredit ? 'bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200' : 'bg-rose-50 text-rose-600 ring-1 ring-rose-200'}`}>
+                          {isCredit ? <ArrowDownRight className="w-3.5 h-3.5" /> : <ArrowUpRight className="w-3.5 h-3.5" />}
                         </div>
                         <div>
                           <div className="flex items-center gap-2">
-                            <p className="text-sm font-semibold text-gray-900 line-clamp-1">{tx.description || tx.merchant || 'Transaction'}</p>
+                            <p className="text-xs font-semibold text-gray-900 line-clamp-1">{tx.description || tx.merchant || 'Transaction'}</p>
                             {(tx.source === 'receipt' || tx.isReceipt) && (
-                              <Badge variant="secondary" className="text-xs px-1.5 py-0.5 bg-blue-100 text-blue-700">
+                              <Badge variant="secondary" className="text-[10px] px-1 py-0.5 bg-blue-100 text-blue-700">
                                 Receipt
                               </Badge>
                             )}
                             {typeLabel && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-gray-100 text-gray-700 tracking-wide">
+                              <span className="text-[9px] px-1 py-0.5 rounded-full bg-gray-100 text-gray-700 tracking-wide">
                                 {typeLabel.replace(/\b\w/g, c => c.toUpperCase())}
                               </span>
                             )}
                           </div>
-                          <div className="flex items-center gap-2 text-[11px] text-gray-500 mt-0.5">
-                            <Calendar className="w-3 h-3" />
+                          <div className="flex items-center gap-2 text-[10px] text-gray-500 mt-0.5">
+                            <Calendar className="w-2.5 h-2.5" />
                             <span>{tx.date ? new Date(tx.date).toLocaleDateString() : '—'}</span>
                             {category && (
-                              <span className="px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200">
+                              <span className="px-1 py-0.5 rounded-full bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200">
                                 {category}
                               </span>
                             )}
                             {tx.account_name && (
-                              <span className="px-1.5 py-0.5 rounded-full bg-gray-50 text-gray-600 ring-1 ring-gray-200">
+                              <span className="px-1 py-0.5 rounded-full bg-gray-50 text-gray-600 ring-1 ring-gray-200">
                                 {tx.account_name}
                               </span>
                             )}
                           </div>
                         </div>
                       </div>
-                      <div className={`flex items-center gap-1 text-sm font-semibold ${isCredit ? 'text-emerald-600' : 'text-rose-600'}`}>
-                        <DollarSign className="w-4 h-4" />
+                      <div className={`flex items-center gap-1 text-xs font-semibold ${isCredit ? 'text-emerald-600' : 'text-rose-600'}`}>
+                        <DollarSign className="w-3.5 h-3.5" />
                         <span>{amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                       </div>
                     </div>

@@ -132,7 +132,7 @@ export default function ReceiptViewer() {
 
   if (authLoading || loading) {
     return (
-      <div className="min-h-screen p-6 bg-slate-50 flex items-center justify-center">
+      <div className="min-h-screen p-6 bg-[#f2ebfa] flex items-center justify-center">
         <div className="text-center">
           <Loader2 className="w-8 h-8 animate-spin mx-auto mb-4 text-indigo-600" />
           <p className="text-gray-600">Loading receipt...</p>
@@ -143,7 +143,7 @@ export default function ReceiptViewer() {
 
   if (error) {
     return (
-      <div className="min-h-screen p-6 bg-slate-50 flex items-center justify-center">
+      <div className="min-h-screen p-6 bg-[#f2ebfa] flex items-center justify-center">
         <div className="text-center">
           <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <FileText className="w-8 h-8 text-red-600" />
@@ -161,7 +161,7 @@ export default function ReceiptViewer() {
 
   if (!receipt) {
     return (
-      <div className="min-h-screen p-6 bg-slate-50 flex items-center justify-center">
+      <div className="min-h-screen p-6 bg-[#f2ebfa] flex items-center justify-center">
         <div className="text-center">
           <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <FileText className="w-8 h-8 text-gray-400" />
@@ -178,7 +178,7 @@ export default function ReceiptViewer() {
   }
 
   return (
-    <div className="min-h-screen p-6 bg-slate-50">
+    <div className="min-h-screen p-6 bg-[#f2ebfa]">
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex items-center justify-between">

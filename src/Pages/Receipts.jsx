@@ -899,7 +899,7 @@ export default function ReceiptsPage() {
   // Show error state only for critical errors
   if (hasError && receiptsError && (receiptsError?.status === 401 || receiptsError?.status === 500)) {
     return (
-      <div className="min-h-screen p-6 bg-gray-100 flex items-center justify-center">
+      <div className="min-h-screen p-6 bg-[#f2ebfa] flex items-center justify-center">
         <div className="bg-white rounded-lg shadow-lg p-8 max-w-md w-full text-center">
           <h1 className="text-2xl font-bold text-gray-900 mb-4">Something went wrong</h1>
           <p className="text-gray-600 mb-6">Please reload the page.</p>
@@ -917,7 +917,7 @@ export default function ReceiptsPage() {
   // Show loading state while AuthContext is initializing
   if (authLoading) {
     return (
-      <div className="min-h-screen p-6 bg-slate-50 flex items-center justify-center">
+      <div className="min-h-screen p-6 bg-[#f2ebfa] flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
           <p className="text-gray-600">Loading receipt capture...</p>
@@ -929,7 +929,7 @@ export default function ReceiptsPage() {
   // Show message if not authenticated
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen p-6 bg-slate-50 flex items-center justify-center">
+      <div className="min-h-screen p-6 bg-[#f2ebfa] flex items-center justify-center">
         <div className="text-center">
           <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <FileText className="w-6 h-6 text-gray-400" />
@@ -1048,7 +1048,7 @@ export default function ReceiptsPage() {
   };
 
   return (
-    <div className="min-h-screen p-6 bg-slate-50">
+    <div className="min-h-screen p-6 bg-[#f2ebfa]">
       <div className="max-w-5xl mx-auto space-y-8">
         {/* Header */}
         <div>

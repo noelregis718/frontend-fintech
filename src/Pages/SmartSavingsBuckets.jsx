@@ -97,7 +97,7 @@ export default function SmartSavingsBuckets() {
   };
 
   return (
-    <div className="p-6 bg-slate-50 min-h-screen">
+    <div className="p-6 bg-[#f2ebfa] min-h-screen">
       {/* Header Section */}
       <div className="flex justify-between items-start mb-8">
         <div>

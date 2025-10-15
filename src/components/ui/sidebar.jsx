@@ -25,14 +25,15 @@ const Sidebar = React.forwardRef(({ className, children, ...props }, ref) => (
   <aside
     ref={ref}
     className={cn(
-  // fixed width, full height, subtle right border and padding to match the design screenshot
-  // use white panel for the sidebar; active items use a purple gradient defined below
-  "flex flex-col w-80 min-h-screen bg-white border-r border-gray-100 px-4 py-6 shadow-sm",
+      // Merged with dashboard - no borders, same background as main content
+              "flex flex-col w-64 min-h-screen bg-[#f2ebfa] px-3 py-5",
       className
     )}
     {...props}
   >
-    {children}
+    <div className="flex flex-col flex-1">
+      {children}
+    </div>
   </aside>
 ));
 Sidebar.displayName = "Sidebar";
@@ -40,8 +41,8 @@ Sidebar.displayName = "Sidebar";
 const SidebarHeader = React.forwardRef(({ className, children, ...props }, ref) => (
   <div
     ref={ref}
-    // taller header with more horizontal padding for logo/brand
-    className={cn("flex h-20 items-center px-6", className)}
+  // More breathing room; align with clean, airy header - no border for merged look
+  className={cn("flex h-16 items-center px-5", className)}
     {...props}
   >
     {children}
@@ -107,13 +108,13 @@ SidebarMenuItem.displayName = "SidebarMenuItem";
 const SidebarMenuButton = React.forwardRef(({ className, children, asChild = false, active = false, ...props }, ref) => {
   // neutral base and a distinct active style to mirror the purple selected state in the screenshot
   const baseClasses = cn(
-    "flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-semibold transition-colors text-gray-700 hover:bg-gray-50 hover:text-gray-900 focus:outline-none",
+    "flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors text-gray-700 hover:bg-gray-50 hover:text-gray-900 focus:outline-none",
     className
   );
 
   const activeClasses = cn(
-    // custom purple gradient to match screenshot (left -> right)
-    "flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-semibold bg-gradient-to-r from-[#6d28d9] to-[#8b5cf6] text-white shadow-sm",
+    // light, subtle active background; keep text readable and calm
+    "flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm font-semibold bg-[rgba(109,40,217,0.08)] text-gray-900 border border-[rgba(109,40,217,0.15)]",
     className
   );
 

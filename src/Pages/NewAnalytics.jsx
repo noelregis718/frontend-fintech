@@ -16,7 +16,9 @@ import {
   Calendar,
   Wallet,
   Activity,
-  PieChart
+  PieChart,
+  ChevronDown,
+  ChevronUp
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { TransactionService } from '../services/api/transactionService';
@@ -40,6 +42,10 @@ export default function NewAnalytics() {
 
   // State for active tab
   const [activeTab, setActiveTab] = useState('Overview');
+  
+  // State for collapsible sections
+  const [isDataQualityExpanded, setIsDataQualityExpanded] = useState(false);
+  const [isRiskAssessmentExpanded, setIsRiskAssessmentExpanded] = useState(false);
   
   // State for patterns data
   const [patternsData, setPatternsData] = useState(null);
@@ -937,7 +943,7 @@ export default function NewAnalytics() {
   }, [isAuthenticated, realTransactions, bills, goals]);
 
   return (
-    <div className="min-h-screen bg-slate-50 p-4">
+    <div className="min-h-screen bg-[#f2ebfa] p-4">
       <div className="max-w-7xl mx-auto space-y-6">
         {/* Enhanced Header Section */}
         <motion.div
@@ -2332,7 +2338,7 @@ export default function NewAnalytics() {
                     className="h-fit"
                   >
                     <Card className="border-0 bg-white shadow-sm rounded-xl hover:shadow-lg transition-all duration-300">
-                      <CardHeader className="pb-4">
+                      <CardHeader className="pb-2">
                         <CardTitle className="flex items-center gap-3">
                           <div className="p-2 bg-purple-500 rounded-lg">
                             <BarChart3 className="w-5 h-5 text-white" />
@@ -2343,19 +2349,19 @@ export default function NewAnalytics() {
                           </div>
                         </CardTitle>
                       </CardHeader>
-                      <CardContent className="space-y-4">
+                      <CardContent className="space-y-3">
                         {/* Income vs Expenses */}
                         <div className="grid grid-cols-2 gap-3">
                           <motion.div 
-                            className="bg-gradient-to-br from-green-50 to-green-100 p-4 rounded-lg border border-green-200 hover:shadow-lg transition-all duration-300"
+                            className="bg-gradient-to-br from-green-50 to-green-100 p-3 rounded-lg border border-green-200 hover:shadow-lg transition-all duration-300"
                             whileHover={{ scale: 1.02 }}
                             transition={{ type: "spring", stiffness: 300 }}
                           >
-                            <div className="flex items-center gap-2 mb-3">
+                            <div className="flex items-center gap-2 mb-2">
                               <div className="w-2 h-2 rounded-full bg-green-500"></div>
                               <h5 className="font-semibold text-gray-800">Income</h5>
                             </div>
-                            <div className="space-y-2">
+                            <div className="space-y-1.5">
                               <div className="flex justify-between items-center">
                                 <span className="text-sm text-gray-600">Avg:</span>
                                 <span className="font-semibold text-gray-900">{trendsData.income?.average ?? 0}</span>
@@ -2381,15 +2387,15 @@ export default function NewAnalytics() {
                           </motion.div>
 
                           <motion.div 
-                            className="bg-gradient-to-br from-red-50 to-red-100 p-4 rounded-lg border border-red-200 hover:shadow-lg transition-all duration-300"
+                            className="bg-gradient-to-br from-red-50 to-red-100 p-3 rounded-lg border border-red-200 hover:shadow-lg transition-all duration-300"
                             whileHover={{ scale: 1.02 }}
                             transition={{ type: "spring", stiffness: 300 }}
                           >
-                            <div className="flex items-center gap-2 mb-3">
+                            <div className="flex items-center gap-2 mb-2">
                               <div className="w-2 h-2 rounded-full bg-red-500"></div>
                               <h5 className="font-semibold text-gray-800">Expenses</h5>
                             </div>
-                            <div className="space-y-2">
+                            <div className="space-y-1.5">
                               <div className="flex justify-between items-center">
                                 <span className="text-sm text-gray-600">Avg:</span>
                                 <span className="font-semibold text-gray-900">{trendsData.expenses?.average ?? 0}</span>
@@ -2416,9 +2422,9 @@ export default function NewAnalytics() {
                         </div>
 
                         {/* Pattern Analysis */}
-                        <div className="grid grid-cols-3 gap-3">
+                        <div className="grid grid-cols-3 gap-2">
                           <motion.div 
-                            className="bg-gradient-to-br from-blue-50 to-blue-100 p-3 rounded-lg border border-blue-200"
+                            className="bg-gradient-to-br from-blue-50 to-blue-100 p-2 rounded-lg border border-blue-200"
                             whileHover={{ scale: 1.05 }}
                             transition={{ type: "spring", stiffness: 300 }}
                           >
@@ -2426,7 +2432,7 @@ export default function NewAnalytics() {
                             <div className="font-bold text-blue-800">{Number(trendsData.patterns?.income ?? 0).toFixed(2)}</div>
                           </motion.div>
                           <motion.div 
-                            className="bg-gradient-to-br from-orange-50 to-orange-100 p-3 rounded-lg border border-orange-200"
+                            className="bg-gradient-to-br from-orange-50 to-orange-100 p-2 rounded-lg border border-orange-200"
                             whileHover={{ scale: 1.05 }}
                             transition={{ type: "spring", stiffness: 300 }}
                           >
@@ -2434,7 +2440,7 @@ export default function NewAnalytics() {
                             <div className="font-bold text-orange-800">{Number(trendsData.patterns?.expenses ?? 0).toFixed(2)}</div>
                           </motion.div>
                           <motion.div 
-                            className="bg-gradient-to-br from-green-50 to-green-100 p-3 rounded-lg border border-green-200"
+                            className="bg-gradient-to-br from-green-50 to-green-100 p-2 rounded-lg border border-green-200"
                             whileHover={{ scale: 1.05 }}
                             transition={{ type: "spring", stiffness: 300 }}
                           >
@@ -2443,42 +2449,6 @@ export default function NewAnalytics() {
                           </motion.div>
                         </div>
 
-                        {/* Seasonality */}
-                        {trendsData.seasonality && (
-                          <div>
-                            <h5 className="font-semibold text-gray-800 mb-3 flex items-center gap-2">
-                              <TrendingUp className="w-4 h-4 text-purple-600" />
-                              Seasonality
-                            </h5>
-                            <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                              {Object.entries(trendsData.seasonality).map(([month, stats], index) => (
-                                <motion.div 
-                                  key={month} 
-                                  className="bg-white/70 rounded-lg p-3 border border-purple-200"
-                                  initial={{ opacity: 0, y: 20 }}
-                                  animate={{ opacity: 1, y: 0 }}
-                                  transition={{ delay: index * 0.1 }}
-                                  whileHover={{ scale: 1.02 }}
-                                >
-                                  <div className="flex items-center justify-between mb-2">
-                                    <span className="font-semibold text-gray-800">Month {month}</span>
-                                    <span className="text-xs text-purple-600 font-medium">{stats?.count ?? 0}x</span>
-                                  </div>
-                                  <div className="space-y-1">
-                                    <div className="flex justify-between text-xs">
-                                      <span className="text-gray-600">Income</span>
-                                      <span className="font-medium text-green-600">{Number(stats?.income ?? 0).toFixed(2)}</span>
-                                    </div>
-                                    <div className="flex justify-between text-xs">
-                                      <span className="text-gray-600">Expenses</span>
-                                      <span className="font-medium text-red-600">{Number(stats?.expenses ?? 0).toFixed(2)}</span>
-                                    </div>
-                                  </div>
-                                </motion.div>
-                              ))}
-                            </div>
-                          </div>
-                        )}
                       </CardContent>
                     </Card>
                   </motion.div>
@@ -2493,7 +2463,7 @@ export default function NewAnalytics() {
                     className="h-fit"
                   >
                     <Card className="border-0 bg-white shadow-sm rounded-xl hover:shadow-lg transition-all duration-300">
-                      <CardHeader className="pb-4">
+                      <CardHeader className="pb-2">
                         <CardTitle className="flex items-center gap-3">
                           <div className="p-2 bg-purple-500 rounded-lg">
                             <TrendingUp className="w-5 h-5 text-white" />
@@ -2504,16 +2474,16 @@ export default function NewAnalytics() {
                           </div>
                         </CardTitle>
                       </CardHeader>
-                      <CardContent className="space-y-6">
+                      <CardContent className="space-y-3">
                         {/* Runway Duration & Risk Level */}
                         <div className="grid grid-cols-2 gap-3">
                           <motion.div 
-                            className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-lg border border-purple-200 text-center hover:shadow-lg transition-all duration-300"
+                            className="bg-gradient-to-br from-purple-50 to-purple-100 p-3 rounded-lg border border-purple-200 text-center hover:shadow-lg transition-all duration-300"
                             whileHover={{ scale: 1.02 }}
                             transition={{ type: "spring", stiffness: 300 }}
                           >
                             <motion.div 
-                              className="text-3xl font-bold text-purple-600 mb-2"
+                              className="text-2xl font-bold text-purple-600 mb-1"
                               animate={{ 
                                 scale: [1, 1.05, 1]
                               }}
@@ -2525,16 +2495,16 @@ export default function NewAnalytics() {
                             >
                               {runwayData?.runwayDays ? `${runwayData.runwayDays}` : '--'}
                             </motion.div>
-                            <div className="text-sm text-gray-600 font-medium">Days Remaining</div>
+                            <div className="text-xs text-gray-600 font-medium">Days Remaining</div>
                           </motion.div>
 
                           <motion.div 
-                            className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-lg border border-purple-200 text-center hover:shadow-lg transition-all duration-300"
+                            className="bg-gradient-to-br from-purple-50 to-purple-100 p-3 rounded-lg border border-purple-200 text-center hover:shadow-lg transition-all duration-300"
                             whileHover={{ scale: 1.02 }}
                             transition={{ type: "spring", stiffness: 300 }}
                           >
                             <motion.div 
-                              className={`text-lg font-bold mb-2 ${
+                              className={`text-base font-bold mb-1 ${
                                 runwayData?.severity === 'high' ? 'text-red-600' : 
                                 runwayData?.severity === 'medium' ? 'text-yellow-600' : 
                                 'text-green-600'
@@ -2550,27 +2520,27 @@ export default function NewAnalytics() {
                             >
                               {runwayData?.severity ? runwayData.severity.charAt(0).toUpperCase() + runwayData.severity.slice(1) : 'Loading...'}
                             </motion.div>
-                            <div className="text-sm text-gray-600 font-medium">Risk Level</div>
+                            <div className="text-xs text-gray-600 font-medium">Risk Level</div>
                           </motion.div>
                         </div>
 
                         {/* Runway Analysis */}
                         <motion.div 
-                          className="bg-white/70 rounded-xl p-4 border border-blue-200"
+                          className="bg-white/70 rounded-xl p-3 border border-blue-200"
                           whileHover={{ scale: 1.02 }}
                           transition={{ type: "spring", stiffness: 300 }}
                         >
-                          <div className="flex items-center gap-3 mb-3">
+                          <div className="flex items-center gap-2 mb-2">
                             <motion.div
                               animate={{ rotate: [0, 360] }}
                               transition={{ duration: 3, repeat: Infinity, ease: "linear" }}
                             >
-                              <Brain className="w-5 h-5 text-blue-600" />
+                              <Brain className="w-4 h-4 text-blue-600" />
                             </motion.div>
-                            <span className="font-semibold text-gray-800">Runway Analysis</span>
+                            <span className="font-semibold text-gray-800 text-sm">Runway Analysis</span>
                           </div>
                           <motion.p 
-                            className="text-sm text-gray-700 leading-relaxed"
+                            className="text-xs text-gray-700 leading-relaxed"
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}
                             transition={{ delay: 0.5 }}
@@ -2592,7 +2562,7 @@ export default function NewAnalytics() {
                           animate={{ opacity: 1, scale: 1 }}
                           transition={{ delay: 0.7 }}
                         >
-                          <div className={`px-4 py-2 rounded-full text-sm font-medium shadow-lg ${
+                          <div className={`px-3 py-1.5 rounded-full text-xs font-medium shadow-lg ${
                             runwayData?.severity === 'high' ? 'bg-gradient-to-r from-red-100 to-red-200 text-red-800 border border-red-300' :
                             runwayData?.severity === 'medium' ? 'bg-gradient-to-r from-yellow-100 to-yellow-200 text-yellow-800 border border-yellow-300' : 
                             'bg-gradient-to-r from-green-100 to-green-200 text-green-800 border border-green-300'
@@ -2619,18 +2589,46 @@ export default function NewAnalytics() {
                     className="h-fit"
                   >
                     <Card className="border-0 bg-white shadow-sm rounded-xl hover:shadow-lg transition-all duration-300">
-                      <CardHeader className="pb-4">
-                        <CardTitle className="flex items-center gap-3">
-                          <div className="p-2 bg-purple-500 rounded-lg">
-                            <CheckCircle className="w-5 h-5 text-white" />
+                      <CardHeader className="pb-2">
+                        <CardTitle 
+                          className="flex items-center justify-between cursor-pointer"
+                          onClick={() => setIsDataQualityExpanded(!isDataQualityExpanded)}
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="p-2 bg-purple-500 rounded-lg">
+                              <CheckCircle className="w-5 h-5 text-white" />
+                            </div>
+                            <div>
+                              <span className="text-lg font-bold text-gray-900">Data Quality</span>
+                              <p className="text-sm text-gray-600">Information reliability score</p>
+                            </div>
                           </div>
-                          <div>
-                            <span className="text-lg font-bold text-gray-900">Data Quality</span>
-                            <p className="text-sm text-gray-600">Information reliability score</p>
+                          <div className="flex items-center gap-3">
+                            <div className="text-right">
+                              <div className="text-lg font-bold text-gray-900">
+                                {forecastData.metadata.dataQuality === 'high' ? '95' : 
+                                 forecastData.metadata.dataQuality === 'medium' ? '75' : '45'}
+                              </div>
+                              <div className="text-xs text-gray-500">Score</div>
+                            </div>
+                            <motion.div
+                              animate={{ rotate: isDataQualityExpanded ? 180 : 0 }}
+                              transition={{ duration: 0.2 }}
+                            >
+                              <ChevronDown className="w-5 h-5 text-gray-400" />
+                            </motion.div>
                           </div>
                         </CardTitle>
                       </CardHeader>
-                      <CardContent className="space-y-6">
+                      <AnimatePresence>
+                        {isDataQualityExpanded && (
+                          <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: "auto" }}
+                            exit={{ opacity: 0, height: 0 }}
+                            transition={{ duration: 0.3 }}
+                          >
+                            <CardContent className="space-y-6">
                          {/* Circular Progress Score */}
                          <div className="flex flex-col items-center space-y-4">
                            <div className="relative w-32 h-32">
@@ -2734,7 +2732,10 @@ export default function NewAnalytics() {
                              '🚨 Needs Attention'}
                           </div>
                         </motion.div>
-                      </CardContent>
+                            </CardContent>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </Card>
                   </motion.div>
                 )}
@@ -2748,8 +2749,11 @@ export default function NewAnalytics() {
                     className="h-fit"
                   >
                     <Card className="border-0 bg-white shadow-sm rounded-xl hover:shadow-lg transition-all duration-300">
-                      <CardHeader className="pb-4">
-                        <CardTitle className="flex items-center justify-between">
+                      <CardHeader className="pb-2">
+                        <CardTitle 
+                          className="flex items-center justify-between cursor-pointer"
+                          onClick={() => setIsRiskAssessmentExpanded(!isRiskAssessmentExpanded)}
+                        >
                           <div className="flex items-center gap-3">
                             <div className="p-2 bg-purple-500 rounded-lg">
                               <AlertCircle className="w-5 h-5 text-white" />
@@ -2759,12 +2763,28 @@ export default function NewAnalytics() {
                               <p className="text-sm text-gray-600">Financial health alerts</p>
                             </div>
                           </div>
-                          <div className="px-3 py-1 bg-red-100 text-red-800 rounded-full text-sm font-medium">
-                            {forecastData.risk_factors.length} risks
+                          <div className="flex items-center gap-3">
+                            <div className="px-3 py-1 bg-red-100 text-red-800 rounded-full text-sm font-medium">
+                              {forecastData.risk_factors.length} risks
+                            </div>
+                            <motion.div
+                              animate={{ rotate: isRiskAssessmentExpanded ? 180 : 0 }}
+                              transition={{ duration: 0.2 }}
+                            >
+                              <ChevronDown className="w-5 h-5 text-gray-400" />
+                            </motion.div>
                           </div>
                         </CardTitle>
                       </CardHeader>
-                      <CardContent className="space-y-4">
+                      <AnimatePresence>
+                        {isRiskAssessmentExpanded && (
+                          <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: "auto" }}
+                            exit={{ opacity: 0, height: 0 }}
+                            transition={{ duration: 0.3 }}
+                          >
+                            <CardContent className="space-y-4">
                         {/* Risk Summary */}
                         <motion.div 
                           className="bg-gradient-to-br from-red-50 to-red-100 p-4 rounded-lg border border-red-200 hover:shadow-lg transition-all duration-300"
@@ -2859,7 +2879,10 @@ export default function NewAnalytics() {
                              '✅ Low Risk Level'}
                           </div>
                         </motion.div>
-                      </CardContent>
+                            </CardContent>
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </Card>
                   </motion.div>
                 )}

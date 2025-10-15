@@ -78,7 +78,7 @@ export default function PlaidAccounts() {
   }, [accounts, loading, error]);
 
   return (
-    <div className="min-h-screen p-6 bg-slate-50">
+    <div className="min-h-screen p-6 bg-[#f2ebfa]">
       <div className="max-w-4xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex items-end justify-between gap-4 w-full">

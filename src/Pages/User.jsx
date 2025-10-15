@@ -191,7 +191,7 @@ export default function User() {
   // Show loading state while AuthContext is initializing
   if (loading) {
     return (
-      <div className="min-h-screen p-4 bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen p-4 bg-[#f2ebfa] flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
           <p className="text-gray-600">Loading user information...</p>
@@ -203,7 +203,7 @@ export default function User() {
   // Show error state if not authenticated
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen p-4 bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen p-4 bg-[#f2ebfa] flex items-center justify-center">
         <div className="bg-white rounded-2xl p-8 shadow-sm border border-gray-100 text-center max-w-md">
           <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <UserIcon className="w-8 h-8 text-red-500" />
@@ -1091,7 +1091,7 @@ export default function User() {
   // Add error boundary for rendering
   try {
     return (
-      <div className="min-h-screen p-4 bg-gray-50">
+      <div className="min-h-screen p-4 bg-[#f2ebfa]">
       <div className="max-w-6xl mx-auto">
         {/* Page header */}
         <div className="mb-4">
@@ -2201,7 +2201,7 @@ export default function User() {
   } catch (error) {
     console.error('❌ User component rendering error:', error);
     return (
-      <div className="min-h-screen p-4 bg-gray-50 flex items-center justify-center">
+      <div className="min-h-screen p-4 bg-[#f2ebfa] flex items-center justify-center">
         <div className="bg-white rounded-2xl p-8 shadow-sm border border-gray-100 text-center max-w-md">
           <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <UserIcon className="w-8 h-8 text-red-500" />

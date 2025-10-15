@@ -674,7 +674,7 @@ export default function CalendarPopup({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60"
+          className="fixed inset-0 z-50 flex items-center justify-center p-3 bg-black/60"
           onClick={(e) => {
             if (e.target === e.currentTarget && typeof onClose === 'function') onClose();
           }}

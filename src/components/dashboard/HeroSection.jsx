@@ -93,16 +93,16 @@ export default function HeroSection({
         transition={{ duration: 0.5 }}
       >
       <Card className="border-0 bg-gradient-to-br from-indigo-600 to-purple-700 text-white shadow-lg overflow-hidden rounded-xl">
-        <CardContent className="p-8 lg:p-10">
-          <div className="flex flex-col lg:flex-row justify-between items-start gap-8">
-            <div className="space-y-6 flex-1">
-              <Badge className="bg-white/20 text-white backdrop-blur-sm font-semibold">
-                <Sparkles className="w-4 h-4 mr-2 text-yellow-300" />
+        <CardContent className="p-5 lg:p-6">
+          <div className="flex flex-col lg:flex-row justify-between items-start gap-5">
+            <div className="space-y-4 flex-1">
+              <Badge className="bg-white/20 text-white backdrop-blur-sm font-semibold px-2 py-0.5 text-xs">
+                <Sparkles className="w-3.5 h-3.5 mr-1.5 text-yellow-300" />
                 AI Autopilot Active
               </Badge>
               
               <div className="space-y-2">
-                <h1 className="text-3xl lg:text-4xl font-bold leading-tight whitespace-nowrap">
+                <h1 className="text-3xl lg:text-4xl font-bold leading-snug whitespace-nowrap">
                   {getGreeting()}, {(() => {
                     // Try multiple ways to get the user's first name
                     const fullName = user?.fullName || user?.full_name || '';
@@ -114,15 +114,15 @@ export default function HeroSection({
                     return 'User';
                   })()}!
                 </h1>
-                <p className="text-lg text-indigo-200">
+                <p className="text-base text-indigo-200">
                   Here's your financial overview for today.
                 </p>
               </div>
               
               <div className="space-y-2 text-indigo-100">
-                <div className="grid grid-cols-2 gap-x-6">
+                <div className="grid grid-cols-2 gap-x-4">
                   <div className="flex items-center gap-2">
-                    <Calendar className="w-4 h-4 text-white shrink-0" />
+                    <Calendar className="w-3.5 h-3.5 text-white shrink-0" />
                     <span className="text-sm whitespace-nowrap">
                       {hasPlaidAccounts ? (
                         `${plaidAccounts.length} bank account${plaidAccounts.length > 1 ? 's' : ''} connected`
@@ -131,7 +131,7 @@ export default function HeroSection({
                       )}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2 ml-8 md:ml-14">
+                  <div className="flex items-center gap-2 ml-4 md:ml-8">
                     <Target className="w-4 h-4 text-white shrink-0" />
                     <span className="text-sm whitespace-nowrap">
                       {hasPlaidBalance ? (
@@ -142,7 +142,7 @@ export default function HeroSection({
                     </span>
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-x-6">
+                <div className="grid grid-cols-2 gap-x-4">
                   <div className="flex items-center gap-2">
                     <TrendingUp className="w-4 h-4 shrink-0" />
                     <span className="text-sm whitespace-nowrap">
@@ -153,7 +153,7 @@ export default function HeroSection({
                       )}
                     </span>
                   </div>
-                  <div className="flex items-center gap-2 ml-8 md:ml-14">
+                  <div className="flex items-center gap-2 ml-4 md:ml-8">
                     <Wallet className="w-4 h-4 text-white shrink-0" />
                     <span className="text-sm whitespace-nowrap">
                       {hasPlaidAccounts ? (
@@ -167,9 +167,9 @@ export default function HeroSection({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-5 w-full lg:w-auto lg:min-w-64">
+            <div className="grid grid-cols-2 gap-4 w-full lg:w-auto lg:min-w-64">
               <motion.div 
-                className="bg-white/10 backdrop-blur-sm rounded-lg p-4 border border-white/20 cursor-pointer"
+                className="bg-white/10 backdrop-blur-sm rounded-lg p-3 border border-white/20 cursor-pointer"
                 whileHover={{ 
                   scale: 1.02,
                   backgroundColor: "rgba(255, 255, 255, 0.15)",
@@ -186,7 +186,7 @@ export default function HeroSection({
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="w-7 h-7 -mt-1 -mr-1 text-indigo-200 hover:text-white hover:bg-white/20"
+                    className="w-7 h-7 -mt-0.5 -mr-0.5 text-indigo-200 hover:text-white hover:bg-white/20"
                     onClick={() => setShowBalance(!showBalance)}
                   >
                     {showBalance ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
@@ -214,7 +214,7 @@ export default function HeroSection({
               </motion.div>
 
               <motion.div 
-                className="bg-white/10 backdrop-blur-sm rounded-lg p-4 border border-white/20 cursor-pointer"
+                className="bg-white/10 backdrop-blur-sm rounded-lg p-3 border border-white/20 cursor-pointer"
                 whileHover={{ 
                   scale: 1.02,
                   backgroundColor: "rgba(255, 255, 255, 0.15)",
@@ -232,7 +232,7 @@ export default function HeroSection({
                   <CreditCard className="w-4 h-4 text-indigo-200" />
                 </div>
                 <div className="space-y-1">
-                  <p className="font-bold text-white flex items-center gap-2">
+                  <p className="font-bold text-white text-base flex items-center gap-2">
                     Pay your bills
                     <ArrowUpRight className="w-4 h-4" />
                   </p>

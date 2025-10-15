@@ -818,7 +818,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
   };
 
   return (
-    <div className="min-h-screen p-6 bg-slate-50">
+    <div className="min-h-screen p-6 bg-[#f2ebfa]">
       <div className="max-w-6xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}

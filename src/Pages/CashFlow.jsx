@@ -1802,7 +1802,7 @@ export default function CashFlow() {
   // Show loading state while AuthContext initializes
   if (authLoading) {
     return (
-      <div className="min-h-screen p-6 bg-slate-50">
+      <div className="min-h-screen p-6 bg-[#f2ebfa]">
         <div className="max-w-7xl mx-auto space-y-8">
           <div className="flex items-center justify-center h-64">
             <div className="text-center">
@@ -1818,7 +1818,7 @@ export default function CashFlow() {
   // Show message if not authenticated
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen p-6 bg-slate-50">
+      <div className="min-h-screen p-6 bg-[#f2ebfa]">
         <div className="max-w-7xl mx-auto space-y-8">
           <div className="flex items-center justify-center h-64">
             <div className="text-center">
@@ -1849,7 +1849,7 @@ export default function CashFlow() {
   };
 
   return (
-    <div className="min-h-screen p-6 space-y-6 bg-slate-50">
+    <div className="min-h-screen p-6 space-y-6 bg-[#f2ebfa]">
       <div className="max-w-7xl mx-auto space-y-6">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -2796,9 +2796,9 @@ export default function CashFlow() {
                     </div>
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="pt-0">
-                  <div className="p-3 bg-gradient-to-r from-purple-50 to-indigo-50 rounded-lg border border-purple-200">
-                    <div className="flex items-center justify-between mb-2">
+                <CardContent className="pt-0 pb-6">
+                  <div className="p-6 bg-gradient-to-r from-purple-50 to-indigo-50 rounded-lg border border-purple-200">
+                    <div className="flex items-center justify-between mb-5">
                       <span className={`text-base font-bold ${
                           forecastData.forecasts.base.riskAssessment.level === 'high' ? 'text-red-600' :
                           forecastData.forecasts.base.riskAssessment.level === 'medium' ? 'text-yellow-600' :
@@ -2812,16 +2812,16 @@ export default function CashFlow() {
                       </div>
                     
                       {forecastData.forecasts.base.riskAssessment.breakdown && (
-                      <div className="grid grid-cols-3 gap-2 text-xs">
-                        <div className="text-center p-2 bg-red-100 rounded-lg">
+                      <div className="grid grid-cols-3 gap-3 text-xs">
+                        <div className="text-center p-3.5 bg-red-100 rounded-lg">
                           <div className="font-bold text-red-800 text-base">{forecastData.forecasts.base.riskAssessment.breakdown.high || 0}</div>
                           <div className="text-red-600 text-xs">High</div>
                         </div>
-                        <div className="text-center p-2 bg-yellow-100 rounded-lg">
+                        <div className="text-center p-3.5 bg-yellow-100 rounded-lg">
                           <div className="font-bold text-yellow-800 text-base">{forecastData.forecasts.base.riskAssessment.breakdown.medium || 0}</div>
                           <div className="text-yellow-600 text-xs">Medium</div>
                         </div>
-                        <div className="text-center p-2 bg-green-100 rounded-lg">
+                        <div className="text-center p-3.5 bg-green-100 rounded-lg">
                           <div className="font-bold text-green-800 text-base">{forecastData.forecasts.base.riskAssessment.breakdown.low || 0}</div>
                           <div className="text-green-600 text-xs">Low</div>
                         </div>
@@ -2869,7 +2869,7 @@ export default function CashFlow() {
                   </div>
                 ) : expenseBreakdown.length > 0 ? (
                   <>
-                    <div className="h-40 w-40">
+                    <div className="h-40 w-40 relative">
                       <ResponsiveContainer width="100%" height="100%">
                         <RechartsPieChart>
                           <Pie
@@ -2882,11 +2882,53 @@ export default function CashFlow() {
                             dataKey="value"
                           >
                             {expenseBreakdown.map((entry, index) => (
-                              <Cell key={`cell-${index}`} fill={entry.color} stroke={entry.color} />
+                              <Cell 
+                                key={`cell-${index}`} 
+                                fill={entry.color} 
+                                stroke={entry.color}
+                                strokeWidth={2}
+                              />
                             ))}
                           </Pie>
+                          <Tooltip 
+                            content={({ active, payload }) => {
+                              if (active && payload && payload.length) {
+                                const data = payload[0];
+                                const total = expenseBreakdown.reduce((sum, item) => sum + item.value, 0);
+                                const percentage = total > 0 ? ((data.value / total) * 100).toFixed(1) : 0;
+                                
+                                return (
+                                  <div className="bg-gray-800 text-white px-3 py-2 rounded-lg shadow-lg border border-gray-600">
+                                    <div className="flex items-center gap-2 mb-1">
+                                      <div 
+                                        className="w-2 h-2 rounded-full" 
+                                        style={{ backgroundColor: data.payload.color }}
+                                      />
+                                      <span className="font-medium text-sm">{data.payload.name}</span>
+                                    </div>
+                                    <div className="text-sm">
+                                      ${data.value.toLocaleString()} ({percentage}%)
+                                    </div>
+                                  </div>
+                                );
+                              }
+                              return null;
+                            }}
+                          />
                         </RechartsPieChart>
                       </ResponsiveContainer>
+                      
+                      {/* Center total display */}
+                      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                        <div className="text-center">
+                          <div className="text-lg font-bold text-gray-800">
+                            ${expenseBreakdown.reduce((sum, item) => sum + item.value, 0).toLocaleString()}
+                          </div>
+                          <div className="text-xs text-gray-500">
+                            Total
+                          </div>
+                        </div>
+                      </div>
                     </div>
 
                     <div className="space-y-2 flex-1">

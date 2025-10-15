@@ -53,7 +53,7 @@ class BillsErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen p-6 bg-slate-50 flex items-center justify-center">
+        <div className="min-h-screen p-6 bg-[#f2ebfa] flex items-center justify-center">
           <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6 text-center">
             <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
               <AlertTriangle className="w-8 h-8 text-red-600" />
@@ -1031,7 +1031,7 @@ function Bills() {
   // Show loading state while AuthContext initializes
   if (authLoading) {
     return (
-      <div className="min-h-screen p-6 bg-slate-50">
+      <div className="min-h-screen p-6 bg-[#f2ebfa]">
         <div className="max-w-8xl mx-auto space-y-8 text-xs">
           <div className="flex items-center justify-center h-64">
             <div className="text-center">
@@ -1050,7 +1050,7 @@ function Bills() {
   // Show message if not authenticated
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen p-6 bg-slate-50">
+      <div className="min-h-screen p-6 bg-[#f2ebfa]">
         <div className="max-w-8xl mx-auto space-y-8 text-xs">
           <div className="flex items-center justify-center h-64">
             <div className="text-center">
@@ -1067,7 +1067,7 @@ function Bills() {
   // Show error state
   if (billsError) {
     return (
-      <div className="min-h-screen p-6 bg-slate-50">
+      <div className="min-h-screen p-6 bg-[#f2ebfa]">
         <div className="max-w-8xl mx-auto space-y-8 text-xs">
           <div className="flex flex-col items-center justify-center h-64 text-center">
             <div className="text-red-500 mb-4">
