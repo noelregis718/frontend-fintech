@@ -248,8 +248,11 @@ export class SavingsGoalService {
 		const query = new URLSearchParams(params).toString();
 		console.log('🚀 SavingsGoalService.getAISuggestions - Calling real backend:', `/savings-goals/ai/suggestions${query ? `?${query}` : ''}`);
 		const response = await apiClient.get(`/savings-goals/ai/suggestions${query ? `?${query}` : ''}`);
-		console.log('✅ SavingsGoalService.getAISuggestions - Response:', response.data);
-		return response;
+		console.log('✅ SavingsGoalService.getAISuggestions - Raw Response:', response.data);
+		// Normalize various backend shapes into a consistent one for the UI
+		const root = response?.data || {};
+		const normalized = root.data || root.suggestions || root.result || root;
+		return { success: true, data: normalized };
 	}
 
 	static async getUnitAccountInfo(goalId) {

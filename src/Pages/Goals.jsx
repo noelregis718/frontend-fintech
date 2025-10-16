@@ -354,7 +354,8 @@ export default function Goals() {
           <div className="flex gap-3">
             <Button 
               onClick={() => setShowHistoryModal(true)}
-              className="bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white"
+              variant="outline"
+              className="bg-white text-gray-800 border-gray-300 hover:bg-gray-50"
             >
               <Clock className="w-4 h-4 mr-2" />
               Progress History

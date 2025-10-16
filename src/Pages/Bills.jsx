@@ -7,6 +7,8 @@ import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
 import { Switch } from "../components/ui/switch";
 import { Input } from "../components/ui/input";
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "../components/ui/select";
+import DatePicker from "../components/ui/datePicker";
 import { Label } from "../components/ui/label";
 import { 
   Receipt, 
@@ -197,12 +199,16 @@ function Bills() {
   };
 
   // Calculate upcoming bills from main bills list (fallback)
+  // Normalize to day granularity to avoid timezone/time-of-day exclusions
+  const startOfDay = (d) => { const nd = new Date(d); nd.setHours(0,0,0,0); return nd; };
+  const endOfDay = (d) => { const nd = new Date(d); nd.setHours(23,59,59,999); return nd; };
+
   const calculateUpcomingBills = (billsList, days = upcomingDays) => {
     if (!billsList || billsList.length === 0) return [];
     
-    const today = new Date();
-    const futureDate = new Date();
-    futureDate.setDate(today.getDate() + days);
+    const now = new Date();
+    const today = startOfDay(now);
+    const futureDate = endOfDay(new Date(now.getFullYear(), now.getMonth(), now.getDate() + days));
     
     console.log('🔍 Calculating upcoming bills:', {
       today: today.toISOString(),
@@ -224,8 +230,11 @@ function Bills() {
         return false;
       }
       
-      const dueDate = new Date(bill.due_date || bill.dueDate);
-      const isUpcoming = dueDate >= today && dueDate <= futureDate;
+      const rawDue = bill.due_date || bill.dueDate;
+      if (!rawDue) return false;
+      const dueDate = new Date(rawDue);
+      const due = new Date(dueDate.getFullYear(), dueDate.getMonth(), dueDate.getDate());
+      const isUpcoming = due >= today && due <= futureDate;
       
       console.log('🔍 Bill check:', {
         name: bill.name,
@@ -237,8 +246,8 @@ function Bills() {
       return isUpcoming;
     }).sort((a, b) => {
       // Sort by due date
-      const dateA = new Date(a.due_date || a.dueDate);
-      const dateB = new Date(b.due_date || b.dueDate);
+      const dateA = new Date(a.due_date || a.dueDate || a.nextDueDate);
+      const dateB = new Date(b.due_date || b.dueDate || b.nextDueDate);
       return dateA - dateB;
     });
     
@@ -370,16 +379,17 @@ function Bills() {
   // Trigger bills fetch when authentication becomes available
   useEffect(() => {
     if (isAuthenticated && !authLoading) {
-      // Add a delay to prevent rate limiting
-      const timeoutId = setTimeout(() => {
-        refetch();
-        fetchSummaryData();
-        fetchUpcomingBills(upcomingDays);
-      }, 2000);
-      
-      return () => clearTimeout(timeoutId);
+      // Immediately fetch critical data; internal calls handle debouncing/rate limits
+      refetch();
+      fetchSummaryData();
+      fetchUpcomingBills(upcomingDays);
     }
   }, [isAuthenticated, authLoading, refetch, upcomingDays]);
+
+  // Refresh upcoming bills whenever modal dialogs close or filters change that may impact due dates
+  useEffect(() => {
+    fetchUpcomingBills(upcomingDays);
+  }, [upcomingDays, filters.category, filters.status, filters.sortBy, filters.sortOrder]);
 
   // Calculate pagination info from API pagination data
   useEffect(() => {
@@ -719,7 +729,7 @@ function Bills() {
         else if (Array.isArray(body?.data?.items)) upstream = body.data.items;
       }
 
-      const normalized = (upstream || []).map(normalizeBill);
+      const normalized = (upstream || []).map(normalizeBill).filter(b => !!(b.dueDate || b.nextDueDate));
       let plaidBills = [];
       const txData = txRes?.data?.data || txRes?.data || [];
       if (Array.isArray(txData)) {
@@ -729,7 +739,11 @@ function Bills() {
       }
 
       // Merge backend upcoming bills (existing feature) with Plaid-derived bills (new)
-      const merged = [...normalized, ...plaidBills];
+      // De-duplicate by id or vendor+amount+month to avoid flicker
+      const merged = [...normalized, ...plaidBills].filter((bill, idx, arr) => {
+        const key = (b) => (b.id || `${(b.vendor||'').toLowerCase()}_${b.amount}_${(b.dueDate||'').slice(0,7)}`);
+        return arr.findIndex(x => key(x) === key(bill)) === idx;
+      });
       if (merged.length > 0) {
         // Sort by due date ascending
         merged.sort((a, b) => new Date(a.dueDate || a.nextDueDate) - new Date(b.dueDate || b.nextDueDate));
@@ -1085,8 +1099,8 @@ function Bills() {
   }
 
   return (
-    <div className="min-h-screen p-6 bg-white">
-      <div className="max-w-8xl mx-auto space-y-8 text-xs">
+    <div className="min-h-screen bg-[#f2ebfa] pt-6 pr-6 pb-6 pl-3">
+      <div className="max-w-[1200px] mr-auto ml-0 space-y-8 text-xs">
         {/* Header */}
         <div className="flex items-end justify-between gap-4 w-full">
           <div>
@@ -1099,7 +1113,8 @@ function Bills() {
             <Button 
               onClick={scanForBills}
               disabled={isScanning}
-              className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white"
+              variant="outline"
+              className="bg-white text-gray-800 border-gray-300 hover:bg-gray-50"
             >
               {isScanning ? (
                 <>
@@ -1144,74 +1159,65 @@ function Bills() {
         </div>
 
         {/* Filters Section */}
-        <div className="bg-white rounded-xl shadow-sm border p-4">
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
             {/* Category */}
-            <div className="relative">
-              <select
-                id="category-filter"
-                value={filters.category}
-                onChange={(e) => handleFilterChange('category', e.target.value)}
-                className="appearance-none pl-3 pr-8 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white shadow-xs hover:border-purple-400"
-              >
-                <option value="" disabled hidden>Categories</option>
-                <option value="utilities">Utilities</option>
-                <option value="rent">Rent</option>
-                <option value="insurance">Insurance</option>
-                <option value="subscriptions">Subscriptions</option>
-                <option value="loans">Loans</option>
-                <option value="other">Other</option>
-              </select>
-              <ChevronDown className="pointer-events-none w-4 h-4 text-gray-500 absolute right-2 top-1/2 -translate-y-1/2" />
+            <div className="w-44">
+              <Select value={filters.category} onValueChange={(v)=>handleFilterChange('category', v)}>
+                <SelectTrigger className="h-10 rounded-md border-gray-300">
+                  <SelectValue placeholder="Categories" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="utilities">Utilities</SelectItem>
+                  <SelectItem value="rent">Rent</SelectItem>
+                  <SelectItem value="insurance">Insurance</SelectItem>
+                  <SelectItem value="subscriptions">Subscriptions</SelectItem>
+                  <SelectItem value="loans">Loans</SelectItem>
+                  <SelectItem value="other">Other</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             {/* Status */}
-            <div className="relative">
-              <select
-                id="status-filter"
-                value={filters.status}
-                onChange={(e) => handleFilterChange('status', e.target.value)}
-                className="appearance-none pl-3 pr-8 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white shadow-xs hover:border-purple-400"
-              >
-                <option value="" disabled hidden>Status</option>
-                <option value="active">Active</option>
-                <option value="paid">Paid</option>
-                <option value="overdue">Overdue</option>
-                <option value="pending">Pending</option>
-              </select>
-              <ChevronDown className="pointer-events-none w-4 h-4 text-gray-500 absolute right-2 top-1/2 -translate-y-1/2" />
+            <div className="w-36">
+              <Select value={filters.status} onValueChange={(v)=>handleFilterChange('status', v)}>
+                <SelectTrigger className="h-10 rounded-md border-gray-300">
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="active">Active</SelectItem>
+                  <SelectItem value="paid">Paid</SelectItem>
+                  <SelectItem value="overdue">Overdue</SelectItem>
+                  <SelectItem value="pending">Pending</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             {/* Sort By */}
-            <div className="relative">
-              <select
-                id="sort-filter"
-                value={filters.sortBy}
-                onChange={(e) => handleFilterChange('sortBy', e.target.value)}
-                className="appearance-none pl-3 pr-8 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white shadow-xs hover:border-purple-400"
-              >
-                <option value="" disabled hidden>Sort By</option>
-                <option value="amount">Amount</option>
-                <option value="due_date">Due Date</option>
-                <option value="name">Name</option>
-                <option value="vendor">Vendor</option>
-              </select>
-              <ChevronDown className="pointer-events-none w-4 h-4 text-gray-500 absolute right-2 top-1/2 -translate-y-1/2" />
+            <div className="w-40">
+              <Select value={filters.sortBy} onValueChange={(v)=>handleFilterChange('sortBy', v)}>
+                <SelectTrigger className="h-10 rounded-md border-gray-300">
+                  <SelectValue placeholder="Sort By" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="amount">Amount</SelectItem>
+                  <SelectItem value="due_date">Due Date</SelectItem>
+                  <SelectItem value="name">Name</SelectItem>
+                  <SelectItem value="vendor">Vendor</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             {/* Order */}
-            <div className="relative">
-              <select
-                id="order-filter"
-                value={filters.sortOrder}
-                onChange={(e) => handleFilterChange('sortOrder', e.target.value)}
-                className="appearance-none pl-3 pr-8 py-2 border border-gray-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-purple-500 bg-white shadow-xs hover:border-purple-400"
-              >
-                <option value="" disabled hidden>Order</option>
-                <option value="asc">Ascending</option>
-                <option value="desc">Descending</option>
-              </select>
-              <ChevronDown className="pointer-events-none w-4 h-4 text-gray-500 absolute right-2 top-1/2 -translate-y-1/2" />
+            <div className="w-36">
+              <Select value={filters.sortOrder} onValueChange={(v)=>handleFilterChange('sortOrder', v)}>
+                <SelectTrigger className="h-10 rounded-md border-gray-300">
+                  <SelectValue placeholder="Order" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="asc">Ascending</SelectItem>
+                  <SelectItem value="desc">Descending</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
 
             <Button
@@ -1223,7 +1229,6 @@ function Bills() {
               Clear Filters
             </Button>
           </div>
-        </div>
 
         {/* Summary Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -1433,18 +1438,20 @@ function Bills() {
                 <Label htmlFor="upcoming-days" className="text-sm text-gray-600">
                   Days:
                 </Label>
-                <select
-                  id="upcoming-days"
-                  value={upcomingDays}
-                  onChange={(e) => handleUpcomingDaysChange(parseInt(e.target.value))}
-                  className="px-3 py-1 border border-gray-300 rounded-md text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
-                >
-                  <option value={7}>7 days</option>
-                  <option value={14}>14 days</option>
-                  <option value={30}>30 days</option>
-                  <option value={60}>60 days</option>
-                  <option value={90}>90 days</option>
-                </select>
+                <div className="w-36">
+                  <Select value={String(upcomingDays)} onValueChange={(v)=>handleUpcomingDaysChange(parseInt(v))}>
+                    <SelectTrigger className="h-10 rounded-md border-gray-300">
+                      <SelectValue placeholder="Days" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="7">7 days</SelectItem>
+                      <SelectItem value="14">14 days</SelectItem>
+                      <SelectItem value="30">30 days</SelectItem>
+                      <SelectItem value="60">60 days</SelectItem>
+                      <SelectItem value="90">90 days</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </div>
             </div>
           </div>
@@ -1730,40 +1737,38 @@ function Bills() {
                     <div className="space-y-4">
                       <div>
                         <Label htmlFor="dueDate">Due Date</Label>
-                        <Input
-                          id="dueDate"
-                          type="date"
+                        <DatePicker
                           value={formData.dueDate}
-                          onChange={(e) => setFormData({ ...formData, dueDate: e.target.value })}
+                          onChange={(val)=> setFormData({ ...formData, dueDate: val })}
                         />
                       </div>
                       <div>
                         <Label htmlFor="category">Category</Label>
-                        <select
-                          id="category"
-                          value={formData.category}
-                          onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                          className="w-full p-2 border border-gray-300 rounded-md"
-                        >
-                          <option value="utilities">Utilities</option>
-                          <option value="rent">Rent</option>
-                          <option value="insurance">Insurance</option>
-                          <option value="subscription">Subscription</option>
-                          <option value="other">Other</option>
-                        </select>
+                        <Select value={formData.category} onValueChange={(v)=>setFormData({ ...formData, category: v })}>
+                          <SelectTrigger className="h-10 rounded-md border-gray-300">
+                            <SelectValue placeholder="Category" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="utilities">Utilities</SelectItem>
+                            <SelectItem value="rent">Rent</SelectItem>
+                            <SelectItem value="insurance">Insurance</SelectItem>
+                            <SelectItem value="subscription">Subscription</SelectItem>
+                            <SelectItem value="other">Other</SelectItem>
+                          </SelectContent>
+                        </Select>
                       </div>
                       <div>
                         <Label htmlFor="frequency">Frequency</Label>
-                        <select
-                          id="frequency"
-                          value={formData.frequency}
-                          onChange={(e) => setFormData({ ...formData, frequency: e.target.value })}
-                          className="w-full p-2 border border-gray-300 rounded-md"
-                        >
-                          <option value="monthly">Monthly</option>
-                          <option value="quarterly">Quarterly</option>
-                          <option value="yearly">Yearly</option>
-                        </select>
+                        <Select value={formData.frequency} onValueChange={(v)=>setFormData({ ...formData, frequency: v })}>
+                          <SelectTrigger className="h-10 rounded-md border-gray-300">
+                            <SelectValue placeholder="Frequency" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="monthly">Monthly</SelectItem>
+                            <SelectItem value="quarterly">Quarterly</SelectItem>
+                            <SelectItem value="yearly">Yearly</SelectItem>
+                          </SelectContent>
+                        </Select>
                       </div>
                     </div>
                   </div>
@@ -2452,11 +2457,9 @@ function Bills() {
                         </div>
                         <div>
                           <Label htmlFor="edit-nextDueDate">Next Due Date (Optional)</Label>
-                          <Input
-                            id="edit-nextDueDate"
-                            type="date"
+                          <DatePicker
                             value={editFormData.nextDueDate || ''}
-                            onChange={(e) => setEditFormData({ ...editFormData, nextDueDate: e.target.value })}
+                            onChange={(val)=> setEditFormData({ ...editFormData, nextDueDate: val })}
                           />
                         </div>
                       </div>
@@ -2465,34 +2468,34 @@ function Bills() {
                       <div className="space-y-4">
                         <div>
                           <Label htmlFor="edit-category">Category</Label>
-                          <select
-                            id="edit-category"
-                            value={editFormData.category || 'utilities'}
-                            onChange={(e) => setEditFormData({ ...editFormData, category: e.target.value })}
-                            className="w-full p-2 border border-gray-300 rounded-md"
-                          >
-                            <option value="utilities">Utilities</option>
-                            <option value="rent">Rent</option>
-                            <option value="insurance">Insurance</option>
-                            <option value="subscription">Subscription</option>
-                            <option value="loans">Loans</option>
-                            <option value="other">Other</option>
-                          </select>
+                          <Select value={editFormData.category || 'utilities'} onValueChange={(v)=>setEditFormData({ ...editFormData, category: v })}>
+                            <SelectTrigger className="h-10 rounded-md border-gray-300">
+                              <SelectValue placeholder="Category" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="utilities">Utilities</SelectItem>
+                              <SelectItem value="rent">Rent</SelectItem>
+                              <SelectItem value="insurance">Insurance</SelectItem>
+                              <SelectItem value="subscription">Subscription</SelectItem>
+                              <SelectItem value="loans">Loans</SelectItem>
+                              <SelectItem value="other">Other</SelectItem>
+                            </SelectContent>
+                          </Select>
                         </div>
                         <div>
                           <Label htmlFor="edit-frequency">Frequency</Label>
-                          <select
-                            id="edit-frequency"
-                            value={editFormData.frequency || 'monthly'}
-                            onChange={(e) => setEditFormData({ ...editFormData, frequency: e.target.value })}
-                            className="w-full p-2 border border-gray-300 rounded-md"
-                          >
-                            <option value="monthly">Monthly</option>
-                            <option value="quarterly">Quarterly</option>
-                            <option value="yearly">Yearly</option>
-                            <option value="weekly">Weekly</option>
-                            <option value="one-time">One-time</option>
-                          </select>
+                          <Select value={editFormData.frequency || 'monthly'} onValueChange={(v)=>setEditFormData({ ...editFormData, frequency: v })}>
+                            <SelectTrigger className="h-10 rounded-md border-gray-300">
+                              <SelectValue placeholder="Frequency" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="monthly">Monthly</SelectItem>
+                              <SelectItem value="quarterly">Quarterly</SelectItem>
+                              <SelectItem value="yearly">Yearly</SelectItem>
+                              <SelectItem value="weekly">Weekly</SelectItem>
+                              <SelectItem value="one-time">One-time</SelectItem>
+                            </SelectContent>
+                          </Select>
                         </div>
                         <div>
                           <Label htmlFor="edit-notificationDays">Notification Days Before</Label>

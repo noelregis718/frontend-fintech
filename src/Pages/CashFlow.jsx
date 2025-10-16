@@ -20,7 +20,8 @@ import {
   DollarSign,
   Users,
   Target,
-  FileText
+  FileText,
+  X
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip, PieChart as RechartsPieChart, Pie, Cell } from 'recharts';
@@ -47,6 +48,7 @@ export default function CashFlow() {
   const [scenarioAmount, setScenarioAmount] = useState('');
   const [scenarioResult, setScenarioResult] = useState(null);
   const [isLoadingScenario, setIsLoadingScenario] = useState(false);
+  const [isScenarioModalOpen, setIsScenarioModalOpen] = useState(false);
   
   // API Data States
   const [forecastData, setForecastData] = useState(null);
@@ -1872,7 +1874,7 @@ export default function CashFlow() {
           </div>
           <div className="flex gap-3 items-center">
             <Select value={timeframe} onValueChange={setTimeframe}>
-              <SelectTrigger className="w-32 bg-gray-100 border-gray-200 rounded-lg px-3 py-2">
+              <SelectTrigger className="w-32 bg-white border-gray-300 rounded-lg px-3 py-2 hover:bg-gray-50">
                 <div className="w-full flex items-center justify-between">
                   <SelectValue />
                   <span className="ml-auto text-black">▼</span>
@@ -2582,16 +2584,16 @@ export default function CashFlow() {
         )}
 
 
-        <div className="grid lg:grid-cols-2 gap-6">
+        <div className="grid lg:grid-cols-2 gap-6 items-stretch">
           {/* Left Column - AI Scenario Planning */}
-          <div className="space-y-6 flex flex-col">
+          <div className="space-y-6 flex flex-col h-full">
             {/* Enhanced AI Scenario Planning */}
           <motion.div
             initial={{ opacity: 0, x: -20 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ delay: 0.2 }}
           >
-            <Card className="border-0 shadow-sm bg-white">
+            <Card className="border-0 shadow-sm bg-white h-full flex flex-col">
               <CardHeader>
                 <CardTitle className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
@@ -2605,7 +2607,7 @@ export default function CashFlow() {
                       </div>
                 </CardTitle>
               </CardHeader>
-              <CardContent className="space-y-6">
+              <CardContent className="space-y-6 flex-1">
                 {/* Enhanced Scenario Input */}
                 <div className="bg-gradient-to-r from-indigo-50 to-purple-50 rounded-xl p-6 border border-indigo-200">
                   <div className="flex items-center gap-2 mb-4">
@@ -2626,7 +2628,7 @@ export default function CashFlow() {
                       />
                       </div>
                     <Button 
-                      onClick={runScenario}
+                      onClick={() => { runScenario(); setIsScenarioModalOpen(true); }}
                       disabled={isLoadingScenario || !scenarioAmount}
                       className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 transition-all duration-200 hover:scale-105"
                     >
@@ -2661,116 +2663,128 @@ export default function CashFlow() {
                   </div>
                 </div>
 
-                {scenarioResult && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="space-y-6"
-                  >
-                    {/* Enhanced Scenario Result */}
-                    <div className={`p-6 rounded-xl border-2 ${
-                      scenarioResult.can_afford 
-                        ? 'bg-gradient-to-br from-green-50 to-emerald-100 border-green-300' 
-                        : 'bg-gradient-to-br from-red-50 to-rose-100 border-red-300'
-                    }`}>
-                      <div className="flex items-center gap-3 mb-4">
-                        {scenarioResult.can_afford ? (
-                          <div className="p-2 bg-green-500 rounded-lg">
-                            <CheckCircle className="w-6 h-6 text-white" />
-                    </div>
-                        ) : (
-                          <div className="p-2 bg-red-500 rounded-lg">
-                            <AlertCircle className="w-6 h-6 text-white" />
-                        </div>
-                        )}
-                        <div>
-                          <span className={`text-xl font-bold ${
-                          scenarioResult.can_afford ? 'text-green-800' : 'text-red-800'
-                        }`}>
-                            {scenarioResult.can_afford ? '✅ Scenario Approved' : '⚠️ High Risk Scenario'}
-                        </span>
-                          <p className={`text-sm ${
-                            scenarioResult.can_afford ? 'text-green-700' : 'text-red-700'
-                          }`}>
-                            {scenarioResult.can_afford ? 'This expense is within your budget' : 'This expense may strain your finances'}
-                          </p>
-                      </div>
-                    </div>
-
-                      {/* Smart Impact Analysis */}
-                      <div className="bg-white/60 rounded-lg p-4 border border-gray-200">
-                        <div className="flex items-center gap-2 mb-2">
-                          <Brain className="w-4 h-4 text-indigo-600" />
-                          <span className="font-semibold text-gray-800">Impact Analysis</span>
-                      </div>
-                        <p className="text-sm text-gray-700 mb-3">{scenarioResult.impact}</p>
-                        
-                        {/* Impact Metrics */}
-                        <div className="grid grid-cols-2 gap-4">
-                          <div className="text-center p-3 bg-gray-50 rounded-lg">
-                            <div className="text-lg font-bold text-gray-900">
-                              {scenarioResult.can_afford ? 'Safe' : 'Risky'}
-                        </div>
-                            <div className="text-xs text-gray-600">Risk Level</div>
-                          </div>
-                          <div className="text-center p-3 bg-gray-50 rounded-lg">
-                            <div className="text-lg font-bold text-gray-900">
-                              {scenarioResult.can_afford ? '85%' : '35%'}
-                          </div>
-                            <div className="text-xs text-gray-600">Confidence</div>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Enhanced AI Recommendations */}
-                    <div className="space-y-4">
-                      <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-6 border border-blue-200">
-                        <div className="flex items-center gap-2 mb-3">
-                          <Brain className="w-5 h-5 text-blue-600" />
-                          <span className="font-semibold text-blue-800">AI Recommendation</span>
-                          </div>
-                        <p className="text-sm text-blue-700 mb-3">{scenarioResult.recommendation}</p>
-                        
-                        {/* Action Items */}
-                        <div className="bg-white/60 rounded-lg p-3 border border-blue-200">
-                          <p className="text-xs text-blue-600 font-medium mb-2">💡 Action Items:</p>
-                          <ul className="text-xs text-blue-600 space-y-1">
-                            {scenarioResult.can_afford ? (
-                              <>
-                                <li>• This purchase aligns with your financial goals</li>
-                                <li>• Consider setting aside funds in advance</li>
-                                <li>• Monitor your remaining budget after this expense</li>
-                              </>
-                            ) : (
-                              <>
-                                <li>• Consider delaying this purchase if possible</li>
-                                <li>• Look for alternative options with lower costs</li>
-                                <li>• Review your budget to identify savings opportunities</li>
-                              </>
-                            )}
-                          </ul>
-                          </div>
-                        </div>
-                      
-                      {scenarioResult.alternative && (
-                        <div className="bg-gradient-to-r from-purple-50 to-pink-50 rounded-xl p-6 border border-purple-200">
-                          <div className="flex items-center gap-2 mb-3">
-                            <Target className="w-5 h-5 text-purple-600" />
-                            <span className="font-semibold text-purple-800">Alternative Suggestion</span>
-                      </div>
-                          <p className="text-sm text-purple-700">{scenarioResult.alternative}</p>
-                        </div>
-                      )}
-                    </div>
-                  </motion.div>
-                )}
+                {/* Scenario results are shown only in the modal now */}
 
                 
 
               </CardContent>
             </Card>
           </motion.div>
+
+          {/* Scenario Result Modal */}
+          {isScenarioModalOpen && scenarioResult && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setIsScenarioModalOpen(false)}>
+              <div className="relative bg-white rounded-2xl shadow-2xl border border-gray-200/60 w-full max-w-2xl md:max-w-3xl mx-4 md:mx-6 max-h-[85vh] flex flex-col overflow-hidden" onClick={(e)=>e.stopPropagation()}>
+                <div className="p-4 border-b border-gray-200 flex items-center justify-between flex-shrink-0">
+                  <div className="flex items-center gap-2">
+                    <Brain className="w-5 h-5 text-indigo-600" />
+                    <span className="text-base font-semibold text-gray-900">Scenario Impact</span>
+                  </div>
+                  <button className="p-2 rounded-md hover:bg-gray-100" onClick={() => setIsScenarioModalOpen(false)}>
+                    <X className="w-5 h-5 text-gray-600" />
+                  </button>
+                </div>
+                <div className="p-4 space-y-6 overflow-y-auto" style={{ scrollbarWidth: 'thin' }}>
+                  {/* Enhanced Scenario Result (moved into modal) */}
+                  <div className={`p-6 rounded-xl border-2 ${
+                      scenarioResult.can_afford 
+                        ? 'bg-gradient-to-br from-green-50 to-emerald-100 border-green-300' 
+                        : 'bg-gradient-to-br from-red-50 to-rose-100 border-red-300'
+                    }`}>
+                    <div className="flex items-center gap-3 mb-4">
+                      {scenarioResult.can_afford ? (
+                        <div className="p-2 bg-green-500 rounded-lg">
+                          <CheckCircle className="w-6 h-6 text-white" />
+                        </div>
+                      ) : (
+                        <div className="p-2 bg-red-500 rounded-lg">
+                          <AlertCircle className="w-6 h-6 text-white" />
+                        </div>
+                      )}
+                      <div>
+                        <span className={`text-xl font-bold ${
+                          scenarioResult.can_afford ? 'text-green-800' : 'text-red-800'
+                        }`}>
+                          {scenarioResult.can_afford ? '✅ Scenario Approved' : '⚠️ High Risk Scenario'}
+                        </span>
+                        <p className={`text-sm ${
+                            scenarioResult.can_afford ? 'text-green-700' : 'text-red-700'
+                          }`}>
+                          {scenarioResult.can_afford ? 'This expense is within your budget' : 'This expense may strain your finances'}
+                        </p>
+                      </div>
+                    </div>
+
+                    {/* Smart Impact Analysis */}
+                    <div className="bg-white/60 rounded-lg p-4 border border-gray-200">
+                      <div className="flex items-center gap-2 mb-2">
+                        <Brain className="w-4 h-4 text-indigo-600" />
+                        <span className="font-semibold text-gray-800">Impact Analysis</span>
+                      </div>
+                      <p className="text-sm text-gray-700 mb-3">{scenarioResult.impact}</p>
+                      <div className="grid grid-cols-2 gap-4">
+                        <div className="text-center p-3 bg-gray-50 rounded-lg">
+                          <div className="text-lg font-bold text-gray-900">
+                            {scenarioResult.can_afford ? 'Safe' : 'Risky'}
+                          </div>
+                          <div className="text-xs text-gray-600">Risk Level</div>
+                        </div>
+                        <div className="text-center p-3 bg-gray-50 rounded-lg">
+                          <div className="text-lg font-bold text-gray-900">
+                            {scenarioResult.can_afford ? '85%' : '35%'}
+                          </div>
+                          <div className="text-xs text-gray-600">Confidence</div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Enhanced AI Recommendations */}
+                  <div className="space-y-4">
+                    <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-6 border border-blue-200">
+                      <div className="flex items-center gap-2 mb-3">
+                        <Brain className="w-5 h-5 text-blue-600" />
+                        <span className="font-semibold text-blue-800">AI Recommendation</span>
+                      </div>
+                      <p className="text-sm text-blue-700 mb-3">{scenarioResult.recommendation}</p>
+                      <div className="bg-white/60 rounded-lg p-3 border border-blue-200">
+                        <p className="text-xs text-blue-600 font-medium mb-2">💡 Action Items:</p>
+                        <ul className="text-xs text-blue-600 space-y-1">
+                          {scenarioResult.can_afford ? (
+                            <>
+                              <li>• This purchase aligns with your financial goals</li>
+                              <li>• Consider setting aside funds in advance</li>
+                              <li>• Monitor your remaining budget after this expense</li>
+                            </>
+                          ) : (
+                            <>
+                              <li>• Consider delaying this purchase if possible</li>
+                              <li>• Look for alternative options with lower costs</li>
+                              <li>• Review your budget to identify savings opportunities</li>
+                            </>
+                          )}
+                        </ul>
+                      </div>
+                    </div>
+
+                    {scenarioResult.alternative && (
+                      <div className="bg-gradient-to-r from-purple-50 to-pink-50 rounded-xl p-6 border border-purple-200">
+                        <div className="flex items-center gap-2 mb-3">
+                          <Target className="w-5 h-5 text-purple-600" />
+                          <span className="font-semibold text-purple-800">Alternative Suggestion</span>
+                        </div>
+                        <p className="text-sm text-purple-700">{scenarioResult.alternative}</p>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex justify-end pt-2 flex-shrink-0">
+                    <Button onClick={() => setIsScenarioModalOpen(false)} className="bg-indigo-600 text-white">Close</Button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
 
 
@@ -2780,9 +2794,9 @@ export default function CashFlow() {
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.8 }}
-              className="w-full"
+              className="w-full h-full"
             >
-              <Card className="border-0 shadow-sm bg-white">
+              <Card className="border-0 shadow-sm bg-white h-full flex flex-col">
                 <CardHeader className="py-2">
                   <CardTitle className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
@@ -2796,7 +2810,7 @@ export default function CashFlow() {
                     </div>
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="pt-0 pb-6">
+                <CardContent className="pt-0 pb-6 flex-1">
                   <div className="p-6 bg-gradient-to-r from-purple-50 to-indigo-50 rounded-lg border border-purple-200">
                     <div className="flex items-center justify-between mb-5">
                       <span className={`text-base font-bold ${
@@ -2891,6 +2905,16 @@ export default function CashFlow() {
                             ))}
                           </Pie>
                           <Tooltip 
+                            wrapperStyle={{
+                              backgroundColor: 'rgba(17,24,39,1)', // solid bg (gray-900 equivalent)
+                              border: '1px solid #4b5563', // gray-600
+                              borderRadius: 8,
+                              boxShadow: '0 10px 15px rgba(0,0,0,0.15)',
+                              opacity: 1,
+                              zIndex: 50,
+                              backdropFilter: 'none',
+                              filter: 'none'
+                            }}
                             content={({ active, payload }) => {
                               if (active && payload && payload.length) {
                                 const data = payload[0];
@@ -2898,7 +2922,7 @@ export default function CashFlow() {
                                 const percentage = total > 0 ? ((data.value / total) * 100).toFixed(1) : 0;
                                 
                                 return (
-                                  <div className="bg-gray-800 text-white px-3 py-2 rounded-lg shadow-lg border border-gray-600">
+                                  <div className="bg-gray-800 text-white px-3 py-2 rounded-lg shadow-lg border border-gray-600 bg-opacity-100">
                                     <div className="flex items-center gap-2 mb-1">
                                       <div 
                                         className="w-2 h-2 rounded-full" 

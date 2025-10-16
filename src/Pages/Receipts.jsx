@@ -94,7 +94,8 @@ const UnifiedReceiptSearch = ({ onSearchResults }) => {
           />
           <Button 
             onClick={handleSearch} 
-            variant="default"
+            variant="outline"
+            className="bg-gray-100 text-gray-800 border-gray-300 hover:bg-gray-200"
             disabled={isSearching}
           >
             {isSearching ? (
@@ -1048,8 +1049,8 @@ export default function ReceiptsPage() {
   };
 
   return (
-    <div className="min-h-screen p-6 bg-[#f2ebfa]">
-      <div className="max-w-5xl mx-auto space-y-8">
+    <div className="min-h-screen bg-[#f2ebfa] pt-6 pr-6 pb-6 pl-3">
+      <div className="max-w-[1200px] mr-auto ml-0 space-y-8 w-full">
         {/* Header */}
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Receipt Capture</h1>

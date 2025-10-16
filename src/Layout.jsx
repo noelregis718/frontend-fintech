@@ -233,15 +233,8 @@ const Layout = React.memo(function Layout({ children, currentPageName }) {
                   <div className="absolute -top-1 -right-1 w-3 h-3 bg-green-500 rounded-full border-2 border-white"></div>
                 </div>
                 
-                {/* Global Action Icons */}
+                {/* Global Action Icons (search removed) */}
                 <div className="flex items-center gap-3">
-                  <button 
-                    className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-                    onClick={handleSearchClick}
-                    title="Search"
-                  >
-                    <Search className="w-4 h-4 text-gray-600" />
-                  </button>
                   <button 
                     className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
                     onClick={handleDashboardEnlarge}
@@ -264,29 +257,7 @@ const Layout = React.memo(function Layout({ children, currentPageName }) {
               </div>
             )}
             
-            {/* Search Input - appears below header when search is clicked */}
-            {isSearchOpen && !isSidebarMinimized && (
-              <div className="mt-3 px-2">
-                <form onSubmit={handleSearchSubmit}>
-                  <input
-                    id="search-input"
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search..."
-                    className="w-full px-3 py-2 text-sm border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                    onBlur={() => {
-                      // Close search after a delay if no input
-                      setTimeout(() => {
-                        if (!searchQuery.trim()) {
-                          setIsSearchOpen(false);
-                        }
-                      }, 200);
-                    }}
-                  />
-                </form>
-              </div>
-            )}
+            {/* Search UI removed */}
           </SidebarHeader>
           
                      <SidebarContent className="p-2 flex-1 overflow-y-auto max-h-[calc(100vh-120px)] flex flex-col">

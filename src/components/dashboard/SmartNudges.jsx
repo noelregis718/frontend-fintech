@@ -1,5 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
+import DatePicker from '../ui/datePicker';
+import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../ui/select';
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { Badge } from "../ui/badge";
 import apiClient from '../../services/api/apiClient';
@@ -440,16 +442,16 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
         <CardTitle className="flex items-center justify-between">
           <div className="flex items-center gap-1">
             <FileText className="w-4 h-4 text-indigo-600" />
-            <span className="text-xs font-semibold text-gray-800 whitespace-nowrap">Transactions</span>
+            <span className="text-sm font-semibold text-gray-800 whitespace-nowrap">Transactions</span>
           </div>
           <div className="flex items-center">
             <button onClick={() => { setShowAll(true); }} title="Know more"
-              className="text-[10px] text-gray-600 hover:text-indigo-600 focus:outline-none inline-flex items-center gap-1">
+              className="text-xs text-gray-600 hover:text-indigo-600 focus:outline-none inline-flex items-center gap-1">
               <Info className="w-3 h-3" /> Know More
             </button>
             <span className="mx-2 text-gray-300">|</span>
             <button onClick={() => setShowCreate(true)} title="Add transaction"
-              className="text-[10px] text-gray-600 hover:text-indigo-600 focus:outline-none inline-flex items-center gap-1">
+              className="text-xs text-gray-600 hover:text-indigo-600 focus:outline-none inline-flex items-center gap-1">
               + Add
             </button>
           </div>
@@ -481,9 +483,9 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
         {/* Keep container height similar to previous nudges box for layout consistency */}
         <div className="mt-1 min-h-[200px]">
           <div className="flex items-center justify-between mb-1.5">
-            <p className="text-xs font-medium text-gray-900">Recent transactions</p>
+            <p className="text-sm font-medium text-gray-900">Recent transactions</p>
             <div className="flex items-center gap-3">
-              <button onClick={fetchTransactions} className="text-[10px] text-indigo-600 hover:underline focus:outline-none">Refresh</button>
+              <button onClick={fetchTransactions} className="text-xs text-indigo-600 hover:underline focus:outline-none">Refresh</button>
             </div>
           </div>
 
@@ -994,10 +996,9 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
               </label>
               <label className="text-sm text-gray-700">
                 Date
-                <input type="date" className="mt-1 w-full border border-gray-300 rounded-md px-2 py-1"
-                  value={createForm.date}
-                  onChange={(e) => setCreateForm({ ...createForm, date: e.target.value })}
-                  required />
+                <div className="mt-1">
+                  <DatePicker value={createForm.date} onChange={(val)=> setCreateForm({ ...createForm, date: val })} />
+                </div>
               </label>
               <label className="text-sm text-gray-700 md:col-span-2">
                 Description
@@ -1022,15 +1023,19 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
               </label>
               <label className="text-sm text-gray-700">
                 Type
-                <select className="mt-1 w-full border border-gray-300 rounded-md px-2 py-1"
-                  value={createForm.type}
-                  onChange={(e) => setCreateForm({ ...createForm, type: e.target.value })}
-                >
-                  <option value="credit">credit</option>
-                  <option value="debit">debit</option>
-                  <option value="expense">expense</option>
-                  <option value="income">income</option>
-                </select>
+                <div className="mt-1">
+                  <Select value={createForm.type} onValueChange={(v)=> setCreateForm({ ...createForm, type: v })}>
+                    <SelectTrigger className="h-10 rounded-md border-gray-300">
+                      <SelectValue placeholder="Type" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="credit">credit</SelectItem>
+                      <SelectItem value="debit">debit</SelectItem>
+                      <SelectItem value="expense">expense</SelectItem>
+                      <SelectItem value="income">income</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
               </label>
 
               <div className="md:col-span-2 flex items-center justify-end gap-2 pt-2">

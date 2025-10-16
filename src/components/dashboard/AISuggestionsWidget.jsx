@@ -34,8 +34,8 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
     try {
       const response = await SavingsGoalService.getAISuggestions();
       console.log('🤖 AI suggestions response:', response);
-      if (response.success) {
-        setSuggestions(response.data);
+      if (response && (response.success || response.data)) {
+        setSuggestions(response.data || response);
         console.log('🤖 AI suggestions set:', response.data);
       } else {
         console.error('🤖 AI suggestions failed:', response);
@@ -387,11 +387,11 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
                 )}
 
                 {!loading && !error && !suggestions && (
-                  <div className="text-center py-8">
+                    <div className="text-center py-8">
                     <Sparkles className="w-12 h-12 text-purple-400 mx-auto mb-4" />
                     <h4 className="font-semibold text-gray-900 mb-2">Get AI-Powered Suggestions</h4>
                     <p className="text-gray-600 mb-4">Let our AI analyze your financial situation and suggest personalized savings goals.</p>
-                    <Button onClick={fetchSuggestions} className="bg-gradient-to-r from-purple-600 to-blue-600">
+                    <Button onClick={fetchSuggestions} className="bg-gradient-to-r from-purple-600 to-blue-600" disabled={loading}>
                       <Lightbulb className="w-4 h-4 mr-2" />
                       Get Suggestions
                     </Button>

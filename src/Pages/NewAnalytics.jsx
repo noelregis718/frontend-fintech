@@ -68,6 +68,10 @@ export default function NewAnalytics() {
     volatilityTrend: 'Stable'
   });
 
+  // UI state: tooltip for category distribution chart
+  const [categoryHover, setCategoryHover] = React.useState(null);
+  const [hoveredCategory, setHoveredCategory] = React.useState(null);
+
   // Auth context
   const { isAuthenticated, authLoading } = useAuth();
 
@@ -730,7 +734,9 @@ export default function NewAnalytics() {
         const expenses = dailyExpenses.get(date) || 0;
         const dailySavings = income - expenses; // Daily net savings (can be negative)
         
-        dates.push(new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }));
+         const dObj = new Date(date);
+         const label = `${dObj.toLocaleString('en-US', { month: 'short' })} ${String(dObj.getDate()).padStart(2,'0')}`; // e.g., Jun 01
+         dates.push(label);
         savingsData.push(dailySavings); // Show actual net savings (positive or negative)
         expensesData.push(expenses);
       });
@@ -945,247 +951,74 @@ export default function NewAnalytics() {
   return (
     <div className="min-h-screen bg-[#f2ebfa] p-4">
       <div className="max-w-7xl mx-auto space-y-6">
-        {/* Enhanced Header Section */}
-        <motion.div
-          initial={{ opacity: 0, y: -20, scale: 0.95 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ 
-            duration: 0.6, 
-            ease: "easeOut",
-            type: "spring",
-            stiffness: 100
-          }}
-        >
-          <Card className="border-0 bg-gradient-to-br from-indigo-600 via-purple-600 to-purple-700 text-white shadow-2xl overflow-hidden rounded-2xl relative">
-            {/* Animated background elements */}
-            <div className="absolute inset-0 bg-gradient-to-r from-indigo-500/20 via-purple-500/20 to-pink-500/20 animate-pulse"></div>
-            <div className="absolute top-0 right-0 w-32 h-32 bg-white/5 rounded-full -translate-y-16 translate-x-16 animate-bounce" style={{ animationDuration: '3s' }}></div>
-            <div className="absolute bottom-0 left-0 w-24 h-24 bg-white/5 rounded-full translate-y-12 -translate-x-12 animate-bounce" style={{ animationDuration: '4s', animationDelay: '1s' }}></div>
-            
-            <CardContent className="p-8 lg:p-10 relative z-10">
-              <div className="flex flex-col lg:flex-row justify-between items-start gap-8">
-                <div className="space-y-6 flex-1">
-                  <motion.div 
-                    className="flex items-center gap-4"
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: 0.2, duration: 0.5 }}
-                  >
-                    <motion.div 
-                      className="p-4 bg-white/20 backdrop-blur-sm rounded-2xl border border-white/30 shadow-lg"
-                      whileHover={{ 
-                        scale: 1.05, 
-                        rotate: 5,
-                        boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)"
-                      }}
-                      transition={{ type: "spring", stiffness: 300 }}
-                    >
-                      <LineChart className="w-10 h-10 text-white" />
-                    </motion.div>
+        {/* Simple Header (matches other pages) */}
+        <div className="flex items-end justify-between gap-4 w-full">
                     <div>
-                      <motion.h1 
-                        className="text-3xl lg:text-4xl font-bold leading-tight bg-gradient-to-r from-white to-indigo-200 bg-clip-text text-transparent"
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.3, duration: 0.5 }}
-                      >
-                        Analytics Dashboard
-                      </motion.h1>
-                      <motion.p 
-                        className="text-lg text-indigo-200 mt-2"
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.4, duration: 0.5 }}
-                      >
-                        Advanced financial intelligence and insights
-                      </motion.p>
+            <h1 className="text-3xl font-bold text-gray-900">Analytics</h1>
+            <p className="text-gray-600 mt-1">Advanced financial intelligence and insights</p>
                     </div>
-                  </motion.div>
                 </div>
-                
-                <motion.div 
-                  className="bg-white/20 backdrop-blur-sm rounded-lg px-4 py-3 border border-white/30 shadow-lg"
-                  initial={{ opacity: 0, scale: 0.8 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: 0.5, duration: 0.5 }}
-                  whileHover={{ 
-                    scale: 1.05,
-                    boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.15)"
-                  }}
-                >
-                  <div className="text-center">
-                    <motion.div 
-                      className="text-2xl font-bold text-white mb-1"
-                      initial={{ opacity: 0, scale: 0 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      transition={{ delay: 0.7, duration: 0.5, type: "spring", stiffness: 200 }}
-                    >
-                      {(() => {
-                        let count = 0;
-                        // Count real data sources
-                        if (calculateRealMetrics.monthlyIncome > 0) count++;
-                        if (calculateRealMetrics.monthlyExpenses > 0) count++;
-                        if (calculateRealMetrics.savingsRate >= 0) count++; // Include even 0% savings rate
-                        if (calculateRealMetrics.totalBalance > 0) count++;
-                        if (calculateRealMetrics.accountCount > 0) count++;
-                        if (calculateRealMetrics.transactionCount > 0) count++;
-                        if (categorySpending && categorySpending.categories.length > 0) count++;
-                        if (trendsChartData && trendsChartData.dates.length > 0) count++;
-                        return count;
-                      })()}
-                    </motion.div>
-                    <motion.div 
-                      className="text-xs text-indigo-200 font-medium"
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      transition={{ delay: 0.8, duration: 0.5 }}
-                    >
-                      Live Metrics
-                    </motion.div>
-                  </div>
-                </motion.div>
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
 
         {/* Financial Metrics Cards */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.3 }}
-          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4"
+          className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3"
         >
           {/* Average Monthly Income */}
           <motion.div
-            className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-lg transition-all duration-300"
+            className="bg-white rounded-lg shadow-xs border border-gray-200 px-5 py-4 hover:shadow-sm transition-all duration-200"
             whileHover={{ scale: 1.02 }}
             transition={{ type: "spring", stiffness: 300 }}
           >
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-medium text-gray-600">Average Monthly Income</h3>
-              <div className="w-10 h-10 bg-green-500 rounded-lg flex items-center justify-center">
-                <DollarSign className="w-5 h-5 text-white" />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <div className="text-2xl font-bold text-gray-900">
+            <div className="space-y-1 text-center">
+              <div className="text-xl font-semibold text-gray-900">
                 ${calculateRealMetrics.monthlyIncome.toLocaleString()}
               </div>
-              <div className="flex items-center gap-1 text-sm">
-                <TrendingUp className="w-4 h-4 text-green-500" />
-                <span className="text-green-600 font-medium">
-                  Last 30 Days
-                </span>
-              </div>
-              <div className="text-xs text-gray-500">
-                From {calculateRealMetrics.incomeTransactions || 0} income transactions
-              </div>
+              <div className="text-[11px] tracking-wide uppercase text-gray-500">Total Income</div>
             </div>
           </motion.div>
 
           {/* Average Monthly Expenses */}
           <motion.div
-            className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-lg transition-all duration-300"
+            className="bg-white rounded-lg shadow-xs border border-gray-200 px-5 py-4 hover:shadow-sm transition-all duration-200"
             whileHover={{ scale: 1.02 }}
             transition={{ type: "spring", stiffness: 300 }}
           >
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-medium text-gray-600">Average Monthly Expenses</h3>
-              <div className="w-10 h-10 bg-orange-500 rounded-lg flex items-center justify-center">
-                <TrendingDown className="w-5 h-5 text-white" />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <div className="text-2xl font-bold text-gray-900">
+            <div className="space-y-1 text-center">
+              <div className="text-xl font-semibold text-gray-900">
                 ${calculateRealMetrics.monthlyExpenses.toLocaleString()}
               </div>
-              <div className="flex items-center gap-1 text-sm">
-                <TrendingDown className="w-4 h-4 text-orange-500" />
-                <span className="text-orange-600 font-medium">
-                  Last 30 Days
-                </span>
-              </div>
-              <div className="text-xs text-gray-500">
-                {calculateRealMetrics.monthlyExpenses > 0 ? 
-                  `From ${calculateRealMetrics.expenseTransactions || 0} transactions • Avg: $${(calculateRealMetrics.monthlyExpenses / 30).toFixed(0)}/day` : 
-                  'No expenses recorded'
-                }
-              </div>
+              <div className="text-[11px] tracking-wide uppercase text-gray-500">Total Expenses</div>
             </div>
           </motion.div>
 
           {/* Savings Rate */}
           <motion.div
-            className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-lg transition-all duration-300"
+            className="bg-white rounded-lg shadow-xs border border-gray-200 px-5 py-4 hover:shadow-sm transition-all duration-200"
             whileHover={{ scale: 1.02 }}
             transition={{ type: "spring", stiffness: 300 }}
           >
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-medium text-gray-600">Savings Rate</h3>
-              <div className="w-10 h-10 bg-blue-500 rounded-lg flex items-center justify-center">
-                <Target className="w-5 h-5 text-white" />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <div className="text-2xl font-bold text-gray-900">
+            <div className="space-y-1 text-center">
+              <div className="text-xl font-semibold text-gray-900">
                 {calculateRealMetrics.savingsRate.toFixed(1)}%
               </div>
-              <div className="flex items-center gap-1 text-sm">
-                <TrendingUp className="w-4 h-4 text-green-500" />
-                <span className={`font-medium ${
-                  calculateRealMetrics.savingsRate > 20 ? 'text-green-600' : 
-                  calculateRealMetrics.savingsRate > 10 ? 'text-yellow-600' : 
-                  'text-red-600'
-                }`}>
-                  {calculateRealMetrics.savingsRate > 20 ? 'Excellent' : 
-                   calculateRealMetrics.savingsRate > 10 ? 'Good' : 
-                   calculateRealMetrics.savingsRate > 0 ? 'Room for improvement' : 
-                   'Spending exceeds income'}
-                </span>
-              </div>
-              <div className="text-xs text-gray-500">
-                ${(calculateRealMetrics.monthlyIncome - calculateRealMetrics.monthlyExpenses).toLocaleString()} saved • 
-                {calculateRealMetrics.monthlyIncome > 0 ? 
-                  `${((calculateRealMetrics.monthlyIncome - calculateRealMetrics.monthlyExpenses) / calculateRealMetrics.monthlyIncome * 100).toFixed(1)}% of income` :
-                  '0% of income'
-                }
-              </div>
+              <div className="text-[11px] tracking-wide uppercase text-gray-500">Savings Rate</div>
             </div>
           </motion.div>
 
           {/* Financial Health Score */}
           <motion.div
-            className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 hover:shadow-lg transition-all duration-300"
+            className="bg-white rounded-lg shadow-xs border border-gray-200 px-5 py-4 hover:shadow-sm transition-all duration-200"
             whileHover={{ scale: 1.02 }}
             transition={{ type: "spring", stiffness: 300 }}
           >
-            <div className="flex items-center justify-between mb-4">
-              <h3 className="text-sm font-medium text-gray-600">Financial Health Score</h3>
-              <div className="w-10 h-10 bg-gradient-to-br from-purple-500 to-pink-500 rounded-lg flex items-center justify-center">
-                <Heart className="w-5 h-5 text-white" />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <div className="text-2xl font-bold text-gray-900">
+            <div className="space-y-1 text-center">
+              <div className="text-xl font-semibold text-gray-900">
                 {autoUpdatedHealthScore !== null ? `${autoUpdatedHealthScore.toFixed(1)}/10` : '4.5/10'}
               </div>
-              <div className="flex items-center gap-1 text-sm">
-                <TrendingUp className="w-4 h-4 text-green-500" />
-                <span className="text-green-600 font-medium">
-                  {(() => {
-                    const currentScore = autoUpdatedHealthScore !== null ? autoUpdatedHealthScore : 4.5;
-                    
-                    if (currentScore >= 8) return 'Excellent';
-                    else if (currentScore >= 6) return 'Good';
-                    else if (currentScore >= 4) return 'Fair';
-                    else return 'Needs Attention';
-                  })()}
-                </span>
-              </div>
-              <div className="text-xs text-gray-500">
-                ${calculateRealMetrics.totalBalance.toLocaleString()} across {calculateRealMetrics.accountCount} accounts
-              </div>
+              <div className="text-[11px] tracking-wide uppercase text-gray-500">Financial Health</div>
             </div>
           </motion.div>
         </motion.div>
@@ -1198,7 +1031,7 @@ export default function NewAnalytics() {
         >
           {/* Navigation Tabs */}
           <div className="flex space-x-1 mb-6">
-            {['Overview', 'Trends', 'Categories', 'Patterns'].map((tab, index) => (
+            {['Overview', 'Categories', 'Patterns'].map((tab, index) => (
               <motion.button
                 key={tab}
                 onClick={() => setActiveTab(tab)}
@@ -1345,25 +1178,13 @@ export default function NewAnalytics() {
                                 strokeDasharray="5,5"
                               />
 
-                              {/* Expenses Area Fill */}
+                              {/* Income Line */}
                               <motion.path
-                                d={`M 0 300 ${monthlyData.map((data, i) => 
-                                  `L ${i * pointSpacing} ${300 - ((data.expenses - minValue) / range) * 300}`
-                                ).join(' ')} L ${800} 300 Z`}
-                                fill="#f97316"
-                                fillOpacity="0.1"
-                                initial={{ opacity: 0 }}
-                                animate={{ opacity: 1 }}
-                                transition={{ duration: 1, delay: 0.5 }}
-                              />
-
-                              {/* Savings Line */}
-                              <motion.path
-                                d={`M 0 ${300 - ((monthlyData[0].savings - minValue) / range) * 300} ${monthlyData.map((data, i) => 
-                                  `L ${i * pointSpacing} ${300 - ((data.savings - minValue) / range) * 300}`
+                                d={`M 0 ${300 - ((monthlyData[0].income - minValue) / range) * 300} ${monthlyData.map((data, i) => 
+                                  `L ${i * pointSpacing} ${300 - ((data.income - minValue) / range) * 300}`
                                 ).join(' ')}`}
                                 fill="none"
-                                stroke="#10b981"
+                                stroke="#3b82f6"
                                 strokeWidth="3"
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
@@ -1378,7 +1199,7 @@ export default function NewAnalytics() {
                                   `L ${i * pointSpacing} ${300 - ((data.expenses - minValue) / range) * 300}`
                                 ).join(' ')}`}
                                 fill="none"
-                                stroke="#f97316"
+                                stroke="#334155"
                                 strokeWidth="3"
                                 strokeLinecap="round"
                                 strokeLinejoin="round"
@@ -1389,41 +1210,27 @@ export default function NewAnalytics() {
 
                               {/* Data Points */}
                               {monthlyData.map((data, index) => (
-                                <motion.g key={`savings-${index}`} className="group">
+                                <motion.g key={`income-${index}`} className="group">
                                   <motion.circle
                                     cx={index * pointSpacing}
-                                    cy={300 - ((data.savings - minValue) / range) * 300}
-                                    r="5"
-                                    fill="#10b981"
+                                    cy={300 - ((data.income - minValue) / range) * 300}
+                                    r="4"
+                                    fill="#3b82f6"
                                     stroke="#ffffff"
                                     strokeWidth="2"
                                     initial={{ scale: 0 }}
                                     animate={{ scale: 1 }}
-                                    transition={{ delay: 1 + index * 0.1 }}
-                                    whileHover={{ scale: 1.3 }}
-                                  />
-                                  <motion.circle
-                                    cx={index * pointSpacing}
-                                    cy={300 - ((data.savings - minValue) / range) * 300}
-                                    r="8"
-                                    fill="none"
-                                    stroke="#10b981"
-                                    strokeWidth="2"
-                                    opacity="0.3"
-                                    initial={{ scale: 0 }}
-                                    animate={{ scale: 1 }}
-                                    transition={{ delay: 1 + index * 0.1 }}
+                                    transition={{ delay: 1 + index * 0.08 }}
+                                    whileHover={{ scale: 1.25 }}
                                   />
                                   {/* Tooltip */}
                                   <motion.text
                                     x={index * pointSpacing}
-                                    y={300 - ((data.savings - minValue) / range) * 300 - 15}
+                                    y={300 - ((data.income - minValue) / range) * 300 - 12}
                                     textAnchor="middle"
                                     className="text-xs font-semibold fill-gray-800 opacity-0 group-hover:opacity-100 transition-opacity"
-                                    initial={{ opacity: 0 }}
-                                    whileHover={{ opacity: 1 }}
                                   >
-                                    ${Math.round(data.savings).toLocaleString()}
+                                    ${Math.round(data.income).toLocaleString()}
                                   </motion.text>
                                 </motion.g>
                               ))}
@@ -1433,26 +1240,14 @@ export default function NewAnalytics() {
                                   <motion.circle
                                     cx={index * pointSpacing}
                                     cy={300 - ((data.expenses - minValue) / range) * 300}
-                                    r="5"
-                                    fill="#f97316"
+                                    r="4"
+                                    fill="#334155"
                                     stroke="#ffffff"
                                     strokeWidth="2"
                                     initial={{ scale: 0 }}
                                     animate={{ scale: 1 }}
-                                    transition={{ delay: 1.2 + index * 0.1 }}
-                                    whileHover={{ scale: 1.3 }}
-                                  />
-                                  <motion.circle
-                                    cx={index * pointSpacing}
-                                    cy={300 - ((data.expenses - minValue) / range) * 300}
-                                    r="8"
-                                    fill="none"
-                                    stroke="#f97316"
-                                    strokeWidth="2"
-                                    opacity="0.3"
-                                    initial={{ scale: 0 }}
-                                    animate={{ scale: 1 }}
-                                    transition={{ delay: 1.2 + index * 0.1 }}
+                                    transition={{ delay: 1.1 + index * 0.08 }}
+                                    whileHover={{ scale: 1.25 }}
                                   />
                                   {/* Tooltip */}
                                   <motion.text
@@ -1460,8 +1255,6 @@ export default function NewAnalytics() {
                                     y={300 - ((data.expenses - minValue) / range) * 300 - 15}
                                     textAnchor="middle"
                                     className="text-xs font-semibold fill-gray-800 opacity-0 group-hover:opacity-100 transition-opacity"
-                                    initial={{ opacity: 0 }}
-                                    whileHover={{ opacity: 1 }}
                                   >
                                     ${Math.round(data.expenses).toLocaleString()}
                                   </motion.text>
@@ -1487,11 +1280,11 @@ export default function NewAnalytics() {
                       {/* Legend */}
                       <div className="flex justify-center items-center space-x-6 mb-4">
                         <div className="flex items-center space-x-2">
-                          <div className="w-3 h-3 bg-green-500 rounded-full"></div>
-                          <span className="text-sm text-gray-600 font-medium">Monthly Savings</span>
+                          <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
+                          <span className="text-sm text-gray-600 font-medium">Monthly Income</span>
                         </div>
                         <div className="flex items-center space-x-2">
-                          <div className="w-3 h-3 bg-orange-500 rounded-full"></div>
+                          <div className="w-3 h-3 bg-slate-700 rounded-full"></div>
                           <span className="text-sm text-gray-600 font-medium">Monthly Expenses</span>
                         </div>
                       </div>
@@ -1580,319 +1373,7 @@ export default function NewAnalytics() {
               </motion.div>
             )}
 
-            {activeTab === 'Trends' && (
-              <motion.div
-                key="trends"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                transition={{ duration: 0.3 }}
-                className="grid grid-cols-1 lg:grid-cols-2 gap-6"
-              >
-                {/* Wallet Trends Chart */}
-                <Card className="bg-white shadow-sm border border-gray-200 rounded-xl overflow-hidden">
-                  <CardHeader className="pb-4">
-                    <CardTitle className="text-xl font-bold text-gray-900 flex items-center gap-2">
-                      <Wallet className="w-5 h-5 text-purple-600" />
-                      Wallet Trends
-                    </CardTitle>
-                  </CardHeader>
-                  <CardContent className="pb-6">
-                    {/* Line Chart Container */}
-                    <div className="h-64 relative">
-                      {trendsChartData && trendsChartData.dates && trendsChartData.dates.length > 0 ? (
-                        <div className="relative w-full h-full">
-                          {/* Chart Area */}
-                          <svg width="100%" height="100%" viewBox="0 0 800 200" className="overflow-visible">
-                            {/* Grid Lines */}
-                            {[0, 0.25, 0.5, 0.75, 1].map((ratio, index) => (
-                              <line
-                                key={index}
-                                x1="0"
-                                y1={200 * ratio}
-                                x2="800"
-                                y2={200 * ratio}
-                                stroke="#f3f4f6"
-                                strokeWidth="1"
-                              />
-                            ))}
-
-                            {/* Calculate chart dimensions */}
-                            {(() => {
-                              const maxSavings = Math.max(...trendsChartData.savingsData);
-                              const minSavings = Math.min(...trendsChartData.savingsData);
-                              const maxExpenses = Math.max(...trendsChartData.expensesData);
-                              const maxValue = Math.max(maxSavings, maxExpenses);
-                              const minValue = Math.min(minSavings, 0);
-                              const range = maxValue - minValue;
-                              const pointSpacing = trendsChartData.dates.length > 1 ? 800 / (trendsChartData.dates.length - 1) : 800;
-
-                              return (
-                                <>
-                                  {/* Expenses Area Fill */}
-                                  <motion.path
-                                    d={`M 0 200 ${trendsChartData.expensesData.map((value, i) => 
-                                      `L ${i * pointSpacing} ${200 - ((value - minValue) / range) * 200}`
-                                    ).join(' ')} L ${800} 200 Z`}
-                                    fill="#f97316"
-                                    fillOpacity="0.15"
-                                    initial={{ opacity: 0 }}
-                                    animate={{ opacity: 1 }}
-                                    transition={{ duration: 1, delay: 1 }}
-                                  />
-
-                                  {/* Savings Line */}
-                                  <motion.path
-                                    d={`M 0 ${200 - ((trendsChartData.savingsData[0] - minValue) / range) * 200} ${trendsChartData.savingsData.map((value, i) => 
-                                      `L ${i * pointSpacing} ${200 - ((value - minValue) / range) * 200}`
-                                    ).join(' ')}`}
-                                    fill="none"
-                                    stroke="#10b981"
-                                    strokeWidth="3"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    initial={{ pathLength: 0 }}
-                                    animate={{ pathLength: 1 }}
-                                    transition={{ duration: 2, delay: 0.5 }}
-                                  />
-
-                                  {/* Expenses Line */}
-                                  <motion.path
-                                    d={`M 0 ${200 - ((trendsChartData.expensesData[0] - minValue) / range) * 200} ${trendsChartData.expensesData.map((value, i) => 
-                                      `L ${i * pointSpacing} ${200 - ((value - minValue) / range) * 200}`
-                                    ).join(' ')}`}
-                                    fill="none"
-                                    stroke="#f97316"
-                                    strokeWidth="3"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    initial={{ pathLength: 0 }}
-                                    animate={{ pathLength: 1 }}
-                                    transition={{ duration: 2, delay: 0.7 }}
-                                  />
-
-                                  {/* Data Points */}
-                                  {trendsChartData.savingsData.map((value, index) => (
-                                    <motion.g key={`savings-${index}`} className="group">
-                                      <motion.circle
-                                        cx={index * pointSpacing}
-                                        cy={200 - ((value - minValue) / range) * 200}
-                                        r="5"
-                                        fill="#10b981"
-                                        stroke="#ffffff"
-                                        strokeWidth="2"
-                                        initial={{ scale: 0 }}
-                                        animate={{ scale: 1 }}
-                                        transition={{ delay: 1.5 + index * 0.1 }}
-                                        whileHover={{ scale: 1.3 }}
-                                      />
-                                      <motion.circle
-                                        cx={index * pointSpacing}
-                                        cy={200 - ((value - minValue) / range) * 200}
-                                        r="8"
-                                        fill="none"
-                                        stroke="#10b981"
-                                        strokeWidth="2"
-                                        opacity="0.3"
-                                        initial={{ scale: 0 }}
-                                        animate={{ scale: 1 }}
-                                        transition={{ delay: 1.5 + index * 0.1 }}
-                                      />
-                                      {/* Tooltip */}
-                                      <motion.text
-                                        x={index * pointSpacing}
-                                        y={200 - ((value - minValue) / range) * 200 - 15}
-                                        textAnchor="middle"
-                                        className="text-xs font-semibold fill-gray-800 opacity-0 group-hover:opacity-100 transition-opacity"
-                                        initial={{ opacity: 0 }}
-                                        whileHover={{ opacity: 1 }}
-                                      >
-                                        ${Math.round(value).toLocaleString()}
-                                      </motion.text>
-                                    </motion.g>
-                                  ))}
-                                  {trendsChartData.expensesData.map((value, index) => (
-                                    <motion.g key={`expenses-${index}`} className="group">
-                                      <motion.circle
-                                        cx={index * pointSpacing}
-                                        cy={200 - ((value - minValue) / range) * 200}
-                                        r="5"
-                                        fill="#f97316"
-                                        stroke="#ffffff"
-                                        strokeWidth="2"
-                                        initial={{ scale: 0 }}
-                                        animate={{ scale: 1 }}
-                                        transition={{ delay: 1.5 + index * 0.1 }}
-                                        whileHover={{ scale: 1.3 }}
-                                      />
-                                      <motion.circle
-                                        cx={index * pointSpacing}
-                                        cy={200 - ((value - minValue) / range) * 200}
-                                        r="8"
-                                        fill="none"
-                                        stroke="#f97316"
-                                        strokeWidth="2"
-                                        opacity="0.3"
-                                        initial={{ scale: 0 }}
-                                        animate={{ scale: 1 }}
-                                        transition={{ delay: 1.5 + index * 0.1 }}
-                                      />
-                                      {/* Tooltip */}
-                                      <motion.text
-                                        x={index * pointSpacing}
-                                        y={200 - ((value - minValue) / range) * 200 - 15}
-                                        textAnchor="middle"
-                                        className="text-xs font-semibold fill-gray-800 opacity-0 group-hover:opacity-100 transition-opacity"
-                                        initial={{ opacity: 0 }}
-                                        whileHover={{ opacity: 1 }}
-                                      >
-                                        ${Math.round(value).toLocaleString()}
-                                      </motion.text>
-                                    </motion.g>
-                                  ))}
-                                </>
-                              );
-                            })()}
-                          </svg>
-
-                          {/* X-axis Labels */}
-                          <div className="absolute bottom-0 left-0 right-0 flex justify-between px-2">
-                            {trendsChartData.dates.map((date, index) => (
-                              <span key={index} className="text-xs text-gray-500">
-                                {date}
-                              </span>
-                            ))}
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="flex items-center justify-center h-full text-gray-500">
-                          <div className="text-center">
-                            <Wallet className="w-12 h-12 mx-auto mb-2 opacity-50" />
-                            <p>No trends data available</p>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Legend */}
-                    <div className="flex justify-center items-center space-x-6 mt-4 pt-4 border-t border-gray-100">
-                      <div className="flex items-center space-x-2">
-                        <div className="w-3 h-3 bg-green-500 rounded-full"></div>
-                        <span className="text-sm text-gray-600 font-medium">Daily Savings</span>
-                        <span className="text-xs text-gray-500">
-                          (${Math.round(trendsChartData.savingsData.reduce((sum, val) => sum + val, 0) / trendsChartData.savingsData.length || 0).toLocaleString()}/day avg)
-                        </span>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <div className="w-3 h-3 bg-orange-500 rounded-full"></div>
-                        <span className="text-sm text-gray-600 font-medium">Daily Expenses</span>
-                        <span className="text-xs text-gray-500">
-                          (${Math.round(trendsChartData.expensesData.reduce((sum, val) => sum + val, 0) / trendsChartData.expensesData.length || 0).toLocaleString()}/day avg)
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Summary Stats */}
-                    <div className="bg-gradient-to-r from-blue-50 to-green-50 p-4 rounded-lg border border-blue-200 mt-4">
-                      <div className="text-sm font-semibold text-gray-900 mb-3">30-Day Summary</div>
-                      <div className="grid grid-cols-1 md:grid-cols-4 gap-4 text-xs">
-                        <div className="text-center">
-                          <div className="text-green-600 font-bold text-lg">${Math.round(trendsChartData.totalIncome || 0).toLocaleString()}</div>
-                          <div className="text-gray-600">Total Income</div>
-                        </div>
-                        <div className="text-center">
-                          <div className="text-orange-600 font-bold text-lg">${Math.round(trendsChartData.totalExpenses || 0).toLocaleString()}</div>
-                          <div className="text-gray-600">Total Expenses</div>
-                        </div>
-                        <div className="text-center">
-                          <div className={`font-bold text-lg ${(trendsChartData.totalIncome || 0) > (trendsChartData.totalExpenses || 0) ? 'text-green-600' : 'text-red-600'}`}>
-                            ${Math.round(Math.abs((trendsChartData.totalIncome || 0) - (trendsChartData.totalExpenses || 0))).toLocaleString()}
-                          </div>
-                          <div className="text-gray-600">
-                            {(trendsChartData.totalIncome || 0) > (trendsChartData.totalExpenses || 0) ? 'Net Savings' : 'Net Loss'}
-                          </div>
-                        </div>
-                        <div className="text-center">
-                          <div className="text-blue-600 font-bold text-lg">
-                            {trendsChartData.totalExpenses > 0 ? Math.round(((trendsChartData.totalIncome || 0) / (trendsChartData.totalExpenses || 0)) * 100) : 0}%
-                          </div>
-                          <div className="text-gray-600">Income Ratio</div>
-                        </div>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                {/* Trend Analysis */}
-                <div className="space-y-6">
-                  {/* Trend Analysis */}
-                  <Card className="bg-white shadow-sm border border-gray-200 rounded-xl">
-                    <CardHeader className="pb-4">
-                      <CardTitle className="text-lg font-bold text-gray-900">Trend Analysis</CardTitle>
-                      <p className="text-sm text-gray-600">Key insights from your spending</p>
-                    </CardHeader>
-                    <CardContent className="space-y-4">
-                      {trendsChartData && trendsChartData.dates && trendsChartData.dates.length > 0 ? (
-                        <>
-                          {/* Average Weekly Spending */}
-                          <motion.div 
-                            className="bg-gray-50 p-4 rounded-lg"
-                            whileHover={{ scale: 1.02 }}
-                            transition={{ type: "spring", stiffness: 300 }}
-                          >
-                            <div className="text-sm text-gray-600 mb-1">Average Weekly Spending</div>
-                            <div className="text-2xl font-bold text-blue-600">${((trendsChartData.averageDailyExpenses || 0) * 7).toFixed(0)}</div>
-                            <div className="text-xs text-gray-500">
-                              {trendsChartData.weeklyTrend > 0 ? '+' : ''}{trendsChartData.weeklyTrend || 0}%
-                            </div>
-                          </motion.div>
-
-                          {/* Peak Spending Day */}
-                          <motion.div 
-                            className="bg-gray-50 p-4 rounded-lg"
-                            whileHover={{ scale: 1.02 }}
-                            transition={{ type: "spring", stiffness: 300 }}
-                          >
-                            <div className="text-sm text-gray-600 mb-1">Peak Spending Day</div>
-                            <div className="text-2xl font-bold text-blue-600">{trendsChartData.peakSpendingDay || 'N/A'}</div>
-                            <div className="text-xs text-gray-500">{trendsChartData.peakSpendingConsistency || 'Consistent'}</div>
-                          </motion.div>
-
-                          {/* Lowest Spending Day */}
-                          <motion.div 
-                            className="bg-gray-50 p-4 rounded-lg"
-                            whileHover={{ scale: 1.02 }}
-                            transition={{ type: "spring", stiffness: 300 }}
-                          >
-                            <div className="text-sm text-gray-600 mb-1">Lowest Spending Day</div>
-                            <div className="text-2xl font-bold text-blue-600">{trendsChartData.lowestSpendingDay || 'N/A'}</div>
-                            <div className="text-xs text-gray-500">
-                              {trendsChartData.lowestSpendingTrend > 0 ? '+' : ''}{trendsChartData.lowestSpendingTrend || 0}%
-                            </div>
-                          </motion.div>
-
-                          {/* Spending Volatility */}
-                          <motion.div 
-                            className="bg-gray-50 p-4 rounded-lg"
-                            whileHover={{ scale: 1.02 }}
-                            transition={{ type: "spring", stiffness: 300 }}
-                          >
-                            <div className="text-sm text-gray-600 mb-1">Spending Volatility</div>
-                            <div className="text-2xl font-bold text-blue-600">{trendsChartData.volatilityLevel || 'Medium'}</div>
-                            <div className="text-xs text-gray-500">{trendsChartData.volatilityTrend || 'Improving'}</div>
-                          </motion.div>
-                        </>
-                      ) : (
-                        <div className="text-center text-gray-500 py-8">
-                          <p>No trend analysis data available</p>
-                        </div>
-                      )}
-                    </CardContent>
-                  </Card>
-
-                </div>
-              </motion.div>
-            )}
+            {/* Trends tab removed */}
           </AnimatePresence>
         </motion.div>
 
@@ -1912,6 +1393,16 @@ export default function NewAnalytics() {
               </CardHeader>
               <CardContent>
                 <div className="relative h-80 flex items-center justify-center">
+                  {/* Tooltip */}
+                  {categoryHover && (
+                    <div
+                      className="absolute -mt-24 bg-white text-gray-900 text-sm px-3 py-2 rounded-lg border border-gray-200 shadow-md z-10"
+                      style={{ left: categoryHover.x, top: categoryHover.y }}
+                    >
+                      <div className="font-semibold">{categoryHover.category}</div>
+                      <div className="text-xs text-gray-600">${categoryHover.amount.toLocaleString()} • {categoryHover.percentage}%</div>
+                    </div>
+                  )}
                   {(() => {
                     const categories = categorySpending?.categories || [];
                     const total = categories.reduce((sum, c) => sum + (c.amount || 0), 0);
@@ -2002,7 +1493,16 @@ export default function NewAnalytics() {
                                 fill={a.color} 
                                 stroke="#ffffff" 
                                 strokeWidth="2"
-                                className="hover:opacity-80 transition-opacity cursor-pointer"
+                                className="transition-opacity cursor-pointer"
+                                opacity={hoveredCategory ? (hoveredCategory === a.category ? 1 : 0.45) : 1}
+                                onMouseMove={(e) => {
+                                  const rect = e.currentTarget.ownerSVGElement.getBoundingClientRect();
+                                  const x = e.clientX - rect.left + 10;
+                                  const y = e.clientY - rect.top + 10;
+                                  setCategoryHover({ x, y, category: a.category || 'Category', amount: Math.round(a.amount || 0), percentage: a.percentage });
+                                  setHoveredCategory(a.category || null);
+                                }}
+                                onMouseLeave={() => { setCategoryHover(null); setHoveredCategory(null); }}
                               />
                               {/* Labels for significant slices */}
                               {a.label && (
@@ -2100,7 +1600,9 @@ export default function NewAnalytics() {
                       return (
                         <motion.div 
                           key={idx} 
-                          className="flex items-center justify-between p-4 rounded-xl bg-gradient-to-r from-gray-50 to-gray-100 border border-gray-200 hover:shadow-md transition-shadow"
+                          className={`flex items-center justify-between p-4 rounded-xl border transition-all ${hoveredCategory === cat.category ? 'bg-indigo-50 border-indigo-200 shadow-md' : 'bg-gradient-to-r from-gray-50 to-gray-100 border-gray-200 hover:shadow-md'}`}
+                          onMouseEnter={() => setHoveredCategory(cat.category)}
+                          onMouseLeave={() => setHoveredCategory(null)}
                           initial={{ opacity: 0, x: -20 }}
                           animate={{ opacity: 1, x: 0 }}
                           transition={{ delay: idx * 0.1 }}
@@ -2111,12 +1613,12 @@ export default function NewAnalytics() {
                               style={{ backgroundColor: color }}
                             ></div>
                             <div>
-                              <div className="font-semibold text-gray-900">{cat.category || 'Other'}</div>
+                              <div className={`font-semibold ${hoveredCategory === cat.category ? 'text-indigo-700' : 'text-gray-900'}`}>{cat.category || 'Other'}</div>
                               <div className="text-xs text-gray-600">{percentage}% of total spending</div>
                             </div>
                           </div>
                           <div className="text-right">
-                            <div className="text-lg font-bold text-gray-900">${Number(cat.amount || 0).toLocaleString()}</div>
+                            <div className={`text-lg font-bold ${hoveredCategory === cat.category ? 'text-indigo-700' : 'text-gray-900'}`}>${Number(cat.amount || 0).toLocaleString()}</div>
                             <div className="text-xs text-gray-600">{percentage}%</div>
                           </div>
                         </motion.div>
@@ -2328,16 +1830,16 @@ export default function NewAnalytics() {
               transition={{ duration: 0.5, delay: 0.2 }}
               className="space-y-4"
             >
-              <div className="grid lg:grid-cols-2 gap-4">
+              <div className="grid lg:grid-cols-2 gap-4 items-stretch">
                 {/* Trend Summary */}
                 {trendsData && (
                   <motion.div
                     initial={{ opacity: 0, scale: 0.95 }}
                     animate={{ opacity: 1, scale: 1 }}
                     transition={{ duration: 0.5, delay: 0.1 }}
-                    className="h-fit"
+                    className="h-full"
                   >
-                    <Card className="border-0 bg-white shadow-sm rounded-xl hover:shadow-lg transition-all duration-300">
+                    <Card className="border-0 bg-white shadow-sm rounded-xl hover:shadow-lg transition-all duration-300 h-full flex flex-col">
                       <CardHeader className="pb-2">
                         <CardTitle className="flex items-center gap-3">
                           <div className="p-2 bg-purple-500 rounded-lg">
@@ -2349,7 +1851,7 @@ export default function NewAnalytics() {
                           </div>
                         </CardTitle>
                       </CardHeader>
-                      <CardContent className="space-y-3">
+                      <CardContent className="space-y-3 flex-1">
                         {/* Income vs Expenses */}
                         <div className="grid grid-cols-2 gap-3">
                           <motion.div 
@@ -2460,9 +1962,9 @@ export default function NewAnalytics() {
                     initial={{ opacity: 0, scale: 0.95 }}
                     animate={{ opacity: 1, scale: 1 }}
                     transition={{ duration: 0.5, delay: 0.2 }}
-                    className="h-fit"
+                    className="h-full"
                   >
-                    <Card className="border-0 bg-white shadow-sm rounded-xl hover:shadow-lg transition-all duration-300">
+                    <Card className="border-0 bg-white shadow-sm rounded-xl hover:shadow-lg transition-all duration-300 h-full flex flex-col">
                       <CardHeader className="pb-2">
                         <CardTitle className="flex items-center gap-3">
                           <div className="p-2 bg-purple-500 rounded-lg">
@@ -2474,7 +1976,7 @@ export default function NewAnalytics() {
                           </div>
                         </CardTitle>
                       </CardHeader>
-                      <CardContent className="space-y-3">
+                      <CardContent className="space-y-3 flex-1">
                         {/* Runway Duration & Risk Level */}
                         <div className="grid grid-cols-2 gap-3">
                           <motion.div 

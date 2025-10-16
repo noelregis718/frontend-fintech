@@ -555,10 +555,10 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
       <CardHeader className="py-3">
         <CardTitle className="flex items-center gap-2">
           <Brain className="w-5 h-5 text-indigo-600" />
-            <span className="text-base font-semibold text-gray-800">AI Financial Insights</span>
+            <span className="text-lg font-semibold text-gray-800">AI Financial Insights</span>
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-2">
+      <CardContent className="space-y-2 p-4 pt-0 pb-0">
           {insights.map((insight, index) => (
           <motion.div
             key={insight.title}
@@ -571,24 +571,24 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
               <div className="flex items-center gap-2">
                 <insight.icon className={`w-4 h-4 ${insight.color.split(' ')[0]} flex-shrink-0`} />
                 <div className="flex items-center justify-between flex-1">
-                  <h4 className="font-semibold text-gray-900 text-sm">
+                  <h4 className="font-semibold text-gray-900 text-base">
                     {insight.title}
                   </h4>
                   {insight.impact && (
-                    <p className={`font-semibold text-xs ${insight.color.split(' ')[0]}`}>
+                    <p className={`font-semibold text-sm ${insight.color.split(' ')[0]}`}>
                       {insight.impact}
                     </p>
                   )}
                 </div>
               </div>
               <div className="ml-6">
-                <p className="text-gray-600 text-xs leading-relaxed">
+                <p className="text-gray-600 text-sm leading-relaxed">
                   {insight.description}
                 </p>
                 <Button 
                   variant="link" 
                   size="sm" 
-                  className="p-0 h-auto text-indigo-600 text-xs"
+                  className="p-0 h-auto text-indigo-600 text-sm"
                   onClick={() => {
                     if (insight.title === "Split Engine") {
                       setIsModalOpen(true);
