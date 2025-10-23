@@ -11,7 +11,7 @@ import {
   Receipt,
   Settings,
   Brain,
-  Wallet,
+  Map, // Map icon for Budget
   Briefcase, // New import
   ShieldCheck, // New import
   FileText, // New import
@@ -51,11 +51,6 @@ const navigationItems = [
     icon: Home, // House icon matching the reference image
   },
   {
-    title: "Analytics",
-    url: createPageUrl("NewAnalytics"),
-    icon: LineChart,
-  },
-  {
     title: "AI Assistant",
     url: createPageUrl("Chat"),
     icon: Brain
@@ -64,6 +59,11 @@ const navigationItems = [
     title: "Cash Flow",
     url: createPageUrl("CashFlow"),
     icon: BarChart, // Three vertical bars chart matching the reference image
+  },
+  {
+    title: "Budget",
+    url: createPageUrl("Budget"),
+    icon: Map, // Map icon for Budget (as per screenshot)
   },
   {
     title: "Bills Manager",
@@ -79,6 +79,11 @@ const navigationItems = [
     title: "Receipt Capture",
     url: createPageUrl("Receipts"),
     icon: FileText,
+  },
+  {
+    title: "Analytics",
+    url: createPageUrl("NewAnalytics"),
+    icon: LineChart,
   },
   {
     title: "User",

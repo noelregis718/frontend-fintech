@@ -32,12 +32,8 @@ export default function OnboardingStep3() {
     }
   };
 
-  // Handle continue button click with validation
+  // Handle continue button click - now allows skipping
   const handleContinue = () => {
-    if (!isConnected) {
-      toast.error('Please connect your account before continuing. Click "Connect Account" to proceed.');
-      return;
-    }
     navigate('/onboarding/step-4');
   };
   return (

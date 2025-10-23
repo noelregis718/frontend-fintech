@@ -874,13 +874,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                     }}
                     isActive={isVoiceAgentOpen}
                     size="sm"
-                    showAIPowered={false}
-                  />
-
-                  {/* AI Powered Badge */}
-                  <PlusButton
-                    variant="ai-powered"
-                    size="sm"
+                    showAIPowered={true}
                   />
 
                   {/* New Chat Plus Button */}

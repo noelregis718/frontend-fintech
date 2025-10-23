@@ -14,22 +14,22 @@ function SplitRow({ icon, title, desc, percent, amount, color, onClick }) {
   return (
     <div 
       onClick={onClick}
-      className="flex items-center justify-between rounded-2xl border border-gray-200 bg-white px-5 py-4 hover:shadow-lg hover:border-purple-300 transition-all duration-300 cursor-pointer group"
+      className="flex items-center justify-between rounded-xl border border-gray-200 bg-white px-4 py-3 hover:shadow-md hover:border-purple-300 transition-all duration-300 cursor-pointer group"
     >
-      <div className="flex items-start gap-3">
-        <span className={`flex h-8 w-8 items-center justify-center rounded-full ${badge}`}>{icon}</span>
+      <div className="flex items-start gap-2">
+        <span className={`flex h-6 w-6 items-center justify-center rounded-full ${badge}`}>{icon}</span>
         <div>
-          <div className="font-semibold text-gray-900">{title}</div>
-          <div className="text-xs text-gray-500 mt-1">{desc}</div>
+          <div className="text-sm font-semibold text-gray-900">{title}</div>
+          <div className="text-xs text-gray-500">{desc}</div>
         </div>
       </div>
-      <div className="text-right flex items-center gap-3">
+      <div className="text-right flex items-center gap-2">
         <div>
-          <div className="text-sm font-semibold text-gray-900">{percent}</div>
+          <div className="text-xs font-semibold text-gray-900">{percent}</div>
           <div className="text-xs text-gray-500">{amount}</div>
         </div>
         <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-200">
-          <Edit3 className="w-4 h-4 text-purple-600" />
+          <Edit3 className="w-3 h-3 text-purple-600" />
         </div>
       </div>
     </div>
@@ -295,51 +295,51 @@ export default function OnboardingStep5() {
             <h1 className="text-2xl font-bold text-gray-900">Configure Your Split Engine</h1>
             <p className="text-sm text-gray-500 mt-1">Automatic money sorting</p>
           </div>
-          <div className="text-xs px-3 py-1 rounded-full bg-purple-100 text-purple-700 group cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-200/50 hover:bg-purple-200">Step 5 of 6</div>
+          <div className="text-xs px-3 py-1 rounded-full bg-purple-100 text-purple-700 group cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-200/50 hover:bg-purple-200">Step 5 of 7</div>
         </div>
 
         {/* Progress Bar */}
         <div className="h-2 w-full rounded-full bg-purple-200 overflow-hidden mb-6">
-          <div className="h-full bg-purple-600" style={{width: '83%'}} />
+          <div className="h-full bg-purple-600" style={{width: '71%'}} />
         </div>
 
-        {/* Card Container */}
+        {/* Card Container - Compact Design */}
         <div className="rounded-2xl border border-gray-200 bg-white shadow-sm">
-          <div className="px-8 py-10 text-center">
-            <p className="text-gray-600 max-w-3xl mx-auto">
+          <div className="px-6 py-6 text-center">
+            <p className="text-gray-600 max-w-2xl mx-auto mb-4">
               Every paycheck will be automatically divided into bills, savings, and spending buckets.
             </p>
 
-            {/* Center Logo - Custom split engine logo */}
-            <div className="flex items-center justify-center mt-8 mb-6">
-              <div className="w-20 h-20 flex items-center justify-center">
+            {/* Center Logo - Smaller */}
+            <div className="flex items-center justify-center mb-4">
+              <div className="w-16 h-16 flex items-center justify-center">
                 <img 
                   src="/789.png" 
                   alt="Split Engine" 
-                  className="w-16 h-16 object-contain"
+                  className="w-12 h-12 object-contain"
                 />
               </div>
             </div>
 
-            <p className="text-gray-600 mb-4">Configure how your paycheck should be automatically divided. You can adjust these anytime.</p>
+            <p className="text-gray-600 mb-4 text-sm">Configure how your paycheck should be automatically divided. You can adjust these anytime.</p>
             
-            {/* Income vs Allocations Summary */}
-            <div className="mb-8 p-4 bg-gray-50 rounded-xl border border-gray-200">
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-medium text-gray-700">Total Allocated:</span>
-                <span className="text-lg font-bold text-gray-900">
+            {/* Income vs Allocations Summary - Compact */}
+            <div className="mb-6 p-3 bg-gray-50 rounded-lg border border-gray-200">
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-xs font-medium text-gray-700">Total Allocated:</span>
+                <span className="text-sm font-bold text-gray-900">
                   ${Object.values(allocations).reduce((sum, allocation) => sum + (parseFloat(allocation.amount) || 0), 0).toLocaleString()}
                 </span>
               </div>
-              <div className="flex items-center justify-between mb-2">
-                <span className="text-sm font-medium text-gray-700">Monthly Income:</span>
-                <span className="text-lg font-bold text-green-600">
+              <div className="flex items-center justify-between mb-1">
+                <span className="text-xs font-medium text-gray-700">Monthly Income:</span>
+                <span className="text-sm font-bold text-green-600">
                   ${monthlyIncome.toLocaleString()}
                 </span>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-gray-700">Remaining:</span>
-                <span className={`text-lg font-bold ${
+                <span className="text-xs font-medium text-gray-700">Remaining:</span>
+                <span className={`text-sm font-bold ${
                   monthlyIncome - Object.values(allocations).reduce((sum, allocation) => sum + (parseFloat(allocation.amount) || 0), 0) >= 0 
                     ? 'text-green-600' 
                     : 'text-red-600'
@@ -348,17 +348,17 @@ export default function OnboardingStep5() {
                 </span>
               </div>
               {Object.values(allocations).reduce((sum, allocation) => sum + (parseFloat(allocation.amount) || 0), 0) > monthlyIncome && (
-                <div className="mt-3 p-3 bg-red-50 border border-red-200 rounded-lg">
-                  <p className="text-sm text-red-700 font-medium">
+                <div className="mt-2 p-2 bg-red-50 border border-red-200 rounded">
+                  <p className="text-xs text-red-700 font-medium">
                     ⚠️ Your total allocations exceed your monthly income. Please adjust your amounts.
                   </p>
                 </div>
               )}
             </div>
 
-            <div className="space-y-4 text-left max-w-3xl mx-auto">
+            <div className="space-y-3 text-left max-w-2xl mx-auto">
               <SplitRow 
-                icon={<CreditCard className="w-5 h-5" />}
+                icon={<CreditCard className="w-4 h-4" />}
                 title="Bills & Essentials" 
                 desc="Rent, utilities, groceries" 
                 percent={`${allocations.bills.percent}%`}
@@ -367,7 +367,7 @@ export default function OnboardingStep5() {
                 onClick={() => handleBoxClick('bills')}
               />
               <SplitRow 
-                icon={<PiggyBank className="w-5 h-5" />}
+                icon={<PiggyBank className="w-4 h-4" />}
                 title="Savings & Goals" 
                 desc="Emergency fund, goals" 
                 percent={`${allocations.savings.percent}%`}

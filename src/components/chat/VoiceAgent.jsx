@@ -37,6 +37,8 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
     const [uiLevel, setUiLevel] = useState(0); // UI-only mic level (0..1)
     // Eye animation state (pupil offsets and overall eye roll)
     const [eyeState, setEyeState] = useState({ dx: 0, dy: 0, roll: 0 });
+  // Intro wave state for mascot
+  const [waveIntro, setWaveIntro] = useState(true);
 
     // Transcripts
     const [transcripts, setTranscripts] = useState([]);
@@ -582,6 +584,12 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
         };
     }, []);
 
+  // End wave intro after a short time
+  useEffect(() => {
+    const timer = setTimeout(() => setWaveIntro(false), 2200);
+    return () => clearTimeout(timer);
+  }, []);
+
     if (!isOpen) return null;
 
     return (
@@ -689,7 +697,7 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
                         )}
                     </AnimatePresence>
 
-                    {/* Mascot Animation (replaces voice bars) */}
+                    {/* Mascot Animation (split-face bot) */}
                     <motion.div 
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
@@ -698,85 +706,124 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
                     >
                         <motion.div
                             animate={{ 
-                                // Stronger baseline jump and squash/stretch
-                                y: -34 * Math.min(1, (isSpeaking ? 0.55 : isListening ? 0.35 : 0) + uiLevel),
-                                scaleX: 1 + 0.16 * Math.min(1, (isSpeaking || isListening ? 0.4 : 0) + uiLevel),
-                                scaleY: 1 - 0.16 * Math.min(1, (isSpeaking || isListening ? 0.4 : 0) + uiLevel)
+                                // subtle bounce + squash
+                                y: -16 * Math.min(1, (isSpeaking ? 0.5 : isListening ? 0.25 : 0) + uiLevel),
+                                scaleX: 1 + 0.06 * Math.min(1, (isSpeaking || isListening ? 0.35 : 0) + uiLevel),
+                                scaleY: 1 - 0.06 * Math.min(1, (isSpeaking || isListening ? 0.35 : 0) + uiLevel)
                             }}
                             transition={{ type: 'spring', stiffness: 320, damping: 16 }}
                             className="relative"
                             aria-hidden
                         >
-                            <svg width="220" height="220" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg">
-                                <defs>
-                                    <radialGradient id="fuzzModal" cx="50%" cy="40%" r="60%">
-                                        <stop offset="0%" stopColor="#b39ddb" />
-                                        <stop offset="100%" stopColor="#7e57c2" />
-                                    </radialGradient>
-                                </defs>
-                                {/* Spikes */}
-                                {Array.from({ length: 24 }).map((_, i) => {
-                                    const angle = (i / 24) * Math.PI * 2;
-                                    const x1 = 50 + Math.cos(angle) * 34;
-                                    const y1 = 55 + Math.sin(angle) * 34;
-                                    const x2 = 50 + Math.cos(angle) * 44;
-                                    const y2 = 55 + Math.sin(angle) * 44;
-                                    return <line key={i} x1={x1} y1={y1} x2={x2} y2={y2} stroke="#6a1b9a" strokeWidth="2.2" strokeLinecap="round" />
-                                })}
+                            <svg width="240" height="240" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg">
+                                {/* Head */}
+                                <g>
+                                    <defs>
+                                        <linearGradient id="botBlue" x1="0" y1="0" x2="1" y2="0">
+                                            <stop offset="0%" stopColor="#2c7df0" />
+                                            <stop offset="100%" stopColor="#1b5ed6" />
+                                        </linearGradient>
+                                    </defs>
+                                    {/* Split face background */}
+                                    <path d="M60 14c-18 0-32 14-32 32s14 32 32 32 32-14 32-32S78 14 60 14z" fill="#e9eef5" />
+                                    <path d="M60 14c-18 0-32 14-32 32 0 18 14 32 32 32V14z" fill="url(#botBlue)" />
+                                    <circle cx="60" cy="46" r="33.5" fill="none" stroke="#144fb3" strokeWidth="2" />
+                                    {/* Ears */}
+                                    <motion.ellipse cx="26" cy="46" rx="5" ry="7" fill="url(#botBlue)" animate={{ y: isSpeaking ? [-1,1,-1] : 0 }} transition={{ duration: 1.2, repeat: isSpeaking ? Infinity : 0 }} />
+                                    <motion.ellipse cx="94" cy="46" rx="5" ry="7" fill="#e9eefb" animate={{ y: isSpeaking ? [1,-1,1] : 0 }} transition={{ duration: 1.2, repeat: isSpeaking ? Infinity : 0 }} />
+                                    {/* Eyes */}
+                                    <motion.g animate={{ rotate: eyeState.roll }} transformOrigin="60 46">
+                                        <motion.circle cx={48 + eyeState.dx} cy={44 + eyeState.dy} r="9" fill="#ffffff" animate={isSpeaking ? { scaleY: [1,0.8,1.05,1] } : { scaleY: [1,1,0.05,1] }} transition={isSpeaking ? { duration: 0.6, repeat: Infinity } : { duration: 0.18, repeat: Infinity, repeatDelay: 3.2 }} />
+                                        <motion.circle cx={72 + eyeState.dx} cy={44 + eyeState.dy} r="9" fill="#ffffff" animate={isSpeaking ? { scaleY: [1,0.8,1.05,1] } : { scaleY: [1,1,0.05,1] }} transition={isSpeaking ? { duration: 0.6, repeat: Infinity, delay: 0.05 } : { duration: 0.18, repeat: Infinity, repeatDelay: 4.4 }} />
+                                        <motion.circle cx={48 + eyeState.dx} cy={44 + eyeState.dy} r="3.2" fill="#111827" />
+                                        <motion.circle cx={72 + eyeState.dx} cy={44 + eyeState.dy} r="3.2" fill="#111827" />
+                                    </motion.g>
+                                    {/* Mouth */}
+                                    {(() => {
+                                        const baseOpen = isSpeaking ? 0.35 : 0;
+                                        const openness = Math.min(1, baseOpen + uiLevel);
+                                        const h = 3 + 8 * openness; // height
+                                        const w = 16 + 8 * openness;
+                                        const y = 64 - h / 2;
+                                        return (
+                                            <g>
+                                                <rect x={60 - w / 2} y={y} width={w} height={h} rx="4" ry="4" fill="#111827" />
+                                                {openness > 0.35 && (
+                                                    <rect x={60 - (w - 6) / 2} y={y + 2} width={w - 6} height={h / 3} rx="2" ry="2" fill="#f8fafc" />
+                                                )}
+                                            </g>
+                                        );
+                                    })()}
+                                </g>
                                 {/* Body */}
-                                <circle cx="50" cy="55" r="36" fill="url(#fuzzModal)" />
-                                {/* Eyes with blinks and gaze control */}
-                                <motion.g animate={{ rotate: eyeState.roll }} transformOrigin="50 50">
-                                    {/* Eye whites: blink when idle; squint/widen rhythm when speaking */}
-                                    <motion.ellipse
-                                        cx="38" cy="48" rx="7" ry="9" fill="#fff"
-                                        animate={isSpeaking ? { scaleY: [1, 0.7, 1.1, 1] } : { scaleY: [1, 1, 0.05, 1] }}
-                                        transition={isSpeaking ? { duration: 0.6, repeat: Infinity, ease: 'easeInOut' } : { duration: 0.18, repeat: Infinity, repeatDelay: 3.4 }}
-                                    />
-                                    <motion.ellipse
-                                        cx="62" cy="48" rx="7" ry="9" fill="#fff"
-                                        animate={isSpeaking ? { scaleY: [1, 0.7, 1.1, 1] } : { scaleY: [1, 1, 0.05, 1] }}
-                                        transition={isSpeaking ? { duration: 0.6, repeat: Infinity, ease: 'easeInOut', delay: 0.1 } : { duration: 0.18, repeat: Infinity, repeatDelay: 4.6 }}
-                                    />
-                                    {/* Pupils follow dx/dy; when speaking, travel top-to-bottom loop */}
-                                    <motion.circle
-                                        cx={38 + eyeState.dx}
-                                        animate={isSpeaking ? { cy: [48.5 + eyeState.dy - 2, 52.5 + eyeState.dy + 2, 49.5 + eyeState.dy] } : { cy: 50.5 + eyeState.dy }}
-                                        transition={isSpeaking ? { duration: 0.9, repeat: Infinity, ease: 'easeInOut' } : { type: 'tween', duration: 0.15 }}
-                                        r="3.2" fill="#4527a0"
-                                    />
-                                    <motion.circle
-                                        cx={62 + eyeState.dx}
-                                        animate={isSpeaking ? { cy: [48.5 + eyeState.dy - 2, 52.5 + eyeState.dy + 2, 49.5 + eyeState.dy] } : { cy: 50.5 + eyeState.dy }}
-                                        transition={isSpeaking ? { duration: 0.9, repeat: Infinity, ease: 'easeInOut', delay: 0.05 } : { type: 'tween', duration: 0.15 }}
-                                        r="3.2" fill="#4527a0"
-                                    />
-                                </motion.g>
-                                {/* Mouth reacts to level with visible teeth */}
-                                {(() => {
-                                    // Baseline openness when speaking so mouth visibly opens even without mic input
-                                    const baseOpen = isSpeaking ? 0.45 : 0;
-                                    const openness = Math.min(1, baseOpen + uiLevel);
-                                    const open = openness > 0.05 && (isSpeaking || isListening);
-                                    const rx = open ? 6 + 10 * openness : 9;
-                                    const ry = open ? 3 + 10 * openness : 2.2;
-                                    const cy = open ? 66 : 63;
-                                    const teethHeight = Math.max(1.2, 3.5 + 6 * openness);
-                                    return (
-                                        <g>
-                                            {/* Outer mouth */}
-                                            <ellipse cx="50" cy={cy} rx={rx} ry={ry} fill="#4527a0" />
-                                            {/* Teeth (top) */}
-                                            {open && (
-                                                <rect x={50 - rx + 1.2} y={cy - ry + 0.8} width={(rx - 1.2) * 2} height={Math.min(ry, teethHeight)} rx="1" ry="1" fill="#ffffff" />
-                                            )}
-                                            {/* Tongue hint when very open */}
-                                            {open && openness > 0.35 && (
-                                                <ellipse cx="50" cy={cy + ry / 2} rx={rx * 0.45} ry={ry * 0.35} fill="#8e24aa" />
-                                            )}
-                                        </g>
-                                    );
-                                })()}
+                                <g>
+                                    <rect x="40" y="78" width="40" height="26" rx="10" fill="#ffffff" stroke="#d1d5db" />
+                                    {/* Chest logo */}
+                                    <circle cx="60" cy="91" r="6.5" fill="#e6eefc" stroke="#c7d2fe" />
+                                    <circle cx="60" cy="91" r="3.2" fill="#2563eb" />
+                                    {/* Arms and Hands - bigger, waving */}
+                                    {/* Left arm */}
+                                    <motion.g transform="translate(0,0)" style={{ transformOrigin: '40px 86px' }}
+                                        animate={ waveIntro 
+                                            ? { rotate: [0, -25, 15, -15, 0] } 
+                                            : (isSpeaking || isListening) 
+                                                ? { rotate: [-8, 4, -6, 6, -2] } 
+                                                : { rotate: [-2, 2, -2] } }
+                                        transition={{ duration: waveIntro ? 1.6 : (isSpeaking || isListening ? 1.2 : 2.2), repeat: waveIntro ? 1 : Infinity, ease: 'easeInOut' }}>
+                                        <rect x="34" y="82" width="12" height="10" rx="5" fill="#ffffff" stroke="#d1d5db" />
+                                        <motion.circle cx="30" cy="88" r="6" fill="#e6eefc" 
+                                            animate={ isSpeaking ? { y: [-2,-4,-2] } : (isListening ? { y: [-1,-2,-1] } : { y: [-0.6, 0.6, -0.6] }) }
+                                            transition={{ duration: isSpeaking ? 0.8 : 1.8, repeat: Infinity }} />
+                                    </motion.g>
+                                    {/* Right arm (thumbs-up wave on intro) */}
+                                    <motion.g style={{ transformOrigin: '80px 86px' }}
+                                        animate={ waveIntro 
+                                            ? { rotate: [0, 28, 12, 22, 0] } 
+                                            : (isSpeaking || isListening) 
+                                                ? { rotate: [8, -4, 6, -6, 2] } 
+                                                : { rotate: [2, -2, 2] } }
+                                        transition={{ duration: waveIntro ? 1.6 : (isSpeaking || isListening ? 1.2 : 2.2), repeat: waveIntro ? 1 : Infinity, ease: 'easeInOut' }}>
+                                        <rect x="74" y="82" width="12" height="10" rx="5" fill="#ffffff" stroke="#d1d5db" />
+                                        {/* Hand group */}
+                                        <motion.g style={{ transformOrigin: '92px 88px' }}
+                                            animate={ waveIntro 
+                                                ? { scale: [1, 1.25, 1.15, 1], x: [-1, 0, -0.5, 0], y: [-2, -5, -3, 0] } 
+                                                : (isSpeaking ? { y: [-2, -4, -2] } : (isListening ? { y: [-1, -2, -1] } : { y: [-0.6, 0.6, -0.6] })) }
+                                            transition={{ duration: waveIntro ? 1.6 : (isSpeaking ? 0.8 : 1.8), repeat: waveIntro ? 1 : Infinity }}>
+                                            {/* Fingers (vertical rounded rect) */}
+                                            <rect x="88" y="83" width="8" height="12" rx="3" fill="#e6eefc" stroke="#cbd5e1" />
+                                            {/* Thumb circle to look like thumbs-up */}
+                                            <circle cx="97" cy="88" r="4" fill="#e6eefc" stroke="#cbd5e1" />
+                                        </motion.g>
+                                    </motion.g>
+                                    {/* Ground shadow to emphasize visible legs */}
+                                    <motion.ellipse cx="60" cy="118" rx="24" ry="3.5" fill="#cbd5e1" opacity="0.55"
+                                        animate={{ scaleX: (isSpeaking || isListening) ? [1, 1.08, 1] : [1, 1.03, 1] }}
+                                        transition={{ duration: (isSpeaking || isListening) ? 1.1 : 2.0, repeat: Infinity }} />
+                                    {/* Legs with boots - larger and more dynamic */}
+                                    {/* Left leg */}
+                                    <motion.g
+                                        animate={ isSpeaking 
+                                            ? { y: [0, -1, 0], x: [-1, 1, -1], rotate: [-2, 2, -2] } 
+                                            : isListening ? { y: [0, -0.5, 0], rotate: [-1, 1, -1] } : { y: [0, -0.4, 0] } }
+                                        transition={{ duration: (isSpeaking || isListening) ? 1.0 : 2.0, repeat: Infinity }}>
+                                        <rect x="44" y="100" width="14" height="18" rx="5" fill="#2040bb" />
+                                        <motion.ellipse cx="51" cy="118" rx="9" ry="3.5" fill="#0f2e9c" 
+                                            animate={{ rotate: isSpeaking ? [-3, 3, -3] : (isListening ? [-2, 2, -2] : [0, 0.5, 0]) }}
+                                            transition={{ duration: (isSpeaking || isListening) ? 1.0 : 2.0, repeat: Infinity }} />
+                                    </motion.g>
+                                    {/* Right leg */}
+                                    <motion.g
+                                        animate={ isSpeaking 
+                                            ? { y: [0, -1, 0], x: [1, -1, 1], rotate: [2, -2, 2] } 
+                                            : isListening ? { y: [0, -0.5, 0], rotate: [1, -1, 1] } : { y: [0, -0.4, 0] } }
+                                        transition={{ duration: (isSpeaking || isListening) ? 1.0 : 2.0, repeat: Infinity }}>
+                                        <rect x="62" y="100" width="14" height="18" rx="5" fill="#2040bb" />
+                                        <motion.ellipse cx="69" cy="118" rx="9" ry="3.5" fill="#0f2e9c" 
+                                            animate={{ rotate: isSpeaking ? [3, -3, 3] : (isListening ? [2, -2, 2] : [0, -0.5, 0]) }}
+                                            transition={{ duration: (isSpeaking || isListening) ? 1.0 : 2.0, repeat: Infinity }} />
+                                    </motion.g>
+                                </g>
                             </svg>
                         </motion.div>
 

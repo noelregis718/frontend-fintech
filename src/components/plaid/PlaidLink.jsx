@@ -14,6 +14,7 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 	const [isConnecting, setIsConnecting] = useState(false);
 	const [retryCount, setRetryCount] = useState(0);
 	const [hasFailed, setHasFailed] = useState(false);
+	const [lastApiCall, setLastApiCall] = useState(0);
 
 	// Build payload following previous working implementation pattern
 	const buildCreateTokenPayload = () => {
@@ -27,6 +28,21 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 			toast.error('Please log in to connect your bank.');
 			return;
 		}
+		
+		// Prevent multiple simultaneous token creation requests
+		if (isCreatingToken) {
+			console.log('🚫 PlaidLink: Token creation already in progress, ignoring duplicate request');
+			return;
+		}
+		
+		// Debounce rapid API calls (prevent calls within 2 seconds)
+		const now = Date.now();
+		if (now - lastApiCall < 2000) {
+			console.log('🚫 PlaidLink: API call too soon, debouncing request');
+			return;
+		}
+		setLastApiCall(now);
+		
 		setIsCreatingToken(true);
 
 		try {
@@ -161,6 +177,12 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 	}, [ready, linkToken, isCreatingToken, isConnecting, open]);
 
 	const handleRetry = async () => {
+		// Prevent multiple retry attempts
+		if (isCreatingToken) {
+			console.log('🚫 PlaidLink: Retry already in progress, ignoring duplicate retry');
+			return;
+		}
+		
 		setHasFailed(false);
 		setRetryCount(prev => prev + 1);
 		setLinkToken(null);
@@ -174,6 +196,12 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 	};
 
 	const handleClick = async () => {
+		// Prevent multiple clicks while processing
+		if (isCreatingToken || isConnecting) {
+			console.log('🚫 PlaidLink: Already processing, ignoring click');
+			return;
+		}
+
 		if (hasFailed) {
 			await handleRetry();
 			return;

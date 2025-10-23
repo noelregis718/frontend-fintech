@@ -292,7 +292,12 @@ export const FinancialDataProvider = ({ children }) => {
 
   // Initial data fetch when authenticated - simplified to avoid multiple calls
   useEffect(() => {
-    if (isAuthenticated && !authLoading) {
+    // Check if we're on onboarding pages using window.location
+    const isOnboardingPage = window.location.pathname.startsWith('/onboarding/');
+    
+    // Only fetch data if authenticated, not loading, and NOT on onboarding pages
+    if (isAuthenticated && !authLoading && !isOnboardingPage) {
+      console.log('🔄 FinancialDataContext: Fetching data for authenticated user on non-onboarding page');
       // Fetch all essential data including Plaid items
       Promise.all([
         fetchPlaidData(),

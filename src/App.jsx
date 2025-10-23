@@ -21,6 +21,7 @@ const OnboardingStep3 = React.lazy(() => import('./Pages/Onboarding/Step3'));
 const OnboardingStep4 = React.lazy(() => import('./Pages/Onboarding/Step4'));
 const OnboardingStep5 = React.lazy(() => import('./Pages/Onboarding/Step5'));
 const OnboardingStep6 = React.lazy(() => import('./Pages/Onboarding/Step6'));
+const OnboardingStep7 = React.lazy(() => import('./Pages/Onboarding/Step7'));
 const Dashboard = React.lazy(() => import('./Pages/Dashboard'));
 const Transactions = React.lazy(() => import('./Pages/Transactions'));
 const Bills = React.lazy(() => import('./Pages/Bills'));
@@ -28,6 +29,7 @@ const Goals = React.lazy(() => import('./Pages/Goals'));
 const Analytics = React.lazy(() => import('./Pages/Analytics'));
 const NewAnalytics = React.lazy(() => import('./Pages/NewAnalytics'));
 const CashFlow = React.lazy(() => import('./Pages/CashFlow'));
+const Budget = React.lazy(() => import('./Pages/Budget'));
 const Chat = React.lazy(() => import('./Pages/Chat'));
 const PlaidAccounts = React.lazy(() => import('./Pages/PlaidAccounts'));
 const Receipts = React.lazy(() => import('./Pages/Receipts'));
@@ -66,6 +68,7 @@ function App() {
           <Route path="/onboarding/step-4" element={<OnboardingStep4 />} />
           <Route path="/onboarding/step-5" element={<OnboardingStep5 />} />
           <Route path="/onboarding/step-6" element={<OnboardingStep6 />} />
+          <Route path="/onboarding/step-7" element={<OnboardingStep7 />} />
 
           {/* App Routes - Single Layout with nested routes */}
           <Route path="/app/*" element={<AppLayout />} />
@@ -75,6 +78,7 @@ function App() {
           <Route path="/analytics/*" element={<AppLayout />} />
           <Route path="/new-analytics/*" element={<AppLayout />} />
           <Route path="/cash-flow/*" element={<AppLayout />} />
+          <Route path="/budget/*" element={<AppLayout />} />
           <Route path="/chat/*" element={<AppLayout />} />
           <Route path="/plaid-accounts/*" element={<AppLayout />} />
           <Route path="/receipts/*" element={<AppLayout />} />

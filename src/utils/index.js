@@ -6,6 +6,7 @@ export function createPageUrl(pageName) {
     Goals: "/goals",
     // SmartSavingsBuckets removed
     CashFlow: "/cash-flow",
+    Budget: "/budget",
     Bills: "/bills",
     Receipts: "/receipts",
     Taxes: "/taxes",
