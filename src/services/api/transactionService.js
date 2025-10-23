@@ -70,6 +70,11 @@ export class TransactionService {
 			const response = await apiClient.get(`/transactions/analytics?period=${encodeURIComponent(period)}`);
 			return response.data; // expect { success, data: { statistics... } }
 		} catch (error) {
+			// Handle 404 gracefully - analytics endpoint may not be implemented yet
+			if (error.response?.status === 404) {
+				console.log('📊 Analytics endpoint not available yet');
+				throw new Error('Analytics endpoint not implemented');
+			}
 			console.error('❌ TransactionService.getAnalytics - Error:', error.response?.data || error.message);
 			throw error;
 		}

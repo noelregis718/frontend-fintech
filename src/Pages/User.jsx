@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { User as UserIcon, Camera, CreditCard, Settings, Shield, Calendar, Phone, Mail, MapPin, Edit, Plus, CheckCircle, Clock, Save, X, Lock, Eye, EyeOff, Loader2, Target, LogOut, ArrowLeft } from 'lucide-react';
+import { User as UserIcon, Camera, CreditCard, Settings, Shield, Calendar, Phone, Mail, MapPin, Edit, Plus, CheckCircle, Clock, Save, X, Lock, Eye, EyeOff, Loader2, Target, LogOut, ArrowLeft, Search, Home, Building2 } from 'lucide-react';
 import { useAuth } from '../services/auth/AuthContext';
 import { PlaidService } from '../services/api/plaidService';
 import { useFinancialDataContext } from '../contexts/FinancialDataContext';
@@ -10,16 +10,12 @@ import { toast } from 'react-hot-toast';
 import { useNavigate } from 'react-router-dom';
 import UserAvatar from '../components/common/UserAvatar';
 import PlaidLink from '../components/plaid/PlaidLink';
+import InstitutionSearchModal from '../components/plaid/InstitutionSearchModal';
+import { Button } from '../components/ui/button';
 
 export default function User() {
-  // Safely get auth context with error handling
-  let authContext;
-  try {
-    authContext = useAuth();
-  } catch (error) {
-    console.error('❌ Error accessing AuthContext in User component:', error);
-    authContext = null;
-  }
+  // Get auth context
+  const authContext = useAuth();
   
   // Safely destructure auth context with fallbacks
   const { user, isAuthenticated, loading, logout } = authContext || {};
@@ -62,15 +58,48 @@ export default function User() {
   const [originalProfileData, setOriginalProfileData] = useState(null);
   const [recentActivity, setRecentActivity] = useState([]);
   
-  // Connected accounts state
-  const [connectedAccounts, setConnectedAccounts] = useState([]);
-  const [accountsLoading, setAccountsLoading] = useState(false);
-  const [accountsError, setAccountsError] = useState(null);
   
   // Plaid integration state
   const [plaidAccounts, setPlaidAccounts] = useState([]);
   const [plaidLoading, setPlaidLoading] = useState(false);
   const [showPlaidSection, setShowPlaidSection] = useState(false);
+  
+  // Password reset state
+  const [isPasswordResetOpen, setIsPasswordResetOpen] = useState(false);
+  const [passwordData, setPasswordData] = useState({
+    currentPassword: '',
+    newPassword: '',
+    confirmPassword: ''
+  });
+  const [showPasswords, setShowPasswords] = useState({
+    current: false,
+    new: false,
+    confirm: false
+  });
+  const [passwordResetLoading, setPasswordResetLoading] = useState(false);
+  const [passwordResetSuccess, setPasswordResetSuccess] = useState(false);
+
+  // Password change flow state
+  const [passwordChangeStep, setPasswordChangeStep] = useState('form'); // 'form', 'verify', 'success'
+  const [verificationCode, setVerificationCode] = useState('');
+  const [verificationLoading, setVerificationLoading] = useState(false);
+  const [emailSent, setEmailSent] = useState(false);
+
+  // Activity modal state
+  const [isActivityModalOpen, setIsActivityModalOpen] = useState(false);
+  
+  // Institution search modal state
+  const [isInstitutionSearchOpen, setIsInstitutionSearchOpen] = useState(false);
+  const [autoSavingsEnabled, setAutoSavingsEnabled] = useState(true);
+  const [splitEngineEnabled, setSplitEngineEnabled] = useState(true);
+  
+  // Mortgage and Recurring Transactions modal state
+  const [showMortgageModal, setShowMortgageModal] = useState(false);
+  const [showRecurringModal, setShowRecurringModal] = useState(false);
+  const [mortgageData, setMortgageData] = useState(null);
+  const [recurringData, setRecurringData] = useState(null);
+  const [mortgageLoading, setMortgageLoading] = useState(false);
+  const [recurringLoading, setRecurringLoading] = useState(false);
 
   // Load user profile data from API
   const loadUserProfile = async () => {
@@ -186,6 +215,8 @@ export default function User() {
     }
   }, [isAuthenticated, loading]);
 
+
+
   // Note: Profile data is loaded from API in loadUserProfile function
 
   // Show loading state while AuthContext is initializing
@@ -221,60 +252,6 @@ export default function User() {
     );
   }
 
-  // Fetch connected accounts
-  const fetchConnectedAccounts = async () => {
-    setAccountsLoading(true);
-    setAccountsError(null);
-    
-    try {
-      console.log('🔄 Fetching connected accounts from backend...');
-      
-      const token = localStorage.getItem('ankfin_token') || 
-                   localStorage.getItem('token') || 
-                   localStorage.getItem('authToken');
-      
-      if (!token) {
-        console.log('❌ No token found for fetching accounts');
-        setConnectedAccounts([]);
-        return;
-      }
-      
-      const response = await fetch('https://ankfin.com/api/plaid/items', {
-        method: 'GET',
-        headers: {
-          'Authorization': `Bearer ${token}`,
-          'Content-Type': 'application/json'
-        }
-      });
-      
-      if (response.ok) {
-        const data = await response.json();
-        console.log('✅ Connected accounts fetched:', data);
-        
-        // Transform the data to match our expected format
-        const accounts = (data.items || data.data || []).map(item => ({
-          id: item.id || item.item_id,
-          name: item.name || item.institution_name || 'Bank Account',
-          type: 'checking',
-          lastFour: '****',
-          balance: 0,
-          institution: item.institution_name || 'Bank',
-          item_id: item.id || item.item_id
-        }));
-        
-        setConnectedAccounts(accounts);
-      } else {
-        console.error('❌ Failed to fetch accounts:', response.status, response.statusText);
-        setConnectedAccounts([]);
-      }
-    } catch (error) {
-      console.error('❌ Error fetching connected accounts:', error);
-      setAccountsError(error.message);
-      setConnectedAccounts([]);
-    } finally {
-      setAccountsLoading(false);
-    }
-  };
 
   // Generate recent activity based on user data
   const generateRecentActivity = () => {
@@ -301,12 +278,12 @@ export default function User() {
     }
     
     // Add account connection activity if user has connected accounts
-    if (connectedAccounts.length > 0) {
+    if (userPlaidAccounts.length > 0) {
       activities.push({
         id: 2,
         type: 'account',
         title: 'Connected bank account',
-        description: `${connectedAccounts[0].name} account linked`,
+        description: `${userPlaidAccounts[0].institution_name || userPlaidAccounts[0].name || 'Bank'} account linked`,
         timestamp: '1w ago',
         icon: CreditCard,
         color: 'green'
@@ -349,10 +326,6 @@ export default function User() {
     return activities.slice(0, 3); // Show max 3 activities
   };
 
-  // Fetch accounts when component mounts
-  useEffect(() => {
-    fetchConnectedAccounts();
-  }, []);
 
 
 
@@ -364,31 +337,6 @@ export default function User() {
   
 
 
-  // Password reset state
-  const [isPasswordResetOpen, setIsPasswordResetOpen] = useState(false);
-  const [passwordData, setPasswordData] = useState({
-    currentPassword: '',
-    newPassword: '',
-    confirmPassword: ''
-  });
-  const [showPasswords, setShowPasswords] = useState({
-    current: false,
-    new: false,
-    confirm: false
-  });
-  const [passwordResetLoading, setPasswordResetLoading] = useState(false);
-  const [passwordResetSuccess, setPasswordResetSuccess] = useState(false);
-  
-  // Email verification state for password change
-  const [passwordChangeStep, setPasswordChangeStep] = useState('form'); // 'form', 'verify', 'success'
-  const [verificationCode, setVerificationCode] = useState('');
-  const [verificationLoading, setVerificationLoading] = useState(false);
-  const [emailSent, setEmailSent] = useState(false);
-  
-  // State for activity modal
-  const [isActivityModalOpen, setIsActivityModalOpen] = useState(false);
-  const [autoSavingsEnabled, setAutoSavingsEnabled] = useState(true);
-  const [splitEngineEnabled, setSplitEngineEnabled] = useState(true);
 
   const handleLogout = async () => {
     if (!logout) {
@@ -805,7 +753,7 @@ export default function User() {
             console.log('✅ Account connected:', newAccount);
             
             // Refresh connected accounts from backend
-            fetchConnectedAccounts();
+            try { await refetchUserPlaid(); } catch {}
             
           } catch (err) { 
             console.error('❌ Failed to exchange token:', err);
@@ -1050,13 +998,15 @@ export default function User() {
       
     } catch (error) {
       console.error('❌ Error in handlePlaidSuccess:', error);
-      toast.error(`Failed to complete bank connection: ${error.message}`);
+      // Don't show toast error - just log it
+      // toast.error(`Failed to complete bank connection: ${error.message}`);
     }
   };
 
   const handlePlaidError = (error) => {
     console.error('❌ Plaid error:', error);
-    toast.error('Failed to connect bank account');
+    // Don't show toast error - just log it
+    // toast.error('Failed to connect bank account');
   };
 
   const handlePlaidExit = (error, metadata) => {
@@ -1066,56 +1016,165 @@ export default function User() {
     }
   };
 
-  // Fetch connected accounts for Bank Connections section (reuse dashboard hook)
-  const {
-    plaidAccounts: userPlaidAccounts,
-    plaidTotalBalance: userPlaidTotal,
-    plaidLoading: userPlaidLoading,
-    plaidError: userPlaidError,
-    refetchPlaid: refetchUserPlaid
-  } = useFinancialDataContext();
+  // Fetch connected accounts for Bank Connections section
+  // Try to get data from FinancialDataContext, with fallbacks
+  let userPlaidAccounts = [];
+  let userPlaidTotal = 0;
+  let userPlaidLoading = false;
+  let userPlaidError = null;
+  let refetchUserPlaid = () => {};
+  
+  try {
+    const financialContext = useFinancialDataContext();
+    userPlaidAccounts = financialContext.plaidItems?.items || [];
+    userPlaidTotal = financialContext.plaidItems?.total || 0;
+    userPlaidLoading = financialContext.plaidItems?.loading || false;
+    userPlaidError = financialContext.plaidItems?.error || null;
+    refetchUserPlaid = financialContext.refetchPlaidItems || (() => {});
+  } catch (error) {
+    console.log('FinancialDataContext not available, using fallbacks');
+  }
 
   const handleAccountRemoved = (itemId) => {
     console.log('🗑️ Account removed:', itemId);
     toast.success('Account disconnected successfully');
     // Refresh the connected accounts list
-    fetchConnectedAccounts();
+    try { refetchUserPlaid(); } catch {}
   };
 
   const handleAccountRefreshed = (itemId) => {
     console.log('🔄 Account refreshed:', itemId);
     // Refresh the connected accounts list
-    fetchConnectedAccounts();
+    try { refetchUserPlaid(); } catch {}
+  };
+
+  // Fetch mortgage and liabilities data
+  const fetchMortgageData = async () => {
+    setMortgageLoading(true);
+    try {
+      console.log('🔄 Fetching mortgage/liabilities data...');
+      
+      // Get the first available Plaid item ID
+      let plaidItemId = null;
+      if (userPlaidAccounts && userPlaidAccounts.length > 0) {
+        plaidItemId = userPlaidAccounts[0].item_id || userPlaidAccounts[0].id;
+      }
+      
+      if (!plaidItemId) {
+        // Try to get from PlaidService.getItems()
+        const itemsResponse = await PlaidService.getItems();
+        if (itemsResponse.success && itemsResponse.data && itemsResponse.data.length > 0) {
+          plaidItemId = itemsResponse.data[0].item_id || itemsResponse.data[0].id;
+        }
+      }
+      
+      if (!plaidItemId) {
+        throw new Error('No connected Plaid accounts found');
+      }
+      
+      const response = await PlaidService.getLiabilities(plaidItemId);
+      
+      if (response.success) {
+        setMortgageData(response.data);
+        console.log('✅ Mortgage data fetched successfully:', response.data);
+      } else {
+        throw new Error(response.error || 'Failed to fetch mortgage data');
+      }
+    } catch (error) {
+      console.error('❌ Error fetching mortgage data:', error);
+      toast.error(error.message || 'Failed to fetch mortgage data');
+    } finally {
+      setMortgageLoading(false);
+    }
+  };
+
+  // Fetch recurring transactions data
+  const fetchRecurringData = async () => {
+    setRecurringLoading(true);
+    try {
+      console.log('🔄 Fetching recurring transactions data...');
+      
+      // Get the first available Plaid item ID
+      let plaidItemId = null;
+      if (userPlaidAccounts && userPlaidAccounts.length > 0) {
+        plaidItemId = userPlaidAccounts[0].item_id || userPlaidAccounts[0].id;
+      }
+      
+      if (!plaidItemId) {
+        // Try to get from PlaidService.getItems()
+        const itemsResponse = await PlaidService.getItems();
+        if (itemsResponse.success && itemsResponse.data && itemsResponse.data.length > 0) {
+          plaidItemId = itemsResponse.data[0].item_id || itemsResponse.data[0].id;
+        }
+      }
+      
+      if (!plaidItemId) {
+        throw new Error('No connected Plaid accounts found');
+      }
+      
+      const response = await PlaidService.getRecurringTransactions(plaidItemId);
+      
+      if (response.success) {
+        setRecurringData(response.data);
+        console.log('✅ Recurring transactions data fetched successfully:', response.data);
+      } else {
+        throw new Error(response.error || 'Failed to fetch recurring transactions data');
+      }
+    } catch (error) {
+      console.error('❌ Error fetching recurring transactions data:', error);
+      toast.error(error.message || 'Failed to fetch recurring transactions data');
+    } finally {
+      setRecurringLoading(false);
+    }
   };
 
   // Add error boundary for rendering
-  try {
+  // try {
     return (
-      <div className="min-h-screen p-4 bg-[#f2ebfa]">
-      <div className="max-w-6xl mx-auto">
+      <div className="min-h-screen p-6 bg-[#f2ebfa]">
+      <div className="max-w-7xl mx-auto">
         {/* Page header */}
         <div className="mb-4">
-          <div className="flex items-center gap-3">
-              {avatarImage ? (
-              <div className="w-10 h-10 bg-gradient-to-r from-purple-600 to-purple-800 rounded-xl flex items-center justify-center overflow-hidden shadow-lg">
-                <img 
-                  src={avatarImage} 
-                  alt="User Avatar" 
-                  className="w-full h-full object-cover rounded-xl"
-                  style={{ imageRendering: 'high-quality' }}
-                />
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+                {avatarImage ? (
+                <div className="w-10 h-10 bg-gradient-to-r from-purple-600 to-purple-800 rounded-xl flex items-center justify-center overflow-hidden shadow-lg">
+                  <img 
+                    src={avatarImage} 
+                    alt="User Avatar" 
+                    className="w-full h-full object-cover rounded-xl"
+                    style={{ imageRendering: 'high-quality' }}
+                  />
+                </div>
+                ) : (
+                <UserAvatar key={avatarUpdateKey} size="md" className="rounded-xl" refreshTrigger={avatarUpdateKey} />
+                )}
+              <div>
+                <h1 className="text-2xl font-bold text-gray-900">
+                  {profileData.firstName || profileData.lastName 
+                    ? `${profileData.firstName || ''} ${profileData.lastName || ''}`.trim()
+                    : 'User Profile'
+                  }
+                </h1>
+                <p className="text-sm text-gray-600">Profile, subscription, and account settings</p>
               </div>
-              ) : (
-              <UserAvatar key={avatarUpdateKey} size="md" className="rounded-xl" refreshTrigger={avatarUpdateKey} />
-              )}
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900">
-                {profileData.firstName || profileData.lastName 
-                  ? `${profileData.firstName || ''} ${profileData.lastName || ''}`.trim()
-                  : 'User Profile'
-                }
-              </h1>
-              <p className="text-sm text-gray-600">Profile, subscription, and account settings</p>
+            </div>
+            
+            {/* Action Buttons */}
+            <div className="flex items-center gap-3">
+              <button
+                onClick={() => setShowMortgageModal(true)}
+                className="bg-white border border-gray-200 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-50 transition-all shadow-sm hover:shadow-md font-medium text-sm flex items-center gap-2"
+              >
+                <Home className="w-4 h-4" />
+                Mortgage
+              </button>
+              <button
+                onClick={() => setShowRecurringModal(true)}
+                className="bg-white border border-gray-200 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-50 transition-all shadow-sm hover:shadow-md font-medium text-sm flex items-center gap-2"
+              >
+                ♻ Recurring Transactions
+              </button>
             </div>
           </div>
         </div>
@@ -1501,7 +1560,18 @@ export default function User() {
 
         {/* Minimal Plaid Connect Section */}
         <div className="bg-white rounded-2xl p-6 mb-4 shadow-sm border border-gray-100">
-          <h2 className="text-lg font-bold text-gray-900 mb-3">Bank Connections</h2>
+          <div className="flex items-center justify-between mb-3">
+            <h2 className="text-lg font-bold text-gray-900">Bank Connections</h2>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsInstitutionSearchOpen(true)}
+              className="flex items-center gap-2 text-blue-600 border-blue-200 hover:bg-blue-50"
+            >
+              <Search className="w-4 h-4" />
+              Search Banks
+            </Button>
+          </div>
           <p className="text-gray-600 mb-4">Connect your bank account securely via Plaid.</p>
           <div className="space-y-4">
             <PlaidLink 
@@ -1591,9 +1661,6 @@ export default function User() {
                     </div>
                   </div>
                 ))}
-                {(!userPlaidLoading && (!userPlaidAccounts || userPlaidAccounts.length === 0)) && (
-                  <div className="p-3 text-sm text-gray-500">No bank connections yet.</div>
-                )}
               </div>
             </div>
           </div>
@@ -2195,29 +2262,179 @@ export default function User() {
           </div>
         )}
 
+        {/* Institution Search Modal */}
+        <InstitutionSearchModal
+          isOpen={isInstitutionSearchOpen}
+          onClose={() => setIsInstitutionSearchOpen(false)}
+        />
+
+        {/* Mortgage Modal */}
+        {showMortgageModal && (
+          <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4" onClick={() => setShowMortgageModal(false)}>
+            <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[80vh] overflow-hidden" onClick={(e) => e.stopPropagation()}>
+              {/* Modal Header */}
+              <div className="bg-gradient-to-r from-purple-600 to-purple-800 text-white p-6">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-xl font-bold">💳 Mortgage & Liabilities</h2>
+                  <button
+                    onClick={() => setShowMortgageModal(false)}
+                    className="text-white hover:text-gray-200 transition-colors"
+                  >
+                    <X className="w-6 h-6" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Modal Content */}
+              <div className="p-6 max-h-[60vh] overflow-y-auto">
+                {!mortgageData && !mortgageLoading && (
+                  <div className="text-center py-8">
+                    <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                      <CreditCard className="w-8 h-8 text-purple-600" />
+                    </div>
+                    <h3 className="text-lg font-semibold text-gray-900 mb-2">Load Mortgage Data</h3>
+                    <p className="text-gray-600 mb-6">Click the button below to fetch your mortgage and liabilities information from connected accounts.</p>
+                    <button
+                      onClick={fetchMortgageData}
+                      className="bg-gradient-to-r from-purple-600 to-purple-800 text-white px-6 py-2 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all font-medium"
+                    >
+                      Load Mortgage Data
+                    </button>
+                  </div>
+                )}
+
+                {mortgageLoading && (
+                  <div className="text-center py-8">
+                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
+                    <p className="text-gray-600">Loading mortgage and liabilities data...</p>
+                  </div>
+                )}
+
+                {mortgageData && (
+                  <div className="space-y-6">
+                    <div className="bg-gray-50 rounded-xl p-4">
+                      <h4 className="font-semibold text-gray-900 mb-2">Endpoint Information</h4>
+                      <p className="text-sm text-gray-600 mb-2"><strong>Endpoint:</strong> /api/plaid/liabilities</p>
+                      <p className="text-sm text-gray-600"><strong>Description:</strong> Get liabilities data (credit cards, mortgages, student loans). Returns detailed liability information for all connected accounts.</p>
+                    </div>
+
+                    <div className="bg-white border border-gray-200 rounded-xl p-4">
+                      <h4 className="font-semibold text-gray-900 mb-4">Liabilities Data</h4>
+                      <pre className="bg-gray-100 rounded-lg p-4 text-sm overflow-x-auto">
+                        {JSON.stringify(mortgageData, null, 2)}
+                      </pre>
+                    </div>
+
+                    <div className="flex justify-end">
+                      <button
+                        onClick={fetchMortgageData}
+                        className="bg-gradient-to-r from-purple-600 to-purple-800 text-white px-4 py-2 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all font-medium text-sm"
+                      >
+                        Refresh Data
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Recurring Transactions Modal */}
+        {showRecurringModal && (
+          <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4" onClick={() => setShowRecurringModal(false)}>
+            <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[80vh] overflow-hidden" onClick={(e) => e.stopPropagation()}>
+              {/* Modal Header */}
+              <div className="bg-gradient-to-r from-purple-600 to-purple-800 text-white p-6">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-xl font-bold">♻ Recurring Transactions</h2>
+                  <button
+                    onClick={() => setShowRecurringModal(false)}
+                    className="text-white hover:text-gray-200 transition-colors"
+                  >
+                    <X className="w-6 h-6" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Modal Content */}
+              <div className="p-6 max-h-[60vh] overflow-y-auto">
+                {!recurringData && !recurringLoading && (
+                  <div className="text-center py-8">
+                    <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                      <Clock className="w-8 h-8 text-purple-600" />
+                    </div>
+                    <h3 className="text-lg font-semibold text-gray-900 mb-2">Load Recurring Transactions</h3>
+                    <p className="text-gray-600 mb-6">Click the button below to fetch your recurring transaction streams (bills/subscriptions) from connected accounts.</p>
+                    <button
+                      onClick={fetchRecurringData}
+                      className="bg-gradient-to-r from-purple-600 to-purple-800 text-white px-6 py-2 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all font-medium"
+                    >
+                      Load Recurring Data
+                    </button>
+                  </div>
+                )}
+
+                {recurringLoading && (
+                  <div className="text-center py-8">
+                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
+                    <p className="text-gray-600">Loading recurring transactions data...</p>
+                  </div>
+                )}
+
+                {recurringData && (
+                  <div className="space-y-6">
+                    <div className="bg-gray-50 rounded-xl p-4">
+                      <h4 className="font-semibold text-gray-900 mb-2">Endpoint Information</h4>
+                      <p className="text-sm text-gray-600 mb-2"><strong>Endpoint:</strong> /api/plaid/recurring</p>
+                      <p className="text-sm text-gray-600"><strong>Description:</strong> Get recurring transaction streams (bills/subscriptions). Returns inflow streams (salary) and outflow streams (subscriptions/recurring bills).</p>
+                    </div>
+
+                    <div className="bg-white border border-gray-200 rounded-xl p-4">
+                      <h4 className="font-semibold text-gray-900 mb-4">Recurring Transactions Data</h4>
+                      <pre className="bg-gray-100 rounded-lg p-4 text-sm overflow-x-auto">
+                        {JSON.stringify(recurringData, null, 2)}
+                      </pre>
+                    </div>
+
+                    <div className="flex justify-end">
+                      <button
+                        onClick={fetchRecurringData}
+                        className="bg-gradient-to-r from-purple-600 to-purple-800 text-white px-4 py-2 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all font-medium text-sm"
+                      >
+                        Refresh Data
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
       </div>
     </div>
   );
-  } catch (error) {
-    console.error('❌ User component rendering error:', error);
-    return (
-      <div className="min-h-screen p-4 bg-[#f2ebfa] flex items-center justify-center">
-        <div className="bg-white rounded-2xl p-8 shadow-sm border border-gray-100 text-center max-w-md">
-          <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <UserIcon className="w-8 h-8 text-red-500" />
-          </div>
-          <h2 className="text-xl font-bold text-gray-900 mb-2">Something went wrong</h2>
-          <p className="text-gray-600 mb-6">There was an error loading the user page.</p>
-          <button 
-            onClick={() => window.location.reload()}
-            className="bg-gradient-to-r from-purple-600 to-purple-800 text-white px-6 py-2 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md"
-          >
-            Reload Page
-          </button>
-        </div>
-      </div>
-    );
-  }
+  // } catch (error) {
+  //   console.error('❌ User component rendering error:', error);
+  //   return (
+  //     <div className="min-h-screen p-4 bg-[#f2ebfa] flex items-center justify-center">
+  //       <div className="bg-white rounded-2xl p-8 shadow-sm border border-gray-100 text-center max-w-md">
+  //         <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+  //           <UserIcon className="w-8 h-8 text-red-500" />
+  //         </div>
+  //         <h2 className="text-xl font-bold text-gray-900 mb-2">Something went wrong</h2>
+  //         <p className="text-gray-600 mb-6">There was an error loading the user page.</p>
+  //         <button 
+  //           onClick={() => window.location.reload()}
+  //           className="bg-gradient-to-r from-purple-600 to-purple-800 text-white px-6 py-2 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md"
+  //         >
+  //           Reload Page
+  //         </button>
+  //       </div>
+  //     </div>
+  //   );
+  // }
 }
 
 

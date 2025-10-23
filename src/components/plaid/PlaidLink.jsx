@@ -65,7 +65,8 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 			console.error('❌ Link token creation failed:', message);
 			console.error('❌ Full response:', response);
 			setHasFailed(true);
-			toast.error(`Failed to initialize bank connection: ${message}`);
+			// Don't show toast error - only log it and set failed state
+			// toast.error(`Failed to initialize bank connection: ${message}`);
 			if (onError) onError(message);
 
 		} catch (error) {
@@ -81,7 +82,8 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 				error?.message ||
 				'Unknown error';
 			setHasFailed(true);
-			toast.error(`Failed to initialize bank connection: ${apiMessage}`);
+			// Don't show toast error - only log it and set failed state
+			// toast.error(`Failed to initialize bank connection: ${apiMessage}`);
 			if (onError) onError(apiMessage);
 		} finally {
 			setIsCreatingToken(false);
@@ -89,12 +91,10 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 	};
 
 	useEffect(() => {
-		// Only auto-retry if we haven't failed yet and retry count is low
-		if (retryCount < 2 && !hasFailed) {
-			createLinkToken();
-		}
+		// Don't auto-create token - only create when user clicks connect
+		// This prevents error toasts from showing on page load
 		// eslint-disable-next-line react-hooks/exhaustive-deps
-	}, [retryCount, hasFailed]);
+	}, []);
 
 	const onPlaidSuccess = useCallback(async (publicToken, metadata) => {
 		// Prevent duplicate requests if already connecting
@@ -148,43 +148,66 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 		clientName: import.meta.env.VITE_PLAID_CLIENT_NAME || import.meta.env.REACT_APP_PLAID_CLIENT_NAME || 'Ankfin'
 	});
 
-	const handleRetry = () => {
+	// Auto-open Plaid when token becomes ready after user interaction
+	useEffect(() => {
+		if (ready && linkToken && !isCreatingToken && !isConnecting) {
+			// Small delay to ensure everything is properly initialized
+			const timer = setTimeout(() => {
+				console.log('🚀 Auto-opening Plaid Link...');
+				open();
+			}, 500);
+			return () => clearTimeout(timer);
+		}
+	}, [ready, linkToken, isCreatingToken, isConnecting, open]);
+
+	const handleRetry = async () => {
 		setHasFailed(false);
 		setRetryCount(prev => prev + 1);
 		setLinkToken(null);
-		createLinkToken();
+		await createLinkToken();
+		// After retry, wait for token to be ready and open
+		setTimeout(() => {
+			if (ready && linkToken) {
+				open();
+			}
+		}, 1000);
 	};
 
-	const handleClick = () => {
+	const handleClick = async () => {
 		if (hasFailed) {
-			handleRetry();
+			await handleRetry();
 			return;
 		}
 
-		if (!ready || !linkToken) {
-			toast.loading('Preparing Plaid...', { id: 'plaid-prepare' });
-			setTimeout(() => toast.dismiss('plaid-prepare'), 800);
+		// Create token on demand when user clicks
+		if (!linkToken) {
+			await createLinkToken();
+			// The useEffect will handle opening when ready
 			return;
 		}
-		open();
+
+		// If we have a token, open immediately
+		if (ready && linkToken) {
+			open();
+		}
 	};
 
-	const loading = isCreatingToken || isConnecting || (!ready && !hasFailed);
+	const loading = isCreatingToken || isConnecting;
 	const buttonClass = hasFailed
 		? `w-full bg-gradient-to-r from-orange-600 to-red-600 hover:from-orange-700 hover:to-red-700 text-white font-semibold ${className}`
 		: `w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-semibold ${className}`;
 
 	return (
-		<Button onClick={handleClick} disabled={loading && !hasFailed} className={buttonClass}>
+		<Button onClick={handleClick} disabled={loading} className={buttonClass}>
 			{hasFailed ? (
 				<>
 					<CreditCard className="w-5 h-5 mr-2" />
-					Connect Bank Account
+					Retry Connection
 				</>
 			) : loading ? (
 				<>
 					<Loader2 className="w-5 h-5 mr-2 animate-spin" />
-					Preparing...
+					{isCreatingToken ? 'Preparing...' : 'Connecting...'}
 				</>
 			) : (
 				<>

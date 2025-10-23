@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Mic, MicOff, Phone, PhoneOff, Volume2, VolumeX, Activity, Sparkles, Zap, Loader2 } from 'lucide-react';
+import { Mic, MicOff, Phone, PhoneOff, Volume2, VolumeX, Activity, Sparkles, Zap, Loader2, Clock, MessageSquare } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getToken } from '../../services/storage/tokenStorage';
+import VoiceService from '../../services/api/voiceService';
 
 const API_URL = (
     import.meta.env.VITE_API_URL ||
@@ -16,11 +17,18 @@ const SILENCE_FRAMES_FOR_COMMIT = parseInt(import.meta.env.VITE_VOICE_AGENT_SILE
  * Voice Agent Component - Real-time voice conversation using OpenAI Realtime API
  * Works alongside text chat for hybrid interaction
  */
-const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null }) => {
+const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId = null }) => {
     // Connection state
     const [isConnected, setIsConnected] = useState(false);
     const [isConnecting, setIsConnecting] = useState(false);
     const [error, setError] = useState(null);
+
+    // Past session information
+    const [pastSessionInfo, setPastSessionInfo] = useState(null);
+    const [isLoadingPastSession, setIsLoadingPastSession] = useState(false);
+    
+    // Session end confirmation
+    const [sessionEnded, setSessionEnded] = useState(false);
 
     // Voice state
     const [isSpeaking, setIsSpeaking] = useState(false);
@@ -147,6 +155,31 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null }) => {
     };
 
     /**
+     * Load past session information
+     */
+    const loadPastSessionInfo = async (sessionId) => {
+        try {
+            setIsLoadingPastSession(true);
+            setError(null);
+
+            console.log('🔍 Loading past session info for:', sessionId);
+            const response = await VoiceService.getSessionInfo(sessionId);
+
+            if (response.success && response.data) {
+                setPastSessionInfo(response.data);
+                console.log('✅ Past session info loaded:', response.data);
+            } else {
+                setError(response.error || 'Failed to load past session information');
+            }
+        } catch (error) {
+            console.error('❌ Error loading past session info:', error);
+            setError('Failed to load past session information');
+        } finally {
+            setIsLoadingPastSession(false);
+        }
+    };
+
+    /**
      * Connect to voice agent
      */
     const connectToVoiceAgent = async () => {
@@ -194,7 +227,9 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null }) => {
             wsRef.current = ws;
 
             ws.onopen = () => {
-                console.log('Voice agent connected');
+                console.log('🎉 Voice agent WebSocket connected successfully');
+                console.log('📡 Session ID:', data.sessionId);
+                console.log('🔑 Token authenticated');
                 setIsConnected(true);
                 setIsConnecting(false);
                 setIsListening(true);
@@ -209,13 +244,25 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null }) => {
                 console.error('WebSocket error:', error);
                 console.error('WebSocket readyState:', ws.readyState);
                 console.error('WebSocket URL:', wsUrl);
-                setError('Connection error occurred');
+                setError('Voice connection error occurred. Please check your internet connection and try again.');
                 try { window.dispatchEvent(new CustomEvent('voice-state', { detail: { connected: false } })); } catch {}
             };
 
             ws.onclose = (event) => {
-                console.log('Voice agent disconnected');
-                console.log('Close code:', event.code, 'Reason:', event.reason);
+                console.log('🔌 Voice agent WebSocket disconnected');
+                console.log('📊 Close code:', event.code, 'Reason:', event.reason);
+                
+                // Handle different close codes
+                if (event.code === 1006) {
+                    console.warn('⚠️ Abnormal closure - connection lost unexpectedly');
+                    setError('Connection lost unexpectedly. Please try reconnecting.');
+                } else if (event.code === 1000) {
+                    console.log('✅ Normal closure');
+                } else if (event.code === 4001) {
+                    console.error('❌ Authentication failed');
+                    setError('Authentication failed. Please sign in again.');
+                }
+                
                 setIsConnected(false);
                 setIsListening(false);
                 cleanupAudio();
@@ -413,22 +460,31 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null }) => {
 
             // End session on backend
             if (sessionIdRef.current) {
-                const token = getToken();
-                await fetch(
-                    `${API_URL}/voice/session/${sessionIdRef.current}`,
-                    {
-                        method: 'DELETE',
-                        headers: {
-                            'Authorization': `Bearer ${token}`
-                        }
+                try {
+                    console.log('🔚 Ending voice session:', sessionIdRef.current);
+                    const result = await VoiceService.endSession(sessionIdRef.current);
+                    if (result.success) {
+                        console.log('✅ Voice session ended successfully:', result.data);
+                    } else {
+                        console.warn('⚠️ Failed to end voice session:', result.error);
                     }
-                );
-                sessionIdRef.current = null;
+                } catch (error) {
+                    console.error('❌ Error ending voice session:', error);
+                } finally {
+                    sessionIdRef.current = null;
+                }
             }
 
             cleanupAudio();
             setIsConnected(false);
             setIsListening(false);
+            setSessionEnded(true);
+            
+            // Show success message briefly
+            setTimeout(() => {
+                setSessionEnded(false);
+                onClose(); // Close the modal after showing success
+            }, 2000);
         } catch (err) {
             console.error('Error disconnecting:', err);
         }
@@ -478,6 +534,44 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null }) => {
 
         return () => clearInterval(interval);
     }, [isConnected]);
+
+    /**
+     * Listen for start voice session event
+     */
+    useEffect(() => {
+        const handleStartVoiceSession = () => {
+            if (isOpen && !isConnected && !isConnecting) {
+                console.log('🚀 Auto-starting voice session...');
+                connectToVoiceAgent();
+            }
+        };
+
+        window.addEventListener('start-voice-session', handleStartVoiceSession);
+        
+        return () => {
+            window.removeEventListener('start-voice-session', handleStartVoiceSession);
+        };
+    }, [isOpen, isConnected, isConnecting]);
+
+    /**
+     * Load past session info when sessionId is provided
+     */
+    useEffect(() => {
+        if (isOpen && sessionId && !isConnected && !isConnecting) {
+            console.log('🔄 Loading past session for sessionId:', sessionId);
+            loadPastSessionInfo(sessionId);
+        }
+    }, [isOpen, sessionId, isConnected, isConnecting]);
+
+    /**
+     * Cleanup when modal is closed
+     */
+    useEffect(() => {
+        if (!isOpen && isConnected) {
+            console.log('🚪 Modal closed, cleaning up voice session...');
+            disconnect();
+        }
+    }, [isOpen, isConnected]);
 
     /**
      * Cleanup on unmount
@@ -716,6 +810,109 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null }) => {
                         </div>
                     )}
 
+                    {/* Past Session Information */}
+                    {pastSessionInfo && (
+                        <motion.div
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            className="bg-gradient-to-r from-blue-50 to-purple-50 border border-blue-200 rounded-lg p-4 mb-6"
+                        >
+                            <div className="flex items-center gap-3 mb-3">
+                                <div className="p-2 bg-blue-100 rounded-lg">
+                                    <Clock className="w-5 h-5 text-blue-600" />
+                                </div>
+                                <div>
+                                    <h3 className="font-semibold text-gray-800">Past Voice Session</h3>
+                                    <p className="text-sm text-gray-600">Session ID: {pastSessionInfo.sessionId}</p>
+                                </div>
+                            </div>
+                            
+                            <div className="grid grid-cols-2 gap-4 text-sm">
+                                <div>
+                                    <span className="font-medium text-gray-700">Created:</span>
+                                    <p className="text-gray-600">
+                                        {new Date(pastSessionInfo.createdAt).toLocaleString()}
+                                    </p>
+                                </div>
+                                <div>
+                                    <span className="font-medium text-gray-700">Last Activity:</span>
+                                    <p className="text-gray-600">
+                                        {new Date(pastSessionInfo.lastActivity).toLocaleString()}
+                                    </p>
+                                </div>
+                                <div>
+                                    <span className="font-medium text-gray-700">Status:</span>
+                                    <p className={`font-medium ${pastSessionInfo.isConnected ? 'text-green-600' : 'text-gray-600'}`}>
+                                        {pastSessionInfo.isConnected ? 'Connected' : 'Disconnected'}
+                                    </p>
+                                </div>
+                                <div>
+                                    <span className="font-medium text-gray-700">Messages:</span>
+                                    <p className="text-gray-600">
+                                        {pastSessionInfo.transcripts?.length || 0} transcripts
+                                    </p>
+                                </div>
+                            </div>
+
+                            {pastSessionInfo.transcripts && pastSessionInfo.transcripts.length > 0 && (
+                                <div className="mt-4 pt-4 border-t border-blue-200">
+                                    <div className="flex items-center gap-2 mb-3">
+                                        <MessageSquare className="w-4 h-4 text-blue-600" />
+                                        <span className="font-medium text-gray-700">Session Transcripts</span>
+                                    </div>
+                                    <div className="space-y-2 max-h-32 overflow-y-auto">
+                                        {pastSessionInfo.transcripts.map((transcript, index) => (
+                                            <div
+                                                key={index}
+                                                className={`text-xs p-2 rounded ${
+                                                    transcript.role === 'user' 
+                                                        ? 'bg-blue-100 text-blue-800' 
+                                                        : 'bg-purple-100 text-purple-800'
+                                                }`}
+                                            >
+                                                <span className="font-medium">{transcript.role}:</span> {transcript.text}
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                        </motion.div>
+                    )}
+
+                    {/* Loading Past Session */}
+                    {isLoadingPastSession && (
+                        <motion.div
+                            initial={{ opacity: 0 }}
+                            animate={{ opacity: 1 }}
+                            className="bg-gray-50 border border-gray-200 rounded-lg p-4 mb-6"
+                        >
+                            <div className="flex items-center gap-3">
+                                <Loader2 className="w-5 h-5 animate-spin text-blue-600" />
+                                <span className="text-gray-700">Loading past session information...</span>
+                            </div>
+                        </motion.div>
+                    )}
+
+                    {/* Session Ended Confirmation */}
+                    {sessionEnded && (
+                        <motion.div
+                            initial={{ opacity: 0, scale: 0.9 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.9 }}
+                            className="bg-green-50 border border-green-200 rounded-lg p-4 mb-6"
+                        >
+                            <div className="flex items-center gap-3">
+                                <div className="p-2 bg-green-100 rounded-lg">
+                                    <PhoneOff className="w-5 h-5 text-green-600" />
+                                </div>
+                                <div>
+                                    <h3 className="font-semibold text-green-800">Session Ended Successfully</h3>
+                                    <p className="text-sm text-green-600">Voice session has been saved and closed.</p>
+                                </div>
+                            </div>
+                        </motion.div>
+                    )}
+
                     {/* Transcripts */}
                     <div className="space-y-4">
                         {transcripts.map((transcript, index) => (
@@ -778,7 +975,7 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null }) => {
                                     >
                                         <Loader2 className="w-5 h-5" />
                                     </motion.div>
-                                    Connecting...
+                                    Initializing Voice Session...
                                 </>
                             ) : (
                                 <>

@@ -28,10 +28,14 @@ export default function Dashboard() {
     plaidDerivedData,
     plaidLoading,
     plaidError,
+    plaidItems,
+    plaidItemsLoading,
+    plaidItemsError,
     transactions: realTransactions,
     transactionsLoading,
     transactionsError,
     refetchPlaid,
+    refetchPlaidItems,
     refetchTransactions,
     refetchAll
   } = useFinancialDataContext();

@@ -52,6 +52,7 @@ export default function Chat() {
 
   // Voice Agent state
   const [isVoiceAgentOpen, setIsVoiceAgentOpen] = useState(false);
+  const [selectedVoiceSessionId, setSelectedVoiceSessionId] = useState(null);
 
   // Speech Synthesis state
   const [ttsEnabled, setTtsEnabled] = useState(true);
@@ -363,6 +364,15 @@ export default function Chat() {
 
   const handleConversationSelect = async (conversation) => {
     setSelectedConversation(conversation);
+    
+    // Check if this is a voice session conversation
+    if (conversation.type === 'voice' && conversation.sessionId) {
+      console.log('🎤 Voice session conversation selected:', conversation.sessionId);
+      setSelectedVoiceSessionId(conversation.sessionId);
+      setIsVoiceAgentOpen(true);
+      return;
+    }
+    
     setIsLoading(true);
     try {
       // Prefer the dedicated endpoint to fetch a conversation thread
@@ -819,7 +829,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
 
   return (
     <div className="min-h-screen p-6 bg-[#f2ebfa]">
-      <div className="max-w-6xl mx-auto">
+      <div className="max-w-7xl mx-auto">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -854,7 +864,14 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                 <div className="ml-auto flex gap-2 items-center">
                   {/* Voice Chat Button */}
                   <VoiceChatButton
-                    onClick={() => setIsVoiceAgentOpen(true)}
+                    onClick={() => {
+                      setIsVoiceAgentOpen(true);
+                      // Start voice session immediately when button is clicked
+                      setTimeout(() => {
+                        // Trigger voice session start after modal opens
+                        window.dispatchEvent(new CustomEvent('start-voice-session'));
+                      }, 100);
+                    }}
                     isActive={isVoiceAgentOpen}
                     size="sm"
                     showAIPowered={false}
@@ -884,14 +901,14 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                     <h3 className="font-semibold text-gray-800">Conversations</h3>
                     <p className="text-sm text-gray-500">{conversations.length} conversations</p>
                   </div>
-                  <div className="flex-1 overflow-y-auto">
+                  <div className="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100">
                     {/* Show current active chat if it has messages */}
                     {messages.length > 0 && currentChatId && (
                       <div className="p-4 border-b border-gray-100 bg-indigo-50 border-indigo-200">
                         <div className="flex items-start justify-between">
                           <div className="flex-1 min-w-0">
                             <h4 className="font-medium text-gray-900 truncate">
-                              Financial Chat - {new Date().toLocaleDateString()}
+                              Voice Chat - {new Date().toLocaleDateString()}
                             </h4>
                             <p className="text-sm text-gray-500 mt-1 line-clamp-2">
                               {messages[messages.length - 1]?.message || 'No messages yet'}
@@ -916,7 +933,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                       >
                         <div className="flex items-start justify-between">
                           <div className="flex-1 min-w-0">
-                            <h4 className="font-medium text-gray-900 truncate">{conversation.title}</h4>
+                            <h4 className="font-medium text-gray-900 truncate">Voice Chat - {new Date(conversation.updatedAt).toLocaleDateString()}</h4>
                             <p className="text-sm text-gray-500 mt-1 line-clamp-2">
                               {conversation.lastMessage?.message || 'No messages yet'}
                             </p>
@@ -943,7 +960,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
 
               {/* Messages Area */}
               <div className="flex-1 flex flex-col">
-                <div className="flex-1 overflow-y-auto p-6 space-y-6">
+                <div className="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 p-6 space-y-6">
                   <AnimatePresence>
                     {messages.map((message, index) => (
                       <motion.div
@@ -1118,9 +1135,13 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
       {/* Voice Agent Modal */}
       <VoiceAgent
         isOpen={isVoiceAgentOpen}
-        onClose={() => setIsVoiceAgentOpen(false)}
+        onClose={() => {
+          setIsVoiceAgentOpen(false);
+          setSelectedVoiceSessionId(null);
+        }}
         userId={authUser?.id}
         conversationId={currentChatId}
+        sessionId={selectedVoiceSessionId}
       />
     </div>
   );

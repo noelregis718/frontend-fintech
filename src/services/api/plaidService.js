@@ -232,11 +232,23 @@ export class PlaidService {
 	}
 
 	// Search for Financial Institutions - Backend proxy only
-	static async searchInstitutions(query) {
+	static async searchInstitutions(query, options = {}) {
 		console.log('🚀 PlaidService.searchInstitutions - Backend proxy only');
 		
 		try {
-			const response = await apiClient.get(`/plaid/institutions/search?q=${encodeURIComponent(query)}`);
+			// Build query parameters according to API specification
+			const params = new URLSearchParams();
+			params.append('query', query);
+			
+			// Add optional parameters if provided
+			if (options.products) {
+				params.append('products', options.products);
+			}
+			if (options.country_codes) {
+				params.append('country_codes', options.country_codes);
+			}
+			
+			const response = await apiClient.get(`/plaid/institutions/search?${params.toString()}`);
 			
 			console.log('✅ PlaidService.searchInstitutions - Success:', response.data);
 			
@@ -252,6 +264,112 @@ export class PlaidService {
 				success: false,
 				data: null,
 				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to search institutions'
+			};
+		}
+	}
+
+	// Get Liabilities Data (Credit Cards, Mortgages, Student Loans) - Backend proxy only
+	static async getLiabilities(plaidItemId = null) {
+		console.log('🚀 PlaidService.getLiabilities - Backend proxy only');
+		
+		try {
+			const endpoint = plaidItemId 
+				? `/plaid/items/${plaidItemId}/liabilities`
+				: '/plaid/liabilities';
+			const response = await apiClient.get(endpoint);
+			
+			console.log('✅ PlaidService.getLiabilities - Success:', response.data);
+			
+			return {
+				success: true,
+				data: response.data,
+				message: 'Liabilities data fetched successfully'
+			};
+		} catch (error) {
+			console.error('❌ PlaidService.getLiabilities - Error:', error.response?.data || error.message);
+			
+			return {
+				success: false,
+				data: null,
+				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to fetch liabilities data'
+			};
+		}
+	}
+
+	// Get Recurring Transactions (Bills/Subscriptions) - Backend proxy only
+	static async getRecurringTransactions(plaidItemId = null) {
+		console.log('🚀 PlaidService.getRecurringTransactions - Backend proxy only');
+		
+		try {
+			const endpoint = plaidItemId 
+				? `/plaid/items/${plaidItemId}/recurring`
+				: '/plaid/recurring';
+			const response = await apiClient.get(endpoint);
+			
+			console.log('✅ PlaidService.getRecurringTransactions - Success:', response.data);
+			
+			return {
+				success: true,
+				data: response.data,
+				message: 'Recurring transactions fetched successfully'
+			};
+		} catch (error) {
+			console.error('❌ PlaidService.getRecurringTransactions - Error:', error.response?.data || error.message);
+			
+			return {
+				success: false,
+				data: null,
+				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to fetch recurring transactions'
+			};
+		}
+	}
+
+	// Get Auth Data (Routing/Account Numbers) for ACH Transfers - Backend proxy only
+	static async getItemAuth(plaidItemId) {
+		console.log('🚀 PlaidService.getItemAuth - Backend proxy only');
+		
+		try {
+			const response = await apiClient.get(`/plaid/items/${plaidItemId}/auth`);
+			
+			console.log('✅ PlaidService.getItemAuth - Success:', response.data);
+			
+			return {
+				success: true,
+				data: response.data,
+				message: 'Auth data fetched successfully'
+			};
+		} catch (error) {
+			console.error('❌ PlaidService.getItemAuth - Error:', error.response?.data || error.message);
+			
+			return {
+				success: false,
+				data: null,
+				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to fetch auth data'
+			};
+		}
+	}
+
+	// Handle Plaid Webhooks - Backend proxy only
+	static async handleWebhook(payload) {
+		console.log('🚀 PlaidService.handleWebhook - Backend proxy only');
+		
+		try {
+			const response = await apiClient.post('/plaid/webhook', payload);
+			
+			console.log('✅ PlaidService.handleWebhook - Success:', response.data);
+			
+			return {
+				success: true,
+				data: response.data,
+				message: 'Webhook handled successfully'
+			};
+		} catch (error) {
+			console.error('❌ PlaidService.handleWebhook - Error:', error.response?.data || error.message);
+			
+			return {
+				success: false,
+				data: null,
+				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to handle webhook'
 			};
 		}
 	}

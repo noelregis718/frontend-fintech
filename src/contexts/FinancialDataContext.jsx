@@ -45,12 +45,27 @@ export const FinancialDataProvider = ({ children }) => {
     loading: false,
     error: null
   });
+
+  // New state for liabilities and recurring transactions
+  const [liabilitiesData, setLiabilitiesData] = useState({
+    liabilities: [],
+    loading: false,
+    error: null
+  });
+
+  const [recurringTransactionsData, setRecurringTransactionsData] = useState({
+    recurring: [],
+    loading: false,
+    error: null
+  });
   
   // Track if data is already being fetched to prevent multiple calls
   const [isFetchingPlaid, setIsFetchingPlaid] = useState(false);
   const [isFetchingTransactions, setIsFetchingTransactions] = useState(false);
   const [isFetchingPlaidItems, setIsFetchingPlaidItems] = useState(false);
   const [isFetchingReceipts, setIsFetchingReceipts] = useState(false);
+  const [isFetchingLiabilities, setIsFetchingLiabilities] = useState(false);
+  const [isFetchingRecurring, setIsFetchingRecurring] = useState(false);
 
   // Fetch Plaid balance data
   const fetchPlaidData = useCallback(async () => {
@@ -165,35 +180,123 @@ export const FinancialDataProvider = ({ children }) => {
     }
   }, [isAuthenticated, isFetchingReceipts]);
 
+  // Fetch liabilities data
+  const fetchLiabilitiesData = useCallback(async () => {
+    if (!isAuthenticated || isFetchingLiabilities) return;
+    
+    setIsFetchingLiabilities(true);
+    setLiabilitiesData(prev => ({ ...prev, loading: true, error: null }));
+    
+    try {
+      const response = await PlaidService.getLiabilities();
+      
+      if (response.success && response.data) {
+        setLiabilitiesData({
+          liabilities: response.data.liabilities || response.data || [],
+          loading: false,
+          error: null
+        });
+      } else {
+        setLiabilitiesData({
+          liabilities: [],
+          loading: false,
+          error: response.error || 'No liabilities data available'
+        });
+      }
+    } catch (error) {
+      setLiabilitiesData(prev => ({
+        ...prev,
+        loading: false,
+        error: error.message || 'Failed to fetch liabilities data'
+      }));
+    } finally {
+      setIsFetchingLiabilities(false);
+    }
+  }, [isAuthenticated, isFetchingLiabilities]);
+
+  // Fetch recurring transactions data
+  const fetchRecurringTransactionsData = useCallback(async () => {
+    if (!isAuthenticated || isFetchingRecurring) return;
+    
+    setIsFetchingRecurring(true);
+    setRecurringTransactionsData(prev => ({ ...prev, loading: true, error: null }));
+    
+    try {
+      const response = await PlaidService.getRecurringTransactions();
+      
+      if (response.success && response.data) {
+        setRecurringTransactionsData({
+          recurring: response.data.recurring || response.data || [],
+          loading: false,
+          error: null
+        });
+      } else {
+        setRecurringTransactionsData({
+          recurring: [],
+          loading: false,
+          error: response.error || 'No recurring transactions data available'
+        });
+      }
+    } catch (error) {
+      setRecurringTransactionsData(prev => ({
+        ...prev,
+        loading: false,
+        error: error.message || 'Failed to fetch recurring transactions data'
+      }));
+    } finally {
+      setIsFetchingRecurring(false);
+    }
+  }, [isAuthenticated, isFetchingRecurring]);
+
   // Skip separate Plaid items fetching - use data from balance service instead
   const fetchPlaidItemsData = useCallback(async () => {
-    // Skip this to avoid duplicate API calls - use balance data instead
-    setPlaidItemsData({
-      items: plaidData.accounts || [],
-      balances: [],
-      loading: false,
-      error: null
-    });
-  }, [plaidData.accounts]);
-
-  // Update Plaid items data when Plaid data changes (separate effect to avoid circular dependency)
-  useEffect(() => {
-    if (plaidData.accounts && plaidData.accounts.length > 0) {
-      setPlaidItemsData({
-        items: plaidData.accounts,
-        balances: [],
+    if (!isAuthenticated || isFetchingPlaidItems) return;
+    
+    setIsFetchingPlaidItems(true);
+    setPlaidItemsData(prev => ({ ...prev, loading: true, error: null }));
+    
+    try {
+      console.log('🔍 Fetching Plaid items data...');
+      const response = await PlaidService.getItems();
+      
+      if (response.success && response.data) {
+        setPlaidItemsData({
+          items: response.data.data || response.data || [],
+          balances: [],
+          loading: false,
+          error: null
+        });
+        console.log('✅ Plaid items fetched successfully:', response.data);
+      } else {
+        setPlaidItemsData({
+          items: [],
+          balances: [],
+          loading: false,
+          error: response.error || 'No Plaid items available'
+        });
+        console.log('⚠️ No Plaid items found:', response.error);
+      }
+    } catch (error) {
+      setPlaidItemsData(prev => ({
+        ...prev,
         loading: false,
-        error: null
-      });
+        error: error.message || 'Failed to fetch Plaid items'
+      }));
+      console.error('❌ Error fetching Plaid items:', error);
+    } finally {
+      setIsFetchingPlaidItems(false);
     }
-  }, [plaidData.accounts]);
+  }, [isAuthenticated, isFetchingPlaidItems]);
+
+  // Note: Plaid items data is now fetched directly from the API via fetchPlaidItemsData()
 
   // Initial data fetch when authenticated - simplified to avoid multiple calls
   useEffect(() => {
     if (isAuthenticated && !authLoading) {
-      // Fetch only the essential data to avoid multiple API calls
+      // Fetch all essential data including Plaid items
       Promise.all([
         fetchPlaidData(),
+        fetchPlaidItemsData(),
         fetchTransactionsData(),
         fetchReceiptsData()
       ]).catch(error => {
@@ -258,12 +361,14 @@ export const FinancialDataProvider = ({ children }) => {
         fetchPlaidData(),
         fetchTransactionsData(),
         fetchPlaidItemsData(),
-        fetchReceiptsData()
+        fetchReceiptsData(),
+        fetchLiabilitiesData(),
+        fetchRecurringTransactionsData()
       ]).catch(error => {
         // Silent error handling
       });
     }
-  }, [isAuthenticated, fetchPlaidData, fetchTransactionsData, fetchPlaidItemsData, fetchReceiptsData]);
+  }, [isAuthenticated, fetchPlaidData, fetchTransactionsData, fetchPlaidItemsData, fetchReceiptsData, fetchLiabilitiesData, fetchRecurringTransactionsData]);
 
   // Convert receipts to transaction format and merge with Plaid transactions
   const allTransactions = React.useMemo(() => {
@@ -323,6 +428,18 @@ export const FinancialDataProvider = ({ children }) => {
     receiptsLoading: receiptsData.loading,
     receiptsError: receiptsData.error,
     refetchReceipts: refetchReceiptsData,
+
+    // Liabilities data (credit cards, mortgages, student loans)
+    liabilities: liabilitiesData.liabilities,
+    liabilitiesLoading: liabilitiesData.loading,
+    liabilitiesError: liabilitiesData.error,
+    refetchLiabilities: fetchLiabilitiesData,
+
+    // Recurring transactions data (bills, subscriptions)
+    recurringTransactions: recurringTransactionsData.recurring,
+    recurringLoading: recurringTransactionsData.loading,
+    recurringError: recurringTransactionsData.error,
+    refetchRecurring: fetchRecurringTransactionsData,
     
     // Combined refresh function
     refetchAll: refetchAllData,

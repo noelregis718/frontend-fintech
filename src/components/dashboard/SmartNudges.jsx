@@ -23,6 +23,7 @@ import {
   Search
 } from "lucide-react";
 import { useFinancialDataContext } from '../../contexts/FinancialDataContext';
+import { createPortal } from 'react-dom';
 
 export default function SmartNudges({ onAdvancedSearch, transactions: passedTransactions, loading: passedLoading, error: passedError }) {
   const [txLoading, setTxLoading] = React.useState(false);
@@ -37,6 +38,7 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
   const [showCreate, setShowCreate] = React.useState(false);
   const [createLoading, setCreateLoading] = React.useState(false);
   const [analytics, setAnalytics] = React.useState(null);
+  const [analyticsLoading, setAnalyticsLoading] = React.useState(false);
   // Popup-specific state
   const [popupPeriod, setPopupPeriod] = React.useState('week');
   const [popupAnalytics, setPopupAnalytics] = React.useState(null);
@@ -89,15 +91,30 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
   }, [popupAnalytics]);
 
   const fetchAnalytics = React.useCallback(async () => {
+    // Prevent multiple simultaneous calls
+    if (analyticsLoading) {
+      console.log('📊 Analytics already loading, skipping duplicate call');
+      return;
+    }
+    
+    setAnalyticsLoading(true);
     try {
       const res = await TransactionService.getAnalytics('month');
       const data = res?.data || res; // support { success, data }
       setAnalytics(data || null);
     } catch (e) {
-      // keep silent in UI; analytics is optional
-      setAnalytics(null);
+      // Handle 404 gracefully - analytics endpoint may not be implemented yet
+      if (e?.response?.status === 404) {
+        console.log('📊 Analytics endpoint not available yet, using fallback data');
+        setAnalytics(null);
+      } else {
+        console.warn('⚠️ Analytics fetch failed:', e.message);
+        setAnalytics(null);
+      }
+    } finally {
+      setAnalyticsLoading(false);
     }
-  }, []);
+  }, [analyticsLoading]);
   const loadTransactionDetails = React.useCallback(async (id) => {
     if (!id) return;
     try {
@@ -944,9 +961,9 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
         </div>
         )}
 
-        {/* Add Transaction popup with overlay */}
-        {showCreate && (
-          <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4" onClick={() => setShowCreate(false)}>
+        {/* Add Transaction popup with overlay (rendered via portal like Dialog) */}
+        {showCreate && typeof document !== 'undefined' && createPortal(
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={() => setShowCreate(false)}>
             <div className="w-[92vw] max-w-xl bg-white border border-gray-200 rounded-xl shadow-2xl" onClick={(e)=>e.stopPropagation()}>
             <div className="flex items-center justify-between p-4 border-b border-gray-200">
               <h3 className="text-sm font-semibold text-gray-900">Create Transaction</h3>
@@ -1046,7 +1063,8 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
               </div>
             </form>
           </div>
-        </div>
+        </div>,
+          document.body
         )}
 
         {/* Edit Transaction popup with overlay */}

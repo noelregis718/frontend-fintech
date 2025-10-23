@@ -58,8 +58,7 @@ const navigationItems = [
   {
     title: "AI Assistant",
     url: createPageUrl("Chat"),
-    icon: Brain,
-    badge: "AI"
+    icon: Brain
   },
   {
     title: "Cash Flow",
