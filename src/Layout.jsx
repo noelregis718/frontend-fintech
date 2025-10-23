@@ -217,7 +217,7 @@ const Layout = React.memo(function Layout({ children, currentPageName }) {
           }
         `}
       </style>
-       <div className="min-h-screen flex w-full bg-slate-50">
+       <div className="min-h-screen flex w-full">
      <Sidebar className={isSidebarMinimized ? "w-16" : "w-64"}>
           <SidebarHeader className="p-3 border-b flex-shrink-0">
             {!isSidebarMinimized ? (
@@ -344,32 +344,7 @@ const Layout = React.memo(function Layout({ children, currentPageName }) {
           
         </Sidebar>
 
-        <main className="flex-1 flex flex-col bg-slate-50">
-          <header className="bg-white border-b px-6 py-4 md:hidden">
-            <div className="flex items-center justify-between">
-              <SidebarTrigger className="hover:bg-slate-100 p-2 rounded-lg transition-colors duration-200 text-gray-800" />
-              <div className="flex items-center gap-3">
-                <Button variant="ghost" size="icon" className="relative text-gray-600 hover:bg-slate-100">
-                  <Bell className="w-5 h-5" />
-                  <Badge className="absolute -top-1 -right-1 w-3 h-3 p-0 bg-red-500 animate-pulse border-2 border-white" />
-                </Button>
-                {isAuthenticated && (
-                  <>
-                    <UserAvatar size="sm" onClick={() => navigate('/user')} refreshTrigger={0} />
-                    <Button 
-                      variant="outline" 
-                      size="sm" 
-                      onClick={handleLogout}
-                      disabled={isLoggingOut}
-                    >
-                      {isLoggingOut ? 'Logging out...' : 'Logout'}
-                    </Button>
-                  </>
-                )}
-              </div>
-            </div>
-          </header>
-
+        <main className="flex-1 flex flex-col">
           <div className="flex-1 overflow-auto">
             {children}
           </div>

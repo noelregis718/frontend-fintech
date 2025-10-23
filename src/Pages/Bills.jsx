@@ -36,6 +36,8 @@ import FloatingChatButton from "../components/chat/FloatingChatButton";
 import { useBills } from "../hooks/useBills";
 import { useAuth } from "../services/auth/AuthContext";
 import { toast } from "react-hot-toast";
+import StripeCustomerSetup from "../components/stripe/StripeCustomerSetup";
+import StripePaymentModal from "../components/stripe/StripePaymentModal";
 
 // Error boundary component
 class BillsErrorBoundary extends React.Component {
@@ -151,6 +153,10 @@ function Bills() {
   // Bill payment form state
   const [showPaymentForm, setShowPaymentForm] = useState(false);
   const [billToPay, setBillToPay] = useState(null);
+  
+  // Stripe payment modal state
+  const [showStripePaymentModal, setShowStripePaymentModal] = useState(false);
+  const [billToPayWithStripe, setBillToPayWithStripe] = useState(null);
   const [paymentFormData, setPaymentFormData] = useState({
     paidAmount: '',
     paidDate: ''
@@ -879,6 +885,38 @@ function Bills() {
     setPaymentFormError('');
   };
 
+  // Handle Stripe payment - open Stripe payment modal
+  const handleStripePayment = (bill) => {
+    console.log('🔄 handleStripePayment - Opening Stripe payment modal for bill:', bill);
+    setBillToPayWithStripe(bill);
+    setShowStripePaymentModal(true);
+  };
+
+  // Handle successful Stripe payment
+  const handleStripePaymentSuccess = (paymentData) => {
+    console.log('✅ handleStripePaymentSuccess - Payment successful:', paymentData);
+    
+    // Mark bill as paid optimistically
+    setPaidBills(prev => {
+      const newSet = new Set(prev).add(paymentData.billId);
+      console.log('✅ Optimistic update: Bill marked as paid via Stripe', {
+        billId: paymentData.billId,
+        paidBills: Array.from(newSet)
+      });
+      return newSet;
+    });
+    
+    // Close modal
+    setShowStripePaymentModal(false);
+    setBillToPayWithStripe(null);
+    
+    // Show success message
+    toast.success(`Payment of $${(paymentData.amount / 100).toFixed(2)} processed successfully!`);
+    
+    // Refresh bills list
+    refetch();
+  };
+
   // Handle payment form submission
   const handlePaymentSubmit = async (e) => {
     e.preventDefault();
@@ -1157,6 +1195,19 @@ function Bills() {
             )}
           </div>
         </div>
+
+        {/* Stripe Customer Setup */}
+        <StripeCustomerSetup 
+          onCustomerReady={(customerData) => {
+            console.log('✅ Stripe customer ready:', customerData);
+            toast.success('Payment processing ready!');
+          }}
+          onError={(error) => {
+            console.error('❌ Stripe customer setup error:', error);
+            toast.error('Payment setup failed: ' + error);
+          }}
+          className="mb-4"
+        />
 
         {/* Filters Section */}
         <div className="flex flex-wrap items-center gap-3">
@@ -1642,6 +1693,16 @@ function Bills() {
 
                     <div className="flex items-center justify-between pt-4 border-t border-gray-200">
                       <div className="flex gap-2">
+                        {getEffectiveStatus(bill) !== 'paid' && (
+                          <Button
+                            size="sm"
+                            onClick={() => handleStripePayment(bill)}
+                            className="text-xs bg-purple-600 hover:bg-purple-700 text-white"
+                          >
+                            <CreditCard className="w-3 h-3 mr-1" />
+                            Pay with Stripe
+                          </Button>
+                        )}
                         <Button
                           variant="outline"
                           size="sm"
@@ -1849,7 +1910,7 @@ function Bills() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-x-0 top-14 bottom-0 bg-white z-50 overflow-hidden"
+              className="fixed inset-0 bg-black/60 z-50 overflow-hidden"
               onClick={handleCloseAiModal}
             >
               <motion.div
@@ -2868,6 +2929,17 @@ function Bills() {
             </motion.div>
           )}
         </AnimatePresence>
+
+        {/* Stripe Payment Modal */}
+        <StripePaymentModal
+          isOpen={showStripePaymentModal}
+          onClose={() => {
+            setShowStripePaymentModal(false);
+            setBillToPayWithStripe(null);
+          }}
+          bill={billToPayWithStripe}
+          onPaymentSuccess={handleStripePaymentSuccess}
+        />
       </div>
     </div>
   );

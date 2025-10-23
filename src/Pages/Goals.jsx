@@ -10,6 +10,7 @@ import { Textarea } from "../components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Progress } from "../components/ui/progress";
 import { Badge } from "../components/ui/badge";
+import DatePicker from "../components/ui/datePicker";
 import {
   Target,
   Plus,
@@ -651,12 +652,10 @@ export default function Goals() {
                   </div>
                   <div>
                     <Label htmlFor="target_date">Target Date</Label>
-                    <Input
-                      id="target_date"
-                      type="date"
+                    <DatePicker
                       value={formData.target_date}
-                      onChange={(e) => setFormData({ ...formData, target_date: e.target.value })}
-                      required
+                      onChange={(val) => setFormData({ ...formData, target_date: val })}
+                      placeholder="Select target date"
                     />
                   </div>
                   <div>

@@ -1,0 +1,287 @@
+import apiClient from './apiClient';
+
+/**
+ * Stripe Service
+ * Handles all Stripe payment processing API calls
+ */
+export class StripeService {
+	/**
+	 * Create or retrieve Stripe customer for current user
+	 * @returns {Promise<Object>} Customer data with customerId, email, and name
+	 */
+	static async createOrRetrieveCustomer() {
+		console.log('🚀 StripeService.createOrRetrieveCustomer - Creating/retrieving Stripe customer');
+		
+		try {
+			const response = await apiClient.post('/stripe/customer');
+			
+			console.log('✅ StripeService.createOrRetrieveCustomer - Success:', response.data);
+			
+			return {
+				success: true,
+				data: response.data,
+				message: 'Stripe customer created/retrieved successfully'
+			};
+		} catch (error) {
+			console.error('❌ StripeService.createOrRetrieveCustomer - Error:', error.response?.data || error.message);
+			
+			return {
+				success: false,
+				data: null,
+				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to create/retrieve Stripe customer'
+			};
+		}
+	}
+
+	/**
+	 * Create a payment intent for a bill
+	 * @param {string} billId - Bill ID to create payment intent for
+	 * @returns {Promise<Object>} Payment intent data with clientSecret, paymentIntentId, amount, and currency
+	 */
+	static async createPaymentIntent(billId) {
+		console.log('🚀 StripeService.createPaymentIntent - Creating payment intent for bill:', billId);
+		
+		try {
+			const response = await apiClient.post('/stripe/payments/create-intent', {
+				billId: billId,
+				return_url: window.location.origin // Required for redirect-based payment methods
+			});
+			
+			console.log('✅ StripeService.createPaymentIntent - Success:', response.data);
+			
+			return {
+				success: true,
+				data: response.data,
+				message: 'Payment intent created successfully'
+			};
+		} catch (error) {
+			console.error('❌ StripeService.createPaymentIntent - Error:', error.response?.data || error.message);
+			
+			return {
+				success: false,
+				data: null,
+				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to create payment intent'
+			};
+		}
+	}
+
+	/**
+	 * Confirm a payment intent
+	 * @param {Object} confirmationData - Payment confirmation details
+	 * @param {string} confirmationData.paymentIntentId - Payment intent ID
+	 * @param {string} confirmationData.paymentMethodId - Payment method ID
+	 * @returns {Promise<Object>} Payment confirmation result
+	 */
+	static async confirmPayment(confirmationData) {
+		console.log('🚀 StripeService.confirmPayment - Confirming payment:', confirmationData);
+		
+		try {
+			// Include return_url for redirect-based payment methods
+			const requestData = {
+				paymentIntentId: confirmationData.paymentIntentId,
+				paymentMethodId: confirmationData.paymentMethodId,
+				return_url: window.location.origin // Required for redirect-based payment methods
+			};
+			
+			console.log('🔄 StripeService.confirmPayment - Request data with return_url:', requestData);
+			
+			const response = await apiClient.post('/stripe/payments/confirm', requestData);
+			
+			console.log('✅ StripeService.confirmPayment - Success:', response.data);
+			
+			return {
+				success: true,
+				data: response.data,
+				message: 'Payment confirmed successfully'
+			};
+		} catch (error) {
+			console.error('❌ StripeService.confirmPayment - Error:', error.response?.data || error.message);
+			
+			return {
+				success: false,
+				data: null,
+				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to confirm payment'
+			};
+		}
+	}
+
+	/**
+	 * Get payment status
+	 * @param {string} paymentIntentId - Payment intent ID
+	 * @returns {Promise<Object>} Payment status data
+	 */
+	static async getPaymentStatus(paymentIntentId) {
+		console.log('🚀 StripeService.getPaymentStatus - Getting payment status:', paymentIntentId);
+		
+		try {
+			const response = await apiClient.get(`/stripe/payments/${paymentIntentId}/status`);
+			
+			console.log('✅ StripeService.getPaymentStatus - Success:', response.data);
+			
+			return {
+				success: true,
+				data: response.data,
+				message: 'Payment status retrieved successfully'
+			};
+		} catch (error) {
+			console.error('❌ StripeService.getPaymentStatus - Error:', error.response?.data || error.message);
+			
+			return {
+				success: false,
+				data: null,
+				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to get payment status'
+			};
+		}
+	}
+
+	/**
+	 * Handle redirect-based payment methods
+	 * @param {string} paymentIntentId - Payment intent ID
+	 * @returns {Promise<Object>} Redirect URL or confirmation result
+	 */
+	static async handleRedirectPayment(paymentIntentId) {
+		console.log('🚀 StripeService.handleRedirectPayment - Handling redirect payment:', paymentIntentId);
+		
+		try {
+			const response = await apiClient.post('/stripe/payments/redirect', {
+				paymentIntentId: paymentIntentId,
+				return_url: window.location.origin
+			});
+			
+			console.log('✅ StripeService.handleRedirectPayment - Success:', response.data);
+			
+			return {
+				success: true,
+				data: response.data,
+				message: 'Redirect payment handled successfully'
+			};
+		} catch (error) {
+			console.error('❌ StripeService.handleRedirectPayment - Error:', error.response?.data || error.message);
+			
+			return {
+				success: false,
+				data: null,
+				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to handle redirect payment'
+			};
+		}
+	}
+
+	/**
+	 * Get saved payment methods for user
+	 * @returns {Promise<Object>} List of saved payment methods
+	 */
+	static async getPaymentMethods() {
+		console.log('🚀 StripeService.getPaymentMethods - Getting saved payment methods');
+		
+		try {
+			const response = await apiClient.get('/stripe/payment-methods');
+			
+			console.log('✅ StripeService.getPaymentMethods - Success:', response.data);
+			
+			return {
+				success: true,
+				data: response.data,
+				message: 'Payment methods retrieved successfully'
+			};
+		} catch (error) {
+			console.error('❌ StripeService.getPaymentMethods - Error:', error.response?.data || error.message);
+			
+			return {
+				success: false,
+				data: null,
+				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to get payment methods'
+			};
+		}
+	}
+
+	/**
+	 * Save a payment method for future use
+	 * @param {Object} paymentMethodData - Payment method details
+	 * @param {string} paymentMethodData.paymentMethodId - Payment method ID to save
+	 * @param {boolean} paymentMethodData.setAsDefault - Whether to set as default payment method
+	 * @returns {Promise<Object>} Saved payment method data
+	 */
+	static async savePaymentMethod(paymentMethodData) {
+		console.log('🚀 StripeService.savePaymentMethod - Saving payment method:', paymentMethodData);
+		
+		try {
+			const response = await apiClient.post('/stripe/payment-methods/save', paymentMethodData);
+			
+			console.log('✅ StripeService.savePaymentMethod - Success:', response.data);
+			
+			return {
+				success: true,
+				data: response.data,
+				message: 'Payment method saved successfully'
+			};
+		} catch (error) {
+			console.error('❌ StripeService.savePaymentMethod - Error:', error.response?.data || error.message);
+			
+			return {
+				success: false,
+				data: null,
+				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to save payment method'
+			};
+		}
+	}
+
+	/**
+	 * Create a subscription for recurring bill payments
+	 * @param {Object} subscriptionData - Subscription details
+	 * @param {string} subscriptionData.billId - Bill ID
+	 * @param {string} subscriptionData.paymentMethodId - Payment method ID for subscription
+	 * @returns {Promise<Object>} Subscription data
+	 */
+	static async createSubscription(subscriptionData) {
+		console.log('🚀 StripeService.createSubscription - Creating subscription:', subscriptionData);
+		
+		try {
+			const response = await apiClient.post('/stripe/subscriptions/create', subscriptionData);
+			
+			console.log('✅ StripeService.createSubscription - Success:', response.data);
+			
+			return {
+				success: true,
+				data: response.data,
+				message: 'Subscription created successfully'
+			};
+		} catch (error) {
+			console.error('❌ StripeService.createSubscription - Error:', error.response?.data || error.message);
+			
+			return {
+				success: false,
+				data: null,
+				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to create subscription'
+			};
+		}
+	}
+
+	/**
+	 * Cancel a subscription
+	 * @param {string} subscriptionId - Subscription ID
+	 * @returns {Promise<Object>} Cancellation result
+	 */
+	static async cancelSubscription(subscriptionId) {
+		console.log('🚀 StripeService.cancelSubscription - Cancelling subscription:', subscriptionId);
+		
+		try {
+			const response = await apiClient.post(`/stripe/subscriptions/${subscriptionId}/cancel`);
+			
+			console.log('✅ StripeService.cancelSubscription - Success:', response.data);
+			
+			return {
+				success: true,
+				data: response.data,
+				message: 'Subscription cancelled successfully'
+			};
+		} catch (error) {
+			console.error('❌ StripeService.cancelSubscription - Error:', error.response?.data || error.message);
+			
+			return {
+				success: false,
+				data: null,
+				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to cancel subscription'
+			};
+		}
+	}
+}
