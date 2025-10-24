@@ -308,13 +308,13 @@ export default function Budget() {
   }
 
   return (
-    <div className="min-h-screen p-6 space-y-6 bg-[#f2ebfa]">
+    <div className="min-h-screen p-4 space-y-4 bg-[#f2ebfa]">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mb-8"
+          className="mb-4"
         >
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-3">
@@ -347,7 +347,7 @@ export default function Budget() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
-          className="mb-8"
+          className="mb-4"
         >
           <Card className="border border-gray-200 shadow-sm">
             <CardHeader className="bg-white border-b rounded-t-lg">
@@ -375,45 +375,45 @@ export default function Budget() {
                   exit={{ opacity: 0, height: 0 }}
                   transition={{ duration: 0.3 }}
                 >
-                  <CardContent className="p-6">
+                  <CardContent className="p-4">
                     {budgetData ? (
                       <>
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                         {/* Budget vs Actual */}
                         <div className="text-center">
-                          <div className="text-2xl font-bold text-gray-900 mb-2">
+                          <div className="text-xl font-bold text-gray-900 mb-1">
                             {formatCurrency(budgetData.totalBudget || 0)}
                           </div>
-                          <div className="text-sm text-gray-600">Total Budget</div>
+                          <div className="text-xs text-gray-600">Total Budget</div>
                         </div>
                         
                         <div className="text-center">
-                          <div className="text-2xl font-bold text-gray-900 mb-2">
+                          <div className="text-xl font-bold text-gray-900 mb-1">
                             {formatCurrency(budgetData.totalSpending || 0)}
                           </div>
-                          <div className="text-sm text-gray-600">Actual Spending</div>
+                          <div className="text-xs text-gray-600">Actual Spending</div>
                         </div>
                         
                         <div className="text-center">
-                          <div className={`text-2xl font-bold mb-2 ${getBudgetStatusColor()}`}>
+                          <div className={`text-xl font-bold mb-1 ${getBudgetStatusColor()}`}>
                             {budgetData.isOverBudget ? '+' : '-'}{formatCurrency(budgetData.overspending || 0)}
                           </div>
-                          <div className="text-sm text-gray-600 flex items-center justify-center space-x-1">
-                            {React.createElement(getBudgetStatusIcon(), { className: "h-4 w-4" })}
+                          <div className="text-xs text-gray-600 flex items-center justify-center space-x-1">
+                            {React.createElement(getBudgetStatusIcon(), { className: "h-3 w-3" })}
                             <span>{budgetData.isOverBudget ? 'Over Budget' : 'Under Budget'}</span>
                           </div>
                         </div>
                       </div>
                       
                       {/* Progress Bar */}
-                      <div className="mt-6">
-                        <div className="flex justify-between text-sm text-gray-600 mb-2">
+                      <div className="mt-4">
+                        <div className="flex justify-between text-xs text-gray-600 mb-1">
                           <span>Budget Progress</span>
                           <span>{budgetData.percentage || 0}%</span>
                         </div>
-                        <div className="w-full bg-gray-200 rounded-full h-3">
+                        <div className="w-full bg-gray-200 rounded-full h-2">
                           <div 
-                            className={`h-3 rounded-full transition-all duration-500 ${budgetData.isOverBudget ? 'bg-red-500' : 'bg-green-500'}`}
+                            className={`h-2 rounded-full transition-all duration-500 ${budgetData.isOverBudget ? 'bg-red-500' : 'bg-green-500'}`}
                             style={{ 
                               width: `${budgetData.widthPercentage || 0}%` 
                             }}
@@ -422,9 +422,9 @@ export default function Budget() {
                       </div>
                       </>
                     ) : (
-                      <div className="text-center py-8">
-                        <AlertCircle className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-                        <p className="text-gray-600">No budget data available</p>
+                      <div className="text-center py-4">
+                        <AlertCircle className="h-8 w-8 text-gray-400 mx-auto mb-2" />
+                        <p className="text-sm text-gray-600">No budget data available</p>
                       </div>
                     )}
                   </CardContent>
@@ -439,7 +439,7 @@ export default function Budget() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.15 }}
-          className="mb-8"
+          className="mb-4"
         >
           <Card className="border border-gray-200 shadow-sm">
             <CardHeader className="bg-white border-b rounded-t-lg">
@@ -448,43 +448,43 @@ export default function Budget() {
                 <span>Spending vs Budget by Timeline</span>
               </CardTitle>
             </CardHeader>
-            <CardContent className="p-6">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <CardContent className="p-4">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 {comparisons.map((c) => (
                   <div key={c.key} className="rounded-xl bg-white border border-gray-200 shadow-sm overflow-hidden">
                     {/* Header */}
-                    <div className="px-5 py-3 flex items-center justify-between bg-gray-50 border-b">
-                      <div className="text-sm font-medium text-gray-700">{c.label}</div>
-                      <div className={`text-xs px-2.5 py-0.5 rounded-full ${c.spend > (budgetData?.totalBudget || 0) ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>
+                    <div className="px-4 py-2 flex items-center justify-between bg-gray-50 border-b">
+                      <div className="text-xs font-medium text-gray-700">{c.label}</div>
+                      <div className={`text-xs px-2 py-0.5 rounded-full ${c.spend > (budgetData?.totalBudget || 0) ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>
                         {c.spend > (budgetData?.totalBudget || 0) ? 'High' : 'Healthy'}
                       </div>
                     </div>
                     {/* Body */}
-                    <div className="px-5 py-4">
-                      <div className="grid grid-cols-2 gap-4">
+                    <div className="px-4 py-3">
+                      <div className="grid grid-cols-2 gap-3">
                         <div>
-                          <div className="text-2xl font-semibold text-gray-900">{formatCurrency(c.spend)}</div>
+                          <div className="text-lg font-semibold text-gray-900">{formatCurrency(c.spend)}</div>
                           <div className="text-xs text-gray-500">Actual</div>
                         </div>
                         <div className="text-right">
-                          <div className="text-2xl font-semibold text-gray-900">{formatCurrency(budgetData?.totalBudget || 0)}</div>
+                          <div className="text-lg font-semibold text-gray-900">{formatCurrency(budgetData?.totalBudget || 0)}</div>
                           <div className="text-xs text-gray-500">Budget</div>
                         </div>
                       </div>
 
                       {/* Bar with remaining indicator */}
-                      <div className="mt-4">
+                      <div className="mt-3">
                         <div className="flex justify-between text-xs text-gray-600 mb-1">
                           <span>Utilization</span>
                           <span>{c.pct}%</span>
                         </div>
-                        <div className="w-full bg-gray-200 rounded-full h-2">
+                        <div className="w-full bg-gray-200 rounded-full h-1.5">
                           <div
-                            className={`${c.spend > (budgetData?.totalBudget || 0) ? 'bg-red-500' : 'bg-green-500'} h-2 rounded-full`}
+                            className={`${c.spend > (budgetData?.totalBudget || 0) ? 'bg-red-500' : 'bg-green-500'} h-1.5 rounded-full`}
                             style={{ width: `${Math.min(c.pct, 100)}%` }}
                           />
                         </div>
-                        <div className="mt-2 flex items-center justify-between text-xs">
+                        <div className="mt-1 flex items-center justify-between text-xs">
                           <span className={c.spend > (budgetData?.totalBudget || 0) ? 'text-red-600' : 'text-green-600'}>
                             {c.spend > (budgetData?.totalBudget || 0) ? 'Overspending risk' : 'Within budget'}
                           </span>

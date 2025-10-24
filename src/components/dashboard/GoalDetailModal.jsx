@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../../services/auth/AuthContext';
 import { SavingsGoalService } from '../../services/api/savingsGoalService';
@@ -372,52 +373,56 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
   console.log('🔄 GoalDetailModal rendering with goal:', goalData, 'isOpen:', isOpen);
 
   if (!goalData) {
-    return (
+    return createPortal(
       <AnimatePresence mode="wait">
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-[9999]"
+          className="fixed top-0 left-0 right-0 bottom-0 w-full h-full z-[9999] bg-black/80 backdrop-blur-sm"
+          style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
           onClick={onClose}
         >
-          <motion.div
-            initial={{ scale: 0.95, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0.95, opacity: 0 }}
-            className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full p-6"
-            onClick={(e) => e.stopPropagation()}
-          >
+          <div className="absolute inset-0 flex items-center justify-center p-4" onClick={(e) => e.stopPropagation()}>
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full p-6 relative z-10"
+            >
             <div className="text-center">
               <AlertTriangle className="w-12 h-12 text-red-500 mx-auto mb-4" />
               <p className="text-red-600 mb-4">No goal data available</p>
               <Button onClick={onClose} variant="outline">Close</Button>
             </div>
-          </motion.div>
+            </motion.div>
+          </div>
         </motion.div>
-      </AnimatePresence>
+      </AnimatePresence>,
+      document.body
     );
   }
 
   const IconComponent = categoryIcons[goalData?.category] || Wallet;
   const categoryColor = categoryColors[goalData?.category] || categoryColors.general;
 
-  return (
+  return createPortal(
     <AnimatePresence mode="wait">
       <motion.div
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-[9999]"
+        className="fixed top-0 left-0 right-0 bottom-0 w-full h-full z-[9999] bg-black/80 backdrop-blur-sm"
+        style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
         onClick={onClose}
       >
-        <motion.div
-          initial={{ scale: 0.95, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          exit={{ scale: 0.95, opacity: 0 }}
-          className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full flex flex-col"
-          onClick={(e) => e.stopPropagation()}
-        >
+        <div className="absolute inset-0 flex items-center justify-center p-4" onClick={(e) => e.stopPropagation()}>
+          <motion.div
+            initial={{ scale: 0.95, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0.95, opacity: 0 }}
+            className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full flex flex-col relative z-10"
+          >
           <div className="p-6 flex-1">
             {/* Header */}
             <div className="flex justify-between items-start mb-4">
@@ -750,8 +755,10 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
             </div>
 
           </div>
-        </motion.div>
+          </motion.div>
+        </div>
       </motion.div>
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

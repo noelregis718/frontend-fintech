@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { createPortal } from 'react-dom';
 import { useNavigate } from "react-router-dom";
 import { BillService } from "../services/api/billService";
 import { TransactionService } from "../services/api/transactionService";
@@ -396,6 +397,62 @@ function Bills() {
   useEffect(() => {
     fetchUpcomingBills(upcomingDays);
   }, [upcomingDays, filters.category, filters.status, filters.sortBy, filters.sortOrder]);
+
+  // Lock body scroll when Add Bill modal is open
+  useEffect(() => {
+    if (showAddForm) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = 'unset';
+    }
+    
+    // Cleanup on unmount
+    return () => {
+      document.body.style.overflow = 'unset';
+    };
+  }, [showAddForm]);
+
+  // Lock body scroll when Edit Bill modal is open
+  useEffect(() => {
+    if (showEditForm) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = 'unset';
+    }
+    
+    // Cleanup on unmount
+    return () => {
+      document.body.style.overflow = 'unset';
+    };
+  }, [showEditForm]);
+
+  // Lock body scroll when AI Detection modal is open
+  useEffect(() => {
+    if (showAiDetectionModal) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = 'unset';
+    }
+    
+    // Cleanup on unmount
+    return () => {
+      document.body.style.overflow = 'unset';
+    };
+  }, [showAiDetectionModal]);
+
+  // Lock body scroll when Bill Details modal is open
+  useEffect(() => {
+    if (showBillDetailsModal) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = 'unset';
+    }
+    
+    // Cleanup on unmount
+    return () => {
+      document.body.style.overflow = 'unset';
+    };
+  }, [showBillDetailsModal]);
 
   // Calculate pagination info from API pagination data
   useEffect(() => {
@@ -1744,20 +1801,23 @@ function Bills() {
         </div>
 
         {/* Add Bill Form */}
-        <AnimatePresence>
-          {showAddForm && (
+        {showAddForm && createPortal(
+          <AnimatePresence>
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 flex items-center justify-center p-4 z-50 bg-black/60"
+              className="fixed top-0 left-0 right-0 bottom-0 w-full h-full z-[9999] bg-black/80 backdrop-blur-sm"
+              style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
+              onClick={() => setShowAddForm(false)}
             >
-              <motion.div
-                initial={{ scale: 0.95, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.95, opacity: 0 }}
-                className="bg-white rounded-lg shadow-xl max-w-4xl w-full p-6"
-              >
+              <div className="absolute inset-0 flex items-center justify-center p-4" onClick={(e) => e.stopPropagation()}>
+                <motion.div
+                  initial={{ scale: 0.95, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.95, opacity: 0 }}
+                  className="bg-white rounded-lg shadow-2xl max-w-4xl w-full p-6 relative z-10"
+                >
                 <h2 className="text-xl font-semibold mb-6">Add New Bill</h2>
                 <form onSubmit={handleAddBill} className="space-y-6">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1898,33 +1958,32 @@ function Bills() {
                     </Button>
                   </div>
                 </form>
-              </motion.div>
+                </motion.div>
+              </div>
             </motion.div>
-          )}
-        </AnimatePresence>
+          </AnimatePresence>,
+          document.body
+        )}
 
         {/* AI Detection Results Modal */}
-        <AnimatePresence>
-          {showAiDetectionModal && (
+        {showAiDetectionModal && createPortal(
+          <AnimatePresence>
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/60 z-50 overflow-hidden"
+              className="fixed top-0 left-0 right-0 bottom-0 w-full h-full z-[9999] bg-black/80 backdrop-blur-sm"
+              style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
               onClick={handleCloseAiModal}
             >
               <motion.div
                 initial={{ y: 20, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
                 exit={{ y: 20, opacity: 0 }}
-                className="mx-auto h-full max-w-6xl px-4 pb-4 flex flex-col"
+                className="mx-auto max-w-6xl px-4 pb-4"
                 onClick={(e) => e.stopPropagation()}
               >
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-2">
-                    <Brain className="w-5 h-5 text-purple-600" />
-                    <h2 className="text-lg font-semibold">AI Bill Detection Results</h2>
-                  </div>
+                <div className="flex items-center justify-end mb-4">
                   <button
                     onClick={handleCloseAiModal}
                     className="text-gray-400 hover:text-gray-600"
@@ -1934,7 +1993,7 @@ function Bills() {
                 </div>
 
                 {aiDetectionResults && (
-                  <div className="space-y-4 overflow-y-auto border rounded-lg p-3 bg-white h-full">
+                  <div className="space-y-4 border rounded-lg p-3 bg-white">
                     {/* Detection Summary */}
                     <div className="bg-gray-50 rounded-lg p-3">
                       <div className="grid grid-cols-3 gap-3 text-center">
@@ -2048,8 +2107,9 @@ function Bills() {
                 </div>
               </motion.div>
             </motion.div>
-          )}
-        </AnimatePresence>
+          </AnimatePresence>,
+          document.body
+        )}
 
         {/* Autopay Processing Results Modal */}
         <AnimatePresence>
@@ -2182,22 +2242,23 @@ function Bills() {
         </AnimatePresence>
 
         {/* Bill Details Modal */}
-        <AnimatePresence>
-          {showBillDetailsModal && selectedBill && (
+        {showBillDetailsModal && selectedBill && createPortal(
+          <AnimatePresence>
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 flex items-center justify-center p-4 z-50 bg-black/60"
+              className="fixed top-0 left-0 right-0 bottom-0 w-full h-full z-[9999] bg-black/80 backdrop-blur-sm"
+              style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
               onClick={handleCloseBillDetailsModal}
             >
-              <motion.div
-                initial={{ scale: 0.95, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.95, opacity: 0 }}
-                className="bg-white rounded-lg shadow-xl max-w-6xl w-full text-xs"
-                onClick={(e) => e.stopPropagation()}
-              >
+              <div className="absolute inset-0 flex items-center justify-center p-4" onClick={(e) => e.stopPropagation()}>
+                <motion.div
+                  initial={{ scale: 0.95, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.95, opacity: 0 }}
+                  className="bg-white rounded-lg shadow-2xl max-w-6xl w-full text-xs relative z-10"
+                >
                 <div className="p-6 border-b border-gray-200">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
@@ -2432,28 +2493,31 @@ function Bills() {
                     </div>
                   )}
                 </div>
-              </motion.div>
+                </motion.div>
+              </div>
             </motion.div>
-          )}
-        </AnimatePresence>
+          </AnimatePresence>,
+          document.body
+        )}
 
         {/* Bill Edit Form Modal */}
-        <AnimatePresence>
-          {showEditForm && (
+        {showEditForm && createPortal(
+          <AnimatePresence>
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50"
+              className="fixed top-0 left-0 right-0 bottom-0 w-full h-full z-[9999] bg-black/80 backdrop-blur-sm"
+              style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
               onClick={handleCloseEditForm}
             >
-              <motion.div
-                initial={{ scale: 0.95, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.95, opacity: 0 }}
-                className="bg-white rounded-lg shadow-xl max-w-6xl w-full text-xs"
-                onClick={(e) => e.stopPropagation()}
-              >
+              <div className="absolute inset-0 flex items-center justify-center p-4" onClick={(e) => e.stopPropagation()}>
+                <motion.div
+                  initial={{ scale: 0.95, opacity: 0 }}
+                  animate={{ scale: 1, opacity: 1 }}
+                  exit={{ scale: 0.95, opacity: 0 }}
+                  className="bg-white rounded-lg shadow-2xl max-w-6xl w-full text-xs relative z-10"
+                >
                 <div className="p-6 border-b border-gray-200">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
@@ -2646,10 +2710,12 @@ function Bills() {
                     </div>
                   </form>
                 </div>
-              </motion.div>
+                </motion.div>
+              </div>
             </motion.div>
-          )}
-        </AnimatePresence>
+          </AnimatePresence>,
+          document.body
+        )}
 
         {/* Delete Confirmation Modal */}
         <AnimatePresence>

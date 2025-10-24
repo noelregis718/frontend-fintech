@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useStripePayments } from '../../hooks/useStripePayments';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
@@ -48,6 +49,20 @@ export function StripePaymentModal({
 			handleCreatePaymentIntent();
 		}
 	}, [isOpen, bill]);
+
+	// Lock body scroll when modal is open
+	useEffect(() => {
+		if (isOpen) {
+			document.body.style.overflow = 'hidden';
+		} else {
+			document.body.style.overflow = 'unset';
+		}
+		
+		// Cleanup on unmount
+		return () => {
+			document.body.style.overflow = 'unset';
+		};
+	}, [isOpen]);
 
 
 	// Reset state when modal closes
@@ -346,14 +361,15 @@ export function StripePaymentModal({
 
 	if (!isOpen) return null;
 
-	return (
+	const modalContent = (
 		<div 
-			className={`fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 ${className}`}
+			className={`fixed top-0 left-0 right-0 bottom-0 w-full h-full z-[9999] bg-black/80 backdrop-blur-sm ${className}`}
 			onClick={handleClose}
+			style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
 		>
-			<div className="w-full h-full flex items-center justify-center" onClick={(e) => e.stopPropagation()}>
+			<div className="absolute inset-0 flex items-center justify-center p-4" onClick={(e) => e.stopPropagation()}>
 				<div 
-					className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4 max-h-[35vh] overflow-y-auto"
+					className="bg-white rounded-lg shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto relative z-10"
 				>
 				{/* Header */}
 				<div className="flex items-center justify-between px-3 py-1 border-b">
@@ -643,6 +659,8 @@ export function StripePaymentModal({
 			</div>
 		</div>
 	);
+
+	return createPortal(modalContent, document.body);
 }
 
 export default StripePaymentModal;

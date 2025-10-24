@@ -58,6 +58,11 @@ class UserService {
         .reduce((acc,k)=>{ if (addr && addr[k]) acc[k]=addr[k]; return acc; }, {});
       if (Object.keys(addrClean).length > 0) payload.address = addrClean;
 
+      // Avatar: include if present
+      if (profileData.avatar !== undefined) {
+        payload.avatar = profileData.avatar;
+      }
+
       // Preferences: include only known keys
       const prefs = profileData.preferences || {};
       const prefsClean = {};
@@ -65,6 +70,7 @@ class UserService {
       if (prefs.theme) prefsClean.theme = String(prefs.theme);
       if (Object.keys(prefsClean).length > 0) payload.preferences = prefsClean;
 
+      console.log('🔄 UserService: Sending profile update payload:', JSON.stringify(payload, null, 2));
       const response = await apiClient.put('/users/profile', payload);
       
       const updated = (response?.data && response.data.data !== undefined)
@@ -133,65 +139,55 @@ class UserService {
    */
   async updateProfilePicture(fileOrNull) {
     try {
-      let response;
+      console.log('🔄 UserService: Updating profile picture, file:', fileOrNull);
+      
       if (fileOrNull instanceof File) {
-        // Try common field names in case the backend expects a specific one
-        const candidateFields = ['avatar', 'file', 'image', 'photo', 'profilePicture', 'picture'];
-        let lastError = null;
-        for (const field of candidateFields) {
-          try {
-            const fd = new FormData();
-            fd.append(field, fileOrNull, fileOrNull.name || 'avatar.jpg');
-            // Let axios set the multipart boundary automatically (no explicit Content-Type)
-            const resp = await apiClient.put('/users/profile/picture', fd);
-            response = resp;
-            lastError = null;
-            break;
-          } catch (err) {
-            lastError = err;
-            // Retry with next field name only for 400/415/422 style errors
-            if (!(err?.response && [400, 415, 422].includes(err.response.status))) {
-              throw err;
-            }
-          }
+        // Convert file to base64 for JSON payload
+        const base64DataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(fileOrNull);
+        });
+        
+        console.log('🔄 UserService: Uploading profile picture, file size:', fileOrNull.size, 'base64 length:', base64DataUrl.length);
+        
+        // Check if base64 data is too large (some APIs have limits)
+        if (base64DataUrl.length > 1000000) { // 1MB limit
+          console.warn('⚠️ UserService: Base64 data is very large, this might cause issues');
         }
-        // Fallback: some backends expect base64 JSON payload
-        if (!response) {
-          try {
-            const base64 = await new Promise((resolve, reject) => {
-              const reader = new FileReader();
-              reader.onload = () => resolve(reader.result);
-              reader.onerror = reject;
-              reader.readAsDataURL(fileOrNull);
-            });
-            const imgKeys = ['avatar', 'image', 'photo', 'profilePicture', 'picture'];
-            let sent = false;
-            for (const key of imgKeys) {
-              try {
-                const payload = {}; payload[key] = base64;
-                const resp = await apiClient.put('/users/profile/picture', payload);
-                response = resp; sent = true; break;
-              } catch (err) {
-                lastError = err;
-                if (!(err?.response && [400, 415, 422].includes(err.response.status))) throw err;
-              }
-            }
-            if (!sent) throw lastError || new Error('Upload failed');
-          } catch (err) {
-            throw lastError || err;
-          }
+        
+        // Use the existing updateProfile method with avatar field
+        const profileData = { avatar: base64DataUrl };
+        const response = await this.updateProfile(profileData);
+        
+        if (response.success) {
+          console.log('✅ UserService: Profile picture uploaded successfully');
+          return response;
+        } else {
+          console.error('❌ UserService: updateProfile failed:', response.error);
+          return { success: false, error: response.error || 'Failed to upload profile picture' };
         }
       } else {
-        // Remove/reset avatar
-        response = await apiClient.delete('/users/profile/picture');
+        // Remove/reset avatar by setting it to empty string
+        const profileData = { avatar: '' };
+        const response = await this.updateProfile(profileData);
+        
+        if (response.success) {
+          console.log('✅ UserService: Profile picture removed successfully');
+          return response;
+        } else {
+          console.error('❌ UserService: updateProfile failed for removal:', response.error);
+          return { success: false, error: response.error || 'Failed to remove profile picture' };
+        }
       }
-
-      const result = (response?.data && response.data.data !== undefined)
-        ? response.data.data
-        : response?.data;
-      return { success: true, data: result };
     } catch (error) {
-      const errorMessage = error?.response?.data?.message || error?.message || 'Failed to update profile picture';
+      console.error('❌ UserService: Error updating profile picture:', error);
+      console.error('❌ Error response:', error?.response?.data);
+      console.error('❌ Error status:', error?.response?.status);
+      console.error('❌ Error headers:', error?.response?.headers);
+      
+      const errorMessage = error?.response?.data?.message || error?.response?.data?.error || error?.message || 'Failed to update profile picture';
       return { success: false, error: errorMessage };
     }
   }

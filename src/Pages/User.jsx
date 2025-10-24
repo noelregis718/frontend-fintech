@@ -13,6 +13,7 @@ import PlaidLink from '../components/plaid/PlaidLink';
 import InstitutionSearchModal from '../components/plaid/InstitutionSearchModal';
 import { Button } from '../components/ui/button';
 import DatePicker from '../components/ui/datePicker';
+import { useUserProfileImage } from '../hooks/useUserProfileImage';
 
 export default function User() {
   // Get auth context
@@ -21,9 +22,20 @@ export default function User() {
   // Safely destructure auth context with fallbacks
   const { user, isAuthenticated, loading, logout } = authContext || {};
   const navigate = useNavigate();
+  
+  // Get user profile image
+  const { profileImage, loading: imageLoading, error: imageError, refetch: refetchImage } = useUserProfileImage();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [avatarImage, setAvatarImage] = useState(null);
   const [avatarUpdateKey, setAvatarUpdateKey] = useState(0); // Key to force UserAvatar refresh
+  
+  // Sync profile image from hook with local state
+  useEffect(() => {
+    if (profileImage && !avatarImage) {
+      console.log('🔄 User: Syncing profile image from hook:', profileImage);
+      setAvatarImage(profileImage);
+    }
+  }, [profileImage, avatarImage]);
   const fileInputRef = useRef(null);
   
   // Profile details state - initialize with user data
@@ -101,6 +113,11 @@ export default function User() {
   const [recurringData, setRecurringData] = useState(null);
   const [mortgageLoading, setMortgageLoading] = useState(false);
   const [recurringLoading, setRecurringLoading] = useState(false);
+
+  // Dropdown states
+  const [payFrequencyOpen, setPayFrequencyOpen] = useState(false);
+  const [riskToleranceOpen, setRiskToleranceOpen] = useState(false);
+  const [themeOpen, setThemeOpen] = useState(false);
 
   // Load user profile data from API
   const loadUserProfile = async () => {
@@ -412,7 +429,8 @@ export default function User() {
           console.warn('⚠️ Error reloading profile after upload:', error);
         });
       } else {
-        toast.error(response.error || 'Failed to upload profile picture', { id: 'upload-picture' });
+        const errorMessage = typeof response.error === 'string' ? response.error : response.error?.message || 'Failed to upload profile picture';
+        toast.error(errorMessage, { id: 'upload-picture' });
       }
     } catch (error) {
       console.error('❌ Error uploading profile picture:', error);
@@ -451,7 +469,8 @@ export default function User() {
         // Reload profile to ensure we have the latest data
         await loadUserProfile();
       } else {
-        toast.error(response.error || 'Failed to remove profile picture', { id: 'remove-picture' });
+        const errorMessage = typeof response.error === 'string' ? response.error : response.error?.message || 'Failed to remove profile picture';
+        toast.error(errorMessage, { id: 'remove-picture' });
       }
     } catch (error) {
       console.error('❌ Error removing profile picture:', error);
@@ -1138,13 +1157,17 @@ export default function User() {
         <div className="mb-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-                {avatarImage ? (
+                {(avatarImage || profileImage) ? (
                 <div className="w-10 h-10 bg-gradient-to-r from-purple-600 to-purple-800 rounded-xl flex items-center justify-center overflow-hidden shadow-lg">
                   <img 
-                    src={avatarImage} 
+                    src={avatarImage || profileImage} 
                     alt="User Avatar" 
                     className="w-full h-full object-cover rounded-xl"
                     style={{ imageRendering: 'high-quality' }}
+                    onError={() => {
+                      console.warn('⚠️ Profile image failed to load, falling back to UserAvatar');
+                      setAvatarImage(null);
+                    }}
                   />
                 </div>
                 ) : (
@@ -1185,13 +1208,17 @@ export default function User() {
           <div className="flex items-start gap-4">
             {/* Avatar */}
             <div className="relative">
-                {avatarImage ? (
+                {(avatarImage || profileImage) ? (
                 <div className="w-20 h-20 bg-gradient-to-r from-purple-600 to-purple-800 rounded-full flex items-center justify-center overflow-hidden ring-2 ring-white shadow-lg">
                   <img 
-                    src={avatarImage} 
+                    src={avatarImage || profileImage} 
                     alt="User Avatar" 
                     className="w-full h-full object-cover rounded-full"
                     style={{ imageRendering: 'high-quality' }}
+                    onError={() => {
+                      console.warn('⚠️ Profile image failed to load, falling back to UserAvatar');
+                      setAvatarImage(null);
+                    }}
                   />
                 </div>
                 ) : (
@@ -1202,13 +1229,13 @@ export default function User() {
                <button 
                  onClick={handleCameraClick}
                  className="absolute -bottom-1 -right-1 w-7 h-7 bg-gradient-to-r from-purple-600 to-purple-800 rounded-lg border border-purple-200 flex items-center justify-center shadow-sm hover:shadow-md transition-all hover:from-purple-700 hover:to-purple-900 hover:scale-105"
-                 title={avatarImage ? "Replace profile picture" : "Upload profile picture"}
+                 title={(avatarImage || profileImage) ? "Replace profile picture" : "Upload profile picture"}
                >
                  <Camera className="w-3.5 h-3.5 text-white" />
                </button>
                
                {/* Remove button (only show when image is uploaded) */}
-               {avatarImage && (
+               {(avatarImage || profileImage) && (
                  <button 
                    onClick={handleRemoveImage}
                    className="absolute -top-1 -right-1 w-5 h-5 bg-gradient-to-r from-red-500 to-red-600 rounded-full flex items-center justify-center shadow-sm hover:shadow-md transition-all hover:from-red-600 hover:to-red-700 hover:scale-105"
@@ -1309,18 +1336,50 @@ export default function User() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Pay Frequency</label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Pay Frequency</label>
                 {isEditingProfile ? (
-                  <select
-                    value={profileData.payFrequency}
-                    onChange={(e) => setProfileData(prev => ({ ...prev, payFrequency: e.target.value }))}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                  >
-                    <option value="weekly">Weekly</option>
-                    <option value="bi-weekly">Bi-Weekly (1st & 15th)</option>
-                    <option value="monthly">Monthly</option>
-                    <option value="bi-monthly">Bi-Monthly</option>
-                  </select>
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setPayFrequencyOpen(!payFrequencyOpen)}
+                      className="relative flex h-10 w-full items-center justify-between rounded-md border border-gray-300 bg-white px-3 pr-8 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    >
+                      <span className="text-gray-900">
+                        {profileData.payFrequency === 'bi-weekly' ? 'Bi-Weekly (1st & 15th)' : 
+                         profileData.payFrequency === 'weekly' ? 'Weekly' :
+                         profileData.payFrequency === 'monthly' ? 'Monthly' :
+                         profileData.payFrequency === 'bi-monthly' ? 'Bi-Monthly' : 'Bi-Weekly (1st & 15th)'}
+                      </span>
+                      <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-gray-500">
+                        <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
+                          <path d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.24a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.08z"/>
+                        </svg>
+                      </span>
+                    </button>
+
+                    <div className={`absolute top-full left-0 right-0 mt-1 z-50 rounded-lg border border-gray-200 bg-white/95 backdrop-blur-sm shadow-lg ring-1 ring-black/5 ${payFrequencyOpen ? 'block' : 'hidden'}`}>
+                      <div className="p-2">
+                        {[
+                          { value: 'weekly', label: 'Weekly' },
+                          { value: 'bi-weekly', label: 'Bi-Weekly (1st & 15th)' },
+                          { value: 'monthly', label: 'Monthly' },
+                          { value: 'bi-monthly', label: 'Bi-Monthly' }
+                        ].map((option) => (
+                          <button
+                            key={option.value}
+                            type="button"
+                            onClick={() => {
+                              setProfileData(prev => ({ ...prev, payFrequency: option.value }));
+                              setPayFrequencyOpen(false);
+                            }}
+                            className="w-full h-8 rounded text-sm hover:bg-gray-100 text-left px-3 text-gray-700"
+                          >
+                            {option.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
                 ) : (
                   <p className="text-gray-900 capitalize">
                     {profileData.payFrequency === 'bi-weekly' ? 'Bi-Weekly (1st & 15th)' : profileData.payFrequency || 'Bi-weekly'}
@@ -1366,17 +1425,51 @@ export default function User() {
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1">Risk Tolerance</label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Risk Tolerance</label>
                 {isEditingProfile ? (
-                  <select
-                    value={profileData.riskTolerance}
-                    onChange={(e) => setProfileData(prev => ({ ...prev, riskTolerance: e.target.value }))}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                  >
-                    <option value="low">Conservative</option>
-                    <option value="medium">Moderate</option>
-                    <option value="high">Aggressive</option>
-                  </select>
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setRiskToleranceOpen(!riskToleranceOpen)}
+                      className="relative flex h-10 w-full items-center justify-between rounded-md border border-gray-300 bg-white px-3 pr-8 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                    >
+                      <span className="text-gray-900">
+                        {profileData.riskTolerance === 'low' ? 'Conservative' : 
+                         profileData.riskTolerance === 'medium' ? 'Moderate' : 
+                         profileData.riskTolerance === 'high' ? 'Aggressive' : 
+                         profileData.riskTolerance === 'aggressive' ? 'Aggressive' :
+                         profileData.riskTolerance === 'conservative' ? 'Conservative' :
+                         profileData.riskTolerance === 'moderate' ? 'Moderate' : 'Conservative'}
+                      </span>
+                      <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-gray-500">
+                        <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
+                          <path d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.24a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.08z"/>
+                        </svg>
+                      </span>
+                    </button>
+
+                    <div className={`absolute top-full left-0 right-0 mt-1 z-50 rounded-lg border border-gray-200 bg-white/95 backdrop-blur-sm shadow-lg ring-1 ring-black/5 ${riskToleranceOpen ? 'block' : 'hidden'}`}>
+                      <div className="p-2">
+                        {[
+                          { value: 'low', label: 'Conservative' },
+                          { value: 'medium', label: 'Moderate' },
+                          { value: 'high', label: 'Aggressive' }
+                        ].map((option) => (
+                          <button
+                            key={option.value}
+                            type="button"
+                            onClick={() => {
+                              setProfileData(prev => ({ ...prev, riskTolerance: option.value }));
+                              setRiskToleranceOpen(false);
+                            }}
+                            className="w-full h-8 rounded text-sm hover:bg-gray-100 text-left px-3 text-gray-700"
+                          >
+                            {option.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </div>
                 ) : (
                   <p className="text-gray-900">
                     {profileData.riskTolerance === 'low' ? 'Conservative' : 
@@ -1533,19 +1626,50 @@ export default function User() {
                       <span className="text-sm text-gray-700">Email notifications</span>
                     </label>
                     <div>
-                      <label className="block text-sm text-gray-600 mb-1">Theme</label>
-                      <select
-                        value={profileData.preferences.theme}
-                        onChange={(e) => setProfileData(prev => ({ 
-                          ...prev, 
-                          preferences: { ...prev.preferences, theme: e.target.value } 
-                        }))}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                      >
-                        <option value="light">Light</option>
-                        <option value="dark">Dark</option>
-                        <option value="auto">Auto</option>
-                      </select>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">Theme</label>
+                      <div className="relative">
+                        <button
+                          type="button"
+                          onClick={() => setThemeOpen(!themeOpen)}
+                          className="relative flex h-10 w-full items-center justify-between rounded-md border border-gray-300 bg-white px-3 pr-8 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        >
+                          <span className="text-gray-900">
+                            {profileData.preferences.theme === 'light' ? 'Light' :
+                             profileData.preferences.theme === 'dark' ? 'Dark' :
+                             profileData.preferences.theme === 'auto' ? 'Auto' : 'Light'}
+                          </span>
+                          <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-gray-500">
+                            <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
+                              <path d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.24a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.08z"/>
+                            </svg>
+                          </span>
+                        </button>
+
+                        <div className={`absolute top-full left-0 right-0 mt-1 z-50 rounded-lg border border-gray-200 bg-white/95 backdrop-blur-sm shadow-lg ring-1 ring-black/5 ${themeOpen ? 'block' : 'hidden'}`}>
+                          <div className="p-2">
+                            {[
+                              { value: 'light', label: 'Light' },
+                              { value: 'dark', label: 'Dark' },
+                              { value: 'auto', label: 'Auto' }
+                            ].map((option) => (
+                              <button
+                                key={option.value}
+                                type="button"
+                                onClick={() => {
+                                  setProfileData(prev => ({ 
+                                    ...prev, 
+                                    preferences: { ...prev.preferences, theme: option.value } 
+                                  }));
+                                  setThemeOpen(false);
+                                }}
+                                className="w-full h-8 rounded text-sm hover:bg-gray-100 text-left px-3 text-gray-700"
+                              >
+                                {option.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 ) : (

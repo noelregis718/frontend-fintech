@@ -52,7 +52,8 @@ export default function PlaidDebugger() {
       if (response.success) {
         toast.success('Debug test completed successfully!');
       } else {
-        toast.error(`Debug test failed: ${response.error}`);
+        const errorMessage = typeof response.error === 'string' ? response.error : response.error?.message || 'Unknown error';
+        toast.error(`Debug test failed: ${errorMessage}`);
       }
 
     } catch (error) {

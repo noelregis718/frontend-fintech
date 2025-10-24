@@ -1,4 +1,5 @@
 import React from 'react';
+import { createPortal } from 'react-dom';
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { Button } from "../ui/button";
 import { 
@@ -551,6 +552,7 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
   ];
 
   return (
+    <>
     <Card className="border-0 shadow-sm bg-white">
       <CardHeader className="py-3">
         <CardTitle className="flex items-center gap-2">
@@ -606,10 +608,12 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
             </div>
           </motion.div>
         ))}
+      </CardContent>
 
-        {isModalOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setIsModalOpen(false)}>
-            <div className="relative bg-white rounded-3xl shadow-2xl border border-gray-200/50 w-full max-w-4xl mx-6 max-h-[80vh] flex flex-col overflow-hidden" onClick={(e)=>e.stopPropagation()}>
+      {isModalOpen && createPortal(
+          <div className="fixed top-0 left-0 right-0 bottom-0 w-full h-full z-[9999] bg-black/80 backdrop-blur-sm" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }} onClick={() => setIsModalOpen(false)}>
+            <div className="absolute inset-0 flex items-center justify-center p-4" onClick={(e)=>e.stopPropagation()}>
+              <div className="relative bg-white rounded-3xl shadow-2xl border border-gray-200/50 w-full max-w-4xl max-h-[80vh] flex flex-col overflow-hidden z-10">
               {/* Header */}
               <div className="bg-gradient-to-r from-indigo-600 to-purple-600 text-white p-4 flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -917,26 +921,27 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
               </div>
             </div>
           </div>
-        )}
-
-        {/* Calendar Popup */}
-        <CalendarPopup 
-          isOpen={isCalendarOpen}
-          onClose={() => setIsCalendarOpen(false)}
-          currentBalance={currentBalance}
-          plaidAccounts={insightsPlaidAccounts}
-          plaidTotalBalance={insightsPlaidTotalBalance}
-          plaidDerivedData={insightsPlaidDerivedData}
-          plaidLoading={insightsPlaidLoading}
-          plaidError={insightsPlaidError}
-        />
-
-        {/* Goal Achievement Roadmap Popup */}
-        <GoalAchievementRoadmap 
-          isOpen={isRoadmapOpen}
-          onClose={() => setIsRoadmapOpen(false)}
-        />
-      </CardContent>
+          </div>,
+          document.body
+      )}
     </Card>
+    {/* Calendar Popup */}
+    <CalendarPopup 
+      isOpen={isCalendarOpen}
+      onClose={() => setIsCalendarOpen(false)}
+      currentBalance={currentBalance}
+      plaidAccounts={insightsPlaidAccounts}
+      plaidTotalBalance={insightsPlaidTotalBalance}
+      plaidDerivedData={insightsPlaidDerivedData}
+      plaidLoading={insightsPlaidLoading}
+      plaidError={insightsPlaidError}
+    />
+
+    {/* Goal Achievement Roadmap Popup */}
+    <GoalAchievementRoadmap 
+      isOpen={isRoadmapOpen}
+      onClose={() => setIsRoadmapOpen(false)}
+    />
+    </>
   );
 }

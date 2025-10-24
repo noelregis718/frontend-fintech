@@ -21,7 +21,7 @@ export default function OnboardingStep3() {
   const handlePlaidError = (error) => {
     console.error('❌ Plaid connection error:', error);
     setIsConnected(false);
-    toast.error(`Failed to connect account: ${error}`);
+    toast.error(`Failed to connect account: ${error?.message || error || 'Unknown error'}`);
   };
 
   // Exit handler for PlaidLink component

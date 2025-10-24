@@ -564,9 +564,10 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
         </div>
 
         {/* All Transactions Popup with overlay */}
-        {showAll && (
-          <div className="fixed inset-0 z-50 bg-black/60 flex items-start justify-center p-4 md:p-6" onClick={() => setShowAll(false)}>
-            <div className="w-[95vw] max-w-4xl bg-white border border-gray-200 rounded-xl shadow-2xl max-h-[90vh] flex flex-col" onClick={(e)=>e.stopPropagation()}>
+        {showAll && createPortal(
+          <div className="fixed top-0 left-0 right-0 bottom-0 w-full h-full z-[9999] bg-black/80 backdrop-blur-sm" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }} onClick={() => setShowAll(false)}>
+            <div className="absolute inset-0 flex items-start justify-center p-4 md:p-6" onClick={(e)=>e.stopPropagation()}>
+              <div className="w-[95vw] max-w-4xl bg-white border border-gray-200 rounded-xl shadow-2xl max-h-[90vh] flex flex-col relative z-10" onClick={(e)=>e.stopPropagation()}>
             <div className="flex items-center justify-between p-4 border-b border-gray-200 flex-shrink-0">
               <div className="flex items-center gap-2">
                 <FileText className="w-5 h-5 text-indigo-600" />
@@ -938,8 +939,10 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
                 )}
               </div>
             )}
+            </div>
           </div>
-        </div>
+        </div>,
+        document.body
         )}
 
         {/* Add Transaction popup with overlay (rendered via portal like Dialog) */}
