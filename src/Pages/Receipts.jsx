@@ -18,6 +18,7 @@ import { format } from 'date-fns';
 import { useReceipts } from '../hooks/useReceipts';
 import { toast } from 'react-hot-toast';
 import FloatingChatButton from '../components/chat/FloatingChatButton';
+import DatePicker from '../components/ui/datePicker';
 
 // Unified search component for both receipt ID and vendor name
 const UnifiedReceiptSearch = ({ onSearchResults }) => {
@@ -721,10 +722,10 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
                     </div>
                     <div className="space-y-2">
                       <Label>Date</Label>
-                      <Input
-                        type="date"
+                      <DatePicker
                         value={extractedData?.date || ''}
-                        onChange={(e) => handleFormFieldChange('date', e.target.value)}
+                        onChange={(val) => handleFormFieldChange('date', val)}
+                        placeholder="Select date"
                         className="bg-gray-100 border-gray-200 focus:border-gray-200 focus:ring-0"
                       />
                     </div>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
@@ -6,7 +6,7 @@ import { ChevronLeft, ChevronRight, X, Calendar, DollarSign, RefreshCw, CreditCa
 import { CashFlowService } from '../../services/api/cashFlowService';
 import { useBills } from '../../hooks/useBills';
 import { useGoals } from '../../hooks/useGoals';
-import { useTransactions } from '../../hooks/useTransactions';
+// Remove component-level transactions fetch; use context to avoid duplicate requests
 // Removed useFinancialData import - using centralized context instead
 import { useAuth } from '../../services/auth/AuthContext';
 import { useDashboardData } from '../../hooks/useDashboardData';
@@ -14,7 +14,7 @@ import { useFinancialDataContext } from '../../contexts/FinancialDataContext';
 import apiClient from '../../services/api/apiClient';
 import userService from '../../services/api/userService';
 
-export default function CalendarPopup({ 
+const CalendarPopup = React.memo(function CalendarPopup({ 
   isOpen, 
   onClose, 
   currentBalance = 0,
@@ -24,6 +24,12 @@ export default function CalendarPopup({
   plaidLoading: propsPlaidLoading,
   plaidError: propsPlaidError
 }) {
+  // Refs to prevent multiple executions
+  const hasInitialized = useRef(false);
+  const isFetchingData = useRef(false);
+  const lastFetchTime = useRef(0);
+  const fetchTimeoutRef = useRef(null);
+  
   const [currentDate, setCurrentDate] = useState(new Date());
   const [jumpMonth, setJumpMonth] = useState(new Date().getMonth());
   const [jumpYear, setJumpYear] = useState(new Date().getFullYear());
@@ -39,10 +45,6 @@ export default function CalendarPopup({
   const { bills: directBills, loading: directBillsLoading } = useBills({}, isAuthenticated);
   const { data: billsDataRaw, loading: billsLoading } = useBills({}, isAuthenticated);
   const { goals, loading: goalsLoading } = useGoals({}, isAuthenticated);
-  const { transactions: realTransactions, loading: transactionsLoading } = useTransactions({ 
-    limit: 1000
-    // Remove date restrictions to get all transactions
-  }, isAuthenticated);
   // Use centralized financial data instead of separate API calls
   const {
     plaidAccounts: calendarPlaidAccounts,
@@ -50,7 +52,9 @@ export default function CalendarPopup({
     plaidDerivedData: calendarPlaidDerivedData,
     plaidLoading: calendarPlaidLoading,
     plaidError: calendarPlaidError,
-    receipts: contextReceipts
+    receipts: contextReceipts,
+    transactions: contextTransactions,
+    transactionsLoading
   } = useFinancialDataContext();
 
   // Use centralized financial data instead of separate hook
@@ -178,7 +182,7 @@ export default function CalendarPopup({
 
   const allTransactions = useMemo(() => {
     console.log('🔍 CalendarPopup: Transaction data sources:');
-    console.log('  - realTransactions:', realTransactions?.length || 0, realTransactions);
+    console.log('  - contextTransactions:', Array.isArray(contextTransactions) ? contextTransactions.length : 0);
     console.log('  - dashboardTransactions:', dashboardTransactions?.length || 0, dashboardTransactions);
     console.log('  - transactionsLoading:', transactionsLoading);
     console.log('  - isAuthenticated:', isAuthenticated);
@@ -186,9 +190,10 @@ export default function CalendarPopup({
     // Try to get transactions from multiple sources
     let transactions = [];
     
-    // Primary source: realTransactions from useTransactions
-    if (Array.isArray(realTransactions) && realTransactions.length > 0) {
-      transactions = [...transactions, ...realTransactions];
+    // Primary source: context transactions (already de-duped and merged)
+    if (Array.isArray(contextTransactions) && contextTransactions.length > 0) {
+      // Use only context transactions as the primary unified source
+      transactions = contextTransactions;
     }
     
     // Secondary source: dashboardTransactions
@@ -211,15 +216,15 @@ export default function CalendarPopup({
     if (transactions.length === 0) {
       console.log('🔍 CalendarPopup: No transactions found, checking nested data...');
       // Check if transactions are in the response data structure
-      if (realTransactions && typeof realTransactions === 'object' && realTransactions.data) {
+      if (contextTransactions && typeof contextTransactions === 'object' && contextTransactions.data) {
         console.log('🔍 CalendarPopup: Found nested transactions in realTransactions.data');
-        transactions = Array.isArray(realTransactions.data) ? realTransactions.data : [];
+        transactions = Array.isArray(contextTransactions.data) ? contextTransactions.data : [];
       }
     }
     
     console.log('🔍 CalendarPopup: Combined transactions before deduplication:', transactions.length);
     
-    // Filter by active accounts (account_id or item_id) to drop removed connections
+    // Filter by active accounts (account_id or item_id) to drop removed connections if sets are provided
     if (allowedAccountIds.size > 0 || allowedItemIds.size > 0) {
       transactions = transactions.filter(tx => {
         const txAccountId = tx.account_id || tx.accountId || tx.account?.account_id || tx.account?.id || null;
@@ -238,13 +243,13 @@ export default function CalendarPopup({
     
     console.log('🔍 CalendarPopup: Final allTransactions array:', unique.length, 'transactions');
     if (unique.length > 0) {
-      console.log('🔍 CalendarPopup: Sample transactions:', unique.slice(0, 3));
+      console.log('🔍 CalendarPopup: Sample transactions:', unique.slice(0, 1));
     } else {
       console.log('⚠️ CalendarPopup: No transactions found from any source!');
     }
     
     return unique;
-  }, [realTransactions, dashboardTransactions, transactionsLoading, isAuthenticated, currentDate, plaidMonthTransactions, allowedAccountIds, allowedItemIds]);
+  }, [contextTransactions, dashboardTransactions, transactionsLoading, isAuthenticated, currentDate, plaidMonthTransactions, allowedAccountIds, allowedItemIds]);
 
   const allAnalytics = useMemo(() => {
     return {
@@ -255,7 +260,7 @@ export default function CalendarPopup({
   }, [realAnalytics, dashboardAnalytics, derivedData]);
 
   // Fetch user profile data
-  const fetchUserProfile = async () => {
+  const fetchUserProfile = useCallback(async () => {
     if (!isAuthenticated) return;
     
     try {
@@ -270,24 +275,26 @@ export default function CalendarPopup({
     } catch (error) {
       console.error('❌ CalendarPopup: Error fetching user profile:', error);
     }
-  };
+  }, [isAuthenticated]);
 
-  // Fetch forecast data when popup opens
-  useEffect(() => {
-    if (isOpen) {
-      fetchForecastData();
-      fetchUserProfile();
-      
-      // Force refresh transactions if none are loaded
-      if (allTransactions.length === 0 && !transactionsLoading && isAuthenticated) {
-        console.log('🔄 CalendarPopup: No transactions found, forcing refresh...');
-        // The useTransactions hook should automatically refetch when dependencies change
-      }
+  const fetchForecastData = useCallback(async () => {
+    // Prevent multiple simultaneous fetches
+    if (isFetchingData.current) {
+      console.log('🚫 CalendarPopup: Already fetching forecast data, skipping...');
+      return;
     }
-  }, [isOpen, currentDate, isAuthenticated, allTransactions.length, transactionsLoading]);
-
-  const fetchForecastData = async () => {
+    
+    // Rate limiting: prevent fetching more than once per 5 seconds
+    const now = Date.now();
+    if (now - lastFetchTime.current < 5000) {
+      console.log('🚫 CalendarPopup: Rate limited, skipping forecast fetch...');
+      return;
+    }
+    
+    isFetchingData.current = true;
+    lastFetchTime.current = now;
     setLoading(true);
+    
     try {
       console.log('🚀 CalendarPopup: Fetching live forecast data for month:', currentDate.getMonth() + 1, currentDate.getFullYear());
       
@@ -330,8 +337,47 @@ export default function CalendarPopup({
       setLastUpdated(new Date());
     } finally {
       setLoading(false);
+      isFetchingData.current = false;
     }
-  };
+  }, [currentDate]);
+
+  // Optimized data fetching with comprehensive guards
+  useEffect(() => {
+    // Only run if popup is open and not already initialized
+    if (!isOpen || hasInitialized.current) {
+      return;
+    }
+    
+    // Clear any existing timeout
+    if (fetchTimeoutRef.current) {
+      clearTimeout(fetchTimeoutRef.current);
+    }
+    
+    // Debounce the fetch to prevent rapid successive calls
+    fetchTimeoutRef.current = setTimeout(() => {
+      if (!isFetchingData.current && !loading) {
+        console.log('🚀 CalendarPopup: Initializing data fetch...');
+        hasInitialized.current = true;
+        fetchForecastData();
+        fetchUserProfile();
+      }
+    }, 100);
+    
+    // Cleanup function
+    return () => {
+      if (fetchTimeoutRef.current) {
+        clearTimeout(fetchTimeoutRef.current);
+      }
+    };
+  }, [isOpen, fetchForecastData, fetchUserProfile]);
+  
+  // Reset initialization when popup closes
+  useEffect(() => {
+    if (!isOpen) {
+      hasInitialized.current = false;
+      isFetchingData.current = false;
+    }
+  }, [isOpen]);
 
   const navigateMonth = (direction) => {
     setCurrentDate(prev => {
@@ -1384,4 +1430,16 @@ export default function CalendarPopup({
       )}
     </AnimatePresence>
   );
-}
+}, (prevProps, nextProps) => {
+  // Custom comparison function to prevent unnecessary re-renders
+  return (
+    prevProps.isOpen === nextProps.isOpen &&
+    prevProps.currentBalance === nextProps.currentBalance &&
+    prevProps.plaidLoading === nextProps.plaidLoading &&
+    prevProps.plaidError === nextProps.plaidError &&
+    JSON.stringify(prevProps.plaidAccounts) === JSON.stringify(nextProps.plaidAccounts) &&
+    JSON.stringify(prevProps.plaidDerivedData) === JSON.stringify(nextProps.plaidDerivedData)
+  );
+});
+
+export default CalendarPopup;

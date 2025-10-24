@@ -656,6 +656,7 @@ export default function Goals() {
                       value={formData.target_date}
                       onChange={(val) => setFormData({ ...formData, target_date: val })}
                       placeholder="Select target date"
+                      triggerClassName="w-full"
                     />
                   </div>
                   <div>

@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { useAuth } from '../services/auth/AuthContext';
+import DatePicker from '../components/ui/datePicker';
 import { ReceiptService } from '../services/api/receiptService';
 import { toast } from 'react-hot-toast';
 
@@ -380,7 +381,7 @@ export default function ReceiptViewer() {
                 </div>
                 <div>
                   <Label className="text-gray-700">Date</Label>
-                  <Input type="date" value={form.date} onChange={handleChange('date')} />
+                  <DatePicker value={form.date} onChange={handleChange('date')} placeholder="Select date" />
                 </div>
                 <div>
                   <Label className="text-gray-700">Tax</Label>

@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { SavingsGoalService } from '../../services/api/savingsGoalService';
 import { goalSchema } from '../../validation/goalSchema';
 import toast from 'react-hot-toast';
+import DatePicker from '../ui/datePicker';
 
 export default function GoalForm({ onCreated, editingGoal = null, onUpdated }) {
 	const [form, setForm] = useState({ 
@@ -112,7 +113,7 @@ export default function GoalForm({ onCreated, editingGoal = null, onUpdated }) {
 				</div>
 				<div className="space-y-2">
 					<Label>Target Date</Label>
-					<Input type="date" value={form.target_date} onChange={(e) => setForm(f => ({...f, target_date: e.target.value}))} required />
+					<DatePicker value={form.target_date} onChange={(val) => setForm(f => ({...f, target_date: val}))} placeholder="Select target date" />
 				</div>
 				<div className="space-y-2">
 					<Label>Monthly Contribution</Label>

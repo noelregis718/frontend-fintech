@@ -1,6 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CheckCircle, ArrowRight } from 'lucide-react';
+import { CheckCircle, ArrowRight, Target } from 'lucide-react';
 
 export default function OnboardingStep7() {
   const navigate = useNavigate();
@@ -13,12 +13,12 @@ export default function OnboardingStep7() {
 
   return (
     <div className="min-h-screen bg-white">
-      <div className="max-w-6xl mx-auto px-6 pt-8 pb-24">
+      <div className="max-w-6xl mx-auto px-6 pt-10 pb-16">
         {/* Header */}
-        <div className="flex items-start justify-between mb-4">
+        <div className="flex items-start justify-between mb-5">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">Setup Complete!</h1>
-            <p className="text-sm text-gray-500 mt-1">You're all set to start your financial journey</p>
+            <h1 className="text-2xl font-bold text-gray-900">You're All Set!</h1>
+            <p className="text-sm text-gray-500 mt-1">Your AI CFO is now active</p>
           </div>
           <div className="text-xs px-3 py-1 rounded-full bg-purple-100 text-purple-700 group cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-200/50 hover:bg-purple-200">Step 7 of 7</div>
         </div>
@@ -31,24 +31,49 @@ export default function OnboardingStep7() {
         {/* Main Content - Compact Design */}
         <div className="rounded-2xl border border-gray-200 bg-white shadow-sm">
           <div className="px-8 py-10 text-center">
-            {/* Success Icon - Smaller */}
-            <div className="flex items-center justify-center mb-4">
-              <div className="w-16 h-16 bg-green-100 rounded-full flex items-center justify-center">
-                <CheckCircle className="w-10 h-10 text-green-600" />
+            {/* Introductory Message */}
+            <p className="text-base text-gray-600 max-w-2xl mx-auto mb-6">
+              Start chatting with your AI financial assistant and let automation handle the rest.
+            </p>
+
+            {/* Central Success Icon */}
+            <div className="flex items-center justify-center mb-6">
+              <div className="w-18 h-18 bg-teal-500 rounded-2xl flex items-center justify-center">
+                <CheckCircle className="w-10 h-10 text-white" />
               </div>
             </div>
 
-            <h2 className="text-xl font-bold text-gray-900 mb-2">Welcome to AnkFin!</h2>
-            <p className="text-gray-600 max-w-xl mx-auto mb-6">
-              Your AI-powered financial assistant is now ready to help you achieve your financial goals.
-            </p>
-
-            {/* Compact Success Message */}
-            <div className="bg-green-50 rounded-lg p-4 border border-green-200 mb-6 max-w-md mx-auto">
-              <div className="flex items-center justify-center gap-2 text-green-700">
-                <CheckCircle className="w-5 h-5" />
-                <span className="text-sm font-medium">Setup completed successfully!</span>
+            {/* Feature Status Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-2xl mx-auto mb-6">
+              {/* Split Engine Active Card */}
+              <div className="bg-green-50 border border-green-200 rounded-xl p-5 text-center">
+                <div className="flex justify-center mb-3">
+                  <div className="w-8 h-8 bg-green-600 rounded-full flex items-center justify-center">
+                    <CheckCircle className="w-5 h-5 text-white" />
+                  </div>
+                </div>
+                <h3 className="font-bold text-gray-900 mb-2">Split Engine Active</h3>
+                <p className="text-sm text-gray-600">Your paychecks will be automatically sorted</p>
               </div>
+
+              {/* Goals Configured Card */}
+              <div className="bg-purple-50 border border-purple-200 rounded-xl p-5 text-center">
+                <div className="flex justify-center mb-3">
+                  <div className="w-8 h-8 bg-purple-600 rounded-full flex items-center justify-center">
+                    <Target className="w-5 h-5 text-white" />
+                  </div>
+                </div>
+                <h3 className="font-bold text-gray-900 mb-2">Goals Configured</h3>
+                <p className="text-sm text-gray-600">0 savings buckets created</p>
+              </div>
+            </div>
+
+            {/* Call-to-Action Section */}
+            <div className="bg-purple-50 border border-purple-200 rounded-xl p-5 max-w-3xl mx-auto">
+              <h3 className="font-bold text-gray-900 mb-2">Start chatting with your AI CFO</h3>
+              <p className="text-sm text-gray-600">
+                Ask questions like "Can I afford dinner tonight?" or "How am I doing on my vacation fund?"
+              </p>
             </div>
           </div>
         </div>
@@ -66,10 +91,10 @@ export default function OnboardingStep7() {
             </div>
             <button 
               onClick={handleComplete}
-              className="inline-flex items-center justify-center px-5 py-2 rounded-lg bg-gradient-to-r from-purple-600 to-purple-800 text-white text-sm font-semibold hover:from-purple-700 hover:to-purple-900 transition-all"
+              className="inline-flex items-center justify-center px-6 py-3 rounded-lg bg-gradient-to-r from-purple-600 to-purple-800 text-white text-base font-semibold hover:from-purple-700 hover:to-purple-900 transition-all"
             >
-              Go to Dashboard
-              <ArrowRight className="w-4 h-4 ml-2" />
+              Complete Setup
+              <ArrowRight className="w-5 h-5 ml-2" />
             </button>
           </div>
         </div>

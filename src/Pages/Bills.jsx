@@ -2508,12 +2508,10 @@ function Bills() {
                         </div>
                         <div>
                           <Label htmlFor="edit-dueDate">Due Date</Label>
-                          <Input
-                            id="edit-dueDate"
-                            type="date"
+                          <DatePicker
                             value={editFormData.dueDate || ''}
-                            onChange={(e) => setEditFormData({ ...editFormData, dueDate: e.target.value })}
-                            required
+                            onChange={(val) => setEditFormData({ ...editFormData, dueDate: val })}
+                            placeholder="Select due date"
                           />
                         </div>
                         <div>
@@ -2782,11 +2780,10 @@ function Bills() {
 
                     <div>
                       <Label htmlFor="paidDate">Payment Date</Label>
-                      <Input
-                        id="paidDate"
-                        type="date"
+                      <DatePicker
                         value={paymentFormData.paidDate}
-                        onChange={(e) => setPaymentFormData({ ...paymentFormData, paidDate: e.target.value })}
+                        onChange={(val) => setPaymentFormData({ ...paymentFormData, paidDate: val })}
+                        placeholder="Select payment date"
                         required
                       />
                     </div>

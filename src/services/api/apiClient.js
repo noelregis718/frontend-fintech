@@ -90,6 +90,33 @@ const apiClient = axios.create({
 	}
 });
 
+// In-flight request de-duplication to prevent duplicate concurrent calls
+// Keyed by method + url + body payload (stringified)
+const inFlightRequests = new Map();
+
+const originalRequest = apiClient.request.bind(apiClient);
+apiClient.request = function dedupedRequest(config) {
+  // Build a stable key for the request
+  const method = (config.method || 'get').toLowerCase();
+  const url = `${config.baseURL || API_BASE_URL}${config.url}`;
+  const data = config.data ? (typeof config.data === 'string' ? config.data : JSON.stringify(config.data)) : '';
+  const params = config.params ? JSON.stringify(config.params) : '';
+  const key = `${method}:${url}:${data}:${params}`;
+
+  if (inFlightRequests.has(key)) {
+    console.log('🧊 De-duplicated in-flight request:', key);
+    return inFlightRequests.get(key);
+  }
+
+  const promise = originalRequest(config)
+    .finally(() => {
+      inFlightRequests.delete(key);
+    });
+
+  inFlightRequests.set(key, promise);
+  return promise;
+};
+
 // Simple request interceptor
 apiClient.interceptors.request.use(
 	(config) => {

@@ -58,6 +58,21 @@ export const FinancialDataProvider = ({ children }) => {
     loading: false,
     error: null
   });
+
+  // Module-level guards to prevent duplicate initial fetches in React 18 StrictMode
+  // (These survive re-mounts during development.)
+  // eslint-disable-next-line no-unused-vars
+  const globalRef = (FinancialDataProvider.__initFlags = FinancialDataProvider.__initFlags || {
+    initialized: false,
+    fetched: {
+      plaid: false,
+      plaidItems: false,
+      transactions: false,
+      receipts: false,
+      liabilities: false,
+      recurring: false
+    }
+  });
   
   // Track if data is already being fetched to prevent multiple calls
   const [isFetchingPlaid, setIsFetchingPlaid] = useState(false);
@@ -298,15 +313,34 @@ export const FinancialDataProvider = ({ children }) => {
     // Only fetch data if authenticated, not loading, and NOT on onboarding pages
     if (isAuthenticated && !authLoading && !isOnboardingPage) {
       console.log('🔄 FinancialDataContext: Fetching data for authenticated user on non-onboarding page');
-      // Fetch all essential data including Plaid items
-      Promise.all([
-        fetchPlaidData(),
-        fetchPlaidItemsData(),
-        fetchTransactionsData(),
-        fetchReceiptsData()
-      ]).catch(error => {
-        // Silent error handling to reduce console noise
-      });
+      
+      // Guard against React StrictMode double-mount by using module-level flags
+      if (!FinancialDataProvider.__initFlags.initialized) {
+        FinancialDataProvider.__initFlags.initialized = true;
+        // Stagger the calls slightly to avoid burst requests and let de-dup work
+        if (!FinancialDataProvider.__initFlags.fetched.plaid) {
+          FinancialDataProvider.__initFlags.fetched.plaid = true;
+          fetchPlaidData();
+        }
+        setTimeout(() => {
+          if (!FinancialDataProvider.__initFlags.fetched.plaidItems) {
+            FinancialDataProvider.__initFlags.fetched.plaidItems = true;
+            fetchPlaidItemsData();
+          }
+        }, 50);
+        setTimeout(() => {
+          if (!FinancialDataProvider.__initFlags.fetched.transactions) {
+            FinancialDataProvider.__initFlags.fetched.transactions = true;
+            fetchTransactionsData();
+          }
+        }, 100);
+        setTimeout(() => {
+          if (!FinancialDataProvider.__initFlags.fetched.receipts) {
+            FinancialDataProvider.__initFlags.fetched.receipts = true;
+            fetchReceiptsData();
+          }
+        }, 150);
+      }
     } else if (!isAuthenticated) {
       // Clear all data when not authenticated
       setPlaidData({
@@ -333,7 +367,7 @@ export const FinancialDataProvider = ({ children }) => {
         error: null
       });
     }
-  }, [isAuthenticated, authLoading, fetchPlaidData, fetchTransactionsData, fetchReceiptsData]);
+  }, [isAuthenticated, authLoading, fetchPlaidData, fetchTransactionsData, fetchReceiptsData, fetchPlaidItemsData]);
 
   // Manual refresh functions
   const refetchPlaidData = useCallback(() => {
@@ -450,7 +484,12 @@ export const FinancialDataProvider = ({ children }) => {
     refetchAll: refetchAllData,
     
     // Loading states
-    isLoading: plaidData.loading || transactionsData.loading || plaidItemsData.loading || receiptsData.loading,
+    isLoading: (
+      plaidData.loading ||
+      transactionsData.loading ||
+      receiptsData.loading ||
+      plaidItemsData.loading
+    ),
     hasError: plaidData.error || transactionsData.error || plaidItemsData.error || receiptsData.error
   };
 

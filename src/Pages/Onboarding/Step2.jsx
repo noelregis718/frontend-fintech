@@ -48,27 +48,27 @@ export default function OnboardingStep2() {
 
   return (
     <div className="min-h-screen bg-white">
-      <div className="max-w-6xl mx-auto px-6 pt-8 pb-24">
+      <div className="max-w-6xl mx-auto px-6 pt-10 pb-18">
         {/* Header */}
-        <div className="flex items-start justify-between mb-4">
+        <div className="flex items-start justify-between mb-5">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Tell Us About Your Income</h1>
             <p className="text-sm text-gray-500 mt-1">Help us understand your financial situation</p>
           </div>
-          <div className="text-xs px-3 py-1 rounded-full bg-purple-100 text-purple-700 group cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-200/50 hover:bg-purple-200">Step 2 of 6</div>
+          <div className="text-xs px-3 py-1 rounded-full bg-purple-100 text-purple-700 group cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-200/50 hover:bg-purple-200">Step 2 of 7</div>
         </div>
 
         {/* Progress Bar */}
-        <div className="h-2 w-full rounded-full bg-purple-200 overflow-hidden mb-6">
+        <div className="h-2 w-full rounded-full bg-purple-200 overflow-hidden mb-7">
           <div className="h-full bg-purple-600" style={{width: '28%'}} />
         </div>
 
         {/* Card Container */}
         <div className="rounded-2xl border border-gray-200 bg-white shadow-sm">
           <div className="px-8 py-10">
-            <p className="text-center text-gray-600 mb-10">This helps our AI create accurate forecasts and optimize your money allocation.</p>
+            <p className="text-center text-base text-gray-600 mb-10">This helps our AI create accurate forecasts and optimize your money allocation.</p>
 
-            <div className="max-w-lg mx-auto space-y-4">
+            <div className="max-w-lg mx-auto space-y-5">
               {/* Monthly Income */}
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Monthly Income</label>

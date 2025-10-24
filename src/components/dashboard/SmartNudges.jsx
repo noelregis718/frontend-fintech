@@ -91,30 +91,11 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
   }, [popupAnalytics]);
 
   const fetchAnalytics = React.useCallback(async () => {
-    // Prevent multiple simultaneous calls
-    if (analyticsLoading) {
-      console.log('📊 Analytics already loading, skipping duplicate call');
-      return;
-    }
-    
-    setAnalyticsLoading(true);
-    try {
-      const res = await TransactionService.getAnalytics('month');
-      const data = res?.data || res; // support { success, data }
-      setAnalytics(data || null);
-    } catch (e) {
-      // Handle 404 gracefully - analytics endpoint may not be implemented yet
-      if (e?.response?.status === 404) {
-        console.log('📊 Analytics endpoint not available yet, using fallback data');
-        setAnalytics(null);
-      } else {
-        console.warn('⚠️ Analytics fetch failed:', e.message);
-        setAnalytics(null);
-      }
-    } finally {
-      setAnalyticsLoading(false);
-    }
-  }, [analyticsLoading]);
+    // Analytics endpoint removed - not available in backend
+    console.log('📊 Analytics endpoint not available, skipping analytics fetch');
+    setAnalytics(null);
+    setAnalyticsLoading(false);
+  }, []);
   const loadTransactionDetails = React.useCallback(async (id) => {
     if (!id) return;
     try {

@@ -45,7 +45,7 @@ export default function OnboardingStep3() {
             <h1 className="text-2xl font-bold text-gray-900">Connect Your Financial Accounts</h1>
             <p className="text-sm text-gray-500 mt-1">Secure, encrypted, and private</p>
           </div>
-          <div className="text-xs px-3 py-1 rounded-full bg-purple-100 text-purple-700 group cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-200/50 hover:bg-purple-200">Step 3 of 6</div>
+          <div className="text-xs px-3 py-1 rounded-full bg-purple-100 text-purple-700 group cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-200/50 hover:bg-purple-200">Step 3 of 7</div>
         </div>
 
         {/* Progress Bar */}

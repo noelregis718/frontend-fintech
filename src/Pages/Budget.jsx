@@ -26,14 +26,14 @@ import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { Input } from '../components/ui/input';
-import { TransactionService } from '../services/api/transactionService';
-import { CashFlowService } from '../services/api/cashFlowService';
+// import { TransactionService } from '../services/api/transactionService';
+// import { CashFlowService } from '../services/api/cashFlowService';
 import { useAuth } from '../services/auth/AuthContext';
 import { useFinancialDataContext } from '../contexts/FinancialDataContext';
-import { useBills } from '../hooks/useBills';
+// import { useBills } from '../hooks/useBills';
 import { useGoals } from '../hooks/useGoals';
-import { useTransactions } from '../hooks/useTransactions';
-import { useReceipts } from '../hooks/useReceipts';
+// Use centralized transactions from FinancialDataContext to avoid duplicate fetching and unstable references
+// import { useReceipts } from '../hooks/useReceipts';
 import { toast } from 'react-hot-toast';
 import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip, BarChart, Bar, PieChart as RechartsPieChart, Pie, Cell, LineChart, Line } from 'recharts';
 import FloatingChatButton from '../components/chat/FloatingChatButton';
@@ -56,18 +56,22 @@ export default function Budget() {
   
   // Get auth context
   const { user } = useAuth();
-  const { financialData, refreshFinancialData } = useFinancialDataContext();
-  const { data: transactionsData, loading: transactionsLoading } = useTransactions();
-  const { data: billsData, loading: billsLoading } = useBills();
-  const { data: goalsData, loading: goalsLoading } = useGoals();
+  const { transactions: contextTransactions, transactionsLoading } = useFinancialDataContext();
+  // Avoid triggering extra network requests on this page; rely on context for core data.
+  // If/when goals are provided via context, wire them similarly to transactions.
+  // const { data: goalsData, loading: goalsLoading } = useGoals();
+  // Bills are only used for display elsewhere in Budget; avoid fetching here to prevent extra calls
+  // const { data: billsData, loading: billsLoading } = useBills();
   
   // Extract data from hooks
-  const transactions = transactionsData?.data || transactionsData?.transactions || [];
-  const bills = billsData?.bills || billsData?.data || [];
-  const goals = goalsData?.data?.goals || goalsData?.goals || [];
+  // Use context-provided transactions (already merged/deduped)
+  const transactions = Array.isArray(contextTransactions) ? contextTransactions : [];
+  const bills = [];
+  const goals = React.useMemo(() => [], []);
 
   // Calculate budget vs actual data
-  const calculateBudgetData = () => {
+  // Stable callback to prevent re-creations across renders
+  const calculateBudgetData = React.useCallback(() => {
     try {
       console.log('🔄 Budget - Calculating budget data:', {
         transactions: transactions?.length || 0,
@@ -211,21 +215,21 @@ export default function Budget() {
       console.error('Error calculating budget data:', error);
       setError('Failed to calculate budget data');
     }
-  };
+  }, [transactions, goals, timeframe]);
 
   useEffect(() => {
     if (Array.isArray(transactions) && Array.isArray(goals)) {
       calculateBudgetData();
       setLoading(false);
     }
-  }, [transactions, goals, timeframe]);
+  }, [calculateBudgetData, transactions, goals]);
 
-  // Handle loading states
+  // Handle loading states (goalsLoading removed to avoid extra dependency churn)
   useEffect(() => {
-    if (transactionsLoading || goalsLoading) {
+    if (transactionsLoading) {
       setLoading(true);
     }
-  }, [transactionsLoading, goalsLoading]);
+  }, [transactionsLoading]);
 
   const getTimeframeLabel = () => {
     switch (timeframe) {

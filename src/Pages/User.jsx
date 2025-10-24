@@ -12,6 +12,7 @@ import UserAvatar from '../components/common/UserAvatar';
 import PlaidLink from '../components/plaid/PlaidLink';
 import InstitutionSearchModal from '../components/plaid/InstitutionSearchModal';
 import { Button } from '../components/ui/button';
+import DatePicker from '../components/ui/datePicker';
 
 export default function User() {
   // Get auth context
@@ -1434,10 +1435,10 @@ export default function User() {
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-1">Date of Birth</label>
                 {isEditingProfile ? (
-                  <input
-                    type="date"
+                  <DatePicker
                     value={profileData.dateOfBirth}
-                    onChange={(e) => setProfileData(prev => ({ ...prev, dateOfBirth: e.target.value }))}
+                    onChange={(val) => setProfileData(prev => ({ ...prev, dateOfBirth: val }))}
+                    placeholder="Select date of birth"
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                   />
                 ) : (

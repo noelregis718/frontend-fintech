@@ -5,6 +5,7 @@ import { Label } from '../../components/ui/label';
 import { BillService } from '../../services/api/billService';
 import { billCreateSchema } from '../../validation/billSchema';
 import toast from 'react-hot-toast';
+import DatePicker from '../ui/datePicker';
 
 export default function BillForm({ onCreated }) {
 	const [form, setForm] = useState({ 
@@ -75,7 +76,7 @@ export default function BillForm({ onCreated }) {
 				</div>
 				<div className="space-y-2">
 					<Label>Due Date</Label>
-					<Input type="date" value={form.due_date} onChange={(e) => setForm(f => ({...f, due_date: e.target.value}))} required />
+					<DatePicker value={form.due_date} onChange={(val) => setForm(f => ({...f, due_date: val}))} placeholder="Select due date" />
 				</div>
 				<div className="space-y-2">
 					<Label>Category</Label>

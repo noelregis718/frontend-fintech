@@ -7,38 +7,38 @@ export default function OnboardingStep6() {
 
   const features = [
     {
-      icon: <Clock className="w-5 h-5" />,
+      icon: <Clock className="w-6 h-6" />,
       title: "Split Engine",
-      description: "Automatically divides every paycheck into bills, savings, and spending buckets.",
+      description: "Automatically divides every paycheck into bills, savings, and spending buckets based on your goals and spending patterns.",
       tag: "Always Active",
-      tagColor: "bg-purple-100 text-purple-800",
+      tagColor: "bg-purple-600 text-white",
       bgColor: "bg-purple-50",
       iconColor: "text-purple-600"
     },
     {
-      icon: <TrendingUp className="w-5 h-5" />,
+      icon: <TrendingUp className="w-6 h-6" />,
       title: "Cash Flow Forecasting",
-      description: "Predicts your future cash flow using machine learning.",
+      description: "Predicts your future cash flow using machine learning, helping you avoid surprises and plan ahead.",
       tag: "94% Accuracy",
-      tagColor: "bg-green-100 text-green-800",
+      tagColor: "bg-green-600 text-white",
       bgColor: "bg-green-50",
       iconColor: "text-green-600"
     },
     {
-      icon: <Target className="w-5 h-5" />,
+      icon: <Target className="w-6 h-6" />,
       title: "Goal Automation",
-      description: "Creates separate savings buckets for each goal.",
+      description: "Creates separate savings buckets for each goal and automatically transfers money based on your priorities.",
       tag: "Smart Transfers",
-      tagColor: "bg-blue-100 text-blue-800",
+      tagColor: "bg-blue-600 text-white",
       bgColor: "bg-blue-50",
       iconColor: "text-blue-600"
     },
     {
-      icon: <Sparkles className="w-5 h-5" />,
+      icon: <Sparkles className="w-6 h-6" />,
       title: "Behavioral Nudges",
-      description: "Sends smart reminders and suggestions.",
+      description: "Sends smart reminders and suggestions to help you build healthy financial habits and avoid overspending.",
       tag: "Personalized",
-      tagColor: "bg-orange-100 text-orange-800",
+      tagColor: "bg-orange-600 text-white",
       bgColor: "bg-orange-50",
       iconColor: "text-orange-600"
     }
@@ -46,11 +46,11 @@ export default function OnboardingStep6() {
 
   return (
     <div className="min-h-screen bg-white">
-      <div className="max-w-6xl mx-auto px-6 pt-8 pb-24">
+      <div className="max-w-6xl mx-auto px-6 pt-8 pb-16">
         {/* Header */}
         <div className="flex items-start justify-between mb-4">
           <div>
-            <h1 className="text-2xl font-bold text-gray-900">How AI CFO Works</h1>
+            <h1 className="text-2xl font-bold text-gray-900">How Your AI CFO Works</h1>
             <p className="text-sm text-gray-500 mt-1">Understanding automation and intelligence</p>
           </div>
           <div className="text-xs px-3 py-1 rounded-full bg-purple-100 text-purple-700 group cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-200/50 hover:bg-purple-200">Step 6 of 7</div>
@@ -64,16 +64,16 @@ export default function OnboardingStep6() {
         {/* Main Content - Compact Design */}
         <div className="rounded-2xl border border-gray-200 bg-white shadow-sm">
           <div className="px-8 py-8 text-center">
-            <p className="text-gray-600 max-w-2xl mx-auto mb-6">
+            <p className="text-base text-gray-600 max-w-2xl mx-auto mb-6">
               Your AI analyzes spending patterns, predicts cash flow, and automatically optimizes your finances 24/7.
             </p>
 
             {/* Compact Feature Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-3xl mx-auto">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 max-w-4xl mx-auto">
               {features.map((feature, index) => (
                 <div
                   key={index}
-                  className={`${feature.bgColor} rounded-xl border border-gray-200 p-4 text-left transition-all duration-300 hover:shadow-md hover:scale-102`}
+                  className={`${feature.bgColor} rounded-xl border border-gray-200 p-5 text-left transition-all duration-300 hover:shadow-md hover:scale-102`}
                 >
                   <div className="flex items-start gap-3">
                     <div className={`w-10 h-10 ${feature.bgColor} rounded-lg flex items-center justify-center ${feature.iconColor}`}>
@@ -81,7 +81,7 @@ export default function OnboardingStep6() {
                     </div>
                     <div className="flex-1">
                       <h3 className="text-base font-semibold text-gray-900 mb-1">{feature.title}</h3>
-                      <p className="text-xs text-gray-600 mb-2">{feature.description}</p>
+                      <p className="text-sm text-gray-600 mb-2">{feature.description}</p>
                       <div className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${feature.tagColor}`}>
                         {feature.tag}
                       </div>

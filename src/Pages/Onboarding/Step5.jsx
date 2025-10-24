@@ -288,7 +288,7 @@ export default function OnboardingStep5() {
 
   return (
     <div className="min-h-screen bg-white">
-      <div className="max-w-6xl mx-auto px-6 pt-8 pb-24">
+      <div className="max-w-6xl mx-auto px-6 pt-8 pb-16">
         {/* Header */}
         <div className="flex items-start justify-between mb-4">
           <div>
@@ -299,32 +299,32 @@ export default function OnboardingStep5() {
         </div>
 
         {/* Progress Bar */}
-        <div className="h-2 w-full rounded-full bg-purple-200 overflow-hidden mb-6">
+        <div className="h-2 w-full rounded-full bg-purple-200 overflow-hidden mb-5">
           <div className="h-full bg-purple-600" style={{width: '71%'}} />
         </div>
 
         {/* Card Container - Compact Design */}
         <div className="rounded-2xl border border-gray-200 bg-white shadow-sm">
-          <div className="px-6 py-6 text-center">
-            <p className="text-gray-600 max-w-2xl mx-auto mb-4">
+          <div className="px-6 py-5 text-center">
+            <p className="text-gray-600 max-w-2xl mx-auto mb-3">
               Every paycheck will be automatically divided into bills, savings, and spending buckets.
             </p>
 
             {/* Center Logo - Smaller */}
-            <div className="flex items-center justify-center mb-4">
-              <div className="w-16 h-16 flex items-center justify-center">
+            <div className="flex items-center justify-center mb-3">
+              <div className="w-14 h-14 flex items-center justify-center">
                 <img 
                   src="/789.png" 
                   alt="Split Engine" 
-                  className="w-12 h-12 object-contain"
+                  className="w-10 h-10 object-contain"
                 />
               </div>
             </div>
 
-            <p className="text-gray-600 mb-4 text-sm">Configure how your paycheck should be automatically divided. You can adjust these anytime.</p>
+            <p className="text-gray-600 mb-3 text-sm">Configure how your paycheck should be automatically divided. You can adjust these anytime.</p>
             
             {/* Income vs Allocations Summary - Compact */}
-            <div className="mb-6 p-3 bg-gray-50 rounded-lg border border-gray-200">
+            <div className="mb-4 p-3 bg-gray-50 rounded-lg border border-gray-200">
               <div className="flex items-center justify-between mb-1">
                 <span className="text-xs font-medium text-gray-700">Total Allocated:</span>
                 <span className="text-sm font-bold text-gray-900">
@@ -356,7 +356,7 @@ export default function OnboardingStep5() {
               )}
             </div>
 
-            <div className="space-y-3 text-left max-w-2xl mx-auto">
+            <div className="space-y-2 text-left max-w-2xl mx-auto">
               <SplitRow 
                 icon={<CreditCard className="w-4 h-4" />}
                 title="Bills & Essentials" 

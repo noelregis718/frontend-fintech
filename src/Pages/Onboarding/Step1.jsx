@@ -41,9 +41,9 @@ export default function OnboardingStep1() {
 
   return (
     <div className="min-h-screen bg-white">
-      <div className="max-w-6xl mx-auto px-6 pt-8 pb-24">
+      <div className="max-w-6xl mx-auto px-6 pt-12 pb-20">
         {/* Header */}
-        <div className="flex items-start justify-between mb-4">
+        <div className="flex items-start justify-between mb-6">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Welcome to Your Financial Operating System</h1>
             <p className="text-sm text-gray-500 mt-1">Meet your AI CFO that never sleeps</p>
@@ -52,14 +52,14 @@ export default function OnboardingStep1() {
         </div>
 
         {/* Progress Bar */}
-        <div className="h-2 w-full rounded-full bg-purple-200 overflow-hidden mb-6">
+        <div className="h-2 w-full rounded-full bg-purple-200 overflow-hidden mb-8">
           <div className="h-full w-1/4 bg-purple-600" />
         </div>
 
         {/* Card Container */}
         <div className="rounded-2xl border border-gray-200 bg-white shadow-sm">
-          <div className="px-8 py-10 text-center">
-            <p className="text-gray-600 max-w-3xl mx-auto">
+          <div className="px-8 py-12 text-center">
+            <p className="text-base text-gray-600 max-w-3xl mx-auto">
               Ankfin is designed to think with you by forecasting cash flow, automating savings, and
               managing money proactively.
             </p>
