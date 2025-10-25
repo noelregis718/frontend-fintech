@@ -363,14 +363,13 @@ export function StripePaymentModal({
 
 	const modalContent = (
 		<div 
-			className={`fixed top-0 left-0 right-0 bottom-0 w-full h-full z-[9999] bg-black/80 backdrop-blur-sm ${className}`}
+			className={`fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60 ${className}`}
 			onClick={handleClose}
-			style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
 		>
-			<div className="absolute inset-0 flex items-center justify-center p-4" onClick={(e) => e.stopPropagation()}>
-				<div 
-					className="bg-white rounded-lg shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto relative z-10"
-				>
+			<div 
+				className="bg-white rounded-lg shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto"
+				onClick={(e) => e.stopPropagation()}
+			>
 				{/* Header */}
 				<div className="flex items-center justify-between px-3 py-1 border-b">
 					<div className="flex items-center space-x-3">
@@ -655,7 +654,6 @@ export function StripePaymentModal({
 						</div>
 					)}
 				</div>
-			</div>
 			</div>
 		</div>
 	);

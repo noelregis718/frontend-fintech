@@ -1807,17 +1807,16 @@ function Bills() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed top-0 left-0 right-0 bottom-0 w-full h-full z-[9999] bg-black/80 backdrop-blur-sm"
-              style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
+              className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
               onClick={() => setShowAddForm(false)}
             >
-              <div className="absolute inset-0 flex items-center justify-center p-4" onClick={(e) => e.stopPropagation()}>
-                <motion.div
-                  initial={{ scale: 0.95, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  exit={{ scale: 0.95, opacity: 0 }}
-                  className="bg-white rounded-lg shadow-2xl max-w-4xl w-full p-6 relative z-10"
-                >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="bg-white rounded-lg shadow-2xl max-w-4xl w-full p-6"
+                onClick={(e) => e.stopPropagation()}
+              >
                 <h2 className="text-xl font-semibold mb-6">Add New Bill</h2>
                 <form onSubmit={handleAddBill} className="space-y-6">
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -1958,8 +1957,7 @@ function Bills() {
                     </Button>
                   </div>
                 </form>
-                </motion.div>
-              </div>
+              </motion.div>
             </motion.div>
           </AnimatePresence>,
           document.body
@@ -1972,15 +1970,14 @@ function Bills() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed top-0 left-0 right-0 bottom-0 w-full h-full z-[9999] bg-black/80 backdrop-blur-sm"
-              style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
+              className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
               onClick={handleCloseAiModal}
             >
               <motion.div
                 initial={{ y: 20, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
                 exit={{ y: 20, opacity: 0 }}
-                className="mx-auto max-w-6xl px-4 pb-4"
+                className="mx-auto max-w-6xl w-full px-4 pb-4"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="flex items-center justify-end mb-4">
@@ -2248,17 +2245,16 @@ function Bills() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed top-0 left-0 right-0 bottom-0 w-full h-full z-[9999] bg-black/80 backdrop-blur-sm"
-              style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
+              className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
               onClick={handleCloseBillDetailsModal}
             >
-              <div className="absolute inset-0 flex items-center justify-center p-4" onClick={(e) => e.stopPropagation()}>
-                <motion.div
-                  initial={{ scale: 0.95, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  exit={{ scale: 0.95, opacity: 0 }}
-                  className="bg-white rounded-lg shadow-2xl max-w-6xl w-full text-xs relative z-10"
-                >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="bg-white rounded-lg shadow-2xl max-w-6xl w-full text-xs"
+                onClick={(e) => e.stopPropagation()}
+              >
                 <div className="p-6 border-b border-gray-200">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
@@ -2493,8 +2489,7 @@ function Bills() {
                     </div>
                   )}
                 </div>
-                </motion.div>
-              </div>
+              </motion.div>
             </motion.div>
           </AnimatePresence>,
           document.body
@@ -2507,17 +2502,16 @@ function Bills() {
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed top-0 left-0 right-0 bottom-0 w-full h-full z-[9999] bg-black/80 backdrop-blur-sm"
-              style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
+              className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
               onClick={handleCloseEditForm}
             >
-              <div className="absolute inset-0 flex items-center justify-center p-4" onClick={(e) => e.stopPropagation()}>
-                <motion.div
-                  initial={{ scale: 0.95, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  exit={{ scale: 0.95, opacity: 0 }}
-                  className="bg-white rounded-lg shadow-2xl max-w-6xl w-full text-xs relative z-10"
-                >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="bg-white rounded-lg shadow-2xl max-w-6xl w-full text-xs"
+                onClick={(e) => e.stopPropagation()}
+              >
                 <div className="p-6 border-b border-gray-200">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
@@ -2710,8 +2704,7 @@ function Bills() {
                     </div>
                   </form>
                 </div>
-                </motion.div>
-              </div>
+              </motion.div>
             </motion.div>
           </AnimatePresence>,
           document.body

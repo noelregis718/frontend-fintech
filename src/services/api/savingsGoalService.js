@@ -139,18 +139,23 @@ export class SavingsGoalService {
 	// Goal Management
 	static async contributeToGoal(id, amount, note = '', source = 'checking_account') {
 		console.log('🚀 SavingsGoalService.contributeToGoal - Calling real backend:', id, amount, note, source);
+		
+		// Validate amount
+		const contributionAmount = parseFloat(amount);
+		if (isNaN(contributionAmount) || contributionAmount <= 0) {
+			throw new Error('Invalid contribution amount');
+		}
+		
+		// Match backend API format exactly
+		const requestBody = {
+			amount: contributionAmount,
+			note: note || 'Manual contribution',
+			source: source
+		};
+		
+		console.log('🚀 SavingsGoalService.contributeToGoal - Request body:', requestBody);
+		
 		try {
-			const requestBody = {
-				amount: parseFloat(amount),
-				note: note || 'Manual contribution',
-				source: source,
-				// Add additional fields that might be expected by the backend
-				timestamp: new Date().toISOString(),
-				contribution_type: 'manual'
-			};
-			
-			console.log('🚀 SavingsGoalService.contributeToGoal - Request body:', requestBody);
-			
 			const response = await apiClient.post(`/savings-goals/${id}/contribute`, requestBody);
 			console.log('✅ SavingsGoalService.contributeToGoal - Response:', response.data);
 			
@@ -166,10 +171,20 @@ export class SavingsGoalService {
 			return response;
 		} catch (error) {
 			console.error('❌ SavingsGoalService.contributeToGoal - Error:', error.response?.data || error.message);
+			console.error('❌ Full error details:', {
+				status: error.response?.status,
+				statusText: error.response?.statusText,
+				data: error.response?.data,
+				requestBody: requestBody
+			});
 			
 			// If the backend has the currentHistory error, we can try to work around it
 			// by updating the goal directly through the update endpoint
-			if (error.response?.data?.error?.includes('currentHistory is not defined')) {
+			const errorMessage = typeof error.response?.data?.error === 'string' 
+				? error.response.data.error 
+				: String(error.response?.data?.error || error.message || '');
+			
+			if (errorMessage.includes('currentHistory is not defined')) {
 				console.log('🔄 Attempting workaround for currentHistory error...');
 				try {
 					// Get current goal data first

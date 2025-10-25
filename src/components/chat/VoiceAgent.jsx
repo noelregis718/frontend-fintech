@@ -598,7 +598,8 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="fixed inset-0 bg-black/60 backdrop-blur-sm flex items-center justify-center z-50 p-4"
+                className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
+                onClick={onClose}
             >
                 <motion.div 
                     initial={{ scale: 0.9, opacity: 0, y: 20 }}
@@ -606,6 +607,7 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
                     exit={{ scale: 0.9, opacity: 0, y: 20 }}
                     transition={{ type: "spring", stiffness: 300, damping: 30 }}
                     className="bg-white/95 backdrop-blur-lg rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col border border-white/20"
+                    onClick={(e) => e.stopPropagation()}
                 >
                 {/* Header */}
                     <motion.div 

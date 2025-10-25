@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { SavingsGoalService } from "../services/api/savingsGoalService";
 import { goalSchema } from "../validation/goalSchema";
 import FormError from "../components/common/FormError";
@@ -161,6 +162,20 @@ export default function Goals() {
       return () => clearTimeout(timeoutId);
     }
   }, [isAuthenticated, authLoading, refetch]);
+
+  // Lock body scroll when modal is open
+  useEffect(() => {
+    if (showForm) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = 'unset';
+    }
+    
+    // Cleanup on unmount
+    return () => {
+      document.body.style.overflow = 'unset';
+    };
+  }, [showForm]);
 
   // Handle goals errors
   useEffect(() => {
@@ -572,19 +587,21 @@ export default function Goals() {
         )}
 
         {/* Add/Edit Goal Form */}
-        <AnimatePresence>
-          {showForm && (
+        {showForm && createPortal(
+          <AnimatePresence>
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-            className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
+              className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
+              onClick={resetForm}
             >
               <motion.div
                 initial={{ scale: 0.95, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.95, opacity: 0 }}
                 className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl p-6"
+                onClick={(e) => e.stopPropagation()}
               >
                 <h2 className="text-xl font-semibold mb-4">
                   {editingGoal ? 'Edit Goal' : 'Add New Goal'}
@@ -739,8 +756,9 @@ export default function Goals() {
                 </form>
               </motion.div>
             </motion.div>
-          )}
-        </AnimatePresence>
+          </AnimatePresence>,
+          document.body
+        )}
       </div>
       {/* Goal Detail Modal */}
       {console.log('🔄 Rendering GoalDetailModal with:', { 

@@ -506,10 +506,70 @@ export default function NewAnalytics() {
       console.log('🚀 Calculating spending patterns from real transactions...');
       
       const transactions = Array.isArray(realTransactions) ? realTransactions : [];
-      console.log('📊 Total transactions available for patterns:', transactions.length);
+      const receiptsArray = Array.isArray(receipts) ? receipts : [];
+      const billsArray = Array.isArray(bills) ? bills : [];
       
-      if (transactions.length === 0) {
-        console.log('⚠️ No transactions available for patterns analysis');
+      console.log('📊 Data sources:', {
+        transactions: transactions.length,
+        receipts: receiptsArray.length,
+        bills: billsArray.length
+      });
+      
+      // Filter for current month only
+      const now = new Date();
+      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      
+      const currentMonthTransactions = transactions.filter(tx => {
+        const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+        return txDate >= startOfMonth && txDate <= now;
+      });
+      
+      const currentMonthReceipts = receiptsArray.filter(receipt => {
+        const receiptDate = new Date(receipt.uploadDate || receipt.createdAt || receipt.date);
+        return receiptDate >= startOfMonth && receiptDate <= now;
+      });
+      
+      const currentMonthBills = billsArray.filter(bill => {
+        const billDate = new Date(bill.dueDate || bill.date || bill.createdAt);
+        return billDate >= startOfMonth && billDate <= now;
+      });
+      
+      // Track which receipts are already in transactions (to avoid double counting)
+      const receiptIdsInTransactions = new Set();
+      currentMonthTransactions.forEach(tx => {
+        if (tx.receipt_id || tx.isReceipt) {
+          receiptIdsInTransactions.add(tx.receipt_id || tx.id);
+        }
+      });
+      
+      // Count unique transactions
+      const uniqueTransactionIds = new Set(currentMonthTransactions.map(tx => tx.id || tx._id));
+      
+      // Count unique receipts that are NOT already in transactions
+      const uniqueReceiptIds = new Set();
+      currentMonthReceipts.forEach(receipt => {
+        const receiptId = receipt.id || receipt._id;
+        if (!receiptIdsInTransactions.has(receiptId)) {
+          uniqueReceiptIds.add(receiptId);
+        }
+      });
+      
+      // Count unique bills
+      const uniqueBillIds = new Set(currentMonthBills.map(bill => bill.id || bill._id));
+      
+      // Total unique monthly transactions = transactions + receipts (not in transactions) + bills
+      const totalMonthlyTransactions = uniqueTransactionIds.size + uniqueReceiptIds.size + uniqueBillIds.size;
+      
+      console.log('📊 Monthly Transaction Count (DEDUPLICATED):', {
+        transactions: uniqueTransactionIds.size,
+        receipts: uniqueReceiptIds.size,
+        bills: uniqueBillIds.size,
+        total: totalMonthlyTransactions,
+        receiptsAlreadyInTransactions: receiptIdsInTransactions.size
+      });
+      
+      if (transactions.length === 0 && receiptsArray.length === 0 && billsArray.length === 0) {
+        console.log('⚠️ No data available for patterns analysis');
         setPatternsData({
           dailySpending: { Mon: 0, Tue: 0, Wed: 0, Thu: 0, Fri: 0, Sat: 0, Sun: 0 },
           peakHours: '12PM - 6PM',
@@ -525,7 +585,7 @@ export default function NewAnalytics() {
       let totalAmount = 0;
       let transactionCount = 0;
 
-      transactions.forEach(tx => {
+      currentMonthTransactions.forEach(tx => {
         const amount = Math.abs(Number(tx.amount) || 0);
         if (amount <= 0) return;
 
@@ -570,7 +630,7 @@ export default function NewAnalytics() {
         dailySpending,
         peakHours,
         averageTransaction: transactionCount > 0 ? totalAmount / transactionCount : 0,
-        monthlyTransactions: transactionCount
+        monthlyTransactions: totalMonthlyTransactions
       };
 
       console.log('✅ Patterns data calculated:', patternsData);
@@ -1686,11 +1746,12 @@ export default function NewAnalytics() {
                             </div>
                             {/* Bar */}
                             <motion.div
-                              className="w-full max-w-12 bg-gradient-to-t from-purple-600 to-purple-500 rounded-t-lg relative"
+                              className="w-full max-w-12 bg-gradient-to-t from-purple-600 to-purple-500 rounded-t-xl relative shadow-lg transition-all duration-300 ease-out hover:from-purple-700 hover:to-purple-500 hover:shadow-xl hover:scale-105 cursor-pointer"
                               initial={{ height: 0 }}
                               animate={{ height: height }}
                               transition={{ duration: 0.8, delay: 0.2 }}
                               style={{ height: `${height}px`, minHeight: '4px' }}
+                              whileHover={{ scale: 1.05 }}
                             />
                             {/* Day label below bar */}
                             <div className="text-xs text-gray-600 font-medium text-center whitespace-nowrap">

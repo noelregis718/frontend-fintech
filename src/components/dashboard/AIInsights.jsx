@@ -611,9 +611,8 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
       </CardContent>
 
       {isModalOpen && createPortal(
-          <div className="fixed top-0 left-0 right-0 bottom-0 w-full h-full z-[9999] bg-black/80 backdrop-blur-sm" style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }} onClick={() => setIsModalOpen(false)}>
-            <div className="absolute inset-0 flex items-center justify-center p-4" onClick={(e)=>e.stopPropagation()}>
-              <div className="relative bg-white rounded-3xl shadow-2xl border border-gray-200/50 w-full max-w-4xl max-h-[80vh] flex flex-col overflow-hidden z-10">
+          <div className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60" onClick={() => setIsModalOpen(false)}>
+            <div className="relative bg-white rounded-3xl shadow-2xl border border-gray-200/50 w-full max-w-4xl max-h-[80vh] flex flex-col overflow-hidden" onClick={(e)=>e.stopPropagation()}>
               {/* Header */}
               <div className="bg-gradient-to-r from-indigo-600 to-purple-600 text-white p-4 flex items-center justify-between">
                 <div className="flex items-center gap-3">
@@ -920,7 +919,6 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
                 </div>
               </div>
             </div>
-          </div>
           </div>,
           document.body
       )}

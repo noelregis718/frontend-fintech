@@ -125,7 +125,19 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
       }
     } catch (error) {
       console.error('Failed to create Unit account:', error);
-      toast.error(error.response?.data?.error || 'Unable to create Unit account');
+      
+      // Extract error message from backend response
+      let errorMessage = error.response?.data?.error || 'Unable to create Unit account';
+      
+      // Handle case where error message is an object
+      if (typeof errorMessage === 'object' && errorMessage !== null) {
+        errorMessage = errorMessage.message || errorMessage.error || JSON.stringify(errorMessage);
+      }
+      
+      // Ensure it's a string
+      errorMessage = String(errorMessage);
+      
+      toast.error(errorMessage);
     } finally {
       setIsCreatingUnitAccount(false);
     }
@@ -214,7 +226,19 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
       }
     } catch (error) {
       console.error('Contribution error:', error);
-      toast.error('Failed to contribute to goal. Please try again.');
+      
+      // Extract error message from backend response
+      let errorMessage = error?.response?.data?.error || error?.response?.data?.message || error?.message || 'Failed to contribute to goal. Please try again.';
+      
+      // Handle case where error message is an object
+      if (typeof errorMessage === 'object' && errorMessage !== null) {
+        errorMessage = errorMessage.message || errorMessage.error || JSON.stringify(errorMessage);
+      }
+      
+      // Ensure it's a string
+      errorMessage = String(errorMessage);
+      
+      toast.error(errorMessage);
     } finally {
       setIsContributing(false);
     }
@@ -260,7 +284,19 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
       window.location.reload();
     } catch (error) {
       console.error('Withdrawal error:', error);
-      toast.error('Failed to withdraw from goal');
+      
+      // Extract error message from backend response
+      let errorMessage = error?.response?.data?.error || error?.response?.data?.message || error?.message || 'Failed to withdraw from goal';
+      
+      // Handle case where error message is an object
+      if (typeof errorMessage === 'object' && errorMessage !== null) {
+        errorMessage = errorMessage.message || errorMessage.error || JSON.stringify(errorMessage);
+      }
+      
+      // Ensure it's a string
+      errorMessage = String(errorMessage);
+      
+      toast.error(errorMessage);
     } finally {
       setIsWithdrawing(false);
     }
@@ -379,24 +415,22 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed top-0 left-0 right-0 bottom-0 w-full h-full z-[9999] bg-black/80 backdrop-blur-sm"
-          style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
+          className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
           onClick={onClose}
         >
-          <div className="absolute inset-0 flex items-center justify-center p-4" onClick={(e) => e.stopPropagation()}>
-            <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full p-6 relative z-10"
-            >
+          <motion.div
+            initial={{ scale: 0.95, opacity: 0 }}
+            animate={{ scale: 1, opacity: 1 }}
+            exit={{ scale: 0.95, opacity: 0 }}
+            className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full p-6"
+            onClick={(e) => e.stopPropagation()}
+          >
             <div className="text-center">
               <AlertTriangle className="w-12 h-12 text-red-500 mx-auto mb-4" />
               <p className="text-red-600 mb-4">No goal data available</p>
               <Button onClick={onClose} variant="outline">Close</Button>
             </div>
-            </motion.div>
-          </div>
+          </motion.div>
         </motion.div>
       </AnimatePresence>,
       document.body
@@ -412,17 +446,16 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
         exit={{ opacity: 0 }}
-        className="fixed top-0 left-0 right-0 bottom-0 w-full h-full z-[9999] bg-black/80 backdrop-blur-sm"
-        style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0 }}
+        className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
         onClick={onClose}
       >
-        <div className="absolute inset-0 flex items-center justify-center p-4" onClick={(e) => e.stopPropagation()}>
-          <motion.div
-            initial={{ scale: 0.95, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0.95, opacity: 0 }}
-            className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full flex flex-col relative z-10"
-          >
+        <motion.div
+          initial={{ scale: 0.95, opacity: 0 }}
+          animate={{ scale: 1, opacity: 1 }}
+          exit={{ scale: 0.95, opacity: 0 }}
+          className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full flex flex-col"
+          onClick={(e) => e.stopPropagation()}
+        >
           <div className="p-6 flex-1">
             {/* Header */}
             <div className="flex justify-between items-start mb-4">
@@ -755,8 +788,7 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
             </div>
 
           </div>
-          </motion.div>
-        </div>
+        </motion.div>
       </motion.div>
     </AnimatePresence>,
     document.body

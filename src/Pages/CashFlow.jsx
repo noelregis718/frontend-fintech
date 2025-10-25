@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { Badge } from "../components/ui/badge";
@@ -590,6 +591,20 @@ export default function CashFlow() {
       setTransactionCount(allTransactions.length);
     }
   }, [allTransactions]);
+
+  // Lock body scroll when scenario modal is open
+  useEffect(() => {
+    if (isScenarioModalOpen) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = 'unset';
+    }
+    
+    // Cleanup on unmount
+    return () => {
+      document.body.style.overflow = 'unset';
+    };
+  }, [isScenarioModalOpen]);
 
   // Use realTransactions as primary source (direct API call)
   useEffect(() => {
@@ -2672,9 +2687,9 @@ export default function CashFlow() {
           </motion.div>
 
           {/* Scenario Result Modal */}
-          {isScenarioModalOpen && scenarioResult && (
-            <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm" onClick={() => setIsScenarioModalOpen(false)}>
-              <div className="relative bg-white rounded-2xl shadow-2xl border border-gray-200/60 w-full max-w-2xl md:max-w-3xl mx-4 md:mx-6 max-h-[85vh] flex flex-col overflow-hidden" onClick={(e)=>e.stopPropagation()}>
+          {isScenarioModalOpen && scenarioResult && createPortal(
+            <div className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60" onClick={() => setIsScenarioModalOpen(false)}>
+              <div className="relative bg-white rounded-2xl shadow-2xl border border-gray-200/60 w-full max-w-2xl md:max-w-3xl max-h-[85vh] flex flex-col overflow-hidden" onClick={(e)=>e.stopPropagation()}>
                 <div className="p-4 border-b border-gray-200 flex items-center justify-between flex-shrink-0">
                   <div className="flex items-center gap-2">
                     <Brain className="w-5 h-5 text-indigo-600" />
@@ -2783,7 +2798,8 @@ export default function CashFlow() {
                   </div>
                 </div>
               </div>
-            </div>
+            </div>,
+            document.body
           )}
 
 

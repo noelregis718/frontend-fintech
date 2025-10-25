@@ -1,4 +1,4 @@
-import apiClient from '../api/apiClient';
+import apiClient from './apiClient';
 
 class UserService {
   /**
@@ -136,49 +136,58 @@ class UserService {
   /**
    * Upload or update the user's profile picture
    * Pass a File object to upload, or null to remove/reset the picture
+   * Uses multipart/form-data as per API documentation
    */
   async updateProfilePicture(fileOrNull) {
     try {
       console.log('🔄 UserService: Updating profile picture, file:', fileOrNull);
       
       if (fileOrNull instanceof File) {
-        // Convert file to base64 for JSON payload
-        const base64DataUrl = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = reject;
-          reader.readAsDataURL(fileOrNull);
+        // Create FormData for multipart/form-data upload
+        const formData = new FormData();
+        formData.append('file', fileOrNull);
+        
+        console.log('🔄 UserService: Uploading profile picture via PUT /api/users/profile/picture');
+        console.log('🔄 File details:', {
+          name: fileOrNull.name,
+          size: fileOrNull.size,
+          type: fileOrNull.type
         });
         
-        console.log('🔄 UserService: Uploading profile picture, file size:', fileOrNull.size, 'base64 length:', base64DataUrl.length);
+        // Use PUT request to /api/users/profile/picture endpoint
+        const response = await apiClient.put('/users/profile/picture', formData, {
+          headers: {
+            'Content-Type': 'multipart/form-data'
+          }
+        });
         
-        // Check if base64 data is too large (some APIs have limits)
-        if (base64DataUrl.length > 1000000) { // 1MB limit
-          console.warn('⚠️ UserService: Base64 data is very large, this might cause issues');
-        }
+        console.log('✅ UserService: Profile picture uploaded successfully:', response.data);
         
-        // Use the existing updateProfile method with avatar field
-        const profileData = { avatar: base64DataUrl };
-        const response = await this.updateProfile(profileData);
-        
-        if (response.success) {
-          console.log('✅ UserService: Profile picture uploaded successfully');
-          return response;
+        if (response.data && response.data.success) {
+          return response.data;
         } else {
-          console.error('❌ UserService: updateProfile failed:', response.error);
-          return { success: false, error: response.error || 'Failed to upload profile picture' };
+          return { success: true, data: response.data };
         }
       } else {
-        // Remove/reset avatar by setting it to empty string
-        const profileData = { avatar: '' };
-        const response = await this.updateProfile(profileData);
+        // Remove/reset avatar by sending DELETE request or empty FormData
+        console.log('🔄 UserService: Removing profile picture');
         
-        if (response.success) {
-          console.log('✅ UserService: Profile picture removed successfully');
-          return response;
+        const formData = new FormData();
+        // Send empty value as per API documentation
+        formData.append('file', '');
+        
+        const response = await apiClient.put('/users/profile/picture', formData, {
+          headers: {
+            'Content-Type': 'multipart/form-data'
+          }
+        });
+        
+        console.log('✅ UserService: Profile picture removed successfully');
+        
+        if (response.data && response.data.success) {
+          return response.data;
         } else {
-          console.error('❌ UserService: updateProfile failed for removal:', response.error);
-          return { success: false, error: response.error || 'Failed to remove profile picture' };
+          return { success: true, data: response.data };
         }
       }
     } catch (error) {

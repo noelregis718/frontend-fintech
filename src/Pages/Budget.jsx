@@ -1,305 +1,503 @@
 import React, { useState, useEffect } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { 
-  Map, 
-  TrendingUp, 
-  TrendingDown, 
-  DollarSign, 
-  AlertTriangle,
+  ArrowLeft,
   AlertCircle,
-  CheckCircle,
-  BarChart3,
   Loader2,
-  Target,
-  Calendar,
-  Activity,
-  PieChart,
-  ChevronDown,
-  ChevronUp,
-  RefreshCw,
-  Shield,
-  Brain,
-  Zap
+  Map
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
-import { Input } from '../components/ui/input';
-// import { TransactionService } from '../services/api/transactionService';
-// import { CashFlowService } from '../services/api/cashFlowService';
 import { useAuth } from '../services/auth/AuthContext';
 import { useFinancialDataContext } from '../contexts/FinancialDataContext';
-// import { useBills } from '../hooks/useBills';
 import { useGoals } from '../hooks/useGoals';
-// Use centralized transactions from FinancialDataContext to avoid duplicate fetching and unstable references
-// import { useReceipts } from '../hooks/useReceipts';
-import { toast } from 'react-hot-toast';
-import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip, BarChart, Bar, PieChart as RechartsPieChart, Pie, Cell, LineChart, Line } from 'recharts';
+import { useBills } from '../hooks/useBills';
 import FloatingChatButton from '../components/chat/FloatingChatButton';
 
 export default function Budget() {
-  // State for data
+  const { isAuthenticated, user } = useAuth();
+  const { transactions, transactionsLoading, receipts, receiptsLoading } = useFinancialDataContext();
+  const { goals } = useGoals({}, isAuthenticated);
+  const { bills, loading: billsLoading } = useBills({}, isAuthenticated);
+  
   const [budgetData, setBudgetData] = useState(null);
-  const [actualSpending, setActualSpending] = useState(null);
-  const [categoryBreakdown, setCategoryBreakdown] = useState(null);
-  const [comparisons, setComparisons] = useState([]); // week/month/year snapshot cards
+  const [spendingTrends, setSpendingTrends] = useState([]);
+  const [categoryBreakdown, setCategoryBreakdown] = useState([]);
+  const [summaryCards, setSummaryCards] = useState(null);
+  const [flexSpendData, setFlexSpendData] = useState(null);
+  const [monthlyInsights, setMonthlyInsights] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [timeframe, setTimeframe] = useState('month'); // week, month, year
-  const [selectedCategory, setSelectedCategory] = useState('all');
-  
-  // State for collapsible sections
-  const [isBudgetOverviewExpanded, setIsBudgetOverviewExpanded] = useState(true);
-  const [isCategoryBreakdownExpanded, setIsCategoryBreakdownExpanded] = useState(true);
-  const [isTrendsExpanded, setIsTrendsExpanded] = useState(false);
-  
-  // Get auth context
-  const { user } = useAuth();
-  const { transactions: contextTransactions, transactionsLoading } = useFinancialDataContext();
-  // Avoid triggering extra network requests on this page; rely on context for core data.
-  // If/when goals are provided via context, wire them similarly to transactions.
-  // const { data: goalsData, loading: goalsLoading } = useGoals();
-  // Bills are only used for display elsewhere in Budget; avoid fetching here to prevent extra calls
-  // const { data: billsData, loading: billsLoading } = useBills();
-  
-  // Extract data from hooks
-  // Use context-provided transactions (already merged/deduped)
-  const transactions = Array.isArray(contextTransactions) ? contextTransactions : [];
-  const bills = [];
-  const goals = React.useMemo(() => [], []);
+  const [userBudgetSettings, setUserBudgetSettings] = useState(null);
 
-  // Calculate budget vs actual data
-  // Stable callback to prevent re-creations across renders
-  const calculateBudgetData = React.useCallback(() => {
+  // Fetch user budget settings from backend/user profile
+  useEffect(() => {
+    const fetchBudgetSettings = async () => {
+      if (!isAuthenticated || !user) return;
+      
+      try {
+        // Get budget settings from user profile or calculate from income
+        const settings = {
+          monthlyBudget: user.monthly_budget || user.monthlyBudget || null,
+          flexSpendBudget: user.flex_spend_budget || user.flexSpendBudget || null
+        };
+        
+        // If no explicit budget set, use monthly income as baseline
+        if (!settings.monthlyBudget && user.monthlyIncome) {
+          settings.monthlyBudget = user.monthlyIncome;
+        }
+        
+        // If still no budget, calculate from goals or use default
+        if (!settings.monthlyBudget) {
+          const goalsArray = Array.isArray(goals) ? goals : [];
+          const totalGoalBudget = goalsArray.reduce((sum, goal) => {
+            return sum + (parseFloat(goal.target_amount || goal.targetAmount || 0));
+          }, 0);
+          
+          settings.monthlyBudget = totalGoalBudget > 0 ? totalGoalBudget : 3500;
+        }
+        
+        // Flex spend budget equals monthly budget (no multiplier)
+        if (!settings.flexSpendBudget) {
+          settings.flexSpendBudget = settings.monthlyBudget;
+        }
+        
+        setUserBudgetSettings(settings);
+      } catch (error) {
+        console.error('Error fetching budget settings:', error);
+        // Use fallback values
+        setUserBudgetSettings({
+          monthlyBudget: 3500,
+          flexSpendBudget: 3500
+        });
+      }
+    };
+
+    fetchBudgetSettings();
+  }, [isAuthenticated, user, goals]);
+
+  // Calculate all budget data from transactions, receipts, bills, and goals
+  useEffect(() => {
+    if (!transactionsLoading && !receiptsLoading && !billsLoading && transactions && userBudgetSettings) {
+      calculateBudgetData();
+    }
+  }, [transactions, transactionsLoading, receipts, receiptsLoading, bills, billsLoading, goals, userBudgetSettings]);
+
+  const calculateBudgetData = () => {
     try {
-      console.log('🔄 Budget - Calculating budget data:', {
-        transactions: transactions?.length || 0,
-        goals: goals?.length || 0,
-        timeframe
-      });
-
-      if (!Array.isArray(transactions) || !Array.isArray(goals)) {
-        console.log('⚠️ Budget - Missing data:', { transactions: !!transactions, goals: !!goals });
-        setBudgetData(null);
-        setActualSpending(null);
-        setCategoryBreakdown(null);
+      setLoading(true);
+      
+      if (!userBudgetSettings) {
+        setLoading(false);
         return;
       }
 
-      const now = new Date();
-      let startDate, endDate;
+      const MONTHLY_BUDGET = userBudgetSettings.monthlyBudget;
+      const FLEX_SPEND_BUDGET = userBudgetSettings.flexSpendBudget;
       
-      switch (timeframe) {
-        case 'week':
-          startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-          endDate = now;
-          break;
-        case 'month':
-          startDate = new Date(now.getFullYear(), now.getMonth(), 1);
-          endDate = now;
-          break;
-        case 'year':
-          startDate = new Date(now.getFullYear(), 0, 1);
-          endDate = now;
-          break;
-        default:
-          startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-          endDate = now;
-      }
-
-      // Filter transactions by date range
-      const filteredTransactions = (transactions || []).filter(transaction => {
-        if (!transaction || (!transaction.date && !transaction.createdAt)) return false;
-        const transactionDate = new Date(transaction.date || transaction.createdAt);
-        return !isNaN(transactionDate.getTime()) && transactionDate >= startDate && transactionDate <= endDate;
+      console.log('💰 Budget Data Sources (ALL LIVE):', {
+        monthlyBudget: MONTHLY_BUDGET,
+        flexSpendBudget: FLEX_SPEND_BUDGET,
+        totalTransactions: transactions.length,
+        totalReceipts: Array.isArray(receipts) ? receipts.length : 0,
+        totalBills: Array.isArray(bills) ? bills.length : 0,
+        goalsCount: Array.isArray(goals) ? goals.length : 0,
+        userMonthlyIncome: user?.monthlyIncome || 'N/A'
       });
 
-      // Calculate actual spending by category
-      const spendingByCategory = {};
-      filteredTransactions.forEach(transaction => {
-        const amount = parseFloat(transaction.amount) || 0;
-        if (amount < 0) { // Only expenses
-          const category = transaction.category || transaction.subcategory || 'Other';
-          spendingByCategory[category] = (spendingByCategory[category] || 0) + Math.abs(amount);
+      const now = new Date();
+      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      const startOfWeek = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      const startOfLastWeek = new Date(now.getTime() - 14 * 24 * 60 * 60 * 1000);
+      const endOfLastWeek = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+      const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const endOfLastMonth = new Date(now.getFullYear(), now.getMonth(), 0);
+      const startOfMonthBefore = new Date(now.getFullYear(), now.getMonth() - 2, 1);
+      const endOfMonthBefore = new Date(now.getFullYear(), now.getMonth() - 1, 0);
+
+      // Calculate current month spending from ALL sources (DEDUPLICATED)
+      // Note: FinancialDataContext already merges receipts into transactions
+      const currentMonthTransactions = transactions.filter(tx => {
+        const txDate = new Date(tx.date || tx.createdAt);
+        return txDate >= startOfMonth && txDate <= now;
+      });
+
+      // Get raw receipts for deduplication checking
+      const currentMonthReceipts = Array.isArray(receipts) ? receipts.filter(receipt => {
+        const receiptDate = new Date(receipt.uploadDate || receipt.createdAt || receipt.date);
+        return receiptDate >= startOfMonth && receiptDate <= now;
+      }) : [];
+
+      // Include bills in spending calculation
+      const currentMonthBills = Array.isArray(bills) ? bills.filter(bill => {
+        const billDate = new Date(bill.dueDate || bill.date || bill.createdAt);
+        return billDate >= startOfMonth && billDate <= now;
+      }) : [];
+
+      // Calculate spending from transactions (already includes receipts from FinancialDataContext)
+      const transactionSpending = currentMonthTransactions.reduce((sum, tx) => {
+        const amount = Math.abs(parseFloat(tx.amount) || 0);
+        return tx.type === 'expense' || amount < 0 ? sum + amount : sum;
+      }, 0);
+
+      // Track receipts that are NOT in transactions (for accurate counting)
+      const receiptIdsInTransactions = new Set();
+      currentMonthTransactions.forEach(tx => {
+        if (tx.receipt_id || tx.isReceipt) {
+          receiptIdsInTransactions.add(tx.receipt_id || tx.id);
         }
       });
 
-      // Calculate total spending
-      const totalSpending = Object.values(spendingByCategory).reduce((sum, amount) => sum + amount, 0);
-
-      // Calculate budget from goals (assuming goals represent budget targets)
-      const totalBudget = (goals || []).reduce((sum, goal) => {
-        const targetAmount = parseFloat(goal.targetAmount || goal.target_amount || 0);
-        return sum + targetAmount;
+      // Only count receipts NOT already in transactions
+      const receiptSpending = currentMonthReceipts.reduce((sum, receipt) => {
+        const receiptId = receipt.id || receipt._id;
+        if (!receiptIdsInTransactions.has(receiptId)) {
+          const amount = Math.abs(parseFloat(receipt.amount) || 0);
+          return sum + amount;
+        }
+        return sum;
       }, 0);
 
-      console.log('📊 Budget - Calculation results:', {
-        totalSpending,
-        totalBudget,
-        spendingByCategory,
-        filteredTransactions: filteredTransactions.length
+      const billSpending = currentMonthBills.reduce((sum, bill) => {
+        const amount = Math.abs(parseFloat(bill.amount) || 0);
+        return sum + amount;
+      }, 0);
+
+      const currentSpending = transactionSpending + receiptSpending + billSpending;
+
+      console.log('💸 Total Spending Breakdown (DEDUPLICATED):', {
+        transactions: transactionSpending,
+        receipts: receiptSpending,
+        bills: billSpending,
+        total: currentSpending,
+        txCount: currentMonthTransactions.length,
+        receiptCount: currentMonthReceipts.length,
+        billCount: currentMonthBills.length,
+        receiptsAlreadyInTransactions: receiptIdsInTransactions.size,
+        note: 'Receipts already merged into transactions are NOT double-counted'
       });
 
-      // Calculate overspending
-      const overspending = totalSpending - totalBudget;
-      const isOverBudget = overspending > 0;
-
-      // Calculate percentages
-      const percentage = totalBudget > 0 ? Math.round((totalSpending / totalBudget) * 100) : 0;
-      const widthPercentage = totalBudget > 0 ? Math.min((totalSpending / totalBudget) * 100, 100) : 0;
+      const remainingBudget = MONTHLY_BUDGET - currentSpending;
+      const percentage = (currentSpending / MONTHLY_BUDGET) * 100;
 
       setBudgetData({
-        totalBudget,
-        totalSpending,
-        overspending: Math.abs(overspending),
-        isOverBudget,
-        spendingByCategory,
-        timeframe,
-        startDate,
-        endDate,
-        percentage,
-        widthPercentage
+        currentSpending,
+        totalBudget: MONTHLY_BUDGET,
+        remainingBudget,
+        percentage: Math.min(percentage, 100)
       });
 
-      setActualSpending({
-        transactions: filteredTransactions,
-        totalAmount: totalSpending,
-        categoryBreakdown: spendingByCategory
-      });
-
-      // Calculate category breakdown with safe division
-      const categoryBreakdownData = Object.entries(spendingByCategory).map(([category, amount]) => ({
-        category,
-        amount,
-        percentage: totalSpending > 0 ? (amount / totalSpending) * 100 : 0
-      }));
+      // Calculate summary cards data from goals
+      const activeGoals = Array.isArray(goals) ? goals.filter(g => g.is_active !== false) : [];
+      const totalSaved = activeGoals.reduce((sum, goal) => {
+        return sum + (parseFloat(goal.current_amount || goal.currentAmount || 0));
+      }, 0);
       
-      setCategoryBreakdown(categoryBreakdownData);
+      const totalTarget = activeGoals.reduce((sum, goal) => {
+        return sum + (parseFloat(goal.target_amount || goal.targetAmount || 0));
+      }, 0);
 
-      // Build comparisons for last week, month, year vs current period
-      const buildRange = (type) => {
-        const now = new Date();
-        let start;
-        if (type === 'week') start = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-        else if (type === 'month') start = new Date(now.getFullYear(), now.getMonth(), 1);
-        else start = new Date(now.getFullYear(), 0, 1);
-        return { start, end: now };
-      };
+      const completionPercentage = totalTarget > 0 ? (totalSaved / totalTarget) * 100 : 0;
 
-      const calcFor = ({ start, end }) => {
-        const tx = (transactions || []).filter(t => {
-          const d = new Date(t.date || t.createdAt);
-          return !isNaN(d) && d >= start && d <= end;
+      const monthlyAutoSave = activeGoals.reduce((sum, goal) => {
+        return sum + (parseFloat(goal.monthly_contribution || goal.monthlyContribution || 0));
+      }, 0);
+
+      setSummaryCards({
+        totalSaved,
+        totalTarget,
+        completionPercentage,
+        monthlyAutoSave,
+        activeGoalsCount: activeGoals.length
+      });
+
+      // Calculate flex spend data
+      const lifestyleSpending = currentSpending;
+      const savingsAmount = MONTHLY_BUDGET - currentSpending;
+      const flexSpendPercentage = (lifestyleSpending / FLEX_SPEND_BUDGET) * 100;
+
+      setFlexSpendData({
+        lifestyle: lifestyleSpending,
+        savings: savingsAmount,
+        totalBudget: FLEX_SPEND_BUDGET,
+        percentage: flexSpendPercentage
+      });
+
+      // Calculate spending trends from ALL sources (DEDUPLICATED)
+      const calculatePeriodSpending = (startDate, endDate) => {
+        const periodTransactions = transactions.filter(tx => {
+          const txDate = new Date(tx.date || tx.createdAt);
+          return txDate >= startDate && txDate <= endDate;
         });
-        const spend = tx.reduce((sum, t) => {
-          const amt = parseFloat(t.amount) || 0;
-          return amt < 0 ? sum + Math.abs(amt) : sum;
+
+        const periodReceipts = Array.isArray(receipts) ? receipts.filter(receipt => {
+          const receiptDate = new Date(receipt.uploadDate || receipt.createdAt || receipt.date);
+          return receiptDate >= startDate && receiptDate <= endDate;
+        }) : [];
+
+        const periodBills = Array.isArray(bills) ? bills.filter(bill => {
+          const billDate = new Date(bill.dueDate || bill.date || bill.createdAt);
+          return billDate >= startDate && billDate <= endDate;
+        }) : [];
+
+        // Track receipts already in transactions
+        const receiptIdsInTransactions = new Set();
+        periodTransactions.forEach(tx => {
+          if (tx.receipt_id || tx.isReceipt) {
+            receiptIdsInTransactions.add(tx.receipt_id || tx.id);
+          }
+        });
+
+        const txSpending = periodTransactions.reduce((sum, tx) => {
+          const amount = Math.abs(parseFloat(tx.amount) || 0);
+          return tx.type === 'expense' || amount < 0 ? sum + amount : sum;
         }, 0);
-        const pct = totalBudget > 0 ? Math.round((spend / totalBudget) * 100) : 0;
-        return { spend, pct };
+
+        // Only count receipts NOT already in transactions
+        const receiptSpending = periodReceipts.reduce((sum, receipt) => {
+          const receiptId = receipt.id || receipt._id;
+          if (!receiptIdsInTransactions.has(receiptId)) {
+            const amount = Math.abs(parseFloat(receipt.amount) || 0);
+            return sum + amount;
+          }
+          return sum;
+        }, 0);
+
+        const billSpending = periodBills.reduce((sum, bill) => {
+          const amount = Math.abs(parseFloat(bill.amount) || 0);
+          return sum + amount;
+        }, 0);
+
+        return txSpending + receiptSpending + billSpending;
       };
 
-      const ranges = [
-        { key: 'week', label: 'This Week', ...buildRange('week') },
-        { key: 'month', label: 'This Month', ...buildRange('month') },
-        { key: 'year', label: 'This Year', ...buildRange('year') },
-      ];
-      const comps = ranges.map(r => ({
-        key: r.key,
-        label: r.label,
-        ...calcFor(r)
-      }));
-      setComparisons(comps);
+      const thisWeekSpending = calculatePeriodSpending(startOfWeek, now);
+      const lastWeekSpending = calculatePeriodSpending(startOfLastWeek, endOfLastWeek);
+      const lastMonthSpending = calculatePeriodSpending(startOfLastMonth, endOfLastMonth);
+
+      console.log('📊 Spending Trends (ALL SOURCES - Transactions + Receipts + Bills):', {
+        thisWeek: thisWeekSpending,
+        lastWeek: lastWeekSpending,
+        lastMonth: lastMonthSpending,
+        totalTransactions: transactions.length,
+        totalReceipts: Array.isArray(receipts) ? receipts.length : 0,
+        totalBills: Array.isArray(bills) ? bills.length : 0
+      });
+
+      setSpendingTrends([
+        { name: 'This Week', amount: thisWeekSpending },
+        { name: 'Last Week', amount: lastWeekSpending },
+        { name: 'Last Month', amount: lastMonthSpending }
+      ]);
+
+      // Calculate monthly insights - compare with previous month (ALL SOURCES)
+      const lastMonthReceipts = Array.isArray(receipts) ? receipts.filter(receipt => {
+        const receiptDate = new Date(receipt.uploadDate || receipt.createdAt || receipt.date);
+        return receiptDate >= startOfLastMonth && receiptDate <= endOfLastMonth;
+      }) : [];
+
+      const lastMonthBills_filtered = Array.isArray(bills) ? bills.filter(bill => {
+        const billDate = new Date(bill.dueDate || bill.date || bill.createdAt);
+        return billDate >= startOfLastMonth && billDate <= endOfLastMonth;
+      }) : [];
+
+      const lastMonthSpending_compare = calculatePeriodSpending(startOfLastMonth, endOfLastMonth);
+
+      const spendingChange = lastMonthSpending_compare > 0 
+        ? ((currentSpending - lastMonthSpending_compare) / lastMonthSpending_compare) * 100 
+        : (currentSpending > 0 ? 100 : 0); // If no last month data but we have this month, show 100% increase
+
+      // Project next month based on current trend
+      const nextMonthProjection = Math.max(0, currentSpending + (currentSpending - lastMonthSpending_compare));
+
+      console.log('📈 Monthly Insights (ALL SOURCES - Transactions + Receipts + Bills):', {
+        lastMonth: lastMonthSpending_compare,
+        thisMonth: currentSpending,
+        nextMonthProjection: nextMonthProjection,
+        spendingChange: Math.round(spendingChange) + '%',
+        changeDirection: spendingChange > 0 ? 'Increase' : spendingChange < 0 ? 'Decrease' : 'Same',
+        thisMonthBreakdown: {
+          transactions: transactionSpending,
+          receipts: receiptSpending,
+          bills: billSpending
+        },
+        counts: {
+          transactions: currentMonthTransactions.length,
+          receipts: currentMonthReceipts.length,
+          bills: currentMonthBills.length
+        }
+      });
+
+      setMonthlyInsights({
+        bars: [
+          { name: 'Last Month', amount: lastMonthSpending_compare },
+          { name: 'This Month', amount: currentSpending },
+          { name: 'Next Month', amount: nextMonthProjection }
+        ],
+        spendingChange: Math.round(spendingChange)
+      });
+
+      // Calculate category breakdown from ALL sources (DEDUPLICATED)
+      const categoryMap = {};
+      const transactionCountMap = {};
+      
+      // Use the same receiptIdsInTransactions Set that was created earlier
+      // No need to recreate it since it's already available in the scope
+
+      // Add transactions to category map (includes receipts that were merged)
+      currentMonthTransactions.forEach(tx => {
+        const amount = Math.abs(parseFloat(tx.amount) || 0);
+        if (tx.type === 'expense' || amount < 0) {
+          const category = tx.category || tx.subcategory || 'Other';
+          categoryMap[category] = (categoryMap[category] || 0) + amount;
+          
+          // Count unique transactions per category
+          if (!transactionCountMap[category]) {
+            transactionCountMap[category] = new Set();
+          }
+          transactionCountMap[category].add(tx.id || tx._id);
+        }
+      });
+
+      // Add receipts that are NOT already in transactions (deduplication)
+      currentMonthReceipts.forEach(receipt => {
+        const receiptId = receipt.id || receipt._id;
+        // Only add if this receipt is NOT already counted in transactions
+        if (!receiptIdsInTransactions.has(receiptId)) {
+          const amount = Math.abs(parseFloat(receipt.amount) || 0);
+          const category = receipt.category || receipt.vendorName || 'Receipts';
+          categoryMap[category] = (categoryMap[category] || 0) + amount;
+          
+          // Count unique receipts per category
+          if (!transactionCountMap[category]) {
+            transactionCountMap[category] = new Set();
+          }
+          transactionCountMap[category].add(receiptId);
+        }
+      });
+
+      // Add bills to category map
+      currentMonthBills.forEach(bill => {
+        const amount = Math.abs(parseFloat(bill.amount) || 0);
+        const category = bill.category || bill.name || 'Bills';
+        categoryMap[category] = (categoryMap[category] || 0) + amount;
+        
+        // Count unique bills per category
+        if (!transactionCountMap[category]) {
+          transactionCountMap[category] = new Set();
+        }
+        transactionCountMap[category].add(bill.id || bill._id);
+      });
+
+      const categories = Object.entries(categoryMap)
+        .map(([name, amount]) => ({
+          name,
+          amount,
+          percentage: (amount / currentSpending) * 100,
+          transactionCount: transactionCountMap[name] ? transactionCountMap[name].size : 0
+        }))
+        .sort((a, b) => b.amount - a.amount)
+        .slice(0, 10); // Top 10 categories
+
+      console.log('📊 Category Overview (DEDUPLICATED):', {
+        totalReceiptsInTransactions: receiptIdsInTransactions.size,
+        totalReceiptsRaw: currentMonthReceipts.length,
+        categories: categories.map(c => ({
+          name: c.name,
+          amount: c.amount,
+          transactionCount: c.transactionCount
+        })),
+        deduplicationApplied: true
+      });
+
+      setCategoryBreakdown(categories);
+      
+      setLoading(false);
     } catch (error) {
       console.error('Error calculating budget data:', error);
-      setError('Failed to calculate budget data');
-    }
-  }, [transactions, goals, timeframe]);
-
-  useEffect(() => {
-    if (Array.isArray(transactions) && Array.isArray(goals)) {
-      calculateBudgetData();
       setLoading(false);
     }
-  }, [calculateBudgetData, transactions, goals]);
-
-  // Handle loading states (goalsLoading removed to avoid extra dependency churn)
-  useEffect(() => {
-    if (transactionsLoading) {
-      setLoading(true);
-    }
-  }, [transactionsLoading]);
-
-  const getTimeframeLabel = () => {
-    switch (timeframe) {
-      case 'week': return 'Last Week';
-      case 'month': return 'This Month';
-      case 'year': return 'This Year';
-      default: return 'Last 30 Days';
-    }
-  };
-
-  const getBudgetStatusColor = () => {
-    if (!budgetData) return 'text-gray-500';
-    return budgetData.isOverBudget ? 'text-red-500' : 'text-green-500';
-  };
-
-  const getBudgetStatusIcon = () => {
-    if (!budgetData) return AlertCircle;
-    return budgetData.isOverBudget ? TrendingUp : CheckCircle;
   };
 
   const formatCurrency = (amount) => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD'
+      currency: 'USD',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0
     }).format(amount);
   };
 
+  // Circular Progress Component
+  const CircularProgress = ({ percentage, currentAmount, totalAmount }) => {
+    const radius = 70;
+    const circumference = 2 * Math.PI * radius;
+    const offset = circumference - (percentage / 100) * circumference;
+
+    return (
+      <div className="relative w-56 h-56 mx-auto">
+        <svg className="transform -rotate-90 w-56 h-56">
+          {/* Background circle - lighter desaturated blue */}
+          <circle
+            cx="112"
+            cy="112"
+            r={radius}
+            stroke="#e0e7ff"
+            strokeWidth="14"
+            fill="none"
+          />
+          {/* Progress circle - vibrant light blue */}
+          <circle
+            cx="112"
+            cy="112"
+            r={radius}
+            stroke="#60a5fa"
+            strokeWidth="14"
+            fill="none"
+            strokeDasharray={circumference}
+            strokeDashoffset={offset}
+            strokeLinecap="round"
+            className="transition-all duration-700 ease-out"
+          />
+        </svg>
+        {/* Center text */}
+        <div className="absolute inset-0 flex flex-col items-center justify-center">
+          <div className="text-4xl font-bold text-gray-900">
+            {formatCurrency(currentAmount)}
+            </div>
+          <div className="text-sm text-gray-500 mt-1">
+            {formatCurrency(totalAmount)}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   const getCategoryColor = (index) => {
-    const colors = [
-      '#8884d8', '#82ca9d', '#ffc658', '#ff7c7c', '#8dd1e1',
-      '#d084d0', '#87d068', '#ffb347', '#ff6b6b', '#4ecdc4'
-    ];
+    const colors = ['#60a5fa', '#818cf8', '#a78bfa', '#c084fc', '#d946ef'];
     return colors[index % colors.length];
   };
 
-  if (loading) {
+  const formatCategoryName = (name) => {
+    if (!name) return 'Other';
+    // Convert snake_case or camelCase to Title Case
+    return name
+      .replace(/_/g, ' ')
+      .replace(/([A-Z])/g, ' $1')
+      .trim()
+      .split(' ')
+      .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+      .join(' ');
+  };
+
+  if (loading || transactionsLoading || receiptsLoading || billsLoading) {
     return (
       <div className="min-h-screen p-6 bg-[#f2ebfa]">
         <div className="max-w-7xl mx-auto">
           <div className="flex items-center justify-center h-64">
             <div className="flex items-center space-x-2">
-              <Loader2 className="h-6 w-6 animate-spin text-purple-600" />
-              <span className="text-lg font-medium text-gray-600">Loading budget data...</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="min-h-screen p-6 bg-[#f2ebfa]">
-        <div className="max-w-7xl mx-auto">
-          <div className="flex items-center justify-center h-64">
-            <div className="text-center">
-              <AlertCircle className="h-12 w-12 text-red-500 mx-auto mb-4" />
-              <h2 className="text-xl font-semibold text-gray-900 mb-2">Error Loading Budget Data</h2>
-              <p className="text-gray-600 mb-4">{error}</p>
-              <Button 
-                onClick={() => {
-                  setError(null);
-                  setLoading(true);
-                  calculateBudgetData();
-                }}
-                variant="outline"
-              >
-                <RefreshCw className="h-4 w-4 mr-2" />
-                Try Again
-              </Button>
+              <Loader2 className="h-6 w-6 animate-spin text-blue-500" />
+              <span className="text-lg font-medium text-gray-600">Loading budget data from all sources...</span>
             </div>
           </div>
         </div>
@@ -308,193 +506,379 @@ export default function Budget() {
   }
 
   return (
-    <div className="min-h-screen p-4 space-y-4 bg-[#f2ebfa]">
-      <div className="max-w-7xl mx-auto">
+    <div className="min-h-screen p-6 bg-[#f2ebfa]">
+      <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
-          className="mb-4"
+          className="mb-6"
         >
-          <div className="flex items-center justify-between">
             <div className="flex items-center space-x-3">
-              <div className="p-3 bg-purple-100 rounded-xl">
-                <Map className="h-8 w-8 text-purple-600" />
+            <div className="p-3">
+              <Map className="h-10 w-10 text-purple-600" />
               </div>
               <div>
-                <h1 className="text-3xl font-bold text-gray-900">Budget Analysis</h1>
+              <h1 className="text-3xl font-bold text-gray-900">Budget</h1>
                 <p className="text-gray-600">Track your spending against budget goals</p>
-              </div>
-            </div>
-            
-            <div className="flex items-center space-x-4">
-              <Select value={timeframe} onValueChange={setTimeframe}>
-                <SelectTrigger className="w-40">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="week">Last Week</SelectItem>
-                  <SelectItem value="month">This Month</SelectItem>
-                  <SelectItem value="year">This Year</SelectItem>
-                </SelectContent>
-              </Select>
             </div>
           </div>
         </motion.div>
 
-        {/* Budget Overview */}
+        {/* Summary Cards Row */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {/* Total Saved Card */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
           transition={{ delay: 0.1 }}
-          className="mb-4"
-        >
-          <Card className="border border-gray-200 shadow-sm">
-            <CardHeader className="bg-white border-b rounded-t-lg">
-              <div className="flex items-center justify-between">
-                <CardTitle className="flex items-center space-x-2">
-                  <Target className="h-5 w-5" />
-                  <span>Budget Overview - {getTimeframeLabel()}</span>
-                </CardTitle>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => setIsBudgetOverviewExpanded(!isBudgetOverviewExpanded)}
-                  className="text-gray-600 hover:bg-gray-100"
-                >
-                  {isBudgetOverviewExpanded ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-                </Button>
+          whileHover={{ scale: 1.02 }}
+          className="cursor-pointer"
+          >
+            <Card className="bg-white border border-gray-200 shadow-sm rounded-xl transition-all duration-300 hover:shadow-lg hover:border-purple-200">
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="text-sm text-gray-600">Total Saved</div>
+                  <div className="text-xs text-gray-500">
+                    {summaryCards?.activeGoalsCount || 0} active goal{summaryCards?.activeGoalsCount !== 1 ? 's' : ''}
+                  </div>
+                </div>
+                <div className="text-3xl font-bold text-gray-900 mb-1">
+                  {summaryCards ? formatCurrency(summaryCards.totalSaved) : '$0'}
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+
+          {/* Total Target Card */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: 0.15 }}
+            whileHover={{ scale: 1.02 }}
+            className="cursor-pointer"
+          >
+            <Card className="bg-white border border-gray-200 shadow-sm rounded-xl transition-all duration-300 hover:shadow-lg hover:border-purple-200">
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="text-sm text-gray-600">Total Target</div>
+                  <div className="text-xs text-gray-500">
+                    {summaryCards ? `${summaryCards.completionPercentage.toFixed(1)}% complete` : '0% complete'}
+                  </div>
+                </div>
+                <div className="text-3xl font-bold text-gray-900 mb-1">
+                  {summaryCards ? formatCurrency(summaryCards.totalTarget) : '$0'}
               </div>
-            </CardHeader>
+              </CardContent>
+            </Card>
+          </motion.div>
             
-            <AnimatePresence>
-              {isBudgetOverviewExpanded && (
+          {/* Monthly Auto-Save Card */}
                 <motion.div
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
-                  exit={{ opacity: 0, height: 0 }}
-                  transition={{ duration: 0.3 }}
-                >
-                  <CardContent className="p-4">
-                    {budgetData ? (
-                      <>
-                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        {/* Budget vs Actual */}
-                        <div className="text-center">
-                          <div className="text-xl font-bold text-gray-900 mb-1">
-                            {formatCurrency(budgetData.totalBudget || 0)}
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: 0.2 }}
+            whileHover={{ scale: 1.02 }}
+            className="cursor-pointer"
+          >
+            <Card className="bg-white border border-gray-200 shadow-sm rounded-xl transition-all duration-300 hover:shadow-lg hover:border-purple-200">
+              <CardContent className="p-6">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="text-sm text-gray-600">Monthly Auto-Save</div>
+                  <div className="text-xs text-purple-600 font-medium">AI optimized</div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="text-3xl font-bold text-gray-900">
+                    {summaryCards ? formatCurrency(summaryCards.monthlyAutoSave) : '$0'}
+                  </div>
+                  {/* Progress bar extending to end */}
+                  <div className="flex-1">
+                    <div className="w-full bg-gray-100 rounded-full h-2">
+                      <div
+                        className="h-2 rounded-full bg-gradient-to-r from-blue-400 to-green-400 transition-all duration-500"
+                        style={{ width: `${Math.min((summaryCards?.monthlyAutoSave || 0) / 1000 * 100, 100)}%` }}
+                      />
+                    </div>
+                  </div>
                           </div>
-                          <div className="text-xs text-gray-600">Total Budget</div>
+              </CardContent>
+            </Card>
+          </motion.div>
                         </div>
                         
-                        <div className="text-center">
-                          <div className="text-xl font-bold text-gray-900 mb-1">
-                            {formatCurrency(budgetData.totalSpending || 0)}
-                          </div>
-                          <div className="text-xs text-gray-600">Actual Spending</div>
+        {/* Main Content Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Budget Overview Card */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: 0.25 }}
+            className="h-full"
+          >
+            <Card className="bg-white border border-gray-200 shadow-sm rounded-xl h-full flex flex-col">
+              <CardHeader className="pb-4">
+                <CardTitle className="text-lg font-semibold text-gray-900">Budget</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4 flex-1 flex flex-col">
+                {/* Circular Progress */}
+                {budgetData && (
+                  <CircularProgress
+                    percentage={budgetData.percentage}
+                    currentAmount={budgetData.currentSpending}
+                    totalAmount={budgetData.totalBudget}
+                  />
+                )}
+
+                {/* Status Indicators */}
+                <div className="flex items-center justify-center gap-3">
+                  <Badge variant="outline" className="px-3 py-1 bg-gray-50 text-gray-700 border-gray-200">
+                    <ArrowLeft className="h-3 w-3 mr-1 text-blue-500" />
+                    Free
+                  </Badge>
+                  <Badge variant="outline" className="px-3 py-1 bg-gray-50 text-gray-700 border-gray-200">
+                    {budgetData ? formatCurrency(budgetData.remainingBudget) : '$0'}
+                  </Badge>
                         </div>
                         
-                        <div className="text-center">
-                          <div className={`text-xl font-bold mb-1 ${getBudgetStatusColor()}`}>
-                            {budgetData.isOverBudget ? '+' : '-'}{formatCurrency(budgetData.overspending || 0)}
+                {/* Adjust Budget Button */}
+                <div className="mt-auto">
+                  <Button 
+                    className="w-full bg-purple-100 hover:bg-purple-200 text-purple-700 border-none"
+                    variant="outline"
+                  >
+                    Adjust Budget
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+
+          {/* Spending Trends Card */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ delay: 0.3 }}
+            className="h-full"
+          >
+            <Card className="bg-white border border-gray-200 shadow-sm rounded-xl h-full flex flex-col">
+              <CardHeader className="pb-4">
+                <CardTitle className="text-lg font-semibold text-gray-900">Spending Trends</CardTitle>
+              </CardHeader>
+              <CardContent className="flex-1 flex flex-col">
+                {spendingTrends && spendingTrends.length > 0 ? (
+                  <div className="h-64 flex items-end justify-between gap-6 px-4 flex-1">
+                    {spendingTrends.map((entry, index) => {
+                      const maxAmount = Math.max(...spendingTrends.map(e => e.amount));
+                      const height = maxAmount > 0 ? (entry.amount / maxAmount) * 200 : 0;
+                      return (
+                        <div key={entry.name} className="flex flex-col items-center gap-3 flex-1 min-w-0">
+                          {/* Amount label above bar */}
+                          <div className="text-xs font-semibold text-gray-700 text-center whitespace-nowrap">
+                            {formatCurrency(entry.amount)}
                           </div>
-                          <div className="text-xs text-gray-600 flex items-center justify-center space-x-1">
-                            {React.createElement(getBudgetStatusIcon(), { className: "h-3 w-3" })}
-                            <span>{budgetData.isOverBudget ? 'Over Budget' : 'Under Budget'}</span>
-                          </div>
-                        </div>
-                      </div>
-                      
-                      {/* Progress Bar */}
-                      <div className="mt-4">
-                        <div className="flex justify-between text-xs text-gray-600 mb-1">
-                          <span>Budget Progress</span>
-                          <span>{budgetData.percentage || 0}%</span>
-                        </div>
-                        <div className="w-full bg-gray-200 rounded-full h-2">
-                          <div 
-                            className={`h-2 rounded-full transition-all duration-500 ${budgetData.isOverBudget ? 'bg-red-500' : 'bg-green-500'}`}
-                            style={{ 
-                              width: `${budgetData.widthPercentage || 0}%` 
-                            }}
+                          {/* Bar */}
+                          <motion.div
+                            className="w-full max-w-12 bg-gradient-to-t from-purple-600 to-purple-400 rounded-t-xl relative shadow-lg transition-all duration-300 ease-out hover:from-purple-700 hover:to-purple-500 hover:shadow-xl hover:scale-105 cursor-pointer"
+                            initial={{ height: 0 }}
+                            animate={{ height: height }}
+                            transition={{ duration: 0.8, delay: index * 0.1 }}
+                            style={{ height: `${height}px`, minHeight: '8px' }}
+                            whileHover={{ scale: 1.05 }}
                           />
+                          {/* Label below bar */}
+                          <div className="text-xs text-gray-600 font-medium text-center whitespace-nowrap">
+                            {entry.name}
+                          </div>
                         </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-center h-64 text-gray-500">
+                    <div className="text-center">
+                      <AlertCircle className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                      <p>No spending trend data available</p>
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </motion.div>
+        </div>
+
+        {/* Budget Breakdown and Monthly Insights Row */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Budget Breakdown Card */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.35 }}
+            className="h-full"
+          >
+            <Card className="bg-white border border-gray-200 shadow-sm rounded-xl h-full flex flex-col">
+              <CardHeader className="pb-4">
+                <CardTitle className="text-lg font-semibold text-gray-900">Budget</CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-4 flex-1 flex flex-col">
+                {/* Smart Budget Section */}
+                <div>
+                  <div className="text-sm text-gray-600 mb-2">Smart Budget</div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-700">Monthly</span>
+                    <span className="text-2xl font-bold text-gray-900">
+                      {userBudgetSettings ? formatCurrency(userBudgetSettings.monthlyBudget) : formatCurrency(3500)}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Flex Spend Section */}
+                {flexSpendData && (
+                  <div className="mt-auto">
+                    <div className="text-sm text-gray-600 mb-3">Flex Spend</div>
+                    {/* Progress bar */}
+                    <div className="relative w-full h-8 bg-gray-100 rounded-lg overflow-hidden">
+                      <div 
+                        className="absolute left-0 top-0 h-full bg-teal-400 transition-all duration-500"
+                        style={{ width: `${flexSpendData.percentage}%` }}
+                      />
+                      <div className="absolute inset-0 flex items-center justify-between px-3 text-xs font-medium text-gray-700">
+                        <span>Lifestyle</span>
+                        <span>Savings</span>
+                      </div>
+                    </div>
+                    {/* Labels below progress bar */}
+                    <div className="flex items-center justify-between mt-2 text-xs text-gray-600">
+                      <span>Lifestyle</span>
+                      <span>Savings</span>
+                    </div>
+                    {/* Text below */}
+                    <div className="mt-3 text-sm text-gray-600">
+                      You have spent {formatCurrency(flexSpendData.lifestyle)} of your {formatCurrency(flexSpendData.totalBudget)} budget for this month
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </motion.div>
+
+          {/* Monthly Insights Card */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.4 }}
+            className="h-full"
+          >
+            <Card className="bg-white border border-gray-200 shadow-sm rounded-xl h-full flex flex-col">
+              <CardHeader className="pb-4">
+                <CardTitle className="text-lg font-semibold text-gray-900">Monthly Insights</CardTitle>
+              </CardHeader>
+              <CardContent className="flex-1 flex flex-col">
+                {monthlyInsights && monthlyInsights.bars ? (
+                  <>
+                    <div className="h-48 flex items-end justify-between gap-6 px-4 flex-1">
+                      {monthlyInsights.bars.map((entry, index) => {
+                        const maxAmount = Math.max(...monthlyInsights.bars.map(e => e.amount));
+                        const height = maxAmount > 0 ? (entry.amount / maxAmount) * 140 : 0;
+                        return (
+                          <div key={entry.name} className="flex flex-col items-center gap-3 flex-1 min-w-0">
+                            {/* Amount label above bar */}
+                            <div className="text-xs font-semibold text-gray-700 text-center whitespace-nowrap">
+                              {formatCurrency(entry.amount)}
+                        </div>
+                            {/* Bar */}
+                            <motion.div
+                              className="w-full max-w-12 bg-gradient-to-t from-purple-600 to-purple-400 rounded-t-xl relative shadow-lg transition-all duration-300 ease-out hover:from-purple-700 hover:to-purple-500 hover:shadow-xl hover:scale-105 cursor-pointer"
+                              initial={{ height: 0 }}
+                              animate={{ height: height }}
+                              transition={{ duration: 0.8, delay: index * 0.1 }}
+                              style={{ height: `${height}px`, minHeight: '8px' }}
+                              whileHover={{ scale: 1.05 }}
+                            />
+                            {/* Label below bar */}
+                            <div className="text-xs text-gray-600 font-medium text-center whitespace-nowrap">
+                              {entry.name}
+                        </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    <div className="mt-4 text-sm text-gray-600 pt-2">
+                      {monthlyInsights.spendingChange > 0 ? (
+                        <span>You spent <span className="font-semibold text-red-600">{Math.abs(monthlyInsights.spendingChange)}%</span> more than last month</span>
+                      ) : monthlyInsights.spendingChange < 0 ? (
+                        <span>You spent <span className="font-semibold text-green-600">{Math.abs(monthlyInsights.spendingChange)}%</span> less than last month</span>
+                      ) : (
+                        <span>Your spending is the same as last month</span>
+                      )}
                       </div>
                       </>
                     ) : (
-                      <div className="text-center py-4">
-                        <AlertCircle className="h-8 w-8 text-gray-400 mx-auto mb-2" />
-                        <p className="text-sm text-gray-600">No budget data available</p>
+                  <div className="flex items-center justify-center h-48 text-gray-500">
+                    <div className="text-center">
+                      <AlertCircle className="w-12 h-12 mx-auto mb-2 opacity-50" />
+                      <p>No monthly insights data available</p>
+                    </div>
                       </div>
                     )}
                   </CardContent>
-                </motion.div>
-              )}
-            </AnimatePresence>
           </Card>
         </motion.div>
+        </div>
 
-        {/* Timeline Comparison */}
+        {/* Category Overview Card */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.15 }}
-          className="mb-4"
+          transition={{ delay: 0.45 }}
         >
-          <Card className="border border-gray-200 shadow-sm">
-            <CardHeader className="bg-white border-b rounded-t-lg">
-              <CardTitle className="flex items-center space-x-2">
-                <BarChart3 className="h-5 w-5" />
-                <span>Spending vs Budget by Timeline</span>
-              </CardTitle>
+          <Card className="bg-white border border-gray-200 shadow-sm rounded-xl">
+            <CardHeader className="pb-4">
+              <CardTitle className="text-lg font-semibold text-gray-900">Category Overview</CardTitle>
             </CardHeader>
-            <CardContent className="p-4">
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {comparisons.map((c) => (
-                  <div key={c.key} className="rounded-xl bg-white border border-gray-200 shadow-sm overflow-hidden">
-                    {/* Header */}
-                    <div className="px-4 py-2 flex items-center justify-between bg-gray-50 border-b">
-                      <div className="text-xs font-medium text-gray-700">{c.label}</div>
-                      <div className={`text-xs px-2 py-0.5 rounded-full ${c.spend > (budgetData?.totalBudget || 0) ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'}`}>
-                        {c.spend > (budgetData?.totalBudget || 0) ? 'High' : 'Healthy'}
-                      </div>
-                    </div>
-                    {/* Body */}
-                    <div className="px-4 py-3">
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <div className="text-lg font-semibold text-gray-900">{formatCurrency(c.spend)}</div>
-                          <div className="text-xs text-gray-500">Actual</div>
-                        </div>
-                        <div className="text-right">
-                          <div className="text-lg font-semibold text-gray-900">{formatCurrency(budgetData?.totalBudget || 0)}</div>
-                          <div className="text-xs text-gray-500">Budget</div>
-                        </div>
-                      </div>
-
-                      {/* Bar with remaining indicator */}
-                      <div className="mt-3">
-                        <div className="flex justify-between text-xs text-gray-600 mb-1">
-                          <span>Utilization</span>
-                          <span>{c.pct}%</span>
-                        </div>
-                        <div className="w-full bg-gray-200 rounded-full h-1.5">
-                          <div
-                            className={`${c.spend > (budgetData?.totalBudget || 0) ? 'bg-red-500' : 'bg-green-500'} h-1.5 rounded-full`}
-                            style={{ width: `${Math.min(c.pct, 100)}%` }}
+            <CardContent className="space-y-4">
+              {categoryBreakdown.length > 0 ? (
+                <>
+                  {categoryBreakdown.map((category, index) => (
+                    <div key={category.name} className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <div 
+                            className="w-3 h-3 rounded-full"
+                            style={{ backgroundColor: getCategoryColor(index) }}
                           />
+                          <span className="text-sm font-medium text-gray-900">{formatCategoryName(category.name)}</span>
                         </div>
-                        <div className="mt-1 flex items-center justify-between text-xs">
-                          <span className={c.spend > (budgetData?.totalBudget || 0) ? 'text-red-600' : 'text-green-600'}>
-                            {c.spend > (budgetData?.totalBudget || 0) ? 'Overspending risk' : 'Within budget'}
-                          </span>
-                          <span className="text-gray-600">Remaining: {formatCurrency(Math.max((budgetData?.totalBudget || 0) - c.spend, 0))}</span>
+                        <span className="text-sm font-semibold text-gray-900">
+                          {formatCurrency(category.amount)}
+                        </span>
                         </div>
+                      <div className="flex items-center justify-between text-xs text-gray-600 px-1">
+                        <span>{category.transactionCount} transaction{category.transactionCount !== 1 ? 's' : ''}</span>
+                        <span>{category.percentage.toFixed(1)}% of total</span>
+                      </div>
+                      <div className="w-full bg-gray-100 rounded-full h-2">
+                        <div
+                          className="h-2 rounded-full transition-all duration-500"
+                          style={{
+                            width: `${Math.min(category.percentage, 100)}%`,
+                            backgroundColor: getCategoryColor(index)
+                          }}
+                        />
                       </div>
                     </div>
+                  ))}
+                  {categoryBreakdown.length >= 10 && (
+                    <div className="text-center pt-2">
+                      <p className="text-xs text-gray-500">Showing top 10 spending categories</p>
                   </div>
-                ))}
+                  )}
+                </>
+              ) : (
+                <div className="text-center py-8 text-gray-500">
+                  <AlertCircle className="h-12 w-12 mx-auto mb-2 text-gray-400" />
+                  <p>No spending data available for this month</p>
               </div>
+              )}
             </CardContent>
           </Card>
         </motion.div>
