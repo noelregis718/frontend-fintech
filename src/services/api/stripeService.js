@@ -6,17 +6,32 @@ import apiClient from './apiClient';
  */
 export class StripeService {
 	/**
+	 * Get the correct return URL for the production environment
+	 * In production on EC2, use the configured domain instead of window.location.origin
+	 * @returns {string} Return URL for payment redirects
+	 */
+	static getReturnUrl() {
+		// For production, use the configured API domain
+		if (process.env.NODE_ENV === 'production' && process.env.VITE_API_URL) {
+			// Extract domain from API URL
+			const apiUrl = new URL(process.env.VITE_API_URL);
+			return apiUrl.origin;
+		}
+		// For development, use window.location.origin
+		return window.location.origin;
+	}
+	/**
 	 * Create or retrieve Stripe customer for current user
 	 * @returns {Promise<Object>} Customer data with customerId, email, and name
 	 */
 	static async createOrRetrieveCustomer() {
 		console.log('🚀 StripeService.createOrRetrieveCustomer - Creating/retrieving Stripe customer');
-		
+
 		try {
 			const response = await apiClient.post('/stripe/customer');
-			
+
 			console.log('✅ StripeService.createOrRetrieveCustomer - Success:', response.data);
-			
+
 			return {
 				success: true,
 				data: response.data,
@@ -24,7 +39,7 @@ export class StripeService {
 			};
 		} catch (error) {
 			console.error('❌ StripeService.createOrRetrieveCustomer - Error:', error.response?.data || error.message);
-			
+
 			return {
 				success: false,
 				data: null,
@@ -40,15 +55,18 @@ export class StripeService {
 	 */
 	static async createPaymentIntent(billId) {
 		console.log('🚀 StripeService.createPaymentIntent - Creating payment intent for bill:', billId);
-		
+
 		try {
+			const returnUrl = this.getReturnUrl();
+			console.log('📍 StripeService.createPaymentIntent - Using return URL:', returnUrl);
+
 			const response = await apiClient.post('/stripe/payments/create-intent', {
 				billId: billId,
-				return_url: window.location.origin // Required for redirect-based payment methods
+				return_url: returnUrl
 			});
-			
+
 			console.log('✅ StripeService.createPaymentIntent - Success:', response.data);
-			
+
 			return {
 				success: true,
 				data: response.data,
@@ -56,7 +74,7 @@ export class StripeService {
 			};
 		} catch (error) {
 			console.error('❌ StripeService.createPaymentIntent - Error:', error.response?.data || error.message);
-			
+
 			return {
 				success: false,
 				data: null,
@@ -74,21 +92,24 @@ export class StripeService {
 	 */
 	static async confirmPayment(confirmationData) {
 		console.log('🚀 StripeService.confirmPayment - Confirming payment:', confirmationData);
-		
+
 		try {
+			const returnUrl = this.getReturnUrl();
+			console.log('📍 StripeService.confirmPayment - Using return URL:', returnUrl);
+
 			// Include return_url for redirect-based payment methods
 			const requestData = {
 				paymentIntentId: confirmationData.paymentIntentId,
 				paymentMethodId: confirmationData.paymentMethodId,
-				return_url: window.location.origin // Required for redirect-based payment methods
+				return_url: returnUrl
 			};
-			
+
 			console.log('🔄 StripeService.confirmPayment - Request data with return_url:', requestData);
-			
+
 			const response = await apiClient.post('/stripe/payments/confirm', requestData);
-			
+
 			console.log('✅ StripeService.confirmPayment - Success:', response.data);
-			
+
 			return {
 				success: true,
 				data: response.data,
@@ -96,7 +117,7 @@ export class StripeService {
 			};
 		} catch (error) {
 			console.error('❌ StripeService.confirmPayment - Error:', error.response?.data || error.message);
-			
+
 			return {
 				success: false,
 				data: null,
@@ -112,12 +133,12 @@ export class StripeService {
 	 */
 	static async getPaymentStatus(paymentIntentId) {
 		console.log('🚀 StripeService.getPaymentStatus - Getting payment status:', paymentIntentId);
-		
+
 		try {
 			const response = await apiClient.get(`/stripe/payments/${paymentIntentId}/status`);
-			
+
 			console.log('✅ StripeService.getPaymentStatus - Success:', response.data);
-			
+
 			return {
 				success: true,
 				data: response.data,
@@ -125,7 +146,7 @@ export class StripeService {
 			};
 		} catch (error) {
 			console.error('❌ StripeService.getPaymentStatus - Error:', error.response?.data || error.message);
-			
+
 			return {
 				success: false,
 				data: null,
@@ -141,15 +162,18 @@ export class StripeService {
 	 */
 	static async handleRedirectPayment(paymentIntentId) {
 		console.log('🚀 StripeService.handleRedirectPayment - Handling redirect payment:', paymentIntentId);
-		
+
 		try {
+			const returnUrl = this.getReturnUrl();
+			console.log('📍 StripeService.handleRedirectPayment - Using return URL:', returnUrl);
+
 			const response = await apiClient.post('/stripe/payments/redirect', {
 				paymentIntentId: paymentIntentId,
-				return_url: window.location.origin
+				return_url: returnUrl
 			});
-			
+
 			console.log('✅ StripeService.handleRedirectPayment - Success:', response.data);
-			
+
 			return {
 				success: true,
 				data: response.data,
@@ -157,7 +181,7 @@ export class StripeService {
 			};
 		} catch (error) {
 			console.error('❌ StripeService.handleRedirectPayment - Error:', error.response?.data || error.message);
-			
+
 			return {
 				success: false,
 				data: null,
@@ -172,12 +196,12 @@ export class StripeService {
 	 */
 	static async getPaymentMethods() {
 		console.log('🚀 StripeService.getPaymentMethods - Getting saved payment methods');
-		
+
 		try {
 			const response = await apiClient.get('/stripe/payment-methods');
-			
+
 			console.log('✅ StripeService.getPaymentMethods - Success:', response.data);
-			
+
 			return {
 				success: true,
 				data: response.data,
@@ -185,7 +209,7 @@ export class StripeService {
 			};
 		} catch (error) {
 			console.error('❌ StripeService.getPaymentMethods - Error:', error.response?.data || error.message);
-			
+
 			return {
 				success: false,
 				data: null,
@@ -203,12 +227,12 @@ export class StripeService {
 	 */
 	static async savePaymentMethod(paymentMethodData) {
 		console.log('🚀 StripeService.savePaymentMethod - Saving payment method:', paymentMethodData);
-		
+
 		try {
 			const response = await apiClient.post('/stripe/payment-methods/save', paymentMethodData);
-			
+
 			console.log('✅ StripeService.savePaymentMethod - Success:', response.data);
-			
+
 			return {
 				success: true,
 				data: response.data,
@@ -216,7 +240,7 @@ export class StripeService {
 			};
 		} catch (error) {
 			console.error('❌ StripeService.savePaymentMethod - Error:', error.response?.data || error.message);
-			
+
 			return {
 				success: false,
 				data: null,
@@ -234,12 +258,12 @@ export class StripeService {
 	 */
 	static async createSubscription(subscriptionData) {
 		console.log('🚀 StripeService.createSubscription - Creating subscription:', subscriptionData);
-		
+
 		try {
 			const response = await apiClient.post('/stripe/subscriptions/create', subscriptionData);
-			
+
 			console.log('✅ StripeService.createSubscription - Success:', response.data);
-			
+
 			return {
 				success: true,
 				data: response.data,
@@ -247,7 +271,7 @@ export class StripeService {
 			};
 		} catch (error) {
 			console.error('❌ StripeService.createSubscription - Error:', error.response?.data || error.message);
-			
+
 			return {
 				success: false,
 				data: null,
@@ -263,12 +287,12 @@ export class StripeService {
 	 */
 	static async cancelSubscription(subscriptionId) {
 		console.log('🚀 StripeService.cancelSubscription - Cancelling subscription:', subscriptionId);
-		
+
 		try {
 			const response = await apiClient.post(`/stripe/subscriptions/${subscriptionId}/cancel`);
-			
+
 			console.log('✅ StripeService.cancelSubscription - Success:', response.data);
-			
+
 			return {
 				success: true,
 				data: response.data,
@@ -276,7 +300,7 @@ export class StripeService {
 			};
 		} catch (error) {
 			console.error('❌ StripeService.cancelSubscription - Error:', error.response?.data || error.message);
-			
+
 			return {
 				success: false,
 				data: null,

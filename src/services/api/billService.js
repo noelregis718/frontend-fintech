@@ -1,11 +1,12 @@
 import apiClient from './apiClient';
+import { transformToBackend } from '../../utils/fieldMapping';
 
 export class BillService {
 	// Basic CRUD operations
 	static async getBills(params = {}) {
 		// Ensure params is always an object
 		const safeParams = params && typeof params === 'object' ? params : {};
-		
+
 		// Clean up parameters - remove undefined, null, empty strings
 		const cleanParams = {};
 		Object.keys(safeParams).forEach(key => {
@@ -14,21 +15,21 @@ export class BillService {
 				cleanParams[key] = value;
 			}
 		});
-		
+
 		// Manually construct the URL to prevent any axios malformation
 		let url = '/bills';
 		if (Object.keys(cleanParams).length > 0) {
 			const query = new URLSearchParams(cleanParams).toString();
 			url = `/bills?${query}`;
 		}
-		
+
 		console.log('🚀 BillService.getBills - URL:', url);
 		console.log('🚀 BillService.getBills - Params:', cleanParams);
 		console.log('🚀 BillService.getBills - Fetching bills...');
-		
+
 		// Use the manually constructed URL without any config object
 		const response = await apiClient.get(url);
-		
+
 		console.log('✅ BillService.getBills - Success:', response.data);
 		return response;
 	}
@@ -43,8 +44,13 @@ export class BillService {
 	static async createBill(billData) {
 		console.log('🚀 BillService.createBill - Calling real backend:', billData);
 		try {
+			// Transform frontend data to backend format using mapping utility
+			const backendData = transformToBackend(billData, 'bill', { priority: 'medium' });
+
+			console.log('🚀 BillService.createBill - Transformed data:', backendData);
+
 			// Send with explicit headers
-			const response = await apiClient.post('/bills', billData, {
+			const response = await apiClient.post('/bills', backendData, {
 				headers: {
 					'Content-Type': 'application/json',
 					'Accept': 'application/json'
@@ -58,12 +64,12 @@ export class BillService {
 			console.error('❌ BillService.createBill - Error Data:', error.response?.data);
 			console.error('❌ BillService.createBill - Error Status:', error.response?.status);
 			console.error('❌ BillService.createBill - Error Headers:', error.response?.headers);
-			
+
 			// Log the detailed error data to see what the backend is rejecting
 			if (error.response?.data) {
 				console.error('❌ Backend Error Details:', JSON.stringify(error.response.data, null, 2));
 			}
-			
+
 			throw error;
 		}
 	}
@@ -71,7 +77,12 @@ export class BillService {
 	static async updateBill(id, updates) {
 		console.log('🚀 BillService.updateBill - Calling real backend:', id, updates);
 		try {
-			const response = await apiClient.put(`/bills/${id}`, updates);
+			// Transform frontend data to backend format using mapping utility
+			const backendData = transformToBackend(updates, 'bill', { priority: 'medium' });
+
+			console.log('🚀 BillService.updateBill - Transformed data:', backendData);
+
+			const response = await apiClient.put(`/bills/${id}`, backendData);
 			console.log('✅ BillService.updateBill - Response:', response.data);
 			return response;
 		} catch (error) {
@@ -120,13 +131,13 @@ export class BillService {
 		if (params.days) {
 			cleanParams.days = parseInt(params.days) || 30;
 		}
-		
+
 		const query = new URLSearchParams(cleanParams).toString();
 		const url = `/bills/upcoming${query ? `?${query}` : ''}`;
-		
+
 		console.log('🚀 BillService.getUpcomingBills - Calling real backend:', url);
 		console.log('🚀 BillService.getUpcomingBills - Params:', cleanParams);
-		
+
 		const response = await apiClient.get(url);
 		console.log('✅ BillService.getUpcomingBills - Response:', response.data);
 		return response;
@@ -153,22 +164,25 @@ export class BillService {
 		console.log('🚀 BillService.detectBills - Calling real backend with params:', params);
 		try {
 			// Default parameters based on the API documentation
-			const requestBody = {
+			const requestData = {
 				lookbackMonths: parseInt(params.lookbackMonths) || 6,
 				minOccurrences: parseInt(params.minOccurrences) || 2,
 				confidenceThreshold: parseInt(params.confidenceThreshold) || 70
 			};
-			
-			console.log('🚀 BillService.detectBills - Request body:', requestBody);
+
+			// Transform frontend data to backend format using mapping utility
+			const backendData = transformToBackend(requestData, 'bill', { priority: 'medium' });
+
+			console.log('🚀 BillService.detectBills - Request body:', backendData);
 			console.log('🚀 BillService.detectBills - Calling POST /bills/ai-detect');
-			
-			const response = await apiClient.post('/bills/ai-detect', requestBody, {
+
+			const response = await apiClient.post('/bills/ai-detect', backendData, {
 				headers: {
 					'Content-Type': 'application/json',
 					'Accept': 'application/json'
 				}
 			});
-			
+
 			console.log('✅ BillService.detectBills - Response:', response.data);
 			return response;
 		} catch (error) {

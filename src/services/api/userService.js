@@ -34,7 +34,7 @@ class UserService {
       }
 
       // Enums/strings
-      if (profileData.riskTolerance && ['low','medium','high','conservative','moderate','aggressive'].includes(String(profileData.riskTolerance).toLowerCase())) {
+      if (profileData.riskTolerance && ['low', 'medium', 'high', 'conservative', 'moderate', 'aggressive'].includes(String(profileData.riskTolerance).toLowerCase())) {
         // Normalize to API values
         const map = { conservative: 'low', moderate: 'medium', aggressive: 'high' };
         const rt = String(profileData.riskTolerance).toLowerCase();
@@ -54,8 +54,8 @@ class UserService {
 
       // Address: include only if any subfield present
       const addr = profileData.address || {};
-      const addrClean = ['street','city','state','zipCode','country']
-        .reduce((acc,k)=>{ if (addr && addr[k]) acc[k]=addr[k]; return acc; }, {});
+      const addrClean = ['street', 'city', 'state', 'zipCode', 'country']
+        .reduce((acc, k) => { if (addr && addr[k]) acc[k] = addr[k]; return acc; }, {});
       if (Object.keys(addrClean).length > 0) payload.address = addrClean;
 
       // Avatar: include if present
@@ -72,7 +72,7 @@ class UserService {
 
       console.log('🔄 UserService: Sending profile update payload:', JSON.stringify(payload, null, 2));
       const response = await apiClient.put('/users/profile', payload);
-      
+
       const updated = (response?.data && response.data.data !== undefined)
         ? response.data.data
         : response?.data;
@@ -85,12 +85,12 @@ class UserService {
       };
     } catch (error) {
       console.error('❌ UserService: Profile update failed:', error);
-      
-      const errorMessage = error?.response?.data?.message || 
-                          error?.response?.data?.error || 
-                          error?.message || 
-                          'Failed to update profile';
-      
+
+      const errorMessage = error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        error?.message ||
+        'Failed to update profile';
+
       return {
         success: false,
         error: errorMessage
@@ -105,13 +105,13 @@ class UserService {
   async getProfile() {
     try {
       console.log('🔄 UserService: Fetching user profile');
-      
+
       const response = await apiClient.get('/users/profile');
       // Unwrap common API envelope shapes: { success, data }, or raw profile
       const profile = (response?.data && response.data.data !== undefined)
         ? response.data.data
         : response?.data;
-      
+
       console.log('✅ UserService: Profile fetch successful:', profile);
 
       return {
@@ -120,12 +120,12 @@ class UserService {
       };
     } catch (error) {
       console.error('❌ UserService: Profile fetch failed:', error);
-      
-      const errorMessage = error?.response?.data?.message || 
-                          error?.response?.data?.error || 
-                          error?.message || 
-                          'Failed to fetch profile';
-      
+
+      const errorMessage = error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        error?.message ||
+        'Failed to fetch profile';
+
       return {
         success: false,
         error: errorMessage
@@ -141,51 +141,41 @@ class UserService {
   async updateProfilePicture(fileOrNull) {
     try {
       console.log('🔄 UserService: Updating profile picture, file:', fileOrNull);
-      
+
       if (fileOrNull instanceof File) {
-        // Create FormData for multipart/form-data upload
-        const formData = new FormData();
-        formData.append('file', fileOrNull);
-        
-        console.log('🔄 UserService: Uploading profile picture via PUT /api/users/profile/picture');
-        console.log('🔄 File details:', {
-          name: fileOrNull.name,
-          size: fileOrNull.size,
-          type: fileOrNull.type
+        // Convert file to base64 for JSON payload
+        const base64DataUrl = await new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.onerror = reject;
+          reader.readAsDataURL(fileOrNull);
         });
-        
-        // Use PUT request to /api/users/profile/picture endpoint
-        const response = await apiClient.put('/users/profile/picture', formData, {
-          headers: {
-            'Content-Type': 'multipart/form-data'
-          }
-        });
-        
-        console.log('✅ UserService: Profile picture uploaded successfully:', response.data);
-        
-        if (response.data && response.data.success) {
-          return response.data;
+
+        console.log('🔄 UserService: Uploading profile picture, file size:', fileOrNull.size, 'base64 length:', base64DataUrl.length);
+
+        // Check if base64 data is too large (some APIs have limits)
+        if (base64DataUrl.length > 1000000) { // 1MB limit
+          console.warn('⚠️ UserService: Base64 data is very large, this might cause issues');
+        }
+
+        // Use the existing updateProfile method with avatar field
+        const profileData = { avatar: base64DataUrl };
+        const response = await this.updateProfile(profileData);
+
+        if (response.success) {
+          console.log('✅ UserService: Profile picture uploaded successfully');
+          return response;
         } else {
           return { success: true, data: response.data };
         }
       } else {
-        // Remove/reset avatar by sending DELETE request or empty FormData
-        console.log('🔄 UserService: Removing profile picture');
-        
-        const formData = new FormData();
-        // Send empty value as per API documentation
-        formData.append('file', '');
-        
-        const response = await apiClient.put('/users/profile/picture', formData, {
-          headers: {
-            'Content-Type': 'multipart/form-data'
-          }
-        });
-        
-        console.log('✅ UserService: Profile picture removed successfully');
-        
-        if (response.data && response.data.success) {
-          return response.data;
+        // Remove/reset avatar by setting it to empty string
+        const profileData = { avatar: '' };
+        const response = await this.updateProfile(profileData);
+
+        if (response.success) {
+          console.log('✅ UserService: Profile picture removed successfully');
+          return response;
         } else {
           return { success: true, data: response.data };
         }
@@ -195,7 +185,7 @@ class UserService {
       console.error('❌ Error response:', error?.response?.data);
       console.error('❌ Error status:', error?.response?.status);
       console.error('❌ Error headers:', error?.response?.headers);
-      
+
       const errorMessage = error?.response?.data?.message || error?.response?.data?.error || error?.message || 'Failed to update profile picture';
       return { success: false, error: errorMessage };
     }
@@ -203,15 +193,19 @@ class UserService {
 
   /**
    * Update user preferences
+   * NOTE: Preferences are now handled via updateProfile() method
+   * This is a convenience wrapper for backwards compatibility
    * @param {Object} preferences - User preferences to update
    * @returns {Promise<Object>} API response
    */
   async updatePreferences(preferences) {
     try {
-      console.log('🔄 UserService: Updating user preferences:', preferences);
-      
-      const response = await apiClient.put('/users/preferences', preferences);
-      
+      console.log('🔄 UserService: Updating user preferences (via profile endpoint):', preferences);
+
+      // Preferences are now part of the profile update
+      // This is a more efficient approach as it uses existing /users/profile endpoint
+      const response = await this.updateProfile({ preferences });
+
       console.log('✅ UserService: Preferences update successful:', response.data);
 
       return {
@@ -220,12 +214,12 @@ class UserService {
       };
     } catch (error) {
       console.error('❌ UserService: Preferences update failed:', error);
-      
-      const errorMessage = error?.response?.data?.message || 
-                          error?.response?.data?.error || 
-                          error?.message || 
-                          'Failed to update preferences';
-      
+
+      const errorMessage = error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        error?.message ||
+        'Failed to update preferences';
+
       return {
         success: false,
         error: errorMessage

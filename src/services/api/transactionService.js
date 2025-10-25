@@ -1,4 +1,5 @@
 import apiClient from './apiClient';
+import { transformToBackend } from '../../utils/fieldMapping';
 
 export class TransactionService {
 	// Basic CRUD operations
@@ -20,28 +21,33 @@ export class TransactionService {
 	static async createTransaction(data) {
 		console.log('🚀 TransactionService.createTransaction - Calling real backend:', data);
 		try {
-			// Coerce payload to match backend expectations
+			// Transform frontend data to backend format using mapping utility
+			const backendData = transformToBackend(data, 'transaction', { priority: 'medium' });
+
+			// Ensure required fields have proper types
 			const payload = {
-				description: data.description?.toString() || '',
-				amount: typeof data.amount === 'number' ? String(data.amount) : (data.amount ?? ''),
-				merchant: data.merchant ?? null,
-				category: data.category ?? null,
-				type: (data.type || 'credit').toString(),
+				description: backendData.description?.toString() || '',
+				amount: typeof backendData.amount === 'number' ? String(backendData.amount) : (backendData.amount ?? ''),
+				merchant: backendData.merchant ?? null,
+				category: backendData.category ?? null,
+				type: (backendData.type || 'credit').toString(),
 				date: (() => {
-					if (!data.date) return new Date().toISOString();
+					if (!backendData.date) return new Date().toISOString();
 					// If date is yyyy-MM-dd, convert to ISO start-of-day
-					if (/^\d{4}-\d{2}-\d{2}$/.test(data.date)) {
-						return new Date(data.date + 'T00:00:00.000Z').toISOString();
+					if (/^\d{4}-\d{2}-\d{2}$/.test(backendData.date)) {
+						return new Date(backendData.date + 'T00:00:00.000Z').toISOString();
 					}
-					try { return new Date(data.date).toISOString(); } catch { return new Date().toISOString(); }
+					try { return new Date(backendData.date).toISOString(); } catch { return new Date().toISOString(); }
 				})(),
 				// Optional fields aligned to backend
-				isRecurring: !!data.isRecurring || false,
-				taxDeductible: !!data.taxDeductible || false,
-				tags: Array.isArray(data.tags) ? data.tags : [],
-				notes: data.notes ?? null,
-				metadata: data.metadata ?? null,
+				isRecurring: !!backendData.isRecurring || false,
+				taxDeductible: !!backendData.taxDeductible || false,
+				tags: Array.isArray(backendData.tags) ? backendData.tags : [],
+				notes: backendData.notes ?? null,
+				metadata: backendData.metadata ?? null,
 			};
+
+			console.log('🚀 TransactionService.createTransaction - Transformed payload:', payload);
 
 			const response = await apiClient.post('/transactions', payload);
 			console.log('✅ TransactionService.createTransaction - Response:', response.data);
@@ -55,7 +61,12 @@ export class TransactionService {
 	static async updateTransaction(id, updates) {
 		console.log('🚀 TransactionService.updateTransaction - Calling real backend:', id, updates);
 		try {
-			const response = await apiClient.put(`/transactions/${id}`, updates);
+			// Transform frontend data to backend format using mapping utility
+			const backendData = transformToBackend(updates, 'transaction', { priority: 'medium' });
+
+			console.log('🚀 TransactionService.updateTransaction - Transformed data:', backendData);
+
+			const response = await apiClient.put(`/transactions/${id}`, backendData);
 			console.log('✅ TransactionService.updateTransaction - Response:', response.data);
 			return response;
 		} catch (error) {
@@ -67,7 +78,10 @@ export class TransactionService {
 	// Analytics summary for transactions
 	static async getAnalytics(period = 'month') {
 		try {
-			const response = await apiClient.get(`/transactions/analytics?period=${encodeURIComponent(period)}`);
+			// NOTE: Backend provides /statistics endpoint, not /analytics
+			// Updated to match backend route at /transactions/statistics
+			const response = await apiClient.get(`/transactions/statistics?period=${encodeURIComponent(period)}`);
+			console.log('🚀 TransactionService.getAnalytics - Called backend at /transactions/statistics');
 			return response.data; // expect { success, data: { statistics... } }
 		} catch (error) {
 			// Handle 404 gracefully - analytics endpoint may not be implemented yet
@@ -206,7 +220,15 @@ export class TransactionService {
 	static async bulkCategorize(transactionIds, category) {
 		console.log('🚀 TransactionService.bulkCategorize - Calling real backend:', transactionIds, category);
 		try {
-			const response = await apiClient.post('/transactions/bulk-categorize', { transactionIds, category });
+			// Transform frontend data to backend format using mapping utility
+			const backendData = transformToBackend({
+				transactionIds,
+				category
+			}, 'transaction', { priority: 'medium' });
+
+			console.log('🚀 TransactionService.bulkCategorize - Transformed data:', backendData);
+
+			const response = await apiClient.post('/transactions/bulk-categorize', backendData);
 			console.log('✅ TransactionService.bulkCategorize - Response:', response.data);
 			return response;
 		} catch (error) {
@@ -218,7 +240,12 @@ export class TransactionService {
 	static async bulkUpdateTransactions(updates) {
 		console.log('🚀 TransactionService.bulkUpdateTransactions - Calling real backend:', updates);
 		try {
-			const response = await apiClient.post('/transactions/bulk-update', updates);
+			// Transform frontend data to backend format using mapping utility
+			const backendData = transformToBackend(updates, 'transaction', { priority: 'medium' });
+
+			console.log('🚀 TransactionService.bulkUpdateTransactions - Transformed data:', backendData);
+
+			const response = await apiClient.post('/transactions/bulk-update', backendData);
 			console.log('✅ TransactionService.bulkUpdateTransactions - Response:', response.data);
 			return response;
 		} catch (error) {
@@ -239,7 +266,12 @@ export class TransactionService {
 	static async splitTransaction(id, splitData) {
 		console.log('🚀 TransactionService.splitTransaction - Calling real backend:', id, splitData);
 		try {
-			const response = await apiClient.post(`/transactions/${id}/split`, splitData);
+			// Transform frontend data to backend format using mapping utility
+			const backendData = transformToBackend(splitData, 'transaction', { priority: 'medium' });
+
+			console.log('🚀 TransactionService.splitTransaction - Transformed data:', backendData);
+
+			const response = await apiClient.post(`/transactions/${id}/split`, backendData);
 			console.log('✅ TransactionService.splitTransaction - Response:', response.data);
 			return response;
 		} catch (error) {
@@ -251,7 +283,12 @@ export class TransactionService {
 	static async advancedSearch(searchCriteria) {
 		console.log('🚀 TransactionService.advancedSearch - Calling real backend:', searchCriteria);
 		try {
-			const response = await apiClient.post('/transactions/search/advanced', searchCriteria);
+			// Transform frontend data to backend format using mapping utility
+			const backendData = transformToBackend(searchCriteria, 'transaction', { priority: 'medium' });
+
+			console.log('🚀 TransactionService.advancedSearch - Transformed data:', backendData);
+
+			const response = await apiClient.post('/transactions/search/advanced', backendData);
 			console.log('✅ TransactionService.advancedSearch - Response:', response.data);
 			return response;
 		} catch (error) {
