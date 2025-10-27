@@ -499,14 +499,100 @@ export default function User() {
     try {
       console.log('🔍 Saving profile changes...', profileData);
       
-      const response = await userService.updateProfile(profileData);
+      // Prepare API payload using the previously successful rules
+      const normalizedRisk = (() => {
+        const map = { conservative: 'low', moderate: 'medium', aggressive: 'high' };
+        const raw = String(profileData.riskTolerance || 'low').toLowerCase();
+        return map[raw] || raw;
+      })();
+
+      const basePayload = {
+        fullName: `${profileData.firstName || ''} ${profileData.lastName || ''}`.trim() || String(profileData.fullName || ''),
+        riskTolerance: normalizedRisk
+      };
+
+      // Numbers: include only if valid; savingsTarget must be > 0 per prior backend behavior
+      const mi = Number(profileData.monthlyIncome);
+      if (Number.isFinite(mi)) basePayload.monthlyIncome = mi;
+
+      const st = Number(profileData.savingsTarget);
+      if (Number.isFinite(st) && st > 0) basePayload.savingsTarget = st;
+
+      // Optional strings
+      if (profileData.phone) basePayload.phone = String(profileData.phone);
+
+      // Date: only include if YYYY-MM-DD
+      const dob = profileData.dateOfBirth ? String(profileData.dateOfBirth).slice(0, 10) : '';
+      if (/^\d{4}-\d{2}-\d{2}$/.test(dob)) basePayload.dateOfBirth = dob;
+
+      // financialGoals: include only if non-empty array
+      if (Array.isArray(profileData.financialGoals) && profileData.financialGoals.length > 0) {
+        basePayload.financialGoals = profileData.financialGoals.map(String);
+      }
+
+      // address: include only if has non-empty subfields
+      if (
+        profileData.address &&
+        Object.values(profileData.address).some((v) => v && String(v).trim() !== '')
+      ) {
+        basePayload.address = Object.fromEntries(
+          Object.entries(profileData.address).filter(([_, v]) => v && String(v).trim() !== '')
+        );
+      }
+
+      // preferences: include only if it has valid keys
+      const prefs = profileData.preferences || {};
+      const prefsClean = {};
+      if (typeof prefs.notifications === 'boolean') prefsClean.notifications = prefs.notifications;
+      if (prefs.theme) prefsClean.theme = String(prefs.theme);
+      if (Object.keys(prefsClean).length > 0) basePayload.preferences = prefsClean;
+
+      console.log('🔍 API Payload:', basePayload);
+      console.log('🔍 API Payload JSON:', JSON.stringify(basePayload, null, 2));
+
+      const response = await userService.updateProfile(basePayload);
       
       if (response.success && response.data) {
         console.log('✅ Profile saved successfully:', response.data);
         
-        // Update the profile data with the response
-        setProfileData(response.data);
-        setOriginalProfileData(response.data);
+        // Parse the API response back to our local state structure
+        const apiProfile = response.data;
+        
+        // Split fullName back into firstName and lastName for local state
+        const firstName = apiProfile.fullName ? apiProfile.fullName.split(' ')[0] : '';
+        const lastName = apiProfile.fullName ? apiProfile.fullName.split(' ').slice(1).join(' ') : '';
+        
+        // Convert API response to local state format
+        const updatedProfileData = {
+          firstName: firstName,
+          lastName: lastName,
+          email: apiProfile.email || profileData.email, // Keep existing email if not in response
+          phone: apiProfile.phone || '',
+          location: profileData.location, // Keep local field
+          avatar: apiProfile.avatar || '',
+          monthlyIncome: apiProfile.monthlyIncome || '',
+          payFrequency: profileData.payFrequency, // Keep local field
+          paydayDates: profileData.paydayDates, // Keep local field
+          savingsTarget: apiProfile.savingsTarget || '',
+          riskTolerance: apiProfile.riskTolerance || 'low',
+          financialGoals: apiProfile.financialGoals || [],
+          dateOfBirth: apiProfile.dateOfBirth ? apiProfile.dateOfBirth.split('T')[0] : '',
+          address: apiProfile.address || {
+            street: '',
+            city: '',
+            state: '',
+            zipCode: '',
+            country: ''
+          },
+          preferences: apiProfile.preferences || {
+            notifications: true,
+            theme: 'light'
+          }
+        };
+        
+        // Update the profile data with the converted response
+        setProfileData(updatedProfileData);
+        setOriginalProfileData(updatedProfileData);
         setIsEditingProfile(false);
         
         if (typeof toast !== 'undefined') {

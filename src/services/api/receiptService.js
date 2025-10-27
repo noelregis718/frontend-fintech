@@ -3,6 +3,43 @@ import requestQueue from '../../utils/requestQueue';
 import cacheManager from '../../utils/cacheManager';
 
 export class ReceiptService {
+	/**
+	 * Normalize API response to consistent format
+	 * @param {Object} response - Raw API response
+	 * @param {string} successMessage - Success message to return
+	 * @returns {Object} Normalized response { success, data, message }
+	 */
+	static normalizeResponse(response, successMessage = 'Operation successful') {
+		// Handle axios response wrapper
+		const rawData = response?.data || response;
+		
+		// If already in normalized format, return as-is
+		if (rawData && typeof rawData === 'object' && 'success' in rawData && 'data' in rawData) {
+			return rawData;
+		}
+		
+		// Normalize to consistent format
+		return {
+			success: true,
+			data: rawData?.data || rawData,
+			message: rawData?.message || successMessage
+		};
+	}
+
+	/**
+	 * Normalize API error to consistent format
+	 * @param {Error} error - Error object
+	 * @param {string} defaultMessage - Default error message
+	 * @returns {Object} Normalized error { success: false, data: null, message }
+	 */
+	static normalizeError(error, defaultMessage = 'Operation failed') {
+		return {
+			success: false,
+			data: null,
+			message: error?.response?.data?.message || error?.response?.data?.error || error?.message || defaultMessage
+		};
+	}
+
 	// Development helper: Set token manually for testing
 	static setTestToken(token) {
 		if (token) {
@@ -93,10 +130,10 @@ export class ReceiptService {
 			// Invalidate receipts cache after upload
 			this.invalidateReceiptsCache();
 			
-			return response.data; // Return just the data, not the full axios response
+			return this.normalizeResponse(response, 'Receipt uploaded successfully');
 		} catch (error) {
 			console.error('❌ ReceiptService.uploadReceipt - Error:', error.response?.data || error.message);
-			throw error;
+			return this.normalizeError(error, 'Failed to upload receipt');
 		}
 	}
 
@@ -162,12 +199,12 @@ export class ReceiptService {
 					normalized = { success: true, data: { receipts, pagination: { page, limit, total, pages } } };
 				}
 				
-                // Do not cache empty lists to prevent sticky "No receipts" state
+				// Do not cache empty lists to prevent sticky "No receipts" state
                 // Optionally cache only when receipts exist
                 if (Array.isArray(normalized?.data?.receipts) && normalized.data.receipts.length > 0) {
                     cacheManager.set(cacheKey, normalized, 5 * 60 * 1000); // cache for 5 minutes when non-empty
                 }
-				return { data: normalized };
+				return this.normalizeResponse({ data: normalized }, 'Receipts fetched successfully');
 			} catch (error) {
 				console.log(`❌ Request failed:`, error.response?.status, error.response?.data || error.message);
 				

@@ -41,9 +41,16 @@ export default function UserAvatar({
       console.log('🔄 UserAvatar: Loading profile picture for user:', user.id);
       const response = await userService.getProfile();
       
-      if (response.success && response.data && response.data.avatar) {
-        console.log('✅ UserAvatar: Profile picture loaded:', response.data.avatar);
-        setAvatarUrl(response.data.avatar);
+      if (response.success && response.data) {
+        const p = response.data;
+        const img = p.avatar || p.profilePictureUrl || p.profile_picture_url || null;
+        if (img) {
+          console.log('✅ UserAvatar: Profile picture loaded:', img);
+          setAvatarUrl(img);
+        } else {
+          console.log('⚠️ UserAvatar: No profile picture found');
+          setAvatarUrl(null);
+        }
       } else {
         console.log('⚠️ UserAvatar: No profile picture found');
         setAvatarUrl(null);

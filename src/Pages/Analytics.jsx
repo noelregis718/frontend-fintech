@@ -131,8 +131,8 @@ export default function Analytics() {
   }, [data, loading, error, period, groupBy, calculateSpendingAnalytics, allBills, allGoals, allTransactions, allReceipts]);
 
   return (
-    <div className="min-h-screen p-6 bg-[#f2ebfa]">
-      <div className="max-w-6xl mx-auto space-y-6">
+    <div className="min-h-screen pl-28 pr-6 pt-6 pb-6 space-y-6 bg-[#f2ebfa]">
+      <div className="max-w-7xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex items-end justify-between gap-4 w-full">
           <div>

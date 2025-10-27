@@ -25,6 +25,7 @@ import { useFinancialDataContext } from '../contexts/FinancialDataContext';
 import { useGoals } from '../hooks/useGoals';
 import { useBills } from '../hooks/useBills';
 import FloatingChatButton from '../components/chat/FloatingChatButton';
+import { createPortal } from 'react-dom';
 
 // Helper function for currency formatting
 const formatCurrencyHelper = (amount) => {
@@ -151,10 +152,9 @@ export default function Budget() {
         }
         
         // If still no budget, check Plaid account balance ONLY (don't use goals as fallback)
-        if (!settings.monthlyBudget) {
+        if (!settings.monthlyBudget && plaidData?.totalBalance) {
           // Use real Plaid account balance if available
-          const realBalance = plaidData?.totalBalance || 0;
-          settings.monthlyBudget = realBalance;
+          settings.monthlyBudget = plaidData.totalBalance;
         }
         
         // Flex spend budget equals monthly budget (no multiplier)
@@ -165,12 +165,13 @@ export default function Budget() {
         setUserBudgetSettings(settings);
       } catch (error) {
         console.error('Error fetching budget settings:', error);
-        // Use real account balance if available, otherwise 0
-        const realBalance = plaidData?.totalBalance || 0;
-        setUserBudgetSettings({
-          monthlyBudget: realBalance,
-          flexSpendBudget: realBalance
-        });
+        // Only set budget settings if we have real data available
+        if (plaidData?.totalBalance || user?.monthlyIncome) {
+          setUserBudgetSettings({
+            monthlyBudget: user?.monthlyIncome || plaidData?.totalBalance,
+            flexSpendBudget: user?.monthlyIncome || plaidData?.totalBalance
+          });
+        }
       }
     };
 
@@ -426,7 +427,7 @@ export default function Budget() {
 
       const spendingChange = lastMonthSpending_compare > 0 
         ? ((currentSpending - lastMonthSpending_compare) / lastMonthSpending_compare) * 100 
-        : (currentSpending > 0 ? 100 : 0); // If no last month data but we have this month, show 100% increase
+        : (currentSpending > 0 ? 100 : null); // If no last month data but we have this month, show 100% increase
 
       // Project next month based on current trend
       const nextMonthProjection = Math.max(0, currentSpending + (currentSpending - lastMonthSpending_compare));
@@ -721,7 +722,7 @@ export default function Budget() {
   // Calculate income allocation (Income → Expenses → Bills → Savings)
   useEffect(() => {
     if (!plaidLoading && !billsLoading && !transactionsLoading && bills && user && transactions) {
-      const monthlyIncome = user.monthlyIncome || plaidData?.totalBalance || 0;
+      const monthlyIncome = user.monthlyIncome || plaidData?.totalBalance;
       
       // Calculate total expenses from transactions and receipts (current month)
       const now = new Date();
@@ -1095,7 +1096,7 @@ export default function Budget() {
 
     const spendingChange = data2.totalSpending > 0
       ? ((data1.totalSpending - data2.totalSpending) / data2.totalSpending) * 100
-      : (data1.totalSpending > 0 ? 100 : 0);
+      : (data1.totalSpending > 0 ? 100 : null);
 
     setCompareData({
       period1: {
@@ -1304,7 +1305,8 @@ export default function Budget() {
             </Card>
           </motion.div>
             
-          {/* Monthly Auto-Save Card */}
+          {/* Monthly Auto-Save Card - Only show with real data */}
+          {summaryCards && summaryCards.monthlyAutoSave > 0 && (
                 <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -1320,14 +1322,14 @@ export default function Budget() {
                 </div>
                 <div className="flex items-center gap-3">
                   <div className="text-3xl font-bold text-gray-900">
-                    {summaryCards ? formatCurrency(summaryCards.monthlyAutoSave) : '$0'}
+                    {formatCurrency(summaryCards.monthlyAutoSave)}
                   </div>
                   {/* Progress bar extending to end */}
                   <div className="flex-1">
                     <div className="w-full bg-gray-100 rounded-full h-2">
                       <div
                         className="h-2 rounded-full bg-gradient-to-r from-blue-400 to-green-400 transition-all duration-500"
-                        style={{ width: `${Math.min((summaryCards?.monthlyAutoSave || 0) / 1000 * 100, 100)}%` }}
+                        style={{ width: `${Math.min((summaryCards.monthlyAutoSave) / 1000 * 100, 100)}%` }}
                       />
                     </div>
                   </div>
@@ -1335,6 +1337,7 @@ export default function Budget() {
               </CardContent>
             </Card>
           </motion.div>
+          )}
                         </div>
                         
         {/* Main Content Grid */}
@@ -1351,25 +1354,34 @@ export default function Budget() {
                 <CardTitle className="text-lg font-semibold text-gray-900">Budget</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 flex-1 flex flex-col">
-                {/* Circular Progress */}
-                {budgetData && (
+                {/* Circular Progress - Only show with real data */}
+                {budgetData && budgetData.totalBudget > 0 && (
                   <CircularProgress
                     percentage={budgetData.percentage}
                     currentAmount={budgetData.currentSpending}
                     totalAmount={budgetData.totalBudget}
                   />
                 )}
+                
+                {/* Loading state only when actively loading */}
+                {loading && !budgetData && (
+                  <div className="flex items-center justify-center py-12">
+                    <Loader2 className="h-8 w-8 animate-spin text-purple-600" />
+                  </div>
+                )}
 
-                {/* Status Indicators */}
-                <div className="flex items-center justify-center gap-3">
-                  <Badge variant="outline" className="px-3 py-1 bg-gray-50 text-gray-700 border-gray-200">
-                    <ArrowLeft className="h-3 w-3 mr-1 text-blue-500" />
-                    Free
-                  </Badge>
-                  <Badge variant="outline" className="px-3 py-1 bg-gray-50 text-gray-700 border-gray-200">
-                    {budgetData ? formatCurrency(budgetData.remainingBudget) : '$0'}
-                  </Badge>
-                        </div>
+                {/* Status Indicators - Only show with real data */}
+                {budgetData && budgetData.remainingBudget !== undefined && (
+                  <div className="flex items-center justify-center gap-3">
+                    <Badge variant="outline" className="px-3 py-1 bg-gray-50 text-gray-700 border-gray-200">
+                      <ArrowLeft className="h-3 w-3 mr-1 text-blue-500" />
+                      Free
+                    </Badge>
+                    <Badge variant="outline" className="px-3 py-1 bg-gray-50 text-gray-700 border-gray-200">
+                      {formatCurrency(budgetData.remainingBudget)}
+                    </Badge>
+                  </div>
+                )}
                         
                 {/* Adjust Budget Button */}
                 <div className="mt-auto">
@@ -1451,16 +1463,18 @@ export default function Budget() {
                 <CardTitle className="text-lg font-semibold text-gray-900">Budget</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 flex-1 flex flex-col">
-                {/* Smart Budget Section */}
-                <div>
-                  <div className="text-sm text-gray-600 mb-2">Smart Budget</div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-gray-700">Monthly</span>
-                    <span className="text-2xl font-bold text-gray-900">
-                      {userBudgetSettings ? formatCurrency(userBudgetSettings.monthlyBudget) : formatCurrency(0)}
-                    </span>
+                {/* Smart Budget Section - Only show with real data */}
+                {userBudgetSettings?.monthlyBudget && userBudgetSettings.monthlyBudget > 0 && (
+                  <div>
+                    <div className="text-sm text-gray-600 mb-2">Smart Budget</div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-gray-700">Monthly</span>
+                      <span className="text-2xl font-bold text-gray-900">
+                        {formatCurrency(userBudgetSettings.monthlyBudget)}
+                      </span>
+                    </div>
                   </div>
-                </div>
+                )}
 
                 {/* Flex Spend Section */}
                 {flexSpendData && (
@@ -1778,8 +1792,8 @@ export default function Budget() {
           </Card>
         </motion.div>
 
-        {/* Envelope Budgeting Section - Income → Expenses → Bills → Savings */}
-        {incomeAllocation && (
+        {/* Envelope Budgeting Section - Income → Expenses → Bills → Savings - Only show with real income data */}
+        {incomeAllocation && incomeAllocation.monthlyIncome > 0 && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -2011,9 +2025,9 @@ export default function Budget() {
         )}
 
         {/* Discretionary Category Modal */}
-        {isDiscretionaryModalOpen && (
+        {isDiscretionaryModalOpen && createPortal(
           <div 
-            className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-[100] p-4 backdrop-blur-sm"
+            className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60" 
             onClick={() => {
               setIsDiscretionaryModalOpen(false);
               setEditingDiscretionary(null);
@@ -2023,7 +2037,7 @@ export default function Budget() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               onClick={(e) => e.stopPropagation()}
-              className="bg-white rounded-xl shadow-2xl max-w-md w-full overflow-hidden flex flex-col z-[101]"
+              className="w-[95vw] max-w-md bg-white border border-gray-200 rounded-xl shadow-2xl flex flex-col"
             >
               {/* Modal Header */}
               <div className="flex items-center justify-between p-6 border-b border-gray-200">
@@ -2105,13 +2119,14 @@ export default function Budget() {
                 )}
               </div>
             </motion.div>
-          </div>
+          </div>,
+          document.body
         )}
 
         {/* Category Management Modal */}
-        {isCategoryModalOpen && (
+        {isCategoryModalOpen && createPortal(
           <div 
-            className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-[100] p-4 backdrop-blur-sm"
+            className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60" 
             onClick={() => {
               setIsCategoryModalOpen(false);
               setEditingCategory(null);
@@ -2121,7 +2136,7 @@ export default function Budget() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               onClick={(e) => e.stopPropagation()}
-              className="bg-white rounded-xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-hidden flex flex-col z-[101]"
+              className="w-[95vw] max-w-2xl bg-white border border-gray-200 rounded-xl shadow-2xl max-h-[90vh] flex flex-col"
             >
               {/* Modal Header */}
               <div className="flex items-center justify-between p-6 border-b border-gray-200">
@@ -2251,13 +2266,14 @@ export default function Budget() {
                 )}
               </div>
             </motion.div>
-          </div>
+          </div>,
+          document.body
         )}
 
         {/* Compare Modal */}
-        {isCompareModalOpen && (
-              <div 
-            className="fixed inset-0 bg-black bg-opacity-60 flex items-center justify-center z-[100] p-4 backdrop-blur-sm"
+        {isCompareModalOpen && createPortal(
+          <div 
+            className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60" 
             onClick={() => {
               setIsCompareModalOpen(false);
               setDropdown1Open(false);
@@ -2268,7 +2284,7 @@ export default function Budget() {
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
               onClick={(e) => e.stopPropagation()}
-              className="bg-white rounded-xl shadow-2xl max-w-6xl w-full max-h-[90vh] overflow-hidden flex flex-col z-[101]"
+              className="w-[95vw] max-w-6xl bg-white border border-gray-200 rounded-xl shadow-2xl max-h-[90vh] flex flex-col"
             >
               {/* Modal Header */}
               <div className="flex items-center justify-between p-6 border-b border-gray-200">
@@ -2627,7 +2643,8 @@ export default function Budget() {
                 </Button>
               </div>
             </motion.div>
-          </div>
+          </div>,
+          document.body
         )}
 
         {/* Floating Chat Button */}

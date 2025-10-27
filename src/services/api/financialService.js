@@ -277,7 +277,12 @@ class FinancialService {
       if (profileResponse.ok) {
         try {
           const profileData = await profileResponse.json();
-          monthlyIncome = profileData.data?.financial_profile?.monthly_income || 0;
+          // Support both camelCase (new) and snake_case (legacy) field names
+          const profile = profileData.data || profileData;
+          monthlyIncome = profile.monthlyIncome || 
+                         profile.financial_profile?.monthlyIncome ||
+                         profile.financial_profile?.monthly_income || 
+                         0;
           console.log('✅ FinancialService: Profile fetched, monthly income:', monthlyIncome);
         } catch (jsonError) {
           console.error('❌ FinancialService: Error parsing profile JSON:', jsonError);

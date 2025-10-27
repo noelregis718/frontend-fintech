@@ -1050,7 +1050,7 @@ export default function ReceiptsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#f2ebfa] pt-6 pr-6 pb-6 pl-3">
+    <div className="min-h-screen p-6 bg-[#f2ebfa]">
       <div className="max-w-[1200px] mr-auto ml-0 space-y-8 w-full">
         {/* Header */}
         <div>

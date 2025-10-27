@@ -1,6 +1,43 @@
 import apiClient from './apiClient';
 
 export class ChatService {
+	/**
+	 * Normalize API response to consistent format
+	 * @param {Object} response - Raw API response
+	 * @param {string} successMessage - Success message to return
+	 * @returns {Object} Normalized response { success, data, message }
+	 */
+	static normalizeResponse(response, successMessage = 'Operation successful') {
+		// Handle axios response wrapper
+		const rawData = response?.data || response;
+		
+		// If already in normalized format, return as-is
+		if (rawData && typeof rawData === 'object' && 'success' in rawData && 'data' in rawData) {
+			return rawData;
+		}
+		
+		// Normalize to consistent format
+		return {
+			success: true,
+			data: rawData?.data || rawData,
+			message: rawData?.message || successMessage
+		};
+	}
+
+	/**
+	 * Normalize API error to consistent format
+	 * @param {Error} error - Error object
+	 * @param {string} defaultMessage - Default error message
+	 * @returns {Object} Normalized error { success: false, data: null, message }
+	 */
+	static normalizeError(error, defaultMessage = 'Operation failed') {
+		return {
+			success: false,
+			data: null,
+			message: error?.response?.data?.message || error?.response?.data?.error || error?.message || defaultMessage
+		};
+	}
+
 	// Only use the two documented endpoints:
 	// 1. GET /api/chat/conversations - List conversations
 	// 2. POST /api/chat/messages - Send chat message
@@ -56,13 +93,13 @@ export class ChatService {
 					messages: conv.messages || []
 				}));
 				
-				return { 
+				return this.normalizeResponse({
 					data: {
 						conversations: transformedConversations,
 						total: conversations.length,
 						success: true
 					}
-				};
+				}, 'Conversations fetched successfully');
 			} else {
 				// Fallback for old format
 				const transformedData = {
@@ -73,7 +110,7 @@ export class ChatService {
 					offset: response.data.offset || 0
 				};
 				
-				return { data: transformedData };
+				return this.normalizeResponse({ data: transformedData }, 'Conversations fetched successfully');
 			}
 		} catch (error) {
 			console.error('❌ ChatService.getConversations - Error:', {
@@ -83,16 +120,7 @@ export class ChatService {
 				message: error.response?.data?.message || error.message
 			});
 			
-			// Return empty data structure
-			const emptyData = {
-				conversations: [],
-				messages: [],
-				total: 0,
-				limit: 50,
-				offset: 0
-			};
-			
-			return { data: emptyData };
+			return this.normalizeError(error, 'Failed to fetch conversations');
 		}
 	}
 
@@ -152,7 +180,7 @@ export class ChatService {
 				createdAt: response.data.data?.createdAt || response.data.createdAt || new Date().toISOString()
 			};
 			
-			return { data: transformedData };
+			return this.normalizeResponse({ data: transformedData }, 'Message sent successfully');
 		} catch (error) {
 			console.error('❌ ChatService.sendMessage - Error:', {
 				status: error.response?.status,
@@ -161,24 +189,7 @@ export class ChatService {
 				message: error.response?.data?.message || error.message
 			});
 			
-			// Return error response structure
-			const errorData = {
-				id: '',
-				userId: '',
-				conversationId: '',
-				message: 'I apologize, but I\'m having trouble connecting right now. Please try again in a moment.',
-				sender: 'ai',
-				messageType: 'text',
-				metadata: null,
-				aiModel: null,
-				processingTime: null,
-				feedbackRating: null,
-				isSensitive: false,
-				parentMessageId: null,
-				createdAt: new Date().toISOString()
-			};
-			
-			return { data: errorData };
+			return this.normalizeError(error, 'Failed to send message');
 		}
 	}
 

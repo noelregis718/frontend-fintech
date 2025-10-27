@@ -9,66 +9,80 @@ class UserService {
   async updateProfile(profileData) {
     try {
       console.log('🔄 UserService: Updating user profile with data:', profileData);
-      // Normalize payload to match backend schema from Swagger
-      // Build payload and omit empty/invalid values the backend may reject
-      const fullNameFromParts = [profileData.firstName, profileData.lastName]
-        .filter(Boolean)
-        .join(' ')
-        .trim();
+      
+      // Check if this is already a clean API payload (from User page)
+      const isCleanPayload = profileData.hasOwnProperty('fullName') && !profileData.hasOwnProperty('firstName');
+      
+      let payload;
+      
+      if (isCleanPayload) {
+        // This is already a clean payload from User page, use it directly
+        console.log('🔄 UserService: Using clean payload from User page');
+        payload = { ...profileData };
+      } else {
+        // Legacy processing for other components that might still send old format
+        console.log('🔄 UserService: Processing legacy payload format');
+        
+        // Normalize payload to match backend schema from Swagger
+        const fullNameFromParts = [profileData.firstName, profileData.lastName]
+          .filter(Boolean)
+          .join(' ')
+          .trim();
 
-      const payload = {};
+        payload = {};
 
-      // Required/frequently accepted fields
-      if ((profileData.fullName || fullNameFromParts)) {
-        payload.fullName = (profileData.fullName || fullNameFromParts);
-      }
+        // Required/frequently accepted fields
+        if ((profileData.fullName || fullNameFromParts)) {
+          payload.fullName = (profileData.fullName || fullNameFromParts);
+        }
 
-      // Numbers (coerce safely)
-      if (profileData.monthlyIncome !== undefined && profileData.monthlyIncome !== null && profileData.monthlyIncome !== '') {
-        const mi = Number(profileData.monthlyIncome);
-        if (!Number.isNaN(mi) && mi >= 0) payload.monthlyIncome = mi;
-      }
-      if (profileData.savingsTarget !== undefined && profileData.savingsTarget !== null && profileData.savingsTarget !== '') {
-        const st = Number(profileData.savingsTarget);
-        if (!Number.isNaN(st) && st >= 0) payload.savingsTarget = st;
-      }
+        // Numbers (coerce safely)
+        if (profileData.monthlyIncome !== undefined && profileData.monthlyIncome !== null && profileData.monthlyIncome !== '') {
+          const mi = Number(profileData.monthlyIncome);
+          if (!Number.isNaN(mi) && mi >= 0) payload.monthlyIncome = mi;
+        }
+        if (profileData.savingsTarget !== undefined && profileData.savingsTarget !== null && profileData.savingsTarget !== '') {
+          const st = Number(profileData.savingsTarget);
+          if (!Number.isNaN(st) && st >= 0) payload.savingsTarget = st;
+        }
 
-      // Enums/strings
-      if (profileData.riskTolerance && ['low', 'medium', 'high', 'conservative', 'moderate', 'aggressive'].includes(String(profileData.riskTolerance).toLowerCase())) {
-        // Normalize to API values
-        const map = { conservative: 'low', moderate: 'medium', aggressive: 'high' };
-        const rt = String(profileData.riskTolerance).toLowerCase();
-        payload.riskTolerance = map[rt] || rt;
-      }
-      if (Array.isArray(profileData.financialGoals)) {
-        payload.financialGoals = profileData.financialGoals.map(String);
-      }
-      if (profileData.phone) {
-        payload.phone = String(profileData.phone);
-      }
-      if (profileData.dateOfBirth) {
-        // Ensure YYYY-MM-DD format only
-        const dob = String(profileData.dateOfBirth).slice(0, 10);
-        if (/^\d{4}-\d{2}-\d{2}$/.test(dob)) payload.dateOfBirth = dob;
-      }
+        // Enums/strings
+        if (profileData.riskTolerance && ['low', 'medium', 'high', 'conservative', 'moderate', 'aggressive'].includes(String(profileData.riskTolerance).toLowerCase())) {
+          // Normalize to API values
+          const map = { conservative: 'low', moderate: 'medium', aggressive: 'high' };
+          const rt = String(profileData.riskTolerance).toLowerCase();
+          payload.riskTolerance = map[rt] || rt;
+        }
+        if (Array.isArray(profileData.financialGoals) && profileData.financialGoals.length > 0) {
+          payload.financialGoals = profileData.financialGoals.map(String);
+        }
+        if (profileData.phone) {
+          payload.phone = String(profileData.phone);
+        }
+        if (profileData.dateOfBirth) {
+          // Ensure YYYY-MM-DD format only
+          const dob = String(profileData.dateOfBirth).slice(0, 10);
+          if (/^\d{4}-\d{2}-\d{2}$/.test(dob)) payload.dateOfBirth = dob;
+        }
 
-      // Address: include only if any subfield present
-      const addr = profileData.address || {};
-      const addrClean = ['street', 'city', 'state', 'zipCode', 'country']
-        .reduce((acc, k) => { if (addr && addr[k]) acc[k] = addr[k]; return acc; }, {});
-      if (Object.keys(addrClean).length > 0) payload.address = addrClean;
+        // Address: include only if any subfield present
+        const addr = profileData.address || {};
+        const addrClean = ['street', 'city', 'state', 'zipCode', 'country']
+          .reduce((acc, k) => { if (addr && addr[k]) acc[k] = addr[k]; return acc; }, {});
+        if (Object.keys(addrClean).length > 0) payload.address = addrClean;
 
-      // Avatar: include if present
-      if (profileData.avatar !== undefined) {
-        payload.avatar = profileData.avatar;
+        // Avatar: include if present
+        if (profileData.avatar !== undefined) {
+          payload.avatar = profileData.avatar;
+        }
+
+        // Preferences: include only known keys
+        const prefs = profileData.preferences || {};
+        const prefsClean = {};
+        if (typeof prefs.notifications === 'boolean') prefsClean.notifications = prefs.notifications;
+        if (prefs.theme) prefsClean.theme = String(prefs.theme);
+        if (Object.keys(prefsClean).length > 0) payload.preferences = prefsClean;
       }
-
-      // Preferences: include only known keys
-      const prefs = profileData.preferences || {};
-      const prefsClean = {};
-      if (typeof prefs.notifications === 'boolean') prefsClean.notifications = prefs.notifications;
-      if (prefs.theme) prefsClean.theme = String(prefs.theme);
-      if (Object.keys(prefsClean).length > 0) payload.preferences = prefsClean;
 
       console.log('🔄 UserService: Sending profile update payload:', JSON.stringify(payload, null, 2));
       const response = await apiClient.put('/users/profile', payload);
@@ -108,9 +122,15 @@ class UserService {
 
       const response = await apiClient.get('/users/profile');
       // Unwrap common API envelope shapes: { success, data }, or raw profile
-      const profile = (response?.data && response.data.data !== undefined)
+      const raw = (response?.data && response.data.data !== undefined)
         ? response.data.data
         : response?.data;
+
+      // Normalize avatar field so all consumers can read `avatar`
+      const profile = {
+        ...raw,
+        avatar: raw?.avatar || raw?.profilePictureUrl || raw?.profile_picture_url || null
+      };
 
       console.log('✅ UserService: Profile fetch successful:', profile);
 
@@ -143,41 +163,57 @@ class UserService {
       console.log('🔄 UserService: Updating profile picture, file:', fileOrNull);
 
       if (fileOrNull instanceof File) {
-        // Convert file to base64 for JSON payload
-        const base64DataUrl = await new Promise((resolve, reject) => {
-          const reader = new FileReader();
-          reader.onload = () => resolve(reader.result);
-          reader.onerror = reject;
-          reader.readAsDataURL(fileOrNull);
+        // Use the dedicated profile picture endpoint with multipart/form-data
+        const formData = new FormData();
+        formData.append('file', fileOrNull);
+
+        console.log('🔄 UserService: Uploading profile picture via multipart/form-data, file size:', fileOrNull.size);
+
+        const response = await apiClient.put('/users/profile/picture', formData, {
+          headers: {
+            'Content-Type': 'multipart/form-data',
+          },
         });
 
-        console.log('🔄 UserService: Uploading profile picture, file size:', fileOrNull.size, 'base64 length:', base64DataUrl.length);
-
-        // Check if base64 data is too large (some APIs have limits)
-        if (base64DataUrl.length > 1000000) { // 1MB limit
-          console.warn('⚠️ UserService: Base64 data is very large, this might cause issues');
-        }
-
-        // Use the existing updateProfile method with avatar field
-        const profileData = { avatar: base64DataUrl };
-        const response = await this.updateProfile(profileData);
-
-        if (response.success) {
-          console.log('✅ UserService: Profile picture uploaded successfully');
-          return response;
-        } else {
-          return { success: true, data: response.data };
-        }
+        console.log('✅ UserService: Profile picture uploaded successfully');
+        return {
+          success: true,
+          data: response.data
+        };
       } else {
-        // Remove/reset avatar by setting it to empty string
-        const profileData = { avatar: '' };
-        const response = await this.updateProfile(profileData);
+        // For removing picture, we might need to send an empty file or use a different approach
+        // Let's try sending an empty FormData first
+        const formData = new FormData();
+        // Some APIs accept empty FormData for removal
+        
+        console.log('🔄 UserService: Removing profile picture');
+        
+        try {
+          const response = await apiClient.put('/users/profile/picture', formData, {
+            headers: {
+              'Content-Type': 'multipart/form-data',
+            },
+          });
 
-        if (response.success) {
           console.log('✅ UserService: Profile picture removed successfully');
-          return response;
-        } else {
-          return { success: true, data: response.data };
+          return {
+            success: true,
+            data: response.data
+          };
+        } catch (removeError) {
+          // If empty FormData doesn't work, try a different approach
+          console.log('⚠️ UserService: Empty FormData removal failed, trying alternative approach');
+          
+          // Alternative: Set avatar to empty string in profile update
+          const profileData = { avatar: '' };
+          const response = await this.updateProfile(profileData);
+
+          if (response.success) {
+            console.log('✅ UserService: Profile picture removed successfully via profile update');
+            return response;
+          } else {
+            return { success: true, data: response.data };
+          }
         }
       }
     } catch (error) {

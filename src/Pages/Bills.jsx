@@ -36,6 +36,7 @@ import SkeletonList from "../components/common/SkeletonList";
 import FloatingChatButton from "../components/chat/FloatingChatButton";
 import { useBills } from "../hooks/useBills";
 import { useAuth } from "../services/auth/AuthContext";
+import { useStripePayments } from "../hooks/useStripePayments";
 import { toast } from "react-hot-toast";
 import StripeCustomerSetup from "../components/stripe/StripeCustomerSetup";
 import StripePaymentModal from "../components/stripe/StripePaymentModal";
@@ -162,6 +163,33 @@ function Bills() {
     paidAmount: '',
     paidDate: ''
   });
+
+  // Payment status state
+  const [paymentStatuses, setPaymentStatuses] = useState(new Map());
+  const [loadingPaymentStatuses, setLoadingPaymentStatuses] = useState(new Set());
+  const [paymentStatusErrors, setPaymentStatusErrors] = useState(new Map());
+
+  // Saved payment methods state
+  const [savedPaymentMethods, setSavedPaymentMethods] = useState([]);
+  const [loadingPaymentMethods, setLoadingPaymentMethods] = useState(false);
+  const [paymentMethodsError, setPaymentMethodsError] = useState(null);
+
+  // Payment confirmation state
+  const [confirmingPayments, setConfirmingPayments] = useState(new Set());
+  const [paymentConfirmations, setPaymentConfirmations] = useState(new Map());
+  const [paymentConfirmationErrors, setPaymentConfirmationErrors] = useState(new Map());
+
+  // Save payment method state
+  const [savingPaymentMethods, setSavingPaymentMethods] = useState(new Set());
+  const [savePaymentMethodErrors, setSavePaymentMethodErrors] = useState(new Map());
+
+  // Subscription creation state
+  const [creatingSubscriptions, setCreatingSubscriptions] = useState(new Set());
+  const [subscriptionCreations, setSubscriptionCreations] = useState(new Map());
+  const [subscriptionCreationErrors, setSubscriptionCreationErrors] = useState(new Map());
+
+  // Stripe payments hook
+  const { getPaymentStatus, getPaymentMethods, confirmPayment, savePaymentMethod, createSubscription } = useStripePayments();
   const [paymentFormLoading, setPaymentFormLoading] = useState(false);
   const [paymentFormError, setPaymentFormError] = useState('');
   const [autopayParams, setAutopayParams] = useState({
@@ -382,6 +410,22 @@ function Bills() {
       setUpcomingBills(calculatedBills);
     }
   }, [bills, upcomingDays]);
+
+  // Fetch payment statuses when bills are loaded
+  useEffect(() => {
+    if (bills && bills.length > 0 && isAuthenticated) {
+      console.log('🔄 Bills loaded, fetching payment statuses...');
+      fetchAllPaymentStatuses();
+    }
+  }, [bills, isAuthenticated]);
+
+  // Fetch saved payment methods when authenticated
+  useEffect(() => {
+    if (isAuthenticated && !authLoading) {
+      console.log('🔄 User authenticated, fetching saved payment methods...');
+      fetchSavedPaymentMethods();
+    }
+  }, [isAuthenticated, authLoading]);
 
   // Trigger bills fetch when authentication becomes available
   useEffect(() => {
@@ -974,6 +1018,238 @@ function Bills() {
     refetch();
   };
 
+  // Fetch payment status for a bill
+  const fetchPaymentStatus = async (bill) => {
+    // Only fetch if bill has a payment intent ID
+    if (!bill.paymentIntentId) {
+      console.log('⚠️ No payment intent ID for bill:', bill.id);
+      return;
+    }
+
+    console.log('🔄 Fetching payment status for bill:', bill.id, 'paymentIntentId:', bill.paymentIntentId);
+    
+    // Mark as loading
+    setLoadingPaymentStatuses(prev => new Set(prev).add(bill.id));
+    
+    try {
+      const result = await getPaymentStatus(bill.paymentIntentId);
+      
+      if (result.success) {
+        console.log('✅ Payment status fetched for bill:', bill.id, result.data);
+        setPaymentStatuses(prev => new Map(prev).set(bill.id, result.data));
+        setPaymentStatusErrors(prev => {
+          const newMap = new Map(prev);
+          newMap.delete(bill.id);
+          return newMap;
+        });
+      } else {
+        console.error('❌ Failed to fetch payment status for bill:', bill.id, result.error);
+        setPaymentStatusErrors(prev => new Map(prev).set(bill.id, result.error));
+      }
+    } catch (error) {
+      console.error('❌ Error fetching payment status for bill:', bill.id, error);
+      setPaymentStatusErrors(prev => new Map(prev).set(bill.id, error.message));
+    } finally {
+      // Remove from loading
+      setLoadingPaymentStatuses(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(bill.id);
+        return newSet;
+      });
+    }
+  };
+
+  // Fetch payment statuses for all bills with payment intent IDs
+  const fetchAllPaymentStatuses = async () => {
+    if (!bills || bills.length === 0) return;
+    
+    const billsWithPaymentIntents = bills.filter(bill => bill.paymentIntentId);
+    console.log('🔄 Fetching payment statuses for', billsWithPaymentIntents.length, 'bills');
+    
+    // Fetch all payment statuses in parallel
+    await Promise.all(billsWithPaymentIntents.map(bill => fetchPaymentStatus(bill)));
+  };
+
+  // Fetch saved payment methods
+  const fetchSavedPaymentMethods = async () => {
+    console.log('🔄 Fetching saved payment methods...');
+    
+    setLoadingPaymentMethods(true);
+    setPaymentMethodsError(null);
+    
+    try {
+      const result = await getPaymentMethods();
+      
+      if (result.success) {
+        console.log('✅ Saved payment methods fetched:', result.data);
+        setSavedPaymentMethods(result.data.paymentMethods || []);
+      } else {
+        console.error('❌ Failed to fetch saved payment methods:', result.error);
+        setPaymentMethodsError(result.error);
+      }
+    } catch (error) {
+      console.error('❌ Error fetching saved payment methods:', error);
+      setPaymentMethodsError(error.message);
+    } finally {
+      setLoadingPaymentMethods(false);
+    }
+  };
+
+  // Confirm payment intent
+  const confirmPaymentIntent = async (bill, paymentMethodId) => {
+    if (!bill.paymentIntentId) {
+      console.error('❌ No payment intent ID for bill:', bill.id);
+      toast.error('No payment intent found for this bill');
+      return;
+    }
+
+    console.log('🔄 Confirming payment intent for bill:', bill.id, 'with payment method:', paymentMethodId);
+    
+    // Mark as confirming
+    setConfirmingPayments(prev => new Set(prev).add(bill.id));
+    
+    try {
+      const result = await confirmPayment({
+        paymentIntentId: bill.paymentIntentId,
+        paymentMethodId: paymentMethodId
+      });
+      
+      if (result.success) {
+        console.log('✅ Payment intent confirmed for bill:', bill.id, result.data);
+        setPaymentConfirmations(prev => new Map(prev).set(bill.id, result.data));
+        setPaymentConfirmationErrors(prev => {
+          const newMap = new Map(prev);
+          newMap.delete(bill.id);
+          return newMap;
+        });
+        
+        // Show success message
+        toast.success('Payment confirmed successfully!');
+        
+        // Refresh payment status
+        await fetchPaymentStatus(bill);
+        
+        // If payment succeeded, mark bill as paid
+        if (result.data.status === 'succeeded') {
+          setPaidBills(prev => new Set(prev).add(bill.id));
+          toast.success(`Bill "${bill.name}" has been paid successfully!`);
+        } else if (result.data.status === 'requires_action') {
+          toast.info('Payment requires additional action. Please check your payment method.');
+        }
+      } else {
+        console.error('❌ Failed to confirm payment intent for bill:', bill.id, result.error);
+        setPaymentConfirmationErrors(prev => new Map(prev).set(bill.id, result.error));
+        toast.error(result.error || 'Failed to confirm payment');
+      }
+    } catch (error) {
+      console.error('❌ Error confirming payment intent for bill:', bill.id, error);
+      setPaymentConfirmationErrors(prev => new Map(prev).set(bill.id, error.message));
+      toast.error('Failed to confirm payment');
+    } finally {
+      // Remove from confirming
+      setConfirmingPayments(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(bill.id);
+        return newSet;
+      });
+    }
+  };
+
+  // Save payment method for future use
+  const savePaymentMethodForFuture = async (paymentMethodId, setAsDefault = false) => {
+    console.log('🔄 Saving payment method:', paymentMethodId, 'setAsDefault:', setAsDefault);
+    
+    // Mark as saving
+    setSavingPaymentMethods(prev => new Set(prev).add(paymentMethodId));
+    
+    try {
+      const result = await savePaymentMethod({
+        paymentMethodId: paymentMethodId,
+        setAsDefault: setAsDefault
+      });
+      
+      if (result.success) {
+        console.log('✅ Payment method saved successfully:', result.data);
+        setSavePaymentMethodErrors(prev => {
+          const newMap = new Map(prev);
+          newMap.delete(paymentMethodId);
+          return newMap;
+        });
+        
+        // Show success message
+        toast.success('Payment method saved successfully!');
+        
+        // Refresh saved payment methods to show the new one
+        await fetchSavedPaymentMethods();
+      } else {
+        console.error('❌ Failed to save payment method:', result.error);
+        setSavePaymentMethodErrors(prev => new Map(prev).set(paymentMethodId, result.error));
+        toast.error(result.error || 'Failed to save payment method');
+      }
+    } catch (error) {
+      console.error('❌ Error saving payment method:', error);
+      setSavePaymentMethodErrors(prev => new Map(prev).set(paymentMethodId, error.message));
+      toast.error('Failed to save payment method');
+    } finally {
+      // Remove from saving
+      setSavingPaymentMethods(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(paymentMethodId);
+        return newSet;
+      });
+    }
+  };
+
+  // Create subscription for recurring bill payments
+  const createSubscriptionForBill = async (bill, paymentMethodId) => {
+    console.log('🔄 Creating subscription for bill:', bill.id, 'with payment method:', paymentMethodId);
+    
+    // Mark as creating
+    setCreatingSubscriptions(prev => new Set(prev).add(bill.id));
+    
+    try {
+      const result = await createSubscription({
+        billId: bill.id,
+        paymentMethodId: paymentMethodId
+      });
+      
+      if (result.success) {
+        console.log('✅ Subscription created for bill:', bill.id, result.data);
+        setSubscriptionCreations(prev => new Map(prev).set(bill.id, result.data));
+        setSubscriptionCreationErrors(prev => {
+          const newMap = new Map(prev);
+          newMap.delete(bill.id);
+          return newMap;
+        });
+        
+        // Show success message
+        toast.success('Subscription created successfully!');
+        
+        // If subscription is active, mark bill as having recurring payment
+        if (result.data.status === 'active') {
+          toast.success(`Bill "${bill.name}" will now be paid automatically!`);
+        } else if (result.data.status === 'incomplete') {
+          toast.info('Subscription created but requires additional setup. Please check your payment method.');
+        }
+      } else {
+        console.error('❌ Failed to create subscription for bill:', bill.id, result.error);
+        setSubscriptionCreationErrors(prev => new Map(prev).set(bill.id, result.error));
+        toast.error(result.error || 'Failed to create subscription');
+      }
+    } catch (error) {
+      console.error('❌ Error creating subscription for bill:', bill.id, error);
+      setSubscriptionCreationErrors(prev => new Map(prev).set(bill.id, error.message));
+      toast.error('Failed to create subscription');
+    } finally {
+      // Remove from creating
+      setCreatingSubscriptions(prev => {
+        const newSet = new Set(prev);
+        newSet.delete(bill.id);
+        return newSet;
+      });
+    }
+  };
+
   // Handle payment form submission
   const handlePaymentSubmit = async (e) => {
     e.preventDefault();
@@ -1194,7 +1470,7 @@ function Bills() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f2ebfa] pt-6 pr-6 pb-6 pl-3">
+    <div className="min-h-screen p-6 bg-[#f2ebfa]">
       <div className="max-w-[1200px] mr-auto ml-0 space-y-8 text-xs">
         {/* Header */}
         <div className="flex items-end justify-between gap-4 w-full">
@@ -1691,6 +1967,140 @@ function Bills() {
               </div>
             ) : (
               <>
+                {/* Saved Payment Methods Section */}
+                <div className="mb-6">
+                  <Card className="bg-gradient-to-r from-purple-50 to-blue-50 border-purple-200">
+                    <CardHeader className="pb-3">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-3">
+                          <CreditCard className="w-6 h-6 text-purple-600" />
+                          <CardTitle className="text-lg text-gray-900">Saved Payment Methods</CardTitle>
+                        </div>
+                        <Button
+                          onClick={fetchSavedPaymentMethods}
+                          disabled={loadingPaymentMethods}
+                          variant="outline"
+                          size="sm"
+                          className="text-purple-600 border-purple-300 hover:bg-purple-50"
+                        >
+                          {loadingPaymentMethods ? (
+                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                          ) : (
+                            <CreditCard className="w-4 h-4 mr-2" />
+                          )}
+                          {loadingPaymentMethods ? 'Loading...' : 'Refresh'}
+                        </Button>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="pt-0">
+                      {loadingPaymentMethods ? (
+                        <div className="flex items-center justify-center py-8">
+                          <Loader2 className="w-6 h-6 animate-spin text-purple-600 mr-3" />
+                          <span className="text-gray-600">Loading payment methods...</span>
+                        </div>
+                      ) : paymentMethodsError ? (
+                        <div className="flex items-center justify-center py-8">
+                          <AlertTriangle className="w-6 h-6 text-red-500 mr-3" />
+                          <div className="text-center">
+                            <p className="text-red-600 font-medium">Failed to load payment methods</p>
+                            <p className="text-sm text-gray-500 mt-1">{paymentMethodsError}</p>
+                          </div>
+                        </div>
+                      ) : savedPaymentMethods.length > 0 ? (
+                        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                          {savedPaymentMethods.map((method, index) => (
+                            <motion.div
+                              key={method.id}
+                              initial={{ opacity: 0, y: 10 }}
+                              animate={{ opacity: 1, y: 0 }}
+                              className="bg-white rounded-lg border border-gray-200 p-4 hover:shadow-md transition-shadow"
+                            >
+                              <div className="flex items-center justify-between mb-2">
+                                <div className="flex items-center space-x-2">
+                                  <CreditCard className="w-4 h-4 text-gray-600" />
+                                  <span className="text-sm font-medium text-gray-900 capitalize">
+                                    {method.brand} Card
+                                  </span>
+                                </div>
+                                <Badge variant="outline" className="text-xs">
+                                  {method.id}
+                                </Badge>
+                              </div>
+                              <div className="space-y-1">
+                                <div className="flex justify-between text-sm">
+                                  <span className="text-gray-600">Last 4 digits:</span>
+                                  <span className="font-mono font-medium">**** {method.last4}</span>
+                                </div>
+                                <div className="flex justify-between text-sm">
+                                  <span className="text-gray-600">Expires:</span>
+                                  <span className="font-medium">
+                                    {method.expMonth.toString().padStart(2, '0')}/{method.expYear}
+                                  </span>
+                                </div>
+                              </div>
+                              
+                              {/* Save Payment Method Actions */}
+                              <div className="mt-3 pt-3 border-t border-gray-100">
+                                <div className="flex gap-2">
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => savePaymentMethodForFuture(method.id, false)}
+                                    disabled={savingPaymentMethods.has(method.id)}
+                                    className="text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50 flex-1"
+                                  >
+                                    {savingPaymentMethods.has(method.id) ? (
+                                      <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                                    ) : (
+                                      <CreditCard className="w-3 h-3 mr-1" />
+                                    )}
+                                    {savingPaymentMethods.has(method.id) ? 'Saving...' : 'Save Again'}
+                                  </Button>
+                                  <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() => savePaymentMethodForFuture(method.id, true)}
+                                    disabled={savingPaymentMethods.has(method.id)}
+                                    className="text-xs text-purple-600 hover:text-purple-700 hover:bg-purple-50 flex-1"
+                                  >
+                                    {savingPaymentMethods.has(method.id) ? (
+                                      <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                                    ) : (
+                                      <CheckCircle className="w-3 h-3 mr-1" />
+                                    )}
+                                    {savingPaymentMethods.has(method.id) ? 'Saving...' : 'Set Default'}
+                                  </Button>
+                                </div>
+                                
+                                {/* Save Error Display */}
+                                {savePaymentMethodErrors.has(method.id) && (
+                                  <div className="mt-2 p-2 bg-red-50 border border-red-200 rounded text-xs text-red-700">
+                                    <div className="flex items-center space-x-1">
+                                      <AlertTriangle className="w-3 h-3" />
+                                      <span className="font-medium">Save Failed</span>
+                                    </div>
+                                    <div className="mt-1">
+                                      {savePaymentMethodErrors.get(method.id)}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            </motion.div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="text-center py-8">
+                          <CreditCard className="w-12 h-12 text-gray-400 mx-auto mb-3" />
+                          <p className="text-gray-600 font-medium">No saved payment methods</p>
+                          <p className="text-sm text-gray-500 mt-1">
+                            Save payment methods when making payments to see them here
+                          </p>
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                </div>
+
                 <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
                   {bills.filter(bill => getEffectiveStatus(bill) !== 'paid').map((bill) => (
                   <motion.div
@@ -1746,6 +2156,54 @@ function Bills() {
                         <span className="text-sm text-gray-600">Frequency</span>
                         <span className="text-sm text-gray-900 capitalize">{bill.frequency}</span>
                       </div>
+                      
+                      {/* Payment Status Display */}
+                      {bill.paymentIntentId && (
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm text-gray-600">Payment Status</span>
+                          <div className="flex items-center space-x-2">
+                            {loadingPaymentStatuses.has(bill.id) ? (
+                              <div className="flex items-center space-x-1">
+                                <Loader2 className="w-3 h-3 animate-spin text-blue-500" />
+                                <span className="text-xs text-blue-600">Loading...</span>
+                              </div>
+                            ) : paymentStatusErrors.has(bill.id) ? (
+                              <div className="flex items-center space-x-1">
+                                <AlertTriangle className="w-3 h-3 text-red-500" />
+                                <span className="text-xs text-red-600">Error</span>
+                              </div>
+                            ) : paymentStatuses.has(bill.id) ? (
+                              <div className="flex items-center space-x-1">
+                                {(() => {
+                                  const status = paymentStatuses.get(bill.id);
+                                  const statusConfig = {
+                                    'succeeded': { icon: CheckCircle, color: 'text-green-500', bgColor: 'bg-green-100', textColor: 'text-green-800' },
+                                    'processing': { icon: Loader2, color: 'text-blue-500', bgColor: 'bg-blue-100', textColor: 'text-blue-800' },
+                                    'requires_payment_method': { icon: AlertTriangle, color: 'text-yellow-500', bgColor: 'bg-yellow-100', textColor: 'text-yellow-800' },
+                                    'requires_action': { icon: AlertTriangle, color: 'text-orange-500', bgColor: 'bg-orange-100', textColor: 'text-orange-800' },
+                                    'failed': { icon: X, color: 'text-red-500', bgColor: 'bg-red-100', textColor: 'text-red-800' }
+                                  };
+                                  const config = statusConfig[status.status] || { icon: Clock, color: 'text-gray-500', bgColor: 'bg-gray-100', textColor: 'text-gray-800' };
+                                  const IconComponent = config.icon;
+                                  return (
+                                    <>
+                                      <IconComponent className={`w-3 h-3 ${config.color}`} />
+                                      <Badge className={`text-xs ${config.bgColor} ${config.textColor}`}>
+                                        {status.status.replace('_', ' ')}
+                                      </Badge>
+                                    </>
+                                  );
+                                })()}
+                              </div>
+                            ) : (
+                              <div className="flex items-center space-x-1">
+                                <Clock className="w-3 h-3 text-gray-400" />
+                                <span className="text-xs text-gray-500">No status</span>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
 
                     <div className="flex items-center justify-between pt-4 border-t border-gray-200">
@@ -1777,6 +2235,133 @@ function Bills() {
                           <X className="w-3 h-3 mr-1" />
                           Delete
                         </Button>
+                        {bill.paymentIntentId && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => fetchPaymentStatus(bill)}
+                            disabled={loadingPaymentStatuses.has(bill.id)}
+                            className="text-xs text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                          >
+                            {loadingPaymentStatuses.has(bill.id) ? (
+                              <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                            ) : (
+                              <CheckCircle className="w-3 h-3 mr-1" />
+                            )}
+                            Refresh Status
+                          </Button>
+                        )}
+                        
+                        {/* Payment Confirmation Buttons */}
+                        {bill.paymentIntentId && savedPaymentMethods.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-2">
+                            {savedPaymentMethods.map((method) => (
+                              <Button
+                                key={method.id}
+                                variant="outline"
+                                size="sm"
+                                onClick={() => confirmPaymentIntent(bill, method.id)}
+                                disabled={confirmingPayments.has(bill.id)}
+                                className="text-xs text-green-600 hover:text-green-700 hover:bg-green-50"
+                              >
+                                {confirmingPayments.has(bill.id) ? (
+                                  <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                                ) : (
+                                  <CheckCircle className="w-3 h-3 mr-1" />
+                                )}
+                                Pay with {method.brand} ****{method.last4}
+                              </Button>
+                            ))}
+                          </div>
+                        )}
+                        
+                        {/* Subscription Creation Buttons */}
+                        {savedPaymentMethods.length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-2">
+                            {savedPaymentMethods.map((method) => (
+                              <Button
+                                key={`sub-${method.id}`}
+                                variant="outline"
+                                size="sm"
+                                onClick={() => createSubscriptionForBill(bill, method.id)}
+                                disabled={creatingSubscriptions.has(bill.id)}
+                                className="text-xs text-orange-600 hover:text-orange-700 hover:bg-orange-50"
+                              >
+                                {creatingSubscriptions.has(bill.id) ? (
+                                  <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                                ) : (
+                                  <Receipt className="w-3 h-3 mr-1" />
+                                )}
+                                Auto-pay with {method.brand} ****{method.last4}
+                              </Button>
+                            ))}
+                          </div>
+                        )}
+                        
+                        {/* Payment Confirmation Status */}
+                        {bill.paymentIntentId && paymentConfirmations.has(bill.id) && (
+                          <div className="mt-2 p-2 bg-green-50 border border-green-200 rounded-lg">
+                            <div className="flex items-center space-x-2">
+                              <CheckCircle className="w-4 h-4 text-green-600" />
+                              <span className="text-xs text-green-800 font-medium">
+                                Payment Confirmed
+                              </span>
+                            </div>
+                            <div className="text-xs text-green-700 mt-1">
+                              Status: {paymentConfirmations.get(bill.id).status}
+                            </div>
+                          </div>
+                        )}
+                        
+                        {/* Payment Confirmation Error */}
+                        {bill.paymentIntentId && paymentConfirmationErrors.has(bill.id) && (
+                          <div className="mt-2 p-2 bg-red-50 border border-red-200 rounded-lg">
+                            <div className="flex items-center space-x-2">
+                              <AlertTriangle className="w-4 h-4 text-red-600" />
+                              <span className="text-xs text-red-800 font-medium">
+                                Confirmation Failed
+                              </span>
+                            </div>
+                            <div className="text-xs text-red-700 mt-1">
+                              {paymentConfirmationErrors.get(bill.id)}
+                            </div>
+                          </div>
+                        )}
+                        
+                        {/* Subscription Creation Status */}
+                        {subscriptionCreations.has(bill.id) && (
+                          <div className="mt-2 p-2 bg-orange-50 border border-orange-200 rounded-lg">
+                            <div className="flex items-center space-x-2">
+                              <Receipt className="w-4 h-4 text-orange-600" />
+                              <span className="text-xs text-orange-800 font-medium">
+                                Subscription Created
+                              </span>
+                            </div>
+                            <div className="text-xs text-orange-700 mt-1">
+                              Status: {subscriptionCreations.get(bill.id).status}
+                              {subscriptionCreations.get(bill.id).subscriptionId && (
+                                <div className="mt-1 font-mono">
+                                  ID: {subscriptionCreations.get(bill.id).subscriptionId}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                        
+                        {/* Subscription Creation Error */}
+                        {subscriptionCreationErrors.has(bill.id) && (
+                          <div className="mt-2 p-2 bg-red-50 border border-red-200 rounded-lg">
+                            <div className="flex items-center space-x-2">
+                              <AlertTriangle className="w-4 h-4 text-red-600" />
+                              <span className="text-xs text-red-800 font-medium">
+                                Subscription Failed
+                              </span>
+                            </div>
+                            <div className="text-xs text-red-700 mt-1">
+                              {subscriptionCreationErrors.get(bill.id)}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </motion.div>
