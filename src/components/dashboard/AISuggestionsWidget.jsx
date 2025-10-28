@@ -255,8 +255,8 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
   // Get color for priority
   const getPriorityColor = (priority) => {
     const colors = {
-      high: 'bg-red-100 text-red-800 border-red-200',
-      medium: 'bg-yellow-100 text-yellow-800 border-yellow-200',
+      high: 'bg-gray-100 text-gray-800 border-gray-200',
+      medium: 'bg-gray-100 text-gray-800 border-gray-200',
       low: 'bg-gray-100 text-gray-800 border-gray-200'
     };
     return colors[priority] || colors.medium;
@@ -316,7 +316,7 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
           >
             <motion.div
               ref={modalRef}
-              className="ai-widget-content bg-white rounded-2xl shadow-2xl overflow-hidden"
+              className="ai-widget-content bg-white rounded-2xl shadow-2xl overflow-hidden border border-gray-200"
               style={{
                 position: 'fixed',
                 left: modalPosition.x,
@@ -340,29 +340,29 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
             >
               {/* Header - Draggable */}
               <div 
-                className={`bg-gradient-to-r from-purple-600 to-blue-600 text-white p-4 cursor-grab active:cursor-grabbing transition-all duration-200 ${
-                  isModalDragging ? 'shadow-lg scale-[1.02]' : 'hover:shadow-md'
+                className={`bg-white border-b border-gray-200 text-gray-900 p-4 cursor-grab active:cursor-grabbing transition-all duration-200 ${
+                  isModalDragging ? 'shadow-md scale-[1.01]' : 'hover:shadow-sm'
                 }`}
                 onMouseDown={handleModalMouseDown}
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 bg-white/20 rounded-lg flex items-center justify-center">
-                      <Bot className="w-5 h-5" />
+                    <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
+                      <Bot className="w-5 h-5 text-gray-700" />
                     </div>
                     <div className="flex items-center gap-2">
                       <div>
                         <h3 className="font-semibold text-lg">AI Suggestions</h3>
-                        <p className="text-sm text-purple-100">Personalized goal recommendations</p>
+                        <p className="text-sm text-gray-500">Personalized goal recommendations</p>
                       </div>
-                      <GripVertical className="w-4 h-4 text-purple-200 opacity-60" />
+                      <GripVertical className="w-4 h-4 text-gray-400 opacity-60" />
                     </div>
                   </div>
                   <Button
                     variant="ghost"
                     size="icon"
                     onClick={() => setIsOpen(false)}
-                    className="text-white hover:bg-white/20"
+                    className="text-gray-600 hover:bg-gray-100"
                   >
                     <X className="w-5 h-5" />
                   </Button>
@@ -373,7 +373,7 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
               <div className="modal-content p-4 h-full overflow-y-auto">
                 {loading && (
                   <div className="flex items-center justify-center py-8">
-                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-purple-600"></div>
+                    <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900"></div>
                     <span className="ml-3 text-gray-600">Loading AI suggestions...</span>
                   </div>
                 )}
@@ -389,10 +389,10 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
 
                 {!loading && !error && !suggestions && (
                     <div className="text-center py-8">
-                    <Sparkles className="w-12 h-12 text-purple-400 mx-auto mb-4" />
+                    <Sparkles className="w-12 h-12 text-gray-400 mx-auto mb-4" />
                     <h4 className="font-semibold text-gray-900 mb-2">Get AI-Powered Suggestions</h4>
                     <p className="text-gray-600 mb-4">Let our AI analyze your financial situation and suggest personalized savings goals.</p>
-                    <Button onClick={fetchSuggestions} className="bg-gradient-to-r from-purple-600 to-blue-600" disabled={loading}>
+                    <Button onClick={fetchSuggestions} className="bg-gray-900 hover:bg-gray-800 text-white" disabled={loading}>
                       <Lightbulb className="w-4 h-4 mr-2" />
                       Get Suggestions
                     </Button>
@@ -420,14 +420,14 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
                       {suggestions.suggestions?.suggestions?.map((suggestion, index) => {
                         const IconComponent = getCategoryIcon(suggestion.category);
                         return (
-                          <Card key={index} className="border border-gray-200 hover:border-purple-300 transition-all duration-200 hover:shadow-lg">
+                          <Card key={index} className="border border-gray-200 hover:border-gray-300 transition-all duration-200 hover:shadow-lg bg-white">
                             <CardContent className="p-6">
                               <div className="space-y-4">
                                 {/* Header with Icon and Priority */}
                                 <div className="flex items-start justify-between">
                                   <div className="flex items-center gap-3">
-                                    <div className="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center flex-shrink-0">
-                                      <IconComponent className="w-6 h-6 text-purple-600" />
+                                    <div className="w-12 h-12 bg-gray-100 rounded-xl flex items-center justify-center flex-shrink-0">
+                                      <IconComponent className="w-6 h-6 text-gray-700" />
                                     </div>
                                     <div>
                                       <h4 className="font-bold text-lg text-gray-900">{suggestion.title}</h4>
@@ -448,13 +448,13 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
                                 <div className="flex items-center justify-between pt-2">
                                   <div className="space-y-1">
                                     <p className="text-sm text-gray-600">Recommended Amount</p>
-                                    <div className="text-2xl font-bold text-purple-600">
+                                    <div className="text-2xl font-bold text-gray-900">
                                       ${suggestion.recommendedAmount?.toLocaleString()}
                                     </div>
                                   </div>
                                   <Button 
                                     onClick={() => handleCreateGoal(suggestion)}
-                                    className="bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 text-white px-6 py-2"
+                                    className="bg-gray-100 hover:bg-gray-200 text-gray-800 border border-gray-300 px-6 py-2"
                                   >
                                     <ChevronRight className="w-4 h-4 mr-2" />
                                     Create Goal
@@ -472,7 +472,7 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
                       <Button 
                         onClick={fetchSuggestions} 
                         variant="outline" 
-                        className="w-full"
+                        className="w-full border-gray-300 text-gray-800 hover:bg-gray-100"
                         disabled={loading}
                       >
                         <Sparkles className="w-4 h-4 mr-2" />

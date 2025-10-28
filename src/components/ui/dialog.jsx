@@ -6,7 +6,7 @@ import React from 'react';
 export function Dialog({ open, onOpenChange, children }) {
 	if (!open) return null;
 	return (
-		<div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={() => onOpenChange?.(false)}>
+		<div className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60" onClick={() => onOpenChange?.(false)}>
 			{/* Stop propagation so clicks inside content don't close */}
 			<div onClick={(e) => e.stopPropagation()} className="w-full h-full flex items-center justify-center">
 				{children}

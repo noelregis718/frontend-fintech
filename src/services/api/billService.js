@@ -116,6 +116,43 @@ export class BillService {
 		}
 	}
 
+	// Payment History and Information
+	static async getBillPaymentHistory(id) {
+		console.log('🚀 BillService.getBillPaymentHistory - Calling real backend:', id);
+		try {
+			const response = await apiClient.get(`/bills/${id}/payments`);
+			console.log('✅ BillService.getBillPaymentHistory - Response:', response.data);
+			return response;
+		} catch (error) {
+			console.error('❌ BillService.getBillPaymentHistory - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	static async getBillPaymentMethods(id) {
+		console.log('🚀 BillService.getBillPaymentMethods - Calling real backend:', id);
+		try {
+			const response = await apiClient.get(`/bills/${id}/payment-methods`);
+			console.log('✅ BillService.getBillPaymentMethods - Response:', response.data);
+			return response;
+		} catch (error) {
+			console.error('❌ BillService.getBillPaymentMethods - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	static async getBillPaymentStatus(id) {
+		console.log('🚀 BillService.getBillPaymentStatus - Calling real backend:', id);
+		try {
+			const response = await apiClient.get(`/bills/${id}/payment-status`);
+			console.log('✅ BillService.getBillPaymentStatus - Response:', response.data);
+			return response;
+		} catch (error) {
+			console.error('❌ BillService.getBillPaymentStatus - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
 	// Analytics and Summary
 	static async getBillsSummary(params = {}) {
 		const query = new URLSearchParams(params).toString();

@@ -67,18 +67,45 @@ export class StripeService {
 
 			console.log('✅ StripeService.createPaymentIntent - Success:', response.data);
 
+			// Validate response data
+			if (!response.data) {
+				throw new Error('No data received from server');
+			}
+
+			if (!response.data.clientSecret) {
+				throw new Error('Missing client secret in response');
+			}
+
 			return {
 				success: true,
 				data: response.data,
 				message: 'Payment intent created successfully'
 			};
 		} catch (error) {
-			console.error('❌ StripeService.createPaymentIntent - Error:', error.response?.data || error.message);
+			console.error('❌ StripeService.createPaymentIntent - Error:', error);
+			
+			// Extract meaningful error message
+			let errorMessage = 'Failed to create payment intent';
+			
+			if (error.response) {
+				// Server responded with error status
+				const serverError = error.response.data?.error_message || 
+								  error.response.data?.message || 
+								  error.response.data?.error ||
+								  `Server error: ${error.response.status}`;
+				errorMessage = serverError;
+			} else if (error.request) {
+				// Request was made but no response received
+				errorMessage = 'No response from server. Please check your backend connection.';
+			} else {
+				// Something else happened
+				errorMessage = error.message || 'Failed to create payment intent';
+			}
 
 			return {
 				success: false,
 				data: null,
-				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to create payment intent'
+				error: errorMessage
 			};
 		}
 	}

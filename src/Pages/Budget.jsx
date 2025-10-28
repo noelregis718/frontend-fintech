@@ -25,6 +25,7 @@ import { useFinancialDataContext } from '../contexts/FinancialDataContext';
 import { useGoals } from '../hooks/useGoals';
 import { useBills } from '../hooks/useBills';
 import FloatingChatButton from '../components/chat/FloatingChatButton';
+import BudgetAdjustmentModal from '../components/budget/BudgetAdjustmentModal';
 import { createPortal } from 'react-dom';
 
 // Helper function for currency formatting
@@ -99,14 +100,64 @@ export default function Budget() {
   const { transactions, transactionsLoading, receipts, receiptsLoading, plaidData, plaidLoading } = useFinancialDataContext();
   const { goals } = useGoals({}, isAuthenticated);
   const { bills, loading: billsLoading } = useBills({}, isAuthenticated);
+
+  // Budget adjustment modal state
+  const [showBudgetModal, setShowBudgetModal] = useState(false);
+  const [currentBudget, setCurrentBudget] = useState(0);
+
+  // Handle budget save
+  const handleSaveBudget = async (budgetData) => {
+    try {
+      console.log('Saving budget:', budgetData);
+      // Here you would typically make an API call to save the budget
+      // For now, we'll just update the local state
+      setCurrentBudget(budgetData.amount);
+      
+      // You could also update the budgetData state here
+      // setBudgetData(prev => ({ ...prev, totalBudget: budgetData.amount }));
+      
+      // Show success message
+      console.log('Budget saved successfully!');
+    } catch (error) {
+      console.error('Failed to save budget:', error);
+      throw error;
+    }
+  };
   
-  const [budgetData, setBudgetData] = useState(null);
-  const [spendingTrends, setSpendingTrends] = useState([]);
+  const [budgetData, setBudgetData] = useState({
+    currentSpending: 0,
+    totalBudget: 0,
+    remainingBudget: 0,
+    percentage: 0
+  });
+  const [spendingTrends, setSpendingTrends] = useState([
+    { name: 'This Week', amount: 0 },
+    { name: 'Last Week', amount: 0 },
+    { name: 'Last Month', amount: 0 }
+  ]);
   const [categoryBreakdown, setCategoryBreakdown] = useState([]);
-  const [summaryCards, setSummaryCards] = useState(null);
-  const [flexSpendData, setFlexSpendData] = useState(null);
-  const [monthlyInsights, setMonthlyInsights] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [summaryCards, setSummaryCards] = useState({
+    totalSaved: 0,
+    totalTarget: 0,
+    completionPercentage: 0,
+    monthlyAutoSave: 0,
+    activeGoalsCount: 0
+  });
+  const [flexSpendData, setFlexSpendData] = useState({
+    lifestyle: 0,
+    savings: 0,
+    totalBudget: 0,
+    percentage: 0
+  });
+  const [monthlyInsights, setMonthlyInsights] = useState({
+    bars: [
+      { name: 'Last Month', amount: 0 },
+      { name: 'This Month', amount: 0 },
+      { name: 'Next Month', amount: 0 }
+    ],
+    spendingChange: 0
+  });
+  const [loading, setLoading] = useState(false);
   const [userBudgetSettings, setUserBudgetSettings] = useState(null);
   
   // Compare modal state
@@ -122,80 +173,68 @@ export default function Budget() {
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
   const [editingCategory, setEditingCategory] = useState(null);
   const [suggestedCategories, setSuggestedCategories] = useState([]);
+  // Inline add-more controls for Smart Category modal
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [newCategoryBudget, setNewCategoryBudget] = useState('');
   
   // Envelope Budgeting state
-  const [incomeAllocation, setIncomeAllocation] = useState(null);
+  const [incomeAllocation, setIncomeAllocation] = useState({
+    monthlyIncome: 0,
+    totalExpenses: 0,
+    totalBills: 0,
+    savings: 0,
+    discretionary: 0
+  });
   const [discretionaryCategories, setDiscretionaryCategories] = useState([]);
   const [isDiscretionaryModalOpen, setIsDiscretionaryModalOpen] = useState(false);
   const [editingDiscretionary, setEditingDiscretionary] = useState(null);
 
   // Fetch user budget settings from backend/user profile
   useEffect(() => {
-    const fetchBudgetSettings = async () => {
-      if (!isAuthenticated || !user) return;
-      
-      // Don't set budget to 0 if Plaid data is still loading
-      if (plaidLoading) {
-        return;
+    // Reactively derive budget settings from available sources
+    if (!isAuthenticated) return;
+
+    try {
+      const settings = {
+        monthlyBudget: user?.monthly_budget || user?.monthlyBudget || null,
+        flexSpendBudget: user?.flex_spend_budget || user?.flexSpendBudget || null
+      };
+
+      if (!settings.monthlyBudget && (user?.monthlyIncome ?? 0) > 0) {
+        settings.monthlyBudget = user.monthlyIncome;
       }
-      
-      try {
-        // Get budget settings from user profile or calculate from income
-        const settings = {
-          monthlyBudget: user.monthly_budget || user.monthlyBudget || null,
-          flexSpendBudget: user.flex_spend_budget || user.flexSpendBudget || null
-        };
-        
-        // If no explicit budget set, use monthly income as baseline
-        if (!settings.monthlyBudget && user.monthlyIncome) {
-          settings.monthlyBudget = user.monthlyIncome;
-        }
-        
-        // If still no budget, check Plaid account balance ONLY (don't use goals as fallback)
-        if (!settings.monthlyBudget && plaidData?.totalBalance) {
-          // Use real Plaid account balance if available
-          settings.monthlyBudget = plaidData.totalBalance;
-        }
-        
-        // Flex spend budget equals monthly budget (no multiplier)
-        if (!settings.flexSpendBudget) {
-          settings.flexSpendBudget = settings.monthlyBudget;
-        }
-        
+
+      if (!settings.monthlyBudget && (plaidData?.totalBalance ?? 0) > 0) {
+        settings.monthlyBudget = plaidData.totalBalance;
+      }
+
+      if (!settings.flexSpendBudget && settings.monthlyBudget != null) {
+        settings.flexSpendBudget = settings.monthlyBudget;
+      }
+
+      if (settings.monthlyBudget != null || settings.flexSpendBudget != null) {
         setUserBudgetSettings(settings);
-      } catch (error) {
-        console.error('Error fetching budget settings:', error);
-        // Only set budget settings if we have real data available
-        if (plaidData?.totalBalance || user?.monthlyIncome) {
-          setUserBudgetSettings({
-            monthlyBudget: user?.monthlyIncome || plaidData?.totalBalance,
-            flexSpendBudget: user?.monthlyIncome || plaidData?.totalBalance
-          });
-        }
       }
-    };
+    } catch (e) {
+      console.error('Error deriving budget settings:', e);
+    }
+  }, [isAuthenticated, user, plaidData]);
 
-    fetchBudgetSettings();
-  }, [isAuthenticated, user, goals, plaidData, plaidLoading]);
-
-  // Calculate all budget data from transactions, receipts, bills, and goals
+  // Calculate all budget data reactively whenever dependencies change
   useEffect(() => {
-    if (!transactionsLoading && !receiptsLoading && !billsLoading && transactions && userBudgetSettings) {
+    // Run calculation as soon as we have budget settings, regardless of loading states
+    if (userBudgetSettings) {
       calculateBudgetData();
     }
-  }, [transactions, transactionsLoading, receipts, receiptsLoading, bills, billsLoading, goals, userBudgetSettings]);
+  }, [transactions, receipts, bills, goals, userBudgetSettings, transactionsLoading, receiptsLoading, billsLoading]);
 
   const calculateBudgetData = () => {
     try {
       setLoading(true);
       
-      if (!userBudgetSettings) {
-        setLoading(false);
-        return;
-      }
-
-      const MONTHLY_BUDGET = userBudgetSettings.monthlyBudget;
-      const FLEX_SPEND_BUDGET = userBudgetSettings.flexSpendBudget;
+      // Use default values if userBudgetSettings is not available
+      const MONTHLY_BUDGET = userBudgetSettings?.monthlyBudget || 0;
+      const FLEX_SPEND_BUDGET = userBudgetSettings?.flexSpendBudget || 0;
 
       const now = new Date();
       const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -209,10 +248,10 @@ export default function Budget() {
 
       // Calculate current month spending from ALL sources (DEDUPLICATED)
       // Note: FinancialDataContext already merges receipts into transactions
-      const currentMonthTransactions = transactions.filter(tx => {
+      const currentMonthTransactions = Array.isArray(transactions) ? transactions.filter(tx => {
         const txDate = new Date(tx.date || tx.createdAt);
         return txDate >= startOfMonth && txDate <= now;
-      });
+      }) : [];
 
       // Get raw receipts for deduplication checking
       const currentMonthReceipts = Array.isArray(receipts) ? receipts.filter(receipt => {
@@ -347,10 +386,10 @@ export default function Budget() {
 
       // Calculate spending trends from ALL sources (DEDUPLICATED)
       const calculatePeriodSpending = (startDate, endDate) => {
-        const periodTransactions = transactions.filter(tx => {
+        const periodTransactions = Array.isArray(transactions) ? transactions.filter(tx => {
           const txDate = new Date(tx.date || tx.createdAt);
           return txDate >= startDate && txDate <= endDate;
-        });
+        }) : [];
 
         const periodReceipts = Array.isArray(receipts) ? receipts.filter(receipt => {
           const receiptDate = new Date(receipt.uploadDate || receipt.createdAt || receipt.date);
@@ -401,7 +440,7 @@ export default function Budget() {
         thisWeek: thisWeekSpending,
         lastWeek: lastWeekSpending,
         lastMonth: lastMonthSpending,
-        totalTransactions: transactions.length,
+        totalTransactions: Array.isArray(transactions) ? transactions.length : 0,
         totalReceipts: Array.isArray(receipts) ? receipts.length : 0,
         totalBills: Array.isArray(bills) ? bills.length : 0
       });
@@ -696,6 +735,17 @@ export default function Budget() {
     setSmartCategories([...smartCategories, newCategory]);
   };
 
+  const handleAddCustomCategory = () => {
+    const name = (newCategoryName || '').trim();
+    const parsedBudget = parseFloat(newCategoryBudget);
+    if (!name) return;
+    if (smartCategories.some(c => c.name.toLowerCase() === name.toLowerCase())) return;
+    const category = { name, suggestedBudget: isNaN(parsedBudget) ? 100 : parsedBudget };
+    handleAddCategory(category);
+    setNewCategoryName('');
+    setNewCategoryBudget('');
+  };
+
   // Update category budget
   const handleUpdateCategory = (id, budget) => {
     setSmartCategories(smartCategories.map(cat => 
@@ -721,8 +771,8 @@ export default function Budget() {
 
   // Calculate income allocation (Income → Expenses → Bills → Savings)
   useEffect(() => {
-    if (!plaidLoading && !billsLoading && !transactionsLoading && bills && user && transactions) {
-      const monthlyIncome = user.monthlyIncome || plaidData?.totalBalance;
+    if (!plaidLoading && !billsLoading && !transactionsLoading) {
+      const monthlyIncome = (user?.monthlyIncome ?? plaidData?.totalBalance ?? 0) || 0;
       
       // Calculate total expenses from transactions and receipts (current month)
       const now = new Date();
@@ -805,7 +855,7 @@ export default function Budget() {
         discretionary
       });
     }
-  }, [plaidLoading, billsLoading, transactionsLoading, bills, goals, user, plaidData, transactions, receipts]);
+  }, [plaidLoading, billsLoading, transactionsLoading, user, plaidData, transactions, receipts]);
 
   // Load discretionary categories from localStorage
   useEffect(() => {
@@ -1213,20 +1263,7 @@ export default function Budget() {
       .join(' ');
   };
 
-  if (loading || transactionsLoading || receiptsLoading || billsLoading || plaidLoading) {
-    return (
-      <div className="min-h-screen p-6 bg-[#f2ebfa]">
-        <div className="max-w-7xl mx-auto">
-          <div className="flex items-center justify-center h-64">
-            <div className="flex items-center space-x-2">
-              <Loader2 className="h-6 w-6 animate-spin text-blue-500" />
-              <span className="text-lg font-medium text-gray-600">Loading budget data from all sources...</span>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
+  // Remove full-page loader — render immediately like other pages
 
   return (
     <div className="min-h-screen p-6 bg-[#f2ebfa]">
@@ -1276,7 +1313,7 @@ export default function Budget() {
                   </div>
                 </div>
                 <div className="text-3xl font-bold text-gray-900 mb-1">
-                  {summaryCards ? formatCurrency(summaryCards.totalSaved) : '$0'}
+                  {formatCurrency(summaryCards.totalSaved)}
                 </div>
               </CardContent>
             </Card>
@@ -1295,19 +1332,18 @@ export default function Budget() {
                 <div className="flex items-center justify-between mb-2">
                   <div className="text-sm text-gray-600">Total Target</div>
                   <div className="text-xs text-gray-500">
-                    {summaryCards ? `${summaryCards.completionPercentage.toFixed(1)}% complete` : '0% complete'}
+                    {summaryCards.completionPercentage.toFixed(1)}% complete
                   </div>
                 </div>
                 <div className="text-3xl font-bold text-gray-900 mb-1">
-                  {summaryCards ? formatCurrency(summaryCards.totalTarget) : '$0'}
-              </div>
+                  {formatCurrency(summaryCards.totalTarget)}
+                </div>
               </CardContent>
             </Card>
           </motion.div>
             
-          {/* Monthly Auto-Save Card - Only show with real data */}
-          {summaryCards && summaryCards.monthlyAutoSave > 0 && (
-                <motion.div
+          {/* Monthly Auto-Save Card - always render with defaults */}
+          <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: 0.2 }}
@@ -1322,14 +1358,14 @@ export default function Budget() {
                 </div>
                 <div className="flex items-center gap-3">
                   <div className="text-3xl font-bold text-gray-900">
-                    {formatCurrency(summaryCards.monthlyAutoSave)}
+                    {formatCurrency(summaryCards?.monthlyAutoSave || 0)}
                   </div>
                   {/* Progress bar extending to end */}
                   <div className="flex-1">
                     <div className="w-full bg-gray-100 rounded-full h-2">
                       <div
                         className="h-2 rounded-full bg-gradient-to-r from-blue-400 to-green-400 transition-all duration-500"
-                        style={{ width: `${Math.min((summaryCards.monthlyAutoSave) / 1000 * 100, 100)}%` }}
+                        style={{ width: `${Math.min(((summaryCards?.monthlyAutoSave || 0)) / 1000 * 100, 100)}%` }}
                       />
                     </div>
                   </div>
@@ -1337,7 +1373,6 @@ export default function Budget() {
               </CardContent>
             </Card>
           </motion.div>
-          )}
                         </div>
                         
         {/* Main Content Grid */}
@@ -1354,40 +1389,37 @@ export default function Budget() {
                 <CardTitle className="text-lg font-semibold text-gray-900">Budget</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 flex-1 flex flex-col">
-                {/* Circular Progress - Only show with real data */}
-                {budgetData && budgetData.totalBudget > 0 && (
-                  <CircularProgress
-                    percentage={budgetData.percentage}
-                    currentAmount={budgetData.currentSpending}
-                    totalAmount={budgetData.totalBudget}
-                  />
-                )}
+                {/* Circular Progress - Show with default values */}
+                <CircularProgress
+                  percentage={budgetData.percentage}
+                  currentAmount={budgetData.currentSpending}
+                  totalAmount={budgetData.totalBudget}
+                />
                 
                 {/* Loading state only when actively loading */}
-                {loading && !budgetData && (
+                {loading && (
                   <div className="flex items-center justify-center py-12">
                     <Loader2 className="h-8 w-8 animate-spin text-purple-600" />
                   </div>
                 )}
 
-                {/* Status Indicators - Only show with real data */}
-                {budgetData && budgetData.remainingBudget !== undefined && (
-                  <div className="flex items-center justify-center gap-3">
-                    <Badge variant="outline" className="px-3 py-1 bg-gray-50 text-gray-700 border-gray-200">
-                      <ArrowLeft className="h-3 w-3 mr-1 text-blue-500" />
-                      Free
-                    </Badge>
-                    <Badge variant="outline" className="px-3 py-1 bg-gray-50 text-gray-700 border-gray-200">
-                      {formatCurrency(budgetData.remainingBudget)}
-                    </Badge>
-                  </div>
-                )}
+                {/* Status Indicators - Always show */}
+                <div className="flex items-center justify-center gap-3">
+                  <Badge variant="outline" className="px-3 py-1 bg-gray-50 text-gray-700 border-gray-200">
+                    <ArrowLeft className="h-3 w-3 mr-1 text-blue-500" />
+                    Free
+                  </Badge>
+                  <Badge variant="outline" className="px-3 py-1 bg-gray-50 text-gray-700 border-gray-200">
+                    {formatCurrency(budgetData.remainingBudget)}
+                  </Badge>
+                </div>
                         
                 {/* Adjust Budget Button */}
                 <div className="mt-auto">
                   <Button 
                     className="w-full bg-purple-100 hover:bg-purple-200 text-purple-700 border-none"
                     variant="outline"
+                    onClick={() => setShowBudgetModal(true)}
                   >
                     Adjust Budget
                   </Button>
@@ -1463,18 +1495,16 @@ export default function Budget() {
                 <CardTitle className="text-lg font-semibold text-gray-900">Budget</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 flex-1 flex flex-col">
-                {/* Smart Budget Section - Only show with real data */}
-                {userBudgetSettings?.monthlyBudget && userBudgetSettings.monthlyBudget > 0 && (
-                  <div>
-                    <div className="text-sm text-gray-600 mb-2">Smart Budget</div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-gray-700">Monthly</span>
-                      <span className="text-2xl font-bold text-gray-900">
-                        {formatCurrency(userBudgetSettings.monthlyBudget)}
-                      </span>
-                    </div>
+                {/* Smart Budget Section - Always render with defaults */}
+                <div>
+                  <div className="text-sm text-gray-600 mb-2">Smart Budget</div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-gray-700">Monthly</span>
+                    <span className="text-2xl font-bold text-gray-900">
+                      {formatCurrency(userBudgetSettings?.monthlyBudget || 0)}
+                    </span>
                   </div>
-                )}
+                </div>
 
                 {/* Flex Spend Section */}
                 {flexSpendData && (
@@ -1556,15 +1586,29 @@ export default function Budget() {
                         <span>Your spending is the same as last month</span>
                       )}
                       </div>
-                      </>
-                    ) : (
-                  <div className="flex items-center justify-center h-48 text-gray-500">
-                    <div className="text-center">
-                      <AlertCircle className="w-12 h-12 mx-auto mb-2 opacity-50" />
-                      <p>No monthly insights data available</p>
-                    </div>
+                  </>
+                ) : (
+                  // Fallback skeleton using default insights state
+                  <div className="h-48 flex items-end justify-between gap-6 px-4 flex-1">
+                    {monthlyInsights?.bars?.map((entry, index) => (
+                      <div key={index} className="flex flex-col items-center gap-3 flex-1 min-w-0">
+                        <div className="text-xs font-semibold text-gray-700 text-center whitespace-nowrap">
+                          {formatCurrency(entry.amount || 0)}
+                        </div>
+                        <motion.div
+                          className="w-full max-w-12 bg-gradient-to-t from-purple-200 to-purple-100 rounded-t-xl relative"
+                          initial={{ height: 0 }}
+                          animate={{ height: 8 }}
+                          transition={{ duration: 0.5, delay: index * 0.05 }}
+                          style={{ height: '8px' }}
+                        />
+                        <div className="text-xs text-gray-600 font-medium text-center whitespace-nowrap">
+                          {entry.name}
+                        </div>
                       </div>
-                    )}
+                    ))}
+                  </div>
+                )}
                   </CardContent>
           </Card>
         </motion.div>
@@ -1619,10 +1663,23 @@ export default function Budget() {
                   )}
                 </>
               ) : (
-                <div className="text-center py-8 text-gray-500">
-                  <AlertCircle className="h-12 w-12 mx-auto mb-2 text-gray-400" />
-                  <p>No spending data available for this month</p>
-              </div>
+                // Render an empty overview with placeholders (so tile still appears)
+                <div className="space-y-2">
+                  {[0,1,2,3,4].map((i) => (
+                    <div key={i} className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <div className="w-3 h-3 rounded-full bg-gray-200" />
+                          <span className="text-sm font-medium text-gray-400">Category</span>
+                        </div>
+                        <span className="text-sm font-semibold text-gray-400">$0</span>
+                      </div>
+                      <div className="w-full bg-gray-100 rounded-full h-2">
+                        <div className="h-2 rounded-full bg-gray-200" style={{ width: '0%' }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
               )}
             </CardContent>
           </Card>
@@ -1792,8 +1849,8 @@ export default function Budget() {
           </Card>
         </motion.div>
 
-        {/* Envelope Budgeting Section - Income → Expenses → Bills → Savings - Only show with real income data */}
-        {incomeAllocation && incomeAllocation.monthlyIncome > 0 && (
+        {/* Envelope Budgeting Section - Income → Expenses → Bills → Savings */}
+        {incomeAllocation && (
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -1821,7 +1878,7 @@ export default function Budget() {
                     animate={{ opacity: 1, scale: 1 }}
                     transition={{ delay: 0.1 }}
                   >
-                    <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200">
+                    <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200 transition-transform duration-200 transform hover:-translate-y-1 hover:shadow-xl hover:shadow-green-200/60 hover:border-green-300 cursor-pointer">
                       <CardContent className="p-4">
                         <div className="text-xs text-gray-600 mb-1">Monthly Income</div>
                         <div className="text-2xl font-bold text-green-900">
@@ -1837,7 +1894,7 @@ export default function Budget() {
                     animate={{ opacity: 1, scale: 1 }}
                     transition={{ delay: 0.15 }}
                   >
-                    <Card className="bg-gradient-to-br from-red-50 to-red-100 border-red-200">
+                    <Card className="bg-gradient-to-br from-red-50 to-red-100 border-red-200 transition-transform duration-200 transform hover:-translate-y-1 hover:shadow-xl hover:shadow-red-200/60 hover:border-red-300 cursor-pointer">
                       <CardContent className="p-4">
                         <div className="text-xs text-gray-600 mb-1">Total Expenses</div>
                         <div className="text-2xl font-bold text-red-900">
@@ -1853,7 +1910,7 @@ export default function Budget() {
                     animate={{ opacity: 1, scale: 1 }}
                     transition={{ delay: 0.2 }}
                   >
-                    <Card className="bg-gradient-to-br from-orange-50 to-orange-100 border-orange-200">
+                    <Card className="bg-gradient-to-br from-orange-50 to-orange-100 border-orange-200 transition-transform duration-200 transform hover:-translate-y-1 hover:shadow-xl hover:shadow-orange-200/60 hover:border-orange-300 cursor-pointer">
                       <CardContent className="p-4">
                         <div className="text-xs text-gray-600 mb-1">Bills</div>
                         <div className="text-2xl font-bold text-orange-900">
@@ -1869,7 +1926,7 @@ export default function Budget() {
                     animate={{ opacity: 1, scale: 1 }}
                     transition={{ delay: 0.25 }}
                   >
-                    <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
+                    <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200 transition-transform duration-200 transform hover:-translate-y-1 hover:shadow-xl hover:shadow-blue-200/60 hover:border-blue-300 cursor-pointer">
                       <CardContent className="p-4">
                         <div className="text-xs text-gray-600 mb-1">Savings</div>
                         <div className="text-2xl font-bold text-blue-900">
@@ -2241,8 +2298,28 @@ export default function Budget() {
                 )}
               </div>
 
-              {/* Modal Footer */}
-              <div className="border-t border-gray-200 p-4 flex justify-end gap-3">
+              {/* Modal Footer - add more categories inline */}
+              <div className="border-t border-gray-200 p-4 flex flex-col gap-3">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <input
+                    type="text"
+                    value={newCategoryName}
+                    onChange={(e) => setNewCategoryName(e.target.value)}
+                    placeholder="New category name"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  />
+                  <input
+                    type="number"
+                    value={newCategoryBudget}
+                    onChange={(e) => setNewCategoryBudget(e.target.value)}
+                    placeholder="Monthly budget"
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
+                  />
+                  <Button onClick={handleAddCustomCategory} className="bg-purple-600 hover:bg-purple-700 text-white">
+                    Add Another
+                  </Button>
+                </div>
+                <div className="flex justify-end gap-3">
                 <Button
                   onClick={() => {
                     setIsCategoryModalOpen(false);
@@ -2264,6 +2341,7 @@ export default function Budget() {
                     Save Changes
                   </Button>
                 )}
+                </div>
               </div>
             </motion.div>
           </div>,
@@ -2646,6 +2724,14 @@ export default function Budget() {
           </div>,
           document.body
         )}
+
+        {/* Budget Adjustment Modal */}
+        <BudgetAdjustmentModal
+          isOpen={showBudgetModal}
+          onClose={() => setShowBudgetModal(false)}
+          currentBudget={currentBudget}
+          onSaveBudget={handleSaveBudget}
+        />
 
         {/* Floating Chat Button */}
         <FloatingChatButton />

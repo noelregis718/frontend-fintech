@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
+import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
+import { stripePromise } from '../../config/stripe';
 import { useStripePayments } from '../../hooks/useStripePayments';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
@@ -38,10 +40,13 @@ export function StripePaymentModal({
 	} = useStripePayments();
 
 	const [paymentStep, setPaymentStep] = useState('create'); // 'create', 'processing', 'success', 'error'
-	const [paymentMethodId, setPaymentMethodId] = useState(null);
 	const [paymentStatus, setPaymentStatus] = useState(null);
 	const [savedPaymentMethods, setSavedPaymentMethods] = useState([]);
 	const [loadingPaymentMethods, setLoadingPaymentMethods] = useState(false);
+	
+	// Stripe hooks
+	const stripe = useStripe();
+	const elements = useElements();
 
 	// Create payment intent when modal opens
 	useEffect(() => {
@@ -103,44 +108,72 @@ export function StripePaymentModal({
 
 	/**
 	 * Handle payment confirmation
-	 * Supports redirect-based payment methods with return_url
+	 * Supports Payment Element integration
 	 */
 	const handleConfirmPayment = async () => {
-		console.log('🔄 StripePaymentModal.handleConfirmPayment - Confirming payment with return_url:', window.location.origin);
+		console.log('🔄 StripePaymentModal.handleConfirmPayment - Confirming payment with Payment Element');
 		
-		if (!paymentMethodId) {
-			toast.error('Please select a payment method');
+		if (!stripe || !elements) {
+			toast.error('Stripe not ready');
 			return;
 		}
 
 		setPaymentStep('processing');
 		
 		try {
-			const result = await confirmPayment(getPaymentIntentId(), paymentMethodId);
+			// Submit payment
+			const { error: submitError } = await elements.submit();
 			
-			if (result.success) {
-				console.log('✅ StripePaymentModal.handleConfirmPayment - Payment confirmed:', result.data);
+			if (submitError) {
+				console.error('❌ StripePaymentModal.handleConfirmPayment - Submit error:', submitError);
+				setPaymentStep('error');
+				toast.error(submitError.message);
+				return;
+			}
+
+			// Confirm payment
+			const { error: confirmError, paymentIntent: confirmedPaymentIntent } = await stripe.confirmPayment({
+				elements,
+				confirmParams: {
+					return_url: `${window.location.origin}/bills`,
+				},
+				redirect: 'if_required',
+			});
+
+			if (confirmError) {
+				console.error('❌ StripePaymentModal.handleConfirmPayment - Confirm error:', confirmError);
+				setPaymentStep('error');
+				toast.error(confirmError.message);
+				return;
+			}
+
+			if (confirmedPaymentIntent.status === 'succeeded') {
+				console.log('✅ StripePaymentModal.handleConfirmPayment - Payment succeeded:', confirmedPaymentIntent);
 				setPaymentStep('success');
-				toast.success('Payment processed successfully!');
+				toast.success('Payment successful!');
 				
 				// Notify parent component
 				if (onPaymentSuccess) {
 					onPaymentSuccess({
 						billId: bill.id,
-						paymentIntentId: getPaymentIntentId(),
-						amount: getPaymentAmount(),
-						currency: getPaymentCurrency()
+						paymentIntentId: confirmedPaymentIntent.id,
+						amount: confirmedPaymentIntent.amount,
+						currency: confirmedPaymentIntent.currency,
+						status: confirmedPaymentIntent.status
 					});
 				}
+			} else if (confirmedPaymentIntent.status === 'requires_action') {
+				console.log('🔄 StripePaymentModal.handleConfirmPayment - Payment requires action');
+				setPaymentStep('processing');
+				toast.info('Payment requires additional verification');
 			} else {
-				console.error('❌ StripePaymentModal.handleConfirmPayment - Failed:', result.error);
-				setPaymentStep('error');
-				toast.error(result.error || 'Failed to confirm payment');
+				console.log('🔄 StripePaymentModal.handleConfirmPayment - Payment status:', confirmedPaymentIntent.status);
+				setPaymentStep('processing');
 			}
 		} catch (error) {
 			console.error('❌ StripePaymentModal.handleConfirmPayment - Error:', error);
 			setPaymentStep('error');
-			toast.error('Failed to confirm payment');
+			toast.error('Payment failed. Please try again.');
 		}
 	};
 
@@ -361,6 +394,22 @@ export function StripePaymentModal({
 
 	if (!isOpen) return null;
 
+	const options = {
+		clientSecret: getClientSecret(),
+		appearance: {
+			theme: 'stripe',
+			variables: {
+				colorPrimary: '#7c3aed',
+				colorBackground: '#ffffff',
+				colorText: '#1f2937',
+				colorDanger: '#ef4444',
+				fontFamily: 'Inter, system-ui, sans-serif',
+				spacingUnit: '4px',
+				borderRadius: '8px',
+			},
+		},
+	};
+
 	const modalContent = (
 		<div 
 			className={`fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60 ${className}`}
@@ -446,7 +495,7 @@ export function StripePaymentModal({
 									</div>
 									<div className="flex justify-between">
 										<span className="text-gray-600">Payment Type:</span>
-										<span className="text-xs text-blue-600">Redirect-Based Methods Supported</span>
+										<span className="text-xs text-blue-600">Payment Element Integration</span>
 									</div>
 								</div>
 							</div>
@@ -455,38 +504,25 @@ export function StripePaymentModal({
 								<label className="block text-xs font-medium text-gray-700">
 									Payment Method
 								</label>
-								<select
-									value={paymentMethodId || ''}
-									onChange={(e) => setPaymentMethodId(e.target.value)}
-									className="w-full p-1 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm"
-								>
-									<option value="">Select a payment method</option>
-									<option value="pm_card_visa">Visa Card (Test)</option>
-									<option value="pm_card_mastercard">Mastercard (Test)</option>
-									<option value="pm_card_amex">American Express (Test)</option>
-									<option value="redirect">Bank Transfer / Digital Wallet (Redirect)</option>
-								</select>
+								<div className="border border-gray-300 rounded-lg p-3 min-h-[120px]">
+									<PaymentElement 
+										options={{
+											layout: 'tabs',
+											paymentMethodOrder: ['card', 'apple_pay', 'google_pay', 'link'],
+										}}
+									/>
+								</div>
 							</div>
 
 							<div className="space-y-3">
-								{paymentMethodId === 'redirect' ? (
-									<Button
-										onClick={handleRedirectPayment}
-										className="w-full bg-blue-600 hover:bg-blue-700 text-white"
-									>
-										<CreditCard className="w-4 h-4 mr-2" />
-										Pay with Redirect Method
-									</Button>
-								) : (
-									<Button
-										onClick={handleConfirmPayment}
-										disabled={!paymentMethodId}
-										className="w-full bg-purple-600 hover:bg-purple-700 text-white"
-									>
-										<CreditCard className="w-4 h-4 mr-2" />
-										Process Payment
-									</Button>
-								)}
+								<Button
+									onClick={handleConfirmPayment}
+									disabled={!stripe || !elements}
+									className="w-full bg-purple-600 hover:bg-purple-700 text-white disabled:opacity-50 disabled:cursor-not-allowed"
+								>
+									<CreditCard className="w-4 h-4 mr-2" />
+									Process Payment
+								</Button>
 								
 								{/* Payment Status Check Button */}
 								<Button
@@ -512,57 +548,6 @@ export function StripePaymentModal({
 									)}
 									{loadingPaymentMethods ? 'Loading...' : 'Load Saved Payment Methods'}
 								</Button>
-								
-								{/* Save Current Payment Method Button */}
-								{paymentMethodId && paymentMethodId !== 'redirect' && (
-									<Button
-										onClick={handleSavePaymentMethod}
-										disabled={loading}
-										variant="outline"
-										className="w-full border-green-300 text-green-600 hover:bg-green-50"
-									>
-										{loading ? (
-											<Loader2 className="w-4 h-4 mr-2 animate-spin" />
-										) : (
-											<CheckCircle className="w-4 h-4 mr-2" />
-										)}
-										{loading ? 'Saving...' : 'Save This Payment Method'}
-									</Button>
-								)}
-								
-								{/* Create Subscription Button */}
-								{paymentMethodId && paymentMethodId !== 'redirect' && (
-									<Button
-										onClick={handleCreateSubscription}
-										disabled={loading}
-										variant="outline"
-										className="w-full border-purple-300 text-purple-600 hover:bg-purple-50"
-									>
-										{loading ? (
-											<Loader2 className="w-4 h-4 mr-2 animate-spin" />
-										) : (
-											<CreditCard className="w-4 h-4 mr-2" />
-										)}
-										{loading ? 'Creating...' : 'Create Recurring Subscription'}
-									</Button>
-								)}
-								
-								{/* Cancel Subscription Button */}
-								{bill?.subscriptionId && (
-									<Button
-										onClick={() => handleCancelSubscription(bill.subscriptionId)}
-										disabled={loading}
-										variant="outline"
-										className="w-full border-red-300 text-red-600 hover:bg-red-50"
-									>
-										{loading ? (
-											<Loader2 className="w-4 h-4 mr-2 animate-spin" />
-										) : (
-											<X className="w-4 h-4 mr-2" />
-										)}
-										{loading ? 'Cancelling...' : 'Cancel Subscription'}
-									</Button>
-								)}
 								
 								{/* Payment Status Display */}
 								{paymentStatus && (
@@ -658,7 +643,12 @@ export function StripePaymentModal({
 		</div>
 	);
 
-	return createPortal(modalContent, document.body);
+	return createPortal(
+		<Elements stripe={stripePromise} options={options}>
+			{modalContent}
+		</Elements>,
+		document.body
+	);
 }
 
 export default StripePaymentModal;

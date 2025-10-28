@@ -66,7 +66,7 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
   const [isCalendarOpen, setIsCalendarOpen] = React.useState(false);
   const [isRoadmapOpen, setIsRoadmapOpen] = React.useState(false);
   const [currentBalance, setCurrentBalance] = React.useState(0);
-  const [showRecommendations, setShowRecommendations] = React.useState(false);
+  // Removed collapsible bottom recommendations; keep UI lean
 
   // Combine and normalize all data sources
   const allTransactions = React.useMemo(() => {
@@ -612,30 +612,28 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
 
       {isModalOpen && createPortal(
           <div className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60" onClick={() => setIsModalOpen(false)}>
-            <div className="relative bg-white rounded-3xl shadow-2xl border border-gray-200/50 w-full max-w-4xl max-h-[80vh] flex flex-col overflow-hidden" onClick={(e)=>e.stopPropagation()}>
+            <div className="relative bg-white rounded-2xl shadow-2xl border border-gray-200 w-full max-w-4xl max-h-[80vh] flex flex-col overflow-hidden" onClick={(e)=>e.stopPropagation()}>
               {/* Header */}
-              <div className="bg-gradient-to-r from-indigo-600 to-purple-600 text-white p-4 flex items-center justify-between">
+              <div className="bg-white border-b border-gray-200 p-6 flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 bg-white/20 rounded-lg flex items-center justify-center">
-                    <Split className="w-5 h-5 text-white" />
+                  <div className="w-10 h-10 bg-blue-50 rounded-lg flex items-center justify-center">
+                    <Split className="w-5 h-5 text-blue-600" />
                   </div>
                   <div>
-                    <h3 className="text-lg font-bold">Split Engine</h3>
-                    <p className="text-indigo-100 text-xs">AI-powered financial allocation across your goals</p>
+                    <h3 className="text-xl font-bold text-gray-900">Split Engine</h3>
+                    <p className="text-gray-500 text-sm">AI-powered financial allocation across your goals</p>
                   </div>
                 </div>
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
+                <button 
                   onClick={() => setIsModalOpen(false)}
-                  className="text-white hover:bg-white/20 rounded-xl p-2"
+                  className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
                 >
                   <X className="w-5 h-5" />
-                </Button>
+                </button>
               </div>
               
               {/* Content */}
-              <div className="p-4 space-y-4 flex-1 overflow-hidden bg-gray-50/30">
+              <div className="p-6 space-y-4 flex-1 overflow-y-auto bg-gray-50">
                 <div className="grid lg:grid-cols-2 gap-4">
                   <div className="bg-white rounded-xl p-3 border border-gray-200/60 shadow-sm transition-all duration-200 hover:shadow-md hover:border-indigo-300 cursor-default">
                     <div className="flex items-center gap-2 mb-3">
@@ -715,14 +713,14 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
                         
                         {/* Show total obligations */}
                         {obligations.length > 0 && (
-                          <div className="mt-3 p-2 bg-indigo-50 rounded-lg border border-indigo-200">
+                          <div className="mt-3 p-3 bg-white rounded-lg border border-gray-300 shadow-sm">
                             <div className="flex justify-between items-center">
-                              <span className="text-sm font-medium text-indigo-900">Total Monthly Obligations:</span>
-                              <span className="text-lg font-bold text-indigo-600">
+                              <span className="text-sm font-semibold text-gray-900">Total Monthly Obligations:</span>
+                              <span className="text-lg font-bold text-gray-900">
                                 ${obligations.reduce((sum, obligation) => sum + (obligation.amount || 0), 0).toLocaleString()}
                               </span>
                             </div>
-                            <div className="text-xs text-indigo-600 mt-1">
+                            <div className="text-xs text-gray-500 mt-1">
                               {obligations.filter(o => o.source === 'backend').length} active bills • {obligations.filter(o => o.source !== 'backend').length} estimated
                             </div>
                           </div>
@@ -826,10 +824,10 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
                       })}
                       
                       {/* Summary */}
-                      <div className="mt-4 p-3 bg-gray-50 rounded-lg border">
+                      <div className="mt-4 p-3 bg-white rounded-lg border border-gray-300 shadow-sm">
                         <div className="flex justify-between items-center">
                           <span className="font-semibold text-gray-900">Total Allocated:</span>
-                          <span className="text-lg font-bold text-indigo-600">
+                          <span className="text-lg font-bold text-gray-900">
                             ${proposedSplit.reduce((sum, a) => sum + a.amount, 0).toLocaleString()}
                           </span>
                         </div>
@@ -841,17 +839,17 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
                   )}
                 </div>
 
-                <div className="bg-white rounded-xl p-3 border border-gray-200/60 shadow-sm">
+                <div className="bg-white rounded-xl p-4 border border-gray-200 shadow-sm">
                   <div className="flex items-center gap-2 mb-3">
-                    <div className="w-6 h-6 bg-purple-100 rounded-md flex items-center justify-center">
-                      <Brain className="w-3 h-3 text-purple-600" />
+                    <div className="w-6 h-6 bg-blue-50 rounded-md flex items-center justify-center">
+                      <Brain className="w-3 h-3 text-blue-600" />
                     </div>
                     <h4 className="font-bold text-gray-900 text-sm">AI Recommendations</h4>
                   </div>
                   <div className="space-y-2">
                     {recommendations.length > 0 ? (
                       recommendations.map((r, i) => (
-                        <div key={i} className="p-2 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg border border-blue-200">
+                        <div key={i} className="p-3 bg-gray-50 rounded-lg border border-gray-200">
                           <div className="flex items-start gap-2">
                             <div className="flex-shrink-0 w-5 h-5 bg-blue-100 rounded-full flex items-center justify-center">
                             <span className="text-blue-600 text-xs font-bold">{i + 1}</span>
@@ -861,7 +859,7 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
                       </div>
                       ))
                     ) : (
-                      <div className="p-2 bg-gradient-to-r from-blue-50 to-indigo-50 rounded-lg border border-blue-200">
+                      <div className="p-3 bg-gray-50 rounded-lg border border-gray-200">
                         <div className="flex items-start gap-2">
                           <div className="flex-shrink-0 w-5 h-5 bg-blue-100 rounded-full flex items-center justify-center">
                             <span className="text-blue-600 text-xs font-bold">1</span>
@@ -875,45 +873,15 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
                 </div>
               </div>
               
-              {/* AI Recommendations Line */}
-              <div className="bg-gradient-to-r from-purple-50 to-indigo-50 border-t border-purple-200/60 p-3 flex-shrink-0">
-                <button 
-                  onClick={() => setShowRecommendations(!showRecommendations)}
-                  className="w-full flex items-center justify-between p-2 hover:bg-white/50 rounded-lg transition-colors"
-                >
-                  <div className="flex items-center gap-2">
-                    <Brain className="w-4 h-4 text-purple-600" />
-                    <span className="text-sm font-medium text-purple-800">
-                      AI Recommendations ({recommendations.length})
-                    </span>
-              </div>
-                  <ArrowRight className={`w-4 h-4 text-purple-600 transition-transform ${showRecommendations ? 'rotate-90' : ''}`} />
-                </button>
-                
-                {showRecommendations && (
-                  <div className="mt-3 space-y-2">
-                    {recommendations.length > 0 ? (
-                      recommendations.map((r, i) => (
-                        <div key={i} className="p-2 bg-white/70 rounded-lg border border-purple-200/50">
-                          <p className="text-xs text-gray-700 leading-relaxed">{r}</p>
-            </div>
-                      ))
-                    ) : (
-                      <div className="p-2 bg-white/70 rounded-lg border border-purple-200/50">
-                        <p className="text-xs text-gray-700 leading-relaxed">✅ Financial health looks good! Continue current strategy and review monthly.</p>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
+              {/* Removed duplicate bottom AI Recommendations block to avoid repetition */}
               
               {/* Footer */}
-              <div className="bg-white border-t border-gray-200/60 p-4 flex justify-end items-center flex-shrink-0">
+              <div className="bg-white border-t border-gray-200 p-6 flex justify-end items-center flex-shrink-0">
                 <div className="flex gap-3">
-                  <Button variant="outline" onClick={() => setIsModalOpen(false)} className="px-4 py-2 text-sm">
+                  <Button variant="outline" onClick={() => setIsModalOpen(false)} className="px-6 py-2.5 text-sm font-medium border-gray-300 hover:bg-gray-50">
                     Close
                   </Button>
-                  <Button className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white px-4 py-2 text-sm">
+                  <Button className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 text-sm font-medium shadow-sm">
                     Apply Split
                   </Button>
                 </div>

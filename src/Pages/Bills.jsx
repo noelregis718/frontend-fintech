@@ -39,7 +39,7 @@ import { useAuth } from "../services/auth/AuthContext";
 import { useStripePayments } from "../hooks/useStripePayments";
 import { toast } from "react-hot-toast";
 import StripeCustomerSetup from "../components/stripe/StripeCustomerSetup";
-import StripePaymentModal from "../components/stripe/StripePaymentModal";
+import StripeInlinePayment from "../components/stripe/StripeInlinePayment";
 
 // Error boundary component
 class BillsErrorBoundary extends React.Component {
@@ -140,6 +140,12 @@ function Bills() {
   const [selectedBill, setSelectedBill] = useState(null);
   const [showBillDetailsModal, setShowBillDetailsModal] = useState(false);
   const [billDetailsLoading, setBillDetailsLoading] = useState(false);
+  
+  // Payment information state
+  const [paymentHistory, setPaymentHistory] = useState([]);
+  const [paymentMethods, setPaymentMethods] = useState([]);
+  const [paymentStatus, setPaymentStatus] = useState(null);
+  const [paymentInfoLoading, setPaymentInfoLoading] = useState(false);
 
   // Bill edit form state
   const [showEditForm, setShowEditForm] = useState(false);
@@ -156,9 +162,9 @@ function Bills() {
   const [showPaymentForm, setShowPaymentForm] = useState(false);
   const [billToPay, setBillToPay] = useState(null);
   
-  // Stripe payment modal state
-  const [showStripePaymentModal, setShowStripePaymentModal] = useState(false);
-  const [billToPayWithStripe, setBillToPayWithStripe] = useState(null);
+  // Stripe payment state (inline)
+  const [showInlinePayment, setShowInlinePayment] = useState(false);
+  const [billForInlinePayment, setBillForInlinePayment] = useState(null);
   const [paymentFormData, setPaymentFormData] = useState({
     paidAmount: '',
     paidDate: ''
@@ -597,6 +603,7 @@ function Bills() {
   // Function to get bill details by ID
   const handleGetBillDetails = async (billId) => {
     setBillDetailsLoading(true);
+    setPaymentInfoLoading(true);
     try {
       console.log('🔄 Getting bill details for ID:', billId);
       const response = await getBillById(billId);
@@ -605,6 +612,14 @@ function Bills() {
       if (response.data && response.data.success) {
         setSelectedBill(response.data.data);
         setShowBillDetailsModal(true);
+        
+        // Fetch payment information in parallel
+        await Promise.allSettled([
+          fetchPaymentHistory(billId),
+          fetchPaymentMethods(billId),
+          fetchBillPaymentStatus(billId)
+        ]);
+        
         toast.success('Bill details loaded successfully');
       } else {
         toast.error('Failed to load bill details');
@@ -617,6 +632,40 @@ function Bills() {
       throw error;
     } finally {
       setBillDetailsLoading(false);
+      setPaymentInfoLoading(false);
+    }
+  };
+
+  // Fetch payment history for a bill
+  const fetchPaymentHistory = async (billId) => {
+    try {
+      const response = await BillService.getBillPaymentHistory(billId);
+      setPaymentHistory(response.data?.data || []);
+    } catch (error) {
+      console.error('❌ Error fetching payment history:', error);
+      setPaymentHistory([]);
+    }
+  };
+
+  // Fetch payment methods for a bill
+  const fetchPaymentMethods = async (billId) => {
+    try {
+      const response = await BillService.getBillPaymentMethods(billId);
+      setPaymentMethods(response.data?.data || []);
+    } catch (error) {
+      console.error('❌ Error fetching payment methods:', error);
+      setPaymentMethods([]);
+    }
+  };
+
+  // Fetch payment status for a bill
+  const fetchBillPaymentStatus = async (billId) => {
+    try {
+      const response = await BillService.getBillPaymentStatus(billId);
+      setPaymentStatus(response.data?.data || null);
+    } catch (error) {
+      console.error('❌ Error fetching payment status:', error);
+      setPaymentStatus(null);
     }
   };
 
@@ -624,6 +673,11 @@ function Bills() {
   const handleCloseBillDetailsModal = () => {
     setShowBillDetailsModal(false);
     setSelectedBill(null);
+    // Clear payment information
+    setPaymentHistory([]);
+    setPaymentMethods([]);
+    setPaymentStatus(null);
+    setPaymentInfoLoading(false);
   };
 
   // Handle bill edit
@@ -986,11 +1040,18 @@ function Bills() {
     setPaymentFormError('');
   };
 
-  // Handle Stripe payment - open Stripe payment modal
+  // Handle Stripe payment - show inline payment form
   const handleStripePayment = (bill) => {
-    console.log('🔄 handleStripePayment - Opening Stripe payment modal for bill:', bill);
-    setBillToPayWithStripe(bill);
-    setShowStripePaymentModal(true);
+    console.log('🔄 handleStripePayment - Opening inline Stripe payment for bill:', bill);
+    setBillForInlinePayment(bill);
+    setShowInlinePayment(true);
+  };
+
+  // Handle canceling inline payment
+  const handleCancelInlinePayment = () => {
+    console.log('🔄 handleCancelInlinePayment - Canceling inline payment');
+    setShowInlinePayment(false);
+    setBillForInlinePayment(null);
   };
 
   // Handle successful Stripe payment
@@ -1007,9 +1068,9 @@ function Bills() {
       return newSet;
     });
     
-    // Close modal
-    setShowStripePaymentModal(false);
-    setBillToPayWithStripe(null);
+    // Close inline payment form
+    setShowInlinePayment(false);
+    setBillForInlinePayment(null);
     
     // Show success message
     toast.success(`Payment of $${(paymentData.amount / 100).toFixed(2)} processed successfully!`);
@@ -2364,6 +2425,18 @@ function Bills() {
                         )}
                       </div>
                     </div>
+
+                    {/* Inline Stripe Payment */}
+                    {showInlinePayment && billForInlinePayment && billForInlinePayment.id === bill.id && (
+                      <div className="mt-4">
+                        <StripeInlinePayment
+                          bill={billForInlinePayment}
+                          onPaymentSuccess={handleStripePaymentSuccess}
+                          onCancel={handleCancelInlinePayment}
+                          className="mt-4"
+                        />
+                      </div>
+                    )}
                   </motion.div>
                 ))}
                 </div>
@@ -2931,34 +3004,156 @@ function Bills() {
                         {/* Payment Information */}
                         <div className="space-y-4">
                           <h4 className="text-lg font-semibold text-gray-900">Payment Information</h4>
-                          <div className="space-y-3">
-                            {selectedBill.autopayAccount && (
-                              <div className="flex justify-between">
-                                <span className="text-gray-600">Auto-pay Account:</span>
-                                <span className="font-medium">{selectedBill.autopayAccount}</span>
-                              </div>
-                            )}
-                            {selectedBill.paymentMethod && (
-                              <div className="flex justify-between">
-                                <span className="text-gray-600">Payment Method:</span>
-                                <span className="font-medium capitalize">{selectedBill.paymentMethod}</span>
-                              </div>
-                            )}
-                            {selectedBill.lastPaidDate && (
-                              <div className="flex justify-between">
-                                <span className="text-gray-600">Last Paid:</span>
-                                <span className="font-medium">
-                                  {format(new Date(selectedBill.lastPaidDate), 'MMM d, yyyy')}
-                                </span>
-                              </div>
-                            )}
-                            {selectedBill.lastPaidAmount && (
-                              <div className="flex justify-between">
-                                <span className="text-gray-600">Last Amount:</span>
-                                <span className="font-medium">${selectedBill.lastPaidAmount}</span>
-                              </div>
-                            )}
-                          </div>
+                          {paymentInfoLoading ? (
+                            <div className="flex items-center justify-center py-4">
+                              <Loader2 className="w-4 h-4 animate-spin text-purple-600 mr-2" />
+                              <span className="text-gray-600">Loading payment information...</span>
+                            </div>
+                          ) : (
+                            <div className="space-y-4">
+                              {/* Payment Status */}
+                              {paymentStatus && (
+                                <div className="bg-blue-50 rounded-lg p-3">
+                                  <h5 className="font-medium text-blue-900 mb-2">Current Status</h5>
+                                  <div className="grid grid-cols-2 gap-2 text-sm">
+                                    <div className="flex justify-between">
+                                      <span className="text-blue-700">Status:</span>
+                                      <span className="font-medium text-blue-900 capitalize">
+                                        {paymentStatus.status || 'Unknown'}
+                                      </span>
+                                    </div>
+                                    {paymentStatus.nextPaymentDate && (
+                                      <div className="flex justify-between">
+                                        <span className="text-blue-700">Next Payment:</span>
+                                        <span className="font-medium text-blue-900">
+                                          {format(new Date(paymentStatus.nextPaymentDate), 'MMM d, yyyy')}
+                                        </span>
+                                      </div>
+                                    )}
+                                    {paymentStatus.paymentFrequency && (
+                                      <div className="flex justify-between">
+                                        <span className="text-blue-700">Frequency:</span>
+                                        <span className="font-medium text-blue-900 capitalize">
+                                          {paymentStatus.paymentFrequency}
+                                        </span>
+                                      </div>
+                                    )}
+                                    {paymentStatus.autoPayEnabled !== undefined && (
+                                      <div className="flex justify-between">
+                                        <span className="text-blue-700">Auto Pay:</span>
+                                        <span className="font-medium text-blue-900">
+                                          {paymentStatus.autoPayEnabled ? 'Enabled' : 'Disabled'}
+                                        </span>
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              )}
+
+                              {/* Payment Methods */}
+                              {paymentMethods.length > 0 && (
+                                <div>
+                                  <h5 className="font-medium text-gray-900 mb-2">Available Payment Methods</h5>
+                                  <div className="space-y-2">
+                                    {paymentMethods.map((method, index) => (
+                                      <div key={index} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
+                                        <div className="flex items-center gap-2">
+                                          <CreditCard className="w-4 h-4 text-gray-600" />
+                                          <span className="text-sm font-medium">
+                                            {method.type || 'Payment Method'}
+                                          </span>
+                                          {method.last4 && (
+                                            <span className="text-xs text-gray-500">
+                                              •••• {method.last4}
+                                            </span>
+                                          )}
+                                        </div>
+                                        {method.isDefault && (
+                                          <Badge className="bg-green-100 text-green-700 text-xs">Default</Badge>
+                                        )}
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+
+                              {/* Payment History */}
+                              {paymentHistory.length > 0 && (
+                                <div>
+                                  <h5 className="font-medium text-gray-900 mb-2">Recent Payments</h5>
+                                  <div className="space-y-2 max-h-40 overflow-y-auto">
+                                    {paymentHistory.slice(0, 5).map((payment, index) => (
+                                      <div key={index} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
+                                        <div className="flex items-center gap-2">
+                                          <CheckCircle className="w-4 h-4 text-green-600" />
+                                          <div>
+                                            <div className="text-sm font-medium">
+                                              ${payment.amount || payment.amountPaid || '0.00'}
+                                            </div>
+                                            <div className="text-xs text-gray-500">
+                                              {payment.paymentDate && format(new Date(payment.paymentDate), 'MMM d, yyyy')}
+                                            </div>
+                                          </div>
+                                        </div>
+                                        <div className="text-right">
+                                          <div className="text-xs text-gray-500 capitalize">
+                                            {payment.method || payment.paymentMethod || 'Unknown'}
+                                          </div>
+                                          {payment.status && (
+                                            <Badge className={`text-xs ${
+                                              payment.status === 'completed' ? 'bg-green-100 text-green-700' :
+                                              payment.status === 'pending' ? 'bg-yellow-100 text-yellow-700' :
+                                              'bg-red-100 text-red-700'
+                                            }`}>
+                                              {payment.status}
+                                            </Badge>
+                                          )}
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                </div>
+                              )}
+
+                              {/* Fallback to basic bill payment info */}
+                              {!paymentStatus && paymentMethods.length === 0 && paymentHistory.length === 0 && (
+                                <div className="space-y-3">
+                                  {selectedBill.autopayAccount && (
+                                    <div className="flex justify-between">
+                                      <span className="text-gray-600">Auto-pay Account:</span>
+                                      <span className="font-medium">{selectedBill.autopayAccount}</span>
+                                    </div>
+                                  )}
+                                  {selectedBill.paymentMethod && (
+                                    <div className="flex justify-between">
+                                      <span className="text-gray-600">Payment Method:</span>
+                                      <span className="font-medium capitalize">{selectedBill.paymentMethod}</span>
+                                    </div>
+                                  )}
+                                  {selectedBill.lastPaidDate && (
+                                    <div className="flex justify-between">
+                                      <span className="text-gray-600">Last Paid:</span>
+                                      <span className="font-medium">
+                                        {format(new Date(selectedBill.lastPaidDate), 'MMM d, yyyy')}
+                                      </span>
+                                    </div>
+                                  )}
+                                  {selectedBill.lastPaidAmount && (
+                                    <div className="flex justify-between">
+                                      <span className="text-gray-600">Last Amount:</span>
+                                      <span className="font-medium">${selectedBill.lastPaidAmount}</span>
+                                    </div>
+                                  )}
+                                  {!selectedBill.autopayAccount && !selectedBill.paymentMethod && !selectedBill.lastPaidDate && (
+                                    <div className="text-center py-4 text-gray-500">
+                                      <CreditCard className="w-8 h-8 mx-auto mb-2 text-gray-400" />
+                                      <p className="text-sm">No payment information available</p>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          )}
                         </div>
                       </div>
 
@@ -3570,17 +3765,6 @@ function Bills() {
             </motion.div>
           )}
         </AnimatePresence>
-
-        {/* Stripe Payment Modal */}
-        <StripePaymentModal
-          isOpen={showStripePaymentModal}
-          onClose={() => {
-            setShowStripePaymentModal(false);
-            setBillToPayWithStripe(null);
-          }}
-          bill={billToPayWithStripe}
-          onPaymentSuccess={handleStripePaymentSuccess}
-        />
       </div>
     </div>
   );

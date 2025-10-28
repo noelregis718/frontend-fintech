@@ -2482,14 +2482,14 @@ export default function User() {
         {/* Mortgage Modal */}
         {showMortgageModal && (
           <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4" onClick={() => setShowMortgageModal(false)}>
-            <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[80vh] overflow-hidden" onClick={(e) => e.stopPropagation()}>
+            <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[80vh] overflow-hidden border border-gray-200" onClick={(e) => e.stopPropagation()}>
               {/* Modal Header */}
-              <div className="bg-gradient-to-r from-purple-600 to-purple-800 text-white p-6">
+              <div className="bg-white border-b border-gray-200 p-6">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-xl font-bold">💳 Mortgage & Liabilities</h2>
+                  <h2 className="text-xl font-bold text-gray-900">💳 Mortgage & Liabilities</h2>
                   <button
                     onClick={() => setShowMortgageModal(false)}
-                    className="text-white hover:text-gray-200 transition-colors"
+                    className="text-gray-600 hover:bg-gray-100 rounded-md p-1 transition-colors"
                   >
                     <X className="w-6 h-6" />
                   </button>
@@ -2500,14 +2500,14 @@ export default function User() {
               <div className="p-6 max-h-[60vh] overflow-y-auto">
                 {!mortgageData && !mortgageLoading && (
                   <div className="text-center py-8">
-                    <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                      <CreditCard className="w-8 h-8 text-purple-600" />
+                    <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                      <CreditCard className="w-8 h-8 text-gray-700" />
                     </div>
                     <h3 className="text-lg font-semibold text-gray-900 mb-2">Load Mortgage Data</h3>
                     <p className="text-gray-600 mb-6">Click the button below to fetch your mortgage and liabilities information from connected accounts.</p>
                     <button
                       onClick={fetchMortgageData}
-                      className="bg-gradient-to-r from-purple-600 to-purple-800 text-white px-6 py-2 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all font-medium"
+                      className="bg-gray-100 hover:bg-gray-200 text-gray-800 border border-gray-300 px-6 py-2 rounded-lg transition-all font-medium"
                     >
                       Load Mortgage Data
                     </button>
@@ -2516,7 +2516,7 @@ export default function User() {
 
                 {mortgageLoading && (
                   <div className="text-center py-8">
-                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
+                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900 mx-auto mb-4"></div>
                     <p className="text-gray-600">Loading mortgage and liabilities data...</p>
                   </div>
                 )}
@@ -2539,7 +2539,7 @@ export default function User() {
                     <div className="flex justify-end">
                       <button
                         onClick={fetchMortgageData}
-                        className="bg-gradient-to-r from-purple-600 to-purple-800 text-white px-4 py-2 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all font-medium text-sm"
+                        className="bg-gray-100 hover:bg-gray-200 text-gray-800 border border-gray-300 px-4 py-2 rounded-lg transition-all font-medium text-sm"
                       >
                         Refresh Data
                       </button>
@@ -2554,14 +2554,14 @@ export default function User() {
         {/* Recurring Transactions Modal */}
         {showRecurringModal && (
           <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4" onClick={() => setShowRecurringModal(false)}>
-            <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[80vh] overflow-hidden" onClick={(e) => e.stopPropagation()}>
+            <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[80vh] overflow-hidden border border-gray-200" onClick={(e) => e.stopPropagation()}>
               {/* Modal Header */}
-              <div className="bg-gradient-to-r from-purple-600 to-purple-800 text-white p-6">
+              <div className="bg-white border-b border-gray-200 p-6">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-xl font-bold">♻ Recurring Transactions</h2>
+                  <h2 className="text-xl font-bold text-gray-900">♻ Recurring Transactions</h2>
                   <button
                     onClick={() => setShowRecurringModal(false)}
-                    className="text-white hover:text-gray-200 transition-colors"
+                    className="text-gray-600 hover:bg-gray-100 rounded-md p-1 transition-colors"
                   >
                     <X className="w-6 h-6" />
                   </button>
@@ -2572,14 +2572,14 @@ export default function User() {
               <div className="p-6 max-h-[60vh] overflow-y-auto">
                 {!recurringData && !recurringLoading && (
                   <div className="text-center py-8">
-                    <div className="w-16 h-16 bg-purple-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                      <Clock className="w-8 h-8 text-purple-600" />
+                    <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                      <Clock className="w-8 h-8 text-gray-700" />
                     </div>
                     <h3 className="text-lg font-semibold text-gray-900 mb-2">Load Recurring Transactions</h3>
                     <p className="text-gray-600 mb-6">Click the button below to fetch your recurring transaction streams (bills/subscriptions) from connected accounts.</p>
                     <button
                       onClick={fetchRecurringData}
-                      className="bg-gradient-to-r from-purple-600 to-purple-800 text-white px-6 py-2 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all font-medium"
+                      className="bg-gray-100 hover:bg-gray-200 text-gray-800 border border-gray-300 px-6 py-2 rounded-lg transition-all font-medium"
                     >
                       Load Recurring Data
                     </button>
@@ -2588,7 +2588,7 @@ export default function User() {
 
                 {recurringLoading && (
                   <div className="text-center py-8">
-                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
+                    <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-gray-900 mx-auto mb-4"></div>
                     <p className="text-gray-600">Loading recurring transactions data...</p>
                   </div>
                 )}
@@ -2611,7 +2611,7 @@ export default function User() {
                     <div className="flex justify-end">
                       <button
                         onClick={fetchRecurringData}
-                        className="bg-gradient-to-r from-purple-600 to-purple-800 text-white px-4 py-2 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all font-medium text-sm"
+                        className="bg-gray-100 hover:bg-gray-200 text-gray-800 border border-gray-300 px-4 py-2 rounded-lg transition-all font-medium text-sm"
                       >
                         Refresh Data
                       </button>
