@@ -1541,8 +1541,18 @@ export default function CashFlow() {
       return isInTimeframe && signed >= 0 ? sum + Math.abs(signed) : sum;
     }, 0);
     
-    const totalExpenses = timeframeBillsTotal + timeframeGoalsTotal + timeframeTransactionExpenses;
-    const netCashFlow = timeframeIncome - totalExpenses;
+    // Base totals from existing data
+    let totalExpenses = timeframeBillsTotal + timeframeGoalsTotal + timeframeTransactionExpenses;
+    let netCashFlow = timeframeIncome - totalExpenses;
+
+    // Add Plaid cash-flow metrics (already timeframe-aware via usePlaidCashFlow hook)
+    const addPlaidIncome = Number(plaidIncome || 0);
+    const addPlaidExpenses = Number(plaidExpenses || 0);
+    if (addPlaidIncome || addPlaidExpenses) {
+      totalExpenses += addPlaidExpenses;
+      netCashFlow = (timeframeIncome + addPlaidIncome) - totalExpenses;
+      console.log('🔗 CashFlow: Added Plaid values to tiles:', { addPlaidIncome, addPlaidExpenses, newExpenses: totalExpenses, newNet: netCashFlow });
+    }
     
     console.log('✅ CashFlow: Using comprehensive calculation for tiles:', {
       income: timeframeIncome,
@@ -1558,7 +1568,7 @@ export default function CashFlow() {
     });
     
     return {
-      income: Math.round(timeframeIncome),
+      income: Math.round(timeframeIncome + addPlaidIncome),
       expenses: Math.round(totalExpenses),
       net: Math.round(netCashFlow)
     };

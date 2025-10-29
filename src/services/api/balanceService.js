@@ -11,9 +11,11 @@ export class BalanceService {
 	// Get balance summary for dashboard - simplified to avoid multiple API calls
 	static async getBalanceSummary() {
 		try {
+			console.log('🔄 BalanceService.getBalanceSummary: Fetching Plaid items...');
 			// Use only the working getItems endpoint that returns all needed data
 			const itemsResp = await PlaidService.getItems();
 			const items = itemsResp?.data?.items || itemsResp?.data?.data || itemsResp?.data || [];
+			console.log('✅ BalanceService.getBalanceSummary: Items response:', { items, itemsResp });
 			
 			// Extract accounts from items response directly (avoid additional API calls)
 			let rawAccounts = [];
@@ -23,8 +25,11 @@ export class BalanceService {
 				}
 			});
 			
+			console.log('🔍 BalanceService.getBalanceSummary: Raw accounts:', { rawAccounts, count: rawAccounts.length });
+			
 			// If no accounts in items, create a simple account from the items data
 			if (!rawAccounts || rawAccounts.length === 0) {
+				console.warn('⚠️ BalanceService.getBalanceSummary: No accounts found in items, creating from items data');
 				// Create a basic account entry from the items data
 				rawAccounts = items.map((item, index) => ({
 					account_id: item.item_id || item.id || `item_${index}`,
@@ -69,8 +74,10 @@ export class BalanceService {
 					accountCount: processedAccounts.length
 				}
 			};
+			console.log('✅ BalanceService.getBalanceSummary: Summary calculated:', summary);
 			return { data: summary };
 		} catch (error) {
+			console.error('❌ BalanceService.getBalanceSummary: Error:', error);
 			throw error;
 		}
 	}

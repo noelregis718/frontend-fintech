@@ -93,7 +93,10 @@ export const FinancialDataProvider = ({ children }) => {
       const response = await BalanceService.getBalanceSummary();
       const summary = response.data;
       
+      console.log('✅ FinancialDataContext: fetchPlaidData response:', { response, summary });
+      
       if (summary && summary.accounts) {
+        console.log('✅ FinancialDataContext: Setting plaidData with totalBalance:', summary.totalBalance);
         setPlaidData({
           accounts: summary.accounts,
           totalBalance: summary.totalBalance,
@@ -102,6 +105,7 @@ export const FinancialDataProvider = ({ children }) => {
           error: null
         });
       } else {
+        console.warn('⚠️ FinancialDataContext: No accounts data available');
         setPlaidData({
           accounts: [],
           totalBalance: 0,
@@ -111,6 +115,7 @@ export const FinancialDataProvider = ({ children }) => {
         });
       }
     } catch (error) {
+      console.error('❌ FinancialDataContext: fetchPlaidData error:', error);
       setPlaidData(prev => ({
         ...prev,
         loading: false,
@@ -121,13 +126,149 @@ export const FinancialDataProvider = ({ children }) => {
     }
   }, [isAuthenticated, isFetchingPlaid]);
 
-  // Fetch transactions data
+  // Sync and fetch Plaid transactions data using sync endpoint
+  const fetchPlaidTransactionsData = useCallback(async () => {
+    if (!isAuthenticated || isFetchingTransactions) return;
+    
+    setIsFetchingTransactions(true);
+    setTransactionsData(prev => ({ ...prev, loading: true, error: null }));
+    
+    try {
+      console.log('🔄 FinancialDataContext: Syncing and fetching Plaid transactions...');
+      
+      // First, get Plaid items to get the item IDs (same logic as balance display)
+      const itemsResponse = await PlaidService.getItems();
+      
+      if (!itemsResponse.success || !itemsResponse.data) {
+        console.warn('⚠️ FinancialDataContext: No Plaid items found, using empty transactions');
+        setTransactionsData({
+          transactions: [],
+          loading: false,
+          error: null
+        });
+        return;
+      }
+
+      const items = itemsResponse.data.items || itemsResponse.data.data || itemsResponse.data || [];
+      console.log('✅ FinancialDataContext: Found Plaid items:', items.length);
+
+      // Sync transactions for each Plaid item using the sync endpoint
+      const today = new Date();
+      const thirtyDaysAgo = new Date();
+      thirtyDaysAgo.setDate(today.getDate() - 30);
+
+      const startDate = thirtyDaysAgo.toISOString().split('T')[0]; // Format: YYYY-MM-DD
+      const endDate = today.toISOString().split('T')[0]; // Format: YYYY-MM-DD
+      const count = 500; // As per the API documentation example
+
+      console.log('🔄 FinancialDataContext: Syncing transactions for date range:', startDate, 'to', endDate);
+
+      // Sync transactions for each item
+      const syncPromises = items.map(item => {
+        const itemId = item.item_id || item.id;
+        if (!itemId) return Promise.resolve({ success: false, error: 'No item ID' });
+        
+        console.log('🔄 FinancialDataContext: Syncing transactions for item:', itemId);
+        return PlaidService.syncItemTransactions(itemId, { 
+          startDate, 
+          endDate, 
+          count 
+        });
+      });
+
+      const syncResults = await Promise.allSettled(syncPromises);
+      
+      // Log sync results
+      syncResults.forEach((result, index) => {
+        if (result.status === 'fulfilled' && result.value.success) {
+          console.log(`✅ FinancialDataContext: Sync successful for item ${items[index].item_id}`);
+        } else {
+          console.warn(`⚠️ FinancialDataContext: Sync failed for item ${items[index].item_id}:`, 
+            result.status === 'rejected' ? result.reason : result.value.error);
+        }
+      });
+
+      // After syncing, fetch the updated transactions from accounts
+      const accountsResponse = await PlaidService.getAllTransactions({ 
+        limit: 100,
+        offset: 0 
+      });
+      
+      if (!accountsResponse.success || !accountsResponse.data) {
+        console.warn('⚠️ FinancialDataContext: No Plaid accounts found after sync');
+        setTransactionsData({
+          transactions: [],
+          loading: false,
+          error: null
+        });
+        return;
+      }
+
+      // Since Plaid transaction endpoints are not available yet, 
+      // we'll just set empty transactions for now
+      console.log('ℹ️ FinancialDataContext: Plaid transaction endpoints not available yet, using empty transactions');
+
+      console.log('✅ FinancialDataContext: Plaid accounts response after sync:', accountsResponse.data);
+
+      // Extract transactions from accounts data
+      let allPlaidTransactions = [];
+      const accountsData = accountsResponse.data.data || accountsResponse.data || [];
+      
+      if (Array.isArray(accountsData)) {
+        // Process each account to extract transactions
+        accountsData.forEach(account => {
+          if (account.transactions && Array.isArray(account.transactions) && account.transactions.length > 0) {
+            const processedTransactions = account.transactions.map(tx => ({
+              ...tx,
+              item_id: account.item_id || account.id,
+              account_id: tx.account_id || tx.accountId || account.account_id,
+              source: 'plaid',
+              institution_name: account.institution_name || account.institution?.name || account.name
+            }));
+            allPlaidTransactions = [...allPlaidTransactions, ...processedTransactions];
+          }
+        });
+      }
+
+      // Sort by date (newest first)
+      allPlaidTransactions.sort((a, b) => {
+        const dateA = new Date(a.date || a.createdAt || a.transaction_date);
+        const dateB = new Date(b.date || b.createdAt || b.transaction_date);
+        return dateB - dateA;
+      });
+
+      console.log('✅ FinancialDataContext: Total Plaid transactions after sync:', allPlaidTransactions.length);
+      
+      setTransactionsData({
+        transactions: allPlaidTransactions,
+        loading: false,
+        error: null
+      });
+      
+    } catch (error) {
+      console.error('❌ FinancialDataContext: Error syncing and fetching Plaid transactions:', error);
+      setTransactionsData(prev => ({
+        ...prev,
+        loading: false,
+        error: error.message || 'Failed to sync and fetch Plaid transactions data'
+      }));
+    } finally {
+      setIsFetchingTransactions(false);
+    }
+  }, [isAuthenticated, isFetchingTransactions]);
+
+  // Fetch transactions data (fallback to regular transactions if Plaid fails)
   const fetchTransactionsData = useCallback(async () => {
     if (!isAuthenticated || isFetchingTransactions) return;
     
     setIsFetchingTransactions(true);
     setTransactionsData(prev => ({ ...prev, loading: true, error: null }));
     
+    try {
+      // Try Plaid transactions first
+      await fetchPlaidTransactionsData();
+    } catch (error) {
+      // Fallback to regular transactions
     try {
       const response = await TransactionService.getTransactions({ limit: 100 });
       
@@ -147,16 +288,17 @@ export const FinancialDataProvider = ({ children }) => {
         loading: false,
         error: null
       });
-    } catch (error) {
+      } catch (fallbackError) {
       setTransactionsData(prev => ({
         ...prev,
         loading: false,
-        error: error.message || 'Failed to fetch transactions data'
+          error: fallbackError.message || 'Failed to fetch transactions data'
       }));
+      }
     } finally {
       setIsFetchingTransactions(false);
     }
-  }, [isAuthenticated, isFetchingTransactions]);
+  }, [isAuthenticated, isFetchingTransactions, fetchPlaidTransactionsData]);
 
   // Fetch receipts data and convert to transaction format
   const fetchReceiptsData = useCallback(async () => {

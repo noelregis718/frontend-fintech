@@ -97,7 +97,7 @@ const EnvelopeForm = ({ onAdd, discretionaryBudget }) => {
 
 export default function Budget() {
   const { isAuthenticated, user } = useAuth();
-  const { transactions, transactionsLoading, receipts, receiptsLoading, plaidData, plaidLoading } = useFinancialDataContext();
+  const { transactions, transactionsLoading, receipts, receiptsLoading, plaidTotalBalance, plaidLoading } = useFinancialDataContext();
   const { goals } = useGoals({}, isAuthenticated);
   const { bills, loading: billsLoading } = useBills({}, isAuthenticated);
 
@@ -204,8 +204,8 @@ export default function Budget() {
         settings.monthlyBudget = user.monthlyIncome;
       }
 
-      if (!settings.monthlyBudget && (plaidData?.totalBalance ?? 0) > 0) {
-        settings.monthlyBudget = plaidData.totalBalance;
+      if (!settings.monthlyBudget && (plaidTotalBalance ?? 0) > 0) {
+        settings.monthlyBudget = plaidTotalBalance;
       }
 
       if (!settings.flexSpendBudget && settings.monthlyBudget != null) {
@@ -218,7 +218,7 @@ export default function Budget() {
     } catch (e) {
       console.error('Error deriving budget settings:', e);
     }
-  }, [isAuthenticated, user, plaidData]);
+  }, [isAuthenticated, user, plaidTotalBalance]);
 
   // Calculate all budget data reactively whenever dependencies change
   useEffect(() => {
@@ -226,11 +226,14 @@ export default function Budget() {
     if (userBudgetSettings) {
       calculateBudgetData();
     }
-  }, [transactions, receipts, bills, goals, userBudgetSettings, transactionsLoading, receiptsLoading, billsLoading]);
+  }, [transactions, receipts, bills, goals, userBudgetSettings, transactionsLoading, receiptsLoading, billsLoading, plaidTotalBalance, plaidLoading]);
 
   const calculateBudgetData = () => {
     try {
       setLoading(true);
+      
+      // Debug: Log Plaid balance
+      console.log('🔍 Budget: calculateBudgetData called with plaidTotalBalance =', plaidTotalBalance);
       
       // Use default values if userBudgetSettings is not available
       const MONTHLY_BUDGET = userBudgetSettings?.monthlyBudget || 0;
@@ -383,6 +386,85 @@ export default function Budget() {
         totalBudget: FLEX_SPEND_BUDGET,
         percentage: flexSpendPercentage
       });
+
+      // Overlay Plaid total balance on summary + budget tiles (show real cash left)
+      const plaidTotal = Number(plaidTotalBalance || 0);
+      if (plaidTotal > 0) {
+        // 1) Total Saved card -> show Plaid total balance
+        setSummaryCards(prev => ({
+          ...prev,
+          totalSaved: plaidTotal
+        }));
+
+        // 2) Budget circular tile -> center shows Plaid total balance
+        setBudgetData(prev => ({
+          ...prev,
+          currentSpending: plaidTotal,
+          totalBudget: plaidTotal,
+          remainingBudget: plaidTotal,
+          percentage: 100
+        }));
+
+        // 3) Flex Spend tile -> calculate REAL expenses with deduplication
+        const now = new Date();
+        const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+        
+        // Calculate transactions expenses for current month
+        const txSpending = Array.isArray(transactions) ? transactions.reduce((sum, tx) => {
+          const txDate = new Date(tx.date || tx.createdAt);
+          if (txDate >= startOfMonth && txDate <= now) {
+            const amount = Math.abs(parseFloat(tx.amount) || 0);
+            return tx.type === 'expense' || amount > 0 ? sum + amount : sum;
+          }
+          return sum;
+        }, 0) : 0;
+
+        // Calculate bills expenses for current month
+        const billsSpending = Array.isArray(bills) ? bills.reduce((sum, bill) => {
+          const billDate = new Date(bill.dueDate || bill.date || bill.createdAt);
+          if (billDate >= startOfMonth && billDate <= now) {
+            const amount = Math.abs(parseFloat(bill.amount) || 0);
+            return sum + amount;
+          }
+          return sum;
+        }, 0) : 0;
+
+        // Calculate receipts expenses, avoiding duplicates
+        const receiptIdsInTx = new Set();
+        if (Array.isArray(transactions)) {
+          transactions.forEach(tx => {
+            if ((tx.receipt_id || tx.isReceipt) && tx.date) {
+              const txDate = new Date(tx.date || tx.createdAt);
+              if (txDate >= startOfMonth && txDate <= now) {
+                receiptIdsInTx.add(tx.receipt_id || tx.id);
+              }
+            }
+          });
+        }
+
+        const receiptsSpending = Array.isArray(receipts) ? receipts.reduce((sum, receipt) => {
+          const receiptDate = new Date(receipt.uploadDate || receipt.createdAt || receipt.date);
+          if (receiptDate >= startOfMonth && receiptDate <= now) {
+            const receiptId = receipt.id || receipt._id;
+            if (!receiptIdsInTx.has(receiptId)) {
+              const amount = Math.abs(parseFloat(receipt.amount) || 0);
+              return sum + amount;
+            }
+          }
+          return sum;
+        }, 0) : 0;
+
+        const totalFlexSpending = txSpending + billsSpending + receiptsSpending;
+        const flexSavingsAmount = plaidTotal - totalFlexSpending;
+
+        setFlexSpendData(prev => ({
+          ...prev,
+          lifestyle: totalFlexSpending,
+          savings: flexSavingsAmount,
+          totalBudget: plaidTotal,
+          percentage: (totalFlexSpending / plaidTotal) * 100
+        }));
+      }
 
       // Calculate spending trends from ALL sources (DEDUPLICATED)
       const calculatePeriodSpending = (startDate, endDate) => {
@@ -772,7 +854,7 @@ export default function Budget() {
   // Calculate income allocation (Income → Expenses → Bills → Savings)
   useEffect(() => {
     if (!plaidLoading && !billsLoading && !transactionsLoading) {
-      const monthlyIncome = (user?.monthlyIncome ?? plaidData?.totalBalance ?? 0) || 0;
+      const monthlyIncome = (user?.monthlyIncome ?? plaidTotalBalance ?? 0) || 0;
       
       // Calculate total expenses from transactions and receipts (current month)
       const now = new Date();
@@ -855,7 +937,7 @@ export default function Budget() {
         discretionary
       });
     }
-  }, [plaidLoading, billsLoading, transactionsLoading, user, plaidData, transactions, receipts]);
+  }, [plaidLoading, billsLoading, transactionsLoading, user, plaidTotalBalance, transactions, receipts]);
 
   // Load discretionary categories from localStorage
   useEffect(() => {
@@ -943,8 +1025,8 @@ export default function Budget() {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: 'USD',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
     }).format(amount);
   };
 
@@ -1238,7 +1320,7 @@ export default function Budget() {
         </svg>
         {/* Center text */}
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <div className="text-4xl font-bold text-gray-900">
+          <div className="text-2xl font-bold text-gray-900">
             {formatCurrency(currentAmount)}
             </div>
         </div>
@@ -2174,551 +2256,6 @@ export default function Budget() {
                     Save Changes
                   </Button>
                 )}
-              </div>
-            </motion.div>
-          </div>,
-          document.body
-        )}
-
-        {/* Category Management Modal */}
-        {isCategoryModalOpen && createPortal(
-          <div 
-            className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60" 
-            onClick={() => {
-              setIsCategoryModalOpen(false);
-              setEditingCategory(null);
-            }}
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-[95vw] max-w-2xl bg-white border border-gray-200 rounded-xl shadow-2xl max-h-[90vh] flex flex-col"
-            >
-              {/* Modal Header */}
-              <div className="flex items-center justify-between p-6 border-b border-gray-200">
-                <h2 className="text-2xl font-bold text-gray-900">
-                  {editingCategory ? 'Edit Category Budget' : 'Add Smart Category'}
-                </h2>
-                <button
-                  onClick={() => {
-                    setIsCategoryModalOpen(false);
-                    setEditingCategory(null);
-                  }}
-                  className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-                >
-                  <X className="h-5 w-5 text-gray-500" />
-                </button>
-              </div>
-
-              {/* Modal Content */}
-              <div className="flex-1 overflow-y-auto p-6">
-                {!editingCategory && (
-                  <>
-                    {suggestedCategories.length > 0 ? (
-                      <div className="mb-6">
-                        <h3 className="text-sm font-semibold text-gray-700 mb-3">Suggestions from your spending:</h3>
-                        <div className="grid grid-cols-1 gap-2">
-                          {suggestedCategories.map((suggestion) => {
-                            const IconComp = getCategoryIcon(suggestion.name);
-                            const isAdded = smartCategories.some(c => c.name.toLowerCase() === suggestion.name.toLowerCase());
-                            
-                            return (
-                              <div
-                                key={suggestion.name}
-                                className={`flex items-center justify-between p-3 rounded-lg border-2 transition-all ${
-                                  isAdded ? 'border-gray-200 bg-gray-50' : 'border-purple-200 hover:border-purple-400 cursor-pointer'
-                                }`}
-                                onClick={() => !isAdded && handleAddCategory(suggestion)}
-                              >
-                                <div className="flex items-center gap-3">
-                                  <div className="p-2 bg-purple-100 rounded-lg">
-                                    <IconComp className="h-5 w-5 text-purple-600" />
-                                  </div>
-                                  <div>
-                                    <div className="font-semibold text-gray-900">{suggestion.name}</div>
-                                    <div className="text-xs text-gray-500">
-                                      {suggestion.count} purchases • {formatCurrency(suggestion.amount)} spent
-                                    </div>
-                                  </div>
-                                </div>
-                                {isAdded ? (
-                                  <Badge className="bg-green-100 text-green-700">Added</Badge>
-                                ) : (
-                                  <Button size="sm" className="bg-purple-600 hover:bg-purple-700 text-white">
-                                    <Plus className="h-4 w-4 mr-1" />
-                                    Add
-                                  </Button>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="text-center py-8">
-                        <div className="bg-purple-100 rounded-full p-4 w-16 h-16 mx-auto mb-3 flex items-center justify-center">
-                          <ShoppingBag className="h-8 w-8 text-purple-600" />
-                        </div>
-                        <p className="text-gray-600 mb-2 font-medium">No spending patterns detected yet</p>
-                        <p className="text-sm text-gray-500 mb-4">
-                          Connect your bank account or add transactions to get smart category suggestions based on your spending habits.
-                        </p>
-                      </div>
-                    )}
-                  </>
-                )}
-
-                {editingCategory && (
-                  <div className="space-y-4">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Category Name
-                      </label>
-                      <input
-                        type="text"
-                        value={editingCategory.name}
-                        readOnly
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 text-gray-600"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-2">
-                        Monthly Budget
-                      </label>
-                      <input
-                        type="number"
-                        value={editingCategory.budget}
-                        onChange={(e) => setEditingCategory({ ...editingCategory, budget: parseFloat(e.target.value) || 0 })}
-                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                        placeholder="Enter budget amount"
-                      />
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Modal Footer - add more categories inline */}
-              <div className="border-t border-gray-200 p-4 flex flex-col gap-3">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                  <input
-                    type="text"
-                    value={newCategoryName}
-                    onChange={(e) => setNewCategoryName(e.target.value)}
-                    placeholder="New category name"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                  />
-                  <input
-                    type="number"
-                    value={newCategoryBudget}
-                    onChange={(e) => setNewCategoryBudget(e.target.value)}
-                    placeholder="Monthly budget"
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg"
-                  />
-                  <Button onClick={handleAddCustomCategory} className="bg-purple-600 hover:bg-purple-700 text-white">
-                    Add Another
-                  </Button>
-                </div>
-                <div className="flex justify-end gap-3">
-                <Button
-                  onClick={() => {
-                    setIsCategoryModalOpen(false);
-                    setEditingCategory(null);
-                  }}
-                  variant="outline"
-                >
-                  Cancel
-                </Button>
-                {editingCategory && (
-                  <Button
-                    onClick={() => {
-                      handleUpdateCategory(editingCategory.id, editingCategory.budget);
-                      setIsCategoryModalOpen(false);
-                      setEditingCategory(null);
-                    }}
-                    className="bg-purple-600 hover:bg-purple-700 text-white"
-                  >
-                    Save Changes
-                  </Button>
-                )}
-                </div>
-              </div>
-            </motion.div>
-          </div>,
-          document.body
-        )}
-
-        {/* Compare Modal */}
-        {isCompareModalOpen && createPortal(
-          <div 
-            className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60" 
-            onClick={() => {
-              setIsCompareModalOpen(false);
-              setDropdown1Open(false);
-              setDropdown2Open(false);
-            }}
-          >
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              onClick={(e) => e.stopPropagation()}
-              className="w-[95vw] max-w-6xl bg-white border border-gray-200 rounded-xl shadow-2xl max-h-[90vh] flex flex-col"
-            >
-              {/* Modal Header */}
-              <div className="flex items-center justify-between p-6 border-b border-gray-200">
-                <div className="flex items-center gap-3">
-                  <TrendingUp className="h-6 w-6 text-purple-600" />
-                  <h2 className="text-2xl font-bold text-gray-900">Compare Spending Periods</h2>
-                </div>
-                <button
-                  onClick={() => {
-                    setIsCompareModalOpen(false);
-                    setDropdown1Open(false);
-                    setDropdown2Open(false);
-                  }}
-                  className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-                >
-                  <X className="h-5 w-5 text-gray-500" />
-                </button>
-              </div>
-
-              {/* Modal Content */}
-              <div className="flex-1 overflow-y-auto p-6">
-                {/* Period Selectors */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-                  <motion.div
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: 0.1 }}
-                    className="relative"
-                  >
-                    <label className="block text-sm font-semibold text-gray-700 mb-3">
-                      Compare Period 1
-                    </label>
-                    <div className="relative">
-                      <button
-                        onClick={() => {
-                          setDropdown1Open(!dropdown1Open);
-                          setDropdown2Open(false);
-                        }}
-                        className="w-full px-4 py-3 pl-12 pr-12 border-2 border-purple-200 rounded-xl bg-gradient-to-r from-purple-50 to-white text-gray-900 font-medium shadow-sm hover:border-purple-400 focus:ring-2 focus:ring-purple-500 focus:border-purple-500 transition-all cursor-pointer flex items-center justify-between"
-                      >
-                        <span>{getPeriodName(selectedPeriod1)}</span>
-                        <ChevronDown className={`h-5 w-5 text-purple-600 transition-transform ${dropdown1Open ? 'rotate-180' : ''}`} />
-                      </button>
-                      <TrendingUp className="absolute left-4 top-1/2 transform -translate-y-1/2 h-5 w-5 text-purple-600 pointer-events-none" />
-                      
-                      {/* Dropdown Options */}
-                      {dropdown1Open && (
-                        <motion.div
-                          initial={{ opacity: 0, y: -10 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          className="absolute top-full left-0 right-0 mt-2 bg-white border-2 border-purple-200 rounded-xl shadow-lg z-50 overflow-hidden"
-                        >
-                          {[
-                            { value: 'thisWeek', label: 'This Week' },
-                            { value: 'lastWeek', label: 'Last Week' },
-                            { value: 'thisMonth', label: 'This Month' },
-                            { value: 'lastMonth', label: 'Last Month' },
-                            { value: 'last3Months', label: 'Last 3 Months' },
-                            { value: 'last6Months', label: 'Last 6 Months' },
-                            { value: 'thisYear', label: 'This Year' },
-                            { value: 'lastYear', label: 'Last Year' }
-                          ].map((option) => (
-                            <button
-                              key={option.value}
-                              onClick={() => {
-                                setSelectedPeriod1(option.value);
-                                setDropdown1Open(false);
-                              }}
-                              className={`w-full px-3 py-2 text-left hover:bg-purple-50 transition-colors ${
-                                selectedPeriod1 === option.value ? 'bg-purple-100 font-semibold text-purple-900' : 'text-gray-700'
-                              }`}
-                            >
-                              {option.label}
-                            </button>
-                          ))}
-                        </motion.div>
-                      )}
-                    </div>
-                  </motion.div>
-                  
-                  <motion.div
-                    initial={{ opacity: 0, x: 20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: 0.15 }}
-                    className="relative"
-                  >
-                    <label className="block text-sm font-semibold text-gray-700 mb-3">
-                      Compare Period 2
-                    </label>
-                    <div className="relative">
-                      <button
-                        onClick={() => {
-                          setDropdown2Open(!dropdown2Open);
-                          setDropdown1Open(false);
-                        }}
-                        className="w-full px-4 py-3 pl-12 pr-12 border-2 border-blue-200 rounded-xl bg-gradient-to-r from-blue-50 to-white text-gray-900 font-medium shadow-sm hover:border-blue-400 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 transition-all cursor-pointer flex items-center justify-between"
-                      >
-                        <span>{getPeriodName(selectedPeriod2)}</span>
-                        <ChevronDown className={`h-5 w-5 text-blue-600 transition-transform ${dropdown2Open ? 'rotate-180' : ''}`} />
-                      </button>
-                      <TrendingUp className="absolute left-4 top-1/2 transform -translate-y-1/2 h-5 w-5 text-blue-600 pointer-events-none" />
-                      
-                      {/* Dropdown Options */}
-                      {dropdown2Open && (
-                        <motion.div
-                          initial={{ opacity: 0, y: -10 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          className="absolute top-full left-0 right-0 mt-2 bg-white border-2 border-blue-200 rounded-xl shadow-lg z-50 overflow-hidden"
-                        >
-                          {[
-                            { value: 'thisWeek', label: 'This Week' },
-                            { value: 'lastWeek', label: 'Last Week' },
-                            { value: 'thisMonth', label: 'This Month' },
-                            { value: 'lastMonth', label: 'Last Month' },
-                            { value: 'last3Months', label: 'Last 3 Months' },
-                            { value: 'last6Months', label: 'Last 6 Months' },
-                            { value: 'thisYear', label: 'This Year' },
-                            { value: 'lastYear', label: 'Last Year' }
-                          ].map((option) => (
-                            <button
-                              key={option.value}
-                              onClick={() => {
-                                setSelectedPeriod2(option.value);
-                                setDropdown2Open(false);
-                              }}
-                              className={`w-full px-3 py-2 text-left hover:bg-blue-50 transition-colors ${
-                                selectedPeriod2 === option.value ? 'bg-blue-100 font-semibold text-blue-900' : 'text-gray-700'
-                              }`}
-                            >
-                              {option.label}
-                            </button>
-                          ))}
-                        </motion.div>
-                      )}
-                    </div>
-                  </motion.div>
-                </div>
-
-                {/* Comparison Results */}
-                {compareData && (
-                  <div className="space-y-6">
-                    {/* Summary Cards */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {/* Period 1 Card */}
-                      <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
-                        <CardHeader>
-                          <CardTitle className="text-lg text-purple-900">{compareData.period1.name}</CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-3">
-                          <div>
-                            <div className="text-sm text-gray-600">Total Spending</div>
-                            <div className="text-3xl font-bold text-purple-900">
-                              {formatCurrency(compareData.period1.totalSpending)}
-                            </div>
-                          </div>
-                          <div className="grid grid-cols-3 gap-2 text-xs">
-                            <div className="bg-white rounded p-2">
-                              <div className="text-gray-500">Transactions</div>
-                              <div className="font-semibold text-gray-900">{compareData.period1.transactionCount}</div>
-                            </div>
-                            <div className="bg-white rounded p-2">
-                              <div className="text-gray-500">Receipts</div>
-                              <div className="font-semibold text-gray-900">{compareData.period1.receiptCount}</div>
-                            </div>
-                            <div className="bg-white rounded p-2">
-                              <div className="text-gray-500">Bills</div>
-                              <div className="font-semibold text-gray-900">{compareData.period1.billCount}</div>
-                            </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-
-                      {/* Period 2 Card */}
-                      <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
-                        <CardHeader>
-                          <CardTitle className="text-lg text-blue-900">{compareData.period2.name}</CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-3">
-                          <div>
-                            <div className="text-sm text-gray-600">Total Spending</div>
-                            <div className="text-3xl font-bold text-blue-900">
-                              {formatCurrency(compareData.period2.totalSpending)}
-                            </div>
-                          </div>
-                          <div className="grid grid-cols-3 gap-2 text-xs">
-                            <div className="bg-white rounded p-2">
-                              <div className="text-gray-500">Transactions</div>
-                              <div className="font-semibold text-gray-900">{compareData.period2.transactionCount}</div>
-                            </div>
-                            <div className="bg-white rounded p-2">
-                              <div className="text-gray-500">Receipts</div>
-                              <div className="font-semibold text-gray-900">{compareData.period2.receiptCount}</div>
-                            </div>
-                            <div className="bg-white rounded p-2">
-                              <div className="text-gray-500">Bills</div>
-                              <div className="font-semibold text-gray-900">{compareData.period2.billCount}</div>
-                            </div>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    </div>
-
-                    {/* Change Indicator */}
-                    <Card className="bg-gray-50 border-gray-200">
-                      <CardContent className="p-4">
-                        <div className="flex items-center justify-between">
-                          <div className="text-sm text-gray-600">Spending Change</div>
-                          <div className={`text-xl font-bold ${compareData.spendingChange > 0 ? 'text-red-600' : compareData.spendingChange < 0 ? 'text-green-600' : 'text-gray-600'}`}>
-                            {compareData.spendingChange > 0 ? '+' : ''}{compareData.spendingChange.toFixed(1)}%
-                          </div>
-                        </div>
-                        <div className="text-xs text-gray-500 mt-1">
-                          {compareData.spendingChange > 0 ? 'Increase' : compareData.spendingChange < 0 ? 'Decrease' : 'No change'} compared to {compareData.period2.name}
-                        </div>
-                      </CardContent>
-                    </Card>
-
-                    {/* Breakdown Comparison */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {/* Period 1 Breakdown */}
-                      <Card>
-                        <CardHeader>
-                          <CardTitle className="text-sm font-semibold">{compareData.period1.name} Breakdown</CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-2">
-                          <div className="flex justify-between text-xs text-gray-600">
-                            <span>Transactions</span>
-                            <span className="font-semibold">{formatCurrency(compareData.period1.breakdown.transactions)}</span>
-                          </div>
-                          <div className="flex justify-between text-xs text-gray-600">
-                            <span>Receipts</span>
-                            <span className="font-semibold">{formatCurrency(compareData.period1.breakdown.receipts)}</span>
-                          </div>
-                          <div className="flex justify-between text-xs text-gray-600">
-                            <span>Bills</span>
-                            <span className="font-semibold">{formatCurrency(compareData.period1.breakdown.bills)}</span>
-                          </div>
-                        </CardContent>
-                      </Card>
-
-                      {/* Period 2 Breakdown */}
-                      <Card>
-                        <CardHeader>
-                          <CardTitle className="text-sm font-semibold">{compareData.period2.name} Breakdown</CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-2">
-                          <div className="flex justify-between text-xs text-gray-600">
-                            <span>Transactions</span>
-                            <span className="font-semibold">{formatCurrency(compareData.period2.breakdown.transactions)}</span>
-                          </div>
-                          <div className="flex justify-between text-xs text-gray-600">
-                            <span>Receipts</span>
-                            <span className="font-semibold">{formatCurrency(compareData.period2.breakdown.receipts)}</span>
-                          </div>
-                          <div className="flex justify-between text-xs text-gray-600">
-                            <span>Bills</span>
-                            <span className="font-semibold">{formatCurrency(compareData.period2.breakdown.bills)}</span>
-                          </div>
-                        </CardContent>
-                      </Card>
-                    </div>
-
-                    {/* Top Categories Comparison */}
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {/* Period 1 Categories */}
-                      <Card>
-                        <CardHeader>
-                          <CardTitle className="text-sm font-semibold">Top Categories - {compareData.period1.name}</CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-3">
-                          {compareData.period1.categories.length > 0 ? (
-                            compareData.period1.categories.slice(0, 5).map((category, index) => (
-                              <div key={category.name} className="space-y-1">
-                                <div className="flex items-center justify-between">
-                                  <div className="flex items-center gap-2">
-                                    <div 
-                                      className="w-2 h-2 rounded-full"
-                                      style={{ backgroundColor: getCategoryColor(index) }}
-                                    />
-                                    <span className="text-xs font-medium text-gray-900">{formatCategoryName(category.name)}</span>
-                                  </div>
-                                  <span className="text-xs font-semibold text-gray-900">
-                                    {formatCurrency(category.amount)}
-                                  </span>
-                                </div>
-                                <div className="w-full bg-gray-100 rounded-full h-1.5">
-                                  <div
-                                    className="h-1.5 rounded-full transition-all duration-500"
-                                    style={{
-                                      width: `${Math.min(category.percentage, 100)}%`,
-                                      backgroundColor: getCategoryColor(index)
-                                    }}
-                                  />
-                                </div>
-                              </div>
-                            ))
-                          ) : (
-                            <div className="text-xs text-gray-500 text-center py-4">No category data</div>
-                          )}
-                        </CardContent>
-                      </Card>
-
-                      {/* Period 2 Categories */}
-                      <Card>
-                        <CardHeader>
-                          <CardTitle className="text-sm font-semibold">Top Categories - {compareData.period2.name}</CardTitle>
-                        </CardHeader>
-                        <CardContent className="space-y-3">
-                          {compareData.period2.categories.length > 0 ? (
-                            compareData.period2.categories.slice(0, 5).map((category, index) => (
-                              <div key={category.name} className="space-y-1">
-                                <div className="flex items-center justify-between">
-                                  <div className="flex items-center gap-2">
-                                    <div 
-                                      className="w-2 h-2 rounded-full"
-                                      style={{ backgroundColor: getCategoryColor(index) }}
-                                    />
-                                    <span className="text-xs font-medium text-gray-900">{formatCategoryName(category.name)}</span>
-                                  </div>
-                                  <span className="text-xs font-semibold text-gray-900">
-                                    {formatCurrency(category.amount)}
-                                  </span>
-                                </div>
-                                <div className="w-full bg-gray-100 rounded-full h-1.5">
-                                  <div
-                                    className="h-1.5 rounded-full transition-all duration-500"
-                                    style={{
-                                      width: `${Math.min(category.percentage, 100)}%`,
-                                      backgroundColor: getCategoryColor(index)
-                                    }}
-                                  />
-                                </div>
-                              </div>
-                            ))
-                          ) : (
-                            <div className="text-xs text-gray-500 text-center py-4">No category data</div>
-                          )}
-                        </CardContent>
-                      </Card>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {/* Modal Footer */}
-              <div className="border-t border-gray-200 p-4 flex justify-end">
-                <Button
-                  onClick={() => {
-                    setIsCompareModalOpen(false);
-                    setDropdown1Open(false);
-                    setDropdown2Open(false);
-                  }}
-                  className="bg-purple-600 hover:bg-purple-700 text-white"
-                >
-                  Close
-                </Button>
               </div>
             </motion.div>
           </div>,

@@ -17,7 +17,7 @@ This implementation provides inline Stripe payment processing directly in the bi
 Create a `.env` file in the root directory and add your Stripe publishable key:
 
 ```bash
-VITE_STRIPE_PUBLISHABLE_KEY=pk_test_your_stripe_publishable_key_here
+VITE_STRIPE_PUBLISHABLE_KEY=pk_test_51SK727Sukunm5XWOcjSkVpm57QoaHOf40VVM0nJynxOgk3RmzsWp9SdKSEwQMqQF00D0wEQOrkuWXrAkIi5RD5CA00oIwVuBPn
 ```
 
 Get your publishable key from: https://dashboard.stripe.com/apikeys

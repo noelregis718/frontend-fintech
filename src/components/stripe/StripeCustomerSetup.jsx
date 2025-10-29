@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { useStripeCustomer } from '../../hooks/useStripeCustomer';
+import { isStripeConfigured } from '../../config/stripe';
 import { toast } from 'react-hot-toast';
 
 /**
@@ -78,6 +79,29 @@ export function StripeCustomerSetup({ onCustomerReady, onError, className = "" }
 		console.log('🔄 StripeCustomerSetup.handleRetry - Retrying customer setup');
 		handleInitializeCustomer();
 	};
+
+	// Check if Stripe is properly configured
+	if (!isStripeConfigured) {
+		return (
+			<div className={`flex flex-col items-center justify-center p-4 ${className}`}>
+				<div className="text-center">
+					<div className="text-red-500 mb-2">
+						<svg className="w-8 h-8 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+							<path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-2.5L13.732 4c-.77-.833-1.964-.833-2.732 0L3.732 16.5c-.77.833.192 2.5 1.732 2.5z" />
+						</svg>
+					</div>
+					<h3 className="text-lg font-medium text-gray-900 mb-2">Stripe Configuration Error</h3>
+					<p className="text-sm text-gray-600 mb-4">
+						Stripe is not properly configured. Please check your environment variables.
+					</p>
+					<div className="text-xs text-gray-500 mb-4">
+						<p>Make sure VITE_STRIPE_PUBLISHABLE_KEY is set in your environment variables.</p>
+						<p>Get your key from: https://dashboard.stripe.com/apikeys</p>
+					</div>
+				</div>
+			</div>
+		);
+	}
 
 	// Show loading state
 	if (loading || isInitializing) {

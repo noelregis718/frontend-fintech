@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { motion } from 'framer-motion';
+import { motion, AnimatePresence } from 'framer-motion';
+import { createPortal } from 'react-dom';
 import { User as UserIcon, Camera, CreditCard, Settings, Shield, Calendar, Phone, Mail, MapPin, Edit, Plus, CheckCircle, Clock, Save, X, Lock, Eye, EyeOff, Loader2, Target, LogOut, ArrowLeft, Search, Home, Building2 } from 'lucide-react';
 import { useAuth } from '../services/auth/AuthContext';
 import { PlaidService } from '../services/api/plaidService';
@@ -103,6 +104,27 @@ export default function User() {
   
   // Institution search modal state
   const [isInstitutionSearchOpen, setIsInstitutionSearchOpen] = useState(false);
+  
+  // Bank connection confirmation modal state
+  const [showBankConnectionModal, setShowBankConnectionModal] = useState(false);
+  const [shouldOpenPlaid, setShouldOpenPlaid] = useState(false);
+  const plaidLinkRef = useRef(null);
+  
+  // Auto-trigger PlaidLink when user confirms
+  useEffect(() => {
+    if (shouldOpenPlaid) {
+      // Small delay to ensure PlaidLink component has rendered
+      const timer = setTimeout(() => {
+        // Find the PlaidLink button and click it
+        const plaidButton = plaidLinkRef.current?.querySelector('button');
+        if (plaidButton) {
+          plaidButton.click();
+        }
+      }, 100);
+      return () => clearTimeout(timer);
+    }
+  }, [shouldOpenPlaid]);
+  
   const [autoSavingsEnabled, setAutoSavingsEnabled] = useState(true);
   const [splitEngineEnabled, setSplitEngineEnabled] = useState(true);
   
@@ -301,7 +323,7 @@ export default function User() {
         id: 2,
         type: 'account',
         title: 'Connected bank account',
-        description: `${userPlaidAccounts[0].institution_name || userPlaidAccounts[0].name || 'Bank'} account linked`,
+        description: `${userPlaidAccounts[0].institution_name || userPlaidAccounts[0].institution?.name || 'Bank'} account linked`,
         timestamp: '1w ago',
         icon: CreditCard,
         color: 'green'
@@ -1132,11 +1154,12 @@ export default function User() {
   
   try {
     const financialContext = useFinancialDataContext();
-    userPlaidAccounts = financialContext.plaidItems?.items || [];
-    userPlaidTotal = financialContext.plaidItems?.total || 0;
-    userPlaidLoading = financialContext.plaidItems?.loading || false;
-    userPlaidError = financialContext.plaidItems?.error || null;
-    refetchUserPlaid = financialContext.refetchPlaidItems || (() => {});
+    // Use plaidAccounts for detailed account information
+    userPlaidAccounts = financialContext.plaidAccounts || [];
+    userPlaidTotal = financialContext.plaidTotalBalance || 0;
+    userPlaidLoading = financialContext.plaidLoading || false;
+    userPlaidError = financialContext.plaidError || null;
+    refetchUserPlaid = financialContext.refetchPlaid || (() => {});
   } catch (error) {
     console.log('FinancialDataContext not available, using fallbacks');
   }
@@ -1160,31 +1183,42 @@ export default function User() {
     try {
       console.log('🔄 Fetching mortgage/liabilities data...');
       
-      // Get the first available Plaid item ID
-      let plaidItemId = null;
-      if (userPlaidAccounts && userPlaidAccounts.length > 0) {
-        plaidItemId = userPlaidAccounts[0].item_id || userPlaidAccounts[0].id;
+      // Get Plaid items to get the item IDs
+      const itemsResponse = await PlaidService.getItems();
+      if (!itemsResponse.success || !itemsResponse.data) {
+        throw new Error('No connected Plaid accounts found. Please connect a bank account first.');
       }
-      
+
+      const items = itemsResponse.data.items || itemsResponse.data.data || itemsResponse.data || [];
+      if (items.length === 0) {
+        throw new Error('No connected Plaid accounts found. Please connect a bank account first.');
+      }
+
+      // Use the first Plaid item ID for now (can be enhanced to show data for all items)
+      const plaidItemId = items[0].item_id || items[0].id;
       if (!plaidItemId) {
-        // Try to get from PlaidService.getItems()
-        const itemsResponse = await PlaidService.getItems();
-        if (itemsResponse.success && itemsResponse.data && itemsResponse.data.length > 0) {
-          plaidItemId = itemsResponse.data[0].item_id || itemsResponse.data[0].id;
-        }
+        throw new Error('No valid Plaid item ID found.');
       }
       
-      if (!plaidItemId) {
-        throw new Error('No connected Plaid accounts found');
-      }
-      
+      console.log('🔄 Fetching liabilities data for item:', plaidItemId);
       const response = await PlaidService.getLiabilities(plaidItemId);
       
       if (response.success) {
-        setMortgageData(response.data);
+        setMortgageData({
+          ...response.data,
+          available: true,
+          plaidItemId: plaidItemId
+        });
         console.log('✅ Mortgage data fetched successfully:', response.data);
+        toast.success('Mortgage data loaded successfully!');
       } else {
-        throw new Error(response.error || 'Failed to fetch mortgage data');
+        // If liabilities endpoint doesn't exist, show a message that this feature is not yet available
+        console.warn('⚠️ Liabilities endpoint not available:', response.error);
+        setMortgageData({
+          message: 'Mortgage and liabilities data is not yet available. This feature will be added soon.',
+          available: false
+        });
+        toast.success('Mortgage data feature is coming soon!');
       }
     } catch (error) {
       console.error('❌ Error fetching mortgage data:', error);
@@ -1200,31 +1234,43 @@ export default function User() {
     try {
       console.log('🔄 Fetching recurring transactions data...');
       
-      // Get the first available Plaid item ID
-      let plaidItemId = null;
-      if (userPlaidAccounts && userPlaidAccounts.length > 0) {
-        plaidItemId = userPlaidAccounts[0].item_id || userPlaidAccounts[0].id;
+      // Get Plaid items to get the item IDs
+      const itemsResponse = await PlaidService.getItems();
+      if (!itemsResponse.success || !itemsResponse.data) {
+        throw new Error('No connected Plaid accounts found. Please connect a bank account first.');
       }
-      
+
+      const items = itemsResponse.data.items || itemsResponse.data.data || itemsResponse.data || [];
+      if (items.length === 0) {
+        throw new Error('No connected Plaid accounts found. Please connect a bank account first.');
+      }
+
+      // Use the first Plaid item ID for now (can be enhanced to show data for all items)
+      const plaidItemId = items[0].item_id || items[0].id;
       if (!plaidItemId) {
-        // Try to get from PlaidService.getItems()
-        const itemsResponse = await PlaidService.getItems();
-        if (itemsResponse.success && itemsResponse.data && itemsResponse.data.length > 0) {
-          plaidItemId = itemsResponse.data[0].item_id || itemsResponse.data[0].id;
-        }
+        throw new Error('No valid Plaid item ID found.');
       }
       
-      if (!plaidItemId) {
-        throw new Error('No connected Plaid accounts found');
-      }
-      
+      console.log('🔄 Fetching recurring transactions data for item:', plaidItemId);
       const response = await PlaidService.getRecurringTransactions(plaidItemId);
       
       if (response.success) {
-        setRecurringData(response.data);
+        setRecurringData({
+          ...response.data,
+          available: true,
+          plaidItemId: plaidItemId
+        });
         console.log('✅ Recurring transactions data fetched successfully:', response.data);
+        toast.success('Recurring transactions loaded successfully!');
       } else {
-        throw new Error(response.error || 'Failed to fetch recurring transactions data');
+        // If recurring transactions endpoint doesn't exist, show a message that this feature is not yet available
+        console.warn('⚠️ Recurring transactions endpoint not available:', response.error);
+        setRecurringData({
+          message: 'Recurring transactions data is not yet available. This feature will be added soon.',
+          available: false,
+          description: 'This feature will analyze your transaction history to identify recurring bills, subscriptions, and salary payments.'
+        });
+        toast.success('Recurring transactions feature is coming soon!');
       }
     } catch (error) {
       console.error('❌ Error fetching recurring transactions data:', error);
@@ -1773,6 +1819,7 @@ export default function User() {
         <div className="bg-white rounded-2xl p-6 mb-4 shadow-sm border border-gray-100">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-lg font-bold text-gray-900">Bank Connections</h2>
+            <div className="flex items-center gap-2">
             <Button
               variant="outline"
               size="sm"
@@ -1782,53 +1829,181 @@ export default function User() {
               <Search className="w-4 h-4" />
               Search Banks
             </Button>
+            </div>
           </div>
           <p className="text-gray-600 mb-4">Connect your bank account securely via Plaid.</p>
           <div className="space-y-4">
-            <PlaidLink 
-              onSuccess={async (...args) => {
-                await handlePlaidSuccess(...args);
-                // Refresh connected accounts after successful link
-                try { await refetchUserPlaid(); } catch {}
-              }} 
-              onError={handlePlaidError} 
-            />
+            {/* Custom button that opens confirmation modal */}
+            <Button
+              onClick={() => setShowBankConnectionModal(true)}
+              className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-semibold"
+            >
+              <CreditCard className="w-5 h-5 mr-2" />
+              Connect Bank Account
+            </Button>
 
-            {/* Connected Accounts List */}
-            <div className="mt-4">
-              <div className="flex items-center justify-between mb-2">
+            {/* Conditionally render PlaidLink when user confirms - it will auto-open when ready */}
+            {shouldOpenPlaid && (
+              <div ref={plaidLinkRef} style={{ display: 'none' }}>
+                <PlaidLink 
+                  onSuccess={async (...args) => {
+                    await handlePlaidSuccess(...args);
+                    setShouldOpenPlaid(false);
+                    // Refresh connected accounts after successful link
+                    try { await refetchUserPlaid(); } catch {}
+                  }} 
+                  onError={(error) => {
+                    handlePlaidError(error);
+                    setShouldOpenPlaid(false);
+                  }}
+                />
+              </div>
+            )}
+
+            {/* Bank Connection Confirmation Modal - Full Screen Overlay */}
+            {showBankConnectionModal && createPortal(
+              <AnimatePresence mode="wait">
+                <motion.div
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
+                  onClick={() => setShowBankConnectionModal(false)}
+                >
+                  <motion.div
+                    initial={{ scale: 0.95, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    exit={{ scale: 0.95, opacity: 0 }}
+                    className="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="flex justify-between items-start mb-4">
+                      <h3 className="text-xl font-bold text-gray-900">New Bank Account?</h3>
+                      <button 
+                        onClick={() => setShowBankConnectionModal(false)}
+                        className="text-gray-400 hover:text-gray-600"
+                      >
+                        <X className="w-5 h-5" />
+                      </button>
+                    </div>
+                    <p className="text-gray-600 mb-6">
+                      Are you connecting a new bank account?
+                    </p>
+                    <div className="flex gap-3">
+                      <Button
+                        onClick={() => {
+                          setShowBankConnectionModal(false);
+                          setShouldOpenPlaid(true);
+                        }}
+                        className="flex-1 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white"
+                      >
+                        Yes
+                      </Button>
+                      <Button
+                        onClick={() => setShowBankConnectionModal(false)}
+                        variant="outline"
+                        className="flex-1"
+                      >
+                        No
+                      </Button>
+                    </div>
+                  </motion.div>
+                </motion.div>
+              </AnimatePresence>,
+              document.body
+            )}
+
+            {/* Connected Accounts Summary */}
+            <div className="mt-4 mb-4">
+              <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg">
                 <div className="text-sm text-gray-600">
                   {userPlaidLoading ? 'Loading accounts…' : `${userPlaidAccounts?.length || 0} bank account${(userPlaidAccounts?.length||0) !== 1 ? 's' : ''} connected`}
                 </div>
                 <div className="text-sm font-semibold text-gray-900">
-                  Total: ${ (userPlaidTotal || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }) }
+                  Total Balance: ${ (userPlaidTotal || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }) }
                 </div>
               </div>
 
-              {/* Intentionally hide the generic failure line from UI */}
-              {false && userPlaidError && (
-                <div className="text-sm text-red-600">Failed to load accounts</div>
+              {/* Error Display */}
+              {userPlaidError && (
+                <div className="mt-2 p-3 bg-red-50 border border-red-200 rounded-lg">
+                  <div className="text-sm text-red-600">Failed to load accounts: {userPlaidError}</div>
+                </div>
               )}
 
-              <div className="divide-y divide-gray-100 border rounded-xl">
-                {(userPlaidAccounts || []).map((acc, idx) => (
-                  <div key={acc.account_id || acc.item_id || idx} className="flex items-center justify-between p-3">
-                    <div className="min-w-0">
-                      <div className="font-medium text-gray-900 truncate">{acc.institution_name || 'Bank'} — {acc.account_name || 'Account'}</div>
-                      <div className="text-xs text-gray-500">{acc.type || ''}{acc.subtype ? ` • ${acc.subtype}` : ''}</div>
+              {/* Connected Accounts List */}
+              {userPlaidAccounts && userPlaidAccounts.length > 0 ? (
+                <div className="mt-4 space-y-3">
+                  {userPlaidAccounts.map((account, idx) => (
+                    <div key={account.account_id || account.id || idx} className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow">
+                      <div className="flex items-start justify-between">
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-3 mb-2">
+                            <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+                              <Building2 className="w-5 h-5 text-blue-600" />
                     </div>
-                    <div className="text-right">
-                      <div className="text-sm font-semibold text-gray-900">${(acc.current_balance ?? acc.balance ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</div>
-                      <div className="text-xs text-gray-500">Available: ${(acc.available_balance ?? acc.balance ?? 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</div>
-                      <div className="mt-2 flex gap-2 justify-end">
+                            <div className="min-w-0 flex-1">
+                              <div className="font-semibold text-gray-900 truncate">
+                                {account.institution_name || account.institution?.name || 'Bank'}
+                              </div>
+                              <div className="text-sm text-gray-600 truncate">
+                                {account.name || account.account_name || 'Account'}
+                              </div>
+                            </div>
+                          </div>
+                          
+                          <div className="grid grid-cols-2 gap-4 mt-3">
+                            <div>
+                              <div className="text-xs text-gray-500 uppercase tracking-wide">Account Type</div>
+                              <div className="text-sm font-medium text-gray-900 capitalize">
+                                {account.type || 'Unknown'} {account.subtype ? `• ${account.subtype}` : ''}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-xs text-gray-500 uppercase tracking-wide">Account Number</div>
+                              <div className="text-sm font-medium text-gray-900">
+                                •••• {account.mask || '****'}
+                              </div>
+                            </div>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-4 mt-3">
+                            <div>
+                              <div className="text-xs text-gray-500 uppercase tracking-wide">Current Balance</div>
+                              <div className="text-lg font-bold text-gray-900">
+                                ${(account.balances?.current || account.current_balance || account.balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                              </div>
+                            </div>
+                            <div>
+                              <div className="text-xs text-gray-500 uppercase tracking-wide">Available Balance</div>
+                              <div className="text-lg font-bold text-green-600">
+                                ${(account.balances?.available || account.available_balance || account.balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                              </div>
+                            </div>
+                          </div>
+
+                          {account.is_active !== undefined && (
+                            <div className="mt-3">
+                              <div className="text-xs text-gray-500 uppercase tracking-wide">Status</div>
+                              <div className="flex items-center gap-2">
+                                <div className={`w-2 h-2 rounded-full ${account.is_active ? 'bg-green-500' : 'bg-red-500'}`}></div>
+                                <span className="text-sm font-medium text-gray-900">
+                                  {account.is_active ? 'Active' : 'Inactive'}
+                                </span>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+
+                        <div className="ml-4 flex flex-col gap-2">
                         <button
                           onClick={async () => {
-                            if (!window.confirm(`Disconnect ${acc.institution_name || 'this bank'}?`)) return;
+                              if (!window.confirm(`Are you sure you want to disconnect ${account.institution_name || account.institution?.name || 'this bank account'}?`)) return;
                             try {
-                              // Determine the correct Plaid item id (STRICT: must be an item id)
-                              let plaidItemId = acc.item_id || null;
+                                // Determine the correct Plaid item id
+                                let plaidItemId = account.item_id || null;
                               if (!plaidItemId) {
-                                // Fallback: fetch items list and safely normalize to an array before searching
+                                  // Fallback: fetch items list and find matching item
                                 const itemsRes = await PlaidService.getItems();
                                 let items = [];
                                 const raw = itemsRes?.data;
@@ -1838,33 +2013,33 @@ export default function User() {
                                 else if (Array.isArray(itemsRes?.items)) items = itemsRes.items;
                                 else items = [];
 
-                                const instName = acc.institution_name || acc.institution?.name || '';
+                                  const instName = account.institution_name || account.institution?.name || '';
                                 let match = Array.isArray(items) ? items.find(it => (it.institution_name || it.name || it.institution?.name) === instName) : null;
                                 if (!match && Array.isArray(items)) {
-                                  // Fallback: try matching by account id inside item accounts
-                                  const targetAccountId = acc.account_id || acc.id || '';
+                                    const targetAccountId = account.account_id || account.id || '';
                                   match = items.find(it => Array.isArray(it.accounts) && it.accounts.some(a => (a.account_id || a.id) === targetAccountId));
                                 }
                                 plaidItemId = match?.item_id || match?.id || null;
                               }
+                                
                               if (!plaidItemId) {
                                 return toast.error('Missing Plaid item id for this connection. Please refresh and try again.');
                               }
 
                               const res = await PlaidService.removeItem(plaidItemId);
                               if (res.success) {
-                                toast.success('Bank disconnected');
+                                  toast.success('Bank account disconnected successfully');
                                 try { await refetchUserPlaid(); } catch {}
-                                // Notify dashboard/widgets to refresh transactions now that a connection is removed
+                                  // Notify dashboard/widgets to refresh transactions
                                 try { window.dispatchEvent(new CustomEvent('ankfin:transactions:refresh')); } catch {}
                               } else {
-                                toast.error(res.error || 'Failed to disconnect');
+                                  toast.error(res.error || 'Failed to disconnect account');
                               }
                             } catch (e) {
-                              toast.error(e?.response?.data?.message || e?.message || 'Failed to disconnect');
+                                toast.error(e?.response?.data?.message || e?.message || 'Failed to disconnect account');
                             }
                           }}
-                          className="px-2 py-1 text-xs rounded bg-red-50 text-red-600 hover:bg-red-100 border border-red-200"
+                            className="px-3 py-2 text-xs font-medium rounded-lg bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 transition-colors"
                         >
                           Disconnect
                         </button>
@@ -1873,6 +2048,13 @@ export default function User() {
                   </div>
                 ))}
               </div>
+              ) : !userPlaidLoading ? (
+                <div className="mt-4 p-6 text-center bg-gray-50 rounded-xl border-2 border-dashed border-gray-300">
+                  <Building2 className="w-12 h-12 text-gray-400 mx-auto mb-3" />
+                  <div className="text-sm text-gray-500">No bank accounts connected yet</div>
+                  <div className="text-xs text-gray-400 mt-1">Connect your first bank account to get started</div>
+                </div>
+              ) : null}
             </div>
           </div>
         </div>
@@ -2523,27 +2705,96 @@ export default function User() {
 
                 {mortgageData && (
                   <div className="space-y-6">
-                    <div className="bg-gray-50 rounded-xl p-4">
-                      <h4 className="font-semibold text-gray-900 mb-2">Endpoint Information</h4>
-                      <p className="text-sm text-gray-600 mb-2"><strong>Endpoint:</strong> /api/plaid/liabilities</p>
-                      <p className="text-sm text-gray-600"><strong>Description:</strong> Get liabilities data (credit cards, mortgages, student loans). Returns detailed liability information for all connected accounts.</p>
+                    {mortgageData.available === false ? (
+                      <div className="text-center py-8">
+                        <div className="w-16 h-16 bg-yellow-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                          <CreditCard className="w-8 h-8 text-yellow-600" />
+                        </div>
+                        <h3 className="text-lg font-semibold text-gray-900 mb-2">Feature Coming Soon</h3>
+                        <p className="text-gray-600 mb-4">{mortgageData.message}</p>
+                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                          <p className="text-sm text-blue-800">
+                            <strong>Note:</strong> The mortgage and liabilities data feature is currently being developed. 
+                            This will allow you to view your credit cards, mortgages, and student loans from your connected bank accounts.
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="bg-green-50 border border-green-200 rounded-xl p-4 mb-4">
+                          <div className="flex items-center gap-2 mb-2">
+                            <CreditCard className="w-5 h-5 text-green-600" />
+                            <h4 className="font-semibold text-green-900">Mortgage & Liabilities Data</h4>
+                          </div>
+                          <p className="text-sm text-green-700">
+                            Successfully loaded from Plaid Item ID: <code className="bg-green-100 px-2 py-1 rounded text-xs">{mortgageData.plaidItemId}</code>
+                          </p>
                     </div>
 
-                    <div className="bg-white border border-gray-200 rounded-xl p-4">
-                      <h4 className="font-semibold text-gray-900 mb-4">Liabilities Data</h4>
-                      <pre className="bg-gray-100 rounded-lg p-4 text-sm overflow-x-auto">
+                        {/* Display actual liabilities data */}
+                        <div className="space-y-4">
+                          {mortgageData.liabilities && Array.isArray(mortgageData.liabilities) && mortgageData.liabilities.length > 0 ? (
+                            mortgageData.liabilities.map((liability, index) => (
+                              <div key={index} className="bg-white border border-gray-200 rounded-xl p-4">
+                                <div className="flex items-center justify-between mb-2">
+                                  <h5 className="font-semibold text-gray-900">{liability.type || 'Liability'}</h5>
+                                  <span className="text-sm text-gray-500">{liability.account_id || 'N/A'}</span>
+                                </div>
+                                <div className="grid grid-cols-2 gap-4 text-sm">
+                                  <div>
+                                    <span className="text-gray-600">Current Balance:</span>
+                                    <p className="font-semibold text-gray-900">
+                                      ${liability.balance?.current || liability.current_balance || '0.00'}
+                                    </p>
+                                  </div>
+                                  <div>
+                                    <span className="text-gray-600">Available Credit:</span>
+                                    <p className="font-semibold text-gray-900">
+                                      ${liability.balance?.available || liability.available_credit || 'N/A'}
+                                    </p>
+                                  </div>
+                                  {liability.apr && (
+                                    <div>
+                                      <span className="text-gray-600">APR:</span>
+                                      <p className="font-semibold text-gray-900">{liability.apr}%</p>
+                                    </div>
+                                  )}
+                                  {liability.minimum_payment && (
+                                    <div>
+                                      <span className="text-gray-600">Min Payment:</span>
+                                      <p className="font-semibold text-gray-900">${liability.minimum_payment}</p>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                            ))
+                          ) : (
+                            <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 text-center">
+                              <p className="text-yellow-800">No liabilities data found for this account.</p>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Raw data for debugging */}
+                        <details className="mt-4">
+                          <summary className="cursor-pointer text-sm text-gray-600 hover:text-gray-800">
+                            View Raw Data
+                          </summary>
+                          <pre className="bg-gray-100 rounded-lg p-4 text-xs overflow-x-auto mt-2">
                         {JSON.stringify(mortgageData, null, 2)}
                       </pre>
-                    </div>
+                        </details>
 
-                    <div className="flex justify-end">
+                        <div className="flex justify-end mt-4">
                       <button
                         onClick={fetchMortgageData}
-                        className="bg-gray-100 hover:bg-gray-200 text-gray-800 border border-gray-300 px-4 py-2 rounded-lg transition-all font-medium text-sm"
+                            className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg transition-all font-medium text-sm"
                       >
                         Refresh Data
                       </button>
                     </div>
+                      </>
+                    )}
                   </div>
                 )}
               </div>
@@ -2595,27 +2846,130 @@ export default function User() {
 
                 {recurringData && (
                   <div className="space-y-6">
-                    <div className="bg-gray-50 rounded-xl p-4">
-                      <h4 className="font-semibold text-gray-900 mb-2">Endpoint Information</h4>
-                      <p className="text-sm text-gray-600 mb-2"><strong>Endpoint:</strong> /api/plaid/recurring</p>
-                      <p className="text-sm text-gray-600"><strong>Description:</strong> Get recurring transaction streams (bills/subscriptions). Returns inflow streams (salary) and outflow streams (subscriptions/recurring bills).</p>
+                    {recurringData.available === false ? (
+                      <div className="text-center py-8">
+                        <div className="w-16 h-16 bg-yellow-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                          <Clock className="w-8 h-8 text-yellow-600" />
+                        </div>
+                        <h3 className="text-lg font-semibold text-gray-900 mb-2">Feature Coming Soon</h3>
+                        <p className="text-gray-600 mb-4">{recurringData.message}</p>
+                        {recurringData.description && (
+                          <p className="text-gray-500 text-sm mb-4">{recurringData.description}</p>
+                        )}
+                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+                          <p className="text-sm text-blue-800">
+                            <strong>Note:</strong> The recurring transactions feature is currently being developed. 
+                            This will allow you to view your recurring bills, subscriptions, and salary payments from your connected bank accounts.
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="bg-green-50 border border-green-200 rounded-xl p-4 mb-4">
+                          <div className="flex items-center gap-2 mb-2">
+                            <Clock className="w-5 h-5 text-green-600" />
+                            <h4 className="font-semibold text-green-900">Recurring Transactions Data</h4>
+                          </div>
+                          <p className="text-sm text-green-700">
+                            Successfully loaded from Plaid Item ID: <code className="bg-green-100 px-2 py-1 rounded text-xs">{recurringData.plaidItemId}</code>
+                          </p>
                     </div>
 
-                    <div className="bg-white border border-gray-200 rounded-xl p-4">
-                      <h4 className="font-semibold text-gray-900 mb-4">Recurring Transactions Data</h4>
-                      <pre className="bg-gray-100 rounded-lg p-4 text-sm overflow-x-auto">
+                        {/* Display actual recurring transactions data */}
+                        <div className="space-y-4">
+                          {/* Inflow streams (salary, income) */}
+                          {recurringData.inflow_streams && Array.isArray(recurringData.inflow_streams) && recurringData.inflow_streams.length > 0 && (
+                            <div>
+                              <h5 className="font-semibold text-gray-900 mb-3 flex items-center gap-2">
+                                <span className="w-2 h-2 bg-green-500 rounded-full"></span>
+                                Income Streams
+                              </h5>
+                              <div className="space-y-3">
+                                {recurringData.inflow_streams.map((stream, index) => (
+                                  <div key={index} className="bg-white border border-gray-200 rounded-xl p-4">
+                                    <div className="flex items-center justify-between mb-2">
+                                      <h6 className="font-medium text-gray-900">{stream.description || 'Income Stream'}</h6>
+                                      <span className="text-sm text-green-600 font-semibold">
+                                        ${stream.average_amount || stream.amount || '0.00'}
+                                      </span>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-4 text-sm">
+                                      <div>
+                                        <span className="text-gray-600">Frequency:</span>
+                                        <p className="font-medium text-gray-900">{stream.frequency || 'Unknown'}</p>
+                                      </div>
+                                      <div>
+                                        <span className="text-gray-600">Account:</span>
+                                        <p className="font-medium text-gray-900">{stream.account_id || 'N/A'}</p>
+                                      </div>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* Outflow streams (bills, subscriptions) */}
+                          {recurringData.outflow_streams && Array.isArray(recurringData.outflow_streams) && recurringData.outflow_streams.length > 0 && (
+                            <div>
+                              <h5 className="font-semibold text-gray-900 mb-3 flex items-center gap-2">
+                                <span className="w-2 h-2 bg-red-500 rounded-full"></span>
+                                Recurring Bills & Subscriptions
+                              </h5>
+                              <div className="space-y-3">
+                                {recurringData.outflow_streams.map((stream, index) => (
+                                  <div key={index} className="bg-white border border-gray-200 rounded-xl p-4">
+                                    <div className="flex items-center justify-between mb-2">
+                                      <h6 className="font-medium text-gray-900">{stream.description || 'Recurring Bill'}</h6>
+                                      <span className="text-sm text-red-600 font-semibold">
+                                        -${stream.average_amount || stream.amount || '0.00'}
+                                      </span>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-4 text-sm">
+                                      <div>
+                                        <span className="text-gray-600">Frequency:</span>
+                                        <p className="font-medium text-gray-900">{stream.frequency || 'Unknown'}</p>
+                                      </div>
+                                      <div>
+                                        <span className="text-gray-600">Account:</span>
+                                        <p className="font-medium text-gray-900">{stream.account_id || 'N/A'}</p>
+                                      </div>
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+
+                          {/* If no streams found */}
+                          {(!recurringData.inflow_streams || recurringData.inflow_streams.length === 0) && 
+                           (!recurringData.outflow_streams || recurringData.outflow_streams.length === 0) && (
+                            <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 text-center">
+                              <p className="text-yellow-800">No recurring transactions found for this account.</p>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Raw data for debugging */}
+                        <details className="mt-4">
+                          <summary className="cursor-pointer text-sm text-gray-600 hover:text-gray-800">
+                            View Raw Data
+                          </summary>
+                          <pre className="bg-gray-100 rounded-lg p-4 text-xs overflow-x-auto mt-2">
                         {JSON.stringify(recurringData, null, 2)}
                       </pre>
-                    </div>
+                        </details>
 
-                    <div className="flex justify-end">
+                        <div className="flex justify-end mt-4">
                       <button
                         onClick={fetchRecurringData}
-                        className="bg-gray-100 hover:bg-gray-200 text-gray-800 border border-gray-300 px-4 py-2 rounded-lg transition-all font-medium text-sm"
+                            className="bg-indigo-600 hover:bg-indigo-700 text-white px-4 py-2 rounded-lg transition-all font-medium text-sm"
                       >
                         Refresh Data
                       </button>
                     </div>
+                      </>
+                    )}
                   </div>
                 )}
               </div>

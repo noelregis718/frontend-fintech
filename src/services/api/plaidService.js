@@ -274,7 +274,7 @@ export class PlaidService {
 		
 		try {
 			const endpoint = plaidItemId 
-				? `/plaid/items/${plaidItemId}/liabilities`
+				? `/plaid/liabilities/${plaidItemId}`
 				: '/plaid/liabilities';
 			const response = await apiClient.get(endpoint);
 			
@@ -288,10 +288,138 @@ export class PlaidService {
 		} catch (error) {
 			console.error('❌ PlaidService.getLiabilities - Error:', error.response?.data || error.message);
 			
+			// Check if it's a 404 error (endpoint doesn't exist)
+			if (error.response?.status === 404) {
+				return {
+					success: false,
+					data: null,
+					error: 'The route GET /api/plaid/liabilities does not exist'
+				};
+			}
+			
 			return {
 				success: false,
 				data: null,
 				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to fetch liabilities data'
+			};
+		}
+	}
+
+	// Sync Transactions for a Specific Plaid Item - Backend proxy only
+	static async syncItemTransactions(plaidItemId, payload = {}) {
+		console.log('🚀 PlaidService.syncItemTransactions - Backend proxy only');
+		
+		try {
+			const response = await apiClient.post(`/plaid/items/${plaidItemId}/sync`, payload);
+			
+			console.log('✅ PlaidService.syncItemTransactions - Success:', response.data);
+			
+			return {
+				success: true,
+				data: response.data,
+				message: 'Transactions synced successfully'
+			};
+		} catch (error) {
+			console.error('❌ PlaidService.syncItemTransactions - Error:', error.response?.data || error.message);
+			
+			return {
+				success: false,
+				data: null,
+				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to sync transactions'
+			};
+		}
+	}
+
+	// Get All Transactions from All Connected Bank Accounts - Backend proxy only
+	static async getAllTransactions(payload = {}) {
+		console.log('🚀 PlaidService.getAllTransactions - Backend proxy only');
+		
+		try {
+			// First get all Plaid items
+			const itemsResponse = await PlaidService.getItems();
+			if (!itemsResponse.success || !itemsResponse.data) {
+				return {
+					success: false,
+					data: null,
+					error: 'No Plaid items found'
+				};
+			}
+
+			const items = itemsResponse.data.items || itemsResponse.data.data || itemsResponse.data || [];
+			if (items.length === 0) {
+				return {
+					success: true,
+					data: { data: [] },
+					message: 'No Plaid items found'
+				};
+			}
+
+			// For each item, get its accounts (without transactions for now)
+			const allAccounts = [];
+			
+			for (const item of items) {
+				const itemId = item.item_id || item.id;
+				if (!itemId) continue;
+
+				try {
+					// Get accounts for this item
+					const accountsResponse = await PlaidService.getItemAccounts(itemId);
+					if (accountsResponse.success && accountsResponse.data) {
+						const accounts = accountsResponse.data.accounts || accountsResponse.data.data || accountsResponse.data || [];
+						
+						// Add item_id to each account and empty transactions array for now
+						const accountsWithItemId = accounts.map(account => ({
+							...account,
+							item_id: itemId,
+							transactions: [] // Empty for now since transaction endpoints don't exist
+						}));
+
+						allAccounts.push(...accountsWithItemId);
+					}
+				} catch (itemError) {
+					console.warn(`⚠️ Failed to fetch accounts for item ${itemId}:`, itemError);
+				}
+			}
+
+			console.log('✅ PlaidService.getAllTransactions - Success:', { data: allAccounts });
+			
+			return {
+				success: true,
+				data: { data: allAccounts },
+				message: 'All accounts fetched successfully (transactions not available yet)'
+			};
+		} catch (error) {
+			console.error('❌ PlaidService.getAllTransactions - Error:', error.response?.data || error.message);
+			
+			return {
+				success: false,
+				data: null,
+				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to fetch all transactions'
+			};
+		}
+	}
+
+	// Get Transactions for a Specific Connected Bank Account - Backend proxy only
+	static async getItemTransactions(plaidItemId, payload = {}) {
+		console.log('🚀 PlaidService.getItemTransactions - Backend proxy only');
+		
+		try {
+			// Since Plaid transaction endpoints don't exist yet, return empty array
+			// This will be implemented when the backend provides the endpoints
+			console.warn('⚠️ PlaidService.getItemTransactions: Transaction endpoints not available yet');
+			
+			return {
+				success: true,
+				data: [],
+				message: 'Transactions not available yet - endpoints under development'
+			};
+		} catch (error) {
+			console.error('❌ PlaidService.getItemTransactions - Error:', error.response?.data || error.message);
+			
+			return {
+				success: false,
+				data: null,
+				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to fetch transactions'
 			};
 		}
 	}
@@ -302,7 +430,7 @@ export class PlaidService {
 		
 		try {
 			const endpoint = plaidItemId 
-				? `/plaid/items/${plaidItemId}/recurring`
+				? `/plaid/recurring/${plaidItemId}`
 				: '/plaid/recurring';
 			const response = await apiClient.get(endpoint);
 			
@@ -315,6 +443,15 @@ export class PlaidService {
 			};
 		} catch (error) {
 			console.error('❌ PlaidService.getRecurringTransactions - Error:', error.response?.data || error.message);
+			
+			// Check if it's a 404 error (endpoint doesn't exist)
+			if (error.response?.status === 404) {
+				return {
+					success: false,
+					data: null,
+					error: 'The route GET /api/plaid/recurring does not exist'
+				};
+			}
 			
 			return {
 				success: false,

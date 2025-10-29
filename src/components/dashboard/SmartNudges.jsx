@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { Badge } from "../ui/badge";
 import apiClient from '../../services/api/apiClient';
 import { TransactionService } from '../../services/api/transactionService';
+import { PlaidService } from '../../services/api/plaidService';
 import toast from 'react-hot-toast';
 import { 
   Gift, 
@@ -367,71 +368,103 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
   const allowedAccountIds = React.useMemo(() => new Set((plaidAccounts || []).map(a => a.account_id || a.id).filter(Boolean)), [plaidAccounts]);
   const allowedItemIds = React.useMemo(() => new Set((plaidAccounts || []).map(a => a.item_id || a.plaid_item_id || a.itemId).filter(Boolean)), [plaidAccounts]);
 
-  const fetchTransactions = React.useCallback(async () => {
+  const syncAndFetchTransactions = React.useCallback(async () => {
     setTxLoading(true);
     setTxError(null);
     try {
-      // Prefer sorting by date; backend rejects unknown sortBy values
-      let endpoint = '/transactions?limit=50&offset=0&sortBy=date&sortOrder=desc';
-      let res;
-      try {
-        res = await apiClient.get(endpoint);
-      } catch (err) {
-        // Fallback to a minimal query if server validation fails
-        endpoint = '/transactions?limit=50&offset=0';
-        res = await apiClient.get(endpoint);
+      console.log('🔄 SmartNudges: Fetching transactions using the working method...');
+      
+      // Simple approach: Just fetch from /transactions endpoint
+      // The backend should return ALL transactions (Plaid + receipts + manual) merged
+      const response = await TransactionService.getTransactions({ 
+        limit: 200, 
+        offset: 0,
+        sortBy: 'date',
+        sortOrder: 'desc'
+      });
+      
+      console.log('✅ SmartNudges: Raw response:', response);
+      
+      // Extract transactions from various possible response structures
+      let transactions = [];
+      const data = response?.data;
+      
+      if (Array.isArray(data)) {
+        transactions = data;
+      } else if (data?.transactions && Array.isArray(data.transactions)) {
+        transactions = data.transactions;
+      } else if (data?.data?.transactions && Array.isArray(data.data.transactions)) {
+        transactions = data.data.transactions;
+      } else if (data?.data && Array.isArray(data.data)) {
+        transactions = data.data;
       }
-      let list = res?.data?.data?.transactions || res?.data?.transactions || [];
-      list = Array.isArray(list) ? list : [];
-      // Filter by currently connected Plaid accounts (but keep receipt transactions)
-      try {
-        if (allowedAccountIds.size > 0 || allowedItemIds.size > 0) {
-          list = list.filter(tx => {
-            // Always include receipt transactions
-            if (tx.source === 'receipt' || tx.isReceipt) {
-              return true;
-            }
-            
-            const txAccountId = tx.account_id || tx.accountId || tx.account?.account_id || tx.account?.id || null;
-            const txItemId = tx.item_id || tx.plaid_item_id || tx.itemId || tx.account?.item_id || null;
-            if (txAccountId && allowedAccountIds.size > 0) return allowedAccountIds.has(txAccountId);
-            if (txItemId && allowedItemIds.size > 0) return allowedItemIds.has(txItemId);
-            // If we can't determine ownership, hide it to avoid showing stale transactions
-            return false;
-          });
+      
+      console.log('✅ SmartNudges: Extracted transactions:', transactions.length);
+      console.log('🔍 SmartNudges: Sample transactions:', transactions.slice(0, 5));
+      
+      // Count by source
+      const plaidCount = transactions.filter(t => 
+        t.source === 'plaid' || 
+        t.item_id || 
+        t.plaid_item_id || 
+        t.account_id || 
+        t.plaid_account_id
+      ).length;
+      const receiptCount = transactions.filter(t => t.source === 'receipt' || t.isReceipt).length;
+      
+      console.log('📊 SmartNudges: Transaction breakdown:', {
+        total: transactions.length,
+        plaid: plaidCount,
+        receipts: receiptCount,
+        other: transactions.length - plaidCount - receiptCount
+      });
+      
+      // Mark sources if not already marked
+      const marked = transactions.map(tx => {
+        if (!tx.source) {
+          if (tx.item_id || tx.plaid_item_id || tx.account_id || tx.plaid_account_id) {
+            return { ...tx, source: 'plaid' };
+          } else if (tx.isReceipt) {
+            return { ...tx, source: 'receipt' };
+          }
         }
-      } catch (_e) {}
-      setTransactions(list);
+        return tx;
+      });
+      
+      setTransactions(marked);
+      
     } catch (err) {
+      console.error('❌ SmartNudges: Error fetching transactions:', err);
+      console.error('❌ Error details:', err.response?.data || err.message);
       setTxError(err?.response?.data?.message || err?.message || 'Failed to load transactions');
       setTransactions([]);
     } finally {
       setTxLoading(false);
     }
-  }, [allowedAccountIds, allowedItemIds]);
+  }, []);
 
   React.useEffect(() => {
     // Only fetch transactions if no passed transactions are provided
     if (!passedTransactions) {
-      fetchTransactions();
+      syncAndFetchTransactions();
     }
     fetchAnalytics();
     const handler = () => {
       if (!passedTransactions) {
-        fetchTransactions();
+        syncAndFetchTransactions();
       }
       fetchAnalytics();
     };
     window.addEventListener('ankfin:transactions:refresh', handler);
     return () => window.removeEventListener('ankfin:transactions:refresh', handler);
-  }, [fetchTransactions, fetchAnalytics, passedTransactions]);
+  }, [syncAndFetchTransactions, fetchAnalytics, passedTransactions]);
 
   // Keep the filter in sync with connected accounts
   React.useEffect(() => {
     if (!passedTransactions) {
-      fetchTransactions();
+      syncAndFetchTransactions();
     }
-  }, [allowedAccountIds, allowedItemIds, passedTransactions, fetchTransactions]);
+  }, [allowedAccountIds, allowedItemIds, passedTransactions, syncAndFetchTransactions]);
 
   return (
     <>
@@ -483,7 +516,9 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
           <div className="flex items-center justify-between mb-1.5">
             <p className="text-sm font-medium text-gray-900">Recent transactions</p>
             <div className="flex items-center gap-3">
-              <button onClick={fetchTransactions} className="text-xs text-indigo-600 hover:underline focus:outline-none">Refresh</button>
+              <button onClick={syncAndFetchTransactions} className="text-xs text-indigo-600 hover:underline focus:outline-none">
+                {displayLoading ? 'Loading...' : 'Refresh'}
+              </button>
             </div>
           </div>
 
@@ -528,6 +563,11 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
                                 Receipt
                               </Badge>
                             )}
+                            {tx.source === 'plaid' && (
+                              <Badge variant="secondary" className="text-[10px] px-1 py-0.5 bg-green-100 text-green-700">
+                                Bank
+                              </Badge>
+                            )}
                             {typeLabel && (
                               <span className="text-[9px] px-1 py-0.5 rounded-full bg-gray-100 text-gray-700 tracking-wide">
                                 {typeLabel.replace(/\b\w/g, c => c.toUpperCase())}
@@ -542,9 +582,9 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
                                 {category}
                               </span>
                             )}
-                            {tx.account_name && (
+                            {(tx.account_name || tx.institution_name) && (
                               <span className="px-1 py-0.5 rounded-full bg-gray-50 text-gray-600 ring-1 ring-gray-200">
-                                {tx.account_name}
+                                {tx.institution_name || tx.account_name}
                               </span>
                             )}
                           </div>

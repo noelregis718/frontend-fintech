@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { useStripePayments } from '../../hooks/useStripePayments';
+import { isStripeConfigured } from '../../config/stripe';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Webhook, Loader2, CheckCircle, AlertCircle } from 'lucide-react';
@@ -89,6 +90,33 @@ export default function StripeWebhookHandler({ className = "" }) {
 		setWebhookData(sampleWebhooks[eventType] || {});
 		toast.success(`Loaded sample ${eventType} webhook data`);
 	};
+
+	// Check if Stripe is properly configured
+	if (!isStripeConfigured) {
+		return (
+			<Card className={`w-full max-w-2xl mx-auto ${className}`}>
+				<CardHeader>
+					<CardTitle className="flex items-center gap-2">
+						<AlertCircle className="w-5 h-5 text-red-600" />
+						Stripe Configuration Error
+					</CardTitle>
+				</CardHeader>
+				<CardContent className="space-y-4">
+					<div className="text-center py-8">
+						<AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
+						<h3 className="text-lg font-semibold text-gray-900 mb-2">Stripe Not Configured</h3>
+						<p className="text-gray-600 mb-4">
+							Stripe is not properly configured. Please check your environment variables.
+						</p>
+						<div className="text-sm text-gray-500 mb-4">
+							<p>Make sure VITE_STRIPE_PUBLISHABLE_KEY is set in your environment variables.</p>
+							<p>Get your key from: https://dashboard.stripe.com/apikeys</p>
+						</div>
+					</div>
+				</CardContent>
+			</Card>
+		);
+	}
 
 	return (
 		<Card className={`w-full max-w-2xl mx-auto ${className}`}>

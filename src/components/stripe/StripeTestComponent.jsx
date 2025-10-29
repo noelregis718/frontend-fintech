@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
-import { stripePromise } from '../../config/stripe';
+import { stripePromise, isStripeConfigured } from '../../config/stripe';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { AlertCircle, CheckCircle, Loader2 } from 'lucide-react';
@@ -34,6 +34,34 @@ export function StripeTestComponent({ bill, onClose }) {
       toast.error('Failed to create mock payment intent');
     }
   };
+
+  // Check if Stripe is properly configured
+  if (!isStripeConfigured) {
+    return (
+      <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+        <div className="text-center space-y-4">
+          <AlertCircle className="w-8 h-8 text-red-500 mx-auto" />
+          <div>
+            <h3 className="text-lg font-semibold text-gray-900">Stripe Configuration Error</h3>
+            <p className="text-gray-600 mt-2">
+              Stripe is not properly configured. Please check your environment variables.
+            </p>
+            <div className="text-sm text-gray-500 mt-2">
+              <p>Make sure VITE_STRIPE_PUBLISHABLE_KEY is set in your environment variables.</p>
+              <p>Get your key from: https://dashboard.stripe.com/apikeys</p>
+            </div>
+          </div>
+          <Button
+            onClick={onClose}
+            variant="outline"
+            className="border-gray-300 text-gray-600 hover:bg-gray-50"
+          >
+            Close
+          </Button>
+        </div>
+      </div>
+    );
+  }
 
   if (isLoading) {
     return (

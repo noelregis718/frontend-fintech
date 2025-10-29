@@ -16,7 +16,7 @@ Create a `.env` file in your project root:
 
 ```bash
 # LIVE MODE - Replace with your actual Stripe publishable key
-VITE_STRIPE_PUBLISHABLE_KEY=pk_live_YOUR_LIVE_PUBLISHABLE_KEY_HERE
+VITE_STRIPE_PUBLISHABLE_KEY=pk_test_51SK727Sukunm5XWOcjSkVpm57QoaHOf40VVM0nJynxOgk3RmzsWp9SdKSEwQMqQF00D0wEQOrkuWXrAkIi5RD5CA00oIwVuBPn
 ```
 
 **Get your live key from**: https://dashboard.stripe.com/apikeys

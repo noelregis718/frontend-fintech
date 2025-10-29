@@ -123,100 +123,143 @@ export default function NewAnalytics() {
   // Use allTransactions as the primary transaction source
   const realTransactions = allTransactions;
 
-  // Calculate real financial metrics from Plaid data (same logic as CashFlow page)
+  // Calculate real financial metrics using same logic as Overview section (6 months, bills + transactions only)
   const calculateRealMetrics = React.useMemo(() => {
     console.log('🔄 NewAnalytics: Calculating real metrics from:', {
       realTransactionsCount: realTransactions?.length || 0,
       billsCount: bills?.length || 0,
-      goalsCount: goals?.length || 0,
       plaidTotalBalance,
       plaidAccountsCount: plaidAccounts?.length || 0
     });
 
-    // Calculate comprehensive expenses including bills, goals, and transactions (same as CashFlow page)
+    // Calculate totals over 6 months (same as Overview section)
     const now = new Date();
-    const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-    
-    // Calculate bills total for the last 30 days
-    const timeframeBillsTotal = (bills || []).reduce((sum, bill) => {
-      const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
-      const isInPeriod = dueDate >= thirtyDaysAgo && dueDate <= now;
-      if (!isInPeriod) return sum;
-      const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
-      return sum + amount;
-    }, 0);
-    
-    // Calculate goals total for the last 30 days
-    const timeframeGoalsTotal = (goals || []).reduce((sum, goal) => {
-      const targetDate = goal.target_date ? new Date(goal.target_date) : null;
-      const isActive = !targetDate || targetDate >= thirtyDaysAgo;
-      if (!isActive) return sum;
-      const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
-      return sum + contribution;
-    }, 0);
-    
-    // Calculate transaction expenses for the last 30 days
-    const monthlyTransactions = (realTransactions || []).filter(tx => {
-      const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-      return txDate >= thirtyDaysAgo;
-    });
-
-    let timeframeTransactionExpenses = 0;
-    let timeframeIncome = 0;
+    let totalExpenses = 0;
+    let totalIncome = 0;
     let incomeTransactions = 0;
     let expenseTransactions = 0;
 
-    monthlyTransactions.forEach(tx => {
-      const rawAmount = Number(tx.amount || 0) || 0;
-      const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+    // Calculate for each of the 6 months
+    for (let i = 5; i >= 0; i--) {
+      const monthDate = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const nextMonth = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 1);
       
-      // Use same logic as CashFlow page for determining income vs expenses
-      if (type) {
-        if (type === 'income' || type === 'credit') {
-          timeframeIncome += Math.abs(rawAmount);
-          incomeTransactions++;
-        } else if (type === 'debit' || type === 'expense' || type === 'payment') {
-          timeframeTransactionExpenses += Math.abs(rawAmount);
-          expenseTransactions++;
-        } else {
-          // Fallback: treat positive as expense, negative as income
-          if (rawAmount >= 0) {
-            timeframeTransactionExpenses += rawAmount;
-            expenseTransactions++;
-          } else {
-            timeframeIncome += Math.abs(rawAmount);
-            incomeTransactions++;
-          }
+      // Get month data
+      const monthTransactions = (realTransactions || []).filter(tx => {
+        const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+        return txDate >= monthDate && txDate < nextMonth;
+      });
+      
+      const monthBills = (bills || []).filter(bill => {
+        const isActive = bill.status !== 'cancelled' && bill.is_recurring !== false;
+        const frequency = bill.frequency || 'monthly';
+        
+        if (frequency === 'monthly' && isActive) {
+          return true;
         }
+        
+        const billDate = new Date(bill.dueDate || bill.date || bill.createdAt);
+        return billDate >= monthDate && billDate < nextMonth && isActive;
+      });
+      
+      // Calculate expenses from transactions (same as Overview section)
+      const monthTransactionExpenses = monthTransactions.reduce((sum, tx) => {
+        const amount = parseFloat(tx.amount) || 0;
+        const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+        
+        if (type === 'income' || type === 'credit' || type === 'deposit') {
+          return sum; // Don't count income as expense
+        } else if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase') {
+          return sum + Math.abs(amount);
+        } else {
+          // Default: positive amounts are expenses
+          return amount > 0 ? sum + amount : sum;
+        }
+      }, 0);
+      
+      // Calculate income from transactions
+      const monthTransactionIncome = monthTransactions.reduce((sum, tx) => {
+        const amount = parseFloat(tx.amount) || 0;
+        const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+        
+        if (type === 'income' || type === 'credit' || type === 'deposit') {
+          return sum + Math.abs(amount);
+        } else if (amount < 0) {
+          return sum + Math.abs(amount);
+        }
+        return sum;
+      }, 0);
+      
+      // Calculate bill expenses (same as Overview section)
+      const monthBillExpenses = monthBills.reduce((sum, bill) => {
+        const amount = Math.abs(parseFloat(bill.amount) || 0);
+        return sum + amount;
+      }, 0);
+      
+      // Add to totals
+      totalExpenses += monthTransactionExpenses + monthBillExpenses;
+      totalIncome += monthTransactionIncome;
+      
+      // Count transactions for stats
+      monthTransactions.forEach(tx => {
+        const amount = parseFloat(tx.amount) || 0;
+        const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+        
+        if (type === 'income' || type === 'credit' || type === 'deposit' || amount < 0) {
+          incomeTransactions++;
+        } else if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase' || amount > 0) {
+          expenseTransactions++;
+        }
+      });
+    }
+    // Calculate realistic savings rate based on balance and spending patterns
+    let savingsRate = 0;
+    
+    if (totalIncome > 0) {
+      // Standard savings rate: (Income - Expenses) / Income
+      const netSavings = totalIncome - totalExpenses;
+      savingsRate = (netSavings / totalIncome) * 100;
+    } else if (plaidTotalBalance > 0 && totalExpenses > 0) {
+      // If no income data, calculate based on balance growth vs spending
+      // This shows how well they're managing their existing balance
+      const monthlyAvgExpenses = totalExpenses / 6; // Average monthly expenses over 6 months
+      const monthsOfExpensesCovered = plaidTotalBalance / monthlyAvgExpenses;
+      
+      if (monthsOfExpensesCovered > 12) {
+        savingsRate = 20; // Very good balance management
+      } else if (monthsOfExpensesCovered > 6) {
+        savingsRate = 15; // Good balance management
+      } else if (monthsOfExpensesCovered > 3) {
+        savingsRate = 10; // Moderate balance management
+      } else if (monthsOfExpensesCovered > 1) {
+        savingsRate = 5; // Basic balance management
       } else {
-        // No type specified, use amount sign
-        if (rawAmount >= 0) {
-          timeframeTransactionExpenses += rawAmount;
-          expenseTransactions++;
-        } else {
-          timeframeIncome += Math.abs(rawAmount);
-          incomeTransactions++;
-        }
+        savingsRate = 0; // Poor balance management
       }
-    });
+    } else if (plaidTotalBalance > 0) {
+      // If they have balance but no expenses, assume good savings
+      savingsRate = 25;
+    }
+    
+    // Ensure savings rate is between 0 and 100
+    savingsRate = Math.max(0, Math.min(100, savingsRate));
 
-    // Calculate total expenses (bills + goals + transactions)
-    const totalExpenses = timeframeBillsTotal + timeframeGoalsTotal + timeframeTransactionExpenses;
-    const totalIncome = timeframeIncome;
-    const savingsRate = totalIncome > 0 ? ((totalIncome - totalExpenses) / totalIncome) * 100 : 0;
-
-    console.log('✅ NewAnalytics: Calculated comprehensive metrics:', {
-      timeframeBillsTotal,
-      timeframeGoalsTotal,
-      timeframeTransactionExpenses,
+    console.log('✅ NewAnalytics: Calculated comprehensive metrics (6 months, bills + transactions only):', {
       totalIncome,
       totalExpenses,
       savingsRate,
       totalBalance: plaidTotalBalance || 0,
       accountCount: plaidAccounts?.length || 0,
-      transactionCount: monthlyTransactions.length,
       incomeTransactions,
-      expenseTransactions
+      expenseTransactions,
+      savingsCalculation: {
+        hasIncome: totalIncome > 0,
+        hasBalance: plaidTotalBalance > 0,
+        hasExpenses: totalExpenses > 0,
+        monthlyAvgExpenses: totalExpenses / 6,
+        monthsOfExpensesCovered: plaidTotalBalance > 0 && totalExpenses > 0 ? plaidTotalBalance / (totalExpenses / 6) : 0
+      },
+      note: 'Using same logic as Overview section - 6 months, bills + transactions only'
     });
 
     return {
@@ -225,13 +268,9 @@ export default function NewAnalytics() {
       savingsRate: Math.max(0, savingsRate),
       totalBalance: plaidTotalBalance || 0,
       accountCount: plaidAccounts?.length || 0,
-      transactionCount: monthlyTransactions.length,
+      transactionCount: incomeTransactions + expenseTransactions,
       incomeTransactions,
-      expenseTransactions,
-      // Breakdown for debugging
-      billsTotal: timeframeBillsTotal,
-      goalsTotal: timeframeGoalsTotal,
-      transactionExpenses: timeframeTransactionExpenses
+      expenseTransactions
     };
   }, [realTransactions, bills, goals, plaidTotalBalance, plaidAccounts]);
 
@@ -1359,36 +1398,83 @@ export default function NewAnalytics() {
                             const monthDate = new Date(now.getFullYear(), now.getMonth() - i, 1);
                             const nextMonth = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 1);
                             
+                            // Use the SAME logic as Budget page for accurate real data
                             const monthTransactions = (realTransactions || []).filter(tx => {
                               const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
                               return txDate >= monthDate && txDate < nextMonth;
                             });
                             
+                            // Only active bills (same as Budget page)
+                            const monthBills = (bills || []).filter(bill => {
+                              const isActive = bill.status !== 'cancelled' && bill.is_recurring !== false;
+                              const frequency = bill.frequency || 'monthly';
+                              
+                              // For monthly bills, always include them
+                              if (frequency === 'monthly' && isActive) {
+                                return true;
+                              }
+                              
+                              // For other frequencies, check if they fall in current month
+                              const billDate = new Date(bill.dueDate || bill.date || bill.createdAt);
+                              return billDate >= monthDate && billDate < nextMonth && isActive;
+                            });
+                            
+                            const monthReceipts = (receipts || []).filter(receipt => {
+                              const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
+                              return receiptDate >= monthDate && receiptDate < nextMonth;
+                            });
+                            
                             let monthIncome = 0;
                             let monthExpenses = 0;
                             
+                            // Process transactions - ONLY count expenses (same as Budget page)
                             monthTransactions.forEach(tx => {
-                              const rawAmount = Number(tx.amount || 0) || 0;
+                              const rawAmount = parseFloat(tx.amount) || 0;
                               const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
                               
-                              if (type) {
-                                if (type === 'income' || type === 'credit') {
-                                  monthIncome += Math.abs(rawAmount);
-                                } else if (type === 'debit' || type === 'expense' || type === 'payment') {
-                                  monthExpenses += Math.abs(rawAmount);
-                                } else {
-                                  if (rawAmount >= 0) {
-                                    monthExpenses += rawAmount;
-                                  } else {
-                                    monthIncome += Math.abs(rawAmount);
-                                  }
-                                }
+                              if (type === 'income' || type === 'credit' || type === 'deposit') {
+                                monthIncome += Math.abs(rawAmount);
+                              } else if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase') {
+                                monthExpenses += Math.abs(rawAmount);
                               } else {
-                                if (rawAmount >= 0) {
-                                  monthExpenses += rawAmount;
-                                } else {
+                                // Default logic: negative amounts are income, positive are expenses
+                                if (rawAmount < 0) {
                                   monthIncome += Math.abs(rawAmount);
+                                } else if (rawAmount > 0) {
+                                  monthExpenses += rawAmount;
                                 }
+                              }
+                            });
+                            
+                            // Process bills (only active ones, same as Budget page)
+                            monthBills.forEach(bill => {
+                              const amount = Math.abs(parseFloat(bill.amount) || 0);
+                              monthExpenses += amount;
+                            });
+                            
+                            // Process receipts with deduplication (same as Budget page)
+                            const receiptIdsInTx = new Set();
+                            monthTransactions.forEach(tx => {
+                              if (tx.receipt_id || tx.isReceipt) {
+                                receiptIdsInTx.add(tx.receipt_id || tx.id);
+                              }
+                              // Also check if transaction description matches receipt amount/merchant
+                              if (tx.description) {
+                                monthReceipts.forEach(receipt => {
+                                  const txAmount = Math.abs(parseFloat(tx.amount) || 0);
+                                  const receiptAmount = Math.abs(parseFloat(receipt.amount) || 0);
+                                  if (Math.abs(txAmount - receiptAmount) < 0.01) {
+                                    receiptIdsInTx.add(receipt.id || receipt._id);
+                                  }
+                                });
+                              }
+                            });
+                            
+                            monthReceipts.forEach(receipt => {
+                              const receiptId = receipt.id || receipt._id;
+                              if (!receiptIdsInTx.has(receiptId)) {
+                                const amount = Math.abs(parseFloat(receipt.amount) || 0);
+                                monthExpenses += amount;
                               }
                             });
                             
@@ -1398,9 +1484,115 @@ export default function NewAnalytics() {
                           return months;
                         })();
                         
-                        const totalIncome = monthlyData.reduce((sum, month) => sum + month.income, 0);
-                        const totalExpenses = monthlyData.reduce((sum, month) => sum + month.expenses, 0);
+                        // Calculate totals over 6 months (matching the graph)
+                        const now = new Date();
+                        let totalIncome = 0;
+                        let totalExpenses = 0;
+                        
+                        // Calculate for each of the 6 months shown in the graph
+                        for (let i = 5; i >= 0; i--) {
+                          const monthDate = new Date(now.getFullYear(), now.getMonth() - i, 1);
+                          const nextMonth = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 1);
+                          
+                          // Get month data
+                          const monthTransactions = (realTransactions || []).filter(tx => {
+                            const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+                            return txDate >= monthDate && txDate < nextMonth;
+                          });
+                          
+                          const monthBills = (bills || []).filter(bill => {
+                            const isActive = bill.status !== 'cancelled' && bill.is_recurring !== false;
+                            const frequency = bill.frequency || 'monthly';
+                            
+                            if (frequency === 'monthly' && isActive) {
+                              return true;
+                            }
+                            
+                            const billDate = new Date(bill.dueDate || bill.date || bill.createdAt);
+                            return billDate >= monthDate && billDate < nextMonth && isActive;
+                          });
+                          
+                          const monthReceipts = (receipts || []).filter(receipt => {
+                            const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
+                            return receiptDate >= monthDate && receiptDate < nextMonth;
+                          });
+                          
+                          // Calculate expenses from transactions (same as Budget page logic)
+                          const monthTransactionExpenses = monthTransactions.reduce((sum, tx) => {
+                            const amount = parseFloat(tx.amount) || 0;
+                            const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+                            
+                            if (type === 'income' || type === 'credit' || type === 'deposit') {
+                              return sum; // Don't count income as expense
+                            } else if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase') {
+                              return sum + Math.abs(amount);
+                            } else {
+                              // Default: positive amounts are expenses
+                              return amount > 0 ? sum + amount : sum;
+                            }
+                          }, 0);
+                          
+                          // Calculate income from transactions
+                          const monthTransactionIncome = monthTransactions.reduce((sum, tx) => {
+                            const amount = parseFloat(tx.amount) || 0;
+                            const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+                            
+                            if (type === 'income' || type === 'credit' || type === 'deposit') {
+                              return sum + Math.abs(amount);
+                            } else if (amount < 0) {
+                              return sum + Math.abs(amount);
+                            }
+                            return sum;
+                          }, 0);
+                          
+                          // Calculate bill expenses (same as Budget page)
+                          const monthBillExpenses = monthBills.reduce((sum, bill) => {
+                            const amount = Math.abs(parseFloat(bill.amount) || 0);
+                            return sum + amount;
+                          }, 0);
+                          
+                          // Calculate receipt expenses with deduplication (same as Budget page)
+                          const receiptIdsInTx = new Set();
+                          monthTransactions.forEach(tx => {
+                            if (tx.receipt_id || tx.isReceipt) {
+                              receiptIdsInTx.add(tx.receipt_id || tx.id);
+                            }
+                            // Also check if transaction description matches receipt amount/merchant
+                            if (tx.description) {
+                              monthReceipts.forEach(receipt => {
+                                const txAmount = Math.abs(parseFloat(tx.amount) || 0);
+                                const receiptAmount = Math.abs(parseFloat(receipt.amount) || 0);
+                                if (Math.abs(txAmount - receiptAmount) < 0.01) {
+                                  receiptIdsInTx.add(receipt.id || receipt._id);
+                                }
+                              });
+                            }
+                          });
+                          
+                          const monthReceiptExpenses = monthReceipts.reduce((sum, receipt) => {
+                            const receiptId = receipt.id || receipt._id;
+                            if (!receiptIdsInTx.has(receiptId)) {
+                              const amount = Math.abs(parseFloat(receipt.amount) || 0);
+                              return sum + amount;
+                            }
+                            return sum;
+                          }, 0);
+                          
+                          // Add to totals (exclude receipts per requirement)
+                          totalExpenses += monthTransactionExpenses + monthBillExpenses;
+                          totalIncome += monthTransactionIncome;
+                        }
+                        
+                        // Net Loss = Total Income - Total Expenses (over 6 months)
                         const netFlow = totalIncome - totalExpenses;
+                        
+                        // Debug logging
+                        console.log('🔍 Analytics Overview - Real Backend Data (6 Months):', {
+                          totalIncome,
+                          totalExpenses,
+                          netFlow,
+                          note: 'Calculated over 6 months matching the graph, using Budget page logic with proper deduplication'
+                        });
                         
                         if (totalIncome > 0 || totalExpenses > 0) {
                           return (
@@ -1410,7 +1602,7 @@ export default function NewAnalytics() {
                                 <div className="text-gray-500 text-xs">Total Income</div>
                               </div>
                               <div className="text-center">
-                                <div className="text-orange-600 font-semibold">${totalExpenses.toLocaleString()}</div>
+                                <div className="text-red-600 font-semibold">${totalExpenses.toLocaleString()}</div>
                                 <div className="text-gray-500 text-xs">Total Expenses</div>
                               </div>
                               <div className="text-center">

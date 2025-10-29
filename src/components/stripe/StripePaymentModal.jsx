@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
-import { stripePromise } from '../../config/stripe';
+import { stripePromise, isStripeConfigured } from '../../config/stripe';
 import { useStripePayments } from '../../hooks/useStripePayments';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
@@ -393,6 +393,62 @@ export function StripePaymentModal({
 	};
 
 	if (!isOpen) return null;
+
+	// Check if Stripe is properly configured
+	if (!isStripeConfigured) {
+		const errorContent = (
+			<div 
+				className={`fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60 ${className}`}
+				onClick={onClose}
+			>
+				<div 
+					className="bg-white rounded-lg shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto"
+					onClick={(e) => e.stopPropagation()}
+				>
+					{/* Header */}
+					<div className="flex items-center justify-between px-3 py-1 border-b">
+						<div className="flex items-center space-x-3">
+							<AlertCircle className="w-6 h-6 text-red-600" />
+							<h2 className="text-xl font-semibold text-gray-900">
+								Stripe Configuration Error
+							</h2>
+						</div>
+						<Button
+							variant="ghost"
+							size="sm"
+							onClick={onClose}
+							className="text-gray-400 hover:text-gray-600"
+						>
+							<X className="w-5 h-5" />
+						</Button>
+					</div>
+
+					{/* Content */}
+					<div className="px-3 pt-1 pb-2">
+						<div className="text-center py-8">
+							<AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
+							<h3 className="text-lg font-semibold text-gray-900 mb-2">Stripe Not Configured</h3>
+							<p className="text-gray-600 mb-4">
+								Stripe is not properly configured. Please check your environment variables.
+							</p>
+							<div className="text-sm text-gray-500 mb-4">
+								<p>Make sure VITE_STRIPE_PUBLISHABLE_KEY is set in your environment variables.</p>
+								<p>Get your key from: https://dashboard.stripe.com/apikeys</p>
+							</div>
+							<Button
+								onClick={onClose}
+								className="bg-red-600 hover:bg-red-700 text-white"
+							>
+								Close
+							</Button>
+						</div>
+					</div>
+				</div>
+			</div>
+		);
+
+		return createPortal(errorContent, document.body);
+	}
 
 	const options = {
 		clientSecret: getClientSecret(),

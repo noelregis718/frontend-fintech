@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
-import { stripePromise } from '../../config/stripe';
+import { stripePromise, isStripeConfigured } from '../../config/stripe';
 import { useStripePayments } from '../../hooks/useStripePayments';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
@@ -336,6 +336,55 @@ export function StripeInlinePayment({
     return null;
   }
 
+  // Check if Stripe is properly configured
+  if (!isStripeConfigured) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, height: 0 }}
+        animate={{ opacity: 1, height: 'auto' }}
+        exit={{ opacity: 0, height: 0 }}
+        className={`bg-red-50 border border-red-200 rounded-lg p-4 ${className}`}
+      >
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-3">
+              <AlertCircle className="w-5 h-5 text-red-600" />
+              <span className="text-red-800 font-medium">Stripe Configuration Error</span>
+            </div>
+          </div>
+          
+          <div className="text-sm text-red-700">
+            <p className="mb-2">Stripe is not properly configured. Please check:</p>
+            <ul className="list-disc list-inside space-y-1 ml-4">
+              <li>VITE_STRIPE_PUBLISHABLE_KEY is set in your environment variables</li>
+              <li>The key is valid and starts with pk_test_ or pk_live_</li>
+              <li>You have restarted your development server after adding the key</li>
+            </ul>
+            <p className="mt-2 font-medium">Get your key from: https://dashboard.stripe.com/apikeys</p>
+          </div>
+          
+          <div className="flex space-x-2">
+            <Button
+              onClick={() => window.open('https://dashboard.stripe.com/apikeys', '_blank')}
+              size="sm"
+              className="bg-blue-600 hover:bg-blue-700 text-white"
+            >
+              Get Stripe Keys
+            </Button>
+            <Button
+              onClick={onCancel}
+              size="sm"
+              variant="outline"
+              className="border-gray-300 text-gray-600 hover:bg-gray-50"
+            >
+              Cancel
+            </Button>
+          </div>
+        </div>
+      </motion.div>
+    );
+  }
+
   if (isLoading) {
     return (
       <motion.div
@@ -425,6 +474,23 @@ export function StripeInlinePayment({
       },
     },
   };
+
+  // Final safety check
+  if (!stripePromise) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, height: 0 }}
+        animate={{ opacity: 1, height: 'auto' }}
+        exit={{ opacity: 0, height: 0 }}
+        className={`bg-red-50 border border-red-200 rounded-lg p-4 ${className}`}
+      >
+        <div className="flex items-center justify-center space-x-3">
+          <AlertCircle className="w-5 h-5 text-red-600" />
+          <span className="text-red-800">Stripe failed to initialize. Please check your configuration.</span>
+        </div>
+      </motion.div>
+    );
+  }
 
   return (
     <Elements stripe={stripePromise} options={options}>
