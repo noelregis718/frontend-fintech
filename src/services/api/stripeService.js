@@ -72,13 +72,24 @@ export class StripeService {
 				throw new Error('No data received from server');
 			}
 
-			if (!response.data.clientSecret) {
+			// Backend returns { success: true, data: { clientSecret, ... } }
+			// So we need to access response.data.data.clientSecret
+			const paymentData = response.data.data || response.data;
+			
+			console.log('🔍 StripeService.createPaymentIntent - Payment data:', paymentData);
+
+			if (!paymentData.clientSecret) {
+				console.error('❌ Missing clientSecret in payment data:', {
+					responseData: response.data,
+					paymentData: paymentData,
+					keys: Object.keys(paymentData)
+				});
 				throw new Error('Missing client secret in response');
 			}
 
 			return {
 				success: true,
-				data: response.data,
+				data: paymentData,
 				message: 'Payment intent created successfully'
 			};
 		} catch (error) {
