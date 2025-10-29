@@ -75,7 +75,7 @@ export class StripeService {
 			// Backend returns { success: true, data: { clientSecret, ... } }
 			// So we need to access response.data.data.clientSecret
 			const paymentData = response.data.data || response.data;
-			
+
 			console.log('🔍 StripeService.createPaymentIntent - Payment data:', paymentData);
 
 			if (!paymentData.clientSecret) {
@@ -94,16 +94,16 @@ export class StripeService {
 			};
 		} catch (error) {
 			console.error('❌ StripeService.createPaymentIntent - Error:', error);
-			
+
 			// Extract meaningful error message
 			let errorMessage = 'Failed to create payment intent';
-			
+
 			if (error.response) {
 				// Server responded with error status
-				const serverError = error.response.data?.error_message || 
-								  error.response.data?.message || 
-								  error.response.data?.error ||
-								  `Server error: ${error.response.status}`;
+				const serverError = error.response.data?.error_message ||
+					error.response.data?.message ||
+					error.response.data?.error ||
+					`Server error: ${error.response.status}`;
 				errorMessage = serverError;
 			} else if (error.request) {
 				// Request was made but no response received
