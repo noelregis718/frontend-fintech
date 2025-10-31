@@ -49,6 +49,18 @@ export default function Chat() {
   const messagesEndRef = useRef(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [currentChatId, setCurrentChatId] = useState(null);
+  // Helper: derive a conversation title from the first meaningful user text
+  const deriveTitleFromMessages = (msgs) => {
+    const defaultTitle = `Voice Chat - ${new Date().toLocaleDateString()}`;
+    if (!Array.isArray(msgs) || msgs.length === 0) return defaultTitle;
+    const firstUserText = msgs.find(m => (m?.sender === 'user') && String(m?.messageType || 'text').toLowerCase() === 'text' && typeof m?.message === 'string' && m.message.trim().length > 0)?.message;
+    if (!firstUserText) return defaultTitle;
+    const words = firstUserText.trim().replace(/\s+/g, ' ').split(' ').slice(0, 8); // 6–10 words; use 8 as a middle ground
+    const title = words.join(' ');
+    // Capitalize first letter; keep the rest as-is
+    const pretty = title.charAt(0).toUpperCase() + title.slice(1);
+    return pretty;
+  };
 
   // Voice Agent state
   const [isVoiceAgentOpen, setIsVoiceAgentOpen] = useState(false);
@@ -247,7 +259,8 @@ export default function Chat() {
       const currentDate = new Date().toLocaleDateString();
       const newConversation = {
         id: currentChatId || Date.now().toString(),
-        title: `Financial Chat - ${currentDate}`,
+        // Use first meaningful user text as the title; fallback handled inside helper
+        title: deriveTitleFromMessages(messages) || `Voice Chat - ${currentDate}`,
         messages: [...messages],
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
@@ -902,7 +915,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                         <div className="flex items-start justify-between">
                           <div className="flex-1 min-w-0">
                             <h4 className="font-medium text-gray-900 truncate">
-                              Voice Chat - {new Date().toLocaleDateString()}
+                              {deriveTitleFromMessages(messages)}
                             </h4>
                             <p className="text-sm text-gray-500 mt-1 line-clamp-2">
                               {messages[messages.length - 1]?.message || 'No messages yet'}
@@ -927,7 +940,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                       >
                         <div className="flex items-start justify-between">
                           <div className="flex-1 min-w-0">
-                            <h4 className="font-medium text-gray-900 truncate">Voice Chat - {new Date(conversation.updatedAt).toLocaleDateString()}</h4>
+                            <h4 className="font-medium text-gray-900 truncate">{(conversation.title && conversation.title.trim()) || deriveTitleFromMessages(conversation.messages || [])}</h4>
                             <p className="text-sm text-gray-500 mt-1 line-clamp-2">
                               {conversation.lastMessage?.message || 'No messages yet'}
                             </p>

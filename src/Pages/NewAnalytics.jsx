@@ -123,156 +123,49 @@ export default function NewAnalytics() {
   // Use allTransactions as the primary transaction source
   const realTransactions = allTransactions;
 
-  // Calculate real financial metrics using same logic as Overview section (6 months, bills + transactions only)
   const calculateRealMetrics = React.useMemo(() => {
-    console.log('🔄 NewAnalytics: Calculating real metrics from:', {
-      realTransactionsCount: realTransactions?.length || 0,
-      billsCount: bills?.length || 0,
-      plaidTotalBalance,
-      plaidAccountsCount: plaidAccounts?.length || 0
-    });
-
-    // Calculate totals over 6 months (same as Overview section)
     const now = new Date();
-    let totalExpenses = 0;
-    let totalIncome = 0;
-    let incomeTransactions = 0;
-    let expenseTransactions = 0;
+    const thirtyDaysAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29);
+    const next30 = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30);
 
-    // Calculate for each of the 6 months
-    for (let i = 5; i >= 0; i--) {
-      const monthDate = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const nextMonth = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 1);
-      
-      // Get month data
-      const monthTransactions = (realTransactions || []).filter(tx => {
-        const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-        return txDate >= monthDate && txDate < nextMonth;
-      });
-      
-      const monthBills = (bills || []).filter(bill => {
-        const isActive = bill.status !== 'cancelled' && bill.is_recurring !== false;
-        const frequency = bill.frequency || 'monthly';
-        
-        if (frequency === 'monthly' && isActive) {
-          return true;
-        }
-        
-        const billDate = new Date(bill.dueDate || bill.date || bill.createdAt);
-        return billDate >= monthDate && billDate < nextMonth && isActive;
-      });
-      
-      // Calculate expenses from transactions (same as Overview section)
-      const monthTransactionExpenses = monthTransactions.reduce((sum, tx) => {
-        const amount = parseFloat(tx.amount) || 0;
-        const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
-        
-        if (type === 'income' || type === 'credit' || type === 'deposit') {
-          return sum; // Don't count income as expense
-        } else if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase') {
-          return sum + Math.abs(amount);
-        } else {
-          // Default: positive amounts are expenses
-          return amount > 0 ? sum + amount : sum;
-        }
-      }, 0);
-      
-      // Calculate income from transactions
-      const monthTransactionIncome = monthTransactions.reduce((sum, tx) => {
-        const amount = parseFloat(tx.amount) || 0;
-        const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
-        
-        if (type === 'income' || type === 'credit' || type === 'deposit') {
-          return sum + Math.abs(amount);
-        } else if (amount < 0) {
-          return sum + Math.abs(amount);
-        }
-        return sum;
-      }, 0);
-      
-      // Calculate bill expenses (same as Overview section)
-      const monthBillExpenses = monthBills.reduce((sum, bill) => {
-        const amount = Math.abs(parseFloat(bill.amount) || 0);
-        return sum + amount;
-      }, 0);
-      
-      // Add to totals
-      totalExpenses += monthTransactionExpenses + monthBillExpenses;
-      totalIncome += monthTransactionIncome;
-      
-      // Count transactions for stats
-      monthTransactions.forEach(tx => {
-        const amount = parseFloat(tx.amount) || 0;
-        const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
-        
-        if (type === 'income' || type === 'credit' || type === 'deposit' || amount < 0) {
-          incomeTransactions++;
-        } else if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase' || amount > 0) {
-          expenseTransactions++;
-        }
-      });
-    }
-    // Calculate realistic savings rate based on balance and spending patterns
-    let savingsRate = 0;
-    
-    if (totalIncome > 0) {
-      // Standard savings rate: (Income - Expenses) / Income
-      const netSavings = totalIncome - totalExpenses;
-      savingsRate = (netSavings / totalIncome) * 100;
-    } else if (plaidTotalBalance > 0 && totalExpenses > 0) {
-      // If no income data, calculate based on balance growth vs spending
-      // This shows how well they're managing their existing balance
-      const monthlyAvgExpenses = totalExpenses / 6; // Average monthly expenses over 6 months
-      const monthsOfExpensesCovered = plaidTotalBalance / monthlyAvgExpenses;
-      
-      if (monthsOfExpensesCovered > 12) {
-        savingsRate = 20; // Very good balance management
-      } else if (monthsOfExpensesCovered > 6) {
-        savingsRate = 15; // Good balance management
-      } else if (monthsOfExpensesCovered > 3) {
-        savingsRate = 10; // Moderate balance management
-      } else if (monthsOfExpensesCovered > 1) {
-        savingsRate = 5; // Basic balance management
-      } else {
-        savingsRate = 0; // Poor balance management
-      }
-    } else if (plaidTotalBalance > 0) {
-      // If they have balance but no expenses, assume good savings
-      savingsRate = 25;
-    }
-    
-    // Ensure savings rate is between 0 and 100
-    savingsRate = Math.max(0, Math.min(100, savingsRate));
-
-    console.log('✅ NewAnalytics: Calculated comprehensive metrics (6 months, bills + transactions only):', {
-      totalIncome,
-      totalExpenses,
-      savingsRate,
-      totalBalance: plaidTotalBalance || 0,
-      accountCount: plaidAccounts?.length || 0,
-      incomeTransactions,
-      expenseTransactions,
-      savingsCalculation: {
-        hasIncome: totalIncome > 0,
-        hasBalance: plaidTotalBalance > 0,
-        hasExpenses: totalExpenses > 0,
-        monthlyAvgExpenses: totalExpenses / 6,
-        monthsOfExpensesCovered: plaidTotalBalance > 0 && totalExpenses > 0 ? plaidTotalBalance / (totalExpenses / 6) : 0
-      },
-      note: 'Using same logic as Overview section - 6 months, bills + transactions only'
+    // Transactions (last 30 days)
+    const windowTx = (realTransactions || []).filter(tx => {
+      const d = new Date(tx.date || tx.createdAt || tx.transaction_date);
+      return d >= thirtyDaysAgo && d <= now;
     });
+    const txnExpenses = windowTx.reduce((sum, tx) => {
+      const amount = Number(tx.amount) || 0;
+      const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+      const isExpense = type === 'debit' || type === 'expense' || type === 'payment' || amount > 0;
+      return isExpense ? sum + Math.abs(amount) : sum;
+    }, 0);
+    const txnIncome = windowTx.reduce((sum, tx) => {
+      const amount = Number(tx.amount) || 0;
+      const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+      const isIncome = type === 'income' || type === 'credit' || type === 'deposit' || amount < 0;
+      return isIncome ? sum + Math.abs(amount) : sum;
+    }, 0);
+
+    // Bills (upcoming next 30 days)
+    const billsNext30 = (bills || []).reduce((sum, bill) => {
+      const due = new Date(bill.due_date || bill.dueDate || bill.nextDueDate || bill.date || bill.createdAt);
+      if (Number.isNaN(due.getTime())) return sum;
+      const inNext30 = due >= now && due <= next30;
+      if (!inNext30) return sum;
+      const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
+      return sum + Math.abs(amount);
+    }, 0);
+
+    const totalExpenses = billsNext30 + txnExpenses; // goals excluded (match CashFlow)
+    const totalIncome = 0; // As requested: no income counted right now
+    const savingsRate = 0;
 
     return {
-      monthlyIncome: totalIncome,
-      monthlyExpenses: totalExpenses,
-      savingsRate: Math.max(0, savingsRate),
-      totalBalance: plaidTotalBalance || 0,
-      accountCount: plaidAccounts?.length || 0,
-      transactionCount: incomeTransactions + expenseTransactions,
-      incomeTransactions,
-      expenseTransactions
+      monthlyIncome: 0,
+      monthlyExpenses: Math.round(totalExpenses),
+      savingsRate
     };
-  }, [realTransactions, bills, goals, plaidTotalBalance, plaidAccounts]);
+  }, [realTransactions, bills]);
 
   // Auto-update mechanism for financial health score
   const [autoUpdatedHealthScore, setAutoUpdatedHealthScore] = React.useState(null);
@@ -1247,20 +1140,24 @@ export default function NewAnalytics() {
                         }
 
                         const range = maxValue - minValue;
-                        const pointSpacing = monthlyData.length > 1 ? 800 / (monthlyData.length - 1) : 800;
+                        const chartWidth = 800;
+                        const chartHeight = 300;
+                        const paddingX = 30;
+                        const innerWidth = chartWidth - paddingX * 2;
+                        const pointSpacing = monthlyData.length > 1 ? innerWidth / (monthlyData.length - 1) : innerWidth;
 
                         return (
                           <div className="relative w-full h-full">
                             {/* Chart Area */}
-                            <svg width="100%" height="100%" viewBox="0 0 800 300" className="overflow-visible">
+                            <svg width="100%" height="100%" viewBox={`0 0 ${chartWidth} ${chartHeight}`} className="overflow-visible">
                               {/* Grid Lines */}
                               {[0, 0.25, 0.5, 0.75, 1].map((ratio, index) => (
                                 <line
                                   key={index}
                                   x1="0"
-                                  y1={300 * ratio}
-                                  x2="800"
-                                  y2={300 * ratio}
+                                  y1={chartHeight * ratio}
+                                  x2={chartWidth}
+                                  y2={chartHeight * ratio}
                                   stroke="#f3f4f6"
                                   strokeWidth="1"
                                 />
@@ -1269,9 +1166,9 @@ export default function NewAnalytics() {
                               {/* Zero Line */}
                               <line
                                 x1="0"
-                                y1={300 - ((0 - minValue) / range) * 300}
-                                x2="800"
-                                y2={300 - ((0 - minValue) / range) * 300}
+                                y1={chartHeight - ((0 - minValue) / range) * chartHeight}
+                                x2={chartWidth}
+                                y2={chartHeight - ((0 - minValue) / range) * chartHeight}
                                 stroke="#e5e7eb"
                                 strokeWidth="1"
                                 strokeDasharray="5,5"
@@ -1279,8 +1176,8 @@ export default function NewAnalytics() {
 
                               {/* Income Line */}
                               <motion.path
-                                d={`M 0 ${300 - ((monthlyData[0].income - minValue) / range) * 300} ${monthlyData.map((data, i) => 
-                                  `L ${i * pointSpacing} ${300 - ((data.income - minValue) / range) * 300}`
+                                d={`M ${paddingX} ${chartHeight - ((monthlyData[0].income - minValue) / range) * chartHeight} ${monthlyData.map((data, i) => 
+                                  `L ${paddingX + i * pointSpacing} ${chartHeight - ((data.income - minValue) / range) * chartHeight}`
                                 ).join(' ')}`}
                                 fill="none"
                                 stroke="#3b82f6"
@@ -1294,8 +1191,8 @@ export default function NewAnalytics() {
 
                               {/* Expenses Line */}
                               <motion.path
-                                d={`M 0 ${300 - ((monthlyData[0].expenses - minValue) / range) * 300} ${monthlyData.map((data, i) => 
-                                  `L ${i * pointSpacing} ${300 - ((data.expenses - minValue) / range) * 300}`
+                                d={`M ${paddingX} ${chartHeight - ((monthlyData[0].expenses - minValue) / range) * chartHeight} ${monthlyData.map((data, i) => 
+                                  `L ${paddingX + i * pointSpacing} ${chartHeight - ((data.expenses - minValue) / range) * chartHeight}`
                                 ).join(' ')}`}
                                 fill="none"
                                 stroke="#334155"
@@ -1311,8 +1208,8 @@ export default function NewAnalytics() {
                               {monthlyData.map((data, index) => (
                                 <motion.g key={`income-${index}`} className="group">
                                   <motion.circle
-                                    cx={index * pointSpacing}
-                                    cy={300 - ((data.income - minValue) / range) * 300}
+                                    cx={paddingX + index * pointSpacing}
+                                    cy={chartHeight - ((data.income - minValue) / range) * chartHeight}
                                     r="4"
                                     fill="#3b82f6"
                                     stroke="#ffffff"
@@ -1324,8 +1221,8 @@ export default function NewAnalytics() {
                                   />
                                   {/* Tooltip */}
                                   <motion.text
-                                    x={index * pointSpacing}
-                                    y={300 - ((data.income - minValue) / range) * 300 - 12}
+                                    x={paddingX + index * pointSpacing}
+                                    y={chartHeight - ((data.income - minValue) / range) * chartHeight - 12}
                                     textAnchor="middle"
                                     className="text-xs font-semibold fill-gray-800 opacity-0 group-hover:opacity-100 transition-opacity"
                                   >
@@ -1337,8 +1234,8 @@ export default function NewAnalytics() {
                               {monthlyData.map((data, index) => (
                                 <motion.g key={`expenses-${index}`} className="group">
                                   <motion.circle
-                                    cx={index * pointSpacing}
-                                    cy={300 - ((data.expenses - minValue) / range) * 300}
+                                    cx={paddingX + index * pointSpacing}
+                                    cy={chartHeight - ((data.expenses - minValue) / range) * chartHeight}
                                     r="4"
                                     fill="#334155"
                                     stroke="#ffffff"
@@ -1350,8 +1247,8 @@ export default function NewAnalytics() {
                                   />
                                   {/* Tooltip */}
                                   <motion.text
-                                    x={index * pointSpacing}
-                                    y={300 - ((data.expenses - minValue) / range) * 300 - 15}
+                                    x={paddingX + index * pointSpacing}
+                                    y={chartHeight - ((data.expenses - minValue) / range) * chartHeight - 15}
                                     textAnchor="middle"
                                     className="text-xs font-semibold fill-gray-800 opacity-0 group-hover:opacity-100 transition-opacity"
                                   >
@@ -1361,13 +1258,19 @@ export default function NewAnalytics() {
                               ))}
                             </svg>
 
-                            {/* X-axis Labels */}
-                            <div className="absolute bottom-0 left-0 right-0 flex justify-between px-2">
-                              {monthlyData.map((data, index) => (
-                                <span key={index} className="text-xs text-gray-500">
-                                  {data.month}
-                                </span>
-                              ))}
+                            {/* X-axis Labels (compact with padding) */}
+                            <div className="absolute bottom-0 left-0 right-0 px-2">
+                              <div className="relative" style={{ height: 22 }}>
+                                {monthlyData.map((data, index) => (
+                                  <span
+                                    key={index}
+                                    className="absolute text-[11px] text-gray-500"
+                                    style={{ left: `calc(${((paddingX + index * pointSpacing) / chartWidth) * 100}% - 10px)` }}
+                                  >
+                                    {data.month}
+                                  </span>
+                                ))}
+                              </div>
                             </div>
                           </div>
                         );
@@ -1593,29 +1496,6 @@ export default function NewAnalytics() {
                           netFlow,
                           note: 'Calculated over 6 months matching the graph, using Budget page logic with proper deduplication'
                         });
-                        
-                        if (totalIncome > 0 || totalExpenses > 0) {
-                          return (
-                            <div className="flex justify-center items-center space-x-8 text-sm">
-                              <div className="text-center">
-                                <div className="text-green-600 font-semibold">${totalIncome.toLocaleString()}</div>
-                                <div className="text-gray-500 text-xs">Total Income</div>
-                              </div>
-                              <div className="text-center">
-                                <div className="text-red-600 font-semibold">${totalExpenses.toLocaleString()}</div>
-                                <div className="text-gray-500 text-xs">Total Expenses</div>
-                              </div>
-                              <div className="text-center">
-                                <div className={`font-semibold ${netFlow >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                  ${Math.abs(netFlow).toLocaleString()}
-                                </div>
-                                <div className="text-gray-500 text-xs">
-                                  {netFlow >= 0 ? 'Net Income' : 'Net Loss'}
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        }
                         
                         return null;
                       })()}

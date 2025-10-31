@@ -13,7 +13,8 @@ import {
   TrendingUp,
   X,
   CreditCard,
-  Target
+  Target,
+  Info
 } from "lucide-react";
 import { motion } from "framer-motion";
 import { useAuth } from "../../services/auth/AuthContext";
@@ -26,6 +27,7 @@ import { CashFlowService } from "../../services/api/cashFlowService";
 import CalendarPopup from "./CalendarPopup";
 import { useFinancialDataContext } from "../../contexts/FinancialDataContext";
 import GoalAchievementRoadmap from "./GoalAchievementRoadmap";
+import toast from 'react-hot-toast';
 
 export default function AIInsights({ transactions = [], analytics = {} }) {
   const { isAuthenticated, loading: authLoading } = useAuth();
@@ -66,9 +68,10 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
   const [isCalendarOpen, setIsCalendarOpen] = React.useState(false);
   const [isRoadmapOpen, setIsRoadmapOpen] = React.useState(false);
   const [currentBalance, setCurrentBalance] = React.useState(0);
+  const [splitLoading, setSplitLoading] = React.useState(false);
   // Removed collapsible bottom recommendations; keep UI lean
 
-  // Combine and normalize all data sources
+  // Combine and normalize all data sources (include Plaid + backend + receipts)
   const allTransactions = React.useMemo(() => {
     const combined = [
       ...(Array.isArray(transactions) ? transactions : []),
@@ -338,36 +341,134 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
     return totals;
   }, [allTransactions]);
 
-  // Enhanced proposed split using comprehensive real data
-  const proposedSplit = React.useMemo(() => {
-    // Get income from multiple sources
+  // Calculate income from transactions if not available from analytics
+  const calculatedIncome = React.useMemo(() => {
+    // First try analytics sources
     const income = allAnalytics?.monthlyIncome || 
                   allAnalytics?.income || 
                   financialSummary?.totalIncome || 
-                  dashboardSummary?.monthlyIncome || 
-                  allAnalytics?.monthlyIncome || 0;
+                  dashboardSummary?.monthlyIncome || 0;
     
-    let remaining = Number(income) || 0;
+    if (income > 0) return income;
+    
+    // Fallback: Calculate from recent transactions (last 3 months)
+    const threeMonthsAgo = new Date();
+    threeMonthsAgo.setMonth(threeMonthsAgo.getMonth() - 3);
+    
+    const recentTransactions = allTransactions.filter(tx => {
+      const txDate = new Date(tx.date || tx.createdAt);
+      return txDate >= threeMonthsAgo;
+    });
+    
+    // Sum income transactions (positive amounts or type includes 'income'/'credit')
+    const incomeTransactions = recentTransactions.filter(tx => {
+      const amount = Number(tx.amount) || 0;
+      const type = (tx.type || '').toLowerCase();
+      return amount > 0 && (type.includes('income') || type.includes('credit') || type.includes('deposit'));
+    });
+    
+    const totalIncome = incomeTransactions.reduce((sum, tx) => sum + Math.abs(Number(tx.amount) || 0), 0);
+    const monthlyIncome = totalIncome / 3; // Average over 3 months
+    
+    return monthlyIncome > 0 ? monthlyIncome : 0;
+  }, [allAnalytics, financialSummary, dashboardSummary, allTransactions]);
+
+  // Calculate confidence score based on data quality
+  const calculateConfidence = React.useMemo(() => {
+    const hasIncome = calculatedIncome > 0;
+    const hasObligations = obligations.length > 0;
+    const hasGoals = allGoals.length > 0;
+    const hasTransactions = allTransactions.length >= 10;
+    
+    let score = 0;
+    let factors = [];
+    
+    if (hasIncome) {
+      score += 30;
+      factors.push('Income data available');
+    }
+    if (hasObligations) {
+      score += 25;
+      factors.push(`${obligations.length} obligations found`);
+    }
+    if (hasGoals) {
+      score += 20;
+      factors.push(`${allGoals.length} goals tracked`);
+    }
+    if (hasTransactions) {
+      score += 15;
+      factors.push(`${allTransactions.length} transactions analyzed`);
+    }
+    
+    // Bonus for recent data
+    const recentTxCount = allTransactions.filter(tx => {
+      const txDate = new Date(tx.date || tx.createdAt);
+      const thirtyDaysAgo = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      return txDate >= thirtyDaysAgo;
+    }).length;
+    
+    if (recentTxCount >= 10) {
+      score += 10;
+      factors.push('Recent transaction data available');
+    }
+    
+    let confidence = 'low';
+    if (score >= 70) confidence = 'high';
+    else if (score >= 40) confidence = 'medium';
+    
+    return { score, confidence, factors };
+  }, [calculatedIncome, obligations.length, allGoals.length, allTransactions.length, allTransactions]);
+
+  // Enhanced proposed split using comprehensive real data with intelligent fallbacks
+  const proposedSplit = React.useMemo(() => {
+    let income = calculatedIncome;
+    
+    // If still no income, estimate from expenses + savings goals + obligations
+    if (income === 0) {
+      const totalObligations = obligations.reduce((sum, o) => sum + (Number(o.amount) || 0), 0);
+      const totalGoalContributions = allGoals.reduce((sum, g) => {
+        const target = g.target_amount || g.targetAmount || 0;
+        const current = g.current_amount || g.currentAmount || 0;
+        const remaining = Math.max(0, target - current);
+        const monthsLeft = Math.max(1, Math.ceil((new Date(g.target_date || g.targetDate || Date.now()).getTime() - Date.now()) / (1000*60*60*24*30)));
+        return sum + Math.ceil(remaining / monthsLeft);
+      }, 0);
+      
+      // Estimate income as 1.5x of obligations + goals (assuming some discretionary spending)
+      income = (totalObligations + totalGoalContributions) * 1.5;
+      
+      // Or from baselines
+      if (income === 0) {
+        const totalBaseline = Object.values(baselines).reduce((a,b) => a + b, 0);
+        income = totalBaseline * 1.2; // 20% buffer for savings
+      }
+    }
+    
+    if (income === 0) return [];
+    
+    let remaining = Number(income);
     const allocations = [];
 
-    // 1) Obligations (bills and recurring payments)
+    // 1) Obligations (bills and recurring payments) - Priority 1 (live bills only)
     obligations.forEach((obligation) => {
       const amount = Math.min(remaining, Number(obligation.amount || 0));
       if (amount > 0) {
+        const percent = (amount / income) * 100;
         allocations.push({ 
           type: 'bill', 
           name: obligation.name, 
-          amount,
+          amount: Math.round(amount * 100) / 100,
+          percent: Math.round(percent * 10) / 10,
           priority: 'high',
-          description: `${obligation.frequency || 'Monthly'} ${obligation.category || 'payment'} - ${obligation.vendor || 'bill'}`,
+          description: `${obligation.frequency || 'Monthly'} ${obligation.category || 'payment'}`,
           source: obligation.source,
           dueDate: obligation.dueDate
         });
-      remaining -= amount;
+        remaining -= amount;
       }
     });
 
-    // 2) Goals with enhanced calculations
+    // 2) Goals with enhanced calculations - Priority 2 (live goals only)
     const today = new Date();
     allGoals.forEach((g) => {
       const targetAmount = g.target_amount || g.targetAmount || 0;
@@ -376,69 +477,95 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
       const targetDate = new Date(g.target_date || g.targetDate || today);
       const monthsLeft = Math.max(1, Math.ceil((targetDate.getTime() - today.getTime()) / (1000*60*60*24*30)));
       
-      // Calculate required monthly contribution
       const requiredMonthly = Math.ceil(remainingGoal / monthsLeft);
-      const minMonthly = Math.min(remaining, requiredMonthly);
-      
-      if (minMonthly > 0) {
+      if (requiredMonthly > 0) {
         const priority = g.priority === 'high' ? 'high' : 
-                       g.priority === 'medium' ? 'medium' : 'low';
-        allocations.push({ 
-          type: 'goal', 
-          name: g.title || g.name || 'Goal', 
-          amount: minMonthly,
+                         g.priority === 'medium' ? 'medium' : 'low';
+        const percent = income > 0 ? (requiredMonthly / income) * 100 : 0;
+        allocations.push({
+          type: 'goal',
+          name: g.title || g.name || 'Goal',
+          amount: Math.round(requiredMonthly * 100) / 100,
+          percent: Math.round(percent * 10) / 10,
           priority,
-          description: `Target: $${targetAmount.toLocaleString()} by ${targetDate.toLocaleDateString()}`
+          description: `Target: $${targetAmount.toLocaleString()} by ${targetDate.toLocaleDateString()}`,
+          goalId: g.id
         });
-      remaining -= minMonthly;
+        // Do not decrement remaining; we want goals to always appear under bills
       }
     });
 
-    // 3) Emergency fund (if not already a goal)
-    const hasEmergencyFund = allGoals.some(g => 
-      (g.title || g.name || '').toLowerCase().includes('emergency')
-    );
-    if (!hasEmergencyFund && remaining > 0) {
-      const emergencyAmount = Math.min(remaining, 500); // $500/month emergency fund
-      if (emergencyAmount > 0) {
-        allocations.push({ 
-          type: 'emergency', 
-          name: 'Emergency Fund', 
-          amount: emergencyAmount,
-          priority: 'high',
-          description: 'Build emergency savings buffer'
+    // 3) Recent Transactions allocations - Priority 3 (live transactions only)
+    {
+      const thirtyDaysAgo = new Date(Date.now() - (30 * 24 * 60 * 60 * 1000));
+      let totalSpent = 0;
+      (allTransactions || []).forEach((t) => {
+        const txDate = new Date(t.date || t.createdAt);
+        if (txDate < thirtyDaysAgo) return;
+        const amt = Number(t.amount) || 0;
+        const typeStr = String(t.type || t.transaction_type || '').toLowerCase();
+        const isDebitFlag = typeStr.includes('debit') || typeStr.includes('expense');
+        const isIncomeFlag = typeStr.includes('income') || typeStr.includes('credit') || typeStr.includes('deposit');
+        const isExpense = (amt < 0) || (isDebitFlag && !isIncomeFlag) || (!isIncomeFlag && amt > 0);
+        if (!isExpense) return;
+        totalSpent += Math.abs(amt);
+      });
+
+      if (totalSpent > 0) {
+        const amount = Math.round(totalSpent * 100) / 100;
+        const percent = income > 0 ? (amount / income) * 100 : 0;
+        allocations.push({
+          type: 'transaction',
+          name: 'Transactions',
+          amount,
+          percent: Math.round(percent * 10) / 10,
+          priority: 'medium',
+          description: 'Last 30 days expenses'
         });
-        remaining -= emergencyAmount;
       }
     }
 
-    // 4) Discretionary spending (based on historical patterns)
-    const totalBaseline = Object.values(baselines).reduce((a,b) => a + b, 0);
-    const discretionaryCap = Math.min(remaining, Math.round(totalBaseline * 0.3)); // 30% of historical spending
-    if (discretionaryCap > 0) {
-      allocations.push({ 
-        type: 'discretionary', 
-        name: 'Discretionary Spending', 
-        amount: discretionaryCap,
-        priority: 'medium',
-        description: 'Flexible spending for entertainment, dining, etc.'
-      });
-      remaining -= discretionaryCap;
-    }
-
-    // 5) Any surplus to general savings
-    if (remaining > 0) {
-      allocations.push({ 
-        type: 'savings', 
-        name: 'General Savings', 
-        amount: remaining,
-        priority: 'low',
-        description: 'Additional savings beyond goals'
-      });
-    }
+    // Note: No emergency/discretionary/savings synthetic allocations.
+    // Only live bills and live goals are shown.
 
     return allocations;
-  }, [allAnalytics, financialSummary, dashboardSummary, obligations, allGoals, baselines]);
+  }, [calculatedIncome, obligations, allGoals, baselines]);
+
+  // Handle Apply Split
+  const handleApplySplit = React.useCallback(async () => {
+    if (proposedSplit.length === 0) {
+      toast.error('No split to apply');
+      return;
+    }
+    
+    setSplitLoading(true);
+    try {
+      // Save to localStorage (can be enhanced with API later)
+      const splitData = {
+        allocations: proposedSplit,
+        totalIncome: calculatedIncome,
+        confidence: calculateConfidence.confidence,
+        appliedAt: new Date().toISOString(),
+        version: '1.0'
+      };
+      
+      localStorage.setItem('ankfin_split_engine', JSON.stringify(splitData));
+      
+      toast.success('Split allocation applied successfully!');
+      
+      // Optionally close modal or show success state
+      setTimeout(() => {
+        setIsModalOpen(false);
+      }, 1500);
+      
+    } catch (error) {
+      console.error('Error applying split:', error);
+      toast.error('Failed to apply split. Please try again.');
+    } finally {
+      setSplitLoading(false);
+    }
+  }, [proposedSplit, calculatedIncome, calculateConfidence]);
+
 
   // Enhanced recommendations based on comprehensive real data analysis
   const recommendations = React.useMemo(() => {
@@ -465,13 +592,7 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
       recs.push(`🎯 ${highPriorityGoals.length} high-priority goal(s) need attention. Consider increasing monthly contributions.`);
     }
     
-    // 3) Emergency Fund Analysis
-    const hasEmergencyFund = allGoals.some(g => 
-      (g.title || g.name || '').toLowerCase().includes('emergency')
-    );
-    if (!hasEmergencyFund) {
-      recs.push('🛡️ No emergency fund detected. Consider setting aside $500-1000 monthly for unexpected expenses.');
-    }
+    // (Removed emergency fund suggestion to align with live-only allocations)
     
     // 4) Spending Pattern Analysis
     const totalSpending = Object.values(baselines).reduce((a,b) => a + b, 0);
@@ -490,7 +611,7 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
     
     // 6) Savings Rate Analysis
     const totalGoalContributions = proposedSplit
-      .filter(a => a.type === 'goal' || a.type === 'emergency' || a.type === 'savings')
+      .filter(a => a.type === 'goal')
       .reduce((sum, a) => sum + a.amount, 0);
     const savingsRate = income > 0 ? totalGoalContributions / income : 0;
     
@@ -634,205 +755,239 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
               
               {/* Content */}
               <div className="p-6 space-y-4 flex-1 overflow-y-auto bg-gray-50">
-                <div className="grid lg:grid-cols-2 gap-4">
-                  <div className="bg-white rounded-xl p-3 border border-gray-200/60 shadow-sm transition-all duration-200 hover:shadow-md hover:border-indigo-300 cursor-default">
-                    <div className="flex items-center gap-2 mb-3">
-                      <div className="w-6 h-6 bg-red-100 rounded-md flex items-center justify-center">
-                        <CreditCard className="w-3 h-3 text-red-600" />
-                      </div>
-                      <h4 className="font-bold text-gray-900 text-sm">Obligations</h4>
-                    </div>
-                    {(() => {
-                      console.log('🔍 AIInsights: Rendering obligations, obligations.length:', obligations.length, 'obligations:', obligations);
-                      return obligations.length === 0 ? (
-                        <div className="text-center py-4">
-                          <p className="text-sm text-gray-500">No bills or obligations found.</p>
-                          <p className="text-xs text-gray-400 mt-1">Bills will appear here once added to your account</p>
+                {/* Removed top obligations grid to avoid duplication. */}
+
+                {/* Split Engine - Enhanced Visual Design */}
+                <div className="relative rounded-2xl p-5 border border-gray-200/70 shadow-[0_10px_30px_-12px_rgba(0,0,0,0.25)] bg-white/90 backdrop-blur">
+                  {proposedSplit.length > 0 && (
+                    <div className="flex items-center justify-end mb-4">
+                      <div className="flex items-center gap-2">
+                        <div className={`px-3 py-1.5 rounded-lg text-xs font-semibold shadow-sm ${
+                          calculateConfidence.confidence === 'high' ? 'bg-green-100 text-green-700 border border-green-200' :
+                          calculateConfidence.confidence === 'medium' ? 'bg-yellow-100 text-yellow-700 border border-yellow-200' :
+                          'bg-gray-100 text-gray-700 border border-gray-200'
+                        }`}>
+                          {calculateConfidence.confidence.charAt(0).toUpperCase() + calculateConfidence.confidence.slice(1)} Confidence
                         </div>
-                      ) : (
-                      <div className="space-y-2">
-                        {obligations.map((obligation) => {
-                          const amount = obligation.amount || 0;
-                          const dueDate = obligation.dueDate;
-                          const isPaid = obligation.isPaid || obligation.status === 'paid';
-                          const frequency = obligation.frequency || 'monthly';
-                          const isBackendBill = obligation.source === 'backend';
-                          
-                          return (
-                            <div key={obligation.id} className={`p-2 bg-gray-50 rounded-lg border transition-all duration-200 hover:shadow-sm hover:bg-white ${
-                              isBackendBill ? 'border-blue-200 bg-blue-50/30' : 'border-gray-200'
-                            }`}>
-                              <div className="flex justify-between items-start">
-                                <div className="flex-1">
-                                  <div className="flex items-center gap-2">
-                                    <span className="font-medium text-gray-900">
-                                      {obligation.name}
-                                    </span>
-                                    {isPaid && (
-                                      <span className="px-2 py-1 text-xs bg-green-100 text-green-600 rounded-full">
-                                        Paid
-                                      </span>
-                                    )}
-                                    {isBackendBill && (
-                                      <span className="px-2 py-1 text-xs bg-blue-100 text-blue-600 rounded-full">
-                                        Active Bill
-                                      </span>
-                                    )}
-                                  </div>
-                                  <div className="text-xs text-gray-500 mt-1">
-                                    {frequency} • {dueDate ? `Due ${new Date(dueDate).toLocaleDateString()}` : 'No due date'}
-                                  </div>
-                                  {obligation.category && (
-                                    <span className="inline-block px-2 py-1 text-xs bg-gray-100 text-gray-600 rounded-full mt-1">
-                                      {obligation.category}
-                                    </span>
-                                  )}
-                                  {obligation.vendor && (
-                                    <div className="text-xs text-gray-400 mt-1">
-                                      Vendor: {obligation.vendor}
-                                    </div>
-                                  )}
-                                </div>
-                                <div className="text-right">
-                                  <div className="text-lg font-semibold text-gray-900">
-                                    ${amount.toLocaleString()}
-                                  </div>
-                                  <div className="text-xs text-gray-500">
-                                    {frequency} payment
-                                  </div>
-                                  {obligation.autopay_enabled && (
-                                    <div className="text-xs text-green-600 font-medium">
-                                      Autopay ON
-                                    </div>
-                                  )}
-                                </div>
-                              </div>
+                        <div 
+                          className="w-5 h-5 rounded-full flex items-center justify-center cursor-help hover:bg-gray-100 transition-colors"
+                          title={calculateConfidence.factors.join(', ')}
+                        >
+                          <Info className="w-3.5 h-3.5 text-gray-500" />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  
+                  {proposedSplit.length === 0 ? (
+                    <div className="text-center py-8">
+                      <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                        <TrendingUp className="w-8 h-8 text-gray-400" />
+                      </div>
+                      <p className="text-sm font-medium text-gray-600">Not enough data to compute a split.</p>
+                      <p className="text-xs text-gray-400 mt-1">Add bills, goals, or transactions to generate a split</p>
+                    </div>
+                  ) : (
+                    <div className="space-y-3">
+                      {/* Income Summary Card */}
+                      <div className="rounded-xl p-4 border border-indigo-200/60 bg-gradient-to-tr from-indigo-50 via-white to-blue-50 shadow-sm">
+                        <div className="flex items-center justify-between">
+                          <div>
+                            <div className="text-[11px] text-indigo-600 font-semibold mb-1 tracking-wide uppercase">Monthly Income Base</div>
+                            <div className="text-2xl font-extrabold text-indigo-900">
+                              ${calculatedIncome.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </div>
-                          );
-                        })}
-                        
-                        {/* Show total obligations */}
-                        {obligations.length > 0 && (
-                          <div className="mt-3 p-3 bg-white rounded-lg border border-gray-300 shadow-sm">
-                            <div className="flex justify-between items-center">
-                              <span className="text-sm font-semibold text-gray-900">Total Monthly Obligations:</span>
-                              <span className="text-lg font-bold text-gray-900">
-                                ${obligations.reduce((sum, obligation) => sum + (obligation.amount || 0), 0).toLocaleString()}
-                              </span>
+                          </div>
+                          <div className="text-right">
+                            <div className="text-[11px] text-indigo-600 font-semibold mb-1 tracking-wide uppercase">Total Balance</div>
+                            <div className="text-2xl font-extrabold text-indigo-900">
+                              ${insightsPlaidTotalBalance ? insightsPlaidTotalBalance.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '$0.00'}
                             </div>
-                            <div className="text-xs text-gray-500 mt-1">
-                              {obligations.filter(o => o.source === 'backend').length} active bills • {obligations.filter(o => o.source !== 'backend').length} estimated
-                            </div>
+                          </div>
+                        </div>
+                        {calculateConfidence.confidence === 'low' && (
+                          <div className="mt-2 pt-2 border-t border-indigo-200/50 text-xs text-amber-700 bg-amber-50/50 rounded px-2 py-1">
+                            💡 Tip: Adding more bills and goals will improve split accuracy
                           </div>
                         )}
                       </div>
-                    );
-                    })()}
-                  </div>
-                  <div className="bg-white rounded-xl p-3 border border-gray-200/60 shadow-sm transition-all duration-200 hover:shadow-md hover:border-blue-300 cursor-default">
-                    <div className="flex items-center gap-2 mb-3">
-                      <div className="w-6 h-6 bg-blue-100 rounded-md flex items-center justify-center">
-                        <Target className="w-3 h-3 text-blue-600" />
-                      </div>
-                      <h4 className="font-bold text-gray-900 text-sm">Goals</h4>
-                    </div>
-                    {allGoals.length === 0 ? (
-                      <p className="text-sm text-gray-500">No goals found.</p>
-                    ) : (
-                      <ul className="text-sm text-gray-700 space-y-1">
-                        {allGoals.map((g) => {
-                          const targetAmount = g.target_amount || g.targetAmount || 0;
-                          const currentAmount = g.current_amount || g.currentAmount || 0;
-                          const progress = targetAmount > 0 ? (currentAmount / targetAmount) * 100 : 0;
-                          const monthlyContribution = g.monthly_contribution || g.monthlyContribution || 0;
-                          
-                          return (
-                            <li key={g.id || g.title} className="flex justify-between items-center">
-                              <div className="flex-1">
-                                <div className="flex justify-between">
-                                  <span className="font-medium">{g.title || g.name}</span>
-                                  <span className="text-indigo-600">${Number(monthlyContribution).toFixed(0)}/mo</span>
-                                </div>
-                                <div className="text-xs text-gray-500 mt-1">
-                                  ${currentAmount.toLocaleString()} / ${targetAmount.toLocaleString()} 
-                                  ({Math.round(progress)}% complete)
-                                </div>
-                                {g.priority && (
-                                  <span className={`inline-block px-2 py-1 text-xs rounded-full mt-1 ${
-                                    g.priority === 'high' ? 'bg-red-100 text-red-600' :
-                                    g.priority === 'medium' ? 'bg-yellow-100 text-yellow-600' :
-                                    'bg-green-100 text-green-600'
-                                  }`}>
-                                    {g.priority} priority
-                                  </span>
-                                )}
-                              </div>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-                  </div>
-                </div>
 
-                <div className="bg-white rounded-xl p-3 border border-gray-200/60 shadow-sm">
-                  <div className="flex items-center gap-2 mb-3">
-                    <div className="w-6 h-6 bg-green-100 rounded-md flex items-center justify-center">
-                      <TrendingUp className="w-3 h-3 text-green-600" />
-                    </div>
-                    <h4 className="font-bold text-gray-900 text-sm">Proposed Split</h4>
-                  </div>
-                  {proposedSplit.length === 0 ? (
-                    <p className="text-sm text-gray-500">Not enough data to compute a split.</p>
-                  ) : (
-                    <div className="space-y-2">
-                      {proposedSplit.map((a, idx) => {
-                        const priorityColor = a.priority === 'high' ? 'text-red-600' :
-                                            a.priority === 'medium' ? 'text-yellow-600' :
-                                            'text-green-600';
-                        const typeColor = a.type === 'bill' ? 'bg-red-50 border-red-200' :
-                                        a.type === 'goal' ? 'bg-blue-50 border-blue-200' :
-                                        a.type === 'emergency' ? 'bg-orange-50 border-orange-200' :
-                                        a.type === 'discretionary' ? 'bg-purple-50 border-purple-200' :
-                                        'bg-green-50 border-green-200';
-                        
-                        return (
-                          <div key={idx} className={`p-3 rounded-lg border ${typeColor} transition-all duration-200 hover:shadow-md`}>
-                            <div className="flex justify-between items-start">
-                              <div className="flex-1">
-                                <div className="flex items-center gap-2">
-                                  <span className="font-medium text-gray-900">{a.name}</span>
-                                  <span className={`text-xs px-2 py-1 rounded-full ${priorityColor} bg-white`}>
-                                    {a.priority} priority
-                                  </span>
+                      {/* Split Allocations (Bills → Goals → Transactions) */}
+                      <div className="space-y-5">
+                        {(() => {
+                          const billsAlloc = proposedSplit.filter(a => a.type === 'bill');
+                          const goalsAlloc = proposedSplit.filter(a => a.type === 'goal');
+                          const txAlloc = proposedSplit.filter(a => a.type === 'transaction');
+
+                          const renderRow = (a, key) => {
+                            const typeConfig = {
+                            bill: { 
+                              bg: 'bg-red-50', 
+                              border: 'border-red-300', 
+                              text: 'text-red-700',
+                              progress: 'bg-red-500',
+                              icon: '💳'
+                            },
+                            goal: { 
+                              bg: 'bg-blue-50', 
+                              border: 'border-blue-300', 
+                              text: 'text-blue-700',
+                              progress: 'bg-blue-500',
+                              icon: '🎯'
+                            },
+                            transaction: {
+                              bg: 'bg-teal-50',
+                              border: 'border-teal-300',
+                              text: 'text-teal-700',
+                              progress: 'bg-teal-500',
+                              icon: '📦'
+                            },
+                            emergency: { 
+                              bg: 'bg-orange-50', 
+                              border: 'border-orange-300', 
+                              text: 'text-orange-700',
+                              progress: 'bg-orange-500',
+                              icon: '🛡️'
+                            },
+                            discretionary: { 
+                              bg: 'bg-purple-50', 
+                              border: 'border-purple-300', 
+                              text: 'text-purple-700',
+                              progress: 'bg-purple-500',
+                              icon: '🎨'
+                            },
+                            savings: { 
+                              bg: 'bg-green-50', 
+                              border: 'border-green-300', 
+                              text: 'text-green-700',
+                              progress: 'bg-green-500',
+                              icon: '💰'
+                            }
+                          };
+                          
+                            const config = typeConfig[a.type] || typeConfig.savings;
+                            const priorityBadge = a.priority === 'high' ? 'bg-red-100 text-red-700 border-red-200' :
+                                                a.priority === 'medium' ? 'bg-yellow-100 text-yellow-700 border-yellow-200' :
+                                                'bg-green-100 text-green-700 border-green-200';
+
+                            return (
+                            <div key={key} className={`${config.bg} ${config.border} rounded-xl border p-4 transition-all duration-200 hover:shadow-lg` }>
+                              <div className="flex items-start justify-between gap-3">
+                                <div className="flex-1 min-w-0">
+                                  <div className="flex items-center gap-2 mb-2 flex-wrap">
+                                    <span className="text-lg">{config.icon}</span>
+                                    <span className="font-semibold text-gray-900 text-sm">{a.name}</span>
+                                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-medium border ${priorityBadge}`}>
+                                      {a.priority}
+                                    </span>
+                                    <span className={`text-[10px] px-2.5 py-1 rounded-full font-bold ${config.text} bg-white/90 border ${config.border}` }>
+                                      {a.percent.toFixed(1)}%
+                                    </span>
+                                  </div>
+                                  {a.description && (
+                                    <p className="text-xs text-gray-600 mb-2">{a.description}</p>
+                                  )}
+                                  {/* Enhanced Progress Bar */}
+                                  <div className="relative w-full bg-gray-200/70 rounded-full h-2.5 overflow-hidden ring-1 ring-gray-200/60">
+                                    <div
+                                      className={`h-2.5 rounded-full ${config.progress} shadow-sm transition-all duration-500`}
+                                      style={{ width: `${Math.min(a.percent, 100)}%` }}
+                                    >
+                                      <div className="h-full w-full bg-gradient-to-r from-transparent via-white/30 to-transparent animate-pulse" />
+                                    </div>
+                                  </div>
                                 </div>
-                                {a.description && (
-                                  <p className="text-xs text-gray-600 mt-1">{a.description}</p>
-                                )}
-                              </div>
-                              <div className="text-right">
-                                <div className="text-lg font-semibold text-gray-900">
-                                  ${Number(a.amount).toLocaleString()}
-                                </div>
-                                <div className="text-xs text-gray-500 capitalize">
-                                  {a.type} allocation
+                                <div className="text-right flex-shrink-0">
+                                  <div className="text-2xl font-extrabold text-gray-900 tracking-tight drop-shadow-sm">
+                                    ${Number(a.amount).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                  </div>
+                                  <div className="text-[10px] text-gray-500 uppercase font-semibold mt-0.5 tracking-wide">
+                                    {a.type === 'transaction' ? 'TRANSACTION' : a.type.toUpperCase()}
+                                  </div>
                                 </div>
                               </div>
                             </div>
+                          );
+                          };
+
+                          return (
+                            <>
+                              {/* Bills */}
+                              {billsAlloc.length > 0 && (
+                                <div className="space-y-2.5">
+                                  <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide px-0.5">Bills</div>
+                                  {billsAlloc.map((a, i) => renderRow(a, `bill-${i}`))}
+                                </div>
+                              )}
+                              {/* Goals */}
+                              {goalsAlloc.length > 0 && (
+                                <div className="space-y-2.5">
+                                  <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide px-0.5">Goals</div>
+                                  {goalsAlloc.map((a, i) => renderRow(a, `goal-${i}`))}
+                                </div>
+                              )}
+                              {/* Transactions */}
+                              {txAlloc.length > 0 && (
+                                <div className="space-y-2.5">
+                                  <div className="text-xs font-semibold text-gray-500 uppercase tracking-wide px-0.5">Transactions</div>
+                                  {txAlloc.map((a, i) => renderRow(a, `tx-${i}`))}
+                                </div>
+                              )}
+                            </>
+                          );
+                        })()}
+                      </div>
+                      
+                      {/* Recent Transactions (for context) */}
+                      {(() => {
+                        const thirtyDaysAgo = new Date(Date.now() - (30 * 24 * 60 * 60 * 1000));
+                        const recent = allTransactions.filter(t => new Date(t.date || t.createdAt) >= thirtyDaysAgo);
+                        if (recent.length === 0) return null;
+                        return (
+                          <div className="mt-4">
+                            <div className="text-[11px] font-semibold text-gray-600 uppercase tracking-wide px-0.5 mb-2">Recent Transactions (last 30 days)</div>
+                            <div className="space-y-2">
+                              {recent.slice(0, 8).map((t) => {
+                                const isCredit = Number(t.amount) >= 0;
+                                const amountAbs = Math.abs(Number(t.amount) || 0);
+                                const category = (t.category || t.category_name || t.subcategory || 'Other').toString();
+                                const merchant = t.merchant || t.name || t.description || 'Transaction';
+                                const dateStr = new Date(t.date || t.createdAt).toLocaleDateString();
+                                return (
+                                  <div key={t.id} className={`p-3 bg-white rounded-xl border transition-all duration-200 hover:shadow-md ${isCredit ? 'border-emerald-200' : 'border-gray-200'}`}>
+                                    <div className="flex items-center justify-between gap-3">
+                                      <div className="flex items-center gap-3 min-w-0">
+                                        <div className={`w-8 h-8 rounded-full flex items-center justify-center text-white ${isCredit ? 'bg-emerald-500' : 'bg-rose-500'}`}>{isCredit ? '+' : '-'}</div>
+                                        <div className="min-w-0">
+                                          <div className="flex items-center gap-2 min-w-0">
+                                            <span className="font-medium text-gray-900 truncate">{merchant}</span>
+                                            <span className="px-2 py-0.5 text-[10px] bg-gray-100 text-gray-600 rounded-full border border-gray-200">{category}</span>
+                                          </div>
+                                          <div className="text-[11px] text-gray-500 mt-0.5">{dateStr}</div>
+                                        </div>
+                                      </div>
+                                      <div className={`text-right ${isCredit ? 'text-emerald-700' : 'text-rose-600'}`}>
+                                        <div className="text-xl font-extrabold tracking-tight">
+                                          {isCredit ? '+' : '-'}${amountAbs.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                        </div>
+                                        <div className="text-[10px] text-gray-500 uppercase">{isCredit ? 'credit' : 'debit'}</div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
                           </div>
                         );
-                      })}
-                      
-                      {/* Summary */}
-                      <div className="mt-4 p-3 bg-white rounded-lg border border-gray-300 shadow-sm">
+                      })()}
+
+                      {/* Summary Card */}
+                      <div className="mt-6 p-5 bg-gradient-to-br from-gray-50 via-white to-gray-100 rounded-2xl border border-gray-200 shadow-sm">
                         <div className="flex justify-between items-center">
-                          <span className="font-semibold text-gray-900">Total Allocated:</span>
-                          <span className="text-lg font-bold text-gray-900">
-                            ${proposedSplit.reduce((sum, a) => sum + a.amount, 0).toLocaleString()}
+                          <span className="font-semibold text-gray-700 text-sm tracking-wide">Total Allocated</span>
+                          <span className="text-3xl font-extrabold text-gray-900">
+                            ${proposedSplit.reduce((sum, a) => sum + a.amount, 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                           </span>
-                        </div>
-                        <div className="text-xs text-gray-500 mt-1">
-                          Based on real financial data and spending patterns
                         </div>
                       </div>
                     </div>
@@ -881,9 +1036,15 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
                   <Button variant="outline" onClick={() => setIsModalOpen(false)} className="px-6 py-2.5 text-sm font-medium border-gray-300 hover:bg-gray-50">
                     Close
                   </Button>
-                  <Button className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 text-sm font-medium shadow-sm">
-                    Apply Split
-                  </Button>
+                  {proposedSplit.length > 0 && (
+                    <Button 
+                      onClick={handleApplySplit} 
+                      className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white px-8 py-2.5 text-sm font-semibold shadow-lg hover:shadow-xl transition-all"
+                      disabled={splitLoading}
+                    >
+                      {splitLoading ? 'Applying...' : 'Apply Split'}
+                    </Button>
+                  )}
                 </div>
               </div>
             </div>

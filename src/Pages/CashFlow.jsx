@@ -75,6 +75,9 @@ export default function CashFlow() {
   
   // Fetch upcoming bills to include future bills in the graph
   const [upcomingBills, setUpcomingBills] = useState([]);
+  // Bills fetched via Bills page API endpoint
+  const [pageBills, setPageBills] = useState([]);
+  const [pageBillsLoading, setPageBillsLoading] = useState(false);
   const [upcomingBillsLoading, setUpcomingBillsLoading] = useState(false);
   
   // Fetch upcoming bills function
@@ -203,6 +206,25 @@ export default function CashFlow() {
   const realAnalytics = dashboardAnalytics || {};
   const financialGoals = [];
   const financialBills = [];
+
+  // Fetch bills via the Bills page API endpoint as an additional source
+  useEffect(() => {
+    let isMounted = true;
+    const fetchPageBills = async () => {
+      try {
+        setPageBillsLoading(true);
+        const res = await FinancialService.getBills();
+        const data = res?.data || res?.data?.data || res?.data?.bills || res?.bills || [];
+        if (isMounted && Array.isArray(data)) setPageBills(data);
+      } catch (_e) {
+        if (isMounted) setPageBills([]);
+      } finally {
+        if (isMounted) setPageBillsLoading(false);
+      }
+    };
+    fetchPageBills();
+    return () => { isMounted = false; };
+  }, []);
   const realForecast = {};
 
   // Log dashboard transactions for debugging
@@ -281,6 +303,12 @@ export default function CashFlow() {
       console.log('🔍 CashFlow: financialBills:', financialBills);
       combined.push(...financialBills);
     }
+
+    // Add bills from Bills page API endpoint
+    if (Array.isArray(pageBills)) {
+      console.log('🔍 CashFlow: pageBills (Bills page API):', pageBills);
+      combined.push(...pageBills);
+    }
     
     // Add upcoming bills (future bills)
     if (Array.isArray(upcomingBills)) {
@@ -295,7 +323,7 @@ export default function CashFlow() {
     
     console.log('🔍 CashFlow: Final allBills array:', unique.length, 'bills (including future bills)');
     return unique;
-  }, [directBills, billsDataRaw, financialBills, upcomingBills]);
+  }, [directBills, billsDataRaw, financialBills, upcomingBills, pageBills]);
 
   const allGoals = React.useMemo(() => {
     // Extract Plaid-derived goals from transactions
@@ -1500,24 +1528,19 @@ export default function CashFlow() {
     const now = new Date();
     const days = timeframe === '1' ? 1 : timeframe === '7' ? 7 : timeframe === '30' ? 30 : timeframe === '90' ? 90 : timeframe === '365' ? 365 : 30;
     const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1));
+    const next30 = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30);
     
-    // Calculate bills total for the timeframe
+    // Calculate bills total for the NEXT 30 days (upcoming bills only)
     const timeframeBillsTotal = allBills.reduce((sum, bill) => {
       const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
-      const isInPeriod = dueDate >= start && dueDate <= now;
+      const isInPeriod = dueDate >= now && dueDate <= next30;
       if (!isInPeriod) return sum;
       const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
       return sum + amount;
     }, 0);
     
-    // Calculate goals total for the timeframe
-    const timeframeGoalsTotal = allGoals.reduce((sum, goal) => {
-      const targetDate = goal.target_date ? new Date(goal.target_date) : null;
-      const isActive = !targetDate || targetDate >= start;
-      if (!isActive) return sum;
-      const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
-      return sum + contribution;
-    }, 0);
+    // Goals are savings and should NOT be counted in Real Expenses tile
+    const timeframeGoalsTotal = 0;
     
     // Calculate transaction expenses for the timeframe
     const timeframeTransactionExpenses = allTransactions.reduce((sum, tx) => {
@@ -1541,8 +1564,8 @@ export default function CashFlow() {
       return isInTimeframe && signed >= 0 ? sum + Math.abs(signed) : sum;
     }, 0);
     
-    // Base totals from existing data
-    let totalExpenses = timeframeBillsTotal + timeframeGoalsTotal + timeframeTransactionExpenses;
+    // Base totals from existing data (exclude goals from expenses as requested)
+    let totalExpenses = timeframeBillsTotal + timeframeTransactionExpenses;
     let netCashFlow = timeframeIncome - totalExpenses;
 
     // Add Plaid cash-flow metrics (already timeframe-aware via usePlaidCashFlow hook)
@@ -1560,11 +1583,10 @@ export default function CashFlow() {
       net: netCashFlow,
       breakdown: {
         bills: timeframeBillsTotal,
-        goals: timeframeGoalsTotal,
         transactions: timeframeTransactionExpenses
       },
       timeframe: `${timeframe} days`,
-      summary: `Total expenses: $${Math.round(totalExpenses)} = $${Math.round(timeframeBillsTotal)} bills + $${Math.round(timeframeGoalsTotal)} goals + $${Math.round(timeframeTransactionExpenses)} transactions`
+      summary: `Total expenses: $${Math.round(totalExpenses)} = $${Math.round(timeframeBillsTotal)} bills + $${Math.round(timeframeTransactionExpenses)} transactions`
     });
     
     return {
@@ -1602,43 +1624,11 @@ export default function CashFlow() {
     };
   }, [plaidCurrentBalance, chartData]);
 
-  // Generate expense breakdown aligned with the chart's event-based calculation
+  // Generate expense breakdown (Bills next 30 days + Transactions in timeframe; goals excluded)
   const expenseBreakdown = React.useMemo(() => {
-    console.log('🔍 CashFlow: Generating expense breakdown aligned with chart events for timeframe:', timeframe);
+    console.log('🔍 CashFlow: Generating expense breakdown (Bills next 30d + Goals + Transactions timeframe).');
 
-    const colors = ['#4f46e5', '#10b981', '#3b82f6', '#f59e0b', '#ec4899', '#6b7280', '#8b5cf6', '#ef4444'];
-
-    // 1) Prefer deriving from chartData events for perfect parity with the graph
-    const hasEventBreakdown = Array.isArray(chartData) && chartData.some(d => Array.isArray(d.events) && d.events.length > 0);
-    if (hasEventBreakdown) {
-    // Incorporate Plaid-derived spending if day.events doesn't capture it
-    // We keep event parity first, then add Plaid-only expenses if provided on the day object
-    const totals = chartData.reduce((acc, day) => {
-        const events = Array.isArray(day.events) ? day.events : [];
-        for (const ev of events) {
-          const amount = Math.max(0, Number(ev.amount || 0));
-          if (ev.type === 'bill') acc.bills += amount;
-          else if (ev.type === 'goal') acc.goals += amount;
-          else if (ev.type === 'transaction') acc.transactions += amount;
-          // Receipts are now included as transactions from FinancialDataContext, so we don't count them separately
-        }
-      // Optional plaidDaily fields from chart generator (if present)
-      if (typeof day.plaidSpending === 'number') {
-        acc.transactions += Math.max(0, Number(day.plaidSpending));
-      }
-        return acc;
-      }, { bills: 0, goals: 0, transactions: 0 });
-
-      const total = totals.bills + totals.goals + totals.transactions;
-      if (total > 0) {
-        return [
-          { name: 'Bills & Fixed', value: Math.round(totals.bills), color: colors[0] },
-          { name: 'Savings & Goals', value: Math.round(totals.goals), color: colors[1] },
-          { name: 'Transactions', value: Math.round(totals.transactions), color: colors[2] }
-          // Receipts are now included in Transactions from FinancialDataContext
-        ].filter(item => item.value > 0);
-      }
-    }
+    const colors = ['#4f46e5', '#10b981', '#3b82f6']; // bills, goals, transactions
 
     // 2) Fallback to backend/timeframe computation if chart events are not available
     const now = new Date();
@@ -1672,14 +1662,16 @@ export default function CashFlow() {
       return idx === arr.findIndex(b => `${b.id || b._id || b.name}-${b.due_date || b.dueDate || b.nextDueDate}` === key);
     });
 
+    // Bills: upcoming NEXT 30 days only
+    const thirtyDaysAhead = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30);
     const timeframeBillsTotal = uniqueBills.reduce((sum, bill) => {
       const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
-      const isInPeriod = dueDate >= timeframeStart && dueDate <= timeframeEnd;
+      const isInPeriod = dueDate >= now && dueDate <= thirtyDaysAhead;
       if (!isInPeriod) return sum;
       const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
       return sum + amount;
     }, 0);
-
+    // Goals: include contributions within the selected timeframe
     const timeframeGoalsTotal = allGoals.reduce((sum, goal) => {
       const targetDate = goal.target_date ? new Date(goal.target_date) : null;
       if (targetDate && targetDate < timeframeStart) return sum;
@@ -1687,9 +1679,7 @@ export default function CashFlow() {
       let monthCount = 0;
       const current = new Date(timeframeStart);
       while (current <= timeframeEnd) {
-        if (!targetDate || targetDate >= current) {
-          monthCount++;
-        }
+        if (!targetDate || targetDate >= current) monthCount++;
         current.setMonth(current.getMonth() + 1);
       }
       return sum + (contribution * monthCount);
@@ -1719,11 +1709,7 @@ export default function CashFlow() {
       totalExpenses,
       transactionCount: allTransactions.length,
       receiptsCount: allReceipts.length,
-      breakdown: {
-        bills: Math.round(timeframeBillsTotal),
-        goals: Math.round(timeframeGoalsTotal),
-        transactions: Math.round(transactionExpenses)
-      }
+      breakdown: { bills: Math.round(timeframeBillsTotal), goals: Math.round(timeframeGoalsTotal), transactions: Math.round(transactionExpenses) }
     });
     
     if (totalExpenses > 0) {
@@ -1977,11 +1963,16 @@ export default function CashFlow() {
                         dataKey="day" 
                         axisLine={false} 
                         tickLine={false}
+                        type="category"
+                        allowDuplicatedCategory={false}
                         tick={{ fill: '#6b7280', fontSize: 12 }}
-                        interval={timeframe === '365' ? 'preserveStartEnd' : timeframe === '90' ? 'preserveStartEnd' : timeframe === '30' ? 'preserveStartEnd' : 0}
+                        interval="preserveStartEnd"
+                        minTickGap={20}
+                        tickMargin={8}
+                        padding={{ left: 10, right: 10 }}
                         angle={0}
                         textAnchor="middle"
-                        height={timeframe === '365' ? 50 : timeframe === '90' ? 50 : 30}
+                        height={timeframe === '365' ? 42 : timeframe === '90' ? 38 : 28}
                         tickFormatter={(value, index) => {
                           // For all timeframes, show day numbers
                           if (value && typeof value === 'string' && !isNaN(parseInt(value))) {
@@ -2544,7 +2535,13 @@ export default function CashFlow() {
                           </defs>
                           <XAxis 
                             dataKey="month" 
-                            tickFormatter={(value) => new Date(value).toLocaleDateString('en-US', { month: 'short', year: '2-digit' })}
+                            type="category"
+                            allowDuplicatedCategory={false}
+                            interval="preserveStartEnd"
+                            minTickGap={30}
+                            tickMargin={8}
+                            padding={{ left: 10, right: 10 }}
+                            tickFormatter={(value) => new Date(value).toLocaleDateString('en-US', { month: 'short' })}
                             tick={{ fontSize: 12 }}
                           />
                           <YAxis tick={{ fontSize: 12 }} />

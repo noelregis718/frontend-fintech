@@ -543,9 +543,31 @@ export default function User() {
       // Optional strings
       if (profileData.phone) basePayload.phone = String(profileData.phone);
 
-      // Date: only include if YYYY-MM-DD
-      const dob = profileData.dateOfBirth ? String(profileData.dateOfBirth).slice(0, 10) : '';
-      if (/^\d{4}-\d{2}-\d{2}$/.test(dob)) basePayload.dateOfBirth = dob;
+      // Date: normalize to YYYY-MM-DD and include only if valid
+      (() => {
+        const raw = profileData.dateOfBirth;
+        let normalized = '';
+        if (!raw) return;
+        if (raw instanceof Date && !isNaN(raw.getTime())) {
+          normalized = raw.toISOString().slice(0, 10);
+        } else if (typeof raw === 'string') {
+          // Accept YYYY-MM-DD or full ISO and trim, otherwise try Date parsing
+          const match = raw.match(/^(\d{4}-\d{2}-\d{2})/);
+          if (match && match[1]) {
+            normalized = match[1];
+          } else {
+            const parsed = new Date(raw);
+            if (!isNaN(parsed.getTime())) {
+              normalized = parsed.toISOString().slice(0, 10);
+            }
+          }
+        }
+        if (/^\d{4}-\d{2}-\d{2}$/.test(normalized)) {
+          // Backend appears to return ISO e.g. 2000-01-01T00:00:00.000Z
+          const iso = new Date(`${normalized}T00:00:00.000Z`).toISOString();
+          basePayload.dateOfBirth = iso;
+        }
+      })();
 
       // financialGoals: include only if non-empty array
       if (Array.isArray(profileData.financialGoals) && profileData.financialGoals.length > 0) {
