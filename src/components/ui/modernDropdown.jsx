@@ -33,6 +33,22 @@ export default function ModernDropdown({
 
   return (
     <div className="relative w-full" ref={dropdownRef}>
+      <style>{`
+        .modern-dropdown-scroll::-webkit-scrollbar {
+          width: 6px;
+        }
+        .modern-dropdown-scroll::-webkit-scrollbar-track {
+          background: #f1f5f9;
+          border-radius: 10px;
+        }
+        .modern-dropdown-scroll::-webkit-scrollbar-thumb {
+          background: #cbd5e1;
+          border-radius: 10px;
+        }
+        .modern-dropdown-scroll::-webkit-scrollbar-thumb:hover {
+          background: #94a3b8;
+        }
+      `}</style>
       <button
         type="button"
         onClick={() => !disabled && setOpen(!open)}
@@ -50,7 +66,7 @@ export default function ModernDropdown({
       <div className={`absolute top-full left-0 right-0 mt-2 z-50 rounded-xl border border-gray-200 bg-white/95 backdrop-blur-sm shadow-lg ring-1 ring-black/5 transition-all duration-200 ${
         open ? 'opacity-100 visible translate-y-0' : 'opacity-0 invisible translate-y-2'
       }`}>
-        <div className="p-2">
+        <div className={`p-2 ${options.length > 5 ? 'max-h-64 overflow-y-auto modern-dropdown-scroll' : ''}`}>
           {options.map((option, index) => (
             <button
               key={option.value}

@@ -141,6 +141,34 @@ export default function User() {
   const [riskToleranceOpen, setRiskToleranceOpen] = useState(false);
   const [themeOpen, setThemeOpen] = useState(false);
 
+  // Unit KYC status state
+  const [kycStatus, setKycStatus] = useState(null);
+  const [kycStatusLoading, setKycStatusLoading] = useState(false);
+
+  // Load Unit KYC status
+  const loadKYCStatus = async () => {
+    if (!isAuthenticated) return;
+    
+    setKycStatusLoading(true);
+    try {
+      console.log('🔍 Loading Unit KYC status from API...');
+      const response = await userService.getUnitKYCStatus();
+      
+      if (response.success && response.data) {
+        console.log('✅ Unit KYC status loaded successfully:', response.data);
+        setKycStatus(response.data);
+      } else {
+        console.error('❌ Failed to load Unit KYC status:', response.error);
+        setKycStatus(null);
+      }
+    } catch (error) {
+      console.error('❌ Error loading Unit KYC status:', error);
+      setKycStatus(null);
+    } finally {
+      setKycStatusLoading(false);
+    }
+  };
+
   // Load user profile data from API
   const loadUserProfile = async () => {
     if (!isAuthenticated) return;
@@ -158,41 +186,79 @@ export default function User() {
         const firstName = profile.firstName || (profile.fullName ? profile.fullName.split(' ')[0] : '');
         const lastName = profile.lastName || (profile.fullName ? profile.fullName.split(' ').slice(1).join(' ') : '');
 
-        // Convert string numbers to numbers for display - keep as strings for form inputs
-        const monthlyIncome = profile.monthlyIncome || '';
-        const payFrequency = profile.payFrequency || 'bi-weekly';
-        const paydayDates = profile.paydayDates || [1, 15];
-        const savingsTarget = profile.savingsTarget || '';
+        // Convert string numbers to numbers for display - check both camelCase and snake_case
+        const monthlyIncome = profile.monthlyIncome !== undefined 
+          ? profile.monthlyIncome 
+          : (profile.monthly_income !== undefined ? profile.monthly_income : '');
+        const payFrequency = profile.payFrequency || profile.pay_frequency || 'bi-weekly';
+        const paydayDates = profile.paydayDates || profile.payday_dates || [1, 15];
+        const savingsTarget = profile.savingsTarget !== undefined 
+          ? profile.savingsTarget 
+          : (profile.savings_target !== undefined ? profile.savings_target : '');
 
-        // Format date for date input (YYYY-MM-DD format)
-        const dateOfBirth = profile.dateOfBirth ? profile.dateOfBirth.split('T')[0] : '';
+        // Format date for date input (YYYY-MM-DD format) - check both camelCase and snake_case
+        let dateOfBirth = '';
+        const dobRaw = profile.dateOfBirth || profile.date_of_birth;
+        if (dobRaw) {
+          if (typeof dobRaw === 'string') {
+            // Handle ISO format (e.g., "2000-01-01T00:00:00.000Z") or date string (e.g., "2000-01-01")
+            const match = dobRaw.match(/^(\d{4}-\d{2}-\d{2})/);
+            if (match && match[1]) {
+              dateOfBirth = match[1];
+            } else {
+              // Try to parse as Date and format
+              const parsed = new Date(dobRaw);
+              if (!isNaN(parsed.getTime())) {
+                dateOfBirth = parsed.toISOString().slice(0, 10);
+              }
+            }
+          } else if (dobRaw instanceof Date) {
+            dateOfBirth = dobRaw.toISOString().slice(0, 10);
+          }
+        }
 
-        // Handle null phone value
-        const phone = profile.phone || '';
+        // Handle phone - check both camelCase and snake_case
+        const phone = profile.phone || profile.phone_number || '';
 
-        // Map address properly
-        const address = profile.address ? {
-          street: profile.address.street || '',
-          city: profile.address.city || '',
-          state: profile.address.state || '',
-          zipCode: profile.address.zipCode || '',
-          country: profile.address.country || ''
-        } : {
+        // Map address properly - check both camelCase and snake_case field names
+        let address = {
           street: '',
           city: '',
           state: '',
           zipCode: '',
           country: ''
         };
+        
+        const addressRaw = profile.address || profile.address_data || {};
+        if (addressRaw && Object.keys(addressRaw).length > 0) {
+          address = {
+            street: addressRaw.street || addressRaw.street_address || '',
+            city: addressRaw.city || '',
+            state: addressRaw.state || '',
+            zipCode: addressRaw.zipCode || addressRaw.zip_code || addressRaw.postalCode || addressRaw.postal_code || '',
+            country: addressRaw.country || ''
+          };
+        }
 
-        // Map preferences properly
-        const preferences = profile.preferences ? {
-          notifications: profile.preferences.notifications !== undefined ? profile.preferences.notifications : true,
-          theme: profile.preferences.theme || 'light'
-        } : {
+        // Map preferences properly - check both camelCase and snake_case
+        let preferences = {
           notifications: true,
           theme: 'light'
         };
+        
+        const prefsRaw = profile.preferences || profile.user_preferences || {};
+        if (prefsRaw && Object.keys(prefsRaw).length > 0) {
+          preferences = {
+            notifications: prefsRaw.notifications !== undefined ? prefsRaw.notifications : true,
+            theme: prefsRaw.theme || prefsRaw.ui_theme || 'light'
+          };
+        }
+        
+        // Handle riskTolerance - check both camelCase and snake_case
+        const riskTolerance = profile.riskTolerance || profile.risk_tolerance || 'low';
+        
+        // Handle financialGoals - check both camelCase and snake_case
+        const financialGoals = profile.financialGoals || profile.financial_goals || [];
 
         const newProfileData = {
           firstName: firstName,
@@ -205,8 +271,8 @@ export default function User() {
           payFrequency: payFrequency,
           paydayDates: paydayDates,
           savingsTarget: savingsTarget,
-          riskTolerance: profile.riskTolerance || 'low',
-          financialGoals: profile.financialGoals || [],
+          riskTolerance: riskTolerance,
+          financialGoals: financialGoals,
           dateOfBirth: dateOfBirth,
           address: address,
           preferences: preferences
@@ -252,6 +318,7 @@ export default function User() {
   useEffect(() => {
     if (isAuthenticated && !loading) {
       loadUserProfile();
+      loadKYCStatus();
     }
   }, [isAuthenticated, loading]);
 
@@ -543,7 +610,7 @@ export default function User() {
       // Optional strings
       if (profileData.phone) basePayload.phone = String(profileData.phone);
 
-      // Date: normalize to YYYY-MM-DD and include only if valid
+      // Date: normalize to YYYY-MM-DD format (as expected by API) and include only if valid
       (() => {
         const raw = profileData.dateOfBirth;
         let normalized = '';
@@ -562,10 +629,9 @@ export default function User() {
             }
           }
         }
+        // API expects YYYY-MM-DD format (e.g., "2025-11-01"), not ISO string
         if (/^\d{4}-\d{2}-\d{2}$/.test(normalized)) {
-          // Backend appears to return ISO e.g. 2000-01-01T00:00:00.000Z
-          const iso = new Date(`${normalized}T00:00:00.000Z`).toISOString();
-          basePayload.dateOfBirth = iso;
+          basePayload.dateOfBirth = normalized;
         }
       })();
 
@@ -606,32 +672,113 @@ export default function User() {
         const firstName = apiProfile.fullName ? apiProfile.fullName.split(' ')[0] : '';
         const lastName = apiProfile.fullName ? apiProfile.fullName.split(' ').slice(1).join(' ') : '';
         
+        // Handle dateOfBirth - ALWAYS use value from backend response, never fallback to existing
+        // This ensures we display what's actually saved in the backend, not cached values
+        let dateOfBirth = '';
+        const dobRaw = apiProfile.dateOfBirth || apiProfile.date_of_birth;
+        if (dobRaw) {
+          if (typeof dobRaw === 'string') {
+            // Handle ISO format (e.g., "2000-01-01T00:00:00.000Z") or date string (e.g., "2000-01-01")
+            const match = dobRaw.match(/^(\d{4}-\d{2}-\d{2})/);
+            if (match && match[1]) {
+              dateOfBirth = match[1];
+            } else {
+              // Try to parse as Date and format to YYYY-MM-DD
+              const parsed = new Date(dobRaw);
+              if (!isNaN(parsed.getTime())) {
+                dateOfBirth = parsed.toISOString().slice(0, 10);
+              }
+            }
+          } else if (dobRaw instanceof Date) {
+            dateOfBirth = dobRaw.toISOString().slice(0, 10);
+          }
+        }
+        // Only use what we sent if backend doesn't return it (shouldn't happen, but safety check)
+        if (!dateOfBirth && basePayload.dateOfBirth) {
+          // Extract YYYY-MM-DD from the payload if it was sent
+          const sentMatch = String(basePayload.dateOfBirth).match(/^(\d{4}-\d{2}-\d{2})/);
+          if (sentMatch && sentMatch[1]) {
+            dateOfBirth = sentMatch[1];
+          }
+        }
+        
+        // Handle phone - check both camelCase and snake_case, keep existing if not in response
+        const phone = apiProfile.phone || profileData.phone || '';
+        
+        // Handle monthlyIncome - check both camelCase and snake_case
+        const monthlyIncome = apiProfile.monthlyIncome !== undefined 
+          ? apiProfile.monthlyIncome 
+          : (apiProfile.monthly_income !== undefined ? apiProfile.monthly_income : (profileData.monthlyIncome || ''));
+        
+        // Handle savingsTarget - check both camelCase and snake_case
+        const savingsTarget = apiProfile.savingsTarget !== undefined 
+          ? apiProfile.savingsTarget 
+          : (apiProfile.savings_target !== undefined ? apiProfile.savings_target : (profileData.savingsTarget || ''));
+        
+        // Handle riskTolerance - check both camelCase and snake_case
+        const riskTolerance = apiProfile.riskTolerance || apiProfile.risk_tolerance || profileData.riskTolerance || 'low';
+        
+        // Handle financialGoals
+        const financialGoals = apiProfile.financialGoals || apiProfile.financial_goals || profileData.financialGoals || [];
+        
+        // Handle address - check both camelCase and snake_case field names, preserve existing if not in response
+        let address = {
+          street: '',
+          city: '',
+          state: '',
+          zipCode: '',
+          country: ''
+        };
+        
+        const addressRaw = apiProfile.address || apiProfile.address_data || {};
+        if (addressRaw && Object.keys(addressRaw).length > 0) {
+          // Address exists in response
+          address = {
+            street: addressRaw.street || addressRaw.street_address || '',
+            city: addressRaw.city || '',
+            state: addressRaw.state || '',
+            zipCode: addressRaw.zipCode || addressRaw.zip_code || addressRaw.postalCode || addressRaw.postal_code || '',
+            country: addressRaw.country || ''
+          };
+        } else if (profileData.address && Object.values(profileData.address).some(v => v && String(v).trim() !== '')) {
+          // If not in response but we sent address data, keep the existing value
+          address = { ...profileData.address };
+        }
+        
+        // Handle preferences - check both camelCase and snake_case, merge with existing
+        let preferences = {
+          notifications: true,
+          theme: 'light'
+        };
+        
+        const prefsRaw = apiProfile.preferences || apiProfile.user_preferences || {};
+        if (prefsRaw && Object.keys(prefsRaw).length > 0) {
+          preferences = {
+            notifications: prefsRaw.notifications !== undefined ? prefsRaw.notifications : (profileData.preferences?.notifications !== undefined ? profileData.preferences.notifications : true),
+            theme: prefsRaw.theme || prefsRaw.ui_theme || profileData.preferences?.theme || 'light'
+          };
+        } else if (profileData.preferences) {
+          // If not in response but we sent preferences, keep the existing value
+          preferences = { ...profileData.preferences };
+        }
+        
         // Convert API response to local state format
         const updatedProfileData = {
           firstName: firstName,
           lastName: lastName,
           email: apiProfile.email || profileData.email, // Keep existing email if not in response
-          phone: apiProfile.phone || '',
+          phone: phone,
           location: profileData.location, // Keep local field
-          avatar: apiProfile.avatar || '',
-          monthlyIncome: apiProfile.monthlyIncome || '',
+          avatar: apiProfile.avatar || apiProfile.avatar_url || profileData.avatar || '',
+          monthlyIncome: monthlyIncome,
           payFrequency: profileData.payFrequency, // Keep local field
           paydayDates: profileData.paydayDates, // Keep local field
-          savingsTarget: apiProfile.savingsTarget || '',
-          riskTolerance: apiProfile.riskTolerance || 'low',
-          financialGoals: apiProfile.financialGoals || [],
-          dateOfBirth: apiProfile.dateOfBirth ? apiProfile.dateOfBirth.split('T')[0] : '',
-          address: apiProfile.address || {
-            street: '',
-            city: '',
-            state: '',
-            zipCode: '',
-            country: ''
-          },
-          preferences: apiProfile.preferences || {
-            notifications: true,
-            theme: 'light'
-          }
+          savingsTarget: savingsTarget,
+          riskTolerance: riskTolerance,
+          financialGoals: financialGoals,
+          dateOfBirth: dateOfBirth,
+          address: address,
+          preferences: preferences
         };
         
         // Update the profile data with the converted response
@@ -641,6 +788,18 @@ export default function User() {
         
         if (typeof toast !== 'undefined') {
           toast.success('Profile updated successfully!');
+        }
+        
+        // Reload profile data from API to ensure we have the latest saved data
+        // Only reload if we successfully got a response from the backend
+        if (response.success && response.data) {
+          console.log('🔄 Reloading profile data after save...');
+          try {
+            await loadUserProfile();
+          } catch (reloadError) {
+            console.warn('⚠️ Failed to reload profile after save, but save was successful:', reloadError);
+            // Don't fail the save operation if reload fails
+          }
         }
         
         // Add activity for profile update
@@ -1310,32 +1469,14 @@ export default function User() {
         {/* Page header */}
         <div className="mb-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-                {(avatarImage || profileImage) ? (
-                <div className="w-10 h-10 bg-gradient-to-r from-purple-600 to-purple-800 rounded-xl flex items-center justify-center overflow-hidden shadow-lg">
-                  <img 
-                    src={avatarImage || profileImage} 
-                    alt="User Avatar" 
-                    className="w-full h-full object-cover rounded-xl"
-                    style={{ imageRendering: 'high-quality' }}
-                    onError={() => {
-                      console.warn('⚠️ Profile image failed to load, falling back to UserAvatar');
-                      setAvatarImage(null);
-                    }}
-                  />
-                </div>
-                ) : (
-                <UserAvatar key={avatarUpdateKey} size="md" className="rounded-xl" refreshTrigger={avatarUpdateKey} />
-                )}
-              <div>
-                <h1 className="text-2xl font-bold text-gray-900">
-                  {profileData.firstName || profileData.lastName 
-                    ? `${profileData.firstName || ''} ${profileData.lastName || ''}`.trim()
-                    : 'User Profile'
-                  }
-                </h1>
-                <p className="text-sm text-gray-600">Profile, subscription, and account settings</p>
-              </div>
+            <div>
+              <h1 className="text-2xl font-bold text-gray-900">
+                {profileData.firstName || profileData.lastName 
+                  ? `${profileData.firstName || ''} ${profileData.lastName || ''}`.trim()
+                  : 'User Profile'
+                }
+              </h1>
+              <p className="text-sm text-gray-600">Profile, subscription, and account settings</p>
             </div>
             
             {/* Action Buttons */}
@@ -1689,7 +1830,44 @@ export default function User() {
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                   />
                 ) : (
-                  <p className="text-gray-900">{profileData.dateOfBirth ? profileData.dateOfBirth : 'Not set'}</p>
+                  <p className="text-gray-900">
+                    {(() => {
+                      // Use the actual dateOfBirth from profileData (from backend)
+                      const dob = profileData.dateOfBirth;
+                      if (!dob || dob === '' || dob.trim() === '') {
+                        return 'Not set';
+                      }
+                      
+                      try {
+                        // Handle YYYY-MM-DD format (from backend)
+                        let date;
+                        if (typeof dob === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dob)) {
+                          // Parse YYYY-MM-DD format correctly (avoid timezone issues)
+                          const [year, month, day] = dob.split('-').map(Number);
+                          date = new Date(year, month - 1, day);
+                        } else {
+                          // Try parsing as Date object or ISO string
+                          date = new Date(dob);
+                        }
+                        
+                        if (date && !isNaN(date.getTime())) {
+                          // Format date for display (e.g., "January 15, 2000")
+                          return date.toLocaleDateString('en-US', { 
+                            year: 'numeric', 
+                            month: 'long', 
+                            day: 'numeric' 
+                          });
+                        }
+                      } catch (e) {
+                        console.error('Error formatting dateOfBirth:', e, 'Value:', dob);
+                        // If parsing fails, show the raw value
+                        return dob;
+                      }
+                      
+                      // Fallback to raw value
+                      return dob;
+                    })()}
+                  </p>
                 )}
               </div>
 
@@ -1836,6 +2014,237 @@ export default function User() {
             </div>
           </div>
         </div>
+
+        {/* Unit KYC Details Section - Separate Card */}
+        {((user?.unitKYC || user?.ssn || user?.occupation || user?.annualIncome || user?.sourceOfIncome) || kycStatus) && (
+          <div className="bg-white rounded-2xl p-6 mb-4 shadow-sm border border-gray-100">
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-bold text-gray-900">Unit KYC Details</h2>
+              {kycStatus && (
+                <button
+                  onClick={loadKYCStatus}
+                  disabled={kycStatusLoading}
+                  className="text-xs text-purple-600 hover:text-purple-700 disabled:opacity-50 flex items-center gap-1"
+                  title="Refresh KYC status"
+                >
+                  {kycStatusLoading ? (
+                    <>
+                      <Loader2 className="w-3 h-3 animate-spin" />
+                      Loading...
+                    </>
+                  ) : (
+                    'Refresh'
+                  )}
+                </button>
+              )}
+            </div>
+
+            {/* Unit KYC Information */}
+            {(user?.unitKYC || user?.ssn || user?.occupation || user?.annualIncome || user?.sourceOfIncome) && (
+              <div className="space-y-4 mb-6">
+                <h3 className="text-sm font-semibold text-gray-700 border-b border-gray-200 pb-2">KYC Information</h3>
+                
+                {user?.occupation && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Occupation</label>
+                    <p className="text-gray-900">{user.occupation.replace(/([A-Z])/g, ' $1').trim()}</p>
+                  </div>
+                )}
+
+                {user?.annualIncome && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Annual Income</label>
+                    <p className="text-gray-900">{user.annualIncome.replace(/([A-Z])/g, ' $1').trim()}</p>
+                  </div>
+                )}
+
+                {user?.sourceOfIncome && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Source of Income</label>
+                    <p className="text-gray-900">{user.sourceOfIncome.replace(/([A-Z])/g, ' $1').trim()}</p>
+                  </div>
+                )}
+
+                {user?.ssn && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">SSN</label>
+                    <p className="text-gray-900">•••-••-{user.ssn.slice(-4)}</p>
+                  </div>
+                )}
+
+                {user?.passport && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">Passport</label>
+                    <p className="text-gray-900">•••••••{user.passport.slice(-4)}</p>
+                  </div>
+                )}
+
+                {user?.unitKYC?.address && (
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">KYC Address</label>
+                    <p className="text-gray-900">
+                      {[
+                        user.unitKYC.address.street,
+                        user.unitKYC.address.city,
+                        user.unitKYC.address.state,
+                        user.unitKYC.address.postalCode,
+                        user.unitKYC.address.country
+                      ].filter(Boolean).join(', ')}
+                    </p>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Unit KYC Status Section */}
+            {kycStatus && (
+              <div className="space-y-4">
+                <h3 className="text-sm font-semibold text-gray-700 border-b border-gray-200 pb-2">KYC Status</h3>
+                
+                <div className="space-y-3">
+                  {/* KYC Completion Status */}
+                  <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                      <p className={`text-sm font-semibold ${kycStatus.isComplete ? 'text-green-600' : 'text-yellow-600'}`}>
+                        {kycStatus.isComplete ? '✓ Complete' : '⚠ Incomplete'}
+                      </p>
+                    </div>
+                    {kycStatus.kycCompleted && kycStatus.completedAt && (
+                      <div className="text-right">
+                        <p className="text-xs text-gray-500">Completed</p>
+                        <p className="text-xs text-gray-600">
+                          {new Date(kycStatus.completedAt).toLocaleDateString()}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Unit Customer Status */}
+                  {kycStatus.hasUnitCustomer !== undefined && (
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Unit Customer</label>
+                      <p className="text-gray-900">
+                        {kycStatus.hasUnitCustomer ? (
+                          <span className="text-green-600">✓ Linked (ID: {kycStatus.unitCustomerId || 'N/A'})</span>
+                        ) : (
+                          <span className="text-gray-500">Not linked</span>
+                        )}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Missing Fields */}
+                  {kycStatus.missingFields && kycStatus.missingFields.length > 0 && (
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-1">Missing Fields</label>
+                      <div className="flex flex-wrap gap-2">
+                        {kycStatus.missingFields.map((field, index) => (
+                          <span key={index} className="px-2 py-1 bg-yellow-100 text-yellow-800 text-xs rounded">
+                            {field}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Profile Details */}
+                  {kycStatus.profile && (
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">Profile Verification</label>
+                      <div className="grid grid-cols-2 gap-2">
+                        {kycStatus.profile.hasDateOfBirth !== undefined && (
+                          <div className="flex items-center gap-2 text-sm">
+                            {kycStatus.profile.hasDateOfBirth ? (
+                              <CheckCircle className="w-4 h-4 text-green-600" />
+                            ) : (
+                              <X className="w-4 h-4 text-red-500" />
+                            )}
+                            <span className={kycStatus.profile.hasDateOfBirth ? 'text-gray-900' : 'text-gray-500'}>
+                              Date of Birth
+                            </span>
+                          </div>
+                        )}
+                        {kycStatus.profile.hasPhone !== undefined && (
+                          <div className="flex items-center gap-2 text-sm">
+                            {kycStatus.profile.hasPhone ? (
+                              <CheckCircle className="w-4 h-4 text-green-600" />
+                            ) : (
+                              <X className="w-4 h-4 text-red-500" />
+                            )}
+                            <span className={kycStatus.profile.hasPhone ? 'text-gray-900' : 'text-gray-500'}>
+                              Phone
+                            </span>
+                          </div>
+                        )}
+                        {kycStatus.profile.hasSSN !== undefined && (
+                          <div className="flex items-center gap-2 text-sm">
+                            {kycStatus.profile.hasSSN ? (
+                              <CheckCircle className="w-4 h-4 text-green-600" />
+                            ) : (
+                              <X className="w-4 h-4 text-red-500" />
+                            )}
+                            <span className={kycStatus.profile.hasSSN ? 'text-gray-900' : 'text-gray-500'}>
+                              SSN {kycStatus.profile.ssnMasked && `(${kycStatus.profile.ssnMasked})`}
+                            </span>
+                          </div>
+                        )}
+                        {kycStatus.profile.hasPassport !== undefined && (
+                          <div className="flex items-center gap-2 text-sm">
+                            {kycStatus.profile.hasPassport ? (
+                              <CheckCircle className="w-4 h-4 text-green-600" />
+                            ) : (
+                              <X className="w-4 h-4 text-red-500" />
+                            )}
+                            <span className={kycStatus.profile.hasPassport ? 'text-gray-900' : 'text-gray-500'}>
+                              Passport
+                            </span>
+                          </div>
+                        )}
+                        {kycStatus.profile.hasOccupation !== undefined && (
+                          <div className="flex items-center gap-2 text-sm">
+                            {kycStatus.profile.hasOccupation ? (
+                              <CheckCircle className="w-4 h-4 text-green-600" />
+                            ) : (
+                              <X className="w-4 h-4 text-red-500" />
+                            )}
+                            <span className={kycStatus.profile.hasOccupation ? 'text-gray-900' : 'text-gray-500'}>
+                              Occupation
+                            </span>
+                          </div>
+                        )}
+                        {kycStatus.profile.hasAnnualIncome !== undefined && (
+                          <div className="flex items-center gap-2 text-sm">
+                            {kycStatus.profile.hasAnnualIncome ? (
+                              <CheckCircle className="w-4 h-4 text-green-600" />
+                            ) : (
+                              <X className="w-4 h-4 text-red-500" />
+                            )}
+                            <span className={kycStatus.profile.hasAnnualIncome ? 'text-gray-900' : 'text-gray-500'}>
+                              Annual Income
+                            </span>
+                          </div>
+                        )}
+                        {kycStatus.profile.hasSourceOfIncome !== undefined && (
+                          <div className="flex items-center gap-2 text-sm">
+                            {kycStatus.profile.hasSourceOfIncome ? (
+                              <CheckCircle className="w-4 h-4 text-green-600" />
+                            ) : (
+                              <X className="w-4 h-4 text-red-500" />
+                            )}
+                            <span className={kycStatus.profile.hasSourceOfIncome ? 'text-gray-900' : 'text-gray-500'}>
+                              Source of Income
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Minimal Plaid Connect Section */}
         <div className="bg-white rounded-2xl p-6 mb-4 shadow-sm border border-gray-100">

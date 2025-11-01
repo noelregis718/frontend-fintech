@@ -135,6 +135,16 @@ export class PlaidService {
 	static async syncItemTransactions(plaidItemId, payload = {}) {
 		console.log('🚀 PlaidService.syncItemTransactions - Backend proxy only');
 		
+		// Validate item ID before making the request
+		if (!plaidItemId || plaidItemId === 'undefined' || plaidItemId === 'null') {
+			console.error('❌ PlaidService.syncItemTransactions - Invalid item ID:', plaidItemId);
+			return {
+				success: false,
+				data: null,
+				error: 'Invalid Plaid item ID. Cannot sync transactions without a valid item ID.'
+			};
+		}
+		
 		try {
 			const response = await apiClient.post(`/plaid/items/${plaidItemId}/sync`, payload);
 			
@@ -305,30 +315,6 @@ export class PlaidService {
 		}
 	}
 
-	// Sync Transactions for a Specific Plaid Item - Backend proxy only
-	static async syncItemTransactions(plaidItemId, payload = {}) {
-		console.log('🚀 PlaidService.syncItemTransactions - Backend proxy only');
-		
-		try {
-			const response = await apiClient.post(`/plaid/items/${plaidItemId}/sync`, payload);
-			
-			console.log('✅ PlaidService.syncItemTransactions - Success:', response.data);
-			
-			return {
-				success: true,
-				data: response.data,
-				message: 'Transactions synced successfully'
-			};
-		} catch (error) {
-			console.error('❌ PlaidService.syncItemTransactions - Error:', error.response?.data || error.message);
-			
-			return {
-				success: false,
-				data: null,
-				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to sync transactions'
-			};
-		}
-	}
 
 	// Get All Transactions from All Connected Bank Accounts - Backend proxy only
 	static async getAllTransactions(payload = {}) {

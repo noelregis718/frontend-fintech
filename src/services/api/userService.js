@@ -60,9 +60,21 @@ class UserService {
           payload.phone = String(profileData.phone);
         }
         if (profileData.dateOfBirth) {
-          // Ensure YYYY-MM-DD format only
-          const dob = String(profileData.dateOfBirth).slice(0, 10);
-          if (/^\d{4}-\d{2}-\d{2}$/.test(dob)) payload.dateOfBirth = dob;
+          // Ensure YYYY-MM-DD format only (as expected by API)
+          let dob = '';
+          if (typeof profileData.dateOfBirth === 'string') {
+            const match = profileData.dateOfBirth.match(/^(\d{4}-\d{2}-\d{2})/);
+            if (match && match[1]) {
+              dob = match[1];
+            } else {
+              dob = String(profileData.dateOfBirth).slice(0, 10);
+            }
+          } else if (profileData.dateOfBirth instanceof Date) {
+            dob = profileData.dateOfBirth.toISOString().slice(0, 10);
+          }
+          if (/^\d{4}-\d{2}-\d{2}$/.test(dob)) {
+            payload.dateOfBirth = dob;
+          }
         }
 
         // Address: include only if any subfield present
@@ -85,7 +97,50 @@ class UserService {
       }
 
       console.log('🔄 UserService: Sending profile update payload:', JSON.stringify(payload, null, 2));
-      const response = await apiClient.put('/users/profile', payload);
+      
+      // Try multiple route variations since backend route may differ
+      let response;
+      let lastError;
+      
+      // Try different route combinations - prioritize PUT /users/profile as shown in API docs
+      const routesToTry = [
+        { method: 'put', path: '/users/profile' }, // Primary endpoint from API docs: PUT /api/users/profile
+        { method: 'patch', path: '/users/profile' },
+        { method: 'put', path: '/user/profile' },
+        { method: 'patch', path: '/user/profile' }
+      ];
+      
+      for (const route of routesToTry) {
+        try {
+          console.log(`🔄 UserService: Trying ${route.method.toUpperCase()} ${route.path}...`);
+          response = await apiClient[route.method](route.path, payload);
+          console.log(`✅ UserService: Success with ${route.method.toUpperCase()} ${route.path}`);
+          break; // Success, exit loop
+        } catch (error) {
+          lastError = error;
+          const status = error.response?.status;
+          // Continue to next route if 404, otherwise throw immediately
+          if (status !== 404 && status !== 405) {
+            console.error(`❌ UserService: Non-404/405 error with ${route.method.toUpperCase()} ${route.path}:`, status);
+            throw error;
+          }
+          console.log(`⚠️ UserService: ${route.method.toUpperCase()} ${route.path} returned ${status || 'unknown'}, trying next route...`);
+        }
+      }
+      
+      // If all routes failed, provide a helpful error message
+      if (!response) {
+        console.error('❌ UserService: All profile update routes failed');
+        const errorMessage = lastError?.response?.data?.message || 
+                           lastError?.response?.data?.error?.message ||
+                           lastError?.message || 
+                           'Failed to update profile. The endpoint may not be available.';
+        
+        return {
+          success: false,
+          error: errorMessage
+        };
+      }
 
       const updated = (response?.data && response.data.data !== undefined)
         ? response.data.data
@@ -224,6 +279,109 @@ class UserService {
 
       const errorMessage = error?.response?.data?.message || error?.response?.data?.error || error?.message || 'Failed to update profile picture';
       return { success: false, error: errorMessage };
+    }
+  }
+
+  /**
+   * Complete Unit KYC process
+   * @param {Object} kycData - Unit KYC data
+   * @param {string} kycData.dateOfBirth - Date of birth (YYYY-MM-DD)
+   * @param {string} kycData.phone - Phone number
+   * @param {string} kycData.ssn - Social Security Number (optional if passport provided)
+   * @param {string} kycData.passport - Passport number (optional if ssn provided)
+   * @param {string} kycData.occupation - Occupation enum value
+   * @param {string} kycData.annualIncome - Annual income enum value
+   * @param {string} kycData.sourceOfIncome - Source of income enum value
+   * @param {Object} kycData.address - Address object with street, city, state, postalCode, country
+   * @returns {Promise<Object>} API response
+   */
+  async completeUnitKYC(kycData) {
+    try {
+      console.log('🔄 UserService: Completing Unit KYC with data:', kycData);
+
+      const payload = {
+        dateOfBirth: kycData.dateOfBirth,
+        phone: kycData.phone,
+        occupation: kycData.occupation,
+        annualIncome: kycData.annualIncome,
+        sourceOfIncome: kycData.sourceOfIncome,
+        address: {
+          street: kycData.address.street || '',
+          city: kycData.address.city || '',
+          state: kycData.address.state || '',
+          postalCode: kycData.address.postalCode || '',
+          country: kycData.address.country || 'US'
+        }
+      };
+
+      // Add SSN or passport based on what's provided
+      if (kycData.ssn) {
+        payload.ssn = kycData.ssn;
+      }
+      if (kycData.passport) {
+        payload.passport = kycData.passport;
+      }
+
+      console.log('🔄 UserService: Sending Unit KYC payload:', JSON.stringify(payload, null, 2));
+      const response = await apiClient.post('/users/complete-unit-kyc', payload);
+
+      const result = (response?.data && response.data.data !== undefined)
+        ? response.data.data
+        : response?.data;
+
+      console.log('✅ UserService: Unit KYC completion successful:', result);
+
+      return {
+        success: true,
+        data: result
+      };
+    } catch (error) {
+      console.error('❌ UserService: Unit KYC completion failed:', error);
+
+      const errorMessage = error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        error?.message ||
+        'Failed to complete Unit KYC';
+
+      return {
+        success: false,
+        error: errorMessage
+      };
+    }
+  }
+
+  /**
+   * Get Unit KYC status
+   * @returns {Promise<Object>} API response with KYC status information
+   */
+  async getUnitKYCStatus() {
+    try {
+      console.log('🔄 UserService: Fetching Unit KYC status');
+
+      const response = await apiClient.get('/users/unit-kyc-status');
+
+      const result = (response?.data && response.data.data !== undefined)
+        ? response.data.data
+        : response?.data;
+
+      console.log('✅ UserService: Unit KYC status fetched successfully:', result);
+
+      return {
+        success: true,
+        data: result
+      };
+    } catch (error) {
+      console.error('❌ UserService: Unit KYC status fetch failed:', error);
+
+      const errorMessage = error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        error?.message ||
+        'Failed to fetch Unit KYC status';
+
+      return {
+        success: false,
+        error: errorMessage
+      };
     }
   }
 

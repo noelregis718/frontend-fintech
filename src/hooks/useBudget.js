@@ -94,6 +94,9 @@ export const useBudget = (options = {}) => {
 
             if (result.success) {
                 setBudget(result.data);
+                if (result.data.categories) {
+                    setCategories(result.data.categories);
+                }
                 return { success: true, data: result.data };
             } else {
                 setError(result.error);
@@ -173,8 +176,10 @@ export const useBudget = (options = {}) => {
             const result = await BudgetService.addCategory(userId, categoryData);
 
             if (result.success) {
-                setCategories(prev => [...prev, result.data]);
-                return { success: true, data: result.data };
+                // result.data is already extracted from nested response in BudgetService
+                const categoryData = result.data;
+                setCategories(prev => [...prev, categoryData]);
+                return { success: true, data: categoryData };
             } else {
                 setError(result.error);
                 return { success: false, error: result.error };
@@ -199,10 +204,14 @@ export const useBudget = (options = {}) => {
             const result = await BudgetService.updateCategory(categoryId, updates);
 
             if (result.success) {
+                // result.data is already extracted from nested response in BudgetService
+                const categoryData = result.data;
                 setCategories(prev =>
-                    prev.map(cat => cat.id === categoryId ? result.data : cat)
+                    prev.map(cat => cat.id === categoryId ? categoryData : cat)
                 );
-                return { success: true, data: result.data };
+                // Refresh categories to ensure we have the latest list
+                await fetchCategories();
+                return { success: true, data: categoryData };
             } else {
                 setError(result.error);
                 return { success: false, error: result.error };
@@ -213,7 +222,7 @@ export const useBudget = (options = {}) => {
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [fetchCategories]);
 
     /**
      * Delete category
@@ -228,7 +237,9 @@ export const useBudget = (options = {}) => {
 
             if (result.success) {
                 setCategories(prev => prev.filter(cat => cat.id !== categoryId));
-                return { success: true };
+                // Refresh categories to ensure we have the latest list
+                await fetchCategories();
+                return { success: true, message: result.message };
             } else {
                 setError(result.error);
                 return { success: false, error: result.error };
@@ -239,7 +250,7 @@ export const useBudget = (options = {}) => {
         } finally {
             setLoading(false);
         }
-    }, []);
+    }, [fetchCategories]);
 
     /**
      * Fetch budget summary

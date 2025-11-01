@@ -28,7 +28,13 @@ export default function OnboardingStep4() {
     occupation: user?.occupation || '',
     annualIncome: user?.annualIncome || '',
     sourceOfIncome: user?.sourceOfIncome || '',
-    idType: user?.idType || 'ssn' // 'ssn' or 'passport'
+    idType: user?.idType || 'ssn', // 'ssn' or 'passport'
+    // Unit KYC address fields
+    addressStreet: user?.address?.street || user?.address?.street || '',
+    addressCity: user?.address?.city || user?.address?.city || '',
+    addressState: user?.address?.state || user?.address?.state || '',
+    addressPostalCode: user?.address?.postalCode || user?.address?.postalCode || user?.address?.zipCode || '',
+    addressCountry: user?.address?.country || 'US'
   });
 
   // Financial goals options
@@ -43,15 +49,49 @@ export default function OnboardingStep4() {
     { id: 'business', label: 'Business Startup', icon: '🚀' }
   ];
 
-  // Source of income options
+  // Source of income options - Unit API enum values
   const sourceOfIncomeOptions = [
-    { value: 'employment', label: 'Employment/Salary', icon: '💼' },
-    { value: 'self_employed', label: 'Self-Employed', icon: '👤' },
-    { value: 'business', label: 'Business Owner', icon: '🏢' },
-    { value: 'freelance', label: 'Freelance/Contract', icon: '📝' },
-    { value: 'investments', label: 'Investment Income', icon: '📈' },
-    { value: 'retirement', label: 'Retirement/Pension', icon: '🏖️' },
-    { value: 'other', label: 'Other', icon: '🔧' }
+    { value: 'EmploymentOrPayrollIncome', label: 'Employment/Payroll', icon: '💼' },
+    { value: 'SelfEmploymentIncome', label: 'Self-Employed', icon: '👤' },
+    { value: 'BusinessOrRentalIncome', label: 'Business/Rental', icon: '🏢' },
+    { value: 'InvestmentOrDividendIncome', label: 'Investment/Dividend', icon: '📈' },
+    { value: 'RetirementIncome', label: 'Retirement/Pension', icon: '🏖️' },
+    { value: 'OtherIncome', label: 'Other Income', icon: '🔧' }
+  ];
+
+  // Occupation options - Unit API enum values (common ones)
+  const occupationOptions = [
+    { value: 'ArchitectOrEngineer', label: 'Architect/Engineer' },
+    { value: 'Attorney', label: 'Attorney' },
+    { value: 'DoctorOrNurse', label: 'Doctor/Nurse' },
+    { value: 'TeacherOrEducator', label: 'Teacher/Educator' },
+    { value: 'Accountant', label: 'Accountant' },
+    { value: 'Sales', label: 'Sales' },
+    { value: 'ITProfessional', label: 'IT Professional' },
+    { value: 'Consultant', label: 'Consultant' },
+    { value: 'BusinessOwner', label: 'Business Owner' },
+    { value: 'Freelancer', label: 'Freelancer' },
+    { value: 'Retail', label: 'Retail' },
+    { value: 'Other', label: 'Other' }
+  ];
+
+  // Annual income options - Unit API enum values
+  const annualIncomeOptions = [
+    { value: 'LessThan25k', label: 'Less than $25k' },
+    { value: 'Between25kAnd50k', label: '$25k - $50k' },
+    { value: 'Between50kAnd100k', label: '$50k - $100k' },
+    { value: 'Between100kAnd200k', label: '$100k - $200k' },
+    { value: 'Between200kAnd500k', label: '$200k - $500k' },
+    { value: 'MoreThan500k', label: 'More than $500k' }
+  ];
+
+  // US States for address
+  const usStates = [
+    'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA',
+    'HI', 'ID', 'IL', 'IN', 'IA', 'KS', 'KY', 'LA', 'ME', 'MD',
+    'MA', 'MI', 'MN', 'MS', 'MO', 'MT', 'NE', 'NV', 'NH', 'NJ',
+    'NM', 'NY', 'NC', 'ND', 'OH', 'OK', 'OR', 'PA', 'RI', 'SC',
+    'SD', 'TN', 'TX', 'UT', 'VT', 'VA', 'WA', 'WV', 'WI', 'WY'
   ];
 
   const handleInputChange = (field, value) => {
@@ -103,18 +143,39 @@ export default function OnboardingStep4() {
       return;
     }
 
-    if (!formData.occupation.trim()) {
-      toast.error('Please enter your occupation');
+    if (!formData.occupation) {
+      toast.error('Please select your occupation');
       return;
     }
 
-    if (!formData.annualIncome || formData.annualIncome <= 0) {
-      toast.error('Please enter a valid annual income');
+    if (!formData.annualIncome) {
+      toast.error('Please select your annual income range');
       return;
     }
 
-    if (!formData.sourceOfIncome.trim()) {
-      toast.error('Please enter your source of income');
+    if (!formData.sourceOfIncome) {
+      toast.error('Please select your source of income');
+      return;
+    }
+
+    // Address validation for Unit KYC
+    if (!formData.addressStreet.trim()) {
+      toast.error('Please enter your street address');
+      return;
+    }
+
+    if (!formData.addressCity.trim()) {
+      toast.error('Please enter your city');
+      return;
+    }
+
+    if (!formData.addressState.trim()) {
+      toast.error('Please select your state');
+      return;
+    }
+
+    if (!formData.addressPostalCode.trim()) {
+      toast.error('Please enter your postal code');
       return;
     }
 
@@ -156,49 +217,66 @@ export default function OnboardingStep4() {
       };
 
       console.log('🔄 Sending ALL Step 4 data to backend:', profileData);
-      console.log('🔄 All fields being sent:', {
-        // Basic profile fields
-        fullName: profileData.fullName,
-        monthlyIncome: profileData.monthlyIncome,
-        savingsTarget: profileData.savingsTarget,
-        riskTolerance: profileData.riskTolerance,
-        phone: profileData.phone,
-        dateOfBirth: profileData.dateOfBirth,
-        address: profileData.address,
-        financialGoals: profileData.financialGoals,
-        preferences: profileData.preferences,
-        
-        // Unit linking fields
-        ssn: profileData.ssn,
-        passportNumber: profileData.passportNumber,
-        occupation: profileData.occupation,
-        annualIncome: profileData.annualIncome,
-        sourceOfIncome: profileData.sourceOfIncome,
-        idType: profileData.idType,
-        unitLinkingComplete: profileData.unitLinkingComplete,
-        
-        // Unit linking data object
-        unitLinkingData: profileData.unitLinkingData
-      });
       
-      // Call the API to update profile with correct structure
-      const response = await userService.updateProfile(profileData);
+      // Prepare Unit KYC data
+      const unitKYCData = {
+        dateOfBirth: formData.dateOfBirth,
+        phone: formData.phone.trim(),
+        occupation: formData.occupation,
+        annualIncome: formData.annualIncome,
+        sourceOfIncome: formData.sourceOfIncome,
+        address: {
+          street: formData.addressStreet.trim(),
+          city: formData.addressCity.trim(),
+          state: formData.addressState.trim(),
+          postalCode: formData.addressPostalCode.trim(),
+          country: formData.addressCountry || 'US'
+        }
+      };
+
+      // Add SSN or passport based on ID type
+      if (formData.idType === 'ssn') {
+        unitKYCData.ssn = formData.ssn.trim();
+      } else {
+        unitKYCData.passport = formData.passportNumber.trim();
+      }
+
+      console.log('🔄 Unit KYC data:', unitKYCData);
+
+      // Call both APIs: update profile and complete Unit KYC
+      const [profileResponse, kycResponse] = await Promise.all([
+        userService.updateProfile(profileData),
+        userService.completeUnitKYC(unitKYCData)
+      ]);
       
-      if (response.success) {
-        console.log('✅ ALL Step 4 data saved to backend successfully:', response.data);
+      if (profileResponse.success && kycResponse.success) {
+        console.log('✅ ALL Step 4 data and Unit KYC saved to backend successfully');
         
-        // Update the user context with new data
+        // Update the user context with new data (merge both responses)
         if (updateUser) {
-          updateUser(response.data);
+          const mergedData = {
+            ...profileResponse.data,
+            unitKYC: kycResponse.data
+          };
+          updateUser(mergedData);
         }
         
-        toast.success('All profile and unit linking details saved to backend successfully!');
+        toast.success('Profile and Unit KYC information saved successfully!');
         navigate('/onboarding/step-5');
       } else {
-        console.error('❌ Profile update failed:', response.error);
-        const errorMessage = response.error?.message || 
-                            (typeof response.error === 'string' ? response.error : 'Failed to update profile');
-        toast.error(errorMessage);
+        // Check which call failed
+        if (!profileResponse.success) {
+          console.error('❌ Profile update failed:', profileResponse.error);
+          const errorMessage = profileResponse.error?.message || 
+                              (typeof profileResponse.error === 'string' ? profileResponse.error : 'Failed to update profile');
+          toast.error(`Profile update failed: ${errorMessage}`);
+        }
+        if (!kycResponse.success) {
+          console.error('❌ Unit KYC completion failed:', kycResponse.error);
+          const errorMessage = kycResponse.error?.message || 
+                              (typeof kycResponse.error === 'string' ? kycResponse.error : 'Failed to complete Unit KYC');
+          toast.error(`Unit KYC failed: ${errorMessage}`);
+        }
       }
     } catch (error) {
       console.error('❌ Profile update error:', error);
@@ -287,14 +365,76 @@ export default function OnboardingStep4() {
                 />
               </div>
               
+            </div>
+          </div>
+
+          {/* Unit KYC Address Section */}
+          <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
+                <MapPin className="w-5 h-5 text-blue-600" />
+              </div>
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Address</label>
+                <h2 className="text-lg font-semibold text-gray-900">Address Information</h2>
+                <p className="text-sm text-gray-500">Required for Unit KYC verification</p>
+              </div>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div className="md:col-span-2">
+                <label className="block text-sm font-medium text-gray-700 mb-2">Street Address *</label>
                 <input
                   type="text"
-                  value={formData.address}
-                  onChange={(e) => handleInputChange('address', e.target.value)}
+                  value={formData.addressStreet}
+                  onChange={(e) => handleInputChange('addressStreet', e.target.value)}
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                  placeholder="Enter your address"
+                  placeholder="123 Main Street"
+                />
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">City *</label>
+                <input
+                  type="text"
+                  value={formData.addressCity}
+                  onChange={(e) => handleInputChange('addressCity', e.target.value)}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  placeholder="New York"
+                />
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">State *</label>
+                <ModernDropdown
+                  value={formData.addressState}
+                  onChange={(value) => handleInputChange('addressState', value)}
+                  options={usStates.map(state => ({ value: state, label: state }))}
+                  placeholder="Select state"
+                  triggerClassName="w-full"
+                />
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Postal Code *</label>
+                <input
+                  type="text"
+                  value={formData.addressPostalCode}
+                  onChange={(e) => handleInputChange('addressPostalCode', e.target.value)}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  placeholder="10001"
+                  maxLength="10"
+                />
+              </div>
+              
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Country</label>
+                <input
+                  type="text"
+                  value={formData.addressCountry}
+                  onChange={(e) => handleInputChange('addressCountry', e.target.value)}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg bg-gray-50 focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  placeholder="US"
+                  readOnly
                 />
               </div>
             </div>
@@ -391,12 +531,12 @@ export default function OnboardingStep4() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Occupation *</label>
-                <input
-                  type="text"
+                <ModernDropdown
                   value={formData.occupation}
-                  onChange={(e) => handleInputChange('occupation', e.target.value)}
-                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                  placeholder="e.g., Software Engineer, Teacher, Doctor"
+                  onChange={(value) => handleInputChange('occupation', value)}
+                  options={occupationOptions}
+                  placeholder="Select your occupation"
+                  triggerClassName="w-full"
                 />
               </div>
               
@@ -413,18 +553,13 @@ export default function OnboardingStep4() {
               
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Annual Income *</label>
-                <div className="relative">
-                  <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500">$</span>
-                  <input
-                    type="number"
-                    value={formData.annualIncome}
-                    onChange={(e) => handleInputChange('annualIncome', e.target.value)}
-                    className="w-full pl-8 pr-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                    placeholder="75000"
-                    min="0"
-                    step="1000"
-                  />
-                </div>
+                <ModernDropdown
+                  value={formData.annualIncome}
+                  onChange={(value) => handleInputChange('annualIncome', value)}
+                  options={annualIncomeOptions}
+                  placeholder="Select your annual income range"
+                  triggerClassName="w-full"
+                />
               </div>
               
               <div>

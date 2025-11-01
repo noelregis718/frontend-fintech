@@ -4,7 +4,7 @@ import {
   ArrowLeft,
   AlertCircle,
   Loader2,
-  Map,
+  Map as MapIcon,
   TrendingUp,
   X,
   Plus,
@@ -15,7 +15,10 @@ import {
   ShoppingBag,
   Utensils,
   DollarSign,
-  ChevronDown
+  ChevronDown,
+  Trash2,
+  CreditCard,
+  Calendar
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
@@ -28,12 +31,12 @@ import { useBudget } from '../hooks/useBudget';
 import FloatingChatButton from '../components/chat/FloatingChatButton';
 import BudgetAdjustmentModal from '../components/budget/BudgetAdjustmentModal';
 import { createPortal } from 'react-dom';
+import { toast } from 'react-hot-toast';
 
-// Helper function for currency formatting
+// Helper function for currency formatting (without dollar sign)
 const formatCurrencyHelper = (amount) => {
   return new Intl.NumberFormat('en-US', {
-    style: 'currency',
-    currency: 'USD',
+    style: 'decimal',
     minimumFractionDigits: 0,
     maximumFractionDigits: 0
   }).format(amount);
@@ -107,36 +110,129 @@ export default function Budget() {
     budget: backendBudget,
     categories: backendCategories,
     summary: backendSummary,
+    spending: backendSpending,
     loading: budgetLoading,
     saveBudget,
+    updateBudget,
+    deleteBudget,
     addCategory,
     updateCategory,
     deleteCategory,
-    fetchSummary
+    fetchSummary,
+    fetchBudget,
+    fetchCategories,
+    fetchSpending
   } = useBudget();
 
   // Budget adjustment modal state
   const [showBudgetModal, setShowBudgetModal] = useState(false);
   const [currentBudget, setCurrentBudget] = useState(0);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  // Handle budget delete
+  const handleDeleteBudget = async () => {
+    if (!backendBudget || !backendBudget.id) {
+      console.error('No budget ID available for deletion');
+      return;
+    }
+
+    setIsDeleting(true);
+    try {
+      console.log('Deleting budget:', backendBudget.id);
+      const result = await deleteBudget(backendBudget.id);
+
+      if (result.success) {
+        console.log('Budget deleted successfully!', result.message);
+        
+        // Refresh budget data after deletion
+        if (fetchBudget) {
+          await fetchBudget();
+        }
+        // Refresh summary after deletion
+        await fetchSummary();
+        // Refresh categories after deletion
+        if (fetchCategories) {
+          await fetchCategories();
+        }
+        
+        setShowDeleteModal(false);
+      } else {
+        throw new Error(result.error || 'Failed to delete budget');
+      }
+    } catch (error) {
+      console.error('Failed to delete budget:', error);
+      throw error;
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   // Handle budget save - now connects to backend
   const handleSaveBudget = async (budgetData) => {
     try {
       console.log('Saving budget:', budgetData);
-      const result = await saveBudget({
-        amount: budgetData.amount,
-        period: budgetData.period || 'monthly',
-        startDate: budgetData.startDate,
-        endDate: budgetData.endDate
-      });
+      
+      let result;
+
+      // Check if we have an existing budget ID - use PUT for update, POST for create
+      if (backendBudget && backendBudget.id) {
+        // Update existing budget using PUT endpoint
+        console.log('Updating existing budget:', backendBudget.id);
+        result = await updateBudget(backendBudget.id, {
+          amount: budgetData.amount,
+          autoRollover: budgetData.autoRollover !== undefined ? budgetData.autoRollover : true,
+          notes: budgetData.notes || null,
+          isActive: budgetData.isActive !== undefined ? budgetData.isActive : true
+        });
+      } else {
+        // Create new budget using POST endpoint
+        console.log('Creating new budget');
+        
+        // Calculate dates if not provided
+        const now = new Date();
+        const startDate = budgetData.startDate || new Date(now.getFullYear(), now.getMonth(), 1);
+        const endDate = budgetData.endDate || (() => {
+          const period = budgetData.period || 'monthly';
+          if (period === 'monthly') {
+            return new Date(now.getFullYear(), now.getMonth() + 1, 0);
+          } else if (period === 'weekly') {
+            const weekEnd = new Date(startDate);
+            weekEnd.setDate(weekEnd.getDate() + 6);
+            return weekEnd;
+          } else if (period === 'yearly') {
+            return new Date(now.getFullYear(), 11, 31);
+          }
+          return new Date(now.getFullYear(), now.getMonth() + 1, 0);
+        })();
+
+        result = await saveBudget({
+          amount: budgetData.amount,
+          period: budgetData.period || 'monthly',
+          startDate: startDate,
+          endDate: endDate,
+          autoRollover: budgetData.autoRollover !== undefined ? budgetData.autoRollover : true,
+          notes: budgetData.notes || null
+        });
+      }
 
       if (result.success) {
-        setCurrentBudget(budgetData.amount);
+        const savedAmount = parseFloat(result.data?.totalAmount || result.data?.amount || budgetData.amount);
+        setCurrentBudget(savedAmount);
         console.log('Budget saved successfully!', result.data);
+        
+        // Refresh budget data after saving
+        if (fetchBudget) {
+          await fetchBudget();
+        }
         // Refresh summary after saving
         await fetchSummary();
+        // Refresh categories after saving
+        if (fetchCategories) {
+          await fetchCategories();
+        }
       } else {
-        throw new Error(result.error);
+        throw new Error(result.error || 'Failed to save budget');
       }
     } catch (error) {
       console.error('Failed to save budget:', error);
@@ -196,6 +292,11 @@ export default function Budget() {
   // Inline add-more controls for Smart Category modal
   const [newCategoryName, setNewCategoryName] = useState('');
   const [newCategoryBudget, setNewCategoryBudget] = useState('');
+  // Delete confirmation modal state
+  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
+  const [categoryToDelete, setCategoryToDelete] = useState(null);
+  const [categoryToDeleteType, setCategoryToDeleteType] = useState(null); // 'smart' or 'discretionary'
+  const [isDeletingCategory, setIsDeletingCategory] = useState(false);
 
   // Envelope Budgeting state
   const [incomeAllocation, setIncomeAllocation] = useState({
@@ -208,71 +309,307 @@ export default function Budget() {
   const [discretionaryCategories, setDiscretionaryCategories] = useState([]);
   const [isDiscretionaryModalOpen, setIsDiscretionaryModalOpen] = useState(false);
   const [editingDiscretionary, setEditingDiscretionary] = useState(null);
+  
+  // Budget Summary Modal state
+  const [isSummaryModalOpen, setIsSummaryModalOpen] = useState(false);
+
+  // Clear localStorage on mount to remove any stale categories
+  useEffect(() => {
+    // Remove any old localStorage data to prevent deleted categories from reappearing
+    localStorage.removeItem('smartCategories');
+  }, []);
 
   // Sync backend budget data with local state
   useEffect(() => {
-    if (backendBudget && backendSummary) {
+    if (backendBudget) {
       console.log('📊 Syncing backend budget data:', { backendBudget, backendSummary });
+
+      // Get budget amount - support both totalAmount and amount fields
+      const budgetAmount = backendBudget.amount || parseFloat(backendBudget.totalAmount) || 0;
+
+      // Get spending data from backend summary
+      // Response structure: { hasBudget, totalBudget, totalSpent, remaining, percentageUsed, ... }
+      const totalSpent = backendSummary?.totalSpent || backendSummary?.budget?.totalSpent || 0;
+      const remaining = backendSummary?.remaining || backendSummary?.budget?.remaining || 0;
+      const percentageUsed = backendSummary?.percentageUsed || backendSummary?.budget?.percentageUsed || 0;
 
       // Update budget data from backend
       setBudgetData({
-        currentSpending: backendSummary.budget?.totalSpent || 0,
-        totalBudget: backendBudget.amount || 0,
-        remainingBudget: backendSummary.budget?.remaining || 0,
-        percentage: backendSummary.budget?.percentageUsed || 0
+        currentSpending: totalSpent,
+        totalBudget: budgetAmount,
+        remainingBudget: remaining,
+        percentage: percentageUsed
       });
 
       // Update user budget settings
       setUserBudgetSettings({
-        monthlyBudget: backendBudget.amount || 0,
-        flexSpendBudget: backendBudget.amount || 0
+        monthlyBudget: budgetAmount,
+        flexSpendBudget: budgetAmount
       });
 
-      // Update category breakdown from backend categories
-      if (backendSummary.categories && backendSummary.categories.length > 0) {
-        const categoryData = backendSummary.categories.map(cat => ({
-          name: cat.name,
-          percentage: cat.percentageUsed || 0,
-          amount: cat.spent || 0,
-          budget: cat.budgetAmount || 0,
-          color: cat.color || '#8B5CF6',
-          icon: cat.icon
-        }));
+      // Calculate flex spend data from backend values
+      // Lifestyle = amount spent, Savings = remaining budget
+      const lifestyleSpending = totalSpent;
+      const savingsAmount = remaining;
+      // Calculate percentage: (spent / total budget) * 100
+      const flexSpendPercentage = budgetAmount > 0 ? (lifestyleSpending / budgetAmount) * 100 : 0;
+
+      setFlexSpendData({
+        lifestyle: lifestyleSpending,
+        savings: savingsAmount,
+        totalBudget: budgetAmount,
+        percentage: Math.min(flexSpendPercentage, 100) // Cap at 100%
+      });
+
+      // Update category breakdown from backend data
+      // Priority: backendSpending.categories > backendSummary.categories > backendCategories > backendBudget.categories
+      const categoriesToUse = backendSpending?.categories || 
+                              backendSummary?.categories || 
+                              backendCategories || 
+                              backendBudget?.categories || [];
+      
+      // Calculate bills for current month
+      const now = new Date();
+      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      const currentMonthBills = Array.isArray(bills) ? bills.filter(bill => {
+        const isActive = bill.status !== 'cancelled' && bill.is_recurring !== false;
+        const frequency = bill.frequency || 'monthly';
+        if (frequency === 'monthly' && isActive) {
+          return true;
+        }
+        const billDate = new Date(bill.dueDate || bill.date || bill.createdAt);
+        return billDate >= startOfMonth && billDate <= now && isActive;
+      }) : [];
+
+      // Create a map to aggregate bills by category
+      const billsCategoryMap = new Map();
+      currentMonthBills.forEach(bill => {
+        const category = bill.category || bill.name || bill.vendor || 'Bills';
+        const amount = parseFloat(bill.amount) || 0;
+        const existing = billsCategoryMap.get(category) || { amount: 0, count: 0 };
+        billsCategoryMap.set(category, {
+          amount: existing.amount + Math.abs(amount),
+          count: existing.count + 1
+        });
+      });
+
+      if (categoriesToUse && categoriesToUse.length > 0) {
+        const totalSpent = backendSpending?.totalSpent || backendSummary?.totalSpent || 0;
+        
+        // Map backend categories and merge with bills
+        const categoryMap = new Map();
+        
+        categoriesToUse.forEach(cat => {
+          const name = cat.name || cat.category || 'Uncategorized';
+          const amount = parseFloat(cat.spent || cat.amount || 0);
+          const existing = categoryMap.get(name) || { amount: 0, transactionCount: 0 };
+          categoryMap.set(name, {
+            amount: existing.amount + amount,
+            transactionCount: existing.transactionCount + (cat.transactionCount || 0)
+          });
+        });
+
+        // Add bills to category map (merge with existing categories if they match)
+        billsCategoryMap.forEach((billData, category) => {
+          const existing = categoryMap.get(category) || { amount: 0, transactionCount: 0 };
+          categoryMap.set(category, {
+            amount: existing.amount + billData.amount,
+            transactionCount: existing.transactionCount + billData.count
+          });
+        });
+
+        // Calculate new total including bills
+        const totalWithBills = Array.from(categoryMap.values()).reduce((sum, cat) => sum + cat.amount, 0);
+        
+        // Convert to array and calculate percentages
+        const categoryData = Array.from(categoryMap.entries())
+          .map(([name, data]) => {
+            // Find original category data for color/icon if available
+            const originalCat = categoriesToUse.find(cat => 
+              (cat.name || cat.category) === name
+            );
+            return {
+              name,
+              amount: data.amount,
+              percentage: totalWithBills > 0 ? (data.amount / totalWithBills) * 100 : 0,
+              budget: originalCat ? parseFloat(originalCat.budgetAmount || originalCat.budget || 0) : 0,
+              color: originalCat?.color || '#8B5CF6',
+              icon: originalCat?.icon,
+              transactionCount: data.transactionCount
+            };
+          })
+          .sort((a, b) => b.amount - a.amount)
+          .slice(0, 10); // Top 10 categories
+
         setCategoryBreakdown(categoryData);
+      } else {
+        // If no backend categories, show bills only
+        if (billsCategoryMap.size > 0) {
+          const totalBills = Array.from(billsCategoryMap.values()).reduce((sum, bill) => sum + bill.amount, 0);
+          const billsData = Array.from(billsCategoryMap.entries())
+            .map(([name, data]) => ({
+              name,
+              amount: data.amount,
+              percentage: totalBills > 0 ? (data.amount / totalBills) * 100 : 0,
+              budget: 0,
+              color: '#8B5CF6',
+              icon: null,
+              transactionCount: data.count
+            }))
+            .sort((a, b) => b.amount - a.amount)
+            .slice(0, 10);
+          setCategoryBreakdown(billsData);
+        } else {
+          setCategoryBreakdown([]);
+        }
       }
+    } else {
+      // Reset all data when no backend budget exists
+      setBudgetData({
+        currentSpending: 0,
+        totalBudget: 0,
+        remainingBudget: 0,
+        percentage: 0
+      });
+      setFlexSpendData({
+        lifestyle: 0,
+        savings: 0,
+        totalBudget: 0,
+        percentage: 0
+      });
+      setCategoryBreakdown([]);
     }
-  }, [backendBudget, backendSummary, backendCategories]);
+  }, [backendBudget, backendSummary, backendCategories, backendSpending, bills]);
+
+  // Pre-fetch all budget data in parallel for instant modal loading
+  useEffect(() => {
+    if (isAuthenticated && user?.id && backendBudget && fetchCategories && fetchSummary && fetchSpending) {
+      console.log('⚡ Pre-fetching all budget data (categories, summary, spending) in parallel...');
+      
+      // Fetch all data in parallel for maximum speed
+      Promise.all([
+        fetchCategories(),
+        fetchSummary(),
+        (async () => {
+          // Calculate date range based on budget period for spending
+          const now = new Date();
+          let startDate, endDate;
+          
+          const period = backendBudget.period || 'monthly';
+          if (period === 'monthly') {
+            startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+            endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+          } else if (period === 'weekly') {
+            const dayOfWeek = now.getDay();
+            startDate = new Date(now);
+            startDate.setDate(now.getDate() - dayOfWeek);
+            endDate = new Date(startDate);
+            endDate.setDate(startDate.getDate() + 6);
+          } else {
+            startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+            endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+          }
+          
+          await fetchSpending({
+            startDate: startDate.toISOString().split('T')[0],
+            endDate: endDate.toISOString().split('T')[0]
+          });
+        })()
+      ]).catch(error => {
+        console.error('Error pre-fetching budget data:', error);
+      });
+    }
+  }, [isAuthenticated, user?.id, backendBudget, fetchCategories, fetchSummary, fetchSpending]);
+
+  // Sync backend categories to smartCategories for display
+  // ONLY use backend categories - no fallbacks, no localStorage
+  useEffect(() => {
+    // Clear any existing categories first to prevent stale data
+    if (!backendCategories || backendCategories.length === 0) {
+      setSmartCategories([]);
+      return;
+    }
+
+    // Filter only smart categories (categoryType === 'smart')
+    const smartBackendCategories = backendCategories.filter(cat => cat.categoryType === 'smart');
+    
+    if (smartBackendCategories.length > 0) {
+      // Map backend categories to smartCategories format with icons
+      // IMPORTANT: Preserve the backend ID (UUID string) for API calls
+      const mappedCategories = smartBackendCategories.map(cat => ({
+        id: cat.id || String(Date.now()), // Ensure ID is a string (UUID from backend)
+        name: cat.name,
+        budget: parseFloat(cat.budgetAmount || cat.budget || 0),
+        budgetAmount: cat.budgetAmount, // Preserve original field name
+        icon: cat.icon ? (() => {
+          // If icon is a string, try to match it to an icon component
+          const iconName = cat.icon.toLowerCase();
+          if (iconName.includes('coffee')) return Coffee;
+          if (iconName.includes('car') || iconName.includes('transport')) return Car;
+          if (iconName.includes('wifi') || iconName.includes('internet')) return Wifi;
+          if (iconName.includes('shopping') || iconName.includes('bag')) return ShoppingBag;
+          if (iconName.includes('food') || iconName.includes('utensil')) return Utensils;
+          return DollarSign;
+        })() : getCategoryIcon(cat.name),
+        // Preserve all backend fields for reference
+        _backendData: cat
+      }));
+      
+      setSmartCategories(mappedCategories);
+    } else {
+      // If no smart categories from backend, clear local state
+      setSmartCategories([]);
+    }
+  }, [backendCategories]);
 
   // Fetch user budget settings from backend/user profile
   useEffect(() => {
-    // Reactively derive budget settings from available sources
+    // Only set budget settings from backend budget, not from Plaid fallback
+    // If backendBudget exists, it will set userBudgetSettings via the sync effect above
+    // This effect should not set fallback values from Plaid
+    
     if (!isAuthenticated) return;
 
-    try {
-      const settings = {
-        monthlyBudget: user?.monthly_budget || user?.monthlyBudget || null,
-        flexSpendBudget: user?.flex_spend_budget || user?.flexSpendBudget || null
-      };
+    // Only use user profile budget if no backend budget exists
+    // Don't use Plaid balance as fallback
+    if (!backendBudget) {
+      try {
+        const settings = {
+          monthlyBudget: user?.monthly_budget || user?.monthlyBudget || null,
+          flexSpendBudget: user?.flex_spend_budget || user?.flexSpendBudget || null
+        };
 
-      if (!settings.monthlyBudget && (user?.monthlyIncome ?? 0) > 0) {
-        settings.monthlyBudget = user.monthlyIncome;
-      }
+        if (!settings.monthlyBudget && (user?.monthlyIncome ?? 0) > 0) {
+          settings.monthlyBudget = user.monthlyIncome;
+        }
 
-      if (!settings.monthlyBudget && (plaidTotalBalance ?? 0) > 0) {
-        settings.monthlyBudget = plaidTotalBalance;
-      }
+        // Removed Plaid balance fallback - only use actual budget or user monthly income
+        // Never use Plaid balance as a budget fallback
 
-      if (!settings.flexSpendBudget && settings.monthlyBudget != null) {
-        settings.flexSpendBudget = settings.monthlyBudget;
-      }
+        if (!settings.flexSpendBudget && settings.monthlyBudget != null) {
+          settings.flexSpendBudget = settings.monthlyBudget;
+        }
 
-      if (settings.monthlyBudget != null || settings.flexSpendBudget != null) {
-        setUserBudgetSettings(settings);
+        // Only set if we have actual values, not null/0
+        if (settings.monthlyBudget != null && settings.monthlyBudget > 0) {
+          setUserBudgetSettings(settings);
+        } else {
+          // Set to null/0 when no budget exists
+          setUserBudgetSettings({
+            monthlyBudget: 0,
+            flexSpendBudget: 0
+          });
+        }
+      } catch (e) {
+        console.error('Error deriving budget settings:', e);
+        // Set to 0 if error
+        setUserBudgetSettings({
+          monthlyBudget: 0,
+          flexSpendBudget: 0
+        });
       }
-    } catch (e) {
-      console.error('Error deriving budget settings:', e);
     }
-  }, [isAuthenticated, user, plaidTotalBalance]);
+  }, [isAuthenticated, user, backendBudget]);
 
   // Calculate all budget data reactively whenever dependencies change
   useEffect(() => {
@@ -429,96 +766,26 @@ export default function Budget() {
         activeGoalsCount: activeGoals.length
       });
 
-      // Calculate flex spend data
-      const lifestyleSpending = currentSpending;
-      const savingsAmount = MONTHLY_BUDGET - currentSpending;
-      const flexSpendPercentage = (lifestyleSpending / FLEX_SPEND_BUDGET) * 100;
+      // DO NOT set flexSpendData here - it's managed by the sync effect when backendBudget exists
+      // Only use backend values from backendSummary, never calculated fallbacks
+      // flexSpendData is set in the useEffect that syncs backendBudget and backendSummary
 
-      setFlexSpendData({
-        lifestyle: lifestyleSpending,
-        savings: savingsAmount,
-        totalBudget: FLEX_SPEND_BUDGET,
-        percentage: flexSpendPercentage
-      });
-
-      // Overlay Plaid total balance on summary + budget tiles (show real cash left)
+      // Removed Plaid balance overlay - only show actual budget data
+      // Budget tiles should only show actual budget data from backend, not Plaid balance fallback
+      
+      // Only overlay Plaid balance on summary cards if budget exists (for "Total Saved")
       const plaidTotal = Number(plaidTotalBalance || 0);
-      if (plaidTotal > 0) {
-        // 1) Total Saved card -> show Plaid total balance
+      if (plaidTotal > 0 && MONTHLY_BUDGET > 0) {
+        // 1) Total Saved card -> show Plaid total balance (only when budget exists)
         setSummaryCards(prev => ({
           ...prev,
           totalSaved: plaidTotal
         }));
-
-        // 2) Budget circular tile -> center shows Plaid total balance
-        setBudgetData(prev => ({
-          ...prev,
-          currentSpending: plaidTotal,
-          totalBudget: plaidTotal,
-          remainingBudget: plaidTotal,
-          percentage: 100
-        }));
-
-        // 3) Flex Spend tile -> calculate REAL expenses with deduplication
-        const now = new Date();
-        const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-
-        // Calculate transactions expenses for current month
-        const txSpending = Array.isArray(transactions) ? transactions.reduce((sum, tx) => {
-          const txDate = new Date(tx.date || tx.createdAt);
-          if (txDate >= startOfMonth && txDate <= now) {
-            const amount = Math.abs(parseFloat(tx.amount) || 0);
-            return tx.type === 'expense' || amount > 0 ? sum + amount : sum;
-          }
-          return sum;
-        }, 0) : 0;
-
-        // Calculate bills expenses for current month
-        const billsSpending = Array.isArray(bills) ? bills.reduce((sum, bill) => {
-          const billDate = new Date(bill.dueDate || bill.date || bill.createdAt);
-          if (billDate >= startOfMonth && billDate <= now) {
-            const amount = Math.abs(parseFloat(bill.amount) || 0);
-            return sum + amount;
-          }
-          return sum;
-        }, 0) : 0;
-
-        // Calculate receipts expenses, avoiding duplicates
-        const receiptIdsInTx = new Set();
-        if (Array.isArray(transactions)) {
-          transactions.forEach(tx => {
-            if ((tx.receipt_id || tx.isReceipt) && tx.date) {
-              const txDate = new Date(tx.date || tx.createdAt);
-              if (txDate >= startOfMonth && txDate <= now) {
-                receiptIdsInTx.add(tx.receipt_id || tx.id);
-              }
-            }
-          });
-        }
-
-        const receiptsSpending = Array.isArray(receipts) ? receipts.reduce((sum, receipt) => {
-          const receiptDate = new Date(receipt.uploadDate || receipt.createdAt || receipt.date);
-          if (receiptDate >= startOfMonth && receiptDate <= now) {
-            const receiptId = receipt.id || receipt._id;
-            if (!receiptIdsInTx.has(receiptId)) {
-              const amount = Math.abs(parseFloat(receipt.amount) || 0);
-              return sum + amount;
-            }
-          }
-          return sum;
-        }, 0) : 0;
-
-        const totalFlexSpending = txSpending + billsSpending + receiptsSpending;
-        const flexSavingsAmount = plaidTotal - totalFlexSpending;
-
-        setFlexSpendData(prev => ({
-          ...prev,
-          lifestyle: totalFlexSpending,
-          savings: flexSavingsAmount,
-          totalBudget: plaidTotal,
-          percentage: (totalFlexSpending / plaidTotal) * 100
-        }));
       }
+
+      // Removed: Don't overlay Plaid balance on budget tiles or flexSpendData
+      // flexSpendData should only use actual FLEX_SPEND_BUDGET from userBudgetSettings
+      // If no budget exists, flexSpendData.totalBudget will be 0 (already set above)
 
       // Calculate spending trends from ALL sources (DEDUPLICATED)
       const calculatePeriodSpending = (startDate, endDate) => {
@@ -767,42 +1034,17 @@ export default function Budget() {
     return suggestions;
   };
 
-  // Initialize smart categories with suggested ones
+  // Initialize suggested categories from transactions (for suggestions only, not for display)
   useEffect(() => {
     if (!transactionsLoading && transactions && transactions.length > 0) {
       const suggestions = detectSmartCategories();
       setSuggestedCategories(suggestions);
-
-      // Load saved categories from localStorage or use suggestions
-      const savedCategories = localStorage.getItem('smartCategories');
-      if (savedCategories) {
-        try {
-          const parsed = JSON.parse(savedCategories);
-          // Restore icon components based on category name
-          const categoriesWithIcons = parsed.map(cat => ({
-            ...cat,
-            icon: getCategoryIcon(cat.name)
-          }));
-          setSmartCategories(categoriesWithIcons);
-        } catch (e) {
-          console.error('Error loading saved categories:', e);
-        }
-      }
     }
   }, [transactions, transactionsLoading]);
 
-  // Save categories to localStorage when they change
-  useEffect(() => {
-    if (smartCategories.length > 0) {
-      // Don't save icon components to localStorage, only save the data
-      const categoriesToSave = smartCategories.map(cat => ({
-        id: cat.id,
-        name: cat.name,
-        budget: cat.budget
-      }));
-      localStorage.setItem('smartCategories', JSON.stringify(categoriesToSave));
-    }
-  }, [smartCategories]);
+  // REMOVED: localStorage saving/loading for smart categories
+  // Categories should ONLY come from backend API, not from localStorage
+  // This prevents deleted categories from reappearing
 
   // Track spending for each smart category
   const trackCategorySpending = (categoryName) => {
@@ -860,41 +1102,236 @@ export default function Budget() {
     return null;
   };
 
-  // Add new category
-  const handleAddCategory = (category) => {
-    const newCategory = {
-      id: Date.now(),
-      name: category.name,
-      budget: category.suggestedBudget || 100,
-      icon: getCategoryIcon(category.name)
+  // Add new category - connects to POST /api/budgets/{userId}/categories
+  const handleAddCategory = async (category) => {
+    if (!user?.id) {
+      console.error('❌ User not authenticated');
+      toast.error('You must be logged in to add a category.');
+      return { success: false, error: 'User not authenticated' };
+    }
+
+    if (!category.name || !category.name.trim()) {
+      toast.error('Category name is required');
+      return { success: false, error: 'Category name is required' };
+    }
+
+    // Ensure budget is a valid number (default to 0 if invalid)
+    const budgetAmount = parseFloat(category.suggestedBudget || category.budget || 0);
+    const validBudget = isNaN(budgetAmount) ? 0 : budgetAmount;
+    
+    // Get icon name as string for backend
+    const iconName = getCategoryIconName(category.name);
+    const colorValue = getCategoryColorByName(category.name);
+    const categoryName = category.name.trim();
+    
+    const categoryData = {
+      name: categoryName,
+      budget: validBudget,
+      categoryType: 'smart',
+      icon: iconName,
+      color: colorValue,
+      transactionCategory: categoryName
     };
-    setSmartCategories([...smartCategories, newCategory]);
+
+    console.log('➕ Adding category via POST /api/budgets/{userId}/categories:', {
+      userId: user.id,
+      categoryData
+    });
+
+    try {
+      const result = await addCategory(categoryData);
+
+      if (result.success) {
+        console.log('✅ Category added successfully:', result.data);
+        // Show success message
+        toast.success('Category added successfully!');
+        // Refresh categories and summary to get updated data
+        await fetchCategories();
+        await fetchSummary();
+        // Also refresh spending breakdown
+        if (fetchSpending && backendBudget) {
+          const now = new Date();
+          const period = backendBudget.period || 'monthly';
+          let startDate, endDate;
+          
+          if (period === 'monthly') {
+            startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+            endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+          } else if (period === 'weekly') {
+            const dayOfWeek = now.getDay();
+            startDate = new Date(now);
+            startDate.setDate(now.getDate() - dayOfWeek);
+            endDate = new Date(startDate);
+            endDate.setDate(startDate.getDate() + 6);
+          } else {
+            startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+            endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+          }
+          
+          await fetchSpending({
+            startDate: startDate.toISOString().split('T')[0],
+            endDate: endDate.toISOString().split('T')[0]
+          });
+        }
+        return { success: true };
+      } else {
+        console.error('❌ Failed to add category:', result.error);
+        toast.error(result.error || 'Failed to add category. Please try again.');
+        // NO FALLBACK - categories should only come from backend
+        return { success: false, error: result.error };
+      }
+    } catch (error) {
+      console.error('Error adding category:', error);
+      toast.error(error.message || 'An error occurred while adding the category. Please try again.');
+      // NO FALLBACK - categories should only come from backend
+      return { success: false, error: error.message };
+    }
   };
 
-  const handleAddCustomCategory = () => {
+  const handleAddCustomCategory = async () => {
     const name = (newCategoryName || '').trim();
-    const parsedBudget = parseFloat(newCategoryBudget);
-    if (!name) return;
-    if (smartCategories.some(c => c.name.toLowerCase() === name.toLowerCase())) return;
+    const parsedBudget = parseFloat(newCategoryBudget || 0);
+    if (!name) {
+      toast.error('Please enter a category name');
+      return { success: false, error: 'Category name is required' };
+    }
+    
+    // Check if category already exists (check both local and backend categories)
+    const categoryExists = smartCategories.some(c => c.name.toLowerCase() === name.toLowerCase()) ||
+      (backendCategories && backendCategories.some(c => c.name?.toLowerCase() === name.toLowerCase()));
+    
+    if (categoryExists) {
+      console.warn('⚠️ Category already exists');
+      toast.error('This category already exists');
+      return { success: false, error: 'Category already exists' };
+    }
+
     const category = { name, suggestedBudget: isNaN(parsedBudget) ? 100 : parsedBudget };
-    handleAddCategory(category);
-    setNewCategoryName('');
-    setNewCategoryBudget('');
+    const result = await handleAddCategory(category);
+    if (result?.success) {
+      setNewCategoryName('');
+      setNewCategoryBudget('');
+    }
+    return result;
   };
 
-  // Update category budget
-  const handleUpdateCategory = (id, budget) => {
-    setSmartCategories(smartCategories.map(cat =>
-      cat.id === id ? { ...cat, budget } : cat
-    ));
+  // Update category budget - now connects to backend
+  const handleUpdateCategory = async (id, budget) => {
+    if (!user?.id) {
+      console.error('❌ User not authenticated');
+      return;
+    }
+
+    // Ensure ID is a string (backend expects UUID string)
+    const categoryId = String(id);
+    
+    console.log('🔄 Updating category:', { categoryId, budget, smartCategories });
+
+    try {
+      const result = await updateCategory(categoryId, {
+        budget: parseFloat(budget) || 0
+      });
+
+      if (result.success) {
+        console.log('✅ Category updated successfully:', result.data);
+        // Refresh categories and summary to get updated data
+        await fetchCategories();
+        await fetchSummary();
+        // Show success message
+        toast.success('Category updated successfully!');
+        return { success: true };
+      } else {
+        console.error('❌ Failed to update category:', result.error);
+        // Show error message
+        toast.error(result.error || 'Failed to update category. Please try again.');
+        // NO FALLBACK - refresh from backend instead
+        await fetchCategories();
+        return { success: false, error: result.error };
+      }
+    } catch (error) {
+      console.error('Error updating category:', error);
+      // Show error message
+      toast.error(error.message || 'An error occurred while updating the category. Please try again.');
+      // NO FALLBACK - refresh from backend instead
+      await fetchCategories();
+      return { success: false, error: error.message };
+    }
   };
 
-  // Delete category
+  // Open delete confirmation modal
+  const openDeleteModal = (id, type = 'smart') => {
+    if (!user?.id) {
+      console.error('❌ User not authenticated');
+      toast.error('You must be logged in to delete a category.');
+      return;
+    }
+
+    // Ensure ID is a string (backend expects UUID string)
+    const categoryId = String(id);
+    
+    if (!categoryId || categoryId === 'undefined' || categoryId === 'null') {
+      console.error('❌ Invalid category ID:', id);
+      toast.error('Invalid category ID. Cannot delete category.');
+      return;
+    }
+
+    setCategoryToDelete(categoryId);
+    setCategoryToDeleteType(type);
+    setIsDeleteModalOpen(true);
+  };
+
+  // Confirm and execute category deletion
+  const confirmDeleteCategory = async () => {
+    if (!categoryToDelete || !user?.id) {
+      return;
+    }
+
+    setIsDeletingCategory(true);
+
+    try {
+      const result = await deleteCategory(categoryToDelete);
+
+      if (result.success) {
+        console.log('✅ Category deleted successfully');
+        // Refresh categories and summary to get updated data
+        await fetchCategories();
+        await fetchSummary();
+        // Show success message
+        toast.success(result.message || 'Category deleted successfully!');
+        
+        // Update local state based on category type
+        if (categoryToDeleteType === 'smart') {
+          setSmartCategories(smartCategories.filter(cat => {
+            const catId = String(cat.id || '');
+            const backendId = String(cat._backendData?.id || '');
+            return catId !== categoryToDelete && backendId !== categoryToDelete;
+          }));
+        } else {
+          setDiscretionaryCategories(discretionaryCategories.filter(cat => cat.id !== categoryToDelete));
+        }
+
+        // Close modal and reset state
+        setIsDeleteModalOpen(false);
+        setCategoryToDelete(null);
+        setCategoryToDeleteType(null);
+      } else {
+        console.error('❌ Failed to delete category:', result.error);
+        toast.error(result.error || 'Failed to delete category. Please try again.');
+      }
+    } catch (error) {
+      console.error('Error deleting category:', error);
+      toast.error(error.message || 'An error occurred while deleting the category. Please try again.');
+    } finally {
+      setIsDeletingCategory(false);
+    }
+  };
+
+  // Legacy function for backward compatibility - now opens modal
   const handleDeleteCategory = (id) => {
-    setSmartCategories(smartCategories.filter(cat => cat.id !== id));
+    openDeleteModal(id, 'smart');
   };
 
-  // Get icon for category
+  // Get icon for category (returns React component for UI)
   const getCategoryIcon = (name) => {
     const lowerName = name.toLowerCase();
     if (lowerName.includes('starbucks') || lowerName.includes('coffee')) return Coffee;
@@ -903,6 +1340,17 @@ export default function Budget() {
     if (lowerName.includes('amazon') || lowerName.includes('shopping')) return ShoppingBag;
     if (lowerName.includes('restaurant') || lowerName.includes('food')) return Utensils;
     return DollarSign;
+  };
+
+  // Get icon name as string for backend API
+  const getCategoryIconName = (name) => {
+    const lowerName = name.toLowerCase();
+    if (lowerName.includes('starbucks') || lowerName.includes('coffee')) return 'coffee';
+    if (lowerName.includes('uber') || lowerName.includes('lyft') || lowerName.includes('taxi') || lowerName.includes('transport')) return 'car';
+    if (lowerName.includes('internet') || lowerName.includes('wifi') || lowerName.includes('verizon') || lowerName.includes('at&t')) return 'wifi';
+    if (lowerName.includes('amazon') || lowerName.includes('shopping')) return 'shopping-bag';
+    if (lowerName.includes('restaurant') || lowerName.includes('food') || lowerName.includes('dining')) return 'utensils';
+    return 'dollar-sign';
   };
 
   // Calculate income allocation (Income → Expenses → Bills → Savings)
@@ -1120,24 +1568,9 @@ export default function Budget() {
     }
   };
 
-  // Handle delete discretionary category - now connects to backend
-  const handleDeleteDiscretionaryCategory = async (id) => {
-    try {
-      const result = await deleteCategory(id);
-
-      if (result.success) {
-        console.log('✅ Category deleted successfully');
-        await fetchSummary();
-      } else {
-        console.error('❌ Failed to delete category:', result.error);
-        // Fallback to local state
-        setDiscretionaryCategories(discretionaryCategories.filter(cat => cat.id !== id));
-      }
-    } catch (error) {
-      console.error('Error deleting category:', error);
-      // Fallback to local state
-      setDiscretionaryCategories(discretionaryCategories.filter(cat => cat.id !== id));
-    }
+  // Handle delete discretionary category - now opens modal
+  const handleDeleteDiscretionaryCategory = (id) => {
+    openDeleteModal(id, 'discretionary');
   };
 
   // Helper function to get category color by name
@@ -1163,8 +1596,7 @@ export default function Budget() {
 
   const formatCurrency = (amount) => {
     return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
+      style: 'decimal',
       minimumFractionDigits: 2,
       maximumFractionDigits: 2
     }).format(amount);
@@ -1427,10 +1859,13 @@ export default function Budget() {
   }, [dropdown1Open, dropdown2Open, isCompareModalOpen]);
 
   // Circular Progress Component
-  const CircularProgress = ({ percentage, currentAmount, totalAmount }) => {
+  const CircularProgress = ({ percentage, currentAmount, totalAmount, showTotal = false }) => {
     const radius = 70;
     const circumference = 2 * Math.PI * radius;
     const offset = circumference - (percentage / 100) * circumference;
+
+    // Show total budget amount in center if showTotal is true, otherwise show current spending
+    const displayAmount = showTotal ? totalAmount : currentAmount;
 
     return (
       <div className="relative w-56 h-56 mx-auto">
@@ -1461,7 +1896,7 @@ export default function Budget() {
         {/* Center text */}
         <div className="absolute inset-0 flex flex-col items-center justify-center">
           <div className="text-2xl font-bold text-gray-900">
-            {formatCurrency(currentAmount)}
+            {formatCurrency(displayAmount)}
           </div>
         </div>
       </div>
@@ -1499,7 +1934,7 @@ export default function Budget() {
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-3">
               <div className="p-3">
-                <Map className="h-10 w-10 text-purple-600" />
+                <MapIcon className="h-10 w-10 text-purple-600" />
               </div>
               <div>
                 <h1 className="text-3xl font-bold text-gray-900">Budget</h1>
@@ -1611,40 +2046,86 @@ export default function Budget() {
                 <CardTitle className="text-lg font-semibold text-gray-900">Budget</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 flex-1 flex flex-col">
-                {/* Circular Progress - Show with default values */}
-                <CircularProgress
-                  percentage={budgetData.percentage}
-                  currentAmount={budgetData.currentSpending}
-                  totalAmount={budgetData.totalBudget}
-                />
-
-                {/* Loading state only when actively loading */}
-                {loading && (
+                {/* Circular Progress - Show backend budget amount */}
+                {budgetLoading ? (
                   <div className="flex items-center justify-center py-12">
                     <Loader2 className="h-8 w-8 animate-spin text-purple-600" />
                   </div>
+                ) : backendBudget ? (
+                  <>
+                    <CircularProgress
+                      percentage={budgetData.percentage}
+                      currentAmount={budgetData.currentSpending}
+                      totalAmount={parseFloat(backendBudget.totalAmount || backendBudget.amount || 0)}
+                      showTotal={true}
+                    />
+
+                    {/* Status Indicators */}
+                    <div className="flex items-center justify-center gap-3">
+                      <Badge 
+                        variant="outline" 
+                        className="px-3 py-1 bg-gray-50 text-gray-700 border-gray-200 cursor-pointer hover:bg-gray-100 transition-colors"
+                        onClick={() => {
+                          setIsSummaryModalOpen(true);
+                          // Data is already pre-fetched in useEffect, so modal opens instantly
+                        }}
+                      >
+                        <ArrowLeft className="h-3 w-3 mr-1 text-blue-500" />
+                        {backendBudget.period || 'Monthly'}
+                      </Badge>
+                    </div>
+
+                    {/* Budget Allocations */}
+                    {backendCategories && backendCategories.length > 0 && (
+                      <div className="mt-4 space-y-2">
+                        <div className="text-sm font-medium text-gray-700 mb-2">Budget Allocations</div>
+                        <div className="space-y-2 max-h-48 overflow-y-auto">
+                          {backendCategories.map((category, idx) => (
+                            <div key={category.id || idx} className="flex items-center justify-between p-2 bg-gray-50 rounded">
+                              <div className="flex items-center gap-2">
+                                <span className="text-sm text-gray-700">{category.name}</span>
+                              </div>
+                              <span className="text-sm font-semibold text-gray-900">
+                                {formatCurrency(parseFloat(category.budgetAmount || category.budget || 0))}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </>
+                ) : (
+                  <div className="flex flex-col items-center justify-center py-8 space-y-4">
+                    <AlertCircle className="h-12 w-12 text-gray-400" />
+                    <p className="text-sm text-gray-500 text-center">No budget set</p>
+                    <p className="text-xs text-gray-400 text-center">Set up your budget to start tracking</p>
+                  </div>
                 )}
 
-                {/* Status Indicators - Always show */}
-                <div className="flex items-center justify-center gap-3">
-                  <Badge variant="outline" className="px-3 py-1 bg-gray-50 text-gray-700 border-gray-200">
-                    <ArrowLeft className="h-3 w-3 mr-1 text-blue-500" />
-                    Free
-                  </Badge>
-                  <Badge variant="outline" className="px-3 py-1 bg-gray-50 text-gray-700 border-gray-200">
-                    {formatCurrency(budgetData.remainingBudget)}
-                  </Badge>
-                </div>
-
-                {/* Adjust Budget Button */}
-                <div className="mt-auto">
+                {/* Adjust Budget and Delete Buttons */}
+                <div className="mt-auto space-y-2">
                   <Button
                     className="w-full bg-purple-100 hover:bg-purple-200 text-purple-700 border-none"
                     variant="outline"
-                    onClick={() => setShowBudgetModal(true)}
+                    onClick={() => {
+                      // Set current budget from backend before opening modal
+                      const budgetValue = parseFloat(backendBudget?.totalAmount || backendBudget?.amount || 0);
+                      setCurrentBudget(budgetValue);
+                      setShowBudgetModal(true);
+                    }}
                   >
                     Adjust Budget
                   </Button>
+                  {backendBudget && backendBudget.id && (
+                    <Button
+                      className="w-full bg-red-50 hover:bg-red-100 text-red-700 border-red-200"
+                      variant="outline"
+                      onClick={() => setShowDeleteModal(true)}
+                    >
+                      <Trash2 className="h-4 w-4 mr-2" />
+                      Delete Budget
+                    </Button>
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -1717,41 +2198,60 @@ export default function Budget() {
                 <CardTitle className="text-lg font-semibold text-gray-900">Budget</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4 flex-1 flex flex-col">
-                {/* Smart Budget Section - Always render with defaults */}
+                {/* Smart Budget Section - Show backend budget or 0 */}
                 <div>
                   <div className="text-sm text-gray-600 mb-2">Smart Budget</div>
                   <div className="flex items-center justify-between">
                     <span className="text-gray-700">Monthly</span>
                     <span className="text-2xl font-bold text-gray-900">
-                      {formatCurrency(userBudgetSettings?.monthlyBudget || 0)}
+                      {formatCurrency(
+                        parseFloat(backendBudget?.totalAmount || backendBudget?.amount || 0) || 
+                        userBudgetSettings?.monthlyBudget || 
+                        0
+                      )}
                     </span>
                   </div>
                 </div>
 
-                {/* Flex Spend Section */}
-                {flexSpendData && (
+                {/* Flex Spend Section - Only show when backend budget exists */}
+                {backendBudget && (backendBudget.totalAmount || backendBudget.amount) && (
                   <div className="mt-auto">
                     <div className="text-sm text-gray-600 mb-3">Flex Spend</div>
-                    {/* Progress bar */}
-                    <div className="relative w-full h-8 bg-gray-100 rounded-lg overflow-hidden">
-                      <div
-                        className="absolute left-0 top-0 h-full bg-teal-400 transition-all duration-500"
-                        style={{ width: `${flexSpendData.percentage}%` }}
-                      />
-                      <div className="absolute inset-0 flex items-center justify-between px-3 text-xs font-medium text-gray-700">
-                        <span>Lifestyle</span>
-                        <span>Savings</span>
-                      </div>
-                    </div>
-                    {/* Labels below progress bar */}
-                    <div className="flex items-center justify-between mt-2 text-xs text-gray-600">
-                      <span>Lifestyle</span>
-                      <span>Savings</span>
-                    </div>
-                    {/* Text below */}
-                    <div className="mt-3 text-sm text-gray-600">
-                      You have spent {formatCurrency(flexSpendData.lifestyle)} of your {formatCurrency(flexSpendData.totalBudget)} budget for this month
-                    </div>
+                    
+                    {/* Get values directly from backend - ensure they match */}
+                    {(() => {
+                      // Use direct fields from backendSummary (totalSpent, remaining) or nested (budget.totalSpent, budget.remaining)
+                      const totalSpent = backendSummary?.totalSpent || backendSummary?.budget?.totalSpent || 0;
+                      const budgetAmount = parseFloat(backendBudget.totalAmount || backendBudget.amount || 0);
+                      const remaining = backendSummary?.remaining || backendSummary?.budget?.remaining || (budgetAmount - totalSpent);
+                      const percentage = budgetAmount > 0 ? Math.min((totalSpent / budgetAmount) * 100, 100) : 0;
+                      
+                      return (
+                        <>
+                          {/* Progress bar */}
+                          <div className="relative w-full h-8 bg-gray-100 rounded-lg overflow-hidden">
+                            <div
+                              className="absolute left-0 top-0 h-full bg-teal-400 transition-all duration-500"
+                              style={{ width: `${percentage}%` }}
+                            />
+                            <div className="absolute inset-0 flex items-center justify-between px-3 text-xs font-medium text-gray-700">
+                              <span>Lifestyle</span>
+                              <span>Savings</span>
+                            </div>
+                          </div>
+                          {/* Labels below progress bar - Show actual amounts from backend */}
+                          <div className="flex items-center justify-between mt-2 text-xs text-gray-600">
+                            <span className="font-medium">{formatCurrency(totalSpent)} Lifestyle</span>
+                            <span className="font-medium">{formatCurrency(remaining)} Savings</span>
+                          </div>
+                          {/* Text below - Show same values as above */}
+                          <div className="mt-3 text-sm text-gray-600">
+                            You have spent {formatCurrency(totalSpent)} of your {formatCurrency(budgetAmount)} budget for this month
+                            {backendSummary?.period && ` (${backendSummary.period})`}
+                          </div>
+                        </>
+                      );
+                    })()}
                   </div>
                 )}
               </CardContent>
@@ -1903,6 +2403,96 @@ export default function Budget() {
                   ))}
                 </div>
               )}
+
+              {/* Bills Section inside Category Overview */}
+              {(() => {
+                // Calculate current month bills
+                const now = new Date();
+                const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+                const currentMonthBills = Array.isArray(bills) ? bills.filter(bill => {
+                  const isActive = bill.status !== 'cancelled' && bill.is_recurring !== false;
+                  const frequency = bill.frequency || 'monthly';
+                  if (frequency === 'monthly' && isActive) {
+                    return true;
+                  }
+                  const billDate = new Date(bill.dueDate || bill.date || bill.createdAt);
+                  return billDate >= startOfMonth && billDate <= now && isActive;
+                }) : [];
+
+                if (currentMonthBills.length > 0) {
+                  // Calculate total bills amount
+                  const totalBillsAmount = currentMonthBills.reduce((sum, bill) => {
+                    const amount = parseFloat(bill.amount) || 0;
+                    return sum + Math.abs(amount);
+                  }, 0);
+
+                  // Find index for bills color (use last category index + 1, or 0 if no categories)
+                  const billsColorIndex = categoryBreakdown.length > 0 ? categoryBreakdown.length : 0;
+
+                  return (
+                    <>
+                      <div className="pt-4 border-t border-gray-200 mt-4">
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <div className="flex items-center gap-2">
+                              <div
+                                className="w-3 h-3 rounded-full"
+                                style={{ backgroundColor: getCategoryColor(billsColorIndex) }}
+                              />
+                              <span className="text-sm font-medium text-gray-900">Bills</span>
+                            </div>
+                            <span className="text-sm font-semibold text-gray-900">
+                              {formatCurrency(totalBillsAmount)}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between text-xs text-gray-600 px-1">
+                            <span>{currentMonthBills.length} bill{currentMonthBills.length !== 1 ? 's' : ''}</span>
+                            <span>100.0% of total</span>
+                          </div>
+                          <div className="w-full bg-gray-100 rounded-full h-2">
+                            <div
+                              className="h-2 rounded-full transition-all duration-500"
+                              style={{
+                                width: '100%',
+                                backgroundColor: getCategoryColor(billsColorIndex)
+                              }}
+                            />
+                          </div>
+                          {/* Bill details */}
+                          <div className="ml-5 space-y-1 pt-1">
+                            {currentMonthBills.map((bill, billIndex) => {
+                              const dueDate = bill.dueDate || bill.date || bill.createdAt;
+                              const formattedDate = dueDate ? new Date(dueDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'N/A';
+                              const isPaid = bill.status === 'paid' || bill.is_paid || bill.isPaid;
+                              return (
+                                <div key={bill.id || billIndex} className="flex items-center justify-between text-xs">
+                                  <div className="flex items-center gap-2">
+                                    <CreditCard className="w-3 h-3 text-gray-400" />
+                                    <span className="text-gray-700">{bill.name || bill.vendor || 'Bill'}</span>
+                                    {isPaid && (
+                                      <span className="px-1.5 py-0.5 bg-green-100 text-green-700 rounded text-xs">Paid</span>
+                                    )}
+                                  </div>
+                                  <div className="flex items-center gap-3">
+                                    <div className="flex items-center gap-1 text-gray-500">
+                                      <Calendar className="w-3 h-3" />
+                                      <span>{formattedDate}</span>
+                                    </div>
+                                    <span className="font-medium text-gray-900">
+                                      {formatCurrency(parseFloat(bill.amount) || 0)}
+                                    </span>
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      </div>
+                    </>
+                  );
+                }
+                return null;
+              })()}
             </CardContent>
           </Card>
         </motion.div>
@@ -1969,8 +2559,21 @@ export default function Budget() {
                                 </div>
                               </div>
                               <button
-                                onClick={() => handleDeleteCategory(category.id)}
+                                onClick={() => {
+                                  // Prioritize backend ID, fallback to local ID
+                                  const categoryId = category._backendData?.id || category.id;
+                                  console.log('🗑️ Delete button clicked:', { category, categoryId, backendId: category._backendData?.id, localId: category.id });
+                                  
+                                  if (!categoryId || categoryId === 'undefined' || categoryId === 'null') {
+                                    console.error('❌ Invalid category ID for deletion:', { category });
+                                    toast.error('Category ID is missing. Cannot delete category.');
+                                    return;
+                                  }
+                                  
+                                  handleDeleteCategory(categoryId);
+                                }}
                                 className="text-gray-400 hover:text-red-500 transition-colors"
+                                title="Delete Category"
                               >
                                 <X className="h-4 w-4" />
                               </button>
@@ -2025,18 +2628,40 @@ export default function Budget() {
                               </div>
                             </div>
 
-                            {/* Edit Budget Button */}
-                            <Button
-                              onClick={() => {
-                                setEditingCategory(category);
-                                setIsCategoryModalOpen(true);
-                              }}
-                              className="w-full mt-3 bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs py-1 h-7"
-                              variant="outline"
-                            >
-                              <Edit className="h-3 w-3 mr-1" />
-                              Edit Budget
-                            </Button>
+                            {/* Action Buttons */}
+                            <div className="mt-3 space-y-2">
+                              <Button
+                                onClick={() => {
+                                  setEditingCategory(category);
+                                  setIsCategoryModalOpen(true);
+                                }}
+                                className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs py-1 h-7"
+                                variant="outline"
+                              >
+                                <Edit className="h-3 w-3 mr-1" />
+                                Edit Budget
+                              </Button>
+                              <Button
+                                onClick={() => {
+                                  // Prioritize backend ID, fallback to local ID
+                                  const categoryId = category._backendData?.id || category.id;
+                                  console.log('🗑️ Delete button clicked:', { category, categoryId, backendId: category._backendData?.id, localId: category.id });
+                                  
+                                  if (!categoryId || categoryId === 'undefined' || categoryId === 'null') {
+                                    console.error('❌ Invalid category ID for deletion:', { category });
+                                    toast.error('Category ID is missing. Cannot delete category.');
+                                    return;
+                                  }
+                                  
+                                  handleDeleteCategory(categoryId);
+                                }}
+                                className="w-full bg-red-50 hover:bg-red-100 text-red-700 border-red-200 text-xs py-1 h-7"
+                                variant="outline"
+                              >
+                                <Trash2 className="h-3 w-3 mr-1" />
+                                Delete Category
+                              </Button>
+                            </div>
                           </CardContent>
                         </Card>
                       </motion.div>
@@ -2086,73 +2711,6 @@ export default function Budget() {
                 </div>
               </CardHeader>
               <CardContent>
-                {/* Income Flow Visualization */}
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
-                  {/* Monthly Income */}
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ delay: 0.1 }}
-                  >
-                    <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200 transition-transform duration-200 transform hover:-translate-y-1 hover:shadow-xl hover:shadow-green-200/60 hover:border-green-300 cursor-pointer">
-                      <CardContent className="p-4">
-                        <div className="text-xs text-gray-600 mb-1">Monthly Income</div>
-                        <div className="text-2xl font-bold text-green-900">
-                          {formatCurrency(incomeAllocation.monthlyIncome)}
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </motion.div>
-
-                  {/* Total Expenses */}
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ delay: 0.15 }}
-                  >
-                    <Card className="bg-gradient-to-br from-red-50 to-red-100 border-red-200 transition-transform duration-200 transform hover:-translate-y-1 hover:shadow-xl hover:shadow-red-200/60 hover:border-red-300 cursor-pointer">
-                      <CardContent className="p-4">
-                        <div className="text-xs text-gray-600 mb-1">Total Expenses</div>
-                        <div className="text-2xl font-bold text-red-900">
-                          {formatCurrency(incomeAllocation.totalExpenses)}
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </motion.div>
-
-                  {/* Total Bills */}
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ delay: 0.2 }}
-                  >
-                    <Card className="bg-gradient-to-br from-orange-50 to-orange-100 border-orange-200 transition-transform duration-200 transform hover:-translate-y-1 hover:shadow-xl hover:shadow-orange-200/60 hover:border-orange-300 cursor-pointer">
-                      <CardContent className="p-4">
-                        <div className="text-xs text-gray-600 mb-1">Bills</div>
-                        <div className="text-2xl font-bold text-orange-900">
-                          {formatCurrency(incomeAllocation.totalBills)}
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </motion.div>
-
-                  {/* Savings */}
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ delay: 0.25 }}
-                  >
-                    <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200 transition-transform duration-200 transform hover:-translate-y-1 hover:shadow-xl hover:shadow-blue-200/60 hover:border-blue-300 cursor-pointer">
-                      <CardContent className="p-4">
-                        <div className="text-xs text-gray-600 mb-1">Savings</div>
-                        <div className="text-2xl font-bold text-blue-900">
-                          {formatCurrency(incomeAllocation.savings)}
-                        </div>
-                      </CardContent>
-                    </Card>
-                  </motion.div>
-                </div>
-
                 {/* Discretionary Envelopes */}
                 {discretionaryCategories.length > 0 ? (
                   <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -2390,13 +2948,1007 @@ export default function Budget() {
           document.body
         )}
 
+        {/* Compare Modal */}
+        {isCompareModalOpen && createPortal(
+          <div
+            className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
+            onClick={() => setIsCompareModalOpen(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-[95vw] max-w-4xl bg-white border border-gray-200 rounded-xl shadow-2xl flex flex-col max-h-[90vh]"
+            >
+              {/* Modal Header */}
+              <div className="flex items-center justify-between p-6 border-b border-gray-200">
+                <h2 className="text-2xl font-bold text-gray-900">Compare Periods</h2>
+                <button
+                  onClick={() => setIsCompareModalOpen(false)}
+                  className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                >
+                  <X className="h-5 w-5 text-gray-500" />
+                </button>
+              </div>
+
+              {/* Modal Content */}
+              <div className="flex-1 overflow-y-auto p-6">
+                {/* Period Selection */}
+                <div className="grid grid-cols-2 gap-4 mb-6">
+                  {/* Period 1 Dropdown */}
+                  <div className="relative">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Period 1
+                    </label>
+                    <div className="relative">
+                      <button
+                        onClick={() => setDropdown1Open(!dropdown1Open)}
+                        className="w-full px-4 py-2 text-left bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent flex items-center justify-between"
+                      >
+                        <span>{getPeriodName(selectedPeriod1)}</span>
+                        <ChevronDown className={`h-4 w-4 transition-transform ${dropdown1Open ? 'rotate-180' : ''}`} />
+                      </button>
+                      {dropdown1Open && (
+                        <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg">
+                          {['thisWeek', 'lastWeek', 'thisMonth', 'lastMonth', 'last3Months', 'last6Months', 'thisYear', 'lastYear'].map((period) => (
+                            <button
+                              key={period}
+                              onClick={() => {
+                                setSelectedPeriod1(period);
+                                setDropdown1Open(false);
+                              }}
+                              className={`w-full px-4 py-2 text-left hover:bg-purple-50 ${selectedPeriod1 === period ? 'bg-purple-100 text-purple-700' : 'text-gray-700'}`}
+                            >
+                              {getPeriodName(period)}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+
+                  {/* Period 2 Dropdown */}
+                  <div className="relative">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Period 2
+                    </label>
+                    <div className="relative">
+                      <button
+                        onClick={() => setDropdown2Open(!dropdown2Open)}
+                        className="w-full px-4 py-2 text-left bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent flex items-center justify-between"
+                      >
+                        <span>{getPeriodName(selectedPeriod2)}</span>
+                        <ChevronDown className={`h-4 w-4 transition-transform ${dropdown2Open ? 'rotate-180' : ''}`} />
+                      </button>
+                      {dropdown2Open && (
+                        <div className="absolute z-10 w-full mt-1 bg-white border border-gray-300 rounded-lg shadow-lg">
+                          {['thisWeek', 'lastWeek', 'thisMonth', 'lastMonth', 'last3Months', 'last6Months', 'thisYear', 'lastYear'].map((period) => (
+                            <button
+                              key={period}
+                              onClick={() => {
+                                setSelectedPeriod2(period);
+                                setDropdown2Open(false);
+                              }}
+                              className={`w-full px-4 py-2 text-left hover:bg-purple-50 ${selectedPeriod2 === period ? 'bg-purple-100 text-purple-700' : 'text-gray-700'}`}
+                            >
+                              {getPeriodName(period)}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Comparison Data */}
+                {compareData ? (
+                  <div className="space-y-6">
+                    {/* Spending Change Summary */}
+                    {compareData.spendingChange !== null && (
+                      <div className="bg-gradient-to-r from-purple-50 to-purple-100 rounded-lg p-4 border border-purple-200">
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm font-medium text-gray-700">Spending Change</span>
+                          <span className={`text-2xl font-bold ${compareData.spendingChange > 0 ? 'text-red-600' : compareData.spendingChange < 0 ? 'text-green-600' : 'text-gray-600'}`}>
+                            {compareData.spendingChange > 0 ? '+' : ''}{compareData.spendingChange.toFixed(1)}%
+                          </span>
+                        </div>
+                        <p className="text-xs text-gray-600 mt-1">
+                          {compareData.spendingChange > 0
+                            ? `Spent ${Math.abs(compareData.spendingChange).toFixed(1)}% more in ${compareData.period1.name}`
+                            : compareData.spendingChange < 0
+                              ? `Spent ${Math.abs(compareData.spendingChange).toFixed(1)}% less in ${compareData.period1.name}`
+                              : 'Spending remained the same'}
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Comparison Cards */}
+                    <div className="grid grid-cols-2 gap-4">
+                      {/* Period 1 Card */}
+                      <Card className="border-2 border-purple-200">
+                        <CardHeader className="pb-3">
+                          <CardTitle className="text-lg font-semibold text-gray-900">
+                            {compareData.period1.name}
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div>
+                            <div className="text-sm text-gray-600 mb-1">Total Spending</div>
+                            <div className="text-2xl font-bold text-gray-900">
+                              {formatCurrency(compareData.period1.totalSpending)}
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-3 gap-2 text-xs">
+                            <div>
+                              <div className="text-gray-500">Transactions</div>
+                              <div className="font-semibold text-gray-900">{compareData.period1.transactionCount}</div>
+                            </div>
+                            <div>
+                              <div className="text-gray-500">Receipts</div>
+                              <div className="font-semibold text-gray-900">{compareData.period1.receiptCount}</div>
+                            </div>
+                            <div>
+                              <div className="text-gray-500">Bills</div>
+                              <div className="font-semibold text-gray-900">{compareData.period1.billCount}</div>
+                            </div>
+                          </div>
+                          <div className="pt-2 border-t border-gray-200">
+                            <div className="text-xs text-gray-500 mb-2">Breakdown</div>
+                            <div className="space-y-1 text-xs">
+                              <div className="flex justify-between">
+                                <span className="text-gray-600">Transactions</span>
+                                <span className="font-medium">{formatCurrency(compareData.period1.breakdown.transactions)}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span className="text-gray-600">Receipts</span>
+                                <span className="font-medium">{formatCurrency(compareData.period1.breakdown.receipts)}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span className="text-gray-600">Bills</span>
+                                <span className="font-medium">{formatCurrency(compareData.period1.breakdown.bills)}</span>
+                              </div>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+
+                      {/* Period 2 Card */}
+                      <Card className="border-2 border-blue-200">
+                        <CardHeader className="pb-3">
+                          <CardTitle className="text-lg font-semibold text-gray-900">
+                            {compareData.period2.name}
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          <div>
+                            <div className="text-sm text-gray-600 mb-1">Total Spending</div>
+                            <div className="text-2xl font-bold text-gray-900">
+                              {formatCurrency(compareData.period2.totalSpending)}
+                            </div>
+                          </div>
+                          <div className="grid grid-cols-3 gap-2 text-xs">
+                            <div>
+                              <div className="text-gray-500">Transactions</div>
+                              <div className="font-semibold text-gray-900">{compareData.period2.transactionCount}</div>
+                            </div>
+                            <div>
+                              <div className="text-gray-500">Receipts</div>
+                              <div className="font-semibold text-gray-900">{compareData.period2.receiptCount}</div>
+                            </div>
+                            <div>
+                              <div className="text-gray-500">Bills</div>
+                              <div className="font-semibold text-gray-900">{compareData.period2.billCount}</div>
+                            </div>
+                          </div>
+                          <div className="pt-2 border-t border-gray-200">
+                            <div className="text-xs text-gray-500 mb-2">Breakdown</div>
+                            <div className="space-y-1 text-xs">
+                              <div className="flex justify-between">
+                                <span className="text-gray-600">Transactions</span>
+                                <span className="font-medium">{formatCurrency(compareData.period2.breakdown.transactions)}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span className="text-gray-600">Receipts</span>
+                                <span className="font-medium">{formatCurrency(compareData.period2.breakdown.receipts)}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span className="text-gray-600">Bills</span>
+                                <span className="font-medium">{formatCurrency(compareData.period2.breakdown.bills)}</span>
+                              </div>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </div>
+
+                    {/* Category Comparison */}
+                    {(compareData.period1.categories?.length > 0 || compareData.period2.categories?.length > 0) && (
+                      <div>
+                        <h3 className="text-lg font-semibold text-gray-900 mb-4">Top Categories</h3>
+                        <div className="grid grid-cols-2 gap-4">
+                          {/* Period 1 Categories */}
+                          <div>
+                            <div className="text-sm font-medium text-gray-700 mb-2">{compareData.period1.name}</div>
+                            <div className="space-y-2">
+                              {compareData.period1.categories.slice(0, 5).map((cat, idx) => (
+                                <div key={idx} className="flex items-center justify-between p-2 bg-gray-50 rounded">
+                                  <span className="text-sm text-gray-700">{cat.name}</span>
+                                  <span className="text-sm font-semibold text-gray-900">{formatCurrency(cat.amount)}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                          {/* Period 2 Categories */}
+                          <div>
+                            <div className="text-sm font-medium text-gray-700 mb-2">{compareData.period2.name}</div>
+                            <div className="space-y-2">
+                              {compareData.period2.categories.slice(0, 5).map((cat, idx) => (
+                                <div key={idx} className="flex items-center justify-between p-2 bg-gray-50 rounded">
+                                  <span className="text-sm text-gray-700">{cat.name}</span>
+                                  <span className="text-sm font-semibold text-gray-900">{formatCurrency(cat.amount)}</span>
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <div className="flex items-center justify-center py-12">
+                    <Loader2 className="h-8 w-8 animate-spin text-purple-600" />
+                  </div>
+                )}
+              </div>
+
+              {/* Modal Footer */}
+              <div className="border-t border-gray-200 p-4 flex justify-end">
+                <Button
+                  onClick={() => setIsCompareModalOpen(false)}
+                  className="bg-purple-600 hover:bg-purple-700 text-white"
+                >
+                  Close
+                </Button>
+              </div>
+            </motion.div>
+          </div>,
+          document.body
+        )}
+
         {/* Budget Adjustment Modal */}
         <BudgetAdjustmentModal
           isOpen={showBudgetModal}
           onClose={() => setShowBudgetModal(false)}
           currentBudget={currentBudget}
           onSaveBudget={handleSaveBudget}
+          onDeleteBudget={handleDeleteBudget}
+          budgetId={backendBudget?.id || null}
         />
+
+        {/* Delete Budget Confirmation Modal */}
+        {showDeleteModal && createPortal(
+          <div
+            className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
+            onClick={() => !isDeleting && setShowDeleteModal(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-[95vw] max-w-md bg-white border border-gray-200 rounded-xl shadow-2xl flex flex-col"
+            >
+              {/* Modal Header */}
+              <div className="flex items-center justify-between p-6 border-b border-gray-200">
+                <h2 className="text-2xl font-bold text-gray-900">Delete Budget</h2>
+                <button
+                  onClick={() => !isDeleting && setShowDeleteModal(false)}
+                  className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                  disabled={isDeleting}
+                >
+                  <X className="h-5 w-5 text-gray-500" />
+                </button>
+              </div>
+
+              {/* Modal Content */}
+              <div className="flex-1 overflow-y-auto p-6">
+                <div className="flex flex-col items-center text-center space-y-4">
+                  <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center">
+                    <Trash2 className="h-8 w-8 text-red-600" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                      Are you sure you want to delete this budget?
+                    </h3>
+                    <p className="text-sm text-gray-600">
+                      This action cannot be undone. All budget data and categories will be permanently deleted.
+                    </p>
+                    {backendBudget && (
+                      <div className="mt-4 p-3 bg-gray-50 rounded-lg">
+                        <p className="text-xs text-gray-500 mb-1">Budget Amount</p>
+                        <p className="text-lg font-semibold text-gray-900">
+                          {formatCurrency(parseFloat(backendBudget.totalAmount || backendBudget.amount || 0))}
+                        </p>
+                        <p className="text-xs text-gray-500 mt-1">
+                          Period: {backendBudget.period || 'Monthly'}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="border-t border-gray-200 p-4 flex justify-end gap-3">
+                <Button
+                  onClick={() => setShowDeleteModal(false)}
+                  variant="outline"
+                  disabled={isDeleting}
+                  className="border-gray-300"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleDeleteBudget}
+                  disabled={isDeleting}
+                  className="bg-red-600 hover:bg-red-700 text-white"
+                >
+                  {isDeleting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Deleting...
+                    </>
+                  ) : (
+                    <>
+                      <Trash2 className="h-4 w-4 mr-2" />
+                      Delete Budget
+                    </>
+                  )}
+                </Button>
+              </div>
+            </motion.div>
+          </div>,
+          document.body
+        )}
+
+        {/* Smart Category Modal */}
+        {isCategoryModalOpen && createPortal(
+          <div
+            className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
+            onClick={() => {
+              setIsCategoryModalOpen(false);
+              setEditingCategory(null);
+              setNewCategoryName('');
+              setNewCategoryBudget('');
+            }}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-[95vw] max-w-2xl bg-white border border-gray-200 rounded-xl shadow-2xl flex flex-col max-h-[90vh]"
+            >
+              {/* Modal Header */}
+              <div className="flex items-center justify-between p-6 border-b border-gray-200">
+                <h2 className="text-2xl font-bold text-gray-900">
+                  {editingCategory ? 'Edit Category Budget' : 'Add Smart Category'}
+                </h2>
+                <button
+                  onClick={() => {
+                    setIsCategoryModalOpen(false);
+                    setEditingCategory(null);
+                    setNewCategoryName('');
+                    setNewCategoryBudget('');
+                  }}
+                  className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                >
+                  <X className="h-5 w-5 text-gray-500" />
+                </button>
+              </div>
+
+              {/* Modal Content */}
+              <div className="flex-1 overflow-y-auto p-6">
+                {editingCategory ? (
+                  // Edit Mode
+                  <div className="space-y-4">
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Category Name
+                      </label>
+                      <input
+                        type="text"
+                        value={editingCategory.name}
+                        readOnly
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg bg-gray-50 text-gray-600"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 mb-2">
+                        Monthly Budget
+                      </label>
+                      <input
+                        type="number"
+                        value={editingCategory.budget}
+                        onChange={(e) => setEditingCategory({ ...editingCategory, budget: parseFloat(e.target.value) || 0 })}
+                        className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                        placeholder="Enter budget amount"
+                        min="0"
+                        step="0.01"
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  // Add Mode
+                  <div className="space-y-6">
+                    {/* Suggested Categories */}
+                    {suggestedCategories && suggestedCategories.length > 0 && (
+                      <div>
+                        <h3 className="text-lg font-semibold text-gray-900 mb-4">Suggested Categories</h3>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                          {suggestedCategories.map((suggestion, index) => {
+                            const IconComponent = getCategoryIcon(suggestion.name);
+                            const isAlreadyAdded = smartCategories.some(c => c.name.toLowerCase() === suggestion.name.toLowerCase()) ||
+                              (backendCategories && backendCategories.some(c => c.name?.toLowerCase() === suggestion.name.toLowerCase()));
+                            
+                            return (
+                              <motion.button
+                                key={index}
+                                initial={{ opacity: 0, y: 10 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ delay: index * 0.05 }}
+                                onClick={async () => {
+                                  if (!isAlreadyAdded) {
+                                    const result = await handleAddCategory(suggestion);
+                                    if (result?.success) {
+                                      toast.success('Category added successfully!');
+                                      setIsCategoryModalOpen(false);
+                                    }
+                                    // If error, toast is already shown in handleAddCategory
+                                  }
+                                }}
+                                disabled={isAlreadyAdded}
+                                className={`p-4 border-2 rounded-lg text-left transition-all ${
+                                  isAlreadyAdded
+                                    ? 'border-gray-200 bg-gray-50 opacity-50 cursor-not-allowed'
+                                    : 'border-gray-200 hover:border-purple-300 hover:bg-purple-50 cursor-pointer'
+                                }`}
+                              >
+                                <div className="flex items-center gap-3">
+                                  <div className="p-2 bg-purple-100 rounded-lg">
+                                    <IconComponent className="h-5 w-5 text-purple-600" />
+                                  </div>
+                                  <div className="flex-1">
+                                    <div className="font-semibold text-gray-900">{suggestion.name}</div>
+                                    <div className="text-sm text-gray-500">
+                                      Suggested: {formatCurrency(suggestion.suggestedBudget || 100)}
+                                    </div>
+                                  </div>
+                                  {isAlreadyAdded && (
+                                    <span className="text-xs text-gray-400">Added</span>
+                                  )}
+                                </div>
+                              </motion.button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Custom Category Form */}
+                    <div className="border-t border-gray-200 pt-6">
+                      <h3 className="text-lg font-semibold text-gray-900 mb-4">Add Custom Category</h3>
+                      <div className="space-y-4">
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                            Category Name
+                          </label>
+                          <input
+                            type="text"
+                            value={newCategoryName}
+                            onChange={(e) => setNewCategoryName(e.target.value)}
+                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                            placeholder="e.g., Gym, Subscription, etc."
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                handleAddCustomCategory();
+                              }
+                            }}
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-sm font-medium text-gray-700 mb-2">
+                            Monthly Budget
+                          </label>
+                          <input
+                            type="number"
+                            value={newCategoryBudget}
+                            onChange={(e) => setNewCategoryBudget(e.target.value)}
+                            className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                            placeholder="Enter budget amount"
+                            min="0"
+                            step="0.01"
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter') {
+                                handleAddCustomCategory();
+                              }
+                            }}
+                          />
+                        </div>
+                        <Button
+                          onClick={async () => {
+                            const result = await handleAddCustomCategory();
+                            if (result?.success) {
+                              toast.success('Category added successfully!');
+                              setIsCategoryModalOpen(false);
+                              setNewCategoryName('');
+                              setNewCategoryBudget('');
+                            }
+                            // If error, toast is already shown in handleAddCustomCategory
+                          }}
+                          className="w-full bg-purple-600 hover:bg-purple-700 text-white"
+                          disabled={!newCategoryName.trim()}
+                        >
+                          <Plus className="h-4 w-4 mr-2" />
+                          Add Category
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Modal Footer */}
+              <div className="border-t border-gray-200 p-4 flex justify-end gap-3">
+                <Button
+                  onClick={() => {
+                    setIsCategoryModalOpen(false);
+                    setEditingCategory(null);
+                    setNewCategoryName('');
+                    setNewCategoryBudget('');
+                  }}
+                  variant="outline"
+                >
+                  Cancel
+                </Button>
+                {editingCategory && (
+                  <Button
+                    onClick={async () => {
+                      // Ensure we use the correct category ID (string UUID from backend)
+                      const categoryId = editingCategory.id || editingCategory._backendData?.id;
+                      console.log('💾 Saving category update:', { editingCategory, categoryId });
+                      
+                      if (!categoryId) {
+                        toast.error('Category ID is missing. Cannot update category.');
+                        return;
+                      }
+                      
+                      const result = await handleUpdateCategory(categoryId, editingCategory.budget);
+                      if (result?.success) {
+                        setIsCategoryModalOpen(false);
+                        setEditingCategory(null);
+                      }
+                    }}
+                    className="bg-purple-600 hover:bg-purple-700 text-white"
+                  >
+                    Save Changes
+                  </Button>
+                )}
+              </div>
+            </motion.div>
+          </div>,
+          document.body
+        )}
+
+        {/* Delete Category Confirmation Modal */}
+        {isDeleteModalOpen && createPortal(
+          <div
+            className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
+            onClick={() => {
+              if (!isDeletingCategory) {
+                setIsDeleteModalOpen(false);
+                setCategoryToDelete(null);
+                setCategoryToDeleteType(null);
+              }
+            }}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              onClick={(e) => e.stopPropagation()}
+              className="bg-white border border-gray-200 rounded-xl shadow-2xl max-w-md w-full mx-4"
+            >
+              {/* Modal Header */}
+              <div className="flex items-center justify-between p-6 border-b border-gray-200">
+                <h2 className="text-xl font-bold text-gray-900">Delete Category</h2>
+                <button
+                  onClick={() => {
+                    if (!isDeletingCategory) {
+                      setIsDeleteModalOpen(false);
+                      setCategoryToDelete(null);
+                      setCategoryToDeleteType(null);
+                    }
+                  }}
+                  className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                  disabled={isDeletingCategory}
+                >
+                  <X className="h-5 w-5 text-gray-500" />
+                </button>
+              </div>
+
+              {/* Modal Content */}
+              <div className="p-6">
+                <div className="flex flex-col items-center text-center space-y-4">
+                  <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center">
+                    <Trash2 className="h-8 w-8 text-red-600" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                      Are you sure?
+                    </h3>
+                    <p className="text-sm text-gray-600">
+                      This action cannot be undone. The category will be permanently deleted.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Modal Footer */}
+              <div className="border-t border-gray-200 p-6 flex justify-end gap-3">
+                <Button
+                  onClick={() => {
+                    if (!isDeletingCategory) {
+                      setIsDeleteModalOpen(false);
+                      setCategoryToDelete(null);
+                      setCategoryToDeleteType(null);
+                    }
+                  }}
+                  variant="outline"
+                  className="border-gray-300"
+                  disabled={isDeletingCategory}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={confirmDeleteCategory}
+                  disabled={isDeletingCategory}
+                  className="bg-red-600 hover:bg-red-700 text-white"
+                >
+                  {isDeletingCategory ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Deleting...
+                    </>
+                  ) : (
+                    <>
+                      <Trash2 className="h-4 w-4 mr-2" />
+                      Delete Category
+                    </>
+                  )}
+                </Button>
+              </div>
+            </motion.div>
+          </div>,
+          document.body
+        )}
+
+        {/* Budget Summary Modal */}
+        {isSummaryModalOpen && createPortal(
+          <div
+            className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
+            onClick={() => setIsSummaryModalOpen(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-[95vw] max-w-2xl bg-white border border-gray-200 rounded-xl shadow-2xl flex flex-col max-h-[90vh]"
+            >
+              {/* Modal Header */}
+              <div className="flex items-center justify-between p-6 border-b border-gray-200">
+                <h2 className="text-2xl font-bold text-gray-900">Budget Summary</h2>
+                <button
+                  onClick={() => setIsSummaryModalOpen(false)}
+                  className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                >
+                  <X className="h-5 w-5 text-gray-500" />
+                </button>
+              </div>
+
+              {/* Modal Content */}
+              <div className="flex-1 overflow-y-auto p-6">
+                {backendSummary ? (
+                  <div className="space-y-6">
+                    {/* Budget Overview */}
+                    <div className="bg-gradient-to-br from-purple-50 to-purple-100 rounded-lg p-6 border border-purple-200">
+                      <h3 className="text-lg font-semibold text-gray-900 mb-4">Budget Overview</h3>
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div>
+                          <div className="text-xs text-gray-600 mb-1">Period</div>
+                          <div className="text-lg font-bold text-gray-900 capitalize">
+                            {backendSummary.period || backendBudget?.period || 'Monthly'}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-xs text-gray-600 mb-1">Total Budget</div>
+                          <div className="text-lg font-bold text-gray-900">
+                            {formatCurrency(backendSummary.totalBudget || parseFloat(backendBudget?.totalAmount || backendBudget?.amount || 0))}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-xs text-gray-600 mb-1">Total Spent</div>
+                          <div className="text-lg font-bold text-gray-900">
+                            {formatCurrency(backendSummary.totalSpent || 0)}
+                          </div>
+                        </div>
+                        <div>
+                          <div className="text-xs text-gray-600 mb-1">Remaining</div>
+                          <div className={`text-lg font-bold ${(backendSummary.remaining || 0) < 0 ? 'text-red-600' : 'text-green-600'}`}>
+                            {formatCurrency(backendSummary.remaining || 0)}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Progress Bar */}
+                    <div>
+                      <div className="flex items-center justify-between mb-2">
+                        <span className="text-sm font-medium text-gray-700">Budget Usage</span>
+                        <span className="text-sm font-semibold text-gray-900">
+                          {backendSummary.percentageUsed?.toFixed(1) || 0}%
+                        </span>
+                      </div>
+                      <div className="w-full bg-gray-200 rounded-full h-4">
+                        <div
+                          className={`h-4 rounded-full transition-all duration-500 ${
+                            (backendSummary.percentageUsed || 0) >= 100
+                              ? 'bg-red-500'
+                              : (backendSummary.percentageUsed || 0) >= 80
+                              ? 'bg-yellow-500'
+                              : 'bg-purple-500'
+                          }`}
+                          style={{ width: `${Math.min(backendSummary.percentageUsed || 0, 100)}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Budget Status */}
+                    {backendSummary.isOverBudget !== undefined && (
+                      <div className={`p-4 rounded-lg border-2 ${
+                        backendSummary.isOverBudget
+                          ? 'bg-red-50 border-red-200'
+                          : 'bg-green-50 border-green-200'
+                      }`}>
+                        <div className="flex items-center gap-2">
+                          {backendSummary.isOverBudget ? (
+                            <>
+                              <AlertCircle className="h-5 w-5 text-red-600" />
+                              <span className="font-semibold text-red-700">Over Budget</span>
+                            </>
+                          ) : (
+                            <>
+                              <TrendingUp className="h-5 w-5 text-green-600" />
+                              <span className="font-semibold text-green-700">Within Budget</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Budget Period Dates */}
+                    {(backendSummary.startDate || backendSummary.endDate) && (
+                      <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                        <div className="text-sm font-medium text-gray-700 mb-2">Budget Period</div>
+                        <div className="grid grid-cols-2 gap-4 text-sm">
+                          <div>
+                            <div className="text-gray-600">Start Date</div>
+                            <div className="font-semibold text-gray-900">
+                              {backendSummary.startDate
+                                ? new Date(backendSummary.startDate).toLocaleDateString('en-US', {
+                                    year: 'numeric',
+                                    month: 'long',
+                                    day: 'numeric'
+                                  })
+                                : 'N/A'}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-gray-600">End Date</div>
+                            <div className="font-semibold text-gray-900">
+                              {backendSummary.endDate
+                                ? new Date(backendSummary.endDate).toLocaleDateString('en-US', {
+                                    year: 'numeric',
+                                    month: 'long',
+                                    day: 'numeric'
+                                  })
+                                : 'N/A'}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Spending by Category - from GET /api/budgets/{userId}/spending-by-category */}
+                    {backendSpending?.categories && backendSpending.categories.length > 0 ? (
+                      <div>
+                        <h3 className="text-lg font-semibold text-gray-900 mb-4">Spending by Category</h3>
+                        {backendSpending.totalSpent !== undefined && (
+                          <div className="mb-4 p-3 bg-purple-50 rounded-lg border border-purple-200">
+                            <div className="text-sm text-gray-600 mb-1">Total Spent This Period</div>
+                            <div className="text-2xl font-bold text-purple-700">
+                              {formatCurrency(parseFloat(backendSpending.totalSpent || 0))}
+                            </div>
+                          </div>
+                        )}
+                        <div className="space-y-3">
+                          {backendSpending.categories.map((category, index) => {
+                            const spent = parseFloat(category.spentAmount || category.spent || 0);
+                            const budget = parseFloat(category.budgetAmount || category.budget || 0);
+                            const remaining = budget - spent;
+                            const percentageUsed = budget > 0 ? (spent / budget) * 100 : 0;
+                            
+                            return (
+                              <div key={category.id || category.categoryId || index} className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                                <div className="flex items-center justify-between mb-2">
+                                  <span className="font-semibold text-gray-900">{category.name || category.categoryName || `Category ${index + 1}`}</span>
+                                  <span className="text-sm font-medium text-gray-700">
+                                    {percentageUsed.toFixed(1)}% used
+                                  </span>
+                                </div>
+                                <div className="grid grid-cols-3 gap-4 text-sm mb-2">
+                                  <div>
+                                    <div className="text-gray-600">Budget</div>
+                                    <div className="font-semibold text-gray-900">
+                                      {formatCurrency(budget)}
+                                    </div>
+                                  </div>
+                                  <div>
+                                    <div className="text-gray-600">Spent</div>
+                                    <div className="font-semibold text-gray-900">
+                                      {formatCurrency(spent)}
+                                    </div>
+                                  </div>
+                                  <div>
+                                    <div className="text-gray-600">Remaining</div>
+                                    <div className={`font-semibold ${
+                                      remaining < 0 ? 'text-red-600' : 'text-green-600'
+                                    }`}>
+                                      {formatCurrency(remaining)}
+                                    </div>
+                                  </div>
+                                </div>
+                                {category.transactionCount !== undefined && (
+                                  <div className="text-xs text-gray-500 mb-2">
+                                    {category.transactionCount} {category.transactionCount === 1 ? 'transaction' : 'transactions'}
+                                  </div>
+                                )}
+                                <div className="w-full bg-gray-200 rounded-full h-2">
+                                  <div
+                                    className={`h-2 rounded-full transition-all ${
+                                      percentageUsed >= 100
+                                        ? 'bg-red-500'
+                                        : percentageUsed >= 80
+                                        ? 'bg-yellow-500'
+                                        : 'bg-purple-500'
+                                    }`}
+                                    style={{ width: `${Math.min(percentageUsed, 100)}%` }}
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ) : backendSummary?.categories && backendSummary.categories.length > 0 ? (
+                      <div>
+                        <h3 className="text-lg font-semibold text-gray-900 mb-4">Category Breakdown</h3>
+                        <div className="space-y-3">
+                          {backendSummary.categories.map((category, index) => (
+                            <div key={index} className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                              <div className="flex items-center justify-between mb-2">
+                                <span className="font-semibold text-gray-900">{category.name || `Category ${index + 1}`}</span>
+                                <span className="text-sm font-medium text-gray-700">
+                                  {category.percentageUsed?.toFixed(1) || 0}% used
+                                </span>
+                              </div>
+                              <div className="grid grid-cols-3 gap-4 text-sm mb-2">
+                                <div>
+                                  <div className="text-gray-600">Budget</div>
+                                  <div className="font-semibold text-gray-900">
+                                    {formatCurrency(parseFloat(category.budgetAmount || category.budget || 0))}
+                                  </div>
+                                </div>
+                                <div>
+                                  <div className="text-gray-600">Spent</div>
+                                  <div className="font-semibold text-gray-900">
+                                    {formatCurrency(parseFloat(category.spent || category.spentAmount || 0))}
+                                  </div>
+                                </div>
+                                <div>
+                                  <div className="text-gray-600">Remaining</div>
+                                  <div className={`font-semibold ${
+                                    (parseFloat(category.remaining || 0)) < 0 ? 'text-red-600' : 'text-green-600'
+                                  }`}>
+                                    {formatCurrency(parseFloat(category.remaining || 0))}
+                                  </div>
+                                </div>
+                              </div>
+                              <div className="w-full bg-gray-200 rounded-full h-2">
+                                <div
+                                  className={`h-2 rounded-full transition-all ${
+                                    (category.percentageUsed || 0) >= 100
+                                      ? 'bg-red-500'
+                                      : (category.percentageUsed || 0) >= 80
+                                      ? 'bg-yellow-500'
+                                      : 'bg-purple-500'
+                                  }`}
+                                  style={{ width: `${Math.min(category.percentageUsed || 0, 100)}%` }}
+                                />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="text-center py-8 bg-gray-50 rounded-lg border border-gray-200">
+                        <DollarSign className="h-12 w-12 text-gray-400 mx-auto mb-3" />
+                        <p className="text-sm text-gray-600">No spending data available</p>
+                        <p className="text-xs text-gray-500 mt-1">Add categories to track spending by category</p>
+                      </div>
+                    )}
+                    
+                    {/* Spending Period Dates from spending-by-category endpoint */}
+                    {backendSpending?.periodStart || backendSpending?.periodEnd ? (
+                      <div className="bg-blue-50 rounded-lg p-4 border border-blue-200">
+                        <div className="text-sm font-medium text-gray-700 mb-2">Spending Period</div>
+                        <div className="grid grid-cols-2 gap-4 text-sm">
+                          <div>
+                            <div className="text-gray-600">Period Start</div>
+                            <div className="font-semibold text-gray-900">
+                              {backendSpending.periodStart
+                                ? new Date(backendSpending.periodStart).toLocaleDateString('en-US', {
+                                    year: 'numeric',
+                                    month: 'long',
+                                    day: 'numeric'
+                                  })
+                                : 'N/A'}
+                            </div>
+                          </div>
+                          <div>
+                            <div className="text-gray-600">Period End</div>
+                            <div className="font-semibold text-gray-900">
+                              {backendSpending.periodEnd
+                                ? new Date(backendSpending.periodEnd).toLocaleDateString('en-US', {
+                                    year: 'numeric',
+                                    month: 'long',
+                                    day: 'numeric'
+                                  })
+                                : 'N/A'}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : (
+                  <div className="flex flex-col items-center justify-center py-12">
+                    <Loader2 className="h-8 w-8 animate-spin text-purple-600 mb-4" />
+                    <p className="text-gray-600">Loading budget summary...</p>
+                  </div>
+                )}
+              </div>
+
+              {/* Modal Footer */}
+              <div className="border-t border-gray-200 p-4 flex justify-end">
+                <Button
+                  onClick={() => setIsSummaryModalOpen(false)}
+                  className="bg-purple-600 hover:bg-purple-700 text-white"
+                >
+                  Close
+                </Button>
+              </div>
+            </motion.div>
+          </div>,
+          document.body
+        )}
 
         {/* Floating Chat Button */}
         <FloatingChatButton />

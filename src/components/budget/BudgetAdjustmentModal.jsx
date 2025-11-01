@@ -15,7 +15,8 @@ import {
   RotateCcw,
   AlertCircle,
   CheckCircle,
-  Loader2
+  Loader2,
+  Trash2
 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
@@ -31,6 +32,8 @@ export function BudgetAdjustmentModal({
   onClose, 
   currentBudget = 200, 
   onSaveBudget,
+  onDeleteBudget,
+  budgetId = null,
   className = "" 
 }) {
   const [budgetAmount, setBudgetAmount] = useState(currentBudget);
@@ -45,6 +48,15 @@ export function BudgetAdjustmentModal({
   ]);
   const [isSaving, setIsSaving] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+
+  // Sync budget amount when modal opens or currentBudget changes
+  useEffect(() => {
+    if (isOpen && currentBudget !== undefined) {
+      setBudgetAmount(currentBudget);
+    }
+  }, [isOpen, currentBudget]);
 
   // Update hasChanges when budget or categories change
   useEffect(() => {
@@ -91,14 +103,15 @@ export function BudgetAdjustmentModal({
     setIsSaving(true);
     
     try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      
-      // Call parent save function
+      // Call parent save function which makes the API call
       if (onSaveBudget) {
         await onSaveBudget({
           amount: budgetAmount,
           period: budgetPeriod,
+          startDate: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+          endDate: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0),
+          autoRollover: true,
+          notes: null,
           categories: categories.filter(cat => cat.amount > 0)
         });
       }
@@ -106,7 +119,8 @@ export function BudgetAdjustmentModal({
       toast.success('Budget updated successfully!');
       onClose();
     } catch (error) {
-      toast.error('Failed to save budget');
+      console.error('Budget save error:', error);
+      toast.error(error.message || 'Failed to save budget');
     } finally {
       setIsSaving(false);
     }
@@ -117,6 +131,27 @@ export function BudgetAdjustmentModal({
     setBudgetAmount(currentBudget);
     setCategories(prev => prev.map(cat => ({ ...cat, amount: 0 })));
     toast.info('Budget reset to original values');
+  };
+
+  // Handle delete
+  const handleDelete = async () => {
+    if (!budgetId || !onDeleteBudget) {
+      toast.error('Cannot delete budget: No budget ID available');
+      return;
+    }
+
+    setIsDeleting(true);
+    try {
+      await onDeleteBudget();
+      toast.success('Budget deleted successfully!');
+      onClose();
+    } catch (error) {
+      console.error('Budget delete error:', error);
+      toast.error(error.message || 'Failed to delete budget');
+    } finally {
+      setIsDeleting(false);
+      setShowDeleteConfirm(false);
+    }
   };
 
   // Quick budget presets
@@ -156,10 +191,12 @@ export function BudgetAdjustmentModal({
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
-                {/* Current Budget Display */}
-                <div className="text-center p-4 bg-gray-50 rounded-lg">
-                  <p className="text-sm text-gray-600 mb-1">Current Budget</p>
-                  <p className="text-2xl font-bold text-gray-900">${currentBudget}</p>
+                {/* Current Budget Display - Prominent Card */}
+                <div className="bg-white border border-gray-200 rounded-xl p-6 text-center shadow-sm">
+                  <p className="text-sm text-gray-500 mb-2">Current Budget</p>
+                  <p className="text-4xl font-bold text-gray-900">
+                    ${typeof currentBudget === 'number' ? currentBudget.toFixed(2) : parseFloat(currentBudget || 0).toFixed(2)}
+                  </p>
                 </div>
 
                 {/* Budget Input */}
@@ -311,26 +348,41 @@ export function BudgetAdjustmentModal({
           {/* Footer */}
           <div className="px-6 py-4 border-t border-gray-200 bg-white">
             <div className="flex items-center justify-between">
-              <Button
-                onClick={onClose}
-                variant="outline"
-                className="border-gray-300 text-gray-600 hover:bg-gray-50 bg-white"
-              >
-                Cancel
-              </Button>
+              <div className="flex items-center gap-3">
+                <Button
+                  onClick={onClose}
+                  variant="outline"
+                  className="border-gray-300 text-gray-600 hover:bg-gray-50 bg-white"
+                  disabled={isSaving || isDeleting}
+                >
+                  Cancel
+                </Button>
+                {budgetId && onDeleteBudget && (
+                  <Button
+                    onClick={() => setShowDeleteConfirm(true)}
+                    variant="outline"
+                    className="border-red-300 text-red-600 hover:bg-red-50 bg-white"
+                    disabled={isSaving || isDeleting}
+                  >
+                    <Trash2 className="w-4 h-4 mr-2" />
+                    Delete
+                  </Button>
+                )}
+              </div>
               
               <div className="flex space-x-3">
                 <Button
                   onClick={handleReset}
                   variant="outline"
                   className="border-gray-300 text-gray-600 hover:bg-gray-50 bg-white"
+                  disabled={isSaving || isDeleting}
                 >
                   <RotateCcw className="w-4 h-4 mr-2" />
                   Reset
                 </Button>
                 <Button
                   onClick={handleSave}
-                  disabled={!hasChanges || isSaving || remainingBudget < 0}
+                  disabled={!hasChanges || isSaving || isDeleting || remainingBudget < 0}
                   className="bg-gray-900 hover:bg-gray-800 text-white disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {isSaving ? (
@@ -348,6 +400,64 @@ export function BudgetAdjustmentModal({
               </div>
             </div>
           </div>
+
+          {/* Delete Confirmation Dialog */}
+          {showDeleteConfirm && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              className="absolute inset-0 bg-black/50 flex items-center justify-center z-10 rounded-lg"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                className="bg-white rounded-lg shadow-xl p-6 max-w-md w-full mx-4"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex flex-col items-center text-center space-y-4">
+                  <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center">
+                    <Trash2 className="h-8 w-8 text-red-600" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-semibold text-gray-900 mb-2">
+                      Delete Budget?
+                    </h3>
+                    <p className="text-sm text-gray-600">
+                      This action cannot be undone. All budget data and categories will be permanently deleted.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex justify-end gap-3 mt-6">
+                  <Button
+                    onClick={() => setShowDeleteConfirm(false)}
+                    variant="outline"
+                    className="border-gray-300"
+                    disabled={isDeleting}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    onClick={handleDelete}
+                    disabled={isDeleting}
+                    className="bg-red-600 hover:bg-red-700 text-white"
+                  >
+                    {isDeleting ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        Deleting...
+                      </>
+                    ) : (
+                      <>
+                        <Trash2 className="h-4 w-4 mr-2" />
+                        Delete Budget
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </motion.div>
+            </motion.div>
+          )}
         </motion.div>
       </motion.div>
     </AnimatePresence>,

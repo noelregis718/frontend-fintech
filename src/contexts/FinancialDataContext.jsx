@@ -152,6 +152,19 @@ export const FinancialDataProvider = ({ children }) => {
       const items = itemsResponse.data.items || itemsResponse.data.data || itemsResponse.data || [];
       console.log('✅ FinancialDataContext: Found Plaid items:', items.length);
 
+      // Filter out items with invalid IDs
+      const validItems = items.filter(item => {
+        const itemId = item.item_id || item.id;
+        return itemId && itemId !== 'undefined' && itemId !== 'null' && String(itemId).trim() !== '';
+      });
+
+      if (validItems.length === 0) {
+        console.warn('⚠️ FinancialDataContext: No valid Plaid items found to sync');
+        return;
+      }
+
+      console.log(`✅ FinancialDataContext: Found ${validItems.length} valid items out of ${items.length} total items`);
+
       // Sync transactions for each Plaid item using the sync endpoint
       const today = new Date();
       const thirtyDaysAgo = new Date();
@@ -163,10 +176,9 @@ export const FinancialDataProvider = ({ children }) => {
 
       console.log('🔄 FinancialDataContext: Syncing transactions for date range:', startDate, 'to', endDate);
 
-      // Sync transactions for each item
-      const syncPromises = items.map(item => {
+      // Sync transactions for each valid item
+      const syncPromises = validItems.map(item => {
         const itemId = item.item_id || item.id;
-        if (!itemId) return Promise.resolve({ success: false, error: 'No item ID' });
         
         console.log('🔄 FinancialDataContext: Syncing transactions for item:', itemId);
         return PlaidService.syncItemTransactions(itemId, { 
@@ -180,11 +192,16 @@ export const FinancialDataProvider = ({ children }) => {
       
       // Log sync results
       syncResults.forEach((result, index) => {
+        const item = validItems[index];
+        const itemId = item?.item_id || item?.id;
+        
         if (result.status === 'fulfilled' && result.value.success) {
-          console.log(`✅ FinancialDataContext: Sync successful for item ${items[index].item_id}`);
+          console.log(`✅ FinancialDataContext: Sync successful for item ${itemId}`);
         } else {
-          console.warn(`⚠️ FinancialDataContext: Sync failed for item ${items[index].item_id}:`, 
-            result.status === 'rejected' ? result.reason : result.value.error);
+          const error = result.status === 'rejected' 
+            ? result.reason?.message || result.reason 
+            : result.value?.error || 'Unknown error';
+          console.warn(`⚠️ FinancialDataContext: Sync failed for item ${itemId}:`, error);
         }
       });
 
