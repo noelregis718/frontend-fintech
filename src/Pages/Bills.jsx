@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from 'react-dom';
 import { useNavigate } from "react-router-dom";
 import { BillService } from "../services/api/billService";
@@ -126,6 +126,7 @@ function Bills() {
   const [upcomingBills, setUpcomingBills] = useState([]);
   const [upcomingLoading, setUpcomingLoading] = useState(false);
   const [upcomingDays, setUpcomingDays] = useState(30);
+  const hasInitializedUpcomingBills = useRef(false);
 
   // AI detection state
   const [aiDetectionParams, setAiDetectionParams] = useState({
@@ -407,14 +408,15 @@ function Bills() {
     }
   }, [currentPage, isAuthenticated, authLoading, setParams, billsPerPage, filters]);
 
-  // Auto-calculate upcoming bills when bills list changes
+  // Auto-calculate upcoming bills when bills list changes (only if already initialized)
   useEffect(() => {
-    if (bills && bills.length > 0) {
+    if (hasInitializedUpcomingBills.current && bills && bills.length > 0) {
       console.log('🔄 Bills list changed, recalculating upcoming bills...');
       const calculatedBills = calculateUpcomingBills(bills, upcomingDays);
       console.log('📋 Auto-calculated upcoming bills:', calculatedBills);
       setUpcomingBills(calculatedBills);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bills, upcomingDays]);
 
   // Fetch payment statuses when bills are loaded
@@ -439,14 +441,25 @@ function Bills() {
       // Immediately fetch critical data; internal calls handle debouncing/rate limits
       refetch();
       fetchSummaryData();
+    }
+  }, [isAuthenticated, authLoading, refetch]);
+
+  // Initial fetch for upcoming bills
+  useEffect(() => {
+    if (isAuthenticated && !authLoading && !hasInitializedUpcomingBills.current) {
+      fetchUpcomingBills(upcomingDays);
+      hasInitializedUpcomingBills.current = true;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated, authLoading]);
+  
+  // Refresh upcoming bills when period/days change (but not on initial load)
+  useEffect(() => {
+    if (hasInitializedUpcomingBills.current) {
       fetchUpcomingBills(upcomingDays);
     }
-  }, [isAuthenticated, authLoading, refetch, upcomingDays]);
-
-  // Refresh upcoming bills whenever modal dialogs close or filters change that may impact due dates
-  useEffect(() => {
-    fetchUpcomingBills(upcomingDays);
-  }, [upcomingDays, filters.category, filters.status, filters.sortBy, filters.sortOrder]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [upcomingDays]);
 
   // Lock body scroll when Add Bill modal is open
   useEffect(() => {
@@ -846,7 +859,7 @@ function Bills() {
   };
 
   // Fetch upcoming bills (robust extraction of backend shapes mapped from Plaid)
-  const fetchUpcomingBills = async (days = 30) => {
+  const fetchUpcomingBills = useCallback(async (days = 30) => {
     if (!isAuthenticated || authLoading) return;
 
     // Normalize various backend bill shapes to a single shape the UI expects
@@ -921,7 +934,7 @@ function Bills() {
     } finally {
       setUpcomingLoading(false);
     }
-  };
+  }, [isAuthenticated, authLoading, bills, calculateUpcomingBills]);
 
   // Debug: Log bills data
   useEffect(() => {

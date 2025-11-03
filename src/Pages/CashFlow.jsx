@@ -1774,7 +1774,7 @@ export default function CashFlow() {
           ? 'This spend may be okay, but runway or cash flow is tight. Proceed carefully.'
           : 'Not advisable: projected balance and risks indicate this spend could strain finances.';
 
-      const impactMsg = `After spending ${spendAmount}, projected final balance: ${projectedFinalAfterSpend}. Runway: ${runwayDays} days. Net cash flow: ${netCashFlow}. Risk level: ${riskLevel}.`;
+      const impactMsg = `After spending ${Math.round(spendAmount)}, projected final balance: ${Math.round(projectedFinalAfterSpend)}. Runway: ${runwayDays} days. Net cash flow: ${Math.round(netCashFlow)}. Risk level: ${riskLevel}.`;
 
       setScenarioResult({
         can_afford: canAfford,

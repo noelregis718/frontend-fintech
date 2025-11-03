@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { motion } from 'framer-motion';
 import {
   ArrowLeft,
@@ -18,7 +18,16 @@ import {
   ChevronDown,
   Trash2,
   CreditCard,
-  Calendar
+  Calendar,
+  ArrowRight,
+  Sparkles,
+  Diamond,
+  Play,
+  RotateCcw,
+  Zap,
+  Wallet,
+  Shield,
+  Check
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
@@ -32,6 +41,7 @@ import FloatingChatButton from '../components/chat/FloatingChatButton';
 import BudgetAdjustmentModal from '../components/budget/BudgetAdjustmentModal';
 import { createPortal } from 'react-dom';
 import { toast } from 'react-hot-toast';
+import { InsightsService } from '../services/api/insightsService';
 
 // Helper function for currency formatting (without dollar sign)
 const formatCurrencyHelper = (amount) => {
@@ -275,6 +285,11 @@ export default function Budget() {
   });
   const [loading, setLoading] = useState(false);
   const [userBudgetSettings, setUserBudgetSettings] = useState(null);
+  
+  // AI Financial Coach Insights
+  const [aiInsights, setAiInsights] = useState([]);
+  const [insightsLoading, setInsightsLoading] = useState(false);
+  const hasInitializedInsights = useRef(false);
 
   // Compare modal state
   const [isCompareModalOpen, setIsCompareModalOpen] = useState(false);
@@ -283,6 +298,11 @@ export default function Budget() {
   const [compareData, setCompareData] = useState(null);
   const [dropdown1Open, setDropdown1Open] = useState(false);
   const [dropdown2Open, setDropdown2Open] = useState(false);
+
+  // What-if Simulator state
+  const [isSimulatorModalOpen, setIsSimulatorModalOpen] = useState(false);
+  const [simulatorBudgets, setSimulatorBudgets] = useState({});
+  const [selectedCategory, setSelectedCategory] = useState(null);
 
   // Smart Category Budgets state
   const [smartCategories, setSmartCategories] = useState([]);
@@ -331,14 +351,15 @@ export default function Budget() {
       // Response structure: { hasBudget, totalBudget, totalSpent, remaining, percentageUsed, ... }
       const totalSpent = backendSummary?.totalSpent || backendSummary?.budget?.totalSpent || 0;
       const remaining = backendSummary?.remaining || backendSummary?.budget?.remaining || 0;
-      const percentageUsed = backendSummary?.percentageUsed || backendSummary?.budget?.percentageUsed || 0;
+      // Calculate percentage directly to allow values > 100%
+      const percentageUsed = budgetAmount > 0 ? (totalSpent / budgetAmount) * 100 : 0;
 
       // Update budget data from backend
       setBudgetData({
         currentSpending: totalSpent,
         totalBudget: budgetAmount,
         remainingBudget: remaining,
-        percentage: percentageUsed
+        percentage: percentageUsed // Can exceed 100%
       });
 
       // Update user budget settings
@@ -733,13 +754,13 @@ export default function Budget() {
       });
 
       const remainingBudget = MONTHLY_BUDGET - currentSpending;
-      const percentage = (currentSpending / MONTHLY_BUDGET) * 100;
+      const percentage = MONTHLY_BUDGET > 0 ? (currentSpending / MONTHLY_BUDGET) * 100 : 0;
 
       setBudgetData({
         currentSpending,
         totalBudget: MONTHLY_BUDGET,
         remainingBudget,
-        percentage: Math.min(percentage, 100)
+        percentage: percentage // Allow percentage to exceed 100%
       });
 
       // Calculate summary cards data from goals
@@ -984,6 +1005,216 @@ export default function Budget() {
     }
   };
 
+  // Calculate AI Financial Coach Insights
+  const calculateAIInsights = useCallback(() => {
+    try {
+      const insights = [];
+      const now = new Date();
+      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+      const endOfLastMonth = new Date(now.getFullYear(), now.getMonth(), 0);
+      const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+
+      // Get current month transactions
+      const currentMonthTransactions = Array.isArray(transactions) ? transactions.filter(tx => {
+        const txDate = new Date(tx.date || tx.createdAt);
+        return txDate >= startOfMonth && txDate <= now;
+      }) : [];
+
+      // Get last month transactions
+      const lastMonthTransactions = Array.isArray(transactions) ? transactions.filter(tx => {
+        const txDate = new Date(tx.date || tx.createdAt);
+        return txDate >= startOfLastMonth && txDate <= endOfLastMonth;
+      }) : [];
+
+      // Calculate delivery/grocery spending trends
+      const deliveryKeywords = ['delivery', 'doordash', 'ubereats', 'grubhub', 'postmates', 'instacart', 'deliveroo'];
+      const groceryKeywords = ['grocery', 'supermarket', 'whole foods', 'kroger', 'walmart', 'target', 'safeway'];
+      
+      const currentDelivery = currentMonthTransactions
+        .filter(tx => {
+          const desc = (tx.description || tx.merchant || tx.name || '').toLowerCase();
+          const category = (tx.category || '').toLowerCase();
+          return deliveryKeywords.some(keyword => desc.includes(keyword) || category.includes(keyword));
+        })
+        .reduce((sum, tx) => sum + Math.abs(parseFloat(tx.amount) || 0), 0);
+
+      const lastMonthDelivery = lastMonthTransactions
+        .filter(tx => {
+          const desc = (tx.description || tx.merchant || tx.name || '').toLowerCase();
+          const category = (tx.category || '').toLowerCase();
+          return deliveryKeywords.some(keyword => desc.includes(keyword) || category.includes(keyword));
+        })
+        .reduce((sum, tx) => sum + Math.abs(parseFloat(tx.amount) || 0), 0);
+
+      const currentGrocery = currentMonthTransactions
+        .filter(tx => {
+          const desc = (tx.description || tx.merchant || tx.name || '').toLowerCase();
+          const category = (tx.category || '').toLowerCase();
+          return groceryKeywords.some(keyword => desc.includes(keyword) || category.includes(keyword));
+        })
+        .reduce((sum, tx) => sum + Math.abs(parseFloat(tx.amount) || 0), 0);
+
+      const lastMonthGrocery = lastMonthTransactions
+        .filter(tx => {
+          const desc = (tx.description || tx.merchant || tx.name || '').toLowerCase();
+          const category = (tx.category || '').toLowerCase();
+          return groceryKeywords.some(keyword => desc.includes(keyword) || category.includes(keyword));
+        })
+        .reduce((sum, tx) => sum + Math.abs(parseFloat(tx.amount) || 0), 0);
+
+      // Insight 1: Trending Higher on Delivery
+      if (currentDelivery > 0 && lastMonthDelivery > 0) {
+        const deliveryIncrease = ((currentDelivery - lastMonthDelivery) / lastMonthDelivery) * 100;
+        if (deliveryIncrease > 15) {
+          const monthlyImpact = currentDelivery - lastMonthDelivery;
+          insights.push({
+            id: 'delivery-trend',
+            type: 'trending',
+            title: 'Trending Higher on Delivery',
+            message: `You're +${Math.round(deliveryIncrease)}% higher than usual on delivery apps. Want me to rebalance next month's grocery budget to cover it?`,
+            impact: `$${Math.round(monthlyImpact)} monthly impact`,
+            impactValue: monthlyImpact,
+            primaryAction: 'Apply Change',
+            secondaryAction: 'Show Impact',
+            badge: 'New'
+          });
+        }
+      }
+
+      // Insight 2: Excellent Progress (Grocery Savings)
+      if (currentGrocery > 0 && lastMonthGrocery > 0) {
+        const grocerySavings = lastMonthGrocery - currentGrocery;
+        if (grocerySavings > 50) {
+          insights.push({
+            id: 'grocery-savings',
+            type: 'success',
+            title: 'Excellent Progress!',
+            message: `You saved $${Math.round(grocerySavings)} this month by optimizing grocery spending. Should I route that to your investment portfolio?`,
+            impact: `+$${Math.round(grocerySavings)} available`,
+            impactValue: grocerySavings,
+            primaryAction: 'Invest Now',
+            secondaryAction: 'Save Instead',
+            badge: 'New'
+          });
+        }
+      }
+
+      // Insight 3: Payday Incoming
+      const budgetAmount = parseFloat(backendBudget?.totalAmount || backendBudget?.amount || 0);
+      const totalSpent = backendSummary?.totalSpent || backendSummary?.budget?.totalSpent || budgetData.currentSpending || 0;
+      const upcomingBills = Array.isArray(bills) ? bills
+        .filter(bill => {
+          const dueDate = new Date(bill.dueDate || bill.date || bill.createdAt);
+          const nextPayday = new Date(now);
+          nextPayday.setDate(now.getDate() + (14 - now.getDate() % 14)); // Rough estimate for next payday (every 2 weeks)
+          return dueDate >= now && dueDate <= nextPayday && bill.status !== 'paid';
+        })
+        .reduce((sum, bill) => sum + (parseFloat(bill.amount) || 0), 0) : 0;
+
+      const totalGoalsMonthly = Array.isArray(goals) ? goals
+        .filter(g => g.is_active !== false)
+        .reduce((sum, g) => sum + (parseFloat(g.monthly_contribution || g.monthlyContribution || 0)), 0) : 0;
+
+      const notAvailable = totalSpent + upcomingBills + totalGoalsMonthly;
+      if (notAvailable > 0) {
+        insights.push({
+          id: 'payday-preview',
+          type: 'info',
+          title: 'Payday Incoming',
+          message: `Payday coming up — here's a preview of how your updated budget will look after bills and savings.`,
+          impact: `$${Math.round(notAvailable)} not available`,
+          impactValue: notAvailable,
+          primaryAction: 'View Breakdown',
+          secondaryAction: 'Dismiss',
+          badge: null
+        });
+      }
+
+      // If no insights, add a default one
+      if (insights.length === 0 && currentMonthTransactions.length > 0) {
+        insights.push({
+          id: 'default-insight',
+          type: 'info',
+          title: 'Budget On Track',
+          message: `Your spending looks healthy this month. Keep monitoring your budget to maintain financial wellness.`,
+          impact: `${Math.round(budgetData.percentage)}% spent`,
+          impactValue: budgetData.percentage,
+          primaryAction: 'View Details',
+          secondaryAction: 'Dismiss',
+          badge: null
+        });
+      }
+
+      setAiInsights(insights.slice(0, 3)); // Max 3 insights
+    } catch (error) {
+      console.error('Error calculating AI insights:', error);
+      setAiInsights([]);
+    }
+  }, [transactions, backendBudget, backendSummary, budgetData, bills, goals]);
+
+  // Fetch or calculate AI insights - run only on initial auth
+  useEffect(() => {
+    if (!isAuthenticated || !user?.id || hasInitializedInsights.current) return;
+
+    let isMounted = true;
+
+    const fetchInsights = async () => {
+      setInsightsLoading(true);
+      try {
+        // Try to fetch from backend first
+        const response = await InsightsService.getInsights({ limit: 3 });
+        if (isMounted && response?.data?.success && response.data.data?.length > 0) {
+          // Transform backend insights to our format
+          const transformed = response.data.data.slice(0, 3).map(insight => ({
+            id: insight.id || `insight-${Date.now()}`,
+            type: insight.type || 'info',
+            title: insight.title || insight.message?.split(':')[0] || 'Insight',
+            message: insight.message || insight.description || '',
+            impact: insight.impact || insight.impactAmount ? `$${Math.round(insight.impactAmount)} impact` : '',
+            impactValue: insight.impactAmount || 0,
+            primaryAction: insight.primaryAction || 'View Details',
+            secondaryAction: insight.secondaryAction || 'Dismiss',
+            badge: insight.isNew ? 'New' : null
+          }));
+          setAiInsights(transformed);
+        } else if (isMounted) {
+          // Fallback to calculated insights
+          calculateAIInsights();
+        }
+        hasInitializedInsights.current = true;
+      } catch (error) {
+        console.error('Error fetching insights from backend, using calculated:', error);
+        if (isMounted) {
+          // Fallback to calculated insights
+          calculateAIInsights();
+        }
+        hasInitializedInsights.current = true;
+      } finally {
+        if (isMounted) {
+          setInsightsLoading(false);
+        }
+      }
+    };
+
+    fetchInsights();
+
+    return () => {
+      isMounted = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated, user?.id]);
+
+  // Update insights when data changes (if already initialized)
+  useEffect(() => {
+    // Only update if we've already loaded insights to prevent flickering
+    if (!hasInitializedInsights.current || insightsLoading) return;
+    // Only update calculated insights, not backend ones
+    if (aiInsights.length > 0 && aiInsights[0]?.id && !aiInsights[0].id.startsWith('insight-')) return;
+    calculateAIInsights();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [transactions, backendBudget, backendSummary, budgetData, bills, goals, insightsLoading]);
+
   // Auto-detect smart categories from transaction history
   const detectSmartCategories = () => {
     if (!transactions || transactions.length === 0) return [];
@@ -1074,6 +1305,51 @@ export default function Budget() {
       remaining,
       avgAmount: categoryTransactions.length > 0 ? spent / categoryTransactions.length : 0
     };
+  };
+
+  // Get last month spending for a category to calculate trends
+  const getCategoryLastMonthSpending = (categoryName) => {
+    if (!transactions || transactions.length === 0) return 0;
+
+    const now = new Date();
+    const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const endOfLastMonth = new Date(now.getFullYear(), now.getMonth(), 0);
+
+    const lastMonthTransactions = transactions.filter(tx => {
+      const txDate = new Date(tx.date || tx.createdAt);
+      const merchant = (tx.merchant || tx.description || '').toLowerCase();
+      return txDate >= startOfLastMonth && txDate <= endOfLastMonth && merchant.includes(categoryName.toLowerCase());
+    });
+
+    return lastMonthTransactions.reduce((sum, tx) => {
+      const amount = Math.abs(parseFloat(tx.amount) || 0);
+      return sum + amount;
+    }, 0);
+  };
+
+  // Get category trend vs last month
+  const getCategoryTrend = (categoryName, currentSpent) => {
+    const lastMonthSpent = getCategoryLastMonthSpending(categoryName);
+    if (lastMonthSpent === 0) return { text: 'Stable spending', change: 0 };
+    
+    const change = ((currentSpent - lastMonthSpent) / lastMonthSpent) * 100;
+    if (Math.abs(change) < 5) {
+      return { text: 'Stable spending', change: 0 };
+    }
+    const sign = change > 0 ? '+' : '';
+    return { text: `${sign}${Math.round(change)}% vs last month`, change };
+  };
+
+  // Get status badge for category (excellent/warning/healthy)
+  const getCategoryStatus = (percentage, spent, budget) => {
+    if (percentage >= 100) {
+      return { label: 'warning', color: 'bg-orange-100 hover:!bg-orange-100 text-orange-700 border-orange-200' };
+    } else if (percentage >= 90) {
+      return { label: 'warning', color: 'bg-orange-100 hover:!bg-orange-100 text-orange-700 border-orange-200' };
+    } else if (percentage < 80 && spent > 0) {
+      return { label: 'excellent', color: 'bg-green-100 hover:!bg-green-100 text-green-700 border-green-200' };
+    }
+    return { label: 'healthy', color: 'bg-blue-100 hover:!bg-blue-100 text-blue-700 border-blue-200' };
   };
 
   // Get alert for category
@@ -1859,33 +2135,50 @@ export default function Budget() {
   }, [dropdown1Open, dropdown2Open, isCompareModalOpen]);
 
   // Circular Progress Component
-  const CircularProgress = ({ percentage, currentAmount, totalAmount, showTotal = false }) => {
+  const CircularProgress = ({ percentage, currentAmount, totalAmount, showTotal = false, showPercentage = false }) => {
     const radius = 70;
     const circumference = 2 * Math.PI * radius;
-    const offset = circumference - (percentage / 100) * circumference;
+    // For the circle display, cap at 100% for visual representation, but show actual percentage in text
+    const visualPercentage = Math.min(percentage, 100);
+    const offset = circumference - (visualPercentage / 100) * circumference;
 
-    // Show total budget amount in center if showTotal is true, otherwise show current spending
-    const displayAmount = showTotal ? totalAmount : currentAmount;
+    // Determine what to display in center
+    let displayText;
+    let subtitleText;
+    if (showPercentage) {
+      displayText = `${Math.round(percentage)}%`;
+      subtitleText = 'spent';
+    } else if (showTotal) {
+      displayText = formatCurrency(totalAmount);
+      subtitleText = null;
+    } else {
+      displayText = formatCurrency(currentAmount);
+      subtitleText = null;
+    }
+
+    // Dynamic colors based on percentage
+    const progressColor = percentage >= 100 ? '#ef4444' : '#60a5fa'; // Red if over budget, blue otherwise
+    const textColor = percentage >= 100 ? 'text-red-600' : 'text-gray-900';
 
     return (
       <div className="relative w-56 h-56 mx-auto">
         <svg className="transform -rotate-90 w-56 h-56">
-          {/* Background circle - lighter desaturated blue */}
+          {/* Background circle */}
           <circle
             cx="112"
             cy="112"
             r={radius}
-            stroke="#e0e7ff"
-            strokeWidth="14"
+            stroke="#e5e7eb"
+            strokeWidth="20"
             fill="none"
           />
-          {/* Progress circle - vibrant light blue */}
+          {/* Progress circle */}
           <circle
             cx="112"
             cy="112"
             r={radius}
-            stroke="#60a5fa"
-            strokeWidth="14"
+            stroke={progressColor}
+            strokeWidth="20"
             fill="none"
             strokeDasharray={circumference}
             strokeDashoffset={offset}
@@ -1895,9 +2188,14 @@ export default function Budget() {
         </svg>
         {/* Center text */}
         <div className="absolute inset-0 flex flex-col items-center justify-center">
-          <div className="text-2xl font-bold text-gray-900">
-            {formatCurrency(displayAmount)}
+          <div className={`text-3xl font-bold ${textColor}`}>
+            {displayText}
           </div>
+          {subtitleText && (
+            <div className="text-xs text-gray-500 mt-0.5">
+              {subtitleText}
+            </div>
+          )}
         </div>
       </div>
     );
@@ -1941,96 +2239,111 @@ export default function Budget() {
                 <p className="text-gray-600">Track your spending against budget goals</p>
               </div>
             </div>
-            <Button
-              onClick={() => setIsCompareModalOpen(true)}
-              className="bg-purple-600 hover:bg-purple-700 text-white border-none flex items-center gap-2 px-4 py-2 shadow-md hover:shadow-lg transition-all"
-            >
-              <TrendingUp className="h-4 w-4" />
-              Compare
-            </Button>
+            <div className="flex items-center gap-3">
+              <Button
+                onClick={() => setIsCompareModalOpen(true)}
+                className="bg-white hover:bg-gray-50 text-gray-900 border border-gray-300 flex items-center gap-2 px-4 py-2 shadow-sm hover:shadow-md transition-all"
+              >
+                <TrendingUp className="h-4 w-4" />
+                Compare
+              </Button>
+              <Button
+                onClick={() => {
+                  // Initialize simulator budgets with current smart categories
+                  const initialBudgets = {};
+                  smartCategories.forEach(cat => {
+                    initialBudgets[cat.name] = cat.budget;
+                  });
+                  setSimulatorBudgets(initialBudgets);
+                  setIsSimulatorModalOpen(true);
+                }}
+                className="bg-white hover:bg-gray-50 text-gray-900 border border-gray-300 flex items-center gap-2 px-4 py-2 shadow-sm hover:shadow-md transition-all"
+              >
+                <Zap className="h-4 w-4" />
+                Open Simulator
+              </Button>
+            </div>
           </div>
         </motion.div>
 
-        {/* Summary Cards Row */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {/* Total Saved Card */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: 0.1 }}
-            whileHover={{ scale: 1.02 }}
-            className="cursor-pointer"
-          >
-            <Card className="bg-white border border-gray-200 shadow-sm rounded-xl transition-all duration-300 hover:shadow-lg hover:border-purple-200">
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between mb-2">
-                  <div className="text-sm text-gray-600">Total Saved</div>
-                  <div className="text-xs text-gray-500">
-                    {summaryCards?.activeGoalsCount || 0} active goal{summaryCards?.activeGoalsCount !== 1 ? 's' : ''}
-                  </div>
-                </div>
-                <div className="text-3xl font-bold text-gray-900 mb-1">
-                  {formatCurrency(summaryCards.totalSaved)}
-                </div>
-              </CardContent>
-            </Card>
-          </motion.div>
+        {/* Your Money Flow */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.15 }}
+          className="mb-6"
+        >
+          <div className="bg-white border border-gray-200 shadow-sm rounded-xl p-6">
+            {/* Header */}
+            <div className="mb-6">
+              <h2 className="text-2xl font-bold text-gray-900 mb-1">Your Money Flow</h2>
+              <p className="text-sm text-gray-600">Income → Priority → Available for Life</p>
+            </div>
 
-          {/* Total Target Card */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: 0.15 }}
-            whileHover={{ scale: 1.02 }}
-            className="cursor-pointer"
-          >
-            <Card className="bg-white border border-gray-200 shadow-sm rounded-xl transition-all duration-300 hover:shadow-lg hover:border-purple-200">
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between mb-2">
-                  <div className="text-sm text-gray-600">Total Target</div>
-                  <div className="text-xs text-gray-500">
-                    {summaryCards.completionPercentage.toFixed(1)}% complete
+            {/* Flow Cards */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-stretch">
+              {/* Monthly Income Card - Smaller */}
+              <div className="bg-gradient-to-br from-green-50 to-green-100 border border-green-200 rounded-xl p-3 shadow-sm hover:shadow-md transition-all md:scale-75">
+                <div className="flex items-start gap-2">
+                  <div className="bg-green-500 rounded-full p-3 flex items-center justify-center">
+                    <Wallet className="h-7 w-7 text-white" />
                   </div>
-                </div>
-                <div className="text-3xl font-bold text-gray-900 mb-1">
-                  {formatCurrency(summaryCards.totalTarget)}
-                </div>
-              </CardContent>
-            </Card>
-          </motion.div>
-
-          {/* Monthly Auto-Save Card - always render with defaults */}
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ delay: 0.2 }}
-            whileHover={{ scale: 1.02 }}
-            className="cursor-pointer"
-          >
-            <Card className="bg-white border border-gray-200 shadow-sm rounded-xl transition-all duration-300 hover:shadow-lg hover:border-purple-200">
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between mb-2">
-                  <div className="text-sm text-gray-600">Monthly Auto-Save</div>
-                  <div className="text-xs text-purple-600 font-medium">AI optimized</div>
-                </div>
-                <div className="flex items-center gap-3">
-                  <div className="text-3xl font-bold text-gray-900">
-                    {formatCurrency(summaryCards?.monthlyAutoSave || 0)}
-                  </div>
-                  {/* Progress bar extending to end */}
-                  <div className="flex-1">
-                    <div className="w-full bg-gray-100 rounded-full h-2">
-                      <div
-                        className="h-2 rounded-full bg-gradient-to-r from-blue-400 to-green-400 transition-all duration-500"
-                        style={{ width: `${Math.min(((summaryCards?.monthlyAutoSave || 0)) / 1000 * 100, 100)}%` }}
-                      />
+                  <div className="flex-1 min-w-0">
+                    <div className="text-lg text-gray-700 font-medium mb-2">Monthly Income</div>
+                    <div className="text-4xl font-bold text-green-700 mb-0">
+                      {formatCurrency(plaidTotalBalance || 0)}
                     </div>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
-          </motion.div>
-        </div>
+              </div>
+
+              {/* Priority Spending Card - Bigger */}
+              <div className="bg-gradient-to-br from-purple-50 to-purple-100 border-2 border-purple-300 rounded-xl p-6 shadow-md hover:shadow-lg transition-all relative md:scale-105">
+                {/* Arrow from left */}
+                <div className="absolute left-0 top-1/2 transform -translate-x-full -translate-y-1/2 hidden md:block">
+                  <ArrowRight className="h-6 w-6 text-purple-600" />
+                </div>
+                <div className="flex items-start gap-4">
+                  <div className="bg-purple-600 rounded-full p-3.5 flex items-center justify-center">
+                    <Shield className="h-7 w-7 text-white" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-base text-gray-700 font-medium mb-1">Priority Spending</div>
+                    <div className="text-4xl font-bold text-purple-700 mb-1">
+                      {formatCurrency(incomeAllocation?.totalBills || 0)}
+                    </div>
+                    <div className="flex items-center gap-1 text-xs text-gray-500">
+                      <Check className="h-3 w-3 text-green-600" />
+                      <span>Autopilot</span>
+                    </div>
+                  </div>
+                </div>
+                {/* Arrow to right */}
+                <div className="absolute right-0 top-1/2 transform translate-x-full -translate-y-1/2 hidden md:block">
+                  <ArrowRight className="h-6 w-6 text-purple-600" />
+                </div>
+              </div>
+
+              {/* Available for Life Card - Smaller */}
+              <div className="bg-gradient-to-br from-gray-50 to-gray-100 border border-gray-200 rounded-xl p-3 shadow-sm hover:shadow-md transition-all md:scale-75">
+                <div className="flex items-start gap-2">
+                  <div className="bg-purple-600 rounded-full p-3 flex items-center justify-center">
+                    <Sparkles className="h-7 w-7 text-white" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-lg text-gray-700 font-medium mb-2">Available for Life</div>
+                    <div className="text-4xl font-bold text-gray-900 mb-2">
+                      {formatCurrency(Math.max(0, (plaidTotalBalance || 0) - (incomeAllocation?.totalBills || 0)))}
+                    </div>
+                    <div className="flex items-center gap-1 text-xs text-gray-500">
+                      <span>Flexible budget</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </motion.div>
 
         {/* Main Content Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -2042,57 +2355,101 @@ export default function Budget() {
             className="h-full"
           >
             <Card className="bg-white border border-gray-200 shadow-sm rounded-xl h-full flex flex-col">
-              <CardHeader className="pb-4">
-                <CardTitle className="text-lg font-semibold text-gray-900">Budget</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4 flex-1 flex flex-col">
-                {/* Circular Progress - Show backend budget amount */}
+              <CardContent className="p-6 flex-1 flex flex-col">
                 {budgetLoading ? (
                   <div className="flex items-center justify-center py-12">
                     <Loader2 className="h-8 w-8 animate-spin text-purple-600" />
                   </div>
                 ) : backendBudget ? (
                   <>
-                    <CircularProgress
-                      percentage={budgetData.percentage}
-                      currentAmount={budgetData.currentSpending}
-                      totalAmount={parseFloat(backendBudget.totalAmount || backendBudget.amount || 0)}
-                      showTotal={true}
-                    />
-
-                    {/* Status Indicators */}
-                    <div className="flex items-center justify-center gap-3">
-                      <Badge 
-                        variant="outline" 
-                        className="px-3 py-1 bg-gray-50 text-gray-700 border-gray-200 cursor-pointer hover:bg-gray-100 transition-colors"
-                        onClick={() => {
-                          setIsSummaryModalOpen(true);
-                          // Data is already pre-fetched in useEffect, so modal opens instantly
-                        }}
-                      >
-                        <ArrowLeft className="h-3 w-3 mr-1 text-blue-500" />
-                        {backendBudget.period || 'Monthly'}
-                      </Badge>
+                    {/* Budget Health Header */}
+                    <div className="flex items-start justify-between mb-6">
+                      <div>
+                        <h2 className="text-xl font-bold text-gray-900 mb-1">Budget Health</h2>
+                        <p className="text-sm text-gray-600">
+                          {(() => {
+                            const now = new Date();
+                            const monthName = now.toLocaleString('default', { month: 'long' });
+                            const year = now.getFullYear();
+                            const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+                            const currentDay = now.getDate();
+                            const remainingDays = daysInMonth - currentDay;
+                            return `${monthName} ${year} - ${remainingDays} days remaining`;
+                          })()}
+                        </p>
+                      </div>
+                      {/* Over Budget Badge */}
+                      {budgetData.percentage >= 100 && (
+                        <Badge className="px-3 py-1 bg-red-100 text-red-600 border-none rounded-md">
+                          Over Budget
+                        </Badge>
+                      )}
                     </div>
 
-                    {/* Budget Allocations */}
-                    {backendCategories && backendCategories.length > 0 && (
-                      <div className="mt-4 space-y-2">
-                        <div className="text-sm font-medium text-gray-700 mb-2">Budget Allocations</div>
-                        <div className="space-y-2 max-h-48 overflow-y-auto">
-                          {backendCategories.map((category, idx) => (
-                            <div key={category.id || idx} className="flex items-center justify-between p-2 bg-gray-50 rounded">
-                              <div className="flex items-center gap-2">
-                                <span className="text-sm text-gray-700">{category.name}</span>
-                              </div>
-                              <span className="text-sm font-semibold text-gray-900">
-                                {formatCurrency(parseFloat(category.budgetAmount || category.budget || 0))}
-                              </span>
-                            </div>
-                          ))}
+                    {/* Main Budget Display */}
+                    <div className="flex flex-col md:flex-row items-center md:items-start gap-8 flex-1">
+                      {/* Circular Progress */}
+                      <div className="flex-shrink-0">
+                        <CircularProgress
+                          percentage={budgetData.percentage}
+                          currentAmount={budgetData.currentSpending}
+                          totalAmount={parseFloat(backendBudget.totalAmount || backendBudget.amount || 0)}
+                          showPercentage={true}
+                        />
+                      </div>
+
+                      {/* Budget Details */}
+                      <div className="flex-1 w-full md:w-auto space-y-4">
+                        {/* Total Budget */}
+                        <div className="bg-white border border-gray-200 rounded-lg p-4">
+                          <div className="text-xs text-gray-600 mb-1">Total Budget</div>
+                          <div className="text-2xl font-bold text-gray-900">
+                            {formatCurrency(parseFloat(backendBudget.totalAmount || backendBudget.amount || 0))}
+                          </div>
+                        </div>
+
+                        {/* Spent So Far */}
+                        <div className="bg-white border border-gray-200 rounded-lg p-4">
+                          <div className="text-xs text-gray-600 mb-1">Spent So Far</div>
+                          <div className="text-2xl font-bold text-gray-900">
+                            {formatCurrency(budgetData.currentSpending)}
+                          </div>
+                        </div>
+
+                        {/* Remaining */}
+                        <div className={`${budgetData.remainingBudget < 0 ? 'bg-red-50 border-red-200' : 'bg-gray-50 border-gray-200'} border rounded-lg p-4`}>
+                          <div className="text-xs text-gray-600 mb-1">Remaining</div>
+                          <div className={`text-2xl font-bold ${budgetData.remainingBudget < 0 ? 'text-red-600' : 'text-gray-900'}`}>
+                            {formatCurrency(budgetData.remainingBudget)}
+                          </div>
                         </div>
                       </div>
-                    )}
+                    </div>
+
+                    {/* Action Buttons */}
+                    <div className="mt-6 pt-6 border-t border-gray-200 space-y-2">
+                      <Button
+                        className="w-full bg-purple-100 hover:bg-purple-200 text-purple-700 border-none"
+                        variant="outline"
+                        onClick={() => {
+                          const budgetValue = parseFloat(backendBudget?.totalAmount || backendBudget?.amount || 0);
+                          setCurrentBudget(budgetValue);
+                          setShowBudgetModal(true);
+                        }}
+                      >
+                        Adjust Budget
+                      </Button>
+                      {backendBudget && backendBudget.id && (
+                        <Button
+                          className="w-full bg-red-50 hover:bg-red-100 text-red-700 border-red-200"
+                          variant="outline"
+                          onClick={() => setShowDeleteModal(true)}
+                        >
+                          <Trash2 className="h-4 w-4 mr-2" />
+                          Delete Budget
+                        </Button>
+                      )}
+                    </div>
                   </>
                 ) : (
                   <div className="flex flex-col items-center justify-center py-8 space-y-4">
@@ -2101,37 +2458,11 @@ export default function Budget() {
                     <p className="text-xs text-gray-400 text-center">Set up your budget to start tracking</p>
                   </div>
                 )}
-
-                {/* Adjust Budget and Delete Buttons */}
-                <div className="mt-auto space-y-2">
-                  <Button
-                    className="w-full bg-purple-100 hover:bg-purple-200 text-purple-700 border-none"
-                    variant="outline"
-                    onClick={() => {
-                      // Set current budget from backend before opening modal
-                      const budgetValue = parseFloat(backendBudget?.totalAmount || backendBudget?.amount || 0);
-                      setCurrentBudget(budgetValue);
-                      setShowBudgetModal(true);
-                    }}
-                  >
-                    Adjust Budget
-                  </Button>
-                  {backendBudget && backendBudget.id && (
-                    <Button
-                      className="w-full bg-red-50 hover:bg-red-100 text-red-700 border-red-200"
-                      variant="outline"
-                      onClick={() => setShowDeleteModal(true)}
-                    >
-                      <Trash2 className="h-4 w-4 mr-2" />
-                      Delete Budget
-                    </Button>
-                  )}
-                </div>
               </CardContent>
             </Card>
           </motion.div>
 
-          {/* Spending Trends Card */}
+          {/* AI Financial Coach Card */}
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -2139,44 +2470,98 @@ export default function Budget() {
             className="h-full"
           >
             <Card className="bg-white border border-gray-200 shadow-sm rounded-xl h-full flex flex-col">
-              <CardHeader className="pb-4">
-                <CardTitle className="text-lg font-semibold text-gray-900">Spending Trends</CardTitle>
+              <CardHeader className="pb-4 border-b border-gray-100">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="text-lg font-semibold text-gray-900">AI Financial Coach</CardTitle>
+                    <p className="text-xs text-gray-500 mt-1">Real-time insights & optimization</p>
+                  </div>
+                  <Sparkles className="h-5 w-5 text-purple-600" />
+                </div>
               </CardHeader>
-              <CardContent className="flex-1 flex flex-col">
-                {spendingTrends && spendingTrends.length > 0 ? (
-                  <div className="h-64 flex items-end justify-between gap-6 px-4 flex-1">
-                    {spendingTrends.map((entry, index) => {
-                      const maxAmount = Math.max(...spendingTrends.map(e => e.amount));
-                      const height = maxAmount > 0 ? (entry.amount / maxAmount) * 200 : 0;
-                      return (
-                        <div key={entry.name} className="flex flex-col items-center gap-3 flex-1 min-w-0">
-                          {/* Amount label above bar */}
-                          <div className="text-xs font-semibold text-gray-700 text-center whitespace-nowrap">
-                            {formatCurrency(entry.amount)}
-                          </div>
-                          {/* Bar */}
-                          <motion.div
-                            className="w-full max-w-12 bg-gradient-to-t from-purple-600 to-purple-400 rounded-t-xl relative shadow-lg transition-all duration-300 ease-out hover:from-purple-700 hover:to-purple-500 hover:shadow-xl hover:scale-105 cursor-pointer"
-                            initial={{ height: 0 }}
-                            animate={{ height: height }}
-                            transition={{ duration: 0.8, delay: index * 0.1 }}
-                            style={{ height: `${height}px`, minHeight: '8px' }}
-                            whileHover={{ scale: 1.05 }}
-                          />
-                          {/* Label below bar */}
-                          <div className="text-xs text-gray-600 font-medium text-center whitespace-nowrap">
-                            {entry.name}
-                          </div>
+              <CardContent className="flex-1 flex flex-col overflow-y-auto p-4">
+                {insightsLoading ? (
+                  <div className="flex items-center justify-center py-12">
+                    <Loader2 className="h-8 w-8 animate-spin text-purple-600" />
+                  </div>
+                ) : aiInsights && aiInsights.length > 0 ? (
+                  <div className="space-y-4">
+                    {aiInsights.map((insight, index) => (
+                      <motion.div
+                        key={insight.id || index}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: index * 0.1 }}
+                        className="bg-white border border-gray-200 rounded-lg p-4 shadow-sm hover:shadow-md transition-shadow relative"
+                      >
+                        {/* New Badge */}
+                        {insight.badge && (
+                          <Badge className="absolute top-3 right-3 bg-blue-100 text-blue-700 text-xs font-medium border-none">
+                            {insight.badge}
+                          </Badge>
+                        )}
+                        
+                        {/* Title */}
+                        <h4 className="text-sm font-semibold text-gray-900 mb-2 pr-16">
+                          {insight.title}
+                        </h4>
+                        
+                        {/* Message */}
+                        <p className="text-sm text-gray-600 mb-3 leading-relaxed">
+                          {insight.message}
+                        </p>
+                        
+                        {/* Impact */}
+                        <div className="mb-3">
+                          <p className="text-xs font-medium text-gray-700">
+                            {insight.impact}
+                          </p>
                         </div>
-                      );
-                    })}
+                        
+                        {/* Action Buttons */}
+                        <div className="flex items-center gap-2">
+                          <Button
+                            size="sm"
+                            className="bg-blue-600 hover:bg-blue-700 text-white text-xs px-3 py-1.5 h-auto flex items-center gap-1"
+                            onClick={() => {
+                              if (insight.id === 'delivery-trend') {
+                                toast.success('Budget rebalancing suggestion noted');
+                              } else if (insight.id === 'grocery-savings') {
+                                toast.success('Routing to investment portfolio');
+                              } else if (insight.id === 'payday-preview') {
+                                setIsSummaryModalOpen(true);
+                              } else {
+                                toast.info('Action applied');
+                              }
+                            }}
+                          >
+                            {insight.primaryAction}
+                            <ArrowRight className="h-3 w-3" />
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="text-xs px-3 py-1.5 h-auto border-gray-300 text-gray-700 hover:bg-gray-50"
+                            onClick={() => {
+                              if (insight.secondaryAction === 'Dismiss') {
+                                setAiInsights(prev => prev.filter(i => i.id !== insight.id));
+                                toast.success('Insight dismissed');
+                              } else {
+                                toast.info('Impact details shown');
+                              }
+                            }}
+                          >
+                            {insight.secondaryAction}
+                          </Button>
+                        </div>
+                      </motion.div>
+                    ))}
                   </div>
                 ) : (
-                  <div className="flex items-center justify-center h-64 text-gray-500">
-                    <div className="text-center">
-                      <AlertCircle className="w-12 h-12 mx-auto mb-2 opacity-50" />
-                      <p>No spending trend data available</p>
-                    </div>
+                  <div className="flex flex-col items-center justify-center py-12 text-gray-500">
+                    <Sparkles className="h-12 w-12 mb-4 opacity-50" />
+                    <p className="text-sm">No insights available yet</p>
+                    <p className="text-xs mt-1">Insights will appear as we analyze your spending patterns</p>
                   </div>
                 )}
               </CardContent>
@@ -2184,7 +2569,8 @@ export default function Budget() {
           </motion.div>
         </div>
 
-        {/* Budget Breakdown and Monthly Insights Row */}
+        {/* Budget Breakdown and Monthly Insights Row - removed per design */}
+        {false && (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Budget Breakdown Card */}
           <motion.div
@@ -2335,8 +2721,9 @@ export default function Budget() {
             </Card>
           </motion.div>
         </div>
+        )}
 
-        {/* Category Overview Card */}
+        {/* Spending Categories Section */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -2344,67 +2731,109 @@ export default function Budget() {
         >
           <Card className="bg-white border border-gray-200 shadow-sm rounded-xl">
             <CardHeader className="pb-4">
-              <CardTitle className="text-lg font-semibold text-gray-900">Category Overview</CardTitle>
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-lg font-semibold text-gray-900">Spending Categories</CardTitle>
+                <div className="flex items-center gap-2">
+                  <Badge className="bg-gray-100 hover:!bg-gray-100 text-gray-600 border-gray-200 text-xs px-2 py-1 flex items-center gap-1 hover:scale-105 transition-transform duration-200 cursor-default">
+                    <Diamond className="h-3 w-3" />
+                    Auto-categorized
+                  </Badge>
+                  <Button
+                    onClick={() => setIsCategoryModalOpen(true)}
+                    className="bg-purple-600 hover:bg-purple-700 text-white text-sm px-3 py-1 h-8"
+                  >
+                    <Plus className="h-4 w-4 mr-1" />
+                    Add Category
+                  </Button>
+                </div>
+              </div>
             </CardHeader>
-            <CardContent className="space-y-4">
-              {categoryBreakdown.length > 0 ? (
-                <>
-                  {categoryBreakdown.map((category, index) => (
-                    <div key={category.name} className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <div
-                            className="w-3 h-3 rounded-full"
-                            style={{ backgroundColor: getCategoryColor(index) }}
-                          />
-                          <span className="text-sm font-medium text-gray-900">{formatCategoryName(category.name)}</span>
+            <CardContent>
+              {/* Category Breakdown Section */}
+              {categoryBreakdown.length > 0 && (
+                <div className="space-y-3 mb-6">
+                  {categoryBreakdown.map((category, index) => {
+                    const categoryColor = getCategoryColor(index);
+                    // Determine status based on percentage
+                    let statusLabel = 'healthy';
+                    let statusColor = 'bg-blue-100 hover:!bg-blue-100 text-blue-700 border-blue-200';
+                    if (category.percentage >= 90) {
+                      statusLabel = 'warning';
+                      statusColor = 'bg-orange-100 hover:!bg-orange-100 text-orange-700 border-orange-200';
+                    }
+                    return (
+                      <motion.div
+                        key={category.name}
+                        initial={{ opacity: 0, x: -20 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: index * 0.05 }}
+                        className="bg-white border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow relative group"
+                      >
+                        <div className="flex items-center gap-4">
+                          {/* Left: Icon */}
+                          <div 
+                            className="w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0"
+                            style={{ backgroundColor: `${categoryColor}20` }}
+                          >
+                            <DollarSign 
+                              className="h-6 w-6" 
+                              style={{ color: categoryColor }}
+                            />
+                          </div>
+
+                          {/* Middle: Category Details and Progress */}
+                          <div className="flex-1 min-w-0">
+                            {/* Category Name and Status Badge */}
+                            <div className="flex items-center gap-2 mb-1 flex-wrap">
+                              <h4 className="font-semibold text-gray-900 text-sm">
+                                {formatCategoryName(category.name)}
+                              </h4>
+                              <Badge className={`text-xs px-2 py-0.5 border ${statusColor} capitalize hover:scale-105 transition-transform duration-200 cursor-default`}>
+                                {statusLabel}
+                              </Badge>
+                            </div>
+
+                            {/* Transaction Count Text */}
+                            <p className="text-xs mb-2 text-gray-600">
+                              {category.transactionCount} transaction{category.transactionCount !== 1 ? 's' : ''}
+                            </p>
+
+                            {/* Progress Bar */}
+                            <div className="w-full">
+                              <div className="w-full bg-gray-100 rounded-full h-2.5 overflow-hidden">
+                                <div
+                                  className="h-2.5 rounded-full transition-all duration-500"
+                                  style={{ 
+                                    width: `${Math.min(category.percentage, 100)}%`,
+                                    backgroundColor: categoryColor
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Right: Amounts and Percentage */}
+                          <div className="text-right flex-shrink-0 min-w-[100px]">
+                            <div className="text-sm font-bold text-gray-900 mb-1">
+                              {formatCurrency(category.amount)}
+                            </div>
+                            <div className="text-xs text-gray-600">
+                              {category.percentage.toFixed(1)}% of total
+                            </div>
+                          </div>
                         </div>
-                        <span className="text-sm font-semibold text-gray-900">
-                          {formatCurrency(category.amount)}
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between text-xs text-gray-600 px-1">
-                        <span>{category.transactionCount} transaction{category.transactionCount !== 1 ? 's' : ''}</span>
-                        <span>{category.percentage.toFixed(1)}% of total</span>
-                      </div>
-                      <div className="w-full bg-gray-100 rounded-full h-2">
-                        <div
-                          className="h-2 rounded-full transition-all duration-500"
-                          style={{
-                            width: `${Math.min(category.percentage, 100)}%`,
-                            backgroundColor: getCategoryColor(index)
-                          }}
-                        />
-                      </div>
-                    </div>
-                  ))}
+                      </motion.div>
+                    );
+                  })}
                   {categoryBreakdown.length >= 10 && (
                     <div className="text-center pt-2">
                       <p className="text-xs text-gray-500">Showing top 10 spending categories</p>
                     </div>
                   )}
-                </>
-              ) : (
-                // Render an empty overview with placeholders (so tile still appears)
-                <div className="space-y-2">
-                  {[0, 1, 2, 3, 4].map((i) => (
-                    <div key={i} className="space-y-2">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <div className="w-3 h-3 rounded-full bg-gray-200" />
-                          <span className="text-sm font-medium text-gray-400">Category</span>
-                        </div>
-                        <span className="text-sm font-semibold text-gray-400">$0</span>
-                      </div>
-                      <div className="w-full bg-gray-100 rounded-full h-2">
-                        <div className="h-2 rounded-full bg-gray-200" style={{ width: '0%' }} />
-                      </div>
-                    </div>
-                  ))}
                 </div>
               )}
 
-              {/* Bills Section inside Category Overview */}
+              {/* Bills Section */}
               {(() => {
                 // Calculate current month bills
                 const now = new Date();
@@ -2428,46 +2857,82 @@ export default function Budget() {
 
                   // Find index for bills color (use last category index + 1, or 0 if no categories)
                   const billsColorIndex = categoryBreakdown.length > 0 ? categoryBreakdown.length : 0;
+                  const billsColor = getCategoryColor(billsColorIndex);
+                  const billsPercentage = 100; // Bills are always 100% shown
 
                   return (
-                    <>
-                      <div className="pt-4 border-t border-gray-200 mt-4">
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between">
-                            <div className="flex items-center gap-2">
-                              <div
-                                className="w-3 h-3 rounded-full"
-                                style={{ backgroundColor: getCategoryColor(billsColorIndex) }}
-                              />
-                              <span className="text-sm font-medium text-gray-900">Bills</span>
-                            </div>
-                            <span className="text-sm font-semibold text-gray-900">
-                              {formatCurrency(totalBillsAmount)}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between text-xs text-gray-600 px-1">
-                            <span>{currentMonthBills.length} bill{currentMonthBills.length !== 1 ? 's' : ''}</span>
-                            <span>100.0% of total</span>
-                          </div>
-                          <div className="w-full bg-gray-100 rounded-full h-2">
-                            <div
-                              className="h-2 rounded-full transition-all duration-500"
-                              style={{
-                                width: '100%',
-                                backgroundColor: getCategoryColor(billsColorIndex)
-                              }}
+                    <div className={`${categoryBreakdown.length > 0 ? 'pt-4 border-t border-gray-200' : ''} mb-6`}>
+                      <motion.div
+                        initial={{ opacity: 0, x: -20 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: 0.1 }}
+                        className="bg-white border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow relative group"
+                      >
+                        <div className="flex items-center gap-4">
+                          {/* Left: Icon */}
+                          <div 
+                            className="w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0"
+                            style={{ backgroundColor: `${billsColor}20` }}
+                          >
+                            <CreditCard 
+                              className="h-6 w-6" 
+                              style={{ color: billsColor }}
                             />
                           </div>
-                          {/* Bill details */}
-                          <div className="ml-5 space-y-1 pt-1">
+
+                          {/* Middle: Category Details and Progress */}
+                          <div className="flex-1 min-w-0">
+                            {/* Category Name and Status Badge */}
+                            <div className="flex items-center gap-2 mb-1 flex-wrap">
+                              <h4 className="font-semibold text-gray-900 text-sm">
+                                Bills
+                              </h4>
+                              <Badge className="bg-purple-100 hover:!bg-purple-100 text-purple-700 border-purple-200 text-xs px-2 py-0.5 capitalize hover:scale-105 transition-transform duration-200 cursor-default">
+                                Active
+                              </Badge>
+                            </div>
+
+                            {/* Bill Count Text */}
+                            <p className="text-xs mb-2 text-gray-600">
+                              {currentMonthBills.length} bill{currentMonthBills.length !== 1 ? 's' : ''}
+                            </p>
+
+                            {/* Progress Bar */}
+                            <div className="w-full">
+                              <div className="w-full bg-gray-100 rounded-full h-2.5 overflow-hidden">
+                                <div
+                                  className="h-2.5 rounded-full transition-all duration-500"
+                                  style={{ 
+                                    width: '100%',
+                                    backgroundColor: billsColor
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Right: Amounts and Percentage */}
+                          <div className="text-right flex-shrink-0 min-w-[100px]">
+                            <div className="text-sm font-bold text-gray-900 mb-1">
+                              {formatCurrency(totalBillsAmount)}
+                            </div>
+                            <div className="text-xs text-gray-600">
+                              {billsPercentage}% of total
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Bill details - shown below the main card */}
+                        <div className="mt-3 pt-3 border-t border-gray-200">
+                          <div className="space-y-2">
                             {currentMonthBills.map((bill, billIndex) => {
                               const dueDate = bill.dueDate || bill.date || bill.createdAt;
                               const formattedDate = dueDate ? new Date(dueDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : 'N/A';
                               const isPaid = bill.status === 'paid' || bill.is_paid || bill.isPaid;
                               return (
-                                <div key={bill.id || billIndex} className="flex items-center justify-between text-xs">
+                                <div key={bill.id || billIndex} className="flex items-center justify-between text-xs pl-3">
                                   <div className="flex items-center gap-2">
-                                    <CreditCard className="w-3 h-3 text-gray-400" />
+                                    <div className="w-1.5 h-1.5 rounded-full bg-gray-400" />
                                     <span className="text-gray-700">{bill.name || bill.vendor || 'Bill'}</span>
                                     {isPaid && (
                                       <span className="px-1.5 py-0.5 bg-green-100 text-green-700 rounded text-xs">Paid</span>
@@ -2487,193 +2952,132 @@ export default function Budget() {
                             })}
                           </div>
                         </div>
-                      </div>
-                    </>
+                      </motion.div>
+                    </div>
                   );
                 }
                 return null;
               })()}
-            </CardContent>
-          </Card>
-        </motion.div>
 
-        {/* Smart Category Budgets Section */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.5 }}
-        >
-          <Card className="bg-white border border-gray-200 shadow-sm rounded-xl">
-            <CardHeader className="pb-4">
-              <div className="flex items-center justify-between">
-                <CardTitle className="text-lg font-semibold text-gray-900">Smart Category Budgets</CardTitle>
-                <Button
-                  onClick={() => setIsCategoryModalOpen(true)}
-                  className="bg-purple-600 hover:bg-purple-700 text-white text-sm px-3 py-1 h-8"
-                >
-                  <Plus className="h-4 w-4 mr-1" />
-                  Add Category
-                </Button>
-              </div>
-            </CardHeader>
-            <CardContent>
-              {smartCategories.length > 0 ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                  {smartCategories.map((category) => {
+              {/* Budgeted Categories Section */}
+              {smartCategories.length > 0 && (
+                <div className={`space-y-3 ${categoryBreakdown.length > 0 || bills?.length > 0 ? 'pt-4 border-t border-gray-200' : ''}`}>
+                  {smartCategories.map((category, index) => {
                     const tracking = trackCategorySpending(category.name);
                     const percentage = category.budget > 0 ? (tracking.spent / category.budget) * 100 : 0;
-                    const alert = getCategoryAlert(category);
+                    const status = getCategoryStatus(percentage, tracking.spent, category.budget);
+                    const trend = getCategoryTrend(category.name, tracking.spent);
                     const IconComponent = category.icon || DollarSign;
+                    const categoryColor = getCategoryColor(index);
 
                     return (
                       <motion.div
                         key={category.id}
-                        initial={{ opacity: 0, scale: 0.95 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                        className="relative"
+                        initial={{ opacity: 0, x: -20 }}
+                        animate={{ opacity: 1, x: 0 }}
+                        transition={{ delay: index * 0.1 }}
+                        className="bg-white border border-gray-200 rounded-lg p-4 hover:shadow-md transition-shadow relative group"
                       >
-                        <Card className={`border-2 transition-all ${alert?.type === 'error' ? 'border-red-400 bg-red-50' :
-                            alert?.type === 'warning' ? 'border-yellow-400 bg-yellow-50' :
-                              'border-gray-200 hover:border-purple-300'
-                          }`}>
-                          <CardContent className="p-4">
-                            {/* Header */}
-                            <div className="flex items-center justify-between mb-3">
-                              <div className="flex items-center gap-2">
-                                <div className={`p-2 rounded-lg ${alert?.type === 'error' ? 'bg-red-100' :
-                                    alert?.type === 'warning' ? 'bg-yellow-100' :
-                                      'bg-purple-100'
-                                  }`}>
-                                  <IconComponent className={`h-5 w-5 ${alert?.type === 'error' ? 'text-red-600' :
-                                      alert?.type === 'warning' ? 'text-yellow-600' :
-                                        'text-purple-600'
-                                    }`} />
-                                </div>
-                                <div>
-                                  <div className="font-semibold text-gray-900 text-sm">
-                                    {category.name}
-                                  </div>
-                                  <div className="text-xs text-gray-500">
-                                    {tracking.count} purchases
-                                  </div>
-                                </div>
-                              </div>
-                              <button
-                                onClick={() => {
-                                  // Prioritize backend ID, fallback to local ID
-                                  const categoryId = category._backendData?.id || category.id;
-                                  console.log('🗑️ Delete button clicked:', { category, categoryId, backendId: category._backendData?.id, localId: category.id });
-                                  
-                                  if (!categoryId || categoryId === 'undefined' || categoryId === 'null') {
-                                    console.error('❌ Invalid category ID for deletion:', { category });
-                                    toast.error('Category ID is missing. Cannot delete category.');
-                                    return;
-                                  }
-                                  
-                                  handleDeleteCategory(categoryId);
-                                }}
-                                className="text-gray-400 hover:text-red-500 transition-colors"
-                                title="Delete Category"
-                              >
-                                <X className="h-4 w-4" />
-                              </button>
+                        <div className="flex items-center gap-4">
+                          {/* Left: Icon */}
+                          <div 
+                            className="w-12 h-12 rounded-full flex items-center justify-center flex-shrink-0"
+                            style={{ backgroundColor: `${categoryColor}20` }}
+                          >
+                            <IconComponent 
+                              className="h-6 w-6" 
+                              style={{ color: categoryColor }}
+                            />
+                          </div>
+
+                          {/* Middle: Category Details and Progress */}
+                          <div className="flex-1 min-w-0">
+                            {/* Category Name and Status Badge */}
+                            <div className="flex items-center gap-2 mb-1 flex-wrap">
+                              <h4 className="font-semibold text-gray-900 text-sm">
+                                {category.name}
+                              </h4>
+                              <Badge className={`text-xs px-2 py-0.5 border ${status.color} capitalize hover:scale-105 transition-transform duration-200 cursor-default`}>
+                                {status.label}
+                              </Badge>
                             </div>
 
-                            {/* Alert Badge */}
-                            {alert && (
-                              <div className={`mb-3 px-2 py-1 rounded text-xs font-medium ${alert.type === 'error' ? 'bg-red-100 text-red-700' :
-                                  alert.type === 'warning' ? 'bg-yellow-100 text-yellow-700' :
-                                    'bg-blue-100 text-blue-700'
-                                }`}>
-                                {alert.message}
-                              </div>
-                            )}
-
-                            {/* Budget Info */}
-                            <div className="space-y-2">
-                              <div className="flex items-center justify-between text-xs">
-                                <span className="text-gray-600">Spent</span>
-                                <span className="font-semibold text-gray-900">
-                                  {formatCurrency(tracking.spent)}
-                                </span>
-                              </div>
-                              <div className="flex items-center justify-between text-xs">
-                                <span className="text-gray-600">Budget</span>
-                                <span className="font-semibold text-gray-900">
-                                  {formatCurrency(category.budget)}
-                                </span>
-                              </div>
-                              <div className="flex items-center justify-between text-xs">
-                                <span className="text-gray-600">Remaining</span>
-                                <span className={`font-semibold ${tracking.remaining <= 0 ? 'text-red-600' : 'text-green-600'
-                                  }`}>
-                                  {formatCurrency(tracking.remaining)}
-                                </span>
-                              </div>
-                            </div>
+                            {/* Trend Text */}
+                            <p className={`text-xs mb-2 ${
+                              trend.change > 0 ? 'text-red-600' : 
+                              trend.change < 0 ? 'text-green-600' : 
+                              'text-gray-600'
+                            }`}>
+                              {trend.text}
+                            </p>
 
                             {/* Progress Bar */}
-                            <div className="mt-3">
-                              <div className="w-full bg-gray-100 rounded-full h-2">
+                            <div className="w-full">
+                              <div className="w-full bg-gray-100 rounded-full h-2.5 overflow-hidden">
                                 <div
-                                  className={`h-2 rounded-full transition-all duration-500 ${percentage >= 100 ? 'bg-red-500' :
-                                      percentage >= 80 ? 'bg-yellow-500' :
-                                        'bg-purple-500'
-                                    }`}
-                                  style={{ width: `${Math.min(percentage, 100)}%` }}
+                                  className="h-2.5 rounded-full transition-all duration-500"
+                                  style={{ 
+                                    width: `${Math.min(percentage, 100)}%`,
+                                    backgroundColor: categoryColor
+                                  }}
                                 />
                               </div>
-                              <div className="text-xs text-gray-500 mt-1 text-center">
-                                {percentage.toFixed(0)}% used
-                              </div>
                             </div>
+                          </div>
 
-                            {/* Action Buttons */}
-                            <div className="mt-3 space-y-2">
-                              <Button
-                                onClick={() => {
-                                  setEditingCategory(category);
-                                  setIsCategoryModalOpen(true);
-                                }}
-                                className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 text-xs py-1 h-7"
-                                variant="outline"
-                              >
-                                <Edit className="h-3 w-3 mr-1" />
-                                Edit Budget
-                              </Button>
-                              <Button
-                                onClick={() => {
-                                  // Prioritize backend ID, fallback to local ID
-                                  const categoryId = category._backendData?.id || category.id;
-                                  console.log('🗑️ Delete button clicked:', { category, categoryId, backendId: category._backendData?.id, localId: category.id });
-                                  
-                                  if (!categoryId || categoryId === 'undefined' || categoryId === 'null') {
-                                    console.error('❌ Invalid category ID for deletion:', { category });
-                                    toast.error('Category ID is missing. Cannot delete category.');
-                                    return;
-                                  }
-                                  
-                                  handleDeleteCategory(categoryId);
-                                }}
-                                className="w-full bg-red-50 hover:bg-red-100 text-red-700 border-red-200 text-xs py-1 h-7"
-                                variant="outline"
-                              >
-                                <Trash2 className="h-3 w-3 mr-1" />
-                                Delete Category
-                              </Button>
+                          {/* Right: Amounts and Percentage */}
+                          <div className="text-right flex-shrink-0 min-w-[100px]">
+                            <div className="text-sm font-bold text-gray-900 mb-1">
+                              {formatCurrency(tracking.spent)}/{formatCurrency(category.budget)}
                             </div>
-                          </CardContent>
-                        </Card>
+                            <div className="text-xs text-gray-600">
+                              {Math.round(percentage)}% used
+                            </div>
+                          </div>
+
+                          {/* Hover Actions */}
+                          <div className="absolute top-3 right-3 opacity-0 group-hover:opacity-100 transition-opacity flex gap-1">
+                            <button
+                              onClick={() => {
+                                setEditingCategory(category);
+                                setIsCategoryModalOpen(true);
+                              }}
+                              className="p-1.5 bg-white border border-gray-300 rounded hover:bg-gray-50 text-gray-600 hover:text-gray-900 transition-colors"
+                              title="Edit Category"
+                            >
+                              <Edit className="h-3.5 w-3.5" />
+                            </button>
+                            <button
+                              onClick={() => {
+                                const categoryId = category._backendData?.id || category.id;
+                                if (!categoryId || categoryId === 'undefined' || categoryId === 'null') {
+                                  toast.error('Category ID is missing. Cannot delete category.');
+                                  return;
+                                }
+                                setCategoryToDelete(categoryId);
+                                setCategoryToDeleteType('smart');
+                                setIsDeleteModalOpen(true);
+                              }}
+                              className="p-1.5 bg-white border border-gray-300 rounded hover:bg-red-50 text-gray-600 hover:text-red-600 transition-colors"
+                              title="Delete Category"
+                            >
+                              <X className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
                       </motion.div>
                     );
                   })}
                 </div>
-              ) : (
+              )}
+
+              {/* Empty state - only show if no data at all */}
+              {categoryBreakdown.length === 0 && smartCategories.length === 0 && (!bills || bills.length === 0) && (
                 <div className="text-center py-8">
                   <div className="bg-purple-100 rounded-full p-4 w-16 h-16 mx-auto mb-3 flex items-center justify-center">
                     <DollarSign className="h-8 w-8 text-purple-600" />
                   </div>
-                  <p className="text-gray-600 mb-2">No smart categories set up yet</p>
+                  <p className="text-gray-600 mb-2">No spending categories set up yet</p>
                   <p className="text-sm text-gray-500 mb-4">
                     We'll analyze your transactions and suggest budgets for your most frequent purchases
                   </p>
@@ -3208,6 +3612,313 @@ export default function Budget() {
                   className="bg-purple-600 hover:bg-purple-700 text-white"
                 >
                   Close
+                </Button>
+              </div>
+            </motion.div>
+          </div>,
+          document.body
+        )}
+
+        {/* What-if Simulator Modal */}
+        {isSimulatorModalOpen && createPortal(
+          <div
+            className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
+            onClick={() => setIsSimulatorModalOpen(false)}
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-[95vw] max-w-6xl bg-white border border-gray-200 rounded-xl shadow-2xl flex flex-col max-h-[90vh]"
+            >
+              {/* Modal Header */}
+              <div className="flex items-center justify-between p-6 border-b border-gray-200">
+                <div>
+                  <h2 className="text-2xl font-bold text-gray-900">What-if Playground</h2>
+                  <p className="text-sm text-gray-600 mt-1">Experiment with budget adjustments and see instant impact</p>
+                </div>
+                <div className="flex items-center gap-3">
+                  <Button
+                    onClick={() => {
+                      // Reset to original budgets
+                      const resetBudgets = {};
+                      smartCategories.forEach(cat => {
+                        resetBudgets[cat.name] = cat.budget;
+                      });
+                      setSimulatorBudgets(resetBudgets);
+                    }}
+                    variant="outline"
+                    className="flex items-center gap-2"
+                  >
+                    <RotateCcw className="h-4 w-4" />
+                    Reset
+                  </Button>
+                  <button
+                    onClick={() => setIsSimulatorModalOpen(false)}
+                    className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
+                  >
+                    <X className="h-5 w-5 text-gray-500" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Modal Content */}
+              <div className="flex-1 overflow-y-auto p-6">
+                {smartCategories.length === 0 ? (
+                  <div className="text-center py-12">
+                    <div className="bg-purple-100 rounded-full p-4 w-16 h-16 mx-auto mb-3 flex items-center justify-center">
+                      <Zap className="h-8 w-8 text-purple-600" />
+                    </div>
+                    <p className="text-gray-600 mb-2">No budget categories set up yet</p>
+                    <p className="text-sm text-gray-500 mb-4">
+                      Add budget categories to start experimenting with different scenarios
+                    </p>
+                    <Button
+                      onClick={() => {
+                        setIsSimulatorModalOpen(false);
+                        setIsCategoryModalOpen(true);
+                      }}
+                      className="bg-purple-600 hover:bg-purple-700 text-white"
+                    >
+                      <Plus className="h-4 w-4 mr-1" />
+                      Add Category
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    {/* Left Side - Budget Categories */}
+                    <div className="lg:col-span-2 space-y-4">
+                      {smartCategories.map((category, index) => {
+                      const IconComponent = category.icon || DollarSign;
+                      const tracking = trackCategorySpending(category.name);
+                      const currentBudget = simulatorBudgets[category.name] || category.budget;
+                      const percentage = currentBudget > 0 ? (tracking.spent / currentBudget) * 100 : 0;
+                      
+                      const isSelected = selectedCategory === category.name;
+                      
+                      return (
+                        <div 
+                          key={category.id} 
+                          className={`bg-white border-2 rounded-lg p-4 cursor-pointer transition-all ${
+                            isSelected ? 'border-purple-500 shadow-lg' : 'border-gray-200 hover:border-gray-300'
+                          }`}
+                          onClick={() => setSelectedCategory(category.name)}
+                        >
+                          <div className="flex items-center justify-between mb-3">
+                            <div className="flex items-center gap-3">
+                              <div 
+                                className="w-10 h-10 rounded-full flex items-center justify-center"
+                                style={{ backgroundColor: `${getCategoryColor(index)}20` }}
+                              >
+                                <IconComponent 
+                                  className="h-5 w-5" 
+                                  style={{ color: getCategoryColor(index) }}
+                                />
+                              </div>
+                              <div>
+                                <h4 className="font-semibold text-gray-900">{category.name}</h4>
+                                <p className="text-xs text-gray-500">Current: {formatCurrency(tracking.spent)}</p>
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <span className="text-lg font-bold text-gray-900">
+                                {formatCurrency(currentBudget)}
+                              </span>
+                            </div>
+                          </div>
+                          
+                          {/* Slider */}
+                          <input
+                            type="range"
+                            min="0"
+                            max={category.budget * 2}
+                            step="1"
+                            value={currentBudget}
+                            onChange={(e) => {
+                              setSimulatorBudgets({
+                                ...simulatorBudgets,
+                                [category.name]: parseFloat(e.target.value)
+                              });
+                            }}
+                            className="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer slider"
+                            style={{
+                              background: `linear-gradient(to right, 
+                                ${getCategoryColor(index)} 0%, 
+                                ${getCategoryColor(index)} ${(currentBudget / (category.budget * 2)) * 100}%, 
+                                #e5e7eb ${(currentBudget / (category.budget * 2)) * 100}%, 
+                                #e5e7eb 100%)`
+                            }}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+
+                  {/* Right Side - Predicted Impact */}
+                  <div className="lg:col-span-1 space-y-4">
+                    <Card className="bg-purple-50 border-purple-200">
+                      <CardContent className="pt-6">
+                        <div className="flex items-center gap-2 mb-4">
+                          <Sparkles className="h-5 w-5 text-purple-600" />
+                          <h3 className="text-lg font-semibold text-gray-900">Predicted Impact</h3>
+                        </div>
+                        <div className="space-y-4">
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-medium text-gray-700">New Monthly Budget</span>
+                            <span className="text-2xl font-bold text-gray-900">
+                              {formatCurrency(
+                                (() => {
+                                  let total = 0;
+                                  smartCategories.forEach(cat => {
+                                    total += simulatorBudgets[cat.name] || cat.budget;
+                                  });
+                                  return total;
+                                })()
+                              )}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-medium text-gray-700">Difference</span>
+                            <span className={`text-xl font-bold ${
+                              (() => {
+                                let total = 0;
+                                smartCategories.forEach(cat => {
+                                  total += simulatorBudgets[cat.name] || cat.budget;
+                                });
+                                return total - smartCategories.reduce((sum, cat) => sum + cat.budget, 0);
+                              })() < 0
+                                ? 'text-green-600' 
+                                : 'text-gray-600'
+                            }`}>
+                              {(() => {
+                                const originalTotal = smartCategories.reduce((sum, cat) => sum + cat.budget, 0);
+                                let newTotal = 0;
+                                smartCategories.forEach(cat => {
+                                  newTotal += simulatorBudgets[cat.name] || cat.budget;
+                                });
+                                const diff = newTotal - originalTotal;
+                                if (diff === 0) return '0';
+                                return diff > 0 ? `+${formatCurrency(diff)}` : formatCurrency(diff);
+                              })()}
+                            </span>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+
+                    {/* Quick Scenarios */}
+                    <div>
+                      <h3 className="text-lg font-semibold text-gray-900 mb-3">Quick Scenarios</h3>
+                      <div className="space-y-2">
+                        <Button
+                          variant="outline"
+                          className="w-full justify-start text-left"
+                          onClick={() => {
+                            if (!selectedCategory) {
+                              toast.error('Please select a category first');
+                              return;
+                            }
+                            
+                            const newBudgets = { ...simulatorBudgets };
+                            const originalBudget = smartCategories.find(cat => cat.name === selectedCategory)?.budget || 0;
+                            if (originalBudget > 0) {
+                              newBudgets[selectedCategory] = originalBudget * 0.8;
+                              setSimulatorBudgets(newBudgets);
+                              toast.success(`${selectedCategory} reduced by 20%`);
+                            } else {
+                              toast.error('Could not reduce selected category');
+                            }
+                          }}
+                        >
+                          Cut Delivery 20%
+                        </Button>
+                        <Button
+                          variant="outline"
+                          className="w-full justify-start text-left"
+                          onClick={() => {
+                            if (!selectedCategory) {
+                              toast.error('Please select a category first');
+                              return;
+                            }
+                            
+                            const newBudgets = { ...simulatorBudgets };
+                            const originalBudget = smartCategories.find(cat => cat.name === selectedCategory)?.budget || 0;
+                            if (originalBudget > 0) {
+                              newBudgets[selectedCategory] = originalBudget * 0.75;
+                              setSimulatorBudgets(newBudgets);
+                              toast.success(`${selectedCategory} reduced by 25%`);
+                            } else {
+                              toast.error('Could not reduce selected category');
+                            }
+                          }}
+                        >
+                          Reduce Shopping
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                )}
+              </div>
+
+              {/* Modal Footer */}
+              <div className="border-t border-gray-200 p-4 flex justify-end">
+                <Button
+                  onClick={() => setIsSimulatorModalOpen(false)}
+                  variant="outline"
+                  className="mr-2"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={async () => {
+                    // Apply changes to backend
+                    if (Object.keys(simulatorBudgets).length === 0) {
+                      toast.error('No changes to apply');
+                      return;
+                    }
+
+                    try {
+                      let updateCount = 0;
+                      let errorCount = 0;
+
+                      // Update each changed category
+                      for (const [categoryName, newBudget] of Object.entries(simulatorBudgets)) {
+                        const category = smartCategories.find(cat => cat.name === categoryName);
+                        if (category && category.budget !== newBudget) {
+                          const categoryId = category.id || category._backendData?.id;
+                          if (categoryId) {
+                            const result = await updateCategory(categoryId, {
+                              budget: parseFloat(newBudget) || 0
+                            });
+                            if (result.success) {
+                              updateCount++;
+                            } else {
+                              errorCount++;
+                            }
+                          }
+                        }
+                      }
+
+                      // Refresh data
+                      await fetchCategories();
+                      await fetchSummary();
+
+                      if (errorCount === 0) {
+                        toast.success(`${updateCount} budget${updateCount !== 1 ? 's' : ''} updated successfully!`);
+                        setIsSimulatorModalOpen(false);
+                      } else {
+                        toast.error(`${errorCount} budget${errorCount !== 1 ? 's' : ''} failed to update`);
+                      }
+                    } catch (error) {
+                      console.error('Error applying simulator changes:', error);
+                      toast.error('Failed to apply changes. Please try again.');
+                    }
+                  }}
+                  className="bg-purple-600 hover:bg-purple-700 text-white flex items-center gap-2"
+                >
+                  <Play className="h-4 w-4" />
+                  Apply Changes
                 </Button>
               </div>
             </motion.div>
