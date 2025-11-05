@@ -77,12 +77,12 @@ export default function OnboardingStep4() {
 
   // Annual income options - Unit API enum values
   const annualIncomeOptions = [
-    { value: 'LessThan25k', label: 'Less than $25k' },
+    { value: 'UpTo10k', label: 'Up to $10k' },
+    { value: 'Between10kAnd25k', label: '$10k - $25k' },
     { value: 'Between25kAnd50k', label: '$25k - $50k' },
     { value: 'Between50kAnd100k', label: '$50k - $100k' },
-    { value: 'Between100kAnd200k', label: '$100k - $200k' },
-    { value: 'Between200kAnd500k', label: '$200k - $500k' },
-    { value: 'MoreThan500k', label: 'More than $500k' }
+    { value: 'Between100kAnd250k', label: '$100k - $250k' },
+    { value: 'Over250k', label: 'Over $250k' }
   ];
 
   // US States for address

@@ -2197,7 +2197,7 @@ export default function CashFlow() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: 0.15 }}
           >
-            <Card className="border-0 shadow-sm bg-white">
+            <Card className="border-0 shadow-sm bg-white min-h-[380px]">
               <CardHeader className="pb-3">
                 <CardTitle className="flex items-center justify-between">
                   <div className="flex items-center gap-2">
@@ -2607,272 +2607,70 @@ export default function CashFlow() {
 
 
         <div className="grid lg:grid-cols-2 gap-6 items-stretch">
-          {/* Left Column - AI Scenario Planning */}
+          {/* Left Column - Merged AI Insights + Risk */}
           <div className="space-y-6 flex flex-col h-full">
-            {/* Enhanced AI Scenario Planning */}
-          <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.2 }}
-          >
-            <Card className="border-0 shadow-sm bg-white h-full flex flex-col">
-              <CardHeader>
-                <CardTitle className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <div className="p-2 bg-indigo-500 rounded-lg">
-                      <Brain className="w-6 h-6 text-white" />
-                    </div>
-                      <div>
-                  <span className="text-xl font-bold text-gray-800">AI Scenario Planning</span>
-                      <p className="text-sm text-gray-600 mt-1">Test financial decisions with AI insights</p>
-                      </div>
-                      </div>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-6 flex-1">
-                {/* Enhanced Scenario Input */}
-                <div className="bg-gradient-to-r from-indigo-50 to-purple-50 rounded-xl p-6 border border-indigo-200">
-                  <div className="flex items-center gap-2 mb-4">
-                    <Zap className="w-5 h-5 text-indigo-600" />
-                    <span className="font-semibold text-indigo-800">Test a Financial Scenario</span>
-                  </div>
-                  <p className="text-sm text-indigo-700 mb-4">
-                    Enter an amount to see how it would impact your financial health and get AI-powered recommendations.
-                  </p>
-                  
-                  <div className="flex gap-3">
-                    <div className="flex-1">
-                    <Input
-                        placeholder="Enter amount ($)"
-                      value={scenarioAmount}
-                      onChange={(e) => setScenarioAmount(e.target.value)}
-                        className="bg-white border-indigo-200 focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100 transition-all duration-200"
-                      />
-                      </div>
-                    <Button 
-                      onClick={() => { runScenario(); setIsScenarioModalOpen(true); }}
-                      disabled={isLoadingScenario || !scenarioAmount}
-                      className="bg-indigo-600 hover:bg-indigo-700 text-white px-6 transition-all duration-200 hover:scale-105"
-                    >
-                      {isLoadingScenario ? (
-                        <>
-                          <Loader2 className="w-4 h-4 animate-spin mr-2" />
-                          Analyzing...
-                        </>
-                      ) : (
-                        <>
-                          <Brain className="w-4 h-4 mr-2" />
-                          Analyze Impact
-                        </>
-                      )}
-                    </Button>
-                      </div>
-                  
-                  {/* Quick Scenario Examples */}
-                  <div className="mt-4">
-                    <p className="text-xs text-indigo-600 font-medium mb-2">Quick examples:</p>
-                    <div className="flex gap-2 flex-wrap">
-                      {[100, 500, 1000, 2000].map((amount) => (
-                        <button
-                          key={amount}
-                          onClick={() => setScenarioAmount(amount.toString())}
-                          className="px-3 py-1 text-xs bg-white border border-indigo-200 rounded-full hover:bg-indigo-50 transition-colors duration-200"
-                        >
-                          ${amount}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Scenario results are shown only in the modal now */}
-
-                
-
-              </CardContent>
-            </Card>
-          </motion.div>
-
-          {/* Scenario Result Modal */}
-          {isScenarioModalOpen && scenarioResult && createPortal(
-            <div className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60" onClick={() => setIsScenarioModalOpen(false)}>
-              <div className="relative bg-white rounded-2xl shadow-2xl border border-gray-200/60 w-full max-w-2xl md:max-w-3xl max-h-[85vh] flex flex-col overflow-hidden" onClick={(e)=>e.stopPropagation()}>
-                <div className="p-4 border-b border-gray-200 flex items-center justify-between flex-shrink-0">
-                  <div className="flex items-center gap-2">
-                    <Brain className="w-5 h-5 text-indigo-600" />
-                    <span className="text-base font-semibold text-gray-900">Scenario Impact</span>
-                  </div>
-                  <button className="p-2 rounded-md hover:bg-gray-100" onClick={() => setIsScenarioModalOpen(false)}>
-                    <X className="w-5 h-5 text-gray-600" />
-                  </button>
-                </div>
-                <div className="p-4 space-y-6 overflow-y-auto" style={{ scrollbarWidth: 'thin' }}>
-                  {/* Enhanced Scenario Result (moved into modal) */}
-                  <div className={`p-6 rounded-xl border-2 ${
-                      scenarioResult.can_afford 
-                        ? 'bg-gradient-to-br from-green-50 to-emerald-100 border-green-300' 
-                        : 'bg-gradient-to-br from-red-50 to-rose-100 border-red-300'
-                    }`}>
-                    <div className="flex items-center gap-3 mb-4">
-                      {scenarioResult.can_afford ? (
-                        <div className="p-2 bg-green-500 rounded-lg">
-                          <CheckCircle className="w-6 h-6 text-white" />
-                        </div>
-                      ) : (
-                        <div className="p-2 bg-red-500 rounded-lg">
-                          <AlertCircle className="w-6 h-6 text-white" />
-                        </div>
-                      )}
-                      <div>
-                        <span className={`text-xl font-bold ${
-                          scenarioResult.can_afford ? 'text-green-800' : 'text-red-800'
-                        }`}>
-                          {scenarioResult.can_afford ? '✅ Scenario Approved' : '⚠️ High Risk Scenario'}
-                        </span>
-                        <p className={`text-sm ${
-                            scenarioResult.can_afford ? 'text-green-700' : 'text-red-700'
-                          }`}>
-                          {scenarioResult.can_afford ? 'This expense is within your budget' : 'This expense may strain your finances'}
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* Smart Impact Analysis */}
-                    <div className="bg-white/60 rounded-lg p-4 border border-gray-200">
-                      <div className="flex items-center gap-2 mb-2">
-                        <Brain className="w-4 h-4 text-indigo-600" />
-                        <span className="font-semibold text-gray-800">Impact Analysis</span>
-                      </div>
-                      <p className="text-sm text-gray-700 mb-3">{scenarioResult.impact}</p>
-                      <div className="grid grid-cols-2 gap-4">
-                        <div className="text-center p-3 bg-gray-50 rounded-lg">
-                          <div className="text-lg font-bold text-gray-900">
-                            {scenarioResult.can_afford ? 'Safe' : 'Risky'}
-                          </div>
-                          <div className="text-xs text-gray-600">Risk Level</div>
-                        </div>
-                        <div className="text-center p-3 bg-gray-50 rounded-lg">
-                          <div className="text-lg font-bold text-gray-900">
-                            {scenarioResult.can_afford ? '85%' : '35%'}
-                          </div>
-                          <div className="text-xs text-gray-600">Confidence</div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Enhanced AI Recommendations */}
-                  <div className="space-y-4">
-                    <div className="bg-gradient-to-r from-blue-50 to-indigo-50 rounded-xl p-6 border border-blue-200">
-                      <div className="flex items-center gap-2 mb-3">
-                        <Brain className="w-5 h-5 text-blue-600" />
-                        <span className="font-semibold text-blue-800">AI Recommendation</span>
-                      </div>
-                      <p className="text-sm text-blue-700 mb-3">{scenarioResult.recommendation}</p>
-                      <div className="bg-white/60 rounded-lg p-3 border border-blue-200">
-                        <p className="text-xs text-blue-600 font-medium mb-2">💡 Action Items:</p>
-                        <ul className="text-xs text-blue-600 space-y-1">
-                          {scenarioResult.can_afford ? (
-                            <>
-                              <li>• This purchase aligns with your financial goals</li>
-                              <li>• Consider setting aside funds in advance</li>
-                              <li>• Monitor your remaining budget after this expense</li>
-                            </>
-                          ) : (
-                            <>
-                              <li>• Consider delaying this purchase if possible</li>
-                              <li>• Look for alternative options with lower costs</li>
-                              <li>• Review your budget to identify savings opportunities</li>
-                            </>
-                          )}
-                        </ul>
-                      </div>
-                    </div>
-
-                    {scenarioResult.alternative && (
-                      <div className="bg-gradient-to-r from-purple-50 to-pink-50 rounded-xl p-6 border border-purple-200">
-                        <div className="flex items-center gap-2 mb-3">
-                          <Target className="w-5 h-5 text-purple-600" />
-                          <span className="font-semibold text-purple-800">Alternative Suggestion</span>
-                        </div>
-                        <p className="text-sm text-purple-700">{scenarioResult.alternative}</p>
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="flex justify-end pt-2 flex-shrink-0">
-                    <Button onClick={() => setIsScenarioModalOpen(false)} className="bg-indigo-600 text-white">Close</Button>
-                  </div>
-                </div>
-              </div>
-            </div>,
-            document.body
-          )}
-
-
-
-          {/* Overall Risk Level - Moved to left column */}
-                  {forecastData?.forecasts?.base?.riskAssessment && (
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: 0.8 }}
-              className="w-full h-full"
-            >
+            <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 }}>
               <Card className="border-0 shadow-sm bg-white h-full flex flex-col">
-                <CardHeader className="py-2">
+                <CardHeader>
                   <CardTitle className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <div className="p-1.5 bg-purple-500 rounded-lg">
-                        <Shield className="w-3 h-3 text-white" />
-                      </div>
+                    <div className="flex items-center gap-3">
+                      <div className="p-2 bg-indigo-500 rounded-lg"><Brain className="w-6 h-6 text-white" /></div>
                       <div>
-                        <span className="text-sm font-bold text-gray-800">Overall Risk Level</span>
-                        <p className="text-[10px] text-gray-600">Financial health</p>
+                        <span className="text-xl font-bold text-gray-800">AI Insights & Risk</span>
+                        <p className="text-sm text-gray-600 mt-1">Recommendations and current risk posture</p>
                       </div>
                     </div>
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="pt-0 pb-6 flex-1">
-                  <div className="p-6 bg-gradient-to-r from-purple-50 to-indigo-50 rounded-lg border border-purple-200">
-                    <div className="flex items-center justify-between mb-5">
-                      <span className={`text-base font-bold ${
+                <CardContent className="flex-1 space-y-5">
+                  {/* Risk Summary */}
+                  {forecastData?.forecasts?.base?.riskAssessment && (
+                    <div className="p-4 bg-gradient-to-r from-purple-50 to-indigo-50 rounded-lg border border-purple-200">
+                      <div className="flex items-center justify-between mb-3">
+                        <span className={`text-base font-bold ${
                           forecastData.forecasts.base.riskAssessment.level === 'high' ? 'text-red-600' :
-                          forecastData.forecasts.base.riskAssessment.level === 'medium' ? 'text-yellow-600' :
-                          'text-green-600'
-                        }`}>
-                          {forecastData.forecasts.base.riskAssessment.level?.toUpperCase() || 'UNKNOWN'}
-                        </span>
-                      <span className="text-xs text-gray-600">
-                        {forecastData.forecasts.base.riskAssessment.totalRisks || 0} total risks
-                        </span>
+                          forecastData.forecasts.base.riskAssessment.level === 'medium' ? 'text-yellow-600' : 'text-green-600'}`}>{forecastData.forecasts.base.riskAssessment.level?.toUpperCase() || 'UNKNOWN'}</span>
+                        <span className="text-xs text-gray-600">{forecastData.forecasts.base.riskAssessment.totalRisks || 0} total risks</span>
                       </div>
-                    
                       {forecastData.forecasts.base.riskAssessment.breakdown && (
-                      <div className="grid grid-cols-3 gap-3 text-xs">
-                        <div className="text-center p-3.5 bg-red-100 rounded-lg">
-                          <div className="font-bold text-red-800 text-base">{forecastData.forecasts.base.riskAssessment.breakdown.high || 0}</div>
-                          <div className="text-red-600 text-xs">High</div>
+                        <div className="grid grid-cols-3 gap-3 text-xs">
+                          <div className="text-center p-3 bg-red-100 rounded-lg"><div className="font-bold text-red-800 text-base">{forecastData.forecasts.base.riskAssessment.breakdown.high || 0}</div><div className="text-red-600 text-xs">High</div></div>
+                          <div className="text-center p-3 bg-yellow-100 rounded-lg"><div className="font-bold text-yellow-800 text-base">{forecastData.forecasts.base.riskAssessment.breakdown.medium || 0}</div><div className="text-yellow-600 text-xs">Medium</div></div>
+                          <div className="text-center p-3 bg-green-100 rounded-lg"><div className="font-bold text-green-800 text-base">{forecastData.forecasts.base.riskAssessment.breakdown.low || 0}</div><div className="text-green-600 text-xs">Low</div></div>
                         </div>
-                        <div className="text-center p-3.5 bg-yellow-100 rounded-lg">
-                          <div className="font-bold text-yellow-800 text-base">{forecastData.forecasts.base.riskAssessment.breakdown.medium || 0}</div>
-                          <div className="text-yellow-600 text-xs">Medium</div>
-                        </div>
-                        <div className="text-center p-3.5 bg-green-100 rounded-lg">
-                          <div className="font-bold text-green-800 text-base">{forecastData.forecasts.base.riskAssessment.breakdown.low || 0}</div>
-                          <div className="text-green-600 text-xs">Low</div>
-                        </div>
-                      </div>
                       )}
                     </div>
-              </CardContent>
-             </Card>
-           </motion.div>
-           )}
+                  )}
 
-           </div>
+                  {/* Insights */}
+                  <div className="space-y-3">
+                    {forecastData?.insights && forecastData.insights.length > 0 ? (
+                      forecastData.insights.slice(0, 3).map((insight, index) => (
+                        <div key={index} className="flex items-start gap-3 p-3 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-lg">
+                          <CheckCircle className="w-4 h-4 text-blue-600 mt-0.5 flex-shrink-0" />
+                          <div className="flex-1">
+                            <h4 className="font-medium text-gray-800 text-sm mb-1">{insight.title || insight.description || 'Insight'}</h4>
+                            <p className="text-xs text-gray-600">{insight.description || insight.title || 'No description available'}</p>
+                            {insight.severity && (
+                              <span className={`inline-block mt-2 px-2 py-1 text-xs font-medium rounded-full ${
+                                insight.severity === 'high' ? 'bg-red-100 text-red-800' :
+                                insight.severity === 'medium' ? 'bg-yellow-100 text-yellow-800' : 'bg-green-100 text-green-800'}`}>
+                                {insight.severity.toUpperCase()}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="text-center text-gray-500 py-6">No AI insights available</div>
+                    )}
+                  </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          </div>
 
-          {/* Right Column - Spending Analysis + Trends & Insights */}
+          {/* Right Column - Spending Analysis + Trends */}
           <div className="space-y-6 flex flex-col">
           {/* Expense Breakdown */}
           <motion.div
@@ -2906,7 +2704,7 @@ export default function CashFlow() {
                   </div>
                 ) : expenseBreakdown.length > 0 ? (
                   <>
-                    <div className="h-40 w-40 relative">
+                    <div className="h-48 w-48 relative">
                       <ResponsiveContainer width="100%" height="100%">
                         <RechartsPieChart>
                           <Pie
@@ -3030,53 +2828,7 @@ export default function CashFlow() {
           </motion.div>
 
 
-            {/* AI Insights - Moved here */}
-        {(forecastData?.insights && forecastData.insights.length > 0) && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.5 }}
-          >
-            <Card className="border-0 shadow-sm bg-white">
-              <CardHeader>
-                    <CardTitle className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className="p-2 bg-indigo-500 rounded-lg">
-                          <Brain className="w-5 h-5 text-white" />
-                            </div>
-                        <div>
-                          <span className="text-lg font-bold text-gray-800">AI Insights</span>
-                          <p className="text-xs text-gray-600 mt-1">Smart financial recommendations</p>
-                            </div>
-                              </div>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                      {forecastData.insights.slice(0, 3).map((insight, index) => (
-                        <div key={index} className="flex items-start gap-3 p-3 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-lg">
-                          <CheckCircle className="w-4 h-4 text-blue-600 mt-0.5 flex-shrink-0" />
-                      <div className="flex-1">
-                            <h4 className="font-medium text-gray-800 text-sm mb-1">{insight.title || insight.description || 'Insight'}</h4>
-                            <p className="text-xs text-gray-600">{insight.description || insight.title || 'No description available'}</p>
-                        {insight.severity && (
-                          <span className={`inline-block mt-2 px-2 py-1 text-xs font-medium rounded-full ${
-                            insight.severity === 'high' ? 'bg-red-100 text-red-800' :
-                            insight.severity === 'medium' ? 'bg-yellow-100 text-yellow-800' :
-                            'bg-green-100 text-green-800'
-                          }`}>
-                            {insight.severity.toUpperCase()}
-                          </span>
-                      )}
-                    </div>
-                    </div>
-                  ))}
-                  
-                    </div>
-              </CardContent>
-            </Card>
-              </motion.div>
-            )}
+            
 
 
 
