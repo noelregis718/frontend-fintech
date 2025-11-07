@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { User, DollarSign, Target, TrendingUp, Calendar, MapPin, Phone, Shield, Briefcase, FileText } from 'lucide-react';
 import { toast } from 'react-hot-toast';
@@ -11,6 +11,7 @@ export default function OnboardingStep4() {
   const navigate = useNavigate();
   const { user, updateUser } = useAuth();
   const [loading, setLoading] = useState(false);
+  const [attemptedSubmit, setAttemptedSubmit] = useState(false);
   
   // Form state
   const [formData, setFormData] = useState({
@@ -51,28 +52,39 @@ export default function OnboardingStep4() {
 
   // Source of income options - Unit API enum values
   const sourceOfIncomeOptions = [
-    { value: 'EmploymentOrPayrollIncome', label: 'Employment/Payroll', icon: '💼' },
-    { value: 'SelfEmploymentIncome', label: 'Self-Employed', icon: '👤' },
-    { value: 'BusinessOrRentalIncome', label: 'Business/Rental', icon: '🏢' },
-    { value: 'InvestmentOrDividendIncome', label: 'Investment/Dividend', icon: '📈' },
-    { value: 'RetirementIncome', label: 'Retirement/Pension', icon: '🏖️' },
-    { value: 'OtherIncome', label: 'Other Income', icon: '🔧' }
+    { value: 'EmploymentOrPayrollIncome', label: 'Employment or Payroll', icon: '💼' },
+    { value: 'PartTimeOrContractorIncome', label: 'Part-Time or Contractor', icon: '🧑‍🔧' },
+    { value: 'InheritancesAndGifts', label: 'Inheritances & Gifts', icon: '🎁' },
+    { value: 'PersonalInvestments', label: 'Personal Investments', icon: '📈' },
+    { value: 'BusinessOwnershipInterests', label: 'Business Ownership Interests', icon: '🏢' },
+    { value: 'GovernmentBenefits', label: 'Government Benefits', icon: '🏛️' }
   ];
 
   // Occupation options - Unit API enum values (common ones)
   const occupationOptions = [
-    { value: 'ArchitectOrEngineer', label: 'Architect/Engineer' },
-    { value: 'Attorney', label: 'Attorney' },
-    { value: 'DoctorOrNurse', label: 'Doctor/Nurse' },
-    { value: 'TeacherOrEducator', label: 'Teacher/Educator' },
-    { value: 'Accountant', label: 'Accountant' },
-    { value: 'Sales', label: 'Sales' },
-    { value: 'ITProfessional', label: 'IT Professional' },
-    { value: 'Consultant', label: 'Consultant' },
-    { value: 'BusinessOwner', label: 'Business Owner' },
-    { value: 'Freelancer', label: 'Freelancer' },
-    { value: 'Retail', label: 'Retail' },
-    { value: 'Other', label: 'Other' }
+    { value: 'ArchitectOrEngineer', label: 'Architect or Engineer' },
+    { value: 'BusinessAnalystAccountantOrFinancialAdvisor', label: 'Business Analyst / Accountant / Financial Advisor' },
+    { value: 'CommunityAndSocialServicesWorker', label: 'Community & Social Services Worker' },
+    { value: 'ConstructionMechanicOrMaintenanceWorker', label: 'Construction / Mechanic / Maintenance Worker' },
+    { value: 'Doctor', label: 'Doctor' },
+    { value: 'Educator', label: 'Educator' },
+    { value: 'EntertainmentSportsArtsOrMedia', label: 'Entertainment / Sports / Arts / Media' },
+    { value: 'ExecutiveOrManager', label: 'Executive or Manager' },
+    { value: 'FarmerFishermanForestWorker', label: 'Farmer / Fisherman / Forest Worker' },
+    { value: 'FoodServiceWorker', label: 'Food Service Worker' },
+    { value: 'GigWorker', label: 'Gig Worker' },
+    { value: 'HospitalityOfficeOrAdministrativeSupportWorker', label: 'Hospitality / Office / Administrative Support' },
+    { value: 'HouseholdManager', label: 'Household Manager' },
+    { value: 'JanitorHousekeeperLandscaper', label: 'Janitor / Housekeeper / Landscaper' },
+    { value: 'Lawyer', label: 'Lawyer' },
+    { value: 'ManufacturingOrProductionWorker', label: 'Manufacturing or Production Worker' },
+    { value: 'MilitaryOrPublicSafety', label: 'Military or Public Safety' },
+    { value: 'NurseHealthcareTechnicianOrHealthcareSupportWorker', label: 'Nurse / Healthcare Technician / Support Worker' },
+    { value: 'PersonalCareOrServiceWorker', label: 'Personal Care or Service Worker' },
+    { value: 'PilotDriverOperator', label: 'Pilot / Driver / Operator' },
+    { value: 'SalesRepresentativeBrokerAgent', label: 'Sales Representative / Broker / Agent' },
+    { value: 'ScientistOrTechnologist', label: 'Scientist or Technologist' },
+    { value: 'Student', label: 'Student' }
   ];
 
   // Annual income options - Unit API enum values
@@ -110,7 +122,56 @@ export default function OnboardingStep4() {
     }));
   };
 
+  const isIdentityFilled = useMemo(() => {
+    if (formData.idType === 'ssn') {
+      return Boolean(formData.ssn && formData.ssn.trim());
+    }
+    if (formData.idType === 'passport') {
+      return Boolean(formData.passportNumber && formData.passportNumber.trim());
+    }
+    return false;
+  }, [formData.idType, formData.ssn, formData.passportNumber]);
+
+  const isFormComplete = useMemo(() => {
+    const monthlyIncomeValue = Number(formData.monthlyIncome);
+
+    return Boolean(
+      formData.fullName && formData.fullName.trim() &&
+      formData.phone && formData.phone.trim() &&
+      formData.dateOfBirth &&
+      formData.addressStreet && formData.addressStreet.trim() &&
+      formData.addressCity && formData.addressCity.trim() &&
+      formData.addressState && formData.addressState.trim() &&
+      formData.addressPostalCode && formData.addressPostalCode.trim() &&
+      formData.occupation &&
+      formData.sourceOfIncome &&
+      formData.annualIncome &&
+      monthlyIncomeValue > 0 &&
+      isIdentityFilled
+    );
+  }, [
+    formData.fullName,
+    formData.phone,
+    formData.dateOfBirth,
+    formData.addressStreet,
+    formData.addressCity,
+    formData.addressState,
+    formData.addressPostalCode,
+    formData.occupation,
+    formData.sourceOfIncome,
+    formData.annualIncome,
+    formData.monthlyIncome,
+    isIdentityFilled
+  ]);
+
   const handleContinue = async () => {
+    setAttemptedSubmit(true);
+
+    if (!isFormComplete) {
+      toast.error('Please complete all required fields before continuing.');
+      return;
+    }
+
     // Basic validation
     if (!formData.fullName.trim()) {
       toast.error('Please enter your full name');
@@ -563,7 +624,7 @@ export default function OnboardingStep4() {
               </div>
               
               <div>
-                <label className="block text-sm font-medium text-gray-700 mb-2">Monthly Income</label>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Monthly Income *</label>
                 <div className="relative">
                   <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500">$</span>
                   <input
@@ -641,7 +702,7 @@ export default function OnboardingStep4() {
             </div>
             <button 
               onClick={handleContinue}
-              disabled={loading}
+              disabled={loading || !isFormComplete}
               className="inline-flex items-center justify-center px-5 py-2 rounded-lg bg-gradient-to-r from-purple-600 to-purple-800 text-white text-sm font-semibold hover:from-purple-700 hover:to-purple-900 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {loading ? (
@@ -656,6 +717,11 @@ export default function OnboardingStep4() {
               )}
             </button>
           </div>
+          {!isFormComplete && attemptedSubmit && !loading && (
+            <div className="max-w-6xl mx-auto px-6 pb-3 text-xs text-red-500">
+              Please fill out all required fields to continue.
+            </div>
+          )}
         </div>
       </div>
     </div>

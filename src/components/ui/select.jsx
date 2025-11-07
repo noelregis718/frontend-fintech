@@ -6,6 +6,19 @@ const SelectContext = React.createContext(null);
 const Select = React.forwardRef(({ className, children, value, onValueChange }, ref) => {
   const [open, setOpen] = useState(false);
   const [selectedLabel, setSelectedLabel] = useState("");
+  const internalRef = React.useRef(null);
+
+  const setRefs = React.useCallback(
+    (node) => {
+      internalRef.current = node;
+      if (typeof ref === "function") {
+        ref(node);
+      } else if (ref) {
+        ref.current = node;
+      }
+    },
+    [ref]
+  );
 
   const handleSelect = (newValue, label) => {
     if (onValueChange) onValueChange(newValue);
@@ -18,8 +31,26 @@ const Select = React.forwardRef(({ className, children, value, onValueChange }, 
     [value, open, selectedLabel]
   );
 
+  useEffect(() => {
+    if (!open) return;
+
+    const handlePointerDown = (event) => {
+      if (internalRef.current && !internalRef.current.contains(event.target)) {
+        setOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("touchstart", handlePointerDown);
+
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("touchstart", handlePointerDown);
+    };
+  }, [open]);
+
   return (
-    <div ref={ref} className={cn("relative w-full", className)}>
+    <div ref={setRefs} className={cn("relative w-full", className)}>
       <SelectContext.Provider value={ctx}>{children}</SelectContext.Provider>
     </div>
   );

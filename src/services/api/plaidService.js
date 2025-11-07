@@ -156,12 +156,23 @@ export class PlaidService {
 				message: 'Transactions synced successfully'
 			};
 		} catch (error) {
-			console.error('❌ PlaidService.syncItemTransactions - Error:', error.response?.data || error.message);
+			const responseData = error.response?.data;
+			// Some backend deployments return HTTP 400 with a success payload (synced 0, etc.)
+			if (responseData && responseData.success) {
+				console.warn('⚠️ PlaidService.syncItemTransactions - HTTP', error.response?.status, 'but payload reports success. Treating as success.', responseData);
+				return {
+					success: true,
+					data: responseData.data || responseData,
+					message: responseData.message || 'Transactions synced successfully (non-200 response)'
+				};
+			}
+			
+			console.error('❌ PlaidService.syncItemTransactions - Error:', responseData || error.message);
 			
 			return {
 				success: false,
 				data: null,
-				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to sync transactions'
+				error: responseData?.error_message || responseData?.message || error.message || 'Failed to sync transactions'
 			};
 		}
 	}

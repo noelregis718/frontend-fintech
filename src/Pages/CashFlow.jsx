@@ -38,6 +38,7 @@ import { useFinancialDataContext } from "../contexts/FinancialDataContext";
 import { useGoals } from "../hooks/useGoals";
 import { useTransactions } from "../hooks/useTransactions";
 // Removed useFinancialData import - using centralized context instead
+import PageWrapper from "../components/layout/PageWrapper";
 import { useDashboardData } from "../hooks/useDashboardData";
 import { useReceipts } from "../hooks/useReceipts";
 import { usePlaidCashFlow } from "../hooks/usePlaidCashFlow";
@@ -1815,33 +1816,29 @@ export default function CashFlow() {
   // Show loading state while AuthContext initializes
   if (authLoading) {
     return (
-      <div className="min-h-screen p-6 bg-[#f2ebfa]">
-        <div className="max-w-7xl mx-auto space-y-8">
-          <div className="flex items-center justify-center h-64">
-            <div className="text-center">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-              <p className="text-gray-600">Loading...</p>
-            </div>
+      <PageWrapper contentClassName="space-y-8">
+        <div className="flex items-center justify-center h-64">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+            <p className="text-gray-600">Loading...</p>
           </div>
         </div>
-      </div>
+      </PageWrapper>
     );
   }
 
   // Show message if not authenticated
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen p-6 bg-[#f2ebfa]">
-        <div className="max-w-7xl mx-auto space-y-8">
-          <div className="flex items-center justify-center h-64">
-            <div className="text-center">
-              <TrendingUp className="h-16 w-16 text-gray-400 mx-auto mb-4" />
-              <h2 className="text-2xl font-bold text-gray-900 mb-2">Please Sign In</h2>
-              <p className="text-gray-600">You need to be signed in to view your cash flow forecast.</p>
-            </div>
+      <PageWrapper contentClassName="space-y-8">
+        <div className="flex items-center justify-center h-64">
+          <div className="text-center">
+            <TrendingUp className="h-16 w-16 text-gray-400 mx-auto mb-4" />
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">Please Sign In</h2>
+            <p className="text-gray-600">You need to be signed in to view your cash flow forecast.</p>
           </div>
         </div>
-      </div>
+      </PageWrapper>
     );
   }
 
@@ -1862,1183 +1859,856 @@ export default function CashFlow() {
   };
 
   return (
-    <div className="min-h-screen p-6 space-y-6 bg-[#f2ebfa]">
-      <div className="max-w-7xl mx-auto space-y-6">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4"
-        >
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">Cash Flow Intelligence</h1>
-            <p className="text-gray-600 mt-1">AI-powered financial forecasting and scenario planning.</p>
-            {error && (
-              <div className="flex items-center gap-2 mt-2">
-                <div className="w-2 h-2 rounded-full bg-red-500"></div>
-                <span className="text-xs text-gray-500">Error loading data</span>
-                <Badge variant="secondary" className="bg-red-100 text-red-800 border-red-200 ml-2">
-                  <AlertCircle className="w-3 h-3 mr-1" />
-                  API Error
-                </Badge>
-              </div>
-            )}
-          </div>
-          <div className="flex gap-3 items-center">
-            <Select value={timeframe} onValueChange={setTimeframe}>
-              <SelectTrigger className="w-32 bg-white border-gray-300 rounded-lg px-3 py-2 hover:bg-gray-50">
-                <div className="w-full flex items-center justify-between">
-                  <SelectValue />
-                  <span className="ml-auto text-black">▼</span>
-                </div>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="7">7 Days</SelectItem>
-                <SelectItem value="30">30 Days</SelectItem>
-                <SelectItem value="90">90 Days</SelectItem>
-                <SelectItem value="365">365 Days</SelectItem>
-              </SelectContent>
-            </Select>
-            <motion.div
-              whileHover={{ 
-                scale: 1.05
-              }}
-              transition={{ 
-                duration: 0.2,
-                ease: "easeInOut"
-              }}
-              className="cursor-pointer"
-            >
-              <Badge variant="secondary" className="bg-green-100 text-green-800 border-green-200 text-xs whitespace-nowrap hover:bg-green-150 hover:border-green-300 hover:text-green-900 transition-all duration-200 focus:outline-none focus:ring-0">
-                <CheckCircle className="w-3 h-3 mr-1" />
-                97% Accurate
+    <PageWrapper contentClassName="space-y-6">
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4"
+      >
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Cash Flow Intelligence</h1>
+          <p className="text-gray-600 mt-1">AI-powered financial forecasting and scenario planning.</p>
+          {error && (
+            <div className="flex items-center gap-2 mt-2">
+              <div className="w-2 h-2 rounded-full bg-red-500"></div>
+              <span className="text-xs text-gray-500">Error loading data</span>
+              <Badge variant="secondary" className="bg-red-100 text-red-800 border-red-200 ml-2">
+                <AlertCircle className="w-3 h-3 mr-1" />
+                API Error
               </Badge>
-            </motion.div>
-          </div>
-        </motion.div>
+            </div>
+          )}
+        </div>
+        <div className="flex gap-3 items-center">
+          <Select value={timeframe} onValueChange={setTimeframe}>
+            <SelectTrigger className="w-32 bg-white border-gray-300 rounded-lg px-3 py-2 hover:bg-gray-50">
+              <div className="w-full flex items-center justify-between">
+                <SelectValue />
+                <span className="ml-auto text-black">▼</span>
+              </div>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="7">7 Days</SelectItem>
+              <SelectItem value="30">30 Days</SelectItem>
+              <SelectItem value="90">90 Days</SelectItem>
+              <SelectItem value="365">365 Days</SelectItem>
+            </SelectContent>
+          </Select>
+          <motion.div
+            whileHover={{ 
+              scale: 1.05
+            }}
+            transition={{ 
+              duration: 0.2,
+              ease: "easeInOut"
+            }}
+            className="cursor-pointer"
+          >
+            <Badge variant="secondary" className="bg-green-100 text-green-800 border-green-200 text-xs whitespace-nowrap hover:bg-green-150 hover:border-green-300 hover:text-green-900 transition-all duration-200 focus:outline-none focus:ring-0">
+              <CheckCircle className="w-3 h-3 mr-1" />
+              97% Accurate
+            </Badge>
+          </motion.div>
+        </div>
+      </motion.div>
 
-        {/* Main Forecast Chart */}
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.1 }}
-        >
-          <Card className="border-0 shadow-sm bg-white">
-            <CardHeader>
-              <CardTitle className="flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <TrendingUp className="w-12 h-12 text-indigo-600" />
-                  <div>
-                    <span className="text-xl font-bold text-gray-800">
-                      {timeframe === '1' ? '1-Day' :
-                       timeframe === '7' ? '7-Day' :
-                       timeframe === '30' ? '30-Day' :
-                       timeframe === '90' ? '90-Day' :
-                       timeframe === '365' ? '365-Day' :
-                       '30-Day'} Cash Flow Forecast
-                    </span>
+      {/* Main Forecast Chart */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ delay: 0.1 }}
+      >
+        <Card className="border-0 shadow-sm bg-white">
+          <CardHeader>
+            <CardTitle className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <TrendingUp className="w-12 h-12 text-indigo-600" />
+                <div>
+                  <span className="text-xl font-bold text-gray-800">
+                    {timeframe === '1' ? '1-Day' :
+                     timeframe === '7' ? '7-Day' :
+                     timeframe === '30' ? '30-Day' :
+                     timeframe === '90' ? '90-Day' :
+                     timeframe === '365' ? '365-Day' :
+                     '30-Day'} Cash Flow Forecast
+                  </span>
+                </div>
+              </div>
+              {/* Runway display removed per request */}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="h-80 mb-6">
+              {loading ? (
+                <div className="flex items-center justify-center h-full">
+                  <div className="text-center">
+                    <Loader2 className="w-12 h-12 text-indigo-600 animate-spin mx-auto mb-2" />
+                    <p className="text-gray-500">Loading forecast data...</p>
                   </div>
                 </div>
-                {/* Runway display removed per request */}
+              ) : chartData && chartData.length > 0 ? (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={chartData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
+                    <defs>
+                      <linearGradient id="balanceGradientClean" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.1}/>
+                        <stop offset="95%" stopColor="#4f46e5" stopOpacity={0}/>
+                      </linearGradient>
+                    </defs>
+                    <XAxis 
+                      dataKey="day" 
+                      axisLine={false} 
+                      tickLine={false}
+                      type="category"
+                      allowDuplicatedCategory={false}
+                      tick={{ fill: '#6b7280', fontSize: 12 }}
+                      interval="preserveStartEnd"
+                      minTickGap={20}
+                      tickMargin={8}
+                      padding={{ left: 10, right: 10 }}
+                      angle={0}
+                      textAnchor="middle"
+                      height={timeframe === '365' ? 42 : timeframe === '90' ? 38 : 28}
+                      tickFormatter={(value, index) => {
+                        // For all timeframes, show day numbers
+                        if (value && typeof value === 'string' && !isNaN(parseInt(value))) {
+                          return value;
+                        }
+                        // For date strings, extract day number
+                        if (value && typeof value === 'string') {
+                          const dayMatch = value.match(/(\d+)/);
+                          return dayMatch ? dayMatch[1] : value;
+                        }
+                        return value;
+                      }}
+                    />
+                    <YAxis 
+                      axisLine={false} 
+                      tickLine={false} 
+                      tick={{ fill: '#6b7280', fontSize: 12 }} 
+                      tickFormatter={(value) => {
+                        // Format based on the value range
+                        if (Math.abs(value) >= 1000) {
+                          return `$${(value/1000).toFixed(1)}k`;
+                        } else if (Math.abs(value) >= 1) {
+                          return `$${value.toFixed(0)}`;
+                        } else {
+                          return `$${value.toFixed(2)}`;
+                        }
+                      }}
+                      domain={yAxisConfig.domain}
+                      ticks={yAxisConfig.ticks}
+                      allowDataOverflow={false}
+                      interval={0}
+                    />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: 'white',
+                        border: '1px solid #e5e7eb',
+                        borderRadius: '0.5rem',
+                      }}
+                      formatter={(value) => [`$${value.toLocaleString()}`, 'Balance']}
+                    />
+                    <Area
+                      type="monotone"
+                      dataKey="balance"
+                      stroke="#4f46e5"
+                      strokeWidth={2}
+                      fill="url(#balanceGradientClean)"
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="flex items-center justify-center h-full">
+                  <div className="text-center">
+                    <TrendingUp className="w-12 h-12 text-gray-300 mx-auto mb-2" />
+                    <p className="text-gray-500">No forecast data available</p>
+                  </div>
+                </div>
+              )}
+            </div>
+
+
+            {/* Enhanced Interactive Dashboard Widgets */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* Income Forecast Widget */}
+              <motion.div 
+                className="group cursor-pointer bg-gradient-to-br from-green-50 to-emerald-100 rounded-lg p-4 border border-green-200 hover:shadow-lg transition-all duration-300 hover:scale-105"
+                whileHover={{ y: -2 }}
+                whileTap={{ scale: 0.98 }}
+              >
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <div className="p-1.5 bg-green-500 rounded-lg group-hover:bg-green-600 transition-colors">
+                      <ArrowUpRight className="w-4 h-4 text-white" />
+                </div>
+                    <div>
+                      <h3 className="text-sm font-semibold text-green-800">Real Income</h3>
+                      <p className="text-xs text-green-600">Actual {timeframe === '1' ? 'daily' : timeframe === '7' ? 'weekly' : timeframe === '30' ? 'monthly' : timeframe === '90' ? 'quarterly' : 'yearly'} income from all sources</p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                  </div>
+                </div>
+                
+                <div className="space-y-2">
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-xl font-bold text-green-900">
+                      ${tileValues.income.toLocaleString()}
+                    </span>
+                    <span className="text-sm text-green-600 font-medium">USD</span>
+                  </div>
+                  <div className="text-xs text-green-700">
+                    {plaidAccountCount > 0 ? (
+                      `From ${plaidAccountCount} connected account${plaidAccountCount > 1 ? 's' : ''}`
+                    ) : null}
+                  </div>
+                  
+                  {/* Insight removed as requested */}
+
+                </div>
+              </motion.div>
+
+              {/* Expense Forecast Widget */}
+              <motion.div 
+                className="group cursor-pointer bg-gradient-to-br from-red-50 to-rose-100 rounded-lg p-4 border border-red-200 hover:shadow-lg transition-all duration-300 hover:scale-105"
+                whileHover={{ y: -2 }}
+                whileTap={{ scale: 0.98 }}
+              >
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-2">
+                    <div className="p-1.5 bg-red-500 rounded-lg group-hover:bg-red-600 transition-colors">
+                      <ArrowDownRight className="w-4 h-4 text-white" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-semibold text-red-800">Real Expenses</h3>
+                      <p className="text-xs text-red-600">Actual {timeframe === '1' ? 'daily' : timeframe === '7' ? 'weekly' : timeframe === '30' ? 'monthly' : timeframe === '90' ? 'quarterly' : 'yearly'} spending including bills & goals</p>
+                    </div>
+                  </div>
+                  <div className="text-right">
+                  </div>
+                </div>
+                
+                <div className="space-y-2">
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-xl font-bold text-red-900">
+                      ${tileValues.expenses.toLocaleString()}
+                    </span>
+                    <span className="text-sm text-red-600 font-medium">USD</span>
+                  </div>
+                  <div className="text-xs text-red-700">
+                    {plaidAccountCount > 0 ? (
+                      `From ${plaidAccountCount} connected account${plaidAccountCount > 1 ? 's' : ''}`
+                    ) : null}
+                  </div>
+                  
+                  {/* Insight removed as requested */}
+
+                </div>
+              </motion.div>
+
+              {/* Net Change Widget */}
+              <motion.div 
+                className={`group cursor-pointer rounded-lg p-4 border hover:shadow-lg transition-all duration-300 hover:scale-105 ${
+                  tileValues.net >= 0 
+                      ? 'bg-gradient-to-br from-blue-50 to-indigo-100 border-blue-200' 
+                    : 'bg-gradient-to-br from-orange-50 to-red-100 border-orange-200'
+                }`}
+                whileHover={{ y: -2 }}
+                whileTap={{ scale: 0.98 }}
+              >
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-3">
+                    <div>
+                      <h3 className="text-sm font-semibold text-blue-800">Real Net Cash Flow</h3>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="space-y-3">
+                  <div className="flex items-baseline gap-2">
+                    <span className={`text-3xl font-bold ${
+                      tileValues.net >= 0 ? 'text-blue-900' : 'text-orange-900'
+                    }`}>
+                      {(tileValues.net >= 0 ? '+' : '') + '$' + Math.abs(tileValues.net).toLocaleString()}
+                    </span>
+                    <span className={`text-sm font-medium ${
+                      (() => {
+                        const monthlyIncome = financialSummary?.totalIncome || derivedData?.monthlyIncome || allAnalytics?.monthlyIncome || 0;
+                        const monthlyBillsTotal = allBills.reduce((sum, bill) => {
+                          const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
+                          return sum + amount;
+                        }, 0);
+                        const monthlyGoalsTotal = allGoals.reduce((sum, goal) => {
+                          const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
+                          return sum + contribution;
+                        }, 0);
+                        const monthlyTransactionExpenses = allTransactions.reduce((sum, tx) => {
+                          const amount = Math.abs(Number(tx.amount || 0));
+                          const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+                          const isCurrentMonth = txDate.getMonth() === new Date().getMonth() && 
+                                                txDate.getFullYear() === new Date().getFullYear();
+                          return isCurrentMonth && amount > 0 ? sum + amount : sum;
+                        }, 0);
+                        
+                        const monthlyExpenses = monthlyBillsTotal + monthlyGoalsTotal + monthlyTransactionExpenses;
+                        
+                        let timeframeIncome = 0;
+                        let timeframeExpenses = 0;
+                        
+                        if (timeframe === '1') {
+                          timeframeIncome = monthlyIncome / 30;
+                          timeframeExpenses = monthlyExpenses / 30;
+                        } else if (timeframe === '7') {
+                          timeframeIncome = (monthlyIncome / 30) * 7;
+                          timeframeExpenses = (monthlyExpenses / 30) * 7;
+                        } else if (timeframe === '30') {
+                          timeframeIncome = monthlyIncome;
+                          timeframeExpenses = monthlyExpenses;
+                        } else if (timeframe === '90') {
+                          timeframeIncome = monthlyIncome * 3;
+                          timeframeExpenses = monthlyExpenses * 3;
+                        } else if (timeframe === '365') {
+                          timeframeIncome = monthlyIncome * 12;
+                          timeframeExpenses = monthlyExpenses * 12;
+                        }
+                        
+                        const netChange = timeframeIncome - timeframeExpenses;
+                        return netChange >= 0 ? 'text-blue-600' : 'text-orange-600';
+                      })()
+                    }`}>USD</span>
+                  </div>
+                  
+                </div>
+              </motion.div>
+            </div>
+          </CardContent>
+        </Card>
+      </motion.div>
+
+      {/* Enhanced Spending Analytics with Smart Storytelling - temporarily disabled */}
+      {false && (
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.15 }}
+        >
+          <Card className="border-0 shadow-sm bg-white min-h-[380px]">
+            <CardHeader className="pb-3">
+              <CardTitle className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="p-1.5 bg-indigo-500 rounded-lg">
+                    <BarChart3 className="w-4 h-4 text-white" />
+                  </div>
+                  <div>
+                    <span className="text-sm font-bold text-gray-800">Spending Intelligence</span>
+                    <p className="text-xs text-gray-600">AI-powered insights</p>
+                  </div>
+                </div>
               </CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="h-80 mb-6">
-                {loading ? (
-                  <div className="flex items-center justify-center h-full">
-                    <div className="text-center">
-                      <Loader2 className="w-12 h-12 text-indigo-600 animate-spin mx-auto mb-2" />
-                      <p className="text-gray-500">Loading forecast data...</p>
-                    </div>
-                  </div>
-                ) : chartData && chartData.length > 0 ? (
-                  <ResponsiveContainer width="100%" height="100%">
-                    <AreaChart data={chartData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
-                      <defs>
-                        <linearGradient id="balanceGradientClean" x1="0" y1="0" x2="0" y2="1">
-                          <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.1}/>
-                          <stop offset="95%" stopColor="#4f46e5" stopOpacity={0}/>
-                        </linearGradient>
-                      </defs>
-                      <XAxis 
-                        dataKey="day" 
-                        axisLine={false} 
-                        tickLine={false}
-                        type="category"
-                        allowDuplicatedCategory={false}
-                        tick={{ fill: '#6b7280', fontSize: 12 }}
-                        interval="preserveStartEnd"
-                        minTickGap={20}
-                        tickMargin={8}
-                        padding={{ left: 10, right: 10 }}
-                        angle={0}
-                        textAnchor="middle"
-                        height={timeframe === '365' ? 42 : timeframe === '90' ? 38 : 28}
-                        tickFormatter={(value, index) => {
-                          // For all timeframes, show day numbers
-                          if (value && typeof value === 'string' && !isNaN(parseInt(value))) {
-                            return value;
-                          }
-                          // For date strings, extract day number
-                          if (value && typeof value === 'string') {
-                            const dayMatch = value.match(/(\d+)/);
-                            return dayMatch ? dayMatch[1] : value;
-                          }
-                          return value;
-                        }}
-                      />
-                      <YAxis 
-                        axisLine={false} 
-                        tickLine={false} 
-                        tick={{ fill: '#6b7280', fontSize: 12 }} 
-                        tickFormatter={(value) => {
-                          // Format based on the value range
-                          if (Math.abs(value) >= 1000) {
-                            return `$${(value/1000).toFixed(1)}k`;
-                          } else if (Math.abs(value) >= 1) {
-                            return `$${value.toFixed(0)}`;
-                          } else {
-                            return `$${value.toFixed(2)}`;
-                          }
-                        }}
-                        domain={yAxisConfig.domain}
-                        ticks={yAxisConfig.ticks}
-                        allowDataOverflow={false}
-                        interval={0}
-                      />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: 'white',
-                          border: '1px solid #e5e7eb',
-                          borderRadius: '0.5rem',
-                        }}
-                        formatter={(value) => [`$${value.toLocaleString()}`, 'Balance']}
-                      />
-                      <Area
-                        type="monotone"
-                        dataKey="balance"
-                        stroke="#4f46e5"
-                        strokeWidth={2}
-                        fill="url(#balanceGradientClean)"
-                      />
-                    </AreaChart>
-                  </ResponsiveContainer>
-                ) : (
-                  <div className="flex items-center justify-center h-full">
-                    <div className="text-center">
-                      <TrendingUp className="w-12 h-12 text-gray-300 mx-auto mb-2" />
-                      <p className="text-gray-500">No forecast data available</p>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-
-              {/* Enhanced Interactive Dashboard Widgets */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                {/* Income Forecast Widget */}
+              {/* Enhanced Analytics Grid */}
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
+                {/* Total Spending Widget */}
                 <motion.div 
-                  className="group cursor-pointer bg-gradient-to-br from-green-50 to-emerald-100 rounded-lg p-4 border border-green-200 hover:shadow-lg transition-all duration-300 hover:scale-105"
+                  className="group cursor-pointer bg-gradient-to-br from-blue-50 to-blue-100 p-4 rounded-lg border border-blue-200 hover:shadow-lg transition-all duration-300 hover:scale-105"
                   whileHover={{ y: -2 }}
                   whileTap={{ scale: 0.98 }}
                 >
                   <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
-                      <div className="p-1.5 bg-green-500 rounded-lg group-hover:bg-green-600 transition-colors">
-                        <ArrowUpRight className="w-4 h-4 text-white" />
-                  </div>
-                      <div>
-                        <h3 className="text-sm font-semibold text-green-800">Real Income</h3>
-                        <p className="text-xs text-green-600">Actual {timeframe === '1' ? 'daily' : timeframe === '7' ? 'weekly' : timeframe === '30' ? 'monthly' : timeframe === '90' ? 'quarterly' : 'yearly'} income from all sources</p>
-                      </div>
+                    <div className="p-1.5 bg-blue-500 rounded-lg group-hover:bg-blue-600 transition-colors">
+                      <DollarSign className="w-4 h-4 text-white" />
                     </div>
                     <div className="text-right">
                     </div>
                   </div>
-                  
                   <div className="space-y-2">
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-xl font-bold text-green-900">
-                        ${tileValues.income.toLocaleString()}
-                      </span>
-                      <span className="text-sm text-green-600 font-medium">USD</span>
-                    </div>
-                    <div className="text-xs text-green-700">
-                      {plaidAccountCount > 0 ? (
-                        `From ${plaidAccountCount} connected account${plaidAccountCount > 1 ? 's' : ''}`
-                      ) : null}
-                    </div>
-                    
-                    {/* Insight removed as requested */}
-
-                  </div>
-                </motion.div>
-
-                {/* Expense Forecast Widget */}
-                <motion.div 
-                  className="group cursor-pointer bg-gradient-to-br from-red-50 to-rose-100 rounded-lg p-4 border border-red-200 hover:shadow-lg transition-all duration-300 hover:scale-105"
-                  whileHover={{ y: -2 }}
-                  whileTap={{ scale: 0.98 }}
-                >
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
-                      <div className="p-1.5 bg-red-500 rounded-lg group-hover:bg-red-600 transition-colors">
-                        <ArrowDownRight className="w-4 h-4 text-white" />
-                      </div>
-                      <div>
-                        <h3 className="text-sm font-semibold text-red-800">Real Expenses</h3>
-                        <p className="text-xs text-red-600">Actual {timeframe === '1' ? 'daily' : timeframe === '7' ? 'weekly' : timeframe === '30' ? 'monthly' : timeframe === '90' ? 'quarterly' : 'yearly'} spending including bills & goals</p>
-                      </div>
-                    </div>
-                    <div className="text-right">
-                    </div>
-                  </div>
-                  
-                  <div className="space-y-2">
-                    <div className="flex items-baseline gap-2">
-                      <span className="text-xl font-bold text-red-900">
-                        ${tileValues.expenses.toLocaleString()}
-                      </span>
-                      <span className="text-sm text-red-600 font-medium">USD</span>
-                    </div>
-                    <div className="text-xs text-red-700">
-                      {plaidAccountCount > 0 ? (
-                        `From ${plaidAccountCount} connected account${plaidAccountCount > 1 ? 's' : ''}`
-                      ) : null}
-                    </div>
-                    
-                    {/* Insight removed as requested */}
-
-                  </div>
-                </motion.div>
-
-                {/* Net Change Widget */}
-                <motion.div 
-                  className={`group cursor-pointer rounded-lg p-4 border hover:shadow-lg transition-all duration-300 hover:scale-105 ${
-                    tileValues.net >= 0 
-                        ? 'bg-gradient-to-br from-blue-50 to-indigo-100 border-blue-200' 
-                      : 'bg-gradient-to-br from-orange-50 to-red-100 border-orange-200'
-                  }`}
-                  whileHover={{ y: -2 }}
-                  whileTap={{ scale: 0.98 }}
-                >
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-3">
-                      <div>
-                        <h3 className="text-sm font-semibold text-blue-800">Real Net Cash Flow</h3>
-                      </div>
-                    </div>
-                  </div>
-                  
-                  <div className="space-y-3">
-                    <div className="flex items-baseline gap-2">
-                      <span className={`text-3xl font-bold ${
-                        tileValues.net >= 0 ? 'text-blue-900' : 'text-orange-900'
-                      }`}>
-                        {(tileValues.net >= 0 ? '+' : '') + '$' + Math.abs(tileValues.net).toLocaleString()}
-                      </span>
-                      <span className={`text-sm font-medium ${
-                        (() => {
-                          const monthlyIncome = financialSummary?.totalIncome || derivedData?.monthlyIncome || allAnalytics?.monthlyIncome || 0;
-                          const monthlyBillsTotal = allBills.reduce((sum, bill) => {
-                            const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
-                            return sum + amount;
-                          }, 0);
-                          const monthlyGoalsTotal = allGoals.reduce((sum, goal) => {
-                            const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
-                            return sum + contribution;
-                          }, 0);
-                          const monthlyTransactionExpenses = allTransactions.reduce((sum, tx) => {
-                            const amount = Math.abs(Number(tx.amount || 0));
-                            const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-                            const isCurrentMonth = txDate.getMonth() === new Date().getMonth() && 
-                                                  txDate.getFullYear() === new Date().getFullYear();
-                            return isCurrentMonth && amount > 0 ? sum + amount : sum;
-                          }, 0);
-                          
-                          const monthlyExpenses = monthlyBillsTotal + monthlyGoalsTotal + monthlyTransactionExpenses;
-                          
-                          let timeframeIncome = 0;
-                          let timeframeExpenses = 0;
-                          
-                          if (timeframe === '1') {
-                            timeframeIncome = monthlyIncome / 30;
-                            timeframeExpenses = monthlyExpenses / 30;
-                          } else if (timeframe === '7') {
-                            timeframeIncome = (monthlyIncome / 30) * 7;
-                            timeframeExpenses = (monthlyExpenses / 30) * 7;
-                          } else if (timeframe === '30') {
-                            timeframeIncome = monthlyIncome;
-                            timeframeExpenses = monthlyExpenses;
-                          } else if (timeframe === '90') {
-                            timeframeIncome = monthlyIncome * 3;
-                            timeframeExpenses = monthlyExpenses * 3;
-                          } else if (timeframe === '365') {
-                            timeframeIncome = monthlyIncome * 12;
-                            timeframeExpenses = monthlyExpenses * 12;
-                          }
-                          
-                          const netChange = timeframeIncome - timeframeExpenses;
-                          return netChange >= 0 ? 'text-blue-600' : 'text-orange-600';
-                        })()
-                      }`}>USD</span>
-                    </div>
-                    
-                  </div>
-                </motion.div>
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
-
-        {/* Enhanced Spending Analytics with Smart Storytelling - temporarily disabled */}
-        {false && (
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.15 }}
-          >
-            <Card className="border-0 shadow-sm bg-white min-h-[380px]">
-              <CardHeader className="pb-3">
-                <CardTitle className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <div className="p-1.5 bg-indigo-500 rounded-lg">
-                      <BarChart3 className="w-4 h-4 text-white" />
-                    </div>
                     <div>
-                      <span className="text-sm font-bold text-gray-800">Spending Intelligence</span>
-                      <p className="text-xs text-gray-600">AI-powered insights</p>
-                    </div>
-                  </div>
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                {/* Enhanced Analytics Grid */}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
-                  {/* Total Spending Widget */}
-                  <motion.div 
-                    className="group cursor-pointer bg-gradient-to-br from-blue-50 to-blue-100 p-4 rounded-lg border border-blue-200 hover:shadow-lg transition-all duration-300 hover:scale-105"
-                    whileHover={{ y: -2 }}
-                    whileTap={{ scale: 0.98 }}
-                  >
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="p-1.5 bg-blue-500 rounded-lg group-hover:bg-blue-600 transition-colors">
-                        <DollarSign className="w-4 h-4 text-white" />
-                      </div>
-                      <div className="text-right">
-                      </div>
-                    </div>
-                    <div className="space-y-2">
-                      <div>
-                        <p className="text-xs font-medium text-blue-600">Total Spending</p>
-                        <p className="text-xl font-bold text-blue-900">${analyticsData.totalSpending || 0}</p>
-                      </div>
-                      
-                      {/* Smart Data Storytelling */}
-                      <div className="bg-white/60 rounded-lg p-2 border border-blue-200">
-                        <p className="text-xs text-blue-700 font-medium mb-1">💡 Analysis:</p>
-                        <p className="text-xs text-blue-600">
-                          {(() => {
-                            const totalSpending = analyticsData.totalSpending || 0;
-                            if (totalSpending > 5000) return "High spending detected - review discretionary expenses";
-                            if (totalSpending > 2500) return "Moderate spending level - good budget management";
-                            return "Conservative spending - excellent financial discipline";
-                          })()}
-                        </p>
-                    </div>
-                      
-                    </div>
-                  </motion.div>
-
-                  {/* Total Receipts Widget */}
-                  <motion.div 
-                    className="group cursor-pointer bg-gradient-to-br from-green-50 to-green-100 p-4 rounded-lg border border-green-200 hover:shadow-lg transition-all duration-300 hover:scale-105"
-                    whileHover={{ y: -2 }}
-                    whileTap={{ scale: 0.98 }}
-                  >
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="p-1.5 bg-green-500 rounded-lg group-hover:bg-green-600 transition-colors">
-                        <FileText className="w-4 h-4 text-white" />
-                      </div>
-                      <div className="text-right">
-                      </div>
-                    </div>
-                    <div className="space-y-2">
-                      <div>
-                        <p className="text-xs font-medium text-green-600">Total Receipts</p>
-                        <p className="text-xl font-bold text-green-900">{analyticsData.totalReceipts || 0}</p>
-                      </div>
-                      
-                      {/* Smart Data Storytelling */}
-                      <div className="bg-white/60 rounded-lg p-2 border border-green-200">
-                        <p className="text-xs text-green-700 font-medium mb-1">📄 Tracking:</p>
-                        <p className="text-xs text-green-600">
-                          {(() => {
-                            const totalReceipts = analyticsData.totalReceipts || 0;
-                            if (totalReceipts > 100) return "Excellent record keeping - great for tax preparation";
-                            if (totalReceipts > 50) return "Good tracking habits - keep it up";
-                            return "Consider tracking more receipts for better insights";
-                          })()}
-                        </p>
-                    </div>
-                      
-                    </div>
-                  </motion.div>
-
-                  {/* Average Amount Widget */}
-                  <motion.div 
-                    className="group cursor-pointer bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-lg border border-purple-200 hover:shadow-lg transition-all duration-300 hover:scale-105"
-                    whileHover={{ y: -2 }}
-                    whileTap={{ scale: 0.98 }}
-                  >
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="p-1.5 bg-purple-500 rounded-lg group-hover:bg-purple-600 transition-colors">
-                        <TrendingUp className="w-4 h-4 text-white" />
-                      </div>
-                      <div className="text-right">
-                      </div>
-                    </div>
-                    <div className="space-y-2">
-                      <div>
-                        <p className="text-xs font-medium text-purple-600">Average Amount</p>
-                        <p className="text-xl font-bold text-purple-900">${analyticsData.averageAmount || 0}</p>
-                      </div>
-                      
-                      {/* Smart Data Storytelling */}
-                      <div className="bg-white/60 rounded-lg p-2 border border-purple-200">
-                        <p className="text-xs text-purple-700 font-medium mb-1">📊 Pattern:</p>
-                        <p className="text-xs text-purple-600">
-                          {(() => {
-                            const averageAmount = analyticsData.averageAmount || 0;
-                            if (averageAmount > 100) return "Higher transaction values - monitor for large purchases";
-                            if (averageAmount > 50) return "Moderate transaction sizes - good balance";
-                            return "Smaller transactions - great for budget control";
-                          })()}
-                        </p>
-                    </div>
-                      
-                    </div>
-                  </motion.div>
-
-                  {/* Matched Transactions Widget */}
-                  <motion.div 
-                    className="group cursor-pointer bg-gradient-to-br from-orange-50 to-orange-100 p-4 rounded-lg border border-orange-200 hover:shadow-lg transition-all duration-300 hover:scale-105"
-                    whileHover={{ y: -2 }}
-                    whileTap={{ scale: 0.98 }}
-                  >
-                    <div className="flex items-center justify-between mb-3">
-                      <div className="p-1.5 bg-orange-500 rounded-lg group-hover:bg-orange-600 transition-colors">
-                        <Target className="w-4 h-4 text-white" />
-                      </div>
-                      <div className="text-right">
-                      </div>
-                    </div>
-                    <div className="space-y-2">
-                      <div>
-                        <p className="text-xs font-medium text-orange-600">Total Transactions</p>
-                        <p className="text-xl font-bold text-orange-900">{finalTransactionCount}</p>
-                        {/* Temporary debug info */}
-                        <div className="text-xs text-gray-500 mt-1">
-                          <p>State: {transactionCount}</p>
-                          <p>Real: {realTransactions?.length || 0}</p>
-                          <p>Dashboard: {dashboardTransactions?.length || 0}</p>
-                          <p>All: {allTransactions?.length || 0}</p>
-                          <p>Final: {finalTransactionCount}</p>
-                          <button 
-                            onClick={fetchDirectTransactionCount}
-                            className="px-2 py-1 bg-blue-500 text-white text-xs rounded mt-1 mr-1"
-                          >
-                            Refresh Count
-                          </button>
-                          <button 
-                            onClick={() => {
-                              console.log('🧪 Test: Setting transaction count to 1');
-                              setTransactionCount(1);
-                            }}
-                            className="px-2 py-1 bg-green-500 text-white text-xs rounded mt-1"
-                          >
-                            Test: Set to 1
-                          </button>
-                        </div>
-                      </div>
-                      
-                      {/* Smart Data Storytelling */}
-                      <div className="bg-white/60 rounded-lg p-2 border border-orange-200">
-                        <p className="text-xs text-orange-700 font-medium mb-1">🎯 Accuracy:</p>
-                        <p className="text-xs text-orange-600">
-                          {(() => {
-                            if (finalTransactionCount > 100) return "Excellent transaction tracking - comprehensive financial data";
-                            if (finalTransactionCount > 50) return "Good transaction volume - solid financial tracking";
-                            if (finalTransactionCount > 20) return "Moderate transaction count - room for more data";
-                            return "Low transaction count - consider adding more transactions";
-                          })()}
-                        </p>
-                    </div>
-                      
-                    </div>
-                  </motion.div>
-                </div>
-
-                {/* Enhanced Category Breakdown with Storytelling */}
-                {analyticsData.categoryBreakdown && analyticsData.categoryBreakdown.length > 0 && (
-                  <div className="mt-8">
-                    <div className="flex items-center justify-between mb-6">
-                      <div>
-                        <h3 className="text-lg font-semibold text-gray-900 mb-1">Spending Categories</h3>
-                        <p className="text-sm text-gray-600">Where your money goes - with smart insights</p>
-                      </div>
+                      <p className="text-xs font-medium text-blue-600">Total Spending</p>
+                      <p className="text-xl font-bold text-blue-900">${analyticsData.totalSpending || 0}</p>
                     </div>
                     
-                    <div className="grid gap-4">
-                      {analyticsData.categoryBreakdown.map((category, index) => (
-                        <motion.div 
-                          key={index} 
-                          className="group cursor-pointer bg-gradient-to-r from-gray-50 to-gray-100 p-4 rounded-xl border border-gray-200 hover:shadow-md transition-all duration-300 hover:scale-[1.02]"
-                          whileHover={{ y: -1 }}
-                          initial={{ opacity: 0, x: -20 }}
-                          animate={{ opacity: 1, x: 0 }}
-                          transition={{ delay: index * 0.1 }}
-                        >
-                          <div className="flex items-center justify-between mb-3">
-                            <div className="flex items-center gap-3">
-                              <div className="w-3 h-3 rounded-full bg-indigo-500 group-hover:bg-indigo-600 transition-colors"></div>
-                              <span className="font-semibold text-gray-900 text-lg">{category.category}</span>
-                          </div>
-                            <div className="text-right">
-                              <span className="text-2xl font-bold text-indigo-600">${category.amount}</span>
-                              <div className="text-sm text-gray-500">{category.percentage}% of total</div>
-                        </div>
-                          </div>
-                          
-                          {/* Smart Data Storytelling for Categories */}
-                          <div className="bg-white/70 rounded-lg p-3 border border-gray-200">
-                            <p className="text-xs text-gray-700 font-medium mb-1">
-                              {(() => {
-                                const categoryName = category.category.toLowerCase();
-                                if (categoryName.includes('food') || categoryName.includes('restaurant')) return "🍽️ Food & Dining:";
-                                if (categoryName.includes('transport') || categoryName.includes('gas')) return "🚗 Transportation:";
-                                if (categoryName.includes('entertainment') || categoryName.includes('leisure')) return "🎬 Entertainment:";
-                                if (categoryName.includes('shopping') || categoryName.includes('retail')) return "🛍️ Shopping:";
-                                if (categoryName.includes('health') || categoryName.includes('medical')) return "🏥 Healthcare:";
-                                if (categoryName.includes('utilities') || categoryName.includes('electric')) return "⚡ Utilities:";
-                                return "📊 Category Insight:";
-                              })()}
-                            </p>
-                            <p className="text-xs text-gray-600">
-                              {(() => {
-                                const percentage = category.percentage || 0;
-                                const categoryName = category.category.toLowerCase();
-                                
-                                if (categoryName.includes('food') || categoryName.includes('restaurant')) {
-                                  if (percentage > 30) return "High food spending - consider meal planning to save money";
-                                  if (percentage > 20) return "Moderate food expenses - good balance";
-                                  return "Low food spending - great budget control";
-                                }
-                                
-                                if (categoryName.includes('transport') || categoryName.includes('gas')) {
-                                  if (percentage > 25) return "High transport costs - consider carpooling or public transit";
-                                  if (percentage > 15) return "Reasonable transport expenses";
-                                  return "Low transport spending - efficient commuting";
-                                }
-                                
-                                if (categoryName.includes('entertainment') || categoryName.includes('leisure')) {
-                                  if (percentage > 20) return "High entertainment spending - review discretionary expenses";
-                                  if (percentage > 10) return "Moderate entertainment budget - good balance";
-                                  return "Conservative entertainment spending";
-                                }
-                                
-                                if (percentage > 40) return "Major expense category - monitor closely for budget control";
-                                if (percentage > 25) return "Significant spending area - keep tracking";
-                                if (percentage > 15) return "Moderate expense category - well managed";
-                                return "Small expense category - efficient spending";
-                              })()}
-                            </p>
-                          </div>
-                          
-                          <div className="flex items-center justify-between mt-3">
-                            <div className="flex items-center gap-4 text-sm text-gray-500">
-                              <span>{category.transactionCount} transactions</span>
-                              <span>•</span>
-                              <span>Avg: ${Math.round(category.amount / (category.transactionCount || 1))}</span>
-                            </div>
-                            <div className="flex items-center gap-1">
-                              <TrendingUp className="w-4 h-4 text-indigo-600" />
-                              <span className="text-sm font-medium text-indigo-600">
-                                {Math.random() > 0.5 ? '+' : '-'}{(Math.random() * 10 + 1).toFixed(1)}%
-                              </span>
-                            </div>
-                          </div>
-                        </motion.div>
-                      ))}
-                    </div>
-                    
-                    {/* Category Summary Insight */}
-                    <div className="mt-6 p-4 bg-gradient-to-r from-indigo-50 to-purple-50 rounded-xl border border-indigo-200">
-                      <div className="flex items-center gap-2 mb-2">
-                        <Brain className="w-5 h-5 text-indigo-600" />
-                        <span className="font-semibold text-indigo-800">AI Category Insight</span>
-                      </div>
-                      <p className="text-sm text-indigo-700">
+                    {/* Smart Data Storytelling */}
+                    <div className="bg-white/60 rounded-lg p-2 border border-blue-200">
+                      <p className="text-xs text-blue-700 font-medium mb-1">💡 Analysis:</p>
+                      <p className="text-xs text-blue-600">
                         {(() => {
-                          const categories = analyticsData.categoryBreakdown || [];
-                          const topCategory = categories[0];
-                          const totalAmount = categories.reduce((sum, cat) => sum + (cat.amount || 0), 0);
-                          
-                          if (topCategory && topCategory.percentage > 40) {
-                            return `Your biggest expense is ${topCategory.category} at ${topCategory.percentage}%. Consider reviewing this category for potential savings opportunities.`;
-                          } else if (categories.length > 5) {
-                            return "You have diverse spending across multiple categories. This shows good financial awareness and balanced budgeting.";
-                          } else {
-                            return "Your spending is concentrated in a few key areas. This can make budgeting easier and help identify optimization opportunities.";
-                          }
+                          const totalSpending = analyticsData.totalSpending || 0;
+                          if (totalSpending > 5000) return "High spending detected - review discretionary expenses";
+                          if (totalSpending > 2500) return "Moderate spending level - good budget management";
+                          return "Conservative spending - excellent financial discipline";
                         })()}
                       </p>
-                    </div>
                   </div>
-                )}
-
-                {/* Top Merchants */}
-                {analyticsData.topMerchants && analyticsData.topMerchants.length > 0 && (
-                  <div className="mt-6">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4">Top Merchants</h3>
-                    <div className="space-y-2">
-                      {analyticsData.topMerchants.map((merchant, index) => (
-                        <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                          <span className="font-medium text-gray-900">{merchant.merchant}</span>
-                          <div className="flex items-center gap-4">
-                            <span className="text-sm text-gray-500">{merchant.transactionCount} transactions</span>
-                            <span className="font-bold text-indigo-600">${merchant.totalSpent}</span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Monthly Trends */}
-                {analyticsData.monthlyTrends && analyticsData.monthlyTrends.length > 0 && (
-                  <div className="mt-6">
-                    <h3 className="text-lg font-semibold text-gray-900 mb-4">Monthly Trends</h3>
                     
-                    {/* Monthly Trends Chart */}
-                    <div className="mb-6">
-                      <ResponsiveContainer width="100%" height={300}>
-                        <AreaChart data={analyticsData.monthlyTrends}>
-                          <defs>
-                            <linearGradient id="incomeGradient" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="5%" stopColor="#10b981" stopOpacity={0.8}/>
-                              <stop offset="95%" stopColor="#10b981" stopOpacity={0.1}/>
-                            </linearGradient>
-                            <linearGradient id="spendingGradient" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="5%" stopColor="#ef4444" stopOpacity={0.8}/>
-                              <stop offset="95%" stopColor="#ef4444" stopOpacity={0.1}/>
-                            </linearGradient>
-                          </defs>
-                          <XAxis 
-                            dataKey="month" 
-                            type="category"
-                            allowDuplicatedCategory={false}
-                            interval="preserveStartEnd"
-                            minTickGap={30}
-                            tickMargin={8}
-                            padding={{ left: 10, right: 10 }}
-                            tickFormatter={(value) => new Date(value).toLocaleDateString('en-US', { month: 'short' })}
-                            tick={{ fontSize: 12 }}
-                          />
-                          <YAxis tick={{ fontSize: 12 }} />
-                          <Tooltip 
-                            formatter={(value, name) => [`$${value}`, name === 'income' ? 'Income' : name === 'spending' ? 'Spending' : 'Net']}
-                            labelFormatter={(value) => new Date(value).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
-                          />
-                          <Area
-                            type="monotone"
-                            dataKey="income"
-                            stackId="1"
-                            stroke="#10b981"
-                            fill="url(#incomeGradient)"
-                            name="income"
-                          />
-                          <Area
-                            type="monotone"
-                            dataKey="spending"
-                            stackId="2"
-                            stroke="#ef4444"
-                            fill="url(#spendingGradient)"
-                            name="spending"
-                          />
-                        </AreaChart>
-                      </ResponsiveContainer>
-                    </div>
+                  </div>
+                </motion.div>
 
-                    {/* Monthly Trends List */}
-                    <div className="space-y-3">
-                      {analyticsData.monthlyTrends.map((trend, index) => (
-                        <div key={index} className="flex items-center justify-between p-4 bg-gradient-to-r from-gray-50 to-gray-100 rounded-lg border border-gray-200">
-                          <div className="flex items-center gap-3">
-                            <div className="w-3 h-3 rounded-full bg-indigo-500"></div>
-                            <span className="font-semibold text-gray-900">
-                              {new Date(trend.month).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
-                            </span>
-                          </div>
-                          <div className="flex items-center gap-6">
-                            <div className="text-center">
-                              <p className="text-xs text-gray-500 mb-1">Income</p>
-                              <p className="text-sm font-bold text-green-600">${trend.income}</p>
-                            </div>
-                            <div className="text-center">
-                              <p className="text-xs text-gray-500 mb-1">Spending</p>
-                              <p className="text-sm font-bold text-red-600">${trend.spending}</p>
-                            </div>
-                            <div className="text-center">
-                              <p className="text-xs text-gray-500 mb-1">Net</p>
-                              <p className={`text-sm font-bold ${trend.net >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                ${trend.net}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
+                {/* Total Receipts Widget */}
+                <motion.div 
+                  className="group cursor-pointer bg-gradient-to-br from-green-50 to-green-100 p-4 rounded-lg border border-green-200 hover:shadow-lg transition-all duration-300 hover:scale-105"
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.98 }}
+                >
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="p-1.5 bg-green-500 rounded-lg group-hover:bg-green-600 transition-colors">
+                      <FileText className="w-4 h-4 text-white" />
+                    </div>
+                    <div className="text-right">
                     </div>
                   </div>
-                )}
-              </CardContent>
-            </Card>
-          </motion.div>
-        )}
+                  <div className="space-y-2">
+                    <div>
+                      <p className="text-xs font-medium text-green-600">Total Receipts</p>
+                      <p className="text-xl font-bold text-green-900">{analyticsData.totalReceipts || 0}</p>
+                    </div>
+                    
+                    {/* Smart Data Storytelling */}
+                    <div className="bg-white/60 rounded-lg p-2 border border-green-200">
+                      <p className="text-xs text-green-700 font-medium mb-1">📄 Tracking:</p>
+                      <p className="text-xs text-green-600">
+                        {(() => {
+                          const totalReceipts = analyticsData.totalReceipts || 0;
+                          if (totalReceipts > 100) return "Excellent record keeping - great for tax preparation";
+                          if (totalReceipts > 50) return "Good tracking habits - keep it up";
+                          return "Consider tracking more receipts for better insights";
+                        })()}
+                      </p>
+                  </div>
+                    
+                  </div>
+                </motion.div>
 
+                {/* Average Amount Widget */}
+                <motion.div 
+                  className="group cursor-pointer bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-lg border border-purple-200 hover:shadow-lg transition-all duration-300 hover:scale-105"
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.98 }}
+                >
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="p-1.5 bg-purple-500 rounded-lg group-hover:bg-purple-600 transition-colors">
+                      <TrendingUp className="w-4 h-4 text-white" />
+                    </div>
+                    <div className="text-right">
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <div>
+                      <p className="text-xs font-medium text-purple-600">Average Amount</p>
+                      <p className="text-xl font-bold text-purple-900">${analyticsData.averageAmount || 0}</p>
+                    </div>
+                    
+                    {/* Smart Data Storytelling */}
+                    <div className="bg-white/60 rounded-lg p-2 border border-purple-200">
+                      <p className="text-xs text-purple-700 font-medium mb-1">📊 Pattern:</p>
+                      <p className="text-xs text-purple-600">
+                        {(() => {
+                          const averageAmount = analyticsData.averageAmount || 0;
+                          if (averageAmount > 100) return "Higher transaction values - monitor for large purchases";
+                          if (averageAmount > 50) return "Moderate transaction sizes - good balance";
+                          return "Smaller transactions - great for budget control";
+                        })()}
+                      </p>
+                  </div>
+                    
+                  </div>
+                </motion.div>
 
-        <div className="grid lg:grid-cols-2 gap-6 items-stretch">
-          {/* Left Column - Merged AI Insights + Risk */}
-          <div className="space-y-6 flex flex-col h-full">
-            <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 }}>
-              <Card className="border-0 shadow-sm bg-white h-full flex flex-col">
-                <CardHeader>
-                  <CardTitle className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="p-2 bg-indigo-500 rounded-lg"><Brain className="w-6 h-6 text-white" /></div>
-                      <div>
-                        <span className="text-xl font-bold text-gray-800">AI Insights & Risk</span>
-                        <p className="text-sm text-gray-600 mt-1">Recommendations and current risk posture</p>
+                {/* Matched Transactions Widget */}
+                <motion.div 
+                  className="group cursor-pointer bg-gradient-to-br from-orange-50 to-orange-100 p-4 rounded-lg border border-orange-200 hover:shadow-lg transition-all duration-300 hover:scale-105"
+                  whileHover={{ y: -2 }}
+                  whileTap={{ scale: 0.98 }}
+                >
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="p-1.5 bg-orange-500 rounded-lg group-hover:bg-orange-600 transition-colors">
+                      <Target className="w-4 h-4 text-white" />
+                    </div>
+                    <div className="text-right">
+                    </div>
+                  </div>
+                  <div className="space-y-2">
+                    <div>
+                      <p className="text-xs font-medium text-orange-600">Total Transactions</p>
+                      <p className="text-xl font-bold text-orange-900">{finalTransactionCount}</p>
+                      {/* Temporary debug info */}
+                      <div className="text-xs text-gray-500 mt-1">
+                        <p>State: {transactionCount}</p>
+                        <p>Real: {realTransactions?.length || 0}</p>
+                        <p>Dashboard: {dashboardTransactions?.length || 0}</p>
+                        <p>All: {allTransactions?.length || 0}</p>
+                        <p>Final: {finalTransactionCount}</p>
+                        <button 
+                          onClick={fetchDirectTransactionCount}
+                          className="px-2 py-1 bg-blue-500 text-white text-xs rounded mt-1 mr-1"
+                        >
+                          Refresh Count
+                        </button>
+                        <button 
+                          onClick={() => {
+                            console.log('🧪 Test: Setting transaction count to 1');
+                            setTransactionCount(1);
+                          }}
+                          className="px-2 py-1 bg-green-500 text-white text-xs rounded mt-1"
+                        >
+                          Test: Set to 1
+                        </button>
                       </div>
                     </div>
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="flex-1 space-y-5">
-                  {/* Risk Summary */}
-                  {forecastData?.forecasts?.base?.riskAssessment && (
-                    <div className="p-4 bg-gradient-to-r from-purple-50 to-indigo-50 rounded-lg border border-purple-200">
-                      <div className="flex items-center justify-between mb-3">
-                        <span className={`text-base font-bold ${
-                          forecastData.forecasts.base.riskAssessment.level === 'high' ? 'text-red-600' :
-                          forecastData.forecasts.base.riskAssessment.level === 'medium' ? 'text-yellow-600' : 'text-green-600'}`}>{forecastData.forecasts.base.riskAssessment.level?.toUpperCase() || 'UNKNOWN'}</span>
-                        <span className="text-xs text-gray-600">{forecastData.forecasts.base.riskAssessment.totalRisks || 0} total risks</span>
-                      </div>
-                      {forecastData.forecasts.base.riskAssessment.breakdown && (
-                        <div className="grid grid-cols-3 gap-3 text-xs">
-                          <div className="text-center p-3 bg-red-100 rounded-lg"><div className="font-bold text-red-800 text-base">{forecastData.forecasts.base.riskAssessment.breakdown.high || 0}</div><div className="text-red-600 text-xs">High</div></div>
-                          <div className="text-center p-3 bg-yellow-100 rounded-lg"><div className="font-bold text-yellow-800 text-base">{forecastData.forecasts.base.riskAssessment.breakdown.medium || 0}</div><div className="text-yellow-600 text-xs">Medium</div></div>
-                          <div className="text-center p-3 bg-green-100 rounded-lg"><div className="font-bold text-green-800 text-base">{forecastData.forecasts.base.riskAssessment.breakdown.low || 0}</div><div className="text-green-600 text-xs">Low</div></div>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Insights */}
-                  <div className="space-y-3">
-                    {forecastData?.insights && forecastData.insights.length > 0 ? (
-                      forecastData.insights.slice(0, 3).map((insight, index) => (
-                        <div key={index} className="flex items-start gap-3 p-3 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-lg">
-                          <CheckCircle className="w-4 h-4 text-blue-600 mt-0.5 flex-shrink-0" />
-                          <div className="flex-1">
-                            <h4 className="font-medium text-gray-800 text-sm mb-1">{insight.title || insight.description || 'Insight'}</h4>
-                            <p className="text-xs text-gray-600">{insight.description || insight.title || 'No description available'}</p>
-                            {insight.severity && (
-                              <span className={`inline-block mt-2 px-2 py-1 text-xs font-medium rounded-full ${
-                                insight.severity === 'high' ? 'bg-red-100 text-red-800' :
-                                insight.severity === 'medium' ? 'bg-yellow-100 text-yellow-800' : 'bg-green-100 text-green-800'}`}>
-                                {insight.severity.toUpperCase()}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      ))
-                    ) : (
-                      <div className="text-center text-gray-500 py-6">No AI insights available</div>
-                    )}
+                    
+                    {/* Smart Data Storytelling */}
+                    <div className="bg-white/60 rounded-lg p-2 border border-orange-200">
+                      <p className="text-xs text-orange-700 font-medium mb-1">🎯 Accuracy:</p>
+                      <p className="text-xs text-orange-600">
+                        {(() => {
+                          if (finalTransactionCount > 100) return "Excellent transaction tracking - comprehensive financial data";
+                          if (finalTransactionCount > 50) return "Good transaction volume - solid financial tracking";
+                          if (finalTransactionCount > 20) return "Moderate transaction count - room for more data";
+                          return "Low transaction count - consider adding more transactions";
+                        })()}
+                      </p>
                   </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-          </div>
-
-          {/* Right Column - Spending Analysis + Trends */}
-          <div className="space-y-6 flex flex-col">
-          {/* Expense Breakdown */}
-          <motion.div
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.3 }}
-          >
-            <Card className="border-0 shadow-sm bg-white">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-3">
-                  <PieChart className="w-6 h-6 text-indigo-600" />
-                  <div>
-                    <span className="text-xl font-bold text-gray-800">Spending Analysis</span>
-                    <p className="text-xs text-gray-600 mt-1">
-                      {timeframe === '1' ? 'Last 24 hours' : 
-                       timeframe === '7' ? 'Last 7 days' : 
-                       timeframe === '30' ? 'Last 30 days' : 
-                       timeframe === '90' ? 'Last 90 days' : 
-                       timeframe === '365' ? 'Last 365 days' : 'Current period'}
-                    </p>
+                    
                   </div>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="flex items-center gap-6">
-                {loading ? (
-                  <div className="flex items-center justify-center h-40 w-full">
-                    <div className="text-center">
-                      <Loader2 className="w-12 h-12 text-indigo-600 animate-spin mx-auto mb-2" />
-                      <p className="text-gray-500">Loading spending data...</p>
-                    </div>
-                  </div>
-                ) : expenseBreakdown.length > 0 ? (
-                  <>
-                    <div className="h-48 w-48 relative">
-                      <ResponsiveContainer width="100%" height="100%">
-                        <RechartsPieChart>
-                          <Pie
-                            data={expenseBreakdown}
-                            cx="50%"
-                            cy="50%"
-                            innerRadius={45}
-                            outerRadius={70}
-                            paddingAngle={3}
-                            dataKey="value"
-                          >
-                            {expenseBreakdown.map((entry, index) => (
-                              <Cell 
-                                key={`cell-${index}`} 
-                                fill={entry.color} 
-                                stroke={entry.color}
-                                strokeWidth={2}
-                              />
-                            ))}
-                          </Pie>
-                          <Tooltip 
-                            wrapperStyle={{
-                              backgroundColor: 'rgba(17,24,39,1)', // solid bg (gray-900 equivalent)
-                              border: '1px solid #4b5563', // gray-600
-                              borderRadius: 8,
-                              boxShadow: '0 10px 15px rgba(0,0,0,0.15)',
-                              opacity: 1,
-                              zIndex: 50,
-                              backdropFilter: 'none',
-                              filter: 'none'
-                            }}
-                            content={({ active, payload }) => {
-                              if (active && payload && payload.length) {
-                                const data = payload[0];
-                                const total = expenseBreakdown.reduce((sum, item) => sum + item.value, 0);
-                                const percentage = total > 0 ? ((data.value / total) * 100).toFixed(1) : 0;
-                                
-                                return (
-                                  <div className="bg-gray-800 text-white px-3 py-2 rounded-lg shadow-lg border border-gray-600 bg-opacity-100">
-                                    <div className="flex items-center gap-2 mb-1">
-                                      <div 
-                                        className="w-2 h-2 rounded-full" 
-                                        style={{ backgroundColor: data.payload.color }}
-                                      />
-                                      <span className="font-medium text-sm">{data.payload.name}</span>
-                                    </div>
-                                    <div className="text-sm">
-                                      ${data.value.toLocaleString()} ({percentage}%)
-                                    </div>
-                                  </div>
-                                );
-                              }
-                              return null;
-                            }}
-                          />
-                        </RechartsPieChart>
-                      </ResponsiveContainer>
-                      
-                      {/* Center total display */}
-                      <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-                        <div className="text-center">
-                          <div className="text-lg font-bold text-gray-800">
-                            ${expenseBreakdown.reduce((sum, item) => sum + item.value, 0).toLocaleString()}
-                          </div>
-                          <div className="text-xs text-gray-500">
-                            Total
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="space-y-2 flex-1">
-                      {expenseBreakdown.map((item) => {
-                        const total = expenseBreakdown.reduce((sum, cat) => sum + cat.value, 0);
-                        const percentage = total > 0 ? ((item.value / total) * 100).toFixed(1) : 0;
-                        
-                        return (
-                          <div key={item.name} className="flex items-center justify-between text-sm">
-                            <div className="flex items-center gap-2">
-                              <div 
-                                className="w-2.5 h-2.5 rounded-full" 
-                                style={{ backgroundColor: item.color }}
-                              />
-                              <span className="text-gray-600">{item.name}</span>
-                            </div>
-                            <div className="text-right">
-                              <div className="font-medium text-gray-800">
-                                ${item.value.toLocaleString()}
-                              </div>
-                              <div className="text-xs text-gray-500">
-                                {percentage}%
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                      
-                      {/* Total Summary */}
-                      {expenseBreakdown.length > 0 && (
-                        <div className="pt-2 mt-2 border-t border-gray-200">
-                          <div className="flex items-center justify-between text-sm font-semibold">
-                            <span className="text-gray-800">Total ({timeframe === '1' ? '24h' : timeframe === '7' ? '7d' : timeframe === '30' ? '30d' : timeframe === '90' ? '90d' : timeframe === '365' ? '1y' : 'period'})</span>
-                            <span className="text-indigo-600">
-                              ${expenseBreakdown.reduce((sum, item) => sum + item.value, 0).toLocaleString()}
-                            </span>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </>
-                ) : (
-                  <div className="flex items-center justify-center h-40 w-full">
-                    <div className="text-center">
-                      <PieChart className="w-12 h-12 text-gray-300 mx-auto mb-2" />
-                      <p className="text-gray-500">No spending data available</p>
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-          </motion.div>
-
-
-            
-
-
-
-
-          </div>
-        </div>
-
-      </div>
-
-      {/* Floating AI Chat */}
-      <FloatingChatButton />
-
-      {/* Insights/Risk/Trends Popup */}
-      {showInsightsPopup && (
-        <div className="fixed inset-0 z-[9002] flex items-center justify-center bg-black/60 p-4" onClick={() => setShowInsightsPopup(false)}>
-          <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[90vh] overflow-y-auto" onClick={(e)=>e.stopPropagation()}>
-            <div className="p-5 border-b flex items-start justify-between">
-              <div>
-                <h3 className="text-xl font-bold text-gray-900">Insights & Trends</h3>
-                <p className="text-sm text-gray-600">Data refreshed on open to reflect latest backend values.</p>
+                </motion.div>
               </div>
-              <button aria-label="Close" onClick={() => setShowInsightsPopup(false)} className="ml-4 rounded-full p-2 hover:bg-gray-100 text-gray-500">✕</button>
-            </div>
-            <div className="p-5 space-y-6">
 
-              {/* Data Quality */}
-              {forecastData?.dataQuality && (
-                <div className="p-3 bg-gray-50 rounded-lg border mb-4">
-                  <div className="text-sm font-medium text-gray-800">Data Quality</div>
-                  <div className="text-sm text-gray-600">{forecastData.dataQuality.label} • Last Updated: {forecastData.dataQuality.lastUpdated || new Date().toLocaleDateString()}</div>
+              {/* Enhanced Category Breakdown with Storytelling (simplified) */}
+              {analyticsData.categoryBreakdown && analyticsData.categoryBreakdown.length > 0 && (
+                <div className="mt-8">
+                  <h3 className="text-lg font-semibold text-gray-900 mb-2">Spending Categories</h3>
+                  <p className="text-sm text-gray-600">Detailed breakdown temporarily simplified.</p>
                 </div>
               )}
 
-              {/* Risk Assessment */}
-              {forecastData?.risk_factors && forecastData.risk_factors.length > 0 && (
-                <div className="p-3 bg-red-50 border border-red-200 rounded-lg mb-4">
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="text-sm font-semibold text-red-700">Risk Assessment</span>
-                    <span className="text-xs bg-red-100 text-red-800 px-2 py-0.5 rounded-full">{forecastData.risk_factors.length} risks detected</span>
-                  </div>
-                  {forecastData.risk_factors.slice(0,3).map((r,idx)=> (
-                    <div key={idx} className="p-2 bg-white rounded border mb-2">
-                      <div className="text-sm font-medium text-red-700">{r.title || r.type || 'Risk'}</div>
-                      <div className="text-xs text-gray-600">{r.description || r.detail}</div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Overall Risk Level */}
-              {forecastData?.forecasts?.base?.riskAssessment && (
-                <div className="p-3 bg-purple-50 border border-purple-200 rounded-lg">
-                  <div className="text-sm font-medium text-purple-800 mb-2">Overall Risk Level</div>
-                  <div className="text-lg font-bold">
-                    <span className={`${forecastData.forecasts.base.riskAssessment.level === 'high' ? 'text-red-600' : 'text-yellow-600'}`}>{forecastData.forecasts.base.riskAssessment.level?.toUpperCase()}</span>
-                    <span className="text-sm text-gray-600 ml-2">({forecastData.forecasts.base.riskAssessment.totalRisks || 0} total risks)</span>
-                  </div>
-                </div>
-              )}
-
-              {/* AI Insights */}
-              {(forecastData?.insights && forecastData.insights.length > 0) && (
-                <div className="p-4 bg-indigo-50 border border-indigo-200 rounded-lg">
-                  <div className="text-lg font-semibold text-gray-900 mb-2">AI Insights</div>
-                  <div className="space-y-3">
-                    {forecastData.insights.map((ins, idx) => (
-                      <div key={idx} className="p-3 bg-white rounded-lg border">
-                        <div className="flex items-center justify-between">
-                          <div className="text-sm font-medium text-gray-900">{ins.title}</div>
-                          {ins.severity && <span className={`text-xs px-2 py-0.5 rounded-full ${ins.severity==='high' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>{ins.severity.toUpperCase()}</span>}
+              {/* Top Merchants */}
+              {analyticsData.topMerchants && analyticsData.topMerchants.length > 0 && (
+                <div className="mt-6">
+                  <h3 className="text-lg font-semibold text-gray-900 mb-4">Top Merchants</h3>
+                  <div className="space-y-2">
+                    {analyticsData.topMerchants.map((merchant, index) => (
+                      <div key={index} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                        <span className="font-medium text-gray-900">{merchant.merchant}</span>
+                        <div className="flex items-center gap-4">
+                          <span className="text-sm text-gray-500">{merchant.transactionCount} transactions</span>
+                          <span className="font-bold text-indigo-600">${merchant.totalSpent}</span>
                         </div>
-                        <div className="text-sm text-gray-700 mt-1">{ins.description}</div>
                       </div>
                     ))}
                   </div>
                 </div>
               )}
 
-              {/* Financial Trends */}
-              {trendsData && (
-                <div className="p-4 bg-gradient-to-r from-purple-50 to-indigo-50 border border-purple-200 rounded-lg">
-                  <div className="text-lg font-semibold text-gray-900 mb-3">Financial Trends</div>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div>
-                      <div className="text-sm font-medium text-gray-800 mb-1">Income Analysis</div>
-                      <div className="text-sm text-gray-700">Average: ${trendsData.income?.average?.toLocaleString() || 0}</div>
-                      <div className="text-sm text-gray-700">Median: ${trendsData.income?.median?.toLocaleString() || 0}</div>
-                      <div className="text-sm text-gray-700">Trend: {trendsData.income?.trend ?? 0}%</div>
-                    </div>
-                    <div>
-                      <div className="text-sm font-medium text-gray-800 mb-1">Expense Analysis</div>
-                      <div className="text-sm text-gray-700">Average: ${trendsData.expenses?.average?.toLocaleString() || 0}</div>
-                      <div className="text-sm text-gray-700">Median: ${trendsData.expenses?.median?.toLocaleString() || 0}</div>
-                      <div className="text-sm text-gray-700">Trend: {trendsData.expenses?.trend ?? 0}%</div>
-                    </div>
+              {/* Monthly Trends */}
+              {analyticsData.monthlyTrends && analyticsData.monthlyTrends.length > 0 && (
+                <div className="mt-6">
+                  <h3 className="text-lg font-semibold text-gray-900 mb-4">Monthly Trends</h3>
+                  
+                  {/* Monthly Trends Chart */}
+                  <div className="mb-6">
+                    <ResponsiveContainer width="100%" height={300}>
+                      <AreaChart data={analyticsData.monthlyTrends}>
+                        <defs>
+                          <linearGradient id="incomeGradient" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#10b981" stopOpacity={0.8}/>
+                            <stop offset="95%" stopColor="#10b981" stopOpacity={0.1}/>
+                          </linearGradient>
+                          <linearGradient id="spendingGradient" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="5%" stopColor="#ef4444" stopOpacity={0.8}/>
+                            <stop offset="95%" stopColor="#ef4444" stopOpacity={0.1}/>
+                          </linearGradient>
+                        </defs>
+                        <XAxis 
+                          dataKey="month" 
+                          type="category"
+                          allowDuplicatedCategory={false}
+                          interval="preserveStartEnd"
+                          minTickGap={30}
+                          tickMargin={8}
+                          padding={{ left: 10, right: 10 }}
+                          tickFormatter={(value) => new Date(value).toLocaleDateString('en-US', { month: 'short' })}
+                          tick={{ fontSize: 12 }}
+                        />
+                        <YAxis tick={{ fontSize: 12 }} />
+                        <Tooltip 
+                          formatter={(value, name) => [`$${value}`, name === 'income' ? 'Income' : name === 'spending' ? 'Spending' : 'Net']}
+                          labelFormatter={(value) => new Date(value).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+                        />
+                        <Area
+                          type="monotone"
+                          dataKey="income"
+                          stackId="1"
+                          stroke="#10b981"
+                          fill="url(#incomeGradient)"
+                          name="income"
+                        />
+                        <Area
+                          type="monotone"
+                          dataKey="spending"
+                          stackId="2"
+                          stroke="#ef4444"
+                          fill="url(#spendingGradient)"
+                          name="spending"
+                        />
+                      </AreaChart>
+                    </ResponsiveContainer>
                   </div>
-                </div>
-              )}
 
-              {/* Financial Trends Analytics (Spending Analytics) */}
-              {trendsAnalyticsData && (
-                <div className="p-4 bg-white border rounded-lg">
-                  <div className="text-lg font-semibold text-gray-900 mb-3">Financial Trends Analytics</div>
-                  {/* Trend Indicators */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                    <div className="bg-gradient-to-br from-red-50 to-red-100 p-4 rounded-lg">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-sm font-medium text-red-600">Spending Trend</p>
-                          <p className="text-2xl font-bold text-red-900 capitalize">{trendsAnalyticsData.spendingTrend || 'stable'}</p>
+                  {/* Monthly Trends List */}
+                  <div className="space-y-3">
+                    {analyticsData.monthlyTrends.map((trend, index) => (
+                      <div key={index} className="flex items-center justify-between p-4 bg-gradient-to-r from-gray-50 to-gray-100 rounded-lg border border-gray-200">
+                        <div className="flex items-center gap-3">
+                          <div className="w-3 h-3 rounded-full bg-indigo-500"></div>
+                          <span className="font-semibold text-gray-900">
+                            {new Date(trend.month).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
+                          </span>
                         </div>
-                      </div>
-                    </div>
-                    <div className="bg-gradient-to-br from-green-50 to-green-100 p-4 rounded-lg">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-sm font-medium text-green-600">Income Trend</p>
-                          <p className="text-2xl font-bold text-green-900 capitalize">{trendsAnalyticsData.incomeTrend || 'stable'}</p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Monthly Comparison Summary */}
-                  {trendsAnalyticsData.monthlyComparison && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="p-3 bg-gray-50 rounded-lg border">
-                        <div className="text-sm font-medium text-gray-800 mb-2">Previous Month</div>
-                        <div className="flex justify-between text-sm"><span>Income</span><span className="font-semibold">${trendsAnalyticsData.monthlyComparison.previousMonth?.income || 0}</span></div>
-                        <div className="flex justify-between text-sm"><span>Spending</span><span className="font-semibold">${trendsAnalyticsData.monthlyComparison.previousMonth?.spending || 0}</span></div>
-                      </div>
-                      <div className="p-3 bg-gray-50 rounded-lg border">
-                        <div className="text-sm font-medium text-gray-800 mb-2">Current Month</div>
-                        <div className="flex justify-between text-sm"><span>Income</span><span className="font-semibold">${trendsAnalyticsData.monthlyComparison.currentMonth?.income || 0}</span></div>
-                        <div className="flex justify-between text-sm"><span>Spending</span><span className="font-semibold">${trendsAnalyticsData.monthlyComparison.currentMonth?.spending || 0}</span></div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Financial Intelligence Storytelling Section */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4 }}
-            className="mt-8"
-          >
-            <div className="bg-gradient-to-br from-slate-50 to-blue-50 rounded-2xl p-6 border border-slate-200">
-              <div className="text-center mb-8">
-                <h2 className="text-2xl font-bold text-gray-900 mb-2">Financial Intelligence Dashboard</h2>
-                <p className="text-gray-600">Your comprehensive financial health overview</p>
-              </div>
-
-              {/* Storytelling Grid Layout */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6">
-                
-
-                {/* AI Insights - Enhanced Storytelling */}
-                {(forecastData?.insights && forecastData.insights.length > 0) && (
-                  <motion.div
-                    initial={{ opacity: 0, scale: 0.95 }}
-                    animate={{ opacity: 1, scale: 1 }}
-                    transition={{ delay: 0.2 }}
-                    className="bg-gradient-to-br from-purple-50 to-pink-100 rounded-lg p-4 border border-purple-200 hover:shadow-lg transition-all duration-300"
-                  >
-                    <div className="flex items-center gap-2 mb-3">
-                      <div className="p-1.5 bg-purple-500 rounded-lg">
-                        <Brain className="w-4 h-4 text-white" />
-                      </div>
-                      <div>
-                        <h3 className="text-base font-bold text-gray-800">AI Insights</h3>
-                        <p className="text-xs text-gray-600">Smart recommendations</p>
-                      </div>
-                    </div>
-                    
-                    <div className="space-y-2">
-                      {forecastData.insights.slice(0, 1).map((insight, index) => (
-                        <div key={index} className="bg-white/70 rounded-lg p-2 border border-purple-200">
-                          <div className="flex items-start gap-2">
-                            <CheckCircle className="w-3 h-3 text-purple-600 mt-0.5 flex-shrink-0" />
-                            <div className="flex-1">
-                              <h4 className="font-medium text-gray-800 text-xs mb-1">{insight.title || insight.description || 'Insight'}</h4>
-                              <p className="text-xs text-gray-600 mb-1">{insight.description || insight.title || 'No description available'}</p>
-                              {insight.severity && (
-                                <span className={`inline-block px-1.5 py-0.5 text-xs font-medium rounded-full ${
-                                  insight.severity === 'high' ? 'bg-red-100 text-red-800' :
-                                  insight.severity === 'medium' ? 'bg-yellow-100 text-yellow-800' :
-                                  'bg-green-100 text-green-800'
-                                }`}>
-                                  {insight.severity.toUpperCase()}
-                                </span>
-                              )}
-                            </div>
+                        <div className="flex items-center gap-6">
+                          <div className="text-center">
+                            <p className="text-xs text-gray-500 mb-1">Income</p>
+                            <p className="text-sm font-bold text-green-600">${trend.income}</p>
+                          </div>
+                          <div className="text-center">
+                            <p className="text-xs text-gray-500 mb-1">Spending</p>
+                            <p className="text-sm font-bold text-red-600">${trend.spending}</p>
+                          </div>
+                          <div className="text-center">
+                            <p className="text-xs text-gray-500 mb-1">Net</p>
+                            <p className={`text-sm font-bold ${trend.net >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                              ${trend.net}
+                            </p>
                           </div>
                         </div>
-                      ))}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </motion.div>
+      )}
+
+
+      <div className="grid lg:grid-cols-2 gap-6 items-stretch">
+        {/* Left Column - Merged AI Insights + Risk */}
+        <div className="space-y-6 flex flex-col h-full">
+          <motion.div initial={{ opacity: 0, x: -20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.2 }}>
+            <Card className="border-0 shadow-sm bg-white h-full flex flex-col">
+              <CardHeader>
+                <CardTitle className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <div className="p-2 bg-indigo-500 rounded-lg"><Brain className="w-6 h-6 text-white" /></div>
+                    <div>
+                      <span className="text-xl font-bold text-gray-800">AI Insights & Risk</span>
+                      <p className="text-sm text-gray-600 mt-1">Recommendations and current risk posture</p>
                     </div>
-                  </motion.div>
+                  </div>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="flex-1 space-y-5">
+                {/* Risk Summary */}
+                {forecastData?.forecasts?.base?.riskAssessment && (
+                  <div className="p-4 bg-gradient-to-r from-purple-50 to-indigo-50 rounded-lg border border-purple-200">
+                    <div className="flex items-center justify-between mb-3">
+                      <span className={`text-base font-bold ${
+                        forecastData.forecasts.base.riskAssessment.level === 'high' ? 'text-red-600' :
+                        forecastData.forecasts.base.riskAssessment.level === 'medium' ? 'text-yellow-600' : 'text-green-600'}`}>{forecastData.forecasts.base.riskAssessment.level?.toUpperCase() || 'UNKNOWN'}</span>
+                      <span className="text-xs text-gray-600">{forecastData.forecasts.base.riskAssessment.totalRisks || 0} total risks</span>
+                    </div>
+                    {forecastData.forecasts.base.riskAssessment.breakdown && (
+                      <div className="grid grid-cols-3 gap-3 text-xs">
+                        <div className="text-center p-3 bg-red-100 rounded-lg"><div className="font-bold text-red-800 text-base">{forecastData.forecasts.base.riskAssessment.breakdown.high || 0}</div><div className="text-red-600 text-xs">High</div></div>
+                        <div className="text-center p-3 bg-yellow-100 rounded-lg"><div className="font-bold text-yellow-800 text-base">{forecastData.forecasts.base.riskAssessment.breakdown.medium || 0}</div><div className="text-yellow-600 text-xs">Medium</div></div>
+                        <div className="text-center p-3 bg-green-100 rounded-lg"><div className="font-bold text-green-800 text-base">{forecastData.forecasts.base.riskAssessment.breakdown.low || 0}</div><div className="text-green-600 text-xs">Low</div></div>
+                      </div>
+                    )}
+                  </div>
                 )}
 
+                {/* Insights */}
+                <div className="space-y-3">
+                  {forecastData?.insights && forecastData.insights.length > 0 ? (
+                    forecastData.insights.slice(0, 3).map((insight, index) => (
+                      <div key={index} className="flex items-start gap-3 p-3 bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 rounded-lg">
+                        <CheckCircle className="w-4 h-4 text-blue-600 mt-0.5 flex-shrink-0" />
+                        <div className="flex-1">
+                          <h4 className="font-medium text-gray-800 text-sm mb-1">{insight.title || insight.description || 'Insight'}</h4>
+                          <p className="text-xs text-gray-600">{insight.description || insight.title || 'No description available'}</p>
+                          {insight.severity && (
+                            <span className={`inline-block mt-2 px-2 py-1 text-xs font-medium rounded-full ${
+                              insight.severity === 'high' ? 'bg-red-100 text-red-800' :
+                              insight.severity === 'medium' ? 'bg-yellow-100 text-yellow-800' : 'bg-green-100 text-green-800'}`}>
+                              {insight.severity.toUpperCase()}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="text-center text-gray-500 py-6">No AI insights available</div>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+        </div>
 
+        {/* Right Column - Spending Analysis + Trends (temporarily simplified) */}
+        <div className="space-y-6 flex flex-col">
+          <Card className="border-0 shadow-sm bg-white">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-3">
+                <PieChart className="w-6 h-6 text-indigo-600" />
+                <span className="text-xl font-bold text-gray-800">Spending Analysis</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="text-sm text-gray-600">Detailed charts temporarily simplified for layout stabilization.</div>
+            </CardContent>
+          </Card>
+        </div>
+      </div>
 
+    {/* Floating AI Chat */}
+    <FloatingChatButton />
+
+    {/* Insights/Risk/Trends Popup */}
+    {showInsightsPopup && (
+      <div className="fixed inset-0 z-[9002] flex items-center justify-center bg-black/60 p-4" onClick={() => setShowInsightsPopup(false)}>
+        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-5xl max-h-[90vh] overflow-y-auto" onClick={(e)=>e.stopPropagation()}>
+          <div className="p-5 border-b flex items-start justify-between">
+            <div>
+              <h3 className="text-xl font-bold text-gray-900">Insights & Trends</h3>
+              <p className="text-sm text-gray-600">Data refreshed on open to reflect latest backend values.</p>
+            </div>
+            <button aria-label="Close" onClick={() => setShowInsightsPopup(false)} className="ml-4 rounded-full p-2 hover:bg-gray-100 text-gray-500">✕</button>
+          </div>
+          <div className="p-5 space-y-6">
+
+            {/* Data Quality */}
+            {forecastData?.dataQuality && (
+              <div className="p-3 bg-gray-50 rounded-lg border mb-4">
+                <div className="text-sm font-medium text-gray-800">Data Quality</div>
+                <div className="text-sm text-gray-600">{forecastData.dataQuality.label} • Last Updated: {forecastData.dataQuality.lastUpdated || new Date().toLocaleDateString()}</div>
+              </div>
+            )}
+
+            {/* Risk Assessment */}
+            {forecastData?.risk_factors && forecastData.risk_factors.length > 0 && (
+              <div className="p-3 bg-red-50 border border-red-200 rounded-lg mb-4">
+                <div className="flex items-center gap-2 mb-2">
+                  <span className="text-sm font-semibold text-red-700">Risk Assessment</span>
+                  <span className="text-xs bg-red-100 text-red-800 px-2 py-0.5 rounded-full">{forecastData.risk_factors.length} risks detected</span>
+                </div>
+                {forecastData.risk_factors.slice(0,3).map((r,idx)=> (
+                  <div key={idx} className="p-2 bg-white rounded border mb-2">
+                    <div className="text-sm font-medium text-red-700">{r.title || r.type || 'Risk'}</div>
+                    <div className="text-xs text-gray-600">{r.description || r.detail}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Overall Risk Level */}
+            {forecastData?.forecasts?.base?.riskAssessment && (
+              <div className="p-3 bg-purple-50 border border-purple-200 rounded-lg">
+                <div className="text-sm font-medium text-purple-800 mb-2">Overall Risk Level</div>
+                <div className="text-lg font-bold">
+                  <span className={`${forecastData.forecasts.base.riskAssessment.level === 'high' ? 'text-red-600' : 'text-yellow-600'}`}>{forecastData.forecasts.base.riskAssessment.level?.toUpperCase()}</span>
+                  <span className="text-sm text-gray-600 ml-2">({forecastData.forecasts.base.riskAssessment.totalRisks || 0} total risks)</span>
+                </div>
+              </div>
+            )}
+
+            {/* AI Insights */}
+            {(forecastData?.insights && forecastData.insights.length > 0) && (
+              <div className="p-4 bg-indigo-50 border border-indigo-200 rounded-lg">
+                <div className="text-lg font-semibold text-gray-900 mb-2">AI Insights</div>
+                <div className="space-y-3">
+                  {forecastData.insights.map((ins, idx) => (
+                    <div key={idx} className="p-3 bg-white rounded-lg border">
+                      <div className="flex items-center justify-between">
+                        <div className="text-sm font-medium text-gray-900">{ins.title}</div>
+                        {ins.severity && <span className={`text-xs px-2 py-0.5 rounded-full ${ins.severity==='high' ? 'bg-red-100 text-red-700' : 'bg-yellow-100 text-yellow-700'}`}>{ins.severity.toUpperCase()}</span>}
+                      </div>
+                      <div className="text-sm text-gray-700 mt-1">{ins.description}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Financial Trends */}
+            {trendsData && (
+              <div className="p-4 bg-gradient-to-r from-purple-50 to-indigo-50 border border-purple-200 rounded-lg">
+                <div className="text-lg font-semibold text-gray-900 mb-3">Financial Trends</div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <div className="text-sm font-medium text-gray-800 mb-1">Income Analysis</div>
+                    <div className="text-sm text-gray-700">Average: ${trendsData.income?.average?.toLocaleString() || 0}</div>
+                    <div className="text-sm text-gray-700">Median: ${trendsData.income?.median?.toLocaleString() || 0}</div>
+                    <div className="text-sm text-gray-700">Trend: {trendsData.income?.trend ?? 0}%</div>
+                  </div>
+                  <div>
+                    <div className="text-sm font-medium text-gray-800 mb-1">Expense Analysis</div>
+                    <div className="text-sm text-gray-700">Average: ${trendsData.expenses?.average?.toLocaleString() || 0}</div>
+                    <div className="text-sm text-gray-700">Median: ${trendsData.expenses?.median?.toLocaleString() || 0}</div>
+                    <div className="text-sm text-gray-700">Trend: {trendsData.expenses?.trend ?? 0}%</div>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Financial Trends Analytics (Spending Analytics) */}
+            {trendsAnalyticsData && (
+              <div className="p-4 bg-white border rounded-lg">
+                <div className="text-lg font-semibold text-gray-900 mb-3">Financial Trends Analytics</div>
+                {/* Trend Indicators */}
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                  <div className="bg-gradient-to-br from-red-50 to-red-100 p-4 rounded-lg">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm font-medium text-red-600">Spending Trend</p>
+                        <p className="text-2xl font-bold text-red-900 capitalize">{trendsAnalyticsData.spendingTrend || 'stable'}</p>
                       </div>
                     </div>
-                  </motion.div>
+                  </div>
+                  <div className="bg-gradient-to-br from-green-50 to-green-100 p-4 rounded-lg">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm font-medium text-green-600">Income Trend</p>
+                        <p className="text-2xl font-bold text-green-900 capitalize">{trendsAnalyticsData.incomeTrend || 'stable'}</p>
                       </div>
-      )}
-    </div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Monthly Comparison Summary */}
+                {trendsAnalyticsData.monthlyComparison && (
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div className="p-3 bg-gray-50 rounded-lg border">
+                      <div className="text-sm font-medium text-gray-800 mb-2">Previous Month</div>
+                      <div className="flex justify-between text-sm"><span>Income</span><span className="font-semibold">${trendsAnalyticsData.monthlyComparison.previousMonth?.income || 0}</span></div>
+                      <div className="flex justify-between text-sm"><span>Spending</span><span className="font-semibold">${trendsAnalyticsData.monthlyComparison.previousMonth?.spending || 0}</span></div>
+                    </div>
+                    <div className="p-3 bg-gray-50 rounded-lg border">
+                      <div className="text-sm font-medium text-gray-800 mb-2">Current Month</div>
+                      <div className="flex justify-between text-sm"><span>Income</span><span className="font-semibold">${trendsAnalyticsData.monthlyComparison.currentMonth?.income || 0}</span></div>
+                      <div className="flex justify-between text-sm"><span>Spending</span><span className="font-semibold">${trendsAnalyticsData.monthlyComparison.currentMonth?.spending || 0}</span></div>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    )}
+
+    {/* Financial Intelligence Storytelling Section removed for layout simplification */}
+    </PageWrapper>
   );
 }

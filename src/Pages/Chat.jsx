@@ -30,6 +30,7 @@ import userService from "../services/api/userService";
 import VoiceAgent from "../components/chat/VoiceAgent";
 import VoiceChatButton from "../components/ui/VoiceChatButton";
 import PlusButton from "../components/ui/PlusButton";
+import PageWrapper from "../components/layout/PageWrapper";
 
 export default function Chat() {
   // Auth for enabling hooks
@@ -841,8 +842,8 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
   };
 
   return (
-    <div className="min-h-screen p-6 bg-[#f2ebfa]">
-      <div className="max-w-7xl mx-auto">
+    <PageWrapper contentClassName="space-y-6">
+      <div>
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -1150,6 +1151,6 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
         conversationId={currentChatId}
         sessionId={selectedVoiceSessionId}
       />
-    </div>
+    </PageWrapper>
   );
 }

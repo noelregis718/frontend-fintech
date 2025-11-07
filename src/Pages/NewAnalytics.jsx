@@ -30,6 +30,7 @@ import { useGoals } from '../hooks/useGoals';
 import { useTransactions } from '../hooks/useTransactions';
 import { useReceipts } from '../hooks/useReceipts';
 import { toast } from 'react-hot-toast';
+import PageWrapper from '../components/layout/PageWrapper';
 
 export default function NewAnalytics() {
   // State for data
@@ -941,8 +942,7 @@ export default function NewAnalytics() {
   }, [isAuthenticated, realTransactions, bills, goals]);
 
   return (
-    <div className="min-h-screen bg-[#f2ebfa] p-4">
-      <div className="max-w-7xl mx-auto space-y-6">
+    <PageWrapper contentClassName="space-y-6">
         {/* Simple Header (matches other pages) */}
         <div className="flex items-end justify-between gap-4 w-full">
                     <div>
@@ -2525,7 +2525,6 @@ export default function NewAnalytics() {
             </motion.div>
           )}
         </AnimatePresence>
-      </div>
-    </div>
+    </PageWrapper>
   );
 }

@@ -30,13 +30,13 @@ import { toast } from 'react-hot-toast';
 export function BudgetAdjustmentModal({ 
   isOpen, 
   onClose, 
-  currentBudget = 200, 
+  currentBudget = null, 
   onSaveBudget,
   onDeleteBudget,
   budgetId = null,
   className = "" 
 }) {
-  const [budgetAmount, setBudgetAmount] = useState(currentBudget);
+  const [budgetAmount, setBudgetAmount] = useState(currentBudget ?? 0);
   const [budgetPeriod, setBudgetPeriod] = useState('monthly');
   const [categories, setCategories] = useState([
     { id: 'groceries', name: 'Groceries', amount: 0, icon: ShoppingBag, color: 'bg-green-100 text-green-700' },
@@ -195,7 +195,10 @@ export function BudgetAdjustmentModal({
                 <div className="bg-white border border-gray-200 rounded-xl p-6 text-center shadow-sm">
                   <p className="text-sm text-gray-500 mb-2">Current Budget</p>
                   <p className="text-4xl font-bold text-gray-900">
-                    ${typeof currentBudget === 'number' ? currentBudget.toFixed(2) : parseFloat(currentBudget || 0).toFixed(2)}
+                    ${(() => {
+                      const value = typeof currentBudget === 'number' ? currentBudget : parseFloat(currentBudget ?? 0);
+                      return Number.isFinite(value) ? value.toFixed(2) : '0.00';
+                    })()}
                   </p>
                 </div>
 

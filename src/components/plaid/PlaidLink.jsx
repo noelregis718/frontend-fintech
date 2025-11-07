@@ -6,6 +6,7 @@ import { toast } from 'react-hot-toast';
 import { Button } from '../ui/button';
 import { Loader2, CreditCard } from 'lucide-react';
 import { useAuth } from '../../services/auth/AuthContext';
+import { useFinancialDataContext } from '../../contexts/FinancialDataContext';
 
 export default function PlaidLink({ onSuccess, onExit, onError, className = '', buttonText = 'Connect Bank Account' }) {
 	const { user, isAuthenticated } = useAuth();
@@ -15,6 +16,78 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 	const [retryCount, setRetryCount] = useState(0);
 	const [hasFailed, setHasFailed] = useState(false);
 	const [lastApiCall, setLastApiCall] = useState(0);
+
+	let financialDataContext = null;
+	try {
+		financialDataContext = useFinancialDataContext();
+	} catch (error) {
+		console.log('ℹ️ PlaidLink: FinancialDataContext not available, proceeding without auto-refresh');
+	}
+
+	const syncAndRefreshTransactions = useCallback(async (exchangeData, metadata) => {
+		try {
+			const itemsResponse = await PlaidService.getItems();
+			let items = itemsResponse?.data?.items || itemsResponse?.data?.data || itemsResponse?.data || [];
+			if (!Array.isArray(items) && Array.isArray(items?.items)) {
+				items = items.items;
+			}
+			if (!Array.isArray(items)) {
+				items = [];
+			}
+
+			const itemIds = new Set();
+			const addItemId = (id) => {
+				if (!id) return;
+				const strId = String(id).trim();
+				if (!strId || strId === 'undefined' || strId === 'null') return;
+				itemIds.add(strId);
+			};
+
+			addItemId(exchangeData?.item_id);
+			addItemId(exchangeData?.item?.item_id);
+			addItemId(exchangeData?.item?.id);
+			addItemId(exchangeData?.data?.item_id);
+			if (Array.isArray(exchangeData?.items)) {
+				exchangeData.items.forEach(item => addItemId(item?.item_id || item?.id));
+			}
+			if (Array.isArray(exchangeData?.data?.items)) {
+				exchangeData.data.items.forEach(item => addItemId(item?.item_id || item?.id));
+			}
+			if (metadata?.item?.item_id) {
+				addItemId(metadata.item.item_id);
+			}
+
+			if (itemIds.size === 0) {
+				items.forEach(item => addItemId(item?.item_id || item?.id));
+			}
+
+			if (itemIds.size > 0) {
+				const today = new Date();
+				const start = new Date(today);
+				start.setDate(today.getDate() - 30);
+				const payload = {
+					startDate: start.toISOString().split('T')[0],
+					endDate: today.toISOString().split('T')[0],
+					count: 500
+				};
+
+				await Promise.allSettled(Array.from(itemIds).map(itemId => PlaidService.syncItemTransactions(itemId, payload)));
+			}
+		} catch (error) {
+			console.error('❌ PlaidLink: Failed to sync transactions after link:', error);
+		}
+
+		try {
+			if (financialDataContext?.refetchAll) {
+				financialDataContext.refetchAll();
+			} else {
+				financialDataContext?.refetchTransactions?.();
+				financialDataContext?.refetchPlaid?.();
+			}
+		} catch (error) {
+			console.error('❌ PlaidLink: Failed to refresh financial data:', error);
+		}
+	}, [financialDataContext]);
 
 	// Build payload following previous working implementation pattern
 	const buildCreateTokenPayload = () => {
@@ -132,6 +205,7 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 			});
 
 			if (exchangeResponse.success) {
+				await syncAndRefreshTransactions(exchangeResponse.data, metadata);
 				if (onSuccess) onSuccess(exchangeResponse.data, metadata);
 				toast.success(`Connected ${metadata?.institution?.name || 'bank'}!`);
 			} else {
@@ -146,7 +220,7 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 		} finally {
 			setIsConnecting(false);
 		}
-	}, [onSuccess, onError, isConnecting]);
+	}, [onSuccess, onError, isConnecting, syncAndRefreshTransactions]);
 
 	const onPlaidExit = useCallback((error, metadata) => {
 		if (error) {

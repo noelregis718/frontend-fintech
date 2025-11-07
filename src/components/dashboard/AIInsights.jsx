@@ -704,27 +704,29 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
                   )}
                 </div>
               </div>
-              <div className="ml-6">
+              <div className="ml-6 space-y-2">
                 <p className="text-gray-600 text-sm leading-relaxed">
                   {insight.description}
                 </p>
-                <Button 
-                  variant="link" 
-                  size="sm" 
-                  className="p-0 h-auto text-indigo-600 text-sm"
-                  onClick={() => {
-                    if (insight.title === "Split Engine") {
-                      setIsModalOpen(true);
-                    } else if (insight.title === "Cash Flow Alert") {
-                      setIsCalendarOpen(true);
-                    } else if (insight.title === "Goal Achievement") {
-                      setIsRoadmapOpen(true);
-                    }
-                  }}
-                >
-                  View
-                  <ArrowRight className="w-3 h-3 ml-1" />
-                </Button>
+                <div className="flex items-center justify-end">
+                  <Button 
+                    variant="link" 
+                    size="sm" 
+                    className="p-0 h-auto text-indigo-600 text-sm"
+                    onClick={() => {
+                      if (insight.title === "Split Engine") {
+                        setIsModalOpen(true);
+                      } else if (insight.title === "Cash Flow Alert") {
+                        setIsCalendarOpen(true);
+                      } else if (insight.title === "Goal Achievement") {
+                        setIsRoadmapOpen(true);
+                      }
+                    }}
+                  >
+                    View
+                    <ArrowRight className="w-3 h-3 ml-1" />
+                  </Button>
+                </div>
               </div>
             </div>
           </motion.div>

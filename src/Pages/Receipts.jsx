@@ -19,6 +19,7 @@ import { useReceipts } from '../hooks/useReceipts';
 import { toast } from 'react-hot-toast';
 import FloatingChatButton from '../components/chat/FloatingChatButton';
 import DatePicker from '../components/ui/datePicker';
+import PageWrapper from '../components/layout/PageWrapper';
 
 // Unified search component for both receipt ID and vendor name
 const UnifiedReceiptSearch = ({ onSearchResults }) => {
@@ -901,37 +902,37 @@ export default function ReceiptsPage() {
   // Show error state only for critical errors
   if (hasError && receiptsError && (receiptsError?.status === 401 || receiptsError?.status === 500)) {
     return (
-      <div className="min-h-screen p-6 bg-[#f2ebfa] flex items-center justify-center">
+      <PageWrapper contentClassName="flex items-center justify-center">
         <div className="bg-white rounded-lg shadow-lg p-8 max-w-md w-full text-center">
           <h1 className="text-2xl font-bold text-gray-900 mb-4">Something went wrong</h1>
           <p className="text-gray-600 mb-6">Please reload the page.</p>
-          <button 
-            onClick={() => window.location.reload()} 
+          <button
+            onClick={() => window.location.reload()}
             className="bg-purple-600 hover:bg-purple-700 text-white font-medium py-2 px-6 rounded-lg transition-colors"
           >
             Reload
           </button>
         </div>
-      </div>
+      </PageWrapper>
     );
   }
 
   // Show loading state while AuthContext is initializing
   if (authLoading) {
     return (
-      <div className="min-h-screen p-6 bg-[#f2ebfa] flex items-center justify-center">
+      <PageWrapper contentClassName="flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
           <p className="text-gray-600">Loading receipt capture...</p>
         </div>
-      </div>
+      </PageWrapper>
     );
   }
 
   // Show message if not authenticated
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen p-6 bg-[#f2ebfa] flex items-center justify-center">
+      <PageWrapper contentClassName="flex items-center justify-center">
         <div className="text-center">
           <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <FileText className="w-6 h-6 text-gray-400" />
@@ -939,7 +940,7 @@ export default function ReceiptsPage() {
           <h3 className="text-lg font-semibold text-gray-900 mb-2">Authentication Required</h3>
           <p className="text-gray-600">Please log in to access your receipts.</p>
         </div>
-      </div>
+      </PageWrapper>
     );
   }
 
@@ -1050,8 +1051,7 @@ export default function ReceiptsPage() {
   };
 
   return (
-    <div className="min-h-screen p-6 bg-[#f2ebfa]">
-      <div className="max-w-[1200px] mr-auto ml-0 space-y-8 w-full">
+    <PageWrapper contentClassName="space-y-8 w-full">
         {/* Header */}
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Receipt Capture</h1>
@@ -1271,10 +1271,9 @@ export default function ReceiptsPage() {
             </div>
           </CardContent>
         </Card>
-      </div>
 
-      {/* Floating AI Chat */}
-      <FloatingChatButton />
-    </div>
+        {/* Floating AI Chat */}
+        <FloatingChatButton />
+    </PageWrapper>
   );
 }

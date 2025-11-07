@@ -190,13 +190,40 @@ export const FinancialDataProvider = ({ children }) => {
 
       const syncResults = await Promise.allSettled(syncPromises);
       
-      // Log sync results
+      // First, try to extract transactions directly from sync responses
+      let transactionsFromSync = [];
+      
       syncResults.forEach((result, index) => {
         const item = validItems[index];
         const itemId = item?.item_id || item?.id;
         
         if (result.status === 'fulfilled' && result.value.success) {
           console.log(`✅ FinancialDataContext: Sync successful for item ${itemId}`);
+          console.log(`📊 FinancialDataContext: Sync response data:`, result.value.data);
+          
+          // Check if sync response contains transactions directly
+          const syncData = result.value.data;
+          if (syncData) {
+            // Try different response structures
+            const txArray = syncData.transactions || 
+                           syncData.data?.transactions || 
+                           syncData.added || 
+                           syncData.data?.added ||
+                           (Array.isArray(syncData.data) ? syncData.data : null) ||
+                           (Array.isArray(syncData) ? syncData : null);
+            
+            if (txArray && Array.isArray(txArray) && txArray.length > 0) {
+              console.log(`✅ FinancialDataContext: Found ${txArray.length} transactions in sync response for item ${itemId}`);
+              // Mark transactions with item_id and source
+              const markedTransactions = txArray.map(tx => ({
+                ...tx,
+                item_id: tx.item_id || itemId,
+                source: 'plaid',
+                institution_name: item.institution_name || item.name
+              }));
+              transactionsFromSync.push(...markedTransactions);
+            }
+          }
         } else {
           const error = result.status === 'rejected' 
             ? result.reason?.message || result.reason 
@@ -205,47 +232,71 @@ export const FinancialDataProvider = ({ children }) => {
         }
       });
 
-      // After syncing, fetch the updated transactions from accounts
-      const accountsResponse = await PlaidService.getAllTransactions({ 
-        limit: 100,
-        offset: 0 
+      console.log(`📊 FinancialDataContext: Total transactions from sync responses: ${transactionsFromSync.length}`);
+
+      // After syncing, also fetch from /transactions endpoint (backend may have stored them there)
+      console.log('🔄 FinancialDataContext: Fetching all transactions from /transactions endpoint...');
+      
+      let transactionsFromEndpoint = [];
+      try {
+        const transactionsResponse = await TransactionService.getTransactions({ 
+          limit: 500,
+          page: 1,
+          sortBy: 'date',
+          sortOrder: 'desc'
+        });
+        
+        console.log('✅ FinancialDataContext: Transactions endpoint response:', transactionsResponse);
+
+        // Extract transactions from various possible response structures
+        const txData = transactionsResponse?.data;
+        
+        if (Array.isArray(txData)) {
+          transactionsFromEndpoint = txData;
+        } else if (txData?.transactions && Array.isArray(txData.transactions)) {
+          transactionsFromEndpoint = txData.transactions;
+        } else if (txData?.data?.transactions && Array.isArray(txData.data.transactions)) {
+          transactionsFromEndpoint = txData.data.transactions;
+        } else if (txData?.data?.data && Array.isArray(txData.data.data)) {
+          transactionsFromEndpoint = txData.data.data;
+        } else if (txData?.data && Array.isArray(txData.data)) {
+          transactionsFromEndpoint = txData.data;
+        } else if (txData?.results && Array.isArray(txData.results)) {
+          transactionsFromEndpoint = txData.results;
+        } else if (txData?.data?.results && Array.isArray(txData.data.results)) {
+          transactionsFromEndpoint = txData.data.results;
+        }
+        
+        console.log(`✅ FinancialDataContext: Transactions from endpoint: ${transactionsFromEndpoint.length}`);
+      } catch (fetchError) {
+        console.warn('⚠️ FinancialDataContext: Error fetching from /transactions endpoint:', fetchError);
+      }
+
+      // Combine transactions from both sources (sync response + endpoint)
+      // Use a Map to deduplicate by transaction_id or id
+      const transactionMap = new Map();
+      
+      const markSource = (tx, fallbackSource = 'plaid') => {
+        if (!tx) return tx;
+        if (!tx.source) {
+          if (tx.item_id || tx.plaid_item_id || tx.account_id || tx.plaid_account_id) {
+            tx.source = 'plaid';
+          } else {
+            tx.source = fallbackSource;
+          }
+        }
+        return tx;
+      };
+
+      [...transactionsFromSync, ...transactionsFromEndpoint].forEach(tx => {
+        const normalizedTx = markSource({ ...tx });
+        const txId = normalizedTx.transaction_id || normalizedTx.id || `${normalizedTx.date}-${normalizedTx.amount}-${normalizedTx.description}`;
+        if (!transactionMap.has(txId)) {
+          transactionMap.set(txId, normalizedTx);
+        }
       });
       
-      if (!accountsResponse.success || !accountsResponse.data) {
-        console.warn('⚠️ FinancialDataContext: No Plaid accounts found after sync');
-        setTransactionsData({
-          transactions: [],
-          loading: false,
-          error: null
-        });
-        return;
-      }
-
-      // Since Plaid transaction endpoints are not available yet, 
-      // we'll just set empty transactions for now
-      console.log('ℹ️ FinancialDataContext: Plaid transaction endpoints not available yet, using empty transactions');
-
-      console.log('✅ FinancialDataContext: Plaid accounts response after sync:', accountsResponse.data);
-
-      // Extract transactions from accounts data
-      let allPlaidTransactions = [];
-      const accountsData = accountsResponse.data.data || accountsResponse.data || [];
-      
-      if (Array.isArray(accountsData)) {
-        // Process each account to extract transactions
-        accountsData.forEach(account => {
-          if (account.transactions && Array.isArray(account.transactions) && account.transactions.length > 0) {
-            const processedTransactions = account.transactions.map(tx => ({
-              ...tx,
-              item_id: account.item_id || account.id,
-              account_id: tx.account_id || tx.accountId || account.account_id,
-              source: 'plaid',
-              institution_name: account.institution_name || account.institution?.name || account.name
-            }));
-            allPlaidTransactions = [...allPlaidTransactions, ...processedTransactions];
-          }
-        });
-      }
+      const allPlaidTransactions = Array.from(transactionMap.values());
 
       // Sort by date (newest first)
       allPlaidTransactions.sort((a, b) => {
@@ -254,8 +305,10 @@ export const FinancialDataProvider = ({ children }) => {
         return dateB - dateA;
       });
 
-      console.log('✅ FinancialDataContext: Total Plaid transactions after sync:', allPlaidTransactions.length);
-      
+      console.log('✅ FinancialDataContext: Total unique transactions after deduplication:', allPlaidTransactions.length);
+      console.log('🔍 FinancialDataContext: Sample transactions:', allPlaidTransactions.slice(0, 3));
+
+      // Use all transactions (Plaid + receipts + manual)
       setTransactionsData({
         transactions: allPlaidTransactions,
         loading: false,

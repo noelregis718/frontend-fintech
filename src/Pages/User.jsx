@@ -15,6 +15,7 @@ import InstitutionSearchModal from '../components/plaid/InstitutionSearchModal';
 import { Button } from '../components/ui/button';
 import DatePicker from '../components/ui/datePicker';
 import { useUserProfileImage } from '../hooks/useUserProfileImage';
+import PageWrapper from '../components/layout/PageWrapper';
 
 export default function User() {
   // Get auth context
@@ -329,19 +330,19 @@ export default function User() {
   // Show loading state while AuthContext is initializing
   if (loading) {
     return (
-      <div className="min-h-screen p-4 bg-[#f2ebfa] flex items-center justify-center">
+      <PageWrapper contentClassName="flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
           <p className="text-gray-600">Loading user information...</p>
         </div>
-      </div>
+      </PageWrapper>
     );
   }
 
   // Show error state if not authenticated
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen p-4 bg-[#f2ebfa] flex items-center justify-center">
+      <PageWrapper contentClassName="flex items-center justify-center">
         <div className="bg-white rounded-2xl p-8 shadow-sm border border-gray-100 text-center max-w-md">
           <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
             <UserIcon className="w-8 h-8 text-red-500" />
@@ -355,7 +356,7 @@ export default function User() {
             Go to Login
           </button>
         </div>
-      </div>
+      </PageWrapper>
     );
   }
 
@@ -1304,6 +1305,13 @@ export default function User() {
       
       setConnectedAccounts(prev => [...prev, newAccount]);
       toast.success(`Successfully connected ${metadata.institution?.name || 'bank account'}!`);
+
+      try {
+        refetchUserTransactions();
+        refetchAllFinancialData();
+      } catch (refreshError) {
+        console.warn('⚠️ Failed to refresh financial data after Plaid link:', refreshError);
+      }
       
     } catch (error) {
       console.error('❌ Error in handlePlaidSuccess:', error);
@@ -1332,6 +1340,8 @@ export default function User() {
   let userPlaidLoading = false;
   let userPlaidError = null;
   let refetchUserPlaid = () => {};
+  let refetchUserTransactions = () => {};
+  let refetchAllFinancialData = () => {};
   
   try {
     const financialContext = useFinancialDataContext();
@@ -1341,6 +1351,8 @@ export default function User() {
     userPlaidLoading = financialContext.plaidLoading || false;
     userPlaidError = financialContext.plaidError || null;
     refetchUserPlaid = financialContext.refetchPlaid || (() => {});
+    refetchUserTransactions = financialContext.refetchTransactions || (() => {});
+    refetchAllFinancialData = financialContext.refetchAll || (() => {});
   } catch (error) {
     console.log('FinancialDataContext not available, using fallbacks');
   }
@@ -1464,8 +1476,8 @@ export default function User() {
   // Add error boundary for rendering
   // try {
     return (
-      <div className="min-h-screen p-6 bg-[#f2ebfa]">
-      <div className="max-w-7xl mx-auto">
+      <PageWrapper contentClassName="space-y-6">
+      <div className="space-y-6">
         {/* Page header */}
         <div className="mb-4">
           <div className="flex items-center justify-between">
@@ -2282,6 +2294,8 @@ export default function User() {
                     setShouldOpenPlaid(false);
                     // Refresh connected accounts after successful link
                     try { await refetchUserPlaid(); } catch {}
+                    try { await refetchUserTransactions(); } catch {}
+                    try { await refetchAllFinancialData(); } catch {}
                   }} 
                   onError={(error) => {
                     handlePlaidError(error);
@@ -3407,9 +3421,8 @@ export default function User() {
             </div>
           </div>
         )}
-
       </div>
-    </div>
+    </PageWrapper>
   );
   // } catch (error) {
   //   console.error('❌ User component rendering error:', error);

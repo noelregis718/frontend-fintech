@@ -18,6 +18,7 @@ import AdvancedSearchModal from '../components/transactions/AdvancedSearchModal'
 import SearchResults from '../components/transactions/SearchResults';
 import { useAdvancedSearch } from '../hooks/useAdvancedSearch';
 import { toast } from 'react-hot-toast';
+import PageWrapper from '../components/layout/PageWrapper';
 
 export default function TransactionsPage() {
   // Bulk selection state
@@ -189,26 +190,23 @@ export default function TransactionsPage() {
   // Show error state
   if (error) {
     return (
-      <div className="min-h-screen p-6 bg-[#f2ebfa]">
-        <div className="max-w-7xl mx-auto space-y-8">
-          <div className="flex flex-col items-center justify-center h-64 text-center">
-            <div className="text-red-500 mb-4">
-              <CreditCard className="w-12 h-12" />
-            </div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">Unable to Load Transactions</h2>
-            <p className="text-gray-600 mb-4">Failed to connect to the transactions API.</p>
-            <Button onClick={refetch} variant="outline">
-              Retry Connection
-            </Button>
+      <PageWrapper contentClassName="space-y-8">
+        <div className="flex flex-col items-center justify-center h-64 text-center">
+          <div className="text-red-500 mb-4">
+            <CreditCard className="w-12 h-12" />
           </div>
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">Unable to Load Transactions</h2>
+          <p className="text-gray-600 mb-4">Failed to connect to the transactions API.</p>
+          <Button onClick={refetch} variant="outline">
+            Retry Connection
+          </Button>
         </div>
-      </div>
+      </PageWrapper>
     );
   }
 
   return (
-    <div className="min-h-screen p-6 bg-[#f2ebfa]">
-      <div className="max-w-7xl mx-auto space-y-8">
+    <PageWrapper contentClassName="space-y-8">
         <div className="flex items-end justify-between gap-4 w-full">
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Transactions</h1>
@@ -386,7 +384,6 @@ export default function TransactionsPage() {
           onSplit={handleSplitSubmit}
           loading={splitLoading}
         />
-      </div>
-    </div>
+    </PageWrapper>
   );
 }

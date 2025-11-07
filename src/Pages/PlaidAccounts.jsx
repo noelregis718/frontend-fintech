@@ -4,6 +4,7 @@ import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { PlaidService } from '../services/api/plaidService';
 import { CheckCircle, AlertCircle, Building2, CreditCard, Loader2 } from 'lucide-react';
+import PageWrapper from '../components/layout/PageWrapper';
 import { toast } from 'react-hot-toast';
 
 export default function PlaidAccounts() {
@@ -78,8 +79,7 @@ export default function PlaidAccounts() {
   }, [accounts, loading, error]);
 
   return (
-    <div className="min-h-screen p-6 bg-[#f2ebfa]">
-      <div className="max-w-4xl mx-auto space-y-6">
+    <PageWrapper contentClassName="space-y-6">
         {/* Header */}
         <div className="flex items-end justify-between gap-4 w-full">
           <div>
@@ -237,8 +237,7 @@ export default function PlaidAccounts() {
             )}
           </CardContent>
         </Card>
-      </div>
-    </div>
+    </PageWrapper>
   );
 }
 

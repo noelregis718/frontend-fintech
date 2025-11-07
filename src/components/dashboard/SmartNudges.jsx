@@ -378,7 +378,7 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
       // The backend should return ALL transactions (Plaid + receipts + manual) merged
       const response = await TransactionService.getTransactions({ 
         limit: 200, 
-        offset: 0,
+        page: 1,
         sortBy: 'date',
         sortOrder: 'desc'
       });

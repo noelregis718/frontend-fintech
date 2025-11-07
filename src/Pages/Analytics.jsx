@@ -12,6 +12,7 @@ import { useBills } from '../hooks/useBills';
 import { useGoals } from '../hooks/useGoals';
 import { useTransactions } from '../hooks/useTransactions';
 import { useReceipts } from '../hooks/useReceipts';
+import PageWrapper from '../components/layout/PageWrapper';
 
 export default function Analytics() {
   const [data, setData] = useState(null);
@@ -131,8 +132,7 @@ export default function Analytics() {
   }, [data, loading, error, period, groupBy, calculateSpendingAnalytics, allBills, allGoals, allTransactions, allReceipts]);
 
   return (
-    <div className="min-h-screen pl-28 pr-6 pt-6 pb-6 space-y-6 bg-[#f2ebfa]">
-      <div className="max-w-7xl mx-auto space-y-6">
+    <PageWrapper contentClassName="space-y-6">
         {/* Header */}
         <div className="flex items-end justify-between gap-4 w-full">
           <div>
@@ -350,8 +350,7 @@ export default function Analytics() {
             )}
           </CardContent>
         </Card>
-      </div>
-    </div>
+    </PageWrapper>
   );
 }
 

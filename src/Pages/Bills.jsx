@@ -34,6 +34,7 @@ import FormError from "../components/common/FormError";
 import Pagination from "../components/common/Pagination";
 import SkeletonList from "../components/common/SkeletonList";
 import FloatingChatButton from "../components/chat/FloatingChatButton";
+import PageWrapper from "../components/layout/PageWrapper";
 import { useBills } from "../hooks/useBills";
 import { useAuth } from "../services/auth/AuthContext";
 import { useStripePayments } from "../hooks/useStripePayments";
@@ -59,7 +60,7 @@ class BillsErrorBoundary extends React.Component {
   render() {
     if (this.state.hasError) {
       return (
-        <div className="min-h-screen p-6 bg-[#f2ebfa] flex items-center justify-center">
+        <PageWrapper contentClassName="flex items-center justify-center">
           <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6 text-center">
             <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
               <AlertTriangle className="w-8 h-8 text-red-600" />
@@ -73,7 +74,7 @@ class BillsErrorBoundary extends React.Component {
               Reload
             </Button>
           </div>
-        </div>
+        </PageWrapper>
       );
     }
 
@@ -85,8 +86,6 @@ function Bills() {
   const navigate = useNavigate();
   const [isScanning, setIsScanning] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
-  const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
-  const [showFrequencyDropdown, setShowFrequencyDropdown] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
     vendor: "",
@@ -222,6 +221,7 @@ function Bills() {
   useEffect(() => {
     console.log('🔄 Processing bills state changed:', Array.from(processingBills));
   }, [processingBills]);
+
 
   // Debug paid bills state changes
   useEffect(() => {
@@ -1490,62 +1490,52 @@ function Bills() {
   // Show loading state while AuthContext initializes
   if (authLoading) {
     return (
-      <div className="min-h-screen p-6 bg-[#f2ebfa]">
-        <div className="max-w-8xl mx-auto space-y-8 text-xs">
-          <div className="flex items-center justify-center h-64">
-            <div className="text-center">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-              <p className="text-gray-600">Loading...</p>
-            </div>
+      <PageWrapper contentClassName="space-y-8 text-xs">
+        <div className="flex items-center justify-center h-64">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+            <p className="text-gray-600">Loading...</p>
           </div>
         </div>
-
-      {/* Floating AI Chat */}
-      <FloatingChatButton />
-      </div>
+      </PageWrapper>
     );
   }
 
   // Show message if not authenticated
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen p-6 bg-[#f2ebfa]">
-        <div className="max-w-8xl mx-auto space-y-8 text-xs">
-          <div className="flex items-center justify-center h-64">
-            <div className="text-center">
-              <Receipt className="h-16 w-16 text-gray-400 mx-auto mb-4" />
-              <h2 className="text-2xl font-bold text-gray-900 mb-2">Please Sign In</h2>
-              <p className="text-gray-600">You need to be signed in to view your bills.</p>
-            </div>
+      <PageWrapper contentClassName="space-y-8 text-xs">
+        <div className="flex items-center justify-center h-64">
+          <div className="text-center">
+            <Receipt className="h-16 w-16 text-gray-400 mx-auto mb-4" />
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">Please Sign In</h2>
+            <p className="text-gray-600">You need to be signed in to view your bills.</p>
           </div>
         </div>
-      </div>
+      </PageWrapper>
     );
   }
 
   // Show error state
   if (billsError) {
     return (
-      <div className="min-h-screen p-6 bg-[#f2ebfa]">
-        <div className="max-w-8xl mx-auto space-y-8 text-xs">
-          <div className="flex flex-col items-center justify-center h-64 text-center">
-            <div className="text-red-500 mb-4">
-              <Receipt className="w-12 h-12" />
-            </div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">Unable to Load Bills</h2>
-            <p className="text-gray-600 mb-4">Failed to connect to the bills API.</p>
-            <Button onClick={refetch} variant="outline">
-              Retry Connection
-            </Button>
+      <PageWrapper contentClassName="space-y-8 text-xs">
+        <div className="flex flex-col items-center justify-center h-64 text-center">
+          <div className="text-red-500 mb-4">
+            <Receipt className="w-12 h-12" />
           </div>
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">Unable to Load Bills</h2>
+          <p className="text-gray-600 mb-4">Failed to connect to the bills API.</p>
+          <Button onClick={refetch} variant="outline">
+            Retry Connection
+          </Button>
         </div>
-      </div>
+      </PageWrapper>
     );
   }
 
   return (
-    <div className="min-h-screen p-6 bg-[#f2ebfa]">
-      <div className="max-w-[1200px] mr-auto ml-0 space-y-8 text-xs">
+    <PageWrapper contentClassName="space-y-8 text-xs">
         {/* Header */}
         <div className="flex items-end justify-between gap-4 w-full">
           <div>
@@ -2566,49 +2556,29 @@ function Bills() {
 
                   {/* Additional Settings Row */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div className="space-y-4">
-                      <div className="flex items-center space-x-2">
-                        <Switch
-                          id="isRecurring"
-                          checked={formData.isRecurring}
-                          onCheckedChange={(checked) => setFormData({ ...formData, isRecurring: checked })}
-                        />
-                        <Label htmlFor="isRecurring">Recurring Bill</Label>
-                      </div>
-                      <div className="flex items-center space-x-2">
-                        <Switch
-                          id="autopayEnabled"
-                          checked={formData.autopayEnabled}
-                          onCheckedChange={(checked) => setFormData({ ...formData, autopayEnabled: checked })}
-                        />
-                        <Label htmlFor="autopayEnabled">Enable Auto-pay</Label>
-                      </div>
+                    <div>
+                      <Label htmlFor="notificationDaysBefore">Notification Days Before</Label>
+                      <Input
+                        id="notificationDaysBefore"
+                        type="number"
+                        min="1"
+                        max="30"
+                        value={formData.notificationDaysBefore}
+                        onChange={(e) => setFormData({ ...formData, notificationDaysBefore: parseInt(e.target.value) || 3 })}
+                        placeholder="3"
+                      />
                     </div>
-                    <div className="space-y-4">
-                      <div>
-                        <Label htmlFor="notificationDaysBefore">Notification Days Before</Label>
-                        <Input
-                          id="notificationDaysBefore"
-                          type="number"
-                          min="1"
-                          max="30"
-                          value={formData.notificationDaysBefore}
-                          onChange={(e) => setFormData({ ...formData, notificationDaysBefore: parseInt(e.target.value) || 3 })}
-                          placeholder="3"
-                        />
-                      </div>
-                      <div>
-                        <Label htmlFor="lateFeeAmount">Late Fee Amount</Label>
-                        <Input
-                          id="lateFeeAmount"
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          value={formData.lateFeeAmount}
-                          onChange={(e) => setFormData({ ...formData, lateFeeAmount: parseFloat(e.target.value) || 0 })}
-                          placeholder="0.00"
-                        />
-                      </div>
+                    <div>
+                      <Label htmlFor="lateFeeAmount">Late Fee Amount</Label>
+                      <Input
+                        id="lateFeeAmount"
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        value={formData.lateFeeAmount}
+                        onChange={(e) => setFormData({ ...formData, lateFeeAmount: parseFloat(e.target.value) || 0 })}
+                        placeholder="0.00"
+                      />
                     </div>
                   </div>
                   
@@ -3778,8 +3748,7 @@ function Bills() {
             </motion.div>
           )}
         </AnimatePresence>
-      </div>
-    </div>
+    </PageWrapper>
   );
 }
 

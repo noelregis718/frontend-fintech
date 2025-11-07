@@ -12,6 +12,7 @@ import AdvancedSearchModal from "../components/transactions/AdvancedSearchModal"
 import SearchResults from "../components/transactions/SearchResults";
 import { useAdvancedSearch } from "../hooks/useAdvancedSearch";
 import FloatingChatButton from "../components/chat/FloatingChatButton";
+import PageWrapper from "../components/layout/PageWrapper";
 
 import { useAuth } from "../services/auth/AuthContext";
 import { useFinancialDataContext } from "../contexts/FinancialDataContext";
@@ -91,9 +92,8 @@ export default function Dashboard() {
   };
 
   return (
-          <div className="h-screen pt-0 pl-2 pr-4 pb-4 bg-[#f2ebfa] overflow-hidden">
-      {/* Constrain width for compact, focused layout similar to reference */}
-      <div className="mx-auto w-full max-w-[1200px] space-y-3 md:space-y-4 text-[13px] leading-5 h-full flex flex-col">
+    <PageWrapper wrapperClassName="overflow-hidden" contentClassName="space-y-6">
+      <div className="w-full space-y-3 md:space-y-4 text-[13px] leading-5 h-full flex flex-col">
 
 
         {/* Rate Limit Indicator */}
@@ -162,7 +162,7 @@ export default function Dashboard() {
 
       {/* Search Results */}
       {showSearchResults && (
-        <div className="mt-6">
+        <div className="mt-2">
           <SearchResults
             searchResults={searchResults}
             loading={searchLoading}
@@ -183,6 +183,6 @@ export default function Dashboard() {
 
       {/* Floating AI Chat */}
       <FloatingChatButton />
-    </div>
+    </PageWrapper>
   );
 }

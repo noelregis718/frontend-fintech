@@ -42,6 +42,7 @@ import Pagination from "../components/common/Pagination";
 import SkeletonList from "../components/common/SkeletonList";
 import { useGoals } from "../hooks/useGoals";
 import { useAuth } from "../services/auth/AuthContext";
+import PageWrapper from "../components/layout/PageWrapper";
 import { toast } from "react-hot-toast";
 import GoalDetailModal from "../components/dashboard/GoalDetailModal";
 import ProgressHistoryModal from "../components/dashboard/ProgressHistoryModal";
@@ -307,59 +308,52 @@ export default function Goals() {
   // Show loading state while AuthContext initializes
   if (authLoading) {
     return (
-      <div className="min-h-screen p-6 bg-[#f2ebfa]">
-        <div className="max-w-7xl mx-auto space-y-8">
-          <div className="flex items-center justify-center h-64">
-            <div className="text-center">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-              <p className="text-gray-600">Loading...</p>
-            </div>
+      <PageWrapper contentClassName="space-y-8">
+        <div className="flex items-center justify-center h-64">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+            <p className="text-gray-600">Loading...</p>
           </div>
         </div>
-      </div>
+      </PageWrapper>
     );
   }
 
   // Show message if not authenticated
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen p-6 bg-[#f2ebfa]">
-        <div className="max-w-7xl mx-auto space-y-8">
-          <div className="flex items-center justify-center h-64">
-            <div className="text-center">
-              <Target className="h-16 w-16 text-gray-400 mx-auto mb-4" />
-              <h2 className="text-2xl font-bold text-gray-900 mb-2">Please Sign In</h2>
-              <p className="text-gray-600">You need to be signed in to view your savings goals.</p>
-            </div>
+      <PageWrapper contentClassName="space-y-8">
+        <div className="flex items-center justify-center h-64">
+          <div className="text-center">
+            <Target className="h-16 w-16 text-gray-400 mx-auto mb-4" />
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">Please Sign In</h2>
+            <p className="text-gray-600">You need to be signed in to view your savings goals.</p>
           </div>
         </div>
-      </div>
+      </PageWrapper>
     );
   }
 
   // Show error state
   if (error) {
     return (
-      <div className="min-h-screen p-6 bg-[#f2ebfa]">
-        <div className="max-w-7xl mx-auto space-y-8">
-          <div className="flex flex-col items-center justify-center h-64 text-center">
-            <div className="text-red-500 mb-4">
-              <Target className="w-12 h-12" />
-            </div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">Unable to Load Goals</h2>
-            <p className="text-gray-600 mb-4">Failed to connect to the goals API.</p>
-            <Button onClick={refetch} variant="outline">
-              Retry Connection
-            </Button>
+      <PageWrapper contentClassName="space-y-8">
+        <div className="flex flex-col items-center justify-center h-64 text-center">
+          <div className="text-red-500 mb-4">
+            <Target className="w-12 h-12" />
           </div>
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">Unable to Load Goals</h2>
+          <p className="text-gray-600 mb-4">Failed to connect to the goals API.</p>
+          <Button onClick={refetch} variant="outline">
+            Retry Connection
+          </Button>
         </div>
-      </div>
+      </PageWrapper>
     );
   }
 
   return (
-    <div className="min-h-screen p-6 bg-[#f2ebfa]">
-      <div className="max-w-7xl mx-auto space-y-8">
+    <PageWrapper contentClassName="space-y-8">
         <div className="flex items-end justify-between gap-4 w-full">
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Goals Buckets</h1>
@@ -759,7 +753,6 @@ export default function Goals() {
           </AnimatePresence>,
           document.body
         )}
-      </div>
       {/* Goal Detail Modal */}
       {console.log('🔄 Rendering GoalDetailModal with:', { 
         goal: selectedGoal, 
@@ -885,6 +878,6 @@ export default function Goals() {
 
       {/* AI Suggestions Widget */}
       <AISuggestionsWidget onGoalCreated={fetchAnalytics} />
-    </div>
+    </PageWrapper>
   );
 }
