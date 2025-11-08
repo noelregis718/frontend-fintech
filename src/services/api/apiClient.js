@@ -2,6 +2,7 @@ import axios from 'axios';
 import { getToken, getRefreshToken, setToken, setRefreshToken, removeToken, removeRefreshToken, clearAllTokens } from '../storage/tokenStorage';
 import { ENV } from '../../config/environment';
 import { API_CONFIG } from '../../config/api';
+import tokenRefreshService from '../auth/tokenRefreshService';
 
 // Use backend API via nginx proxy
 const API_BASE_URL = ENV.apiUrl || 'https://ankfin.com/api/';
@@ -219,10 +220,10 @@ apiClient.interceptors.response.use(
 			// Don't retry 400 errors, just pass them through
 		}
 
-		// Handle 401 Unauthorized errors with proper queue pattern
+		// Handle 401 Unauthorized errors - use tokenRefreshService for coordination
 		if (error.response?.status === 401 && !error.config.__isRetryRequest) {
-			console.log('🔐 Unauthorized, attempting token refresh...');
-			console.log('🔄 Automatic token refresh triggered for endpoint:', error.config?.url);
+			console.log('🔐 Unauthorized (401), attempting token refresh via service...');
+			console.log('🔄 Request endpoint:', error.config?.url);
 
 			// If already refreshing, queue this request
 			if (isRefreshing) {
@@ -232,72 +233,47 @@ apiClient.interceptors.response.use(
 			}
 
 			isRefreshing = true;
-			const refreshToken = getRefreshToken();
 
-			if (refreshToken) {
-				try {
-					const response = await apiClient.post('/auth/refresh', { refreshToken: refreshToken });
-					// Handle different response structures (supports nested tokens)
-					const root = response?.data?.data || response?.data || {};
-					const tokensNode = root.tokens || root.token || {};
-					const access_token =
-						root.access_token ||
-						root.token ||
-						tokensNode.access_token ||
-						tokensNode.token || null;
-					const refresh_token =
-						root.refresh_token ||
-						root.refreshToken ||
-						tokensNode.refresh_token ||
-						tokensNode.refreshToken ||
-						refreshToken;
-
-					if (!access_token) {
-						throw new Error('No access token in refresh response');
-					}
-
-					setToken(access_token);
-					if (refresh_token !== refreshToken) {
-						setRefreshToken(refresh_token);
-					}
-					
-					console.log('✅ Token refresh successful - retrying original request');
-					console.log('🔄 New access token set:', access_token ? `${access_token.substring(0, 20)}...` : 'null');
-
-					// Resolve all queued requests with retried responses
-					pendingRequests.forEach(({ resolve, reject, config: queuedConfig }) => {
-						queuedConfig.__isRetryRequest = true;
-						queuedConfig.headers.Authorization = `Bearer ${access_token}`;
-						apiClient(queuedConfig).then(resolve).catch(reject);
-					});
-					pendingRequests = [];
-
-					// Retry the original request
-					error.config.__isRetryRequest = true;
-					error.config.headers.Authorization = `Bearer ${access_token}`;
-					return apiClient(error.config);
-				} catch (refreshError) {
-					console.error('❌ Token refresh failed:', refreshError);
-
-					// Reject all queued requests
-					pendingRequests.forEach(({ reject }) => reject(refreshError));
-					pendingRequests = [];
-
-					clearAllTokens();
-
-					// Redirect to sign-in tab
-					if (typeof window !== 'undefined') {
-						window.location.href = '/signup?tab=signin';
-					}
-				} finally {
-					isRefreshing = false;
+			try {
+				// Use tokenRefreshService to perform refresh (it handles all the logic)
+				const refreshResult = await tokenRefreshService.performTokenRefresh();
+				
+				if (!refreshResult || !refreshResult.access_token) {
+					throw new Error('Token refresh failed - no new access token');
 				}
-			} else {
-				isRefreshing = false;
-				// No refresh token available, redirect to sign-in tab
+
+				const newAccessToken = refreshResult.access_token;
+				
+				console.log('✅ Token refresh successful via service - retrying original request');
+				
+				// Resolve all queued requests with new token
+				pendingRequests.forEach(({ resolve, reject, config: queuedConfig }) => {
+					queuedConfig.__isRetryRequest = true;
+					queuedConfig.headers.Authorization = `Bearer ${newAccessToken}`;
+					apiClient(queuedConfig).then(resolve).catch(reject);
+				});
+				pendingRequests = [];
+
+				// Retry the original request with new token
+				error.config.__isRetryRequest = true;
+				error.config.headers.Authorization = `Bearer ${newAccessToken}`;
+				return apiClient(error.config);
+				
+			} catch (refreshError) {
+				console.error('❌ Token refresh failed in interceptor:', refreshError);
+
+				// Reject all queued requests
+				pendingRequests.forEach(({ reject }) => reject(refreshError));
+				pendingRequests = [];
+
+				// Clear tokens and redirect (tokenRefreshService already handles this, but ensure it happens)
+				clearAllTokens();
+				
 				if (typeof window !== 'undefined') {
 					window.location.href = '/signup?tab=signin';
 				}
+			} finally {
+				isRefreshing = false;
 			}
 		}
 

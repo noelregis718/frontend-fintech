@@ -47,6 +47,7 @@ import { toast } from "react-hot-toast";
 import GoalDetailModal from "../components/dashboard/GoalDetailModal";
 import ProgressHistoryModal from "../components/dashboard/ProgressHistoryModal";
 import AISuggestionsWidget from "../components/dashboard/AISuggestionsWidget";
+import { useNavigate } from "react-router-dom";
 
 export default function Goals() {
   const [showForm, setShowForm] = useState(false);
@@ -58,6 +59,7 @@ export default function Goals() {
   const [showPriorityDropdownForm, setShowPriorityDropdownForm] = useState(false);
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [analyticsData, setAnalyticsData] = useState(null);
+  const [accessError, setAccessError] = useState(null);
   const [formData, setFormData] = useState({
     title: "",
     description: "",
@@ -126,6 +128,7 @@ export default function Goals() {
 
   // Get authentication state
   const { user, isAuthenticated, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
 
   // Use the hook instead of Redux
   const { 
@@ -138,6 +141,7 @@ export default function Goals() {
     contributeToGoal,
     refetch 
   } = useGoals({ is_active: true }, isAuthenticated);
+  const goalList = Array.isArray(goals) ? goals : [];
 
   // Fetch analytics data
   const fetchAnalytics = async () => {
@@ -145,9 +149,20 @@ export default function Goals() {
       const response = await SavingsGoalService.getSavingsAnalytics();
       if (response.data?.success) {
         setAnalyticsData(response.data.data);
+        setAccessError(null);
       }
     } catch (error) {
       console.error('Error fetching analytics:', error);
+      const status = error?.response?.status || error?.status;
+      if (status === 403) {
+        const message =
+          error?.response?.data?.message ||
+          error?.message ||
+          'Bank account setup incomplete. Please contact support.';
+        setAccessError(message);
+      } else {
+        toast.error('Failed to load goal analytics. Please try again later.');
+      }
     }
   };
 
@@ -183,6 +198,13 @@ export default function Goals() {
     if (error) {
       console.error('🔍 Goals Error Details:', error);
       
+      if (error.status === 403) {
+        setAccessError(error.message || 'Bank account setup incomplete. Please contact support.');
+        return;
+      }
+
+      setAccessError(null);
+
       // Check for different types of errors
       if (error.message?.includes('Authentication failed') || error.message?.includes('401') || error?.response?.status === 401) {
         toast.error('Authentication expired. Please refresh the page or log in again.');
@@ -335,7 +357,7 @@ export default function Goals() {
   }
 
   // Show error state
-  if (error) {
+  if (error && error.status !== 403) {
     return (
       <PageWrapper contentClassName="space-y-8">
         <div className="flex flex-col items-center justify-center h-64 text-center">
@@ -373,12 +395,39 @@ export default function Goals() {
             <Button 
               onClick={() => setShowForm(true)}
               className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white"
+              disabled={Boolean(accessError)}
+              title={accessError || undefined}
             >
               <Plus className="w-4 h-4 mr-2" />
               Add Goal
             </Button>
           </div>
         </div>
+
+        {accessError && (
+          <div className="flex flex-col gap-3 rounded-2xl border border-yellow-200 bg-yellow-50 p-4 md:flex-row md:items-center md:justify-between">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="mt-1 h-5 w-5 text-yellow-600" />
+              <div>
+                <p className="text-sm font-semibold text-yellow-800">Unit account required for savings goals</p>
+                <p className="text-sm text-yellow-700">
+                  Complete your Unit account setup so we can enable goal funding. {accessError && (
+                    <span className="block text-xs text-yellow-800/80 mt-1">{accessError}</span>
+                  )}
+                </p>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={() => navigate('/user')}
+                className="border-yellow-300 text-yellow-800 hover:bg-yellow-100"
+              >
+                Review Unit Account Setup
+              </Button>
+            </div>
+          </div>
+        )}
 
         {/* Summary Cards (mirroring Smart Savings Buckets) */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -478,23 +527,33 @@ export default function Goals() {
         {/* Goals Grid */}
         {loading ? (
           <SkeletonList rows={6} />
-        ) : goals.length === 0 ? (
+        ) : goalList.length === 0 ? (
           <Card className="bg-white shadow-sm border-0">
             <CardContent className="text-center py-12">
               <Target className="w-12 h-12 text-gray-400 mx-auto mb-4" />
               <h3 className="text-lg font-medium text-gray-900 mb-2">No goals found</h3>
               <p className="text-gray-500 mb-4">Get started by creating your first savings goal.</p>
               <div className="space-y-2">
-                <Button onClick={() => setShowForm(true)} className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white">
+                <Button
+                  onClick={() => setShowForm(true)}
+                  className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white"
+                  disabled={Boolean(accessError)}
+                  title={accessError || undefined}
+                >
                   <Plus className="w-4 h-4 mr-2" />
                   Create Your First Goal
                 </Button>
+                {accessError && (
+                  <p className="text-sm text-yellow-700">
+                    Complete your account setup to start creating savings goals.
+                  </p>
+                )}
               </div>
             </CardContent>
           </Card>
         ) : (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {goals.map((goal) => {
+            {goalList.map((goal) => {
               const progress = (goal.current_amount / goal.target_amount) * 100;
               const daysRemaining = Math.ceil((new Date(goal.target_date) - new Date()) / (1000 * 60 * 60 * 24));
               const categoryInfo = resolveCategoryInfo(goal);

@@ -12,10 +12,21 @@ export default function PageWrapper({
   contentProps = {}
 }) {
   return (
-    <div className={cn('min-h-screen bg-[#f2ebfa] p-6', wrapperClassName)}>
+    <div
+      className={cn(
+        'min-h-screen bg-[#f2ebfa] px-4 py-6 sm:px-6 lg:px-8 xl:px-10',
+        'transition-[padding] duration-200 ease-in-out',
+        wrapperClassName
+      )}
+    >
       <div
         {...contentProps}
-        className={cn('w-full max-w-[1200px] mr-auto ml-0', contentClassName, contentProps?.className)}
+        className={cn(
+          'w-full max-w-screen-2xl mx-auto lg:mx-0',
+          'transition-[max-width] duration-200 ease-in-out',
+          contentClassName,
+          contentProps?.className
+        )}
       >
         {children}
       </div>

@@ -3,27 +3,36 @@ import { AuthService } from '../api/authService';
 import { extractTokensFromResponse } from '../../utils/tokenUtils';
 import cacheManager from '../../utils/cacheManager';
 
+/**
+ * Improved Token Refresh Service
+ * Handles automatic token refresh with both proactive (timer-based) and reactive (401-based) refresh
+ */
 class TokenRefreshService {
 	constructor() {
 		this.refreshTimer = null;
 		this.isRefreshing = false;
 		this.refreshPromise = null;
 		this.subscribers = [];
+		this.lastRefreshTime = null;
+		this.visibilityHandler = null;
 		
-		// Token expiration buffer - refresh 3 minutes before expiration
-		this.REFRESH_BUFFER_MS = 3 * 60 * 1000; // 3 minutes
+		// Refresh token 5 minutes before expiration (more conservative buffer)
+		this.REFRESH_BUFFER_MS = 5 * 60 * 1000; // 5 minutes
 		
-		// Default token lifetime (15 minutes)
-		this.TOKEN_LIFETIME_MS = 15 * 60 * 1000; // 15 minutes
+		// Minimum time between refresh attempts (prevent rapid retries)
+		this.MIN_REFRESH_INTERVAL_MS = 60 * 1000; // 1 minute
 		
-		// Don't start automatic refresh in constructor - wait for tokens to be available
-		console.log('🔄 TokenRefreshService initialized - waiting for tokens');
+		// Fallback token lifetime if we can't parse expiration
+		this.DEFAULT_TOKEN_LIFETIME_MS = 15 * 60 * 1000; // 15 minutes
+		
+		// Setup visibility change listener to refresh when user returns to tab
+		this.setupVisibilityListener();
+		
+		console.log('🔄 TokenRefreshService initialized');
 	}
 
 	/**
-	 * Add a subscriber to be notified when tokens are refreshed
-	 * @param {Function} callback - Function to call when tokens are refreshed
-	 * @returns {Function} Unsubscribe function
+	 * Subscribe to token refresh events
 	 */
 	subscribe(callback) {
 		this.subscribers.push(callback);
@@ -33,8 +42,7 @@ class TokenRefreshService {
 	}
 
 	/**
-	 * Notify all subscribers that tokens have been refreshed
-	 * @param {Object} tokens - New token data
+	 * Notify all subscribers
 	 */
 	notifySubscribers(tokens) {
 		this.subscribers.forEach(callback => {
@@ -47,17 +55,16 @@ class TokenRefreshService {
 	}
 
 	/**
-	 * Parse JWT token to get expiration time
-	 * @param {string} token - JWT token
-	 * @returns {number|null} Expiration timestamp in milliseconds
+	 * Parse JWT token expiration
 	 */
 	parseTokenExpiration(token) {
 		try {
 			if (!token) return null;
 			
-			const base64Url = token.split('.')[1];
-			if (!base64Url) return null;
+			const parts = token.split('.');
+			if (parts.length !== 3) return null;
 			
+			const base64Url = parts[1];
 			const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
 			const jsonPayload = decodeURIComponent(
 				atob(base64)
@@ -67,7 +74,7 @@ class TokenRefreshService {
 			);
 			
 			const payload = JSON.parse(jsonPayload);
-			return payload.exp ? payload.exp * 1000 : null; // Convert to milliseconds
+			return payload.exp ? payload.exp * 1000 : null;
 		} catch (error) {
 			console.error('❌ Error parsing token expiration:', error);
 			return null;
@@ -75,9 +82,19 @@ class TokenRefreshService {
 	}
 
 	/**
-	 * Calculate when to refresh the token
-	 * @param {string} token - JWT token
-	 * @returns {number} Milliseconds until refresh should happen
+	 * Check if token is expired or about to expire
+	 */
+	isTokenExpiringSoon(token) {
+		const expirationTime = this.parseTokenExpiration(token);
+		if (!expirationTime) return true; // If we can't parse, assume it needs refresh
+		
+		const now = Date.now();
+		const timeUntilExpiration = expirationTime - now;
+		return timeUntilExpiration <= this.REFRESH_BUFFER_MS;
+	}
+
+	/**
+	 * Calculate refresh time based on token expiration
 	 */
 	calculateRefreshTime(token) {
 		const expirationTime = this.parseTokenExpiration(token);
@@ -87,60 +104,53 @@ class TokenRefreshService {
 			const timeUntilExpiration = expirationTime - now;
 			const timeUntilRefresh = timeUntilExpiration - this.REFRESH_BUFFER_MS;
 			
-			console.log('🔍 Token timing:', {
-				now: new Date(now).toISOString(),
-				expiration: new Date(expirationTime).toISOString(),
-				timeUntilExpiration: `${Math.round(timeUntilExpiration / 1000 / 60)} minutes`,
-				timeUntilRefresh: `${Math.round(timeUntilRefresh / 1000 / 60)} minutes`,
-				willRefreshAt: new Date(now + timeUntilRefresh).toISOString()
-			});
+			// If token expires very soon, refresh immediately (but wait at least 1 second)
+			if (timeUntilRefresh <= 0) {
+				return 1000; // 1 second minimum
+			}
 			
-			// If token expires in less than buffer time, refresh immediately
-			return Math.max(timeUntilRefresh, 1000); // At least 1 second
+			return timeUntilRefresh;
 		}
 		
-		// Fallback: refresh after 12 minutes if we can't parse expiration
-		const fallbackTime = this.TOKEN_LIFETIME_MS - this.REFRESH_BUFFER_MS;
-		console.log('⚠️ Using fallback refresh time:', `${fallbackTime / 1000 / 60} minutes`);
-		return fallbackTime;
+		// Fallback: refresh after 10 minutes if we can't parse expiration
+		return this.DEFAULT_TOKEN_LIFETIME_MS - this.REFRESH_BUFFER_MS;
 	}
 
 	/**
-	 * Start the automatic token refresh timer
+	 * Start automatic token refresh timer
 	 */
 	startAutomaticRefresh() {
-		console.log('🔄 Starting automatic token refresh service for infinite cycle...');
-		
 		const token = getToken();
 		const refreshToken = getRefreshToken();
 		
-		if (!token) {
-			console.log('❌ No access token found, cannot start automatic refresh');
-			return;
-		}
-		
-		if (!refreshToken) {
-			console.log('❌ No refresh token found, cannot start automatic refresh');
+		if (!token || !refreshToken) {
+			console.log('❌ Missing tokens, cannot start automatic refresh');
 			return;
 		}
 
 		// Clear any existing timer
 		this.stopAutomaticRefresh();
 
+		// Check if token needs immediate refresh
+		if (this.isTokenExpiringSoon(token)) {
+			console.log('🔄 Token expiring soon, refreshing immediately...');
+			this.performTokenRefresh();
+			return;
+		}
+
 		// Calculate when to refresh
 		const refreshTime = this.calculateRefreshTime(token);
 		
-		console.log(`⏰ Scheduling infinite token refresh in ${Math.round(refreshTime / 1000 / 60)} minutes`);
-		console.log('🔄 This will continue indefinitely until user logs out manually');
+		console.log(`⏰ Scheduling token refresh in ${Math.round(refreshTime / 1000 / 60)} minutes`);
 		
 		this.refreshTimer = setTimeout(() => {
-			console.log('🔄 Timer triggered - performing automatic refresh for infinite cycle');
+			console.log('⏰ Timer triggered - refreshing token...');
 			this.performTokenRefresh();
 		}, refreshTime);
 	}
 
 	/**
-	 * Stop the automatic token refresh timer
+	 * Stop automatic refresh timer
 	 */
 	stopAutomaticRefresh() {
 		if (this.refreshTimer) {
@@ -151,19 +161,26 @@ class TokenRefreshService {
 	}
 
 	/**
-	 * Perform the actual token refresh
-	 * @returns {Promise<Object|null>} New token data or null if failed
+	 * Perform token refresh (with rate limiting protection)
 	 */
 	async performTokenRefresh() {
-		console.log('🔄 Performing automatic token refresh...');
-		
-		// Prevent multiple simultaneous refresh attempts
+		// Prevent rapid successive refresh attempts
+		const now = Date.now();
+		if (this.lastRefreshTime && (now - this.lastRefreshTime) < this.MIN_REFRESH_INTERVAL_MS) {
+			console.log('⏳ Refresh too soon, skipping...');
+			// Reschedule for later
+			setTimeout(() => this.startAutomaticRefresh(), this.MIN_REFRESH_INTERVAL_MS);
+			return null;
+		}
+
+		// If already refreshing, return the existing promise
 		if (this.isRefreshing) {
-			console.log('🔄 Token refresh already in progress, waiting...');
+			console.log('🔄 Refresh already in progress, waiting...');
 			return this.refreshPromise;
 		}
 
 		this.isRefreshing = true;
+		this.lastRefreshTime = now;
 		
 		this.refreshPromise = this._doTokenRefresh();
 		
@@ -177,8 +194,7 @@ class TokenRefreshService {
 	}
 
 	/**
-	 * Internal method to perform token refresh
-	 * @private
+	 * Internal method to perform actual token refresh
 	 */
 	async _doTokenRefresh() {
 		const refreshToken = getRefreshToken();
@@ -193,35 +209,29 @@ class TokenRefreshService {
 			console.log('🔄 Calling refresh token API...');
 			const response = await AuthService.refreshToken(refreshToken);
 			
-			// Extract tokens using standardized utility
+			// Extract tokens
 			const { accessToken: newAccessToken, refreshToken: newRefreshToken, user } = extractTokensFromResponse(response);
 			
 			if (!newAccessToken) {
 				throw new Error('No access token in refresh response');
 			}
 			
-			console.log('✅ Token refresh successful - infinite cycle continues');
+			console.log('✅ Token refresh successful');
 			
-			// ALWAYS update both tokens to ensure infinite refresh
+			// Update tokens
 			setToken(newAccessToken);
-			
-			// Always store the new refresh token (even if same) to extend its expiration
 			if (newRefreshToken) {
-				console.log('🔄 Storing new refresh token for infinite refresh cycle');
 				setRefreshToken(newRefreshToken);
-			} else {
-				console.log('⚠️ No new refresh token received, keeping existing one');
 			}
 			
-			// Notify subscribers (like AuthContext)
+			// Notify subscribers
 			this.notifySubscribers({
 				access_token: newAccessToken,
-				refresh_token: newRefreshToken || refreshToken, // Use new or keep existing
+				refresh_token: newRefreshToken || refreshToken,
 				user: user || null
 			});
 			
-			// Schedule the next refresh - this creates the infinite loop
-			console.log('🔄 Scheduling next refresh for infinite cycle...');
+			// Schedule next refresh
 			this.startAutomaticRefresh();
 			
 			return {
@@ -233,20 +243,23 @@ class TokenRefreshService {
 		} catch (error) {
 			console.error('❌ Token refresh failed:', error);
 			
-			// Enhanced error handling for different failure scenarios
-			if (error.response?.status === 401 || error.message?.includes('401')) {
-				console.log('🚪 Refresh token expired - user needs to log in again');
-				this.handleRefreshFailure('Refresh token expired - please log in again');
-			} else if (error.response?.status === 429) {
-				console.log('⚠️ Rate limited - will retry in a few minutes');
-				// Don't logout on rate limit, just retry later
+			const status = error.response?.status;
+			
+			if (status === 401) {
+				// Refresh token expired
+				this.handleRefreshFailure('Refresh token expired');
+			} else if (status === 429) {
+				// Rate limited - retry later
+				console.log('⚠️ Rate limited, retrying in 5 minutes...');
 				setTimeout(() => {
-					console.log('🔄 Retrying token refresh after rate limit...');
 					this.startAutomaticRefresh();
-				}, 5 * 60 * 1000); // Retry after 5 minutes
+				}, 5 * 60 * 1000);
 			} else {
-				console.log('🚪 Network or other error - logging out user');
-				this.handleRefreshFailure(error.message);
+				// Network or other error - retry after a delay
+				console.log('⚠️ Refresh error, retrying in 2 minutes...');
+				setTimeout(() => {
+					this.startAutomaticRefresh();
+				}, 2 * 60 * 1000);
 			}
 			
 			return null;
@@ -254,42 +267,35 @@ class TokenRefreshService {
 	}
 
 	/**
-	 * Handle refresh failure by logging out the user
-	 * @param {string} reason - Reason for failure
+	 * Handle refresh failure
 	 */
 	handleRefreshFailure(reason) {
-		console.log('🚪 Token refresh failed, logging out user:', reason);
-		console.log('🔄 Infinite refresh cycle ended - user must log in again');
+		console.log('🚪 Token refresh failed:', reason);
 		
-		// Get user ID before clearing tokens for cache cleanup
+		// Clear cache
 		const currentUserId = cacheManager.getCurrentUserId();
-		console.log('🔍 Current user ID for cache cleanup:', currentUserId);
-		
-		// Clear user-specific cache BEFORE clearing tokens
 		if (currentUserId) {
-			console.log('🧹 Clearing user-specific cache for user:', currentUserId);
 			cacheManager.clearUserCache(currentUserId);
 		}
 		
-		// Clear all tokens
+		// Clear tokens
 		removeToken();
 		removeRefreshToken();
 		
-		// Stop automatic refresh
+		// Stop refresh
 		this.stopAutomaticRefresh();
 		
-		// Notify subscribers about logout
+		// Notify subscribers
 		this.notifySubscribers({ logout: true, reason });
 		
-		// Redirect to login page
+		// Redirect to login
 		if (typeof window !== 'undefined') {
-			window.location.href = '/login';
+			window.location.href = '/signup?tab=signin';
 		}
 	}
 
 	/**
-	 * Manually trigger a token refresh
-	 * @returns {Promise<Object|null>}
+	 * Manually trigger refresh
 	 */
 	async refreshNow() {
 		console.log('🔄 Manual token refresh requested');
@@ -297,70 +303,93 @@ class TokenRefreshService {
 	}
 
 	/**
-	 * Check if refresh token is still valid (not expired)
-	 * @returns {boolean} True if refresh token is valid
+	 * Check if refresh token is valid
 	 */
 	isRefreshTokenValid() {
 		const refreshToken = getRefreshToken();
 		if (!refreshToken) return false;
 		
 		const expirationTime = this.parseTokenExpiration(refreshToken);
-		if (!expirationTime) return true; // If we can't parse, assume it's valid
+		if (!expirationTime) return true; // Can't parse, assume valid
 		
-		const now = Date.now();
-		const isValid = expirationTime > now;
-		
-		console.log('🔍 Refresh token validity check:', {
-			expiration: new Date(expirationTime).toISOString(),
-			now: new Date(now).toISOString(),
-			isValid: isValid,
-			timeUntilExpiration: isValid ? `${Math.round((expirationTime - now) / 1000 / 60 / 60)} hours` : 'expired'
-		});
-		
-		return isValid;
+		return expirationTime > Date.now();
 	}
 
 	/**
-	 * Get the status of the infinite refresh system
-	 * @returns {Object} Status information
+	 * Get refresh status
 	 */
 	getRefreshStatus() {
 		const token = getToken();
 		const refreshToken = getRefreshToken();
 		const tokenExpiration = this.parseTokenExpiration(token);
-		const refreshTokenExpiration = this.parseTokenExpiration(refreshToken);
 		
 		return {
 			hasAccessToken: !!token,
 			hasRefreshToken: !!refreshToken,
 			isRefreshTokenValid: this.isRefreshTokenValid(),
 			accessTokenExpiration: tokenExpiration ? new Date(tokenExpiration).toISOString() : null,
-			refreshTokenExpiration: refreshTokenExpiration ? new Date(refreshTokenExpiration).toISOString() : null,
 			isTimerActive: !!this.refreshTimer,
 			isRefreshing: this.isRefreshing,
-			nextRefreshIn: tokenExpiration ? Math.max(0, tokenExpiration - Date.now() - this.REFRESH_BUFFER_MS) : null
+			lastRefreshTime: this.lastRefreshTime ? new Date(this.lastRefreshTime).toISOString() : null
 		};
 	}
 
 	/**
-	 * Reset the refresh timer (call this when tokens are updated externally)
+	 * Reset timer (call when tokens updated externally)
 	 */
 	resetTimer() {
 		console.log('🔄 Resetting token refresh timer');
+		this.stopAutomaticRefresh();
 		this.startAutomaticRefresh();
 	}
 
 	/**
-	 * Clean up the service
+	 * Setup visibility change listener to refresh token when user returns to tab
+	 */
+	setupVisibilityListener() {
+		if (typeof document === 'undefined') return;
+		
+		this.visibilityHandler = () => {
+			if (!document.hidden) {
+				// User returned to tab - check if token needs refresh
+				const token = getToken();
+				if (token && this.isTokenExpiringSoon(token)) {
+					console.log('👁️ User returned to tab, token expiring soon - refreshing...');
+					this.performTokenRefresh();
+				} else {
+					// Reset timer to ensure it's still running
+					this.startAutomaticRefresh();
+				}
+			}
+		};
+		
+		document.addEventListener('visibilitychange', this.visibilityHandler);
+	}
+
+	/**
+	 * Remove visibility listener
+	 */
+	removeVisibilityListener() {
+		if (this.visibilityHandler && typeof document !== 'undefined') {
+			document.removeEventListener('visibilitychange', this.visibilityHandler);
+			this.visibilityHandler = null;
+		}
+	}
+
+	/**
+	 * Cleanup
 	 */
 	destroy() {
 		this.stopAutomaticRefresh();
+		this.removeVisibilityListener();
 		this.subscribers = [];
+		this.isRefreshing = false;
+		this.refreshPromise = null;
 		console.log('🗑️ Token refresh service destroyed');
 	}
 }
 
-// Create a singleton instance
+// Singleton instance
 const tokenRefreshService = new TokenRefreshService();
 
 export default tokenRefreshService;

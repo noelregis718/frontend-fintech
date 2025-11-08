@@ -17,6 +17,50 @@ import DatePicker from '../components/ui/datePicker';
 import { useUserProfileImage } from '../hooks/useUserProfileImage';
 import PageWrapper from '../components/layout/PageWrapper';
 
+const UNIT_SOURCE_OF_INCOME_OPTIONS = [
+  { value: 'EmploymentOrPayrollIncome', label: 'Employment or Payroll' },
+  { value: 'PartTimeOrContractorIncome', label: 'Part-Time or Contractor' },
+  { value: 'InheritancesAndGifts', label: 'Inheritances & Gifts' },
+  { value: 'PersonalInvestments', label: 'Personal Investments' },
+  { value: 'BusinessOwnershipInterests', label: 'Business Ownership Interests' },
+  { value: 'GovernmentBenefits', label: 'Government Benefits' }
+];
+
+const UNIT_OCCUPATION_OPTIONS = [
+  { value: 'ArchitectOrEngineer', label: 'Architect or Engineer' },
+  { value: 'BusinessAnalystAccountantOrFinancialAdvisor', label: 'Business Analyst / Accountant / Financial Advisor' },
+  { value: 'CommunityAndSocialServicesWorker', label: 'Community & Social Services Worker' },
+  { value: 'ConstructionMechanicOrMaintenanceWorker', label: 'Construction / Mechanic / Maintenance Worker' },
+  { value: 'Doctor', label: 'Doctor' },
+  { value: 'Educator', label: 'Educator' },
+  { value: 'EntertainmentSportsArtsOrMedia', label: 'Entertainment / Sports / Arts / Media' },
+  { value: 'ExecutiveOrManager', label: 'Executive or Manager' },
+  { value: 'FarmerFishermanForestWorker', label: 'Farmer / Fisherman / Forest Worker' },
+  { value: 'FoodServiceWorker', label: 'Food Service Worker' },
+  { value: 'GigWorker', label: 'Gig Worker' },
+  { value: 'HospitalityOfficeOrAdministrativeSupportWorker', label: 'Hospitality / Office / Administrative Support' },
+  { value: 'HouseholdManager', label: 'Household Manager' },
+  { value: 'JanitorHousekeeperLandscaper', label: 'Janitor / Housekeeper / Landscaper' },
+  { value: 'Lawyer', label: 'Lawyer' },
+  { value: 'ManufacturingOrProductionWorker', label: 'Manufacturing or Production Worker' },
+  { value: 'MilitaryOrPublicSafety', label: 'Military or Public Safety' },
+  { value: 'NurseHealthcareTechnicianOrHealthcareSupportWorker', label: 'Nurse / Healthcare Technician / Support Worker' },
+  { value: 'PersonalCareOrServiceWorker', label: 'Personal Care or Service Worker' },
+  { value: 'PilotDriverOperator', label: 'Pilot / Driver / Operator' },
+  { value: 'SalesRepresentativeBrokerAgent', label: 'Sales Representative / Broker / Agent' },
+  { value: 'ScientistOrTechnologist', label: 'Scientist or Technologist' },
+  { value: 'Student', label: 'Student' }
+];
+
+const UNIT_ANNUAL_INCOME_OPTIONS = [
+  { value: 'UpTo10k', label: 'Up to $10k' },
+  { value: 'Between10kAnd25k', label: '$10k - $25k' },
+  { value: 'Between25kAnd50k', label: '$25k - $50k' },
+  { value: 'Between50kAnd100k', label: '$50k - $100k' },
+  { value: 'Between100kAnd250k', label: '$100k - $250k' },
+  { value: 'Over250k', label: 'Over $250k' }
+];
+
 export default function User() {
   // Get auth context
   const authContext = useAuth();
@@ -145,6 +189,23 @@ export default function User() {
   // Unit KYC status state
   const [kycStatus, setKycStatus] = useState(null);
   const [kycStatusLoading, setKycStatusLoading] = useState(false);
+  const [isKycFormOpen, setIsKycFormOpen] = useState(false);
+  const [kycSubmitting, setKycSubmitting] = useState(false);
+  const [kycFormData, setKycFormData] = useState({
+    dateOfBirth: '',
+    phone: '',
+    idType: 'ssn',
+    ssn: '',
+    passport: '',
+    occupation: '',
+    annualIncome: '',
+    sourceOfIncome: '',
+    addressStreet: '',
+    addressCity: '',
+    addressState: '',
+    addressPostalCode: '',
+    addressCountry: 'US'
+  });
 
   // Load Unit KYC status
   const loadKYCStatus = async () => {
@@ -167,6 +228,129 @@ export default function User() {
       setKycStatus(null);
     } finally {
       setKycStatusLoading(false);
+    }
+  };
+
+  const prefillKycForm = () => {
+    const unitAddress = user?.unitKYC?.address || {};
+    const profileAddress = profileData?.address || {};
+
+    setKycFormData({
+      dateOfBirth: profileData?.dateOfBirth || '',
+      phone: profileData?.phone || user?.phone || '',
+      idType: user?.ssn ? 'ssn' : (user?.passport ? 'passport' : (kycFormData.idType || 'ssn')),
+      ssn: '',
+      passport: '',
+      occupation: user?.occupation || kycStatus?.profile?.occupation || '',
+      annualIncome: user?.annualIncome || kycStatus?.profile?.annualIncome || '',
+      sourceOfIncome: user?.sourceOfIncome || kycStatus?.profile?.sourceOfIncome || '',
+      addressStreet: profileAddress.street || unitAddress.street || '',
+      addressCity: profileAddress.city || unitAddress.city || '',
+      addressState: profileAddress.state || unitAddress.state || '',
+      addressPostalCode: profileAddress.zipCode || unitAddress.postalCode || '',
+      addressCountry: profileAddress.country || unitAddress.country || 'US'
+    });
+  };
+
+  const handleOpenKycForm = () => {
+    prefillKycForm();
+    setIsKycFormOpen(true);
+  };
+
+  const updateKycForm = (field, value) => {
+    setKycFormData(prev => ({
+      ...prev,
+      [field]: value
+    }));
+  };
+
+  const handleKycIdTypeChange = (type) => {
+    updateKycForm('idType', type);
+    if (type === 'ssn') {
+      updateKycForm('passport', '');
+    } else {
+      updateKycForm('ssn', '');
+    }
+  };
+
+  const handleKycSubmit = async (event) => {
+    event.preventDefault();
+
+    const requiredFields = [
+      { key: 'dateOfBirth', label: 'Date of Birth' },
+      { key: 'phone', label: 'Phone number' },
+      { key: 'occupation', label: 'Occupation' },
+      { key: 'annualIncome', label: 'Annual income' },
+      { key: 'sourceOfIncome', label: 'Source of income' },
+      { key: 'addressStreet', label: 'Street address' },
+      { key: 'addressCity', label: 'City' },
+      { key: 'addressState', label: 'State' },
+      { key: 'addressPostalCode', label: 'Postal code' }
+    ];
+
+    const missing = requiredFields
+      .filter(field => !kycFormData[field.key] || !String(kycFormData[field.key]).trim())
+      .map(field => field.label);
+
+    if (kycFormData.idType === 'ssn') {
+      if (!kycFormData.ssn || !kycFormData.ssn.trim()) {
+        missing.push('SSN');
+      }
+    } else {
+      if (!kycFormData.passport || !kycFormData.passport.trim()) {
+        missing.push('Passport number');
+      }
+    }
+
+    if (missing.length > 0) {
+      toast.error(`Please provide: ${missing.join(', ')}`);
+      return;
+    }
+
+    const payload = {
+      dateOfBirth: kycFormData.dateOfBirth,
+      phone: kycFormData.phone,
+      occupation: kycFormData.occupation,
+      annualIncome: kycFormData.annualIncome,
+      sourceOfIncome: kycFormData.sourceOfIncome,
+      address: {
+        street: kycFormData.addressStreet,
+        city: kycFormData.addressCity,
+        state: kycFormData.addressState,
+        postalCode: kycFormData.addressPostalCode,
+        country: kycFormData.addressCountry || 'US'
+      }
+    };
+
+    if (kycFormData.idType === 'ssn') {
+      payload.ssn = kycFormData.ssn;
+    } else {
+      payload.passport = kycFormData.passport;
+    }
+
+    try {
+      setKycSubmitting(true);
+      const response = await userService.completeUnitKYC(payload);
+
+      if (response.success) {
+        toast.success('Unit KYC details submitted successfully');
+        setIsKycFormOpen(false);
+        await loadKYCStatus();
+        await loadUserProfile();
+      } else {
+        const errorMessage = typeof response.error === 'string'
+          ? response.error
+          : (response.error?.message || 'Failed to submit Unit KYC details');
+        toast.error(errorMessage);
+      }
+    } catch (error) {
+      const fallbackMessage = error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        error?.message ||
+        'Failed to submit Unit KYC details';
+      toast.error(fallbackMessage);
+    } finally {
+      setKycSubmitting(false);
     }
   };
 
@@ -2028,30 +2212,46 @@ export default function User() {
         </div>
 
         {/* Unit KYC Details Section - Separate Card */}
-        {((user?.unitKYC || user?.ssn || user?.occupation || user?.annualIncome || user?.sourceOfIncome) || kycStatus) && (
+        {isAuthenticated && (
           <div className="bg-white rounded-2xl p-6 mb-4 shadow-sm border border-gray-100">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-bold text-gray-900">Unit KYC Details</h2>
-              {kycStatus && (
-                <button
-                  onClick={loadKYCStatus}
-                  disabled={kycStatusLoading}
-                  className="text-xs text-purple-600 hover:text-purple-700 disabled:opacity-50 flex items-center gap-1"
-                  title="Refresh KYC status"
-                >
-                  {kycStatusLoading ? (
-                    <>
-                      <Loader2 className="w-3 h-3 animate-spin" />
-                      Loading...
-                    </>
-                  ) : (
-                    'Refresh'
-                  )}
-                </button>
-              )}
+              <div className="flex items-center gap-3">
+                {(!kycStatus?.isComplete) && (
+                  <Button
+                    size="sm"
+                    onClick={handleOpenKycForm}
+                    className="bg-gradient-to-r from-purple-600 to-purple-800 text-white hover:from-purple-700 hover:to-purple-900"
+                  >
+                    Complete KYC
+                  </Button>
+                )}
+                {kycStatus && (
+                  <button
+                    onClick={loadKYCStatus}
+                    disabled={kycStatusLoading}
+                    className="text-xs text-purple-600 hover:text-purple-700 disabled:opacity-50 flex items-center gap-1"
+                    title="Refresh KYC status"
+                  >
+                    {kycStatusLoading ? (
+                      <>
+                        <Loader2 className="w-3 h-3 animate-spin" />
+                        Loading...
+                      </>
+                    ) : (
+                      'Refresh'
+                    )}
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Unit KYC Information */}
+            {!kycStatus && !kycStatusLoading && (
+              <div className="p-4 bg-purple-50 border border-purple-100 rounded-lg mb-6 text-sm text-purple-700">
+                Provide the required details to start your Unit KYC verification.
+              </div>
+            )}
             {(user?.unitKYC || user?.ssn || user?.occupation || user?.annualIncome || user?.sourceOfIncome) && (
               <div className="space-y-4 mb-6">
                 <h3 className="text-sm font-semibold text-gray-700 border-b border-gray-200 pb-2">KYC Information</h3>
@@ -2256,6 +2456,292 @@ export default function User() {
               </div>
             )}
           </div>
+        )}
+
+        {isKycFormOpen && createPortal(
+          <AnimatePresence mode="wait">
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 p-4"
+              onClick={() => setIsKycFormOpen(false)}
+            >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
+                onClick={(event) => event.stopPropagation()}
+              >
+                <div className="flex items-start justify-between gap-4 border-b border-gray-100 pb-4">
+                  <div>
+                    <h3 className="text-xl font-semibold text-gray-900">Complete Unit KYC</h3>
+                    <p className="mt-1 text-sm text-gray-600">
+                      Provide the required information to finish identity verification.
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => setIsKycFormOpen(false)}
+                    className="rounded-full p-1 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600"
+                    type="button"
+                  >
+                    <X className="h-5 w-5" />
+                  </button>
+                </div>
+
+                {kycStatus?.missingFields?.length > 0 && (
+                  <div className="mt-4 rounded-lg border border-yellow-200 bg-yellow-50 p-4">
+                    <p className="text-sm font-semibold text-yellow-800">Missing Fields</p>
+                    <div className="mt-2 flex flex-wrap gap-2">
+                      {kycStatus.missingFields.map((field) => (
+                        <span
+                          key={field}
+                          className="rounded bg-yellow-100 px-2 py-1 text-xs font-medium text-yellow-800"
+                        >
+                          {field}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                <form className="mt-6 space-y-6" onSubmit={handleKycSubmit}>
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <div>
+                      <label className="mb-2 block text-sm font-medium text-gray-700">
+                        Date of Birth *
+                      </label>
+                      <DatePicker
+                        value={kycFormData.dateOfBirth}
+                        onChange={(value) => updateKycForm('dateOfBirth', value)}
+                        placeholder="Select your date of birth"
+                        triggerClassName="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-2 block text-sm font-medium text-gray-700">
+                        Phone Number *
+                      </label>
+                      <input
+                        type="tel"
+                        value={kycFormData.phone}
+                        onChange={(event) => updateKycForm('phone', event.target.value)}
+                        className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                        placeholder="+1 (555) 123-4567"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <div>
+                      <label className="mb-2 block text-sm font-medium text-gray-700">
+                        Identity Document *
+                      </label>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleKycIdTypeChange('ssn')}
+                          className={`flex-1 rounded-lg border px-4 py-2 text-sm transition-colors ${
+                            kycFormData.idType === 'ssn'
+                              ? 'border-purple-500 bg-purple-50 text-purple-700'
+                              : 'border-gray-300 text-gray-700 hover:bg-gray-100'
+                          }`}
+                        >
+                          SSN
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleKycIdTypeChange('passport')}
+                          className={`flex-1 rounded-lg border px-4 py-2 text-sm transition-colors ${
+                            kycFormData.idType === 'passport'
+                              ? 'border-purple-500 bg-purple-50 text-purple-700'
+                              : 'border-gray-300 text-gray-700 hover:bg-gray-100'
+                          }`}
+                        >
+                          Passport
+                        </button>
+                      </div>
+                    </div>
+                    {kycFormData.idType === 'ssn' ? (
+                      <div>
+                        <label className="mb-2 block text-sm font-medium text-gray-700">
+                          SSN *
+                        </label>
+                        <input
+                          type="text"
+                          inputMode="numeric"
+                          maxLength={11}
+                          value={kycFormData.ssn}
+                          onChange={(event) => updateKycForm('ssn', event.target.value)}
+                          className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                          placeholder="123-45-6789"
+                        />
+                      </div>
+                    ) : (
+                      <div>
+                        <label className="mb-2 block text-sm font-medium text-gray-700">
+                          Passport Number *
+                        </label>
+                        <input
+                          type="text"
+                          value={kycFormData.passport}
+                          onChange={(event) => updateKycForm('passport', event.target.value)}
+                          className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                          placeholder="Passport number"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                    <div>
+                      <label className="mb-2 block text-sm font-medium text-gray-700">
+                        Occupation *
+                      </label>
+                      <select
+                        value={kycFormData.occupation}
+                        onChange={(event) => updateKycForm('occupation', event.target.value)}
+                        className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      >
+                        <option value="">Select occupation</option>
+                        {UNIT_OCCUPATION_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-2 block text-sm font-medium text-gray-700">
+                        Annual Income *
+                      </label>
+                      <select
+                        value={kycFormData.annualIncome}
+                        onChange={(event) => updateKycForm('annualIncome', event.target.value)}
+                        className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      >
+                        <option value="">Select range</option>
+                        {UNIT_ANNUAL_INCOME_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="mb-2 block text-sm font-medium text-gray-700">
+                        Source of Income *
+                      </label>
+                      <select
+                        value={kycFormData.sourceOfIncome}
+                        onChange={(event) => updateKycForm('sourceOfIncome', event.target.value)}
+                        className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                      >
+                        <option value="">Select source</option>
+                        {UNIT_SOURCE_OF_INCOME_OPTIONS.map((option) => (
+                          <option key={option.value} value={option.value}>
+                            {option.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <h4 className="text-sm font-semibold text-gray-800">Residential Address *</h4>
+                    <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+                      <div className="md:col-span-2">
+                        <label className="mb-2 block text-sm font-medium text-gray-700">
+                          Street Address
+                        </label>
+                        <input
+                          type="text"
+                          value={kycFormData.addressStreet}
+                          onChange={(event) => updateKycForm('addressStreet', event.target.value)}
+                          className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                          placeholder="123 Main Street"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-2 block text-sm font-medium text-gray-700">
+                          City
+                        </label>
+                        <input
+                          type="text"
+                          value={kycFormData.addressCity}
+                          onChange={(event) => updateKycForm('addressCity', event.target.value)}
+                          className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                          placeholder="City"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-2 block text-sm font-medium text-gray-700">
+                          State / Region
+                        </label>
+                        <input
+                          type="text"
+                          value={kycFormData.addressState}
+                          onChange={(event) => updateKycForm('addressState', event.target.value)}
+                          className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                          placeholder="State"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-2 block text-sm font-medium text-gray-700">
+                          Postal Code
+                        </label>
+                        <input
+                          type="text"
+                          value={kycFormData.addressPostalCode}
+                          onChange={(event) => updateKycForm('addressPostalCode', event.target.value)}
+                          className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                          placeholder="ZIP / Postal Code"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-2 block text-sm font-medium text-gray-700">
+                          Country
+                        </label>
+                        <input
+                          type="text"
+                          value={kycFormData.addressCountry}
+                          onChange={(event) => updateKycForm('addressCountry', event.target.value)}
+                          className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                          placeholder="Country"
+                        />
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col-reverse gap-3 border-t border-gray-100 pt-4 sm:flex-row sm:items-center sm:justify-end">
+                    <button
+                      type="button"
+                      onClick={() => setIsKycFormOpen(false)}
+                      className="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 sm:w-auto"
+                    >
+                      Cancel
+                    </button>
+                    <Button
+                      type="submit"
+                      disabled={kycSubmitting}
+                      className="w-full bg-gradient-to-r from-purple-600 to-purple-800 text-white hover:from-purple-700 hover:to-purple-900 disabled:opacity-70 sm:w-auto"
+                    >
+                      {kycSubmitting ? (
+                        <span className="flex items-center gap-2 text-sm">
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Submitting…
+                        </span>
+                      ) : (
+                        'Submit KYC Details'
+                      )}
+                    </Button>
+                  </div>
+                </form>
+              </motion.div>
+            </motion.div>
+          </AnimatePresence>,
+          document.body
         )}
 
         {/* Minimal Plaid Connect Section */}
