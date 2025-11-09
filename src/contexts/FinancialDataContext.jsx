@@ -5,15 +5,86 @@ import { TransactionService } from '../services/api/transactionService';
 import { PlaidService } from '../services/api/plaidService';
 import { ReceiptService } from '../services/api/receiptService';
 
+const TRANSACTION_KEY_CANDIDATES = ['transaction_id', 'transactionId', 'amount', 'merchant', 'name', 'date', 'account_id', 'accountId'];
+
+const collectArrays = (value, depth = 0, visited = new Set()) => {
+  if (value == null || depth > 4) return [];
+
+  if (Array.isArray(value)) {
+    return [value];
+  }
+
+  if (typeof value !== 'object') {
+    return [];
+  }
+
+  if (visited.has(value)) {
+    return [];
+  }
+  visited.add(value);
+
+  const arrays = [];
+  for (const key of Object.keys(value)) {
+    arrays.push(...collectArrays(value[key], depth + 1, visited));
+  }
+
+  return arrays;
+};
+
+const extractTransactionsFromPayload = (payload) => {
+  if (!payload) return [];
+
+  const candidateArrays = collectArrays(payload);
+
+  for (const array of candidateArrays) {
+    if (!Array.isArray(array) || array.length === 0) continue;
+    const hasTransactionShape = array.some(item => {
+      if (item == null || typeof item !== 'object') return false;
+      return TRANSACTION_KEY_CANDIDATES.some(key => key in item);
+    });
+    if (hasTransactionShape) {
+      return array;
+    }
+  }
+
+  return [];
+};
+
+const annotateTransactions = (transactions = [], itemId = null, item = null) => {
+  const institutionName = item?.institution_name || item?.name || null;
+
+  return transactions.map((tx, index) => {
+    const amount = typeof tx.amount === 'string' ? Number(tx.amount) : Number(tx.amount ?? 0);
+    const derivedId =
+      tx.transaction_id ||
+      tx.transactionId ||
+      tx.id ||
+      tx._id ||
+      `${itemId || 'plaid'}-${tx.date || Date.now()}-${index}`;
+
+    return {
+      ...tx,
+      id: tx.id || derivedId,
+      transaction_id: tx.transaction_id || tx.transactionId || derivedId,
+      amount: Number.isFinite(amount) ? amount : 0,
+      item_id: tx.item_id || tx.itemId || itemId || null,
+      source: tx.source || 'plaid',
+      institution_name: tx.institution_name || institutionName,
+      account_id: tx.account_id || tx.accountId || tx.account?.account_id || null,
+      account_name: tx.account_name || tx.account?.name || null
+    };
+  });
+};
+
 const FinancialDataContext = createContext();
 
-export const useFinancialDataContext = () => {
+export function useFinancialDataContext() {
   const context = useContext(FinancialDataContext);
   if (!context) {
     throw new Error('useFinancialDataContext must be used within a FinancialDataProvider');
   }
   return context;
-};
+}
 
 export const FinancialDataProvider = ({ children }) => {
   const { isAuthenticated, loading: authLoading } = useAuth();
@@ -190,7 +261,6 @@ export const FinancialDataProvider = ({ children }) => {
 
       const syncResults = await Promise.allSettled(syncPromises);
       
-      // First, try to extract transactions directly from sync responses
       let transactionsFromSync = [];
       
       syncResults.forEach((result, index) => {
@@ -201,28 +271,15 @@ export const FinancialDataProvider = ({ children }) => {
           console.log(`✅ FinancialDataContext: Sync successful for item ${itemId}`);
           console.log(`📊 FinancialDataContext: Sync response data:`, result.value.data);
           
-          // Check if sync response contains transactions directly
-          const syncData = result.value.data;
-          if (syncData) {
-            // Try different response structures
-            const txArray = syncData.transactions || 
-                           syncData.data?.transactions || 
-                           syncData.added || 
-                           syncData.data?.added ||
-                           (Array.isArray(syncData.data) ? syncData.data : null) ||
-                           (Array.isArray(syncData) ? syncData : null);
-            
-            if (txArray && Array.isArray(txArray) && txArray.length > 0) {
-              console.log(`✅ FinancialDataContext: Found ${txArray.length} transactions in sync response for item ${itemId}`);
-              // Mark transactions with item_id and source
-              const markedTransactions = txArray.map(tx => ({
-                ...tx,
-                item_id: tx.item_id || itemId,
-                source: 'plaid',
-                institution_name: item.institution_name || item.name
-              }));
-              transactionsFromSync.push(...markedTransactions);
-            }
+          const syncTransactions = annotateTransactions(
+            extractTransactionsFromPayload(result.value.data),
+            itemId,
+            item
+          );
+
+          if (syncTransactions.length > 0) {
+            console.log(`✅ FinancialDataContext: Found ${syncTransactions.length} transactions in sync response for item ${itemId}`);
+            transactionsFromSync.push(...syncTransactions);
           }
         } else {
           const error = result.status === 'rejected' 
@@ -234,46 +291,6 @@ export const FinancialDataProvider = ({ children }) => {
 
       console.log(`📊 FinancialDataContext: Total transactions from sync responses: ${transactionsFromSync.length}`);
 
-      // After syncing, also fetch from /transactions endpoint (backend may have stored them there)
-      console.log('🔄 FinancialDataContext: Fetching all transactions from /transactions endpoint...');
-      
-      let transactionsFromEndpoint = [];
-      try {
-        const transactionsResponse = await TransactionService.getTransactions({ 
-          limit: 500,
-          page: 1,
-          sortBy: 'date',
-          sortOrder: 'desc'
-        });
-        
-        console.log('✅ FinancialDataContext: Transactions endpoint response:', transactionsResponse);
-
-        // Extract transactions from various possible response structures
-        const txData = transactionsResponse?.data;
-        
-        if (Array.isArray(txData)) {
-          transactionsFromEndpoint = txData;
-        } else if (txData?.transactions && Array.isArray(txData.transactions)) {
-          transactionsFromEndpoint = txData.transactions;
-        } else if (txData?.data?.transactions && Array.isArray(txData.data.transactions)) {
-          transactionsFromEndpoint = txData.data.transactions;
-        } else if (txData?.data?.data && Array.isArray(txData.data.data)) {
-          transactionsFromEndpoint = txData.data.data;
-        } else if (txData?.data && Array.isArray(txData.data)) {
-          transactionsFromEndpoint = txData.data;
-        } else if (txData?.results && Array.isArray(txData.results)) {
-          transactionsFromEndpoint = txData.results;
-        } else if (txData?.data?.results && Array.isArray(txData.data.results)) {
-          transactionsFromEndpoint = txData.data.results;
-        }
-        
-        console.log(`✅ FinancialDataContext: Transactions from endpoint: ${transactionsFromEndpoint.length}`);
-      } catch (fetchError) {
-        console.warn('⚠️ FinancialDataContext: Error fetching from /transactions endpoint:', fetchError);
-      }
-
-      // Combine transactions from both sources (sync response + endpoint)
-      // Use a Map to deduplicate by transaction_id or id
       const transactionMap = new Map();
       
       const markSource = (tx, fallbackSource = 'plaid') => {
@@ -288,8 +305,12 @@ export const FinancialDataProvider = ({ children }) => {
         return tx;
       };
 
-      [...transactionsFromSync, ...transactionsFromEndpoint].forEach(tx => {
-        const normalizedTx = markSource({ ...tx });
+      const allCandidates = [
+        ...transactionsFromSync
+      ];
+
+      allCandidates.forEach(tx => {
+        const normalizedTx = markSource({ ...tx }, 'manual');
         const txId = normalizedTx.transaction_id || normalizedTx.id || `${normalizedTx.date}-${normalizedTx.amount}-${normalizedTx.description}`;
         if (!transactionMap.has(txId)) {
           transactionMap.set(txId, normalizedTx);
@@ -335,36 +356,13 @@ export const FinancialDataProvider = ({ children }) => {
     setTransactionsData(prev => ({ ...prev, loading: true, error: null }));
     
     try {
-      // Try Plaid transactions first
       await fetchPlaidTransactionsData();
     } catch (error) {
-      // Fallback to regular transactions
-    try {
-      const response = await TransactionService.getTransactions({ limit: 100 });
-      
-      let transactions = [];
-      if (response && response.data) {
-        if (Array.isArray(response.data)) {
-          transactions = response.data;
-        } else if (response.data.transactions && Array.isArray(response.data.transactions)) {
-          transactions = response.data.transactions;
-        } else if (response.data.data && Array.isArray(response.data.data)) {
-          transactions = response.data.data;
-        }
-      }
-      
-      setTransactionsData({
-        transactions,
-        loading: false,
-        error: null
-      });
-      } catch (fallbackError) {
       setTransactionsData(prev => ({
         ...prev,
         loading: false,
-          error: fallbackError.message || 'Failed to fetch transactions data'
+        error: error.message || 'Failed to fetch transactions data'
       }));
-      }
     } finally {
       setIsFetchingTransactions(false);
     }
@@ -627,8 +625,8 @@ export const FinancialDataProvider = ({ children }) => {
     const receipts = receiptsData.receipts || [];
     
     // Convert receipts to transaction format
-    const receiptTransactions = receipts.map(receipt => ({
-      id: `receipt_${receipt.id || receipt._id || Date.now()}`,
+    const receiptTransactions = receipts.map((receipt, index) => ({
+      id: `receipt_${receipt.id || receipt._id || index}`,
       amount: -(Math.abs(typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0))), // Negative for expense
       date: receipt.date || receipt.uploadDate || receipt.createdAt || new Date().toISOString(),
       description: receipt.vendorName || receipt.merchant || receipt.description || 'Receipt',

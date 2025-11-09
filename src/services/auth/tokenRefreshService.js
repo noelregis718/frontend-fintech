@@ -15,6 +15,7 @@ class TokenRefreshService {
 		this.subscribers = [];
 		this.lastRefreshTime = null;
 		this.visibilityHandler = null;
+		this.lastIssuedRefreshToken = null;
 		
 		// Refresh token 5 minutes before expiration (more conservative buffer)
 		this.REFRESH_BUFFER_MS = 5 * 60 * 1000; // 5 minutes
@@ -121,10 +122,9 @@ class TokenRefreshService {
 	 */
 	startAutomaticRefresh() {
 		const token = getToken();
-		const refreshToken = getRefreshToken();
 		
-		if (!token || !refreshToken) {
-			console.log('❌ Missing tokens, cannot start automatic refresh');
+		if (!token) {
+			console.log('❌ Missing access token, cannot start automatic refresh');
 			return;
 		}
 
@@ -200,11 +200,9 @@ class TokenRefreshService {
 		const refreshToken = getRefreshToken();
 		
 		if (!refreshToken) {
-			console.error('❌ No refresh token available');
-			this.handleRefreshFailure('No refresh token available');
-			return null;
+			console.log('ℹ️ No client-stored refresh token found. Assuming secure cookie/session-based flow.');
 		}
-
+		
 		try {
 			console.log('🔄 Calling refresh token API...');
 			const response = await AuthService.refreshToken(refreshToken);
@@ -221,13 +219,20 @@ class TokenRefreshService {
 			// Update tokens
 			setToken(newAccessToken);
 			if (newRefreshToken) {
+				if (this.lastIssuedRefreshToken && this.lastIssuedRefreshToken === newRefreshToken) {
+					console.warn('⚠️ Refresh token reused by backend. Consider enabling rotation on server to mitigate replay risk.');
+				}
 				setRefreshToken(newRefreshToken);
+				this.lastIssuedRefreshToken = newRefreshToken;
+			} else {
+				console.log('ℹ️ No refresh token returned; relying on secure cookie rotation.');
+				this.lastIssuedRefreshToken = null;
 			}
 			
 			// Notify subscribers
 			this.notifySubscribers({
 				access_token: newAccessToken,
-				refresh_token: newRefreshToken || refreshToken,
+				refresh_token: newRefreshToken || refreshToken || null,
 				user: user || null
 			});
 			
@@ -236,7 +241,7 @@ class TokenRefreshService {
 			
 			return {
 				access_token: newAccessToken,
-				refresh_token: newRefreshToken || refreshToken,
+				refresh_token: newRefreshToken || refreshToken || null,
 				user: user || null
 			};
 			
@@ -281,6 +286,7 @@ class TokenRefreshService {
 		// Clear tokens
 		removeToken();
 		removeRefreshToken();
+		this.lastIssuedRefreshToken = null;
 		
 		// Stop refresh
 		this.stopAutomaticRefresh();
@@ -307,7 +313,7 @@ class TokenRefreshService {
 	 */
 	isRefreshTokenValid() {
 		const refreshToken = getRefreshToken();
-		if (!refreshToken) return false;
+		if (!refreshToken) return true;
 		
 		const expirationTime = this.parseTokenExpiration(refreshToken);
 		if (!expirationTime) return true; // Can't parse, assume valid

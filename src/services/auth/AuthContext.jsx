@@ -1,5 +1,7 @@
 import React, { createContext, useContext, useEffect, useReducer, useRef } from 'react';
 import { getToken, getRefreshToken, removeToken, removeRefreshToken, setToken, setRefreshToken, clearAllTokens } from '../storage/tokenStorage';
+import { getStoredUser, setStoredUser, clearStoredUser } from '../storage/userStorage';
+import { clearAllCursors as clearAllPlaidCursors } from '../storage/plaidCursorStorage';
 import { hasCompletedOnboarding } from '../storage/onboardingStorage';
 import apiClient from '../api/apiClient.js';
 import tokenRefreshService from './tokenRefreshService';
@@ -26,7 +28,7 @@ const authReducer = (state, action) => {
 
 export function AuthProvider({ children }) {
 	const [state, dispatch] = useReducer(authReducer, {
-		user: null,
+		user: getStoredUser(),
 		token: getToken(),
 		isAuthenticated: false,
 		loading: true,
@@ -43,6 +45,8 @@ export function AuthProvider({ children }) {
 			
 			if (!token) {
 				console.log('❌ AuthContext: No token found, logging out');
+				clearStoredUser();
+				clearAllPlaidCursors();
 				return dispatch({ type: 'LOGOUT' });
 			}
 
@@ -63,15 +67,15 @@ export function AuthProvider({ children }) {
 				
 				console.log('✅ AuthContext: User data extracted:', userWithOnboarding);
 				dispatch({ type: 'LOGIN_SUCCESS', payload: { user: userWithOnboarding, token } });
+				setStoredUser(userWithOnboarding);
 				
 				// Start automatic token refresh if we have both tokens
 				const refreshToken = getRefreshToken();
-				if (refreshToken) {
-					console.log('🔄 AuthContext: Both tokens available, starting automatic token refresh service');
-					tokenRefreshService.startAutomaticRefresh();
-				} else {
-					console.warn('⚠️ AuthContext: No refresh token available, cannot start automatic refresh');
+				if (!refreshToken) {
+					console.log('ℹ️ AuthContext: No refresh token available yet. Relying on cookie/session fallback.');
 				}
+				console.log('🔄 AuthContext: Starting automatic token refresh service');
+				tokenRefreshService.startAutomaticRefresh();
 			} catch (e) {
 				console.error('❌ AuthContext: Profile fetch failed:', e);
 				const status = e?.response?.status;
@@ -79,34 +83,33 @@ export function AuthProvider({ children }) {
 				if (status === 401) {
 					console.log('❌ AuthContext: 401 Unauthorized, removing token and logging out');
 					clearAllTokens();
+					clearStoredUser();
+					clearAllPlaidCursors();
 					dispatch({ type: 'LOGOUT' });
 					return;
 				}
 				
 				if (status === 429) {
-					console.log('⚠️ AuthContext: 429 Rate limited, but token is valid - setting authenticated with minimal user data');
-					// Rate limited but token is valid - create minimal user object
-					const minimalUser = {
-						id: 'user_from_token',
-						email: 'user@example.com',
-						full_name: 'User',
-						subscription_tier: 'free',
-						onboardingCompleted: hasCompletedOnboarding({ id: 'user_from_token', email: 'user@example.com' })
-					};
-					dispatch({ type: 'LOGIN_SUCCESS', payload: { user: minimalUser, token } });
+					console.log('⚠️ AuthContext: 429 Rate limited, but token is valid - falling back to stored user profile');
+					const storedUser = getStoredUser();
+					if (storedUser) {
+						dispatch({ type: 'LOGIN_SUCCESS', payload: { user: storedUser, token } });
+						return;
+					}
+					console.warn('⚠️ AuthContext: No stored user profile available during 429 fallback.');
+					dispatch({ type: 'LOGOUT' });
 					return;
 				}
 				
 				// For other errors, still try to authenticate with minimal data
-				console.log('⚠️ AuthContext: Other error, but token exists - setting authenticated with minimal user data');
-				const minimalUser = {
-					id: 'user_from_token',
-					email: 'user@example.com',
-					full_name: 'User',
-					subscription_tier: 'free',
-					onboardingCompleted: hasCompletedOnboarding({ id: 'user_from_token', email: 'user@example.com' })
-				};
-				dispatch({ type: 'LOGIN_SUCCESS', payload: { user: minimalUser, token } });
+				console.log('⚠️ AuthContext: Other error, but token exists - attempting to reuse stored user profile');
+				const storedUser = getStoredUser();
+				if (storedUser) {
+					dispatch({ type: 'LOGIN_SUCCESS', payload: { user: storedUser, token } });
+					return;
+				}
+				console.warn('⚠️ AuthContext: No stored user profile available during generic error fallback.');
+				dispatch({ type: 'LOGOUT' });
 			}
 		};
 
@@ -116,10 +119,16 @@ export function AuthProvider({ children }) {
 		unsubscribeRef.current = tokenRefreshService.subscribe((tokenData) => {
 			if (tokenData.logout) {
 				console.log('🚪 AuthContext: Infinite refresh cycle ended - logout triggered:', tokenData.reason);
+				clearStoredUser();
+				clearAllPlaidCursors();
 				dispatch({ type: 'LOGOUT' });
 			} else if (tokenData.access_token) {
 				console.log('🔄 AuthContext: Token refreshed automatically - infinite cycle continues');
-				dispatch({ type: 'TOKEN_REFRESHED', payload: tokenData });
+				const storedUser = tokenData.user || getStoredUser();
+				if (tokenData.user) {
+					setStoredUser(tokenData.user);
+				}
+				dispatch({ type: 'TOKEN_REFRESHED', payload: { ...tokenData, user: storedUser } });
 			}
 		});
 
@@ -152,6 +161,8 @@ export function AuthProvider({ children }) {
 		// Always clear local storage and state first
 		console.log('🧹 Clearing local authentication data...');
 		clearAllTokens();
+		clearStoredUser();
+		clearAllPlaidCursors();
 		dispatch({ type: 'LOGOUT' });
 		console.log('✅ Local logout completed - user is now logged out');
 		

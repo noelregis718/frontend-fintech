@@ -12,6 +12,7 @@ import {
 import { AuthService } from '../services/api/authService';
 import { useAuth } from '../services/auth/AuthContext';
 import { setToken as persistToken, setRefreshToken } from '../services/storage/tokenStorage';
+import { setStoredUser } from '../services/storage/userStorage';
 import tokenRefreshService from '../services/auth/tokenRefreshService';
 import { extractTokensFromResponse } from '../utils/tokenUtils';
 import { hasCompletedOnboarding } from '../services/storage/onboardingStorage';
@@ -140,6 +141,9 @@ export default function SignUp() {
           }
           tokenRefreshService.resetTimer();
           dispatch({ type: 'LOGIN_SUCCESS', payload: { user, token } });
+          if (user) {
+            setStoredUser(user);
+          }
           
           toast.success('Account created successfully! Welcome to AnkFin!');
           
@@ -192,6 +196,9 @@ export default function SignUp() {
           }
           tokenRefreshService.resetTimer();
           dispatch({ type: 'LOGIN_SUCCESS', payload: { user, token } });
+          if (user) {
+            setStoredUser(user);
+          }
           
           toast.success('Login successful!');
           

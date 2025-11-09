@@ -1,8 +1,10 @@
 import axios from 'axios';
-import { getToken, getRefreshToken, setToken, setRefreshToken, removeToken, removeRefreshToken, clearAllTokens } from '../storage/tokenStorage';
+import { getToken, clearAllTokens } from '../storage/tokenStorage';
 import { ENV } from '../../config/environment';
 import { API_CONFIG } from '../../config/api';
 import tokenRefreshService from '../auth/tokenRefreshService';
+
+axios.defaults.withCredentials = true;
 
 // Use backend API via nginx proxy
 const API_BASE_URL = ENV.apiUrl || 'https://ankfin.com/api/';
@@ -60,7 +62,8 @@ const throttleRequest = async (config) => {
 	// Use the original axios instance with the same baseURL as apiClient
 	return axios({
 		...config,
-		baseURL: API_BASE_URL
+		baseURL: API_BASE_URL,
+		withCredentials: true
 	});
 };
 
@@ -86,6 +89,7 @@ const retryWithBackoff = async (config, attempt = 0) => {
 const apiClient = axios.create({
 	baseURL: API_BASE_URL, // Use environment-based API URL
 	timeout: 30000, // Increased timeout for real backend API
+	withCredentials: true,
 	headers: {
 		'Content-Type': 'application/json'
 	}
@@ -121,6 +125,17 @@ apiClient.request = function dedupedRequest(config) {
 // Simple request interceptor
 apiClient.interceptors.request.use(
 	(config) => {
+		config.withCredentials = true;
+
+		if (!config.headers) {
+			config.headers = {};
+		}
+
+		if (config.skipAuthRefresh) {
+			console.log(`🔄 Refresh token request detected for ${config.url} - skipping auth header injection`);
+			return config;
+		}
+
 		const token = getToken();
 
 		// Enhanced debug authentication
@@ -200,6 +215,11 @@ apiClient.interceptors.response.use(
 			headers: error.response?.headers
 		});
 
+		if (error.config?.skipAuthRefresh) {
+			console.warn('⚠️ Refresh token request failed, skipping automatic retry to prevent loop.');
+			return Promise.reject(error);
+		}
+
 		// Handle 429 Rate Limit errors
 		if (error.response?.status === 429) {
 			const retryAfter = error.response.headers['retry-after'];
@@ -249,6 +269,9 @@ apiClient.interceptors.response.use(
 				// Resolve all queued requests with new token
 				pendingRequests.forEach(({ resolve, reject, config: queuedConfig }) => {
 					queuedConfig.__isRetryRequest = true;
+					if (!queuedConfig.headers) {
+						queuedConfig.headers = {};
+					}
 					queuedConfig.headers.Authorization = `Bearer ${newAccessToken}`;
 					apiClient(queuedConfig).then(resolve).catch(reject);
 				});
@@ -256,6 +279,9 @@ apiClient.interceptors.response.use(
 
 				// Retry the original request with new token
 				error.config.__isRetryRequest = true;
+				if (!error.config.headers) {
+					error.config.headers = {};
+				}
 				error.config.headers.Authorization = `Bearer ${newAccessToken}`;
 				return apiClient(error.config);
 				
@@ -274,6 +300,24 @@ apiClient.interceptors.response.use(
 				}
 			} finally {
 				isRefreshing = false;
+			}
+		}
+
+		if (error.response) {
+			const status = error.response.status;
+			const possibleMessage = [
+				error.response?.data?.code,
+				error.response?.data?.error,
+				error.response?.data?.message
+			].find(value => typeof value === 'string');
+
+			if ([401, 403].includes(status) && possibleMessage && possibleMessage.toLowerCase().includes('revok')) {
+				console.warn('🚪 Token revocation detected. Clearing credentials and redirecting to login.');
+				clearAllTokens();
+				if (typeof window !== 'undefined') {
+					window.location.href = '/signup?tab=signin';
+				}
+				return Promise.reject(error);
 			}
 		}
 

@@ -1,5 +1,6 @@
 import apiClient from './apiClient';
 import { getDefaultLinkTokenPayload, getDefaultExchangePayload } from '../../config/plaid';
+import { getCursor as getStoredCursor, setCursor as setStoredCursor, clearCursor as clearStoredCursor } from '../storage/plaidCursorStorage';
 
 export class PlaidService {
 	// Core Plaid Integration Functions - Backend Proxy Only
@@ -146,7 +147,23 @@ export class PlaidService {
 		}
 		
 		try {
-			const response = await apiClient.post(`/plaid/items/${plaidItemId}/sync`, payload);
+			const mergedPayload = { ...payload };
+			if (mergedPayload.cursor == null) {
+				const storedCursor = getStoredCursor(plaidItemId);
+				if (storedCursor) {
+					mergedPayload.cursor = storedCursor;
+					console.log(`🔁 PlaidService.syncItemTransactions - Using stored cursor for item ${plaidItemId}`);
+				}
+			}
+
+			const transformedPayload = PlaidService.normalizeSyncPayload(mergedPayload);
+
+			const response = await apiClient.post(`/plaid/items/${plaidItemId}/sync`, transformedPayload);
+
+			const nextCursor = PlaidService.extractCursorFromResponse(response?.data);
+			if (nextCursor) {
+				setStoredCursor(plaidItemId, nextCursor);
+			}
 			
 			console.log('✅ PlaidService.syncItemTransactions - Success:', response.data);
 			
@@ -157,6 +174,19 @@ export class PlaidService {
 			};
 		} catch (error) {
 			const responseData = error.response?.data;
+
+			if (
+				responseData?.reset_cursor ||
+				responseData?.requires_cursor_reset ||
+				responseData?.error_code === 'INVALID_CURSOR' ||
+				responseData?.error_code === 'CURSOR_RESET' ||
+				error.response?.status === 409
+			) {
+				clearStoredCursor(plaidItemId);
+			}
+			if (responseData?.error_code === 'ITEM_LOGIN_REQUIRED' || responseData?.error_code === 'INVALID_CREDENTIALS') {
+				clearStoredCursor(plaidItemId);
+			}
 			// Some backend deployments return HTTP 400 with a success payload (synced 0, etc.)
 			if (responseData && responseData.success) {
 				console.warn('⚠️ PlaidService.syncItemTransactions - HTTP', error.response?.status, 'but payload reports success. Treating as success.', responseData);
@@ -172,9 +202,86 @@ export class PlaidService {
 			return {
 				success: false,
 				data: null,
-				error: responseData?.error_message || responseData?.message || error.message || 'Failed to sync transactions'
+				error: responseData?.error_message || responseData?.message || error.message || 'Failed to sync transactions',
+				errorCode: responseData?.error_code
 			};
 		}
+	}
+
+	static normalizeSyncPayload(payload = {}) {
+		const cleaned = { ...payload };
+
+		const start = cleaned.start_date ?? cleaned.startDate;
+		const end = cleaned.end_date ?? cleaned.endDate;
+		const cursor = cleaned.cursor ?? cleaned.next_cursor ?? cleaned.cursor_token;
+
+		if (!cursor && start) {
+			cleaned.start_date = start;
+		}
+		if (!cursor && end) {
+			cleaned.end_date = end;
+		}
+
+		if (cursor) {
+			cleaned.cursor = cursor;
+			delete cleaned.start_date;
+			delete cleaned.end_date;
+		}
+
+		if (cleaned.count == null && cleaned.limit != null) {
+			cleaned.count = cleaned.limit;
+		}
+
+		delete cleaned.startDate;
+		delete cleaned.endDate;
+		delete cleaned.limit;
+		delete cleaned.next_cursor;
+		delete cleaned.cursor_token;
+
+		return cleaned;
+	}
+
+	static normalizeTransactionQueryParams(params = {}) {
+		const cleaned = { ...params };
+
+		const start = cleaned.start_date ?? cleaned.startDate;
+		const end = cleaned.end_date ?? cleaned.endDate;
+
+		if (start) {
+			cleaned.start_date = start;
+		}
+		if (end) {
+			cleaned.end_date = end;
+		}
+
+		if (cleaned.count == null && cleaned.limit != null) {
+			cleaned.count = cleaned.limit;
+		}
+
+		const cursor = cleaned.cursor ?? cleaned.next_cursor ?? cleaned.cursor_token;
+		if (cursor) {
+			cleaned.cursor = cursor;
+		}
+
+		delete cleaned.startDate;
+		delete cleaned.endDate;
+		delete cleaned.limit;
+		delete cleaned.next_cursor;
+		delete cleaned.cursor_token;
+
+		return cleaned;
+	}
+
+	static extractCursorFromResponse(data) {
+		if (!data) return null;
+		return (
+			data.next_cursor ||
+			data.cursor ||
+			data.last_cursor ||
+			data?.data?.next_cursor ||
+			data?.data?.cursor ||
+			null
+		);
 	}
 
 	// Get Status and Health Information for a Connected Bank Account - Backend proxy only
@@ -401,22 +508,45 @@ export class PlaidService {
 		console.log('🚀 PlaidService.getItemTransactions - Backend proxy only');
 		
 		try {
-			// Since Plaid transaction endpoints don't exist yet, return empty array
-			// This will be implemented when the backend provides the endpoints
-			console.warn('⚠️ PlaidService.getItemTransactions: Transaction endpoints not available yet');
+			const params = PlaidService.normalizeTransactionQueryParams(payload);
+			const response = await apiClient.get(`/plaid/items/${plaidItemId}/transactions`, {
+				params
+			});
+
+			const nextCursor = PlaidService.extractCursorFromResponse(response?.data);
+			if (nextCursor) {
+				setStoredCursor(plaidItemId, nextCursor);
+			}
+			
+			console.log('✅ PlaidService.getItemTransactions - Success:', response.data);
 			
 			return {
 				success: true,
-				data: [],
-				message: 'Transactions not available yet - endpoints under development'
+				data: response.data,
+				message: 'Transactions fetched successfully'
 			};
 		} catch (error) {
 			console.error('❌ PlaidService.getItemTransactions - Error:', error.response?.data || error.message);
 			
+			const responseData = error.response?.data;
+			if (
+				responseData?.reset_cursor ||
+				responseData?.requires_cursor_reset ||
+				responseData?.error_code === 'INVALID_CURSOR' ||
+				responseData?.error_code === 'CURSOR_RESET' ||
+				error.response?.status === 409
+			) {
+				clearStoredCursor(plaidItemId);
+			}
+			if (responseData?.error_code === 'ITEM_LOGIN_REQUIRED' || responseData?.error_code === 'INVALID_CREDENTIALS') {
+				clearStoredCursor(plaidItemId);
+			}
+			
 			return {
 				success: false,
 				data: null,
-				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to fetch transactions'
+				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to fetch transactions',
+				errorCode: responseData?.error_code
 			};
 		}
 	}

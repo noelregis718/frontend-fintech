@@ -1,5 +1,7 @@
 const TOKEN_KEY = 'ankfin_token';
 const REFRESH_TOKEN_KEY = 'ankfin_refresh_token';
+const SESSION_REFRESH_TOKEN_KEY = 'ankfin_refresh_session_token';
+let inMemoryRefreshToken = null;
 
 export function getToken() {
 	// Try multiple storage locations for token
@@ -41,35 +43,46 @@ export function removeToken() {
 }
 
 export function getRefreshToken() {
-	const token = localStorage.getItem(REFRESH_TOKEN_KEY);
-	// Only log when token is missing to reduce console spam
-	if (!token) {
-		console.log('🔍 Retrieving refresh token:', {
-			token: 'null',
-			length: 0,
-			key: REFRESH_TOKEN_KEY,
-			found: false
-		});
+	if (inMemoryRefreshToken) {
+		return inMemoryRefreshToken;
 	}
-	return token;
+
+	const sessionToken = sessionStorage.getItem(SESSION_REFRESH_TOKEN_KEY);
+	if (sessionToken) {
+		inMemoryRefreshToken = sessionToken;
+		return inMemoryRefreshToken;
+	}
+
+	const legacyToken = localStorage.getItem(REFRESH_TOKEN_KEY);
+	if (legacyToken) {
+		console.warn('⚠️ Legacy refresh token detected in localStorage. Migrating to in-memory storage and clearing persistent copy.');
+		localStorage.removeItem(REFRESH_TOKEN_KEY);
+		sessionStorage.setItem(SESSION_REFRESH_TOKEN_KEY, legacyToken);
+		inMemoryRefreshToken = legacyToken;
+		return inMemoryRefreshToken;
+	}
+
+	console.log('🔍 No refresh token found in memory or sessionStorage (cookie-based flow may be in use).');
+	return null;
 }
 
 export function setRefreshToken(token) {
-	console.log('💾 Storing refresh token:', {
-		token: token ? `${token.substring(0, 20)}...` : 'null',
-		length: token?.length || 0,
-		key: REFRESH_TOKEN_KEY
-	});
-	if (token) {
-		localStorage.setItem(REFRESH_TOKEN_KEY, token);
-		console.log('✅ Refresh token stored successfully');
-	} else {
-		console.warn('⚠️ Attempted to store null/undefined refresh token');
+	if (!token) {
+		console.warn('⚠️ Attempted to store null/undefined refresh token. Clearing in-memory copy.');
+		inMemoryRefreshToken = null;
+		sessionStorage.removeItem(SESSION_REFRESH_TOKEN_KEY);
+		return;
 	}
+
+	inMemoryRefreshToken = token;
+	sessionStorage.setItem(SESSION_REFRESH_TOKEN_KEY, token);
+	console.log('💾 Refresh token stored in memory and sessionStorage (cleared on tab close).');
 }
 
 export function removeRefreshToken() {
+	inMemoryRefreshToken = null;
 	localStorage.removeItem(REFRESH_TOKEN_KEY);
+	sessionStorage.removeItem(SESSION_REFRESH_TOKEN_KEY);
 }
 
 /**
@@ -142,6 +155,8 @@ export function clearAllTokens() {
 	sessionStorage.removeItem('token');
 	localStorage.removeItem('authToken');
 	sessionStorage.removeItem('authToken');
+	localStorage.removeItem(REFRESH_TOKEN_KEY);
+	sessionStorage.removeItem(SESSION_REFRESH_TOKEN_KEY);
 	
 	console.log('🧹 All authentication tokens cleared');
 }

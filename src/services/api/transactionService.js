@@ -1,12 +1,55 @@
 import apiClient from './apiClient';
 import { transformToBackend } from '../../utils/fieldMapping';
 
+class Transformers {
+	static normalizeTransactionsQuery(params = {}) {
+		const normalized = {};
+
+		if (params.limit != null) normalized.limit = String(params.limit);
+		if (params.page != null) normalized.page = String(params.page);
+		if (params.offset != null) normalized.offset = String(params.offset);
+
+		if (params.sortBy) normalized.sort_by = params.sortBy;
+		if (params.sortOrder) normalized.sort_order = params.sortOrder;
+
+		const start = params.start_date || params.startDate;
+		const end = params.end_date || params.endDate;
+
+		if (start) normalized.start_date = start;
+		if (end) normalized.end_date = end;
+
+		if (params.accountId) normalized.account_id = params.accountId;
+		if (params.account_id) normalized.account_id = params.account_id;
+		if (params.itemId) normalized.item_id = params.itemId;
+		if (params.item_id) normalized.item_id = params.item_id;
+		if (params.type) normalized.type = params.type;
+		if (params.category) normalized.category = params.category;
+
+		if (params.filters && typeof params.filters === 'object') {
+			Object.assign(normalized, params.filters);
+		}
+
+		return normalized;
+	}
+}
+
 export class TransactionService {
 	// Basic CRUD operations
 	static async getTransactions(params = {}) {
-		const query = new URLSearchParams(params).toString();
-		console.log('🚀 TransactionService.getTransactions - Calling real backend:', `/transactions${query ? `?${query}` : ''}`);
-		const response = await apiClient.get(`/transactions${query ? `?${query}` : ''}`);
+		const normalized = Transformers.normalizeTransactionsQuery(params);
+		const query = new URLSearchParams();
+
+		Object.entries(normalized).forEach(([key, value]) => {
+			if (value !== undefined && value !== null && value !== '') {
+				query.append(key, value);
+			}
+		});
+
+		const queryString = query.toString();
+		const url = `/transactions${queryString ? `?${queryString}` : ''}`;
+
+		console.log('🚀 TransactionService.getTransactions - Calling real backend:', url);
+		const response = await apiClient.get(url);
 		console.log('✅ TransactionService.getTransactions - Response:', response.data);
 		return response;
 	}
