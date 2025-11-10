@@ -97,13 +97,60 @@ export default function OnboardingStep4() {
     { value: 'Over250k', label: 'Over $250k' }
   ];
 
+const ZIP_CODE_REGEX = /^\d{5}(?:-\d{4})?$/;
+
   // US States for address
   const usStates = [
-    'AL', 'AK', 'AZ', 'AR', 'CA', 'CO', 'CT', 'DE', 'FL', 'GA',
-    'HI', 'ID', 'IL', 'IN', 'IA', 'KS', 'KY', 'LA', 'ME', 'MD',
-    'MA', 'MI', 'MN', 'MS', 'MO', 'MT', 'NE', 'NV', 'NH', 'NJ',
-    'NM', 'NY', 'NC', 'ND', 'OH', 'OK', 'OR', 'PA', 'RI', 'SC',
-    'SD', 'TN', 'TX', 'UT', 'VT', 'VA', 'WA', 'WV', 'WI', 'WY'
+  { value: 'AL', label: 'Alabama' },
+  { value: 'AK', label: 'Alaska' },
+  { value: 'AZ', label: 'Arizona' },
+  { value: 'AR', label: 'Arkansas' },
+  { value: 'CA', label: 'California' },
+  { value: 'CO', label: 'Colorado' },
+  { value: 'CT', label: 'Connecticut' },
+  { value: 'DE', label: 'Delaware' },
+  { value: 'FL', label: 'Florida' },
+  { value: 'GA', label: 'Georgia' },
+  { value: 'HI', label: 'Hawaii' },
+  { value: 'ID', label: 'Idaho' },
+  { value: 'IL', label: 'Illinois' },
+  { value: 'IN', label: 'Indiana' },
+  { value: 'IA', label: 'Iowa' },
+  { value: 'KS', label: 'Kansas' },
+  { value: 'KY', label: 'Kentucky' },
+  { value: 'LA', label: 'Louisiana' },
+  { value: 'ME', label: 'Maine' },
+  { value: 'MD', label: 'Maryland' },
+  { value: 'MA', label: 'Massachusetts' },
+  { value: 'MI', label: 'Michigan' },
+  { value: 'MN', label: 'Minnesota' },
+  { value: 'MS', label: 'Mississippi' },
+  { value: 'MO', label: 'Missouri' },
+  { value: 'MT', label: 'Montana' },
+  { value: 'NE', label: 'Nebraska' },
+  { value: 'NV', label: 'Nevada' },
+  { value: 'NH', label: 'New Hampshire' },
+  { value: 'NJ', label: 'New Jersey' },
+  { value: 'NM', label: 'New Mexico' },
+  { value: 'NY', label: 'New York' },
+  { value: 'NC', label: 'North Carolina' },
+  { value: 'ND', label: 'North Dakota' },
+  { value: 'OH', label: 'Ohio' },
+  { value: 'OK', label: 'Oklahoma' },
+  { value: 'OR', label: 'Oregon' },
+  { value: 'PA', label: 'Pennsylvania' },
+  { value: 'RI', label: 'Rhode Island' },
+  { value: 'SC', label: 'South Carolina' },
+  { value: 'SD', label: 'South Dakota' },
+  { value: 'TN', label: 'Tennessee' },
+  { value: 'TX', label: 'Texas' },
+  { value: 'UT', label: 'Utah' },
+  { value: 'VT', label: 'Vermont' },
+  { value: 'VA', label: 'Virginia' },
+  { value: 'WA', label: 'Washington' },
+  { value: 'WV', label: 'West Virginia' },
+  { value: 'WI', label: 'Wisconsin' },
+  { value: 'WY', label: 'Wyoming' }
   ];
 
   const handleInputChange = (field, value) => {
@@ -237,6 +284,16 @@ export default function OnboardingStep4() {
 
     if (!formData.addressPostalCode.trim()) {
       toast.error('Please enter your postal code');
+      return;
+    }
+
+    if (!ZIP_CODE_REGEX.test(formData.addressPostalCode.trim())) {
+      toast.error('Enter a valid US ZIP code (12345 or 12345-6789)');
+      return;
+    }
+
+    if (formData.addressCountry && formData.addressCountry !== 'US') {
+      toast.error('Unit banking is currently available only for US residents.');
       return;
     }
 
@@ -440,6 +497,10 @@ export default function OnboardingStep4() {
                 <p className="text-sm text-gray-500">Required for Unit KYC verification</p>
               </div>
             </div>
+
+          <div className="mb-6 rounded-lg border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800">
+            Unit-powered banking is currently available only for US addresses. Please confirm your mailing address is located in the United States.
+          </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="md:col-span-2">
@@ -469,7 +530,7 @@ export default function OnboardingStep4() {
                 <ModernDropdown
                   value={formData.addressState}
                   onChange={(value) => handleInputChange('addressState', value)}
-                  options={usStates.map(state => ({ value: state, label: state }))}
+                  options={usStates}
                   placeholder="Select state"
                   triggerClassName="w-full"
                 />
@@ -484,6 +545,9 @@ export default function OnboardingStep4() {
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                   placeholder="10001"
                   maxLength="10"
+                  inputMode="numeric"
+                  pattern="\\d{5}(-\\d{4})?"
+                  title="Enter a valid US ZIP code (12345 or 12345-6789)"
                 />
               </div>
               

@@ -24,6 +24,8 @@ export default function SignUp() {
   const { dispatch } = useAuth();
   const [activeTab, setActiveTab] = useState('signin'); // 'signup' or 'signin' - Default to Sign In tab for demo
   const [loading, setLoading] = useState(false);
+  const [forgotPasswordLoading, setForgotPasswordLoading] = useState(false);
+  const [resendVerificationLoading, setResendVerificationLoading] = useState(false);
   
   // Check if user came from sign in button or signup button
   useEffect(() => {
@@ -43,17 +45,6 @@ export default function SignUp() {
     password: 'Demo123!' // Pre-fill with working demo credentials
   });
   const [showPassword, setShowPassword] = useState(false);
-  const [loginError, setLoginError] = useState('');
-  const [errorTimeout, setErrorTimeout] = useState(null);
-  
-  // Cleanup timeout on component unmount
-  useEffect(() => {
-    return () => {
-      if (errorTimeout) {
-        clearTimeout(errorTimeout);
-      }
-    };
-  }, [errorTimeout]);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -61,14 +52,49 @@ export default function SignUp() {
       ...prev,
       [name]: value
     }));
-    // Clear error when user starts typing
-    if (loginError) {
-      setLoginError('');
-      // Clear any existing timeout
-      if (errorTimeout) {
-        clearTimeout(errorTimeout);
-        setErrorTimeout(null);
-      }
+  };
+
+  const handleForgotPassword = async () => {
+    const email = formData.email?.trim();
+    if (!email) {
+      toast.error('Enter your email first');
+      return;
+    }
+
+    setForgotPasswordLoading(true);
+    try {
+      const response = await AuthService.forgotPassword({ email });
+      const message = response?.data?.message || 'If an account with that email exists, a reset link has been sent.';
+      toast.success(message);
+      setTimeout(() => {
+        toast.success('Please check your email for the reset link');
+      }, 2000);
+    } catch (e) {
+      toast.error(e?.response?.data?.message || 'Failed to request password reset');
+    } finally {
+      setForgotPasswordLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    const email = formData.email?.trim();
+    if (!email) {
+      toast.error('Enter your email first');
+      return;
+    }
+
+    setResendVerificationLoading(true);
+    try {
+      const response = await AuthService.resendVerification({ email });
+      const message = response?.data?.message || 'Verification email sent';
+      toast.success(message);
+      setTimeout(() => {
+        toast.success('Check your inbox for the verification link');
+      }, 2000);
+    } catch (e) {
+      toast.error(e?.response?.data?.message || 'Failed to resend verification email');
+    } finally {
+      setResendVerificationLoading(false);
     }
   };
 
@@ -85,14 +111,6 @@ export default function SignUp() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-    setLoginError(''); // Clear any previous errors
-    
-    // Clear any existing timeout
-    if (errorTimeout) {
-      clearTimeout(errorTimeout);
-      setErrorTimeout(null);
-    }
-    
             try {
           console.log('🔍 SignUp Component - Starting authentication:', {
             activeTab,
@@ -219,36 +237,30 @@ export default function SignUp() {
             config: error.config
           });
           
+          const backendMessage =
+            error.response?.data?.error?.message ||
+            error.response?.data?.message ||
+            error.message;
+          
           // Handle specific error cases for login
           if (activeTab === 'signin') {
             const status = error.response?.status;
-            const errorData = error.response?.data;
-            
-            if (status === 401) {
-              // Check if it's a specific error message from backend
-              if (errorData?.message?.toLowerCase().includes('password')) {
-                setLoginError('Incorrect password. Please try again.');
-              } else if (errorData?.message?.toLowerCase().includes('email') || errorData?.message?.toLowerCase().includes('user')) {
-                setLoginError('No account found with this email address.');
+            let messageToShow = backendMessage;
+
+            if (!messageToShow) {
+              if (status === 401) {
+                messageToShow = 'Invalid email or password. Please check your credentials.';
+              } else if (status === 404) {
+                messageToShow = 'No account found with this email address.';
               } else {
-                setLoginError('Invalid email or password. Please check your credentials.');
+                messageToShow = error?.message || 'Login failed. Please try again.';
               }
-            } else if (status === 404) {
-              setLoginError('No account found with this email address.');
-            } else {
-              const errorMessage = errorData?.message || error?.message || 'Login failed. Please try again.';
-              setLoginError(errorMessage);
             }
-            
-            // Set timeout to clear error after 10 seconds
-            const timeout = setTimeout(() => {
-              setLoginError('');
-              setErrorTimeout(null);
-            }, 10000);
-            setErrorTimeout(timeout);
+
+            toast.error(messageToShow);
           } else {
             // For signup errors, use toast
-            const errorMessage = error?.response?.data?.message || error?.message || 'Authentication failed';
+            const errorMessage = backendMessage || 'Authentication failed';
             toast.error(errorMessage);
           }
     } finally {
@@ -455,6 +467,18 @@ export default function SignUp() {
                       {loading ? 'Creating Account...' : 'Create Account & Start'}
                     </button>
 
+                    {/* Resend Verification */}
+                    <div className="text-center">
+                      <button
+                        type="button"
+                        onClick={handleResendVerification}
+                        className="text-sm text-purple-700 hover:text-purple-800 font-medium"
+                        disabled={loading || resendVerificationLoading}
+                      >
+                        {resendVerificationLoading ? 'Resending verification…' : 'Resend verification email'}
+                      </button>
+                    </div>
+
                     {/* Legal Disclaimer */}
                     <p className="text-xs text-gray-600 text-center">
                       By continuing, you agree to our{' '}
@@ -476,13 +500,6 @@ export default function SignUp() {
                   <p className="text-sm text-gray-600 mb-6">Use your email and password to continue.</p>
 
                   <form onSubmit={handleSubmit} className="space-y-4">
-                    {/* Error Message Display */}
-                    {loginError && (
-                      <div className="bg-red-50 border border-red-200 rounded-lg p-3">
-                        <p className="text-sm text-red-600">{loginError}</p>
-                      </div>
-                    )}
-                    
                     {/* Email Address Field */}
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -493,9 +510,7 @@ export default function SignUp() {
                         name="email"
                         value={formData.email}
                         onChange={handleInputChange}
-                        className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm ${
-                          loginError ? 'border-red-300' : 'border-gray-300'
-                        }`}
+                    className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm border-gray-300"
                         required
                       />
                     </div>
@@ -512,9 +527,7 @@ export default function SignUp() {
                           value={formData.password}
                           onChange={handleInputChange}
                           placeholder="Enter your password"
-                          className={`w-full px-3 py-2 pr-10 border rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm ${
-                            loginError ? 'border-red-300' : 'border-gray-300'
-                          }`}
+                    className="w-full px-3 py-2 pr-10 border rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm border-gray-300"
                           required
                         />
                         <button
@@ -538,30 +551,9 @@ export default function SignUp() {
                     <div className="text-right mt-2">
                       <button
                         type="button"
-                        onClick={async () => {
-                          const email = formData.email?.trim();
-                          if (!email) {
-                            toast.error('Enter your email first');
-                            return;
-                          }
-                          try {
-                            setLoading(true);
-                            const response = await AuthService.forgotPassword({ email });
-                            // Display the actual backend response message
-                            const message = response?.data?.message || 'Password reset email sent (if account exists).';
-                            toast.success(message);
-                            
-                            // Show additional info about checking email
-                            setTimeout(() => {
-                              toast.success('Please check your email for the reset link');
-                            }, 2000);
-                          } catch (e) {
-                            toast.error(e?.response?.data?.message || 'Failed to request password reset');
-                          } finally {
-                            setLoading(false);
-                          }
-                        }}
+                        onClick={handleForgotPassword}
                         className="text-sm text-purple-700 hover:text-purple-800 font-medium"
+                        disabled={loading || forgotPasswordLoading || resendVerificationLoading}
                       >
                         Forgot password?
                       </button>

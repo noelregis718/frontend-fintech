@@ -8,6 +8,7 @@ import { AuthProvider } from './services/auth/AuthContext';
 import { FinancialDataProvider } from './contexts/FinancialDataContext';
 import { Provider } from 'react-redux';
 import { store } from './store';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 
 // small compatibility shim: map Vite's import.meta.env to process.env used by CRA-era code
 if (typeof process === 'undefined' || !process.env) {
@@ -19,6 +20,16 @@ process.env.NODE_ENV = process.env.NODE_ENV || _env.MODE || _env.NODE_ENV || 'de
 process.env.REACT_APP_MSW = 'false'; // Disable MSW to use real backend API
 process.env.REACT_APP_API_URL = _env.VITE_API_URL || 'https://ankfin.com/api/'; // Use nginx proxy API URL
 
+const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: {
+      refetchOnWindowFocus: false,
+      refetchOnReconnect: true,
+      retry: 1
+    }
+  }
+});
+
 const root = ReactDOM.createRoot(document.getElementById('root'));
 
 const renderApp = () => {
@@ -26,12 +37,14 @@ const renderApp = () => {
     <React.StrictMode>
       <ErrorBoundary>
         <Provider store={store}>
-          <AuthProvider>
-            <FinancialDataProvider>
-              <App />
-              <Toaster position="top-right" />
-            </FinancialDataProvider>
-          </AuthProvider>
+          <QueryClientProvider client={queryClient}>
+            <AuthProvider>
+              <FinancialDataProvider>
+                <App />
+                <Toaster position="top-right" />
+              </FinancialDataProvider>
+            </AuthProvider>
+          </QueryClientProvider>
         </Provider>
       </ErrorBoundary>
     </React.StrictMode>

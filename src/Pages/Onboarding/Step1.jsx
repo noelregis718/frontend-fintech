@@ -1,13 +1,20 @@
-import React, { useEffect } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../services/auth/AuthContext';
 import { hasCompletedOnboarding } from '../../services/storage/onboardingStorage';
-import { Bot } from 'lucide-react';
+import { Bot, Mail, CheckCircle, AlertTriangle, Loader2 } from 'lucide-react';
+import { AuthService } from '../../services/api/authService';
+import toast from 'react-hot-toast';
 
 export default function OnboardingStep1() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, isAuthenticated } = useAuth();
+  const [resendState, setResendState] = useState({
+    loading: false,
+    status: null,
+    message: ''
+  });
 
   // Redirect logic:
   // - If not authenticated: go to signup
@@ -63,6 +70,74 @@ export default function OnboardingStep1() {
               Ankfin is designed to think with you by forecasting cash flow, automating savings, and
               managing money proactively.
             </p>
+
+            {/* Email Verification Reminder */}
+            <div className="mt-8 mb-10 max-w-3xl mx-auto">
+              <div className="rounded-2xl border border-purple-200 bg-purple-50 p-6 text-left shadow-sm">
+                <div className="flex items-start gap-4">
+                  <div className="w-12 h-12 rounded-full bg-white border border-purple-200 flex items-center justify-center">
+                    <Mail className="w-6 h-6 text-purple-600" />
+                  </div>
+                  <div className="flex-1 space-y-2">
+                    <div>
+                      <p className="text-sm font-semibold text-purple-700 uppercase tracking-wide">Verify your email</p>
+                      <h2 className="text-lg font-semibold text-gray-900">Check {user?.email || 'your inbox'} to confirm your account</h2>
+                    </div>
+                    <p className="text-sm text-gray-600">
+                      We&apos;ve sent a verification link to your email. Click the button inside that email to activate your Ankfin account.
+                      You&apos;ll need to verify before continuing with onboarding.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-3 mt-4">
+                      <button
+                        onClick={async () => {
+                          if (!user?.email) {
+                            toast.error('Missing email address for verification. Please sign out and try again.');
+                            return;
+                          }
+                          setResendState({ loading: true, status: null, message: '' });
+                          try {
+                            const response = await AuthService.resendVerification({ email: user.email });
+                            const message = response?.data?.message || 'Verification email resent successfully.';
+                            setResendState({ loading: false, status: 'success', message });
+                            toast.success(message);
+                          } catch (error) {
+                            const message = error?.response?.data?.message || error?.message || 'Failed to resend verification email';
+                            setResendState({ loading: false, status: 'error', message });
+                            toast.error(message);
+                          }
+                        }}
+                        disabled={resendState.loading}
+                        className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-gradient-to-r from-purple-600 to-purple-800 text-white text-sm font-semibold hover:from-purple-700 hover:to-purple-900 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                      >
+                        {resendState.loading ? (
+                          <>
+                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                            Sending...
+                          </>
+                        ) : (
+                          'Resend verification email'
+                        )}
+                      </button>
+                      <p className="text-xs text-gray-500">
+                        Didn&apos;t get the email? Check spam or promotions folders.
+                      </p>
+                    </div>
+                    {resendState.status === 'success' && (
+                      <div className="flex items-center gap-2 text-sm text-green-600 mt-3">
+                        <CheckCircle className="w-4 h-4" />
+                        <span>{resendState.message}</span>
+                      </div>
+                    )}
+                    {resendState.status === 'error' && (
+                      <div className="flex items-center gap-2 text-sm text-red-600 mt-3">
+                        <AlertTriangle className="w-4 h-4" />
+                        <span>{resendState.message}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
 
             {/* Center Icon */}
             <div className="flex items-center justify-center mt-8 mb-6">

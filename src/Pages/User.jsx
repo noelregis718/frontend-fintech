@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { createPortal } from 'react-dom';
 import { User as UserIcon, Camera, CreditCard, Settings, Shield, Calendar, Phone, Mail, MapPin, Edit, Plus, CheckCircle, Clock, Save, X, Lock, Eye, EyeOff, Loader2, Target, LogOut, ArrowLeft, Search, Home, Building2 } from 'lucide-react';
@@ -14,6 +14,7 @@ import PlaidLink from '../components/plaid/PlaidLink';
 import InstitutionSearchModal from '../components/plaid/InstitutionSearchModal';
 import { Button } from '../components/ui/button';
 import DatePicker from '../components/ui/datePicker';
+import ModernDropdown from '../components/ui/modernDropdown';
 import { useUserProfileImage } from '../hooks/useUserProfileImage';
 import PageWrapper from '../components/layout/PageWrapper';
 
@@ -60,6 +61,61 @@ const UNIT_ANNUAL_INCOME_OPTIONS = [
   { value: 'Between100kAnd250k', label: '$100k - $250k' },
   { value: 'Over250k', label: 'Over $250k' }
 ];
+
+const US_STATE_OPTIONS = [
+  { value: 'AL', label: 'Alabama' },
+  { value: 'AK', label: 'Alaska' },
+  { value: 'AZ', label: 'Arizona' },
+  { value: 'AR', label: 'Arkansas' },
+  { value: 'CA', label: 'California' },
+  { value: 'CO', label: 'Colorado' },
+  { value: 'CT', label: 'Connecticut' },
+  { value: 'DE', label: 'Delaware' },
+  { value: 'FL', label: 'Florida' },
+  { value: 'GA', label: 'Georgia' },
+  { value: 'HI', label: 'Hawaii' },
+  { value: 'ID', label: 'Idaho' },
+  { value: 'IL', label: 'Illinois' },
+  { value: 'IN', label: 'Indiana' },
+  { value: 'IA', label: 'Iowa' },
+  { value: 'KS', label: 'Kansas' },
+  { value: 'KY', label: 'Kentucky' },
+  { value: 'LA', label: 'Louisiana' },
+  { value: 'ME', label: 'Maine' },
+  { value: 'MD', label: 'Maryland' },
+  { value: 'MA', label: 'Massachusetts' },
+  { value: 'MI', label: 'Michigan' },
+  { value: 'MN', label: 'Minnesota' },
+  { value: 'MS', label: 'Mississippi' },
+  { value: 'MO', label: 'Missouri' },
+  { value: 'MT', label: 'Montana' },
+  { value: 'NE', label: 'Nebraska' },
+  { value: 'NV', label: 'Nevada' },
+  { value: 'NH', label: 'New Hampshire' },
+  { value: 'NJ', label: 'New Jersey' },
+  { value: 'NM', label: 'New Mexico' },
+  { value: 'NY', label: 'New York' },
+  { value: 'NC', label: 'North Carolina' },
+  { value: 'ND', label: 'North Dakota' },
+  { value: 'OH', label: 'Ohio' },
+  { value: 'OK', label: 'Oklahoma' },
+  { value: 'OR', label: 'Oregon' },
+  { value: 'PA', label: 'Pennsylvania' },
+  { value: 'RI', label: 'Rhode Island' },
+  { value: 'SC', label: 'South Carolina' },
+  { value: 'SD', label: 'South Dakota' },
+  { value: 'TN', label: 'Tennessee' },
+  { value: 'TX', label: 'Texas' },
+  { value: 'UT', label: 'Utah' },
+  { value: 'VT', label: 'Vermont' },
+  { value: 'VA', label: 'Virginia' },
+  { value: 'WA', label: 'Washington' },
+  { value: 'WV', label: 'West Virginia' },
+  { value: 'WI', label: 'Wisconsin' },
+  { value: 'WY', label: 'Wyoming' }
+];
+
+const ZIP_CODE_REGEX = /^\d{5}(?:-\d{4})?$/;
 
 export default function User() {
   // Get auth context
@@ -207,6 +263,8 @@ export default function User() {
     addressCountry: 'US'
   });
 
+  const stateOptions = useMemo(() => US_STATE_OPTIONS, []);
+
   // Load Unit KYC status
   const loadKYCStatus = async () => {
     if (!isAuthenticated) return;
@@ -248,7 +306,7 @@ export default function User() {
       addressCity: profileAddress.city || unitAddress.city || '',
       addressState: profileAddress.state || unitAddress.state || '',
       addressPostalCode: profileAddress.zipCode || unitAddress.postalCode || '',
-      addressCountry: profileAddress.country || unitAddress.country || 'US'
+      addressCountry: 'US'
     });
   };
 
@@ -307,6 +365,16 @@ export default function User() {
       return;
     }
 
+    if (!ZIP_CODE_REGEX.test(String(kycFormData.addressPostalCode).trim())) {
+      toast.error('Enter a valid US ZIP code (12345 or 12345-6789)');
+      return;
+    }
+
+    if (kycFormData.addressCountry && String(kycFormData.addressCountry).toUpperCase() !== 'US') {
+      toast.error('Unit banking is currently available only for US residents.');
+      return;
+    }
+
     const payload = {
       dateOfBirth: kycFormData.dateOfBirth,
       phone: kycFormData.phone,
@@ -317,7 +385,7 @@ export default function User() {
         street: kycFormData.addressStreet,
         city: kycFormData.addressCity,
         state: kycFormData.addressState,
-        postalCode: kycFormData.addressPostalCode,
+          postalCode: String(kycFormData.addressPostalCode).trim(),
         country: kycFormData.addressCountry || 'US'
       }
     };
@@ -764,6 +832,13 @@ export default function User() {
   };
 
   const handleProfileEdit = () => {
+    setProfileData(prev => ({
+      ...prev,
+      address: {
+        ...prev.address,
+        country: prev.address?.country || 'US'
+      }
+    }));
     setIsEditingProfile(true);
   };
 
@@ -772,6 +847,25 @@ export default function User() {
     
     try {
       console.log('🔍 Saving profile changes...', profileData);
+
+      if (
+        profileData.address?.zipCode &&
+        !ZIP_CODE_REGEX.test(String(profileData.address.zipCode).trim())
+      ) {
+        toast.error('Enter a valid US ZIP code (12345 or 12345-6789)');
+        setIsSavingProfile(false);
+        return;
+      }
+
+      if (
+        profileData.address?.country &&
+        String(profileData.address.country).trim() !== '' &&
+        String(profileData.address.country).toUpperCase() !== 'US'
+      ) {
+        toast.error('Unit banking is currently available only for US addresses.');
+        setIsSavingProfile(false);
+        return;
+      }
       
       // Prepare API payload using the previously successful rules
       const normalizedRisk = (() => {
@@ -830,9 +924,16 @@ export default function User() {
         profileData.address &&
         Object.values(profileData.address).some((v) => v && String(v).trim() !== '')
       ) {
-        basePayload.address = Object.fromEntries(
-          Object.entries(profileData.address).filter(([_, v]) => v && String(v).trim() !== '')
-        );
+        const sanitizedAddress = {};
+        Object.entries(profileData.address).forEach(([key, value]) => {
+          if (value && String(value).trim() !== '') {
+            const trimmedValue = String(value).trim();
+            sanitizedAddress[key] = trimmedValue;
+          }
+        });
+        if (Object.keys(sanitizedAddress).length > 0) {
+          basePayload.address = sanitizedAddress;
+        }
       }
 
       // preferences: include only if it has valid keys
@@ -2092,15 +2193,15 @@ export default function User() {
                         className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                         placeholder="City"
                       />
-                      <input
-                        type="text"
+                      <ModernDropdown
                         value={profileData.address.state}
-                        onChange={(e) => setProfileData(prev => ({ 
+                        onChange={(value) => setProfileData(prev => ({ 
                           ...prev, 
-                          address: { ...prev.address, state: e.target.value } 
+                          address: { ...prev.address, state: value } 
                         }))}
-                        className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                        placeholder="State"
+                        options={stateOptions}
+                        placeholder="Select state"
+                        triggerClassName="w-full"
                       />
                     </div>
                     <div className="grid grid-cols-2 gap-2">
@@ -2113,18 +2214,21 @@ export default function User() {
                         }))}
                         className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                         placeholder="ZIP Code"
+                        inputMode="numeric"
+                        pattern="\\d{5}(-\\d{4})?"
+                        title="Enter a valid US ZIP code (12345 or 12345-6789)"
                       />
-                      <input
-                        type="text"
-                        value={profileData.address.country}
-                        onChange={(e) => setProfileData(prev => ({ 
-                          ...prev, 
-                          address: { ...prev.address, country: e.target.value } 
-                        }))}
-                        className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                        placeholder="Country"
-                      />
+                    <input
+                      type="text"
+                      value={profileData.address.country || 'US'}
+                      className="px-3 py-2 border border-gray-300 rounded-lg bg-gray-50 focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                      placeholder="US"
+                      readOnly
+                    />
                     </div>
+                  <p className="text-xs text-yellow-700 bg-yellow-50 border border-yellow-200 rounded-md px-3 py-2">
+                    Unit-powered features are limited to US residents. Your address must be located in the United States.
+                  </p>
                   </div>
                 ) : (
                   <p className="text-gray-900">
@@ -2480,6 +2584,9 @@ export default function User() {
                     <p className="mt-1 text-sm text-gray-600">
                       Provide the required information to finish identity verification.
                     </p>
+                    <div className="mt-3 rounded-lg border border-yellow-200 bg-yellow-50 px-3 py-2 text-xs text-yellow-800">
+                      Unit-powered banking is currently available only for US residents. Your mailing address and country must be in the United States.
+                    </div>
                   </div>
                   <button
                     onClick={() => setIsKycFormOpen(false)}
@@ -2677,14 +2784,14 @@ export default function User() {
                       </div>
                       <div>
                         <label className="mb-2 block text-sm font-medium text-gray-700">
-                          State / Region
+                          State / Region *
                         </label>
-                        <input
-                          type="text"
+                        <ModernDropdown
                           value={kycFormData.addressState}
-                          onChange={(event) => updateKycForm('addressState', event.target.value)}
-                          className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
-                          placeholder="State"
+                          onChange={(value) => updateKycForm('addressState', value)}
+                          options={stateOptions}
+                          placeholder="Select state"
+                          triggerClassName="w-full"
                         />
                       </div>
                       <div>
@@ -2697,6 +2804,9 @@ export default function User() {
                           onChange={(event) => updateKycForm('addressPostalCode', event.target.value)}
                           className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
                           placeholder="ZIP / Postal Code"
+                          inputMode="numeric"
+                          pattern="\\d{5}(-\\d{4})?"
+                          title="Enter a valid US ZIP code (12345 or 12345-6789)"
                         />
                       </div>
                       <div>
@@ -2706,9 +2816,9 @@ export default function User() {
                         <input
                           type="text"
                           value={kycFormData.addressCountry}
-                          onChange={(event) => updateKycForm('addressCountry', event.target.value)}
                           className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
                           placeholder="Country"
+                          readOnly
                         />
                       </div>
                     </div>

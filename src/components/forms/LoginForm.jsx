@@ -58,7 +58,9 @@ export default function LoginForm({ onSuccess }) {
 			toast.success('Signed in');
 			onSuccess?.(payload);
 		} catch (e) {
-			toast.error(e?.response?.data?.message || e?.message || 'Sign in failed');
+			const backendMessage = e?.response?.data?.error?.message || e?.response?.data?.message || e?.message || 'Sign in failed';
+			setError(backendMessage);
+			toast.error(backendMessage);
 		} finally {
 			setLoading(false);
 		}
@@ -76,40 +78,6 @@ export default function LoginForm({ onSuccess }) {
 				<Input type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
 			</div>
 			<Button type="submit" className="w-full" disabled={loading}>{loading ? 'Signing in…' : 'Sign in'}</Button>
-			
-			{/* Forgot Password Link */}
-			<div className="text-right">
-				<button
-					type="button"
-					onClick={async () => {
-						const emailValue = email?.trim();
-						if (!emailValue) {
-							toast.error('Enter your email first');
-							return;
-						}
-						try {
-							setLoading(true);
-							const response = await AuthService.forgotPassword({ email: emailValue });
-							// Display the actual backend response message
-							const message = response?.data?.message || 'Password reset email sent (if account exists).';
-							toast.success(message);
-							
-							// Show additional info about checking email
-							setTimeout(() => {
-								toast.success('Please check your email for the reset link');
-							}, 2000);
-						} catch (e) {
-							toast.error(e?.response?.data?.message || 'Failed to request password reset');
-						} finally {
-							setLoading(false);
-						}
-					}}
-					className="text-sm text-purple-700 hover:text-purple-800 font-medium"
-					disabled={loading}
-				>
-					Forgot password?
-				</button>
-			</div>
 		</form>
 	);
 }
