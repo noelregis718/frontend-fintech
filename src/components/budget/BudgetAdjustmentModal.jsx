@@ -87,6 +87,7 @@ export function BudgetAdjustmentModal({
   // Calculate remaining budget
   const totalCategoryAmount = categories.reduce((sum, cat) => sum + cat.amount, 0);
   const remainingBudget = budgetAmount - totalCategoryAmount;
+  const allocatedCategories = categories.filter(cat => cat.amount > 0);
 
   // Handle save
   const handleSave = async () => {
@@ -344,6 +345,32 @@ export function BudgetAdjustmentModal({
                     </div>
                   )}
                 </div>
+
+                {allocatedCategories.length > 0 && (
+                  <div className="pt-4 space-y-3 border-t border-gray-200">
+                    <div>
+                      <h4 className="text-sm font-semibold text-gray-800">Allocated Categories</h4>
+                      <p className="text-xs text-gray-500 mt-1">
+                        These categories have funds assigned and will be saved with your budget.
+                      </p>
+                    </div>
+                    <div className="space-y-2">
+                      {allocatedCategories.map(category => (
+                        <div key={`allocated-${category.id}`} className="flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            <div className={`p-2 rounded-lg ${category.color}`}>
+                              <category.icon className="w-4 h-4" />
+                            </div>
+                            <span className="text-sm font-medium text-gray-700">{category.name}</span>
+                          </div>
+                          <span className="text-sm font-semibold text-gray-900">
+                            ${category.amount.toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </div>

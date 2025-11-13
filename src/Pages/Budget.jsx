@@ -1,5 +1,6 @@
 ﻿import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { motion } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   AlertCircle,
@@ -8,6 +9,7 @@ import {
   TrendingUp,
   X,
   Plus,
+  Download,
   Edit,
   Coffee,
   Car,
@@ -19,7 +21,6 @@ import {
   Trash2,
   CreditCard,
   Calendar,
-  ArrowRight,
   Sparkles,
   Diamond,
   Play,
@@ -28,7 +29,6 @@ import {
   Wallet,
   Shield,
   Check,
-  Settings,
   Bell,
   User,
   Bot,
@@ -38,8 +38,9 @@ import {
   BarChart3,
   Database
 } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/card';
 import { Button } from '../components/ui/button';
+import { Progress } from '../components/ui/progress';
 import { Badge } from '../components/ui/badge';
 import { useAuth } from '../services/auth/AuthContext';
 import { useFinancialDataContext } from '../contexts/FinancialDataContext';
@@ -122,6 +123,7 @@ const EnvelopeForm = ({ onAdd, discretionaryBudget }) => {
 
 export default function Budget() {
   const { isAuthenticated, user } = useAuth();
+  const navigate = useNavigate();
   const { transactions, transactionsLoading, receipts, receiptsLoading, plaidTotalBalance, plaidLoading, plaidAccounts } = useFinancialDataContext();
   const { goals } = useGoals({}, isAuthenticated);
   const { bills, loading: billsLoading } = useBills({}, isAuthenticated);
@@ -148,6 +150,7 @@ export default function Budget() {
   // Budget adjustment modal state
   const [showBudgetModal, setShowBudgetModal] = useState(false);
   const [currentBudget, setCurrentBudget] = useState(0);
+  const [isOpeningBudgetModal, setIsOpeningBudgetModal] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -2088,6 +2091,81 @@ export default function Budget() {
     }).format(amount);
   };
 
+  const BudgetRadialProgress = ({ value, maxValue, size = 40, strokeWidth = 4, strokeColor }) => {
+    const [animatedValue, setAnimatedValue] = useState(0);
+
+    useEffect(() => {
+      const numericValue = Number(value) || 0;
+      const numericMax = Number(maxValue) || 0;
+      const target = Math.max(0, numericMax > 0 ? Math.min(numericValue, numericMax) : numericValue);
+      const duration = 420;
+      let frameId;
+      const startTime = performance.now();
+
+      const animate = (timestamp) => {
+        const elapsed = timestamp - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const easedProgress = 1 - Math.pow(1 - progress, 2);
+        const currentValue = target * easedProgress;
+        setAnimatedValue(currentValue);
+
+        if (progress < 1) {
+          frameId = requestAnimationFrame(animate);
+        }
+      };
+
+      frameId = requestAnimationFrame(animate);
+
+      return () => {
+        if (frameId) {
+          cancelAnimationFrame(frameId);
+        }
+      };
+    }, [value, maxValue]);
+
+    const safeValue = Math.max(0, Number(value) || 0);
+    const safeMax = Math.max(Number(maxValue) || 0, safeValue, 1);
+    const radius = Math.max((size - strokeWidth) / 2, 0);
+    const circumference = 2 * Math.PI * radius;
+    const fillPercentage = Math.min(animatedValue / safeMax, 1);
+    const strokeDashoffset = circumference * (1 - fillPercentage);
+
+    const resolvedStrokeColor = strokeColor
+      ? strokeColor
+      : fillPercentage < 0.7
+      ? '#10B981'
+      : fillPercentage < 0.9
+      ? '#F59E0B'
+      : '#EF4444';
+
+    return (
+      <div style={{ width: size, height: size }}>
+        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={radius}
+            stroke="#E5E7EB"
+            strokeWidth={strokeWidth}
+            fill="none"
+          />
+          <circle
+            cx={size / 2}
+            cy={size / 2}
+            r={radius}
+            stroke={resolvedStrokeColor}
+            strokeWidth={strokeWidth}
+            fill="none"
+            strokeDasharray={circumference}
+            strokeDashoffset={strokeDashoffset}
+            strokeLinecap="round"
+            transform={`rotate(-90 ${size / 2} ${size / 2})`}
+          />
+        </svg>
+      </div>
+    );
+  };
+
   // Get date range for a period
   const getDateRangeForPeriod = (period) => {
     const now = new Date();
@@ -2137,9 +2215,10 @@ export default function Budget() {
   // Calculate spending for a specific period
   const calculatePeriodData = (period) => {
     const { startDate, endDate } = getDateRangeForPeriod(period);
+    const transactionsList = Array.isArray(transactions) ? transactions : [];
 
     // Filter transactions
-    const periodTransactions = transactions.filter(tx => {
+    const periodTransactions = transactionsList.filter(tx => {
       const txDate = new Date(tx.date || tx.createdAt);
       return txDate >= startDate && txDate <= endDate;
     });
@@ -2531,387 +2610,468 @@ export default function Budget() {
     setMonthlyExpensesData(months);
   }, [transactions]);
   
+  const currentMonthSpending = useMemo(() => {
+    return calculatePeriodData('thisMonth');
+  }, [transactions, receipts, bills]);
+
+  const { incomeTotal: computedIncomeTotal, expenseTotal: computedExpenseTotal } = useMemo(() => {
+    const { startDate, endDate } = getDateRangeForPeriod('thisMonth');
+    const transactionsList = Array.isArray(transactions) ? transactions : [];
+    let incomeTotal = 0;
+    let expenseTotal = 0;
+
+    transactionsList.forEach((tx) => {
+      const txDate = new Date(tx.date || tx.createdAt);
+      if (Number.isNaN(txDate.getTime())) {
+        return;
+      }
+      if (txDate >= startDate && txDate <= endDate) {
+        const amount = Number(tx.amount) || 0;
+        const type = typeof tx.type === 'string' ? tx.type.toLowerCase() : '';
+        if (type === 'income' || amount > 0) {
+          incomeTotal += Math.abs(amount);
+        } else if (type === 'expense' || amount < 0) {
+          expenseTotal += Math.abs(amount);
+        }
+      }
+    });
+
+    return {
+      incomeTotal,
+      expenseTotal
+    };
+  }, [transactions]);
+
+  const incomeForOverview =
+    computedIncomeTotal > 0 ? computedIncomeTotal : monthlyIncome;
+
+  const expenseFromTransactions =
+    computedExpenseTotal > 0 ? computedExpenseTotal : 0;
+
+  const fallbackAllocated = parseFloat(
+    backendSummary?.totalBudget ??
+      backendBudget?.totalAmount ??
+      backendBudget?.amount ??
+      backendBudget?.budgetAmount ??
+      0
+  ) || 0;
+
+  const totalAllocated =
+    budgetData.totalBudget && budgetData.totalBudget > 0
+      ? budgetData.totalBudget
+      : fallbackAllocated;
+
+  const totalExpensesForOverview =
+    (currentMonthSpending?.totalSpending || 0) > 0
+      ? currentMonthSpending.totalSpending
+      : (budgetData.currentSpending || expenseFromTransactions || 0);
+
+  const remainingFromState = Number.isFinite(budgetData.remainingBudget)
+    ? budgetData.remainingBudget
+    : parseFloat(
+        backendSummary?.remaining ??
+          backendSummary?.remainingBudget ??
+          backendSummary?.budget?.remaining ??
+          0
+      );
+
+  const remainingForOverview =
+    Number.isFinite(remainingFromState) && !Number.isNaN(remainingFromState)
+      ? Math.max(remainingFromState, 0)
+      : Math.max(totalAllocated - totalExpensesForOverview, 0);
+
+  const budgetUsagePercent =
+    totalAllocated > 0 ? (totalExpensesForOverview / totalAllocated) * 100 : 0;
+
+  const budgetGaugeMax =
+    totalAllocated > 0 ? totalAllocated : Math.max(totalExpensesForOverview, 1);
+
+  const categoriesForOverview = useMemo(() => {
+    const palette = ['#3B82F6', '#22C55E', '#8B5CF6', '#F97316', '#EC4899', '#F59E0B'];
+    const normalizedName = (rawName, index = 0) =>
+      formatCategoryName(rawName || `Category ${index + 1}`);
+    const resolveColor = (rawColor, index) => {
+      if (typeof rawColor === 'string') {
+        const value = rawColor.trim();
+        if (
+          value.startsWith('#') ||
+          value.startsWith('rgb') ||
+          value.startsWith('hsl') ||
+          value.startsWith('oklch')
+        ) {
+          return value;
+        }
+        const hexMatch = value.match(/#[0-9A-Fa-f]{3,8}/);
+        if (hexMatch) {
+          return hexMatch[0];
+        }
+      }
+      return palette[index % palette.length];
+    };
+
+    const map = new Map();
+
+    const spendingSource =
+      categoryBreakdown.length > 0
+        ? categoryBreakdown
+        : currentMonthSpending?.categories || [];
+
+    spendingSource.forEach((category, index) => {
+      const name = normalizedName(category.name || category.category, index);
+      const spentValue = Math.abs(
+        Number(
+          category.amount ??
+            category.spent ??
+            category.spentAmount ??
+            category.value ??
+            0
+        )
+      ) || 0;
+      const allocatedValue = Number(
+        category.budget ??
+          category.budgetAmount ??
+          category.allocated ??
+          category.target ??
+          0
+      ) || 0;
+
+      map.set(name, {
+        id: `${name}-spending-${index}`,
+        name,
+        spent: spentValue,
+        allocated: allocatedValue,
+        color: category.color,
+      });
+    });
+
+    const allocations = Array.isArray(backendCategories) ? backendCategories : [];
+
+    allocations.forEach((backendCategory, index) => {
+      const allocatedValue = Number(
+        backendCategory.budgetAmount ??
+          backendCategory.budget ??
+          backendCategory.amount ??
+          backendCategory.allocation ??
+          0
+      ) || 0;
+
+      if (!allocatedValue) {
+        return;
+      }
+
+      const name = normalizedName(
+        backendCategory.name ||
+          backendCategory.category ||
+          backendCategory.categoryName,
+        index
+      );
+
+      const existing = map.get(name);
+      const spentValue = (existing?.spent ?? Math.abs(Number(
+        backendCategory.spentAmount ?? backendCategory.spent ?? 0
+      ))) || 0;
+
+      map.set(name, {
+        id: backendCategory.id || existing?.id || `${name}-allocation-${index}`,
+        name,
+        allocated: allocatedValue,
+        spent: spentValue,
+        color: backendCategory.color || existing?.color,
+      });
+    });
+
+    const values = Array.from(map.values())
+      .filter((category) => category.allocated > 0 || category.spent > 0)
+      .map((category, index) => {
+        const safeAllocated = category.allocated > 0 ? category.allocated : category.spent || 0;
+        const percentage = safeAllocated > 0 ? (category.spent / safeAllocated) * 100 : 0;
+
+        return {
+          ...category,
+          allocated: safeAllocated,
+          color: resolveColor(category.color, index),
+          percentage,
+        };
+      })
+      .sort((a, b) => {
+        const allocatedDelta = (b.allocated || 0) - (a.allocated || 0);
+        if (allocatedDelta !== 0) return allocatedDelta;
+        return (b.spent || 0) - (a.spent || 0);
+      });
+
+    return values;
+  }, [categoryBreakdown, backendCategories, currentMonthSpending]);
+  
   // Budget health summary (show when > 78%)
   const showBudgetSummary = budgetData.percentage >= 78;
+
+  const handleBudgetButtonClick = useCallback(async () => {
+    if (isOpeningBudgetModal) return;
+
+    setIsOpeningBudgetModal(true);
+
+    try {
+      if (!backendBudget || !backendBudget.id) {
+        await handleGetOrCreateBudget();
+      } else if (fetchBudget) {
+        await fetchBudget();
+      }
+
+      await fetchSummary();
+      if (fetchCategories) {
+        await fetchCategories();
+      }
+
+      const latestBudgetAmount = parseFloat(
+        backendSummary?.totalBudget ??
+        backendBudget?.amount ??
+        backendBudget?.totalAmount ??
+        backendBudget?.budgetAmount ??
+        budgetData.totalBudget ??
+        0
+      ) || 0;
+
+      setCurrentBudget(latestBudgetAmount);
+      setShowBudgetModal(true);
+    } catch (error) {
+      console.error('Failed to open budget modal:', error);
+      toast.error('Unable to open budget settings');
+    } finally {
+      setIsOpeningBudgetModal(false);
+    }
+  }, [
+    isOpeningBudgetModal,
+    backendBudget,
+    backendSummary,
+    fetchBudget,
+    fetchSummary,
+    fetchCategories,
+    handleGetOrCreateBudget,
+    budgetData.totalBudget
+  ]);
 
   return (
     <PageWrapper
       wrapperClassName="overflow-auto"
       contentClassName="space-y-10 w-full max-w-[1600px] xl:max-w-[1800px]"
     >
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-8">
-            {/* Left Panel - Budget Widget and Balance Side by Side - Top Left Position */}
-            <div className="xl:col-span-7 col-span-12 flex items-center gap-6 self-start">
-              {/* Budget Widget - Compact Square with Settings Outside */}
+        <section className="space-y-6">
           <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-                transition={{ delay: 0.1 }}
-                className="w-64 h-64 relative flex-shrink-0 overflow-visible"
-              >
-                {/* Settings Button - Outside the white box */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCurrentBudget(budgetData.totalBudget || 0);
-                    setShowBudgetModal(true);
-                  }}
-                  className="absolute -top-2 -right-2 translate-y-[35%] w-6 h-6 bg-blue-900 hover:bg-blue-800 rounded flex items-center justify-center z-10 shadow-md"
-                  aria-label="Edit budget"
-                >
-                  <Settings className="w-3 h-3 text-white" />
-                </button>
-                {/* White Card with Circles */}
-                <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4 h-full w-full flex flex-col items-center justify-center relative">
-                        <CircularProgress
-                          percentage={budgetData.percentage}
-                          currentAmount={budgetData.currentSpending}
-                          totalAmount={budgetData.totalBudget}
-                          showPercentage={true}
-                        />
-                      </div>
-              </motion.div>
-
-              {/* Main Balance and Actions - Beside Budget Widget, Vertically Centered Relative to Circle Box */}
-              <motion.div
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ delay: 0.15 }}
-                className="flex-1 flex flex-col justify-center"
-              >
-                {/* Main Balance and Savings - Vertically Centered Relative to Circle Box */}
-                <div className="flex items-center gap-6 mb-6">
-                  {/* Main Balance - Available Money to Spend */}
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.3 }}
+            className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
+          >
                   <div>
-                    <div className="text-5xl font-bold text-gray-900 leading-tight">
-                      <span className="text-4xl">$</span> {formatCurrency(availableMoney)}
+              <h1 className="text-3xl md:text-4xl font-bold text-foreground">Budget Overview</h1>
+              <p className="text-muted-foreground mt-1">
+                Track this month&apos;s income, expenses, and budget allocations.
+              </p>
                           </div>
-                        </div>
-                  {/* Savings - Positioned to the right with proper alignment */}
-                  <div className="flex flex-col items-start">
-                    <div className="text-sm text-gray-500 mb-1">Savings</div>
-                    <div className="text-lg font-semibold text-gray-900">
-                      $ {formatCurrency(savingsAmount)}
-                        </div>
-                      </div>
-                    </div>
-
-                {/* Budget Health Summary - Show when budget over 78% */}
-                {budgetData.percentage >= 78 && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.2 }}
-                    className="mb-3 p-3 bg-gradient-to-r from-green-50 to-emerald-50 border border-green-200 rounded-lg"
-                  >
-                    <div className="flex items-center gap-2">
-                      <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                      <div className="text-sm font-semibold text-green-800">Budget Health</div>
-                      <div className="text-sm text-green-700 ml-auto">
-                        {Math.round(budgetData.percentage)}% of budget used
-                      </div>
-                    </div>
-                  </motion.div>
-                )}
-
-                {/* Spending Category Breakdown Bar - Clickable */}
-                {categoryBreakdown.length > 0 && (
-                  <motion.div
-                    initial={{ opacity: 0, y: -10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: 0.25 }}
-                    className="mb-3 cursor-pointer"
-                    onClick={() => {
-                      setCurrentBudget(budgetData.totalBudget || 0);
-                      setShowBudgetModal(true);
-                    }}
-                  >
-                    <div className="text-xs text-gray-600 mb-2 font-medium">Spending by Category</div>
-                    <div className="flex items-center gap-1 h-8 bg-gray-100 rounded-lg p-1 overflow-hidden">
-                      {categoryBreakdown.slice(0, 5).map((category, index) => {
-                        const totalAmount = categoryBreakdown.reduce((sum, cat) => sum + cat.amount, 0);
-                        const percentage = totalAmount > 0 ? (category.amount / totalAmount) * 100 : 0;
-                        const colors = [
-                          'bg-pink-500',
-                          'bg-purple-500',
-                          'bg-blue-500',
-                          'bg-green-500',
-                          'bg-orange-500'
-                        ];
-                        return (
-                          <motion.div
-                            key={index}
-                            initial={{ width: 0 }}
-                            animate={{ width: `${percentage}%` }}
-                            transition={{ duration: 0.8, delay: index * 0.1 }}
-                            className={`h-full ${colors[index % colors.length]} rounded transition-all hover:opacity-80`}
-                            style={{ minWidth: percentage > 0 ? '4px' : '0' }}
-                            title={`${category.name}: ${formatCurrency(category.amount)} (${percentage.toFixed(1)}%)`}
-                          />
-                        );
-                      })}
-                      {categoryBreakdown.length > 5 && (
-                        <div className="text-xs text-gray-500 px-2 whitespace-nowrap">
-                          +{categoryBreakdown.length - 5} more
-                        </div>
-                      )}
-                    </div>
-                    <div className="text-xs text-gray-500 mt-1 italic">Click to adjust budget</div>
-                  </motion.div>
-                )}
-
-                {/* Action Buttons Row - Get a budget, AI Financial Coach, Envelope Budgeting - Extra Small Size */}
-                <div className="flex gap-1.5">
-                      <Button
-                        onClick={() => {
-                      setCurrentBudget(budgetData.totalBudget || 0);
-                          setShowBudgetModal(true);
-                        }}
-                    className="bg-blue-600 hover:bg-blue-700 text-white flex items-center gap-1 px-2 py-1 rounded text-[10px] font-medium"
-                      >
-                    Get a budget
-                    <div className="w-3 h-3 bg-blue-700 rounded-full flex items-center justify-center">
-                      <ArrowRight className="w-2 h-2 text-white" />
-                    </div>
-                      </Button>
-                        <Button
-                    onClick={() => {
-                      // Ensure insights are calculated/loaded when opening modal
-                      if (aiInsights.length === 0 && !insightsLoading) {
-                        calculateAIInsights();
-                      }
-                      setShowAICoachModal(true);
-                    }}
-                    className="bg-white hover:bg-gray-50 text-gray-600 px-2 py-1 rounded text-[10px] font-medium border border-gray-200 flex items-center gap-1"
-                        >
-                    <Bot className="w-2.5 h-2.5" />
-                    AI Financial Coach
-                        </Button>
-                  <Button
-                    onClick={() => setShowEnvelopeModal(true)}
-                    className="bg-white hover:bg-gray-50 text-gray-600 px-2 py-1 rounded text-[10px] font-medium border border-gray-200 flex items-center gap-1"
-                  >
-                    <Sparkles className="w-2.5 h-2.5" />
-                    Envelope Budgeting
-                  </Button>
-                    </div>
-          </motion.div>
-            </div>
-
-            {/* Right Panel - Monthly Expenses Chart - Bigger and Closer to Deposit/Transfer Area */}
-          <motion.div
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.2 }}
-              className="xl:col-span-5 col-span-12 flex flex-col justify-center"
-            >
-              {/* Title - No Toggle, No Container */}
-              <div className="mb-5">
-                <div className="text-base font-semibold text-gray-800 tracking-wide uppercase">Monthly expenses</div>
-              </div>
-              
-              {/* Chart Bars - Vertical Segmented Bars - Styled like NewAnalytics spending chart - Smaller size */}
-              {monthlyExpensesData.length > 0 ? (
-                <div className="relative h-48 flex items-end justify-between gap-4 pr-4">
-                  {monthlyExpensesData.map((month, index) => {
-                    const maxAmount = Math.max(...monthlyExpensesData.map(m => m.amount), 1);
-                    const barHeight = maxAmount > 0 ? (month.amount / maxAmount) * 80 : 0;
-                    
-                    // Segmented bars matching image exactly:
-                    // JUL and DEC: Pink (45%) + Light grey (55%)
-                    // AUG, SEP, OCT, NOV: Pink (small ~15%) + Dark grey (large ~50%) + Light grey (~35%)
-                    const isJulOrDec = month.name === 'JUL' || month.name === 'DEC';
-                    const pinkPercentage = isJulOrDec ? 0.45 : 0.15;
-                    const darkGrayPercentage = isJulOrDec ? 0 : 0.50;
-                    const lightGrayPercentage = isJulOrDec ? 0.55 : 0.35;
-                    
-                    // Calculate segment heights
-                    const pinkHeight = barHeight * pinkPercentage;
-                    const darkGrayHeight = barHeight * darkGrayPercentage;
-                    const lightGrayHeight = barHeight * lightGrayPercentage;
-                    
-                    return (
-                      <div key={index} className="flex flex-col items-center gap-2 flex-1 min-w-0">
-                        {/* Amount label above bar */}
-                        <div className="text-sm font-semibold text-gray-700 text-center whitespace-nowrap mb-2">
-                          ${formatCurrency(month.amount)}
-                        </div>
-                        {/* Segmented Bar Container - Styled like NewAnalytics - Larger */}
-                        <div className="relative w-full max-w-12 flex flex-col-reverse items-center justify-end gap-1">
-                          {/* Light gray segment (bottom) */}
-                          <motion.div
-                            className="w-full bg-gradient-to-t from-gray-200 to-gray-300 rounded-t-xl relative shadow-lg transition-all duration-300 ease-out hover:shadow-xl hover:scale-105 cursor-pointer"
-                            initial={{ height: 0 }}
-                            animate={{ height: lightGrayHeight }}
-                            transition={{ duration: 0.8, delay: 0.2 + index * 0.1 }}
-                            style={{ height: `${lightGrayHeight}px`, minHeight: '2px' }}
-                            whileHover={{ scale: 1.05 }}
-                            onMouseEnter={(event) => {
-                              const rect = event.currentTarget.getBoundingClientRect();
-                              setExpenseTooltip({
-                                visible: true,
-                                label: month.name,
-                                amount: month.amount,
-                                income: month.income || 0,
-                                categories: month.categories || [],
-                                position: {
-                                  x: rect.left + rect.width / 2,
-                                  y: rect.top - 12
-                                }
-                              });
-                            }}
-                            onMouseLeave={() => setExpenseTooltip(prev => ({ ...prev, visible: false }))}
-                          />
-                          {/* Dark gray segment (middle) - only for AUG-SEP-OCT-NOV */}
-                          {darkGrayHeight > 0 && (
-                            <motion.div
-                              className="w-full bg-gradient-to-t from-gray-700 to-gray-600 rounded-t-md relative shadow-md transition-all duration-300 ease-out hover:shadow-lg hover:scale-105 cursor-pointer"
-                              initial={{ height: 0 }}
-                              animate={{ height: darkGrayHeight }}
-                              transition={{ duration: 0.8, delay: 0.2 + index * 0.1 }}
-                              style={{ height: `${darkGrayHeight}px`, minHeight: '2px' }}
-                              whileHover={{ scale: 1.05 }}
-                            onMouseEnter={(event) => {
-                              const rect = event.currentTarget.getBoundingClientRect();
-                              setExpenseTooltip({
-                                visible: true,
-                                label: month.name,
-                                amount: month.amount,
-                                income: month.income || 0,
-                                categories: month.categories || [],
-                                position: {
-                                  x: rect.left + rect.width / 2,
-                                  y: rect.top - 12
-                                }
-                              });
-                            }}
-                            onMouseLeave={() => setExpenseTooltip(prev => ({ ...prev, visible: false }))}
-                          />
-                          )}
-                          {/* Pink segment (top) */}
-                          <motion.div
-                            className="w-full bg-gradient-to-t from-pink-500 to-pink-400 rounded-t-md relative shadow-md transition-all duration-300 ease-out hover:from-pink-600 hover:to-pink-500 hover:shadow-lg hover:scale-105 cursor-pointer"
-                            initial={{ height: 0 }}
-                            animate={{ height: pinkHeight }}
-                            transition={{ duration: 0.8, delay: 0.2 + index * 0.1 }}
-                            style={{ height: `${pinkHeight}px`, minHeight: '2px' }}
-                            whileHover={{ scale: 1.05 }}
-                            onMouseEnter={(event) => {
-                              const rect = event.currentTarget.getBoundingClientRect();
-                              setExpenseTooltip({
-                                visible: true,
-                                label: month.name,
-                                amount: month.amount,
-                                income: month.income || 0,
-                                categories: month.categories || [],
-                                position: {
-                                  x: rect.left + rect.width / 2,
-                                  y: rect.top - 12
-                                }
-                              });
-                            }}
-                            onMouseLeave={() => setExpenseTooltip(prev => ({ ...prev, visible: false }))}
-                          />
-                        </div>
-                        {/* Month label below bar */}
-                        <div className="text-xs text-gray-600 font-medium text-center whitespace-nowrap tracking-wide">
-                          {month.name}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Button
+                size="default"
+                variant="secondary"
+                onClick={() => setIsSummaryModalOpen(true)}
+              >
+                <Download className="w-4 h-4" />
+                <span>Summary</span>
+              </Button>
+              <Button
+                size="default"
+                variant="outline"
+                className="bg-white text-purple-600 border border-purple-200 hover:bg-purple-50"
+                onClick={handleBudgetButtonClick}
+                disabled={isOpeningBudgetModal}
+              >
+                {isOpeningBudgetModal ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Loading...</span>
+                  </>
                 ) : (
-                <div className="flex items-center justify-center py-8 text-gray-400 text-sm">
-                  No expense data available
+                  <>
+                    <DollarSign className="w-4 h-4" />
+                    <span>Get a budget</span>
+                  </>
+                )}
+              </Button>
+                    </div>
+                  </motion.div>
+
+                  <motion.div
+            initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, delay: 0.05 }}
+          >
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              {[
+                {
+                  id: 'income',
+                  label: 'Total Income',
+                  value: incomeForOverview,
+                  icon: <TrendingUp className="w-6 h-6 text-emerald-500" />,
+                  bg: 'bg-emerald-500/10'
+                },
+                {
+                  id: 'expenses',
+                  label: 'Total Expenses',
+                  value: totalExpensesForOverview,
+                  icon: <TrendingDown className="w-6 h-6 text-red-500" />,
+                  bg: 'bg-red-500/10'
+                },
+                {
+                  id: 'allocated',
+                  label: 'Budget Allocated',
+                  value: totalAllocated,
+                  icon: <DollarSign className="w-6 h-6 text-blue-500" />,
+                  bg: 'bg-blue-500/10'
+                },
+                {
+                  id: 'remaining',
+                  label: 'Remaining',
+                  value: remainingForOverview,
+                  icon: <Calendar className="w-6 h-6 text-purple-500" />,
+                  bg: 'bg-purple-500/10'
+                }
+              ].map((card) => {
+                const safeValue = Number.isFinite(card.value) ? card.value : 0;
+                        return (
+                  <Card key={card.id} className="p-6 border-border">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <p className="text-sm text-muted-foreground">{card.label}</p>
+                        <h3 className="text-2xl font-bold text-foreground mt-1">
+                          ${formatCurrency(Math.max(safeValue, 0))}
+                        </h3>
+                        </div>
+                      <div className={`w-12 h-12 rounded-full ${card.bg} flex items-center justify-center`}>
+                        {card.icon}
+                    </div>
+                    </div>
+                  </Card>
+                );
+              })}
+                    </div>
+          </motion.div>
+
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.35, delay: 0.1 }}
+            className="grid grid-cols-1 lg:grid-cols-3 gap-6"
+            >
+            <Card className="lg:col-span-2">
+              <CardHeader className="pb-4">
+                <CardTitle className="text-xl font-semibold text-foreground">
+                  Budget Categories
+                </CardTitle>
+                <CardDescription>
+                  Top categories for the current budget cycle with live Plaid spending data.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4 pt-0">
+                {categoriesForOverview.length > 0 ? (
+                  categoriesForOverview.map((category, index) => {
+                    const displayAllocated =
+                      category.allocated > 0
+                        ? category.allocated
+                        : category.spent > 0
+                        ? category.spent
+                        : 0;
+                    const safeAllocated = displayAllocated > 0 ? displayAllocated : 1;
+                    const progressValue = safeAllocated > 0 ? (category.spent / safeAllocated) * 100 : 0;
+                    
+                    return (
+                          <motion.div
+                        key={category.id}
+                        initial={{ opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: index * 0.05 }}
+                        className="space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-4">
+                          <div className="flex items-center gap-3">
+                            <span
+                              className="inline-flex w-3 h-3 rounded-full flex-shrink-0"
+                              style={{ backgroundColor: category.color }}
+                            />
+                            <span className="font-medium text-foreground">{category.name}</span>
+                          </div>
+                          <div className="flex items-center gap-4">
+                            <span className="text-sm text-muted-foreground whitespace-nowrap">
+                              ${formatCurrency(Math.max(category.spent, 0))} / ${formatCurrency(Math.max(displayAllocated, 0))}
+                            </span>
+                            <BudgetRadialProgress
+                              value={category.spent}
+                              maxValue={safeAllocated}
+                              size={44}
+                              strokeWidth={5}
+                              strokeColor={category.color}
+                          />
+                        </div>
+                        </div>
+                        <Progress value={Math.min(progressValue, 100)} className="h-2" />
+                      </motion.div>
+                    );
+                  })
+                ) : (
+                  <div className="text-sm text-muted-foreground">
+                    No categorized spending found for this budget period yet.
                   </div>
                 )}
-                {expenseTooltip.visible && (
-                  <div
-                    className="pointer-events-none fixed z-[9999] px-4 py-3 rounded-xl bg-white shadow-2xl border border-gray-200 text-sm text-gray-900 w-56"
-                    style={{
-                      left: expenseTooltip.position.x,
-                      top: expenseTooltip.position.y,
-                      transform: 'translate(-50%, -100%)'
-                    }}
-                  >
-                    <div className="font-semibold uppercase text-xs tracking-wider text-gray-500">{expenseTooltip.label}</div>
-                    <div className="mt-2 text-xs font-medium text-emerald-600">Income</div>
-                    <div className="text-lg font-semibold text-emerald-700">${formatCurrency(expenseTooltip.income)}</div>
-                    <div className="mt-3 text-xs font-medium text-gray-500">Expenses</div>
-                    <div className="text-sm font-semibold text-gray-900">${formatCurrency(expenseTooltip.amount)}</div>
-                    <div className="mt-2 space-y-1">
-                      {expenseTooltip.categories && expenseTooltip.categories.length > 0 ? (
-                        expenseTooltip.categories.map((category, idx) => (
-                          <div key={category.name + idx} className="flex items-center justify-between text-xs text-gray-600">
-                            <span className="truncate mr-2">{category.name}</span>
-                            <span className="font-medium text-gray-800">${formatCurrency(category.amount)}</span>
+              </CardContent>
+            </Card>
+            <Card>
+              <CardHeader className="pb-4">
+                <CardTitle className="text-xl font-semibold text-foreground">
+                  Spending Overview
+                </CardTitle>
+                <CardDescription>
+                  {Number.isFinite(budgetUsagePercent) ? budgetUsagePercent.toFixed(1) : '0.0'}% of your allocated
+                  budget is used this month.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="flex items-center justify-center pt-4">
+                  <div className="relative">
+                    <BudgetRadialProgress
+                      value={totalExpensesForOverview}
+                      maxValue={budgetGaugeMax}
+                      size={200}
+                      strokeWidth={18}
+                    />
+                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-1">
+                      <span className="text-3xl font-semibold text-foreground">
+                        {Number.isFinite(budgetUsagePercent)
+                          ? Math.round(Math.min(budgetUsagePercent, 999))
+                          : 0}
+                        %
+                      </span>
+                      <span className="text-sm text-muted-foreground uppercase tracking-wide">
+                        Used
+                      </span>
                           </div>
-                        ))
-                      ) : (
-                        <div className="text-xs text-gray-400 italic">No categorized expenses</div>
-                      )}
                     </div>
                   </div>
-                )}
-          </motion.div>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">Spent</span>
+                    <span className="font-semibold text-foreground">
+                      ${formatCurrency(Math.max(totalExpensesForOverview, 0))}
+                    </span>
         </div>
-
-          {/* Plaid Account Summary (left) + AI Scenario Planning (right) */}
-          <div className="w-full flex flex-col xl:flex-row gap-8">
-            {/* Connected Plaid Account summary cards (multiple) */}
-            <div className="w-full xl:w-7/12">
-              {plaidAccounts && plaidAccounts.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
-                  {plaidAccounts.map((account, idx) => {
-                    const accId = account.account_id || account.id;
-                    const relatedTx = Array.isArray(transactions) ? transactions.filter(t => (t.account_id || t.accountId) === accId) : [];
-                    const received = relatedTx.reduce((sum, tx) => {
-                      const amt = Number(tx.amount || 0);
-                      const isIncome = (tx.type && String(tx.type).toLowerCase() === 'income') || amt > 0;
-                      return sum + (isIncome ? Math.abs(amt) : 0);
-                    }, 0);
-                    const spent = relatedTx.reduce((sum, tx) => {
-                      const amt = Number(tx.amount || 0);
-                      const isExpense = (tx.type && String(tx.type).toLowerCase() === 'expense') || amt < 0;
-                      return sum + (isExpense ? Math.abs(amt) : 0);
-                    }, 0);
-                    const balance = (account.balances?.current ?? account.balances?.available ?? account.currentBalance ?? account.balance ?? 0);
-                    const last4 = (account.mask || String(account.account_id || '').slice(-4) || '----');
-                    const name = account.official_name || account.name || account.subtype || 'Account';
-                    return (
-                      <div key={accId || idx} className="bg-white border border-gray-200 shadow-sm rounded-2xl overflow-hidden">
-                        {/* Gradient card header */}
-                        <div className="p-5 bg-gradient-to-br from-pink-400 via-pink-500 to-red-500 text-white">
-                          <div className="text-xs opacity-90">•••• {last4}</div>
-                          <div className="mt-2 text-sm font-medium">{name}</div>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">Remaining</span>
+                    <span className="font-semibold text-foreground">
+                      ${formatCurrency(Math.max(remainingForOverview, 0))}
+                    </span>
                         </div>
-                        <div className="p-5">
-                          <div className="text-xs text-gray-500 mb-1">BALANCE</div>
-                          <div className="text-2xl font-bold text-gray-900 mb-4">{Number(balance).toLocaleString()} <span className="text-lg font-semibold">{account.balances?.iso_currency_code || 'USD'}</span></div>
-                          <div className="grid grid-cols-2 gap-4">
-                            <div>
-                              <div className="text-xs text-gray-500 mb-1">Received</div>
-                              <div className="text-green-600 font-semibold">+{Math.round(received).toLocaleString()}$</div>
                             </div>
-                            <div>
-                              <div className="text-xs text-gray-500 mb-1">Spent</div>
-                              <div className="text-red-600 font-semibold">-{Math.round(spent).toLocaleString()}$</div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="bg-white border border-dashed border-gray-300 rounded-2xl p-6 text-center text-gray-500">No Plaid account connected</div>
-              )}
-            </div>
-            <div className="w-full xl:w-5/12">
-              <AIScenarioPlanningBox />
-            </div>
-          </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+        </section>
 
       {/* Transaction Popup Modal */}
       {showTransactionPopup && selectedTransaction && createPortal(
