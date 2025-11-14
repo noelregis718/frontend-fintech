@@ -42,6 +42,7 @@ import Pagination from "../components/common/Pagination";
 import SkeletonList from "../components/common/SkeletonList";
 import { useGoals } from "../hooks/useGoals";
 import { useAuth } from "../services/auth/AuthContext";
+import { useDataRefresh } from "../hooks/useDataRefresh";
 import PageWrapper from "../components/layout/PageWrapper";
 import { toast } from "react-hot-toast";
 import GoalDetailModal from "../components/dashboard/GoalDetailModal";
@@ -176,6 +177,15 @@ export default function Goals() {
       }, 2000);
       
       return () => clearTimeout(timeoutId);
+    }
+  }, [isAuthenticated, authLoading, refetch]);
+
+  // Subscribe to automatic data refresh (every 15 minutes or on token refresh)
+  useDataRefresh(() => {
+    if (isAuthenticated && !authLoading) {
+      console.log('🔄 Goals: Auto-refreshing goals data...');
+      refetch();
+      fetchAnalytics();
     }
   }, [isAuthenticated, authLoading, refetch]);
 

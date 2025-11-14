@@ -37,6 +37,7 @@ import FloatingChatButton from "../components/chat/FloatingChatButton";
 import PageWrapper from "../components/layout/PageWrapper";
 import { useBills } from "../hooks/useBills";
 import { useAuth } from "../services/auth/AuthContext";
+import { useDataRefresh } from "../hooks/useDataRefresh";
 import { useStripePayments } from "../hooks/useStripePayments";
 import { toast } from "react-hot-toast";
 import StripeCustomerSetup from "../components/stripe/StripeCustomerSetup";
@@ -266,15 +267,19 @@ function Bills() {
         return false;
       }
       
-      // Check if bill has a due date
-      if (!bill.due_date && !bill.dueDate) {
+      // Check if bill has a due date - prioritize nextDueDate, fallback to dueDate
+      const rawDue = bill.nextDueDate || bill.next_due_date || bill.dueDate || bill.due_date;
+      if (!rawDue) {
         console.log('❌ Bill excluded (no due date):', bill.name);
         return false;
       }
       
-      const rawDue = bill.due_date || bill.dueDate;
-      if (!rawDue) return false;
       const dueDate = new Date(rawDue);
+      if (isNaN(dueDate.getTime())) {
+        console.log('❌ Bill excluded (invalid date):', bill.name);
+        return false;
+      }
+      
       const due = new Date(dueDate.getFullYear(), dueDate.getMonth(), dueDate.getDate());
       const isUpcoming = due >= today && due <= futureDate;
       
@@ -287,9 +292,9 @@ function Bills() {
       
       return isUpcoming;
     }).sort((a, b) => {
-      // Sort by due date
-      const dateA = new Date(a.due_date || a.dueDate || a.nextDueDate);
-      const dateB = new Date(b.due_date || b.dueDate || b.nextDueDate);
+      // Sort by due date - prioritize nextDueDate
+      const dateA = new Date(a.nextDueDate || a.next_due_date || a.dueDate || a.due_date);
+      const dateB = new Date(b.nextDueDate || b.next_due_date || b.dueDate || b.due_date);
       return dateA - dateB;
     });
     
@@ -439,6 +444,15 @@ function Bills() {
   useEffect(() => {
     if (isAuthenticated && !authLoading) {
       // Immediately fetch critical data; internal calls handle debouncing/rate limits
+      refetch();
+      fetchSummaryData();
+    }
+  }, [isAuthenticated, authLoading, refetch]);
+
+  // Subscribe to automatic data refresh (every 15 minutes or on token refresh)
+  useDataRefresh(() => {
+    if (isAuthenticated && !authLoading) {
+      console.log('🔄 Bills: Auto-refreshing bills data...');
       refetch();
       fetchSummaryData();
     }
@@ -695,12 +709,27 @@ function Bills() {
 
   // Handle bill edit
   const handleEditBill = (bill) => {
+    // Format dates properly - prioritize nextDueDate, fallback to dueDate
+    const nextDueDateValue = bill.nextDueDate || bill.next_due_date || bill.dueDate || bill.due_date;
+    
+    // Convert to YYYY-MM-DD format for date input
+    const formatDateForInput = (dateValue) => {
+      if (!dateValue) return '';
+      try {
+        const date = new Date(dateValue);
+        if (isNaN(date.getTime())) return '';
+        return date.toISOString().split('T')[0];
+      } catch (e) {
+        return '';
+      }
+    };
+    
     setEditFormData({
+      id: bill.id || bill._id || '',
       name: bill.name || '',
-      vendor: bill.vendor || '',
+      vendor: bill.vendor || bill.merchant || '',
       amount: bill.amount || '',
-      dueDate: bill.dueDate ? new Date(bill.dueDate).toISOString().split('T')[0] : '',
-      nextDueDate: bill.nextDueDate ? new Date(bill.nextDueDate).toISOString().split('T')[0] : '',
+      nextDueDate: formatDateForInput(nextDueDateValue),
       category: bill.category || 'utilities',
       frequency: bill.frequency || 'monthly',
       isRecurring: bill.isRecurring !== undefined ? bill.isRecurring : true,
@@ -709,6 +738,7 @@ function Bills() {
       lateFeeAmount: bill.lateFeeAmount || 0,
       notes: bill.notes || ''
     });
+    setSelectedBill(bill); // Also set selectedBill for safety
     setShowEditForm(true);
     setEditFormError('');
   };
@@ -722,25 +752,20 @@ function Bills() {
     try {
       console.log('🔄 Updating bill with form data:', editFormData);
       
-      // Prepare update data
+      // Prepare update data matching API spec: { name, amount, category, frequency, nextDueDate }
       const updateData = {
-        name: editFormData.name.trim(),
-        vendor: editFormData.vendor.trim(),
+        name: editFormData.name?.trim() || '',
         amount: parseFloat(editFormData.amount) || 0,
-        dueDate: editFormData.dueDate ? new Date(editFormData.dueDate).toISOString() : null,
-        nextDueDate: editFormData.nextDueDate ? new Date(editFormData.nextDueDate).toISOString() : null,
-        category: editFormData.category,
-        frequency: editFormData.frequency,
-        isRecurring: editFormData.isRecurring,
-        autopayEnabled: editFormData.autopayEnabled,
-        notificationDaysBefore: parseInt(editFormData.notificationDaysBefore) || 3,
-        lateFeeAmount: parseFloat(editFormData.lateFeeAmount) || 0,
-        notes: editFormData.notes.trim()
+        category: editFormData.category || 'Utilities',
+        frequency: editFormData.frequency || 'monthly',
+        nextDueDate: editFormData.nextDueDate 
+          ? new Date(editFormData.nextDueDate).toISOString() 
+          : null
       };
 
       // Validate required fields
-      if (!updateData.name || !updateData.vendor || !updateData.dueDate) {
-        setEditFormError('Name, vendor, and due date are required.');
+      if (!updateData.name) {
+        setEditFormError('Name is required.');
         return;
       }
 
@@ -749,8 +774,21 @@ function Bills() {
         return;
       }
 
+      if (!updateData.nextDueDate) {
+        setEditFormError('Next due date is required.');
+        return;
+      }
+
       console.log('✅ Validation passed, updating bill with data:', updateData);
-      await updateBill(selectedBill.id, updateData);
+      
+      // Get bill ID from editFormData or selectedBill
+      const billId = editFormData.id || selectedBill?.id || selectedBill?._id;
+      if (!billId) {
+        setEditFormError('Bill ID is missing. Please try again.');
+        return;
+      }
+      
+      await updateBill(billId, updateData);
       
       setShowEditForm(false);
       setEditFormData({});
@@ -1946,7 +1984,17 @@ function Bills() {
                       <div className="flex items-center justify-between">
                         <span className="text-sm text-gray-600">Due Date</span>
                         <span className="text-sm text-gray-900">
-                          {format(new Date(bill.dueDate || bill.due_date), 'MMM d, yyyy')}
+                          {(() => {
+                            const dueDateValue = bill.nextDueDate || bill.next_due_date || bill.dueDate || bill.due_date;
+                            if (dueDateValue) {
+                              try {
+                                return format(new Date(dueDateValue), 'MMM d, yyyy');
+                              } catch (e) {
+                                return 'Invalid date';
+                              }
+                            }
+                            return 'Not set';
+                          })()}
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
@@ -2200,14 +2248,22 @@ function Bills() {
                         <span className="text-sm text-gray-600">Amount</span>
                         <span className="font-semibold text-gray-900">${bill.amount}</span>
                       </div>
-                      {getEffectiveStatus(bill) !== 'paid' && (
-                        <div className="flex items-center justify-between">
-                          <span className="text-sm text-gray-600">Due Date</span>
-                          <span className="text-sm text-gray-900">
-                            {format(new Date(bill.due_date), 'MMM d, yyyy')}
-                          </span>
-                        </div>
-                      )}
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm text-gray-600">Due Date</span>
+                        <span className="text-sm text-gray-900">
+                          {(() => {
+                            const dueDateValue = bill.nextDueDate || bill.next_due_date || bill.dueDate || bill.due_date;
+                            if (dueDateValue) {
+                              try {
+                                return format(new Date(dueDateValue), 'MMM d, yyyy');
+                              } catch (e) {
+                                return 'Invalid date';
+                              }
+                            }
+                            return 'Not set';
+                          })()}
+                        </span>
+                      </div>
                       {getEffectiveStatus(bill) === 'paid' && (
                         <div className="flex items-center justify-between">
                           <span className="text-sm text-gray-600">Paid Date</span>
@@ -2429,17 +2485,6 @@ function Bills() {
                       </div>
                     </div>
 
-                    {/* Inline Stripe Payment */}
-                    {showInlinePayment && billForInlinePayment && billForInlinePayment.id === bill.id && (
-                      <div className="mt-4">
-                        <StripeInlinePayment
-                          bill={billForInlinePayment}
-                          onPaymentSuccess={handleStripePaymentSuccess}
-                          onCancel={handleCancelInlinePayment}
-                          className="mt-4"
-                        />
-                      </div>
-                    )}
                   </motion.div>
                 ))}
                 </div>
@@ -2618,10 +2663,10 @@ function Bills() {
                 initial={{ y: 20, opacity: 0 }}
                 animate={{ y: 0, opacity: 1 }}
                 exit={{ y: 20, opacity: 0 }}
-                className="mx-auto max-w-6xl w-full px-4 pb-4"
+                className="mx-auto max-w-6xl w-full px-4 pb-4 max-h-[80vh] flex flex-col"
                 onClick={(e) => e.stopPropagation()}
               >
-                <div className="flex items-center justify-end mb-4">
+                <div className="flex items-center justify-end mb-4 flex-shrink-0">
                   <button
                     onClick={handleCloseAiModal}
                     className="text-gray-400 hover:text-gray-600"
@@ -2631,7 +2676,7 @@ function Bills() {
                 </div>
 
                 {aiDetectionResults && (
-                  <div className="space-y-4 border rounded-lg p-3 bg-white">
+                  <div className="space-y-4 border rounded-lg p-3 bg-white overflow-y-auto flex-1">
                     {/* Detection Summary */}
                     <div className="bg-gray-50 rounded-lg p-3">
                       <div className="grid grid-cols-3 gap-3 text-center">
@@ -2723,7 +2768,7 @@ function Bills() {
                   </div>
                 )}
 
-                <div className="flex gap-2 mt-4">
+                <div className="flex gap-2 mt-4 flex-shrink-0">
                   <Button
                     onClick={handleCloseAiModal}
                     variant="outline"
@@ -3328,19 +3373,18 @@ function Bills() {
                           />
                         </div>
                         <div>
-                          <Label htmlFor="edit-dueDate">Due Date</Label>
-                          <DatePicker
-                            value={editFormData.dueDate || ''}
-                            onChange={(val) => setEditFormData({ ...editFormData, dueDate: val })}
-                            placeholder="Select due date"
-                          />
-                        </div>
-                        <div>
-                          <Label htmlFor="edit-nextDueDate">Next Due Date (Optional)</Label>
+                          <Label htmlFor="edit-nextDueDate">Next Due Date *</Label>
                           <DatePicker
                             value={editFormData.nextDueDate || ''}
-                            onChange={(val)=> setEditFormData({ ...editFormData, nextDueDate: val })}
+                            onChange={(val) => setEditFormData({ ...editFormData, nextDueDate: val })}
+                            placeholder="Select next due date"
+                            required
                           />
+                          {editFormData.nextDueDate && (
+                            <p className="text-xs text-gray-500 mt-1">
+                              Current: {new Date(editFormData.nextDueDate).toLocaleDateString()}
+                            </p>
+                          )}
                         </div>
                       </div>
 
@@ -3544,6 +3588,34 @@ function Bills() {
             </motion.div>
           )}
         </AnimatePresence>
+
+        {/* Stripe Payment Modal */}
+        {showInlinePayment && billForInlinePayment && createPortal(
+          <AnimatePresence>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-[10000]"
+              onClick={handleCancelInlinePayment}
+            >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="bg-white rounded-lg shadow-xl max-w-lg w-full max-h-[90vh] overflow-y-auto"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <StripeInlinePayment
+                  bill={billForInlinePayment}
+                  onPaymentSuccess={handleStripePaymentSuccess}
+                  onCancel={handleCancelInlinePayment}
+                />
+              </motion.div>
+            </motion.div>
+          </AnimatePresence>,
+          document.body
+        )}
 
         {/* Payment Form Modal */}
         <AnimatePresence>

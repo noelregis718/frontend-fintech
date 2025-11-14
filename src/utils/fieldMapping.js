@@ -44,8 +44,15 @@ export const fieldMappings = {
         dueDate: 'nextDueDate',
         is_recurring: 'isRecurring',
         isRecurring: 'isRecurring',
-        vendor: 'vendor',
+        autopay_enabled: 'autopayEnabled',
+        autopayEnabled: 'autopayEnabled',
+        vendor: 'merchant',
+        merchant: 'merchant',
         description: 'description',
+        notification_days_before: 'notificationDaysBefore',
+        notificationDaysBefore: 'notificationDaysBefore',
+        late_fee_amount: 'lateFeeAmount',
+        lateFeeAmount: 'lateFeeAmount',
     },
 
     transaction: {

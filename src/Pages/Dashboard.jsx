@@ -16,6 +16,7 @@ import PageWrapper from "../components/layout/PageWrapper";
 
 import { useAuth } from "../services/auth/AuthContext";
 import { useFinancialDataContext } from "../contexts/FinancialDataContext";
+import { useDataRefresh } from "../hooks/useDataRefresh";
 
 export default function Dashboard() {
   const { user, isAuthenticated, loading: authLoading } = useAuth();
@@ -52,6 +53,16 @@ export default function Dashboard() {
   });
 
   const isLoading = authLoading || plaidLoading || transactionsLoading;
+
+  // Subscribe to automatic data refresh (every 15 minutes or on token refresh)
+  useDataRefresh(() => {
+    if (isAuthenticated) {
+      console.log('🔄 Dashboard: Auto-refreshing financial data...');
+      refetchAll && refetchAll().catch(error => {
+        console.error('❌ Dashboard: Error during auto-refresh:', error);
+      });
+    }
+  }, [isAuthenticated, refetchAll]);
 
   // Advanced search state
   const [showAdvancedSearch, setShowAdvancedSearch] = useState(false);

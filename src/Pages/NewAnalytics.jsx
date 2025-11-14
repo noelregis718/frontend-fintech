@@ -29,6 +29,7 @@ import { useBills } from '../hooks/useBills';
 import { useGoals } from '../hooks/useGoals';
 import { useTransactions } from '../hooks/useTransactions';
 import { useReceipts } from '../hooks/useReceipts';
+import { useDataRefresh } from '../hooks/useDataRefresh';
 import { toast } from 'react-hot-toast';
 import PageWrapper from '../components/layout/PageWrapper';
 
@@ -924,22 +925,22 @@ export default function NewAnalytics() {
     }
   }, [realTransactions, bills, goals, isAuthenticated]);
 
-  // Auto-refresh mechanism for real-time updates
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    
-    // Set up auto-refresh every 5 minutes to keep data current
-    const refreshInterval = setInterval(() => {
-      console.log('🔄 NewAnalytics: Auto-refreshing data...');
-      if (realTransactions && realTransactions.length > 0) {
-        fetchCategorySpending();
-        calculatePatternsData();
-        calculateTrendsData();
-      }
-    }, 5 * 60 * 1000); // 5 minutes
-    
-    return () => clearInterval(refreshInterval);
-  }, [isAuthenticated, realTransactions, bills, goals]);
+  // Subscribe to automatic data refresh (every 15 minutes or on token refresh)
+  useDataRefresh(() => {
+    if (isAuthenticated && !authLoading) {
+      console.log('🔄 NewAnalytics: Auto-refreshing analytics data...');
+      Promise.all([
+        fetchTrends(),
+        fetchRunway(),
+        fetchForecast(),
+        fetchCategorySpending(),
+        calculatePatternsData(),
+        calculateTrendsData()
+      ]).catch(error => {
+        console.error('❌ NewAnalytics: Error during auto-refresh:', error);
+      });
+    }
+  }, [isAuthenticated, authLoading]);
 
   return (
     <PageWrapper contentClassName="space-y-6">

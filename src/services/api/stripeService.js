@@ -54,18 +54,15 @@ export class StripeService {
 	 * @returns {Promise<Object>} Payment intent data with clientSecret, paymentIntentId, amount, and currency
 	 */
 	static async createPaymentIntent(billId) {
-		console.log('🚀 StripeService.createPaymentIntent - Creating payment intent for bill:', billId);
+		// Create Stripe payment intent for this bill
 
 		try {
 			const returnUrl = this.getReturnUrl();
-			console.log('📍 StripeService.createPaymentIntent - Using return URL:', returnUrl);
 
 			const response = await apiClient.post('/stripe/payments/create-intent', {
 				billId: billId,
 				return_url: returnUrl
 			});
-
-			console.log('✅ StripeService.createPaymentIntent - Success:', response.data);
 
 			// Validate response data
 			if (!response.data) {
@@ -76,14 +73,7 @@ export class StripeService {
 			// So we need to access response.data.data.clientSecret
 			const paymentData = response.data.data || response.data;
 
-			console.log('🔍 StripeService.createPaymentIntent - Payment data:', paymentData);
-
 			if (!paymentData.clientSecret) {
-				console.error('❌ Missing clientSecret in payment data:', {
-					responseData: response.data,
-					paymentData: paymentData,
-					keys: Object.keys(paymentData)
-				});
 				throw new Error('Missing client secret in response');
 			}
 
@@ -93,8 +83,6 @@ export class StripeService {
 				message: 'Payment intent created successfully'
 			};
 		} catch (error) {
-			console.error('❌ StripeService.createPaymentIntent - Error:', error);
-
 			// Extract meaningful error message
 			let errorMessage = 'Failed to create payment intent';
 

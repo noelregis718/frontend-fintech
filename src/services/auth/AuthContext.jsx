@@ -5,6 +5,8 @@ import { clearAllCursors as clearAllPlaidCursors } from '../storage/plaidCursorS
 import { hasCompletedOnboarding } from '../storage/onboardingStorage';
 import apiClient from '../api/apiClient.js';
 import tokenRefreshService from './tokenRefreshService';
+import dataRefreshService from '../dataRefreshService';
+import userService from '../api/userService';
 import cacheManager from '../../utils/cacheManager';
 
 const AuthContext = createContext();
@@ -37,6 +39,7 @@ export function AuthProvider({ children }) {
 
 	const mountedRef = useRef(true);
 	const unsubscribeRef = useRef(null);
+	const dataRefreshUnsubscribeRef = useRef(null);
 
 	useEffect(() => {
 		const init = async () => {
@@ -76,6 +79,10 @@ export function AuthProvider({ children }) {
 				}
 				console.log('🔄 AuthContext: Starting automatic token refresh service');
 				tokenRefreshService.startAutomaticRefresh();
+				
+				// Start automatic data refresh service (15-minute intervals)
+				console.log('🔄 AuthContext: Starting automatic data refresh service');
+				dataRefreshService.startAutomaticRefresh();
 			} catch (e) {
 				console.error('❌ AuthContext: Profile fetch failed:', e);
 				const status = e?.response?.status;
@@ -132,12 +139,38 @@ export function AuthProvider({ children }) {
 			}
 		});
 
+		// Subscribe to data refresh events to update user profile
+		dataRefreshUnsubscribeRef.current = dataRefreshService.subscribe(async (refreshType) => {
+			if (refreshType === 'token' || refreshType === 'scheduled') {
+				console.log('🔄 AuthContext: Data refresh triggered, refreshing user profile...');
+				try {
+					const response = await userService.getProfile();
+					if (response.success && response.data) {
+						const user = response.data;
+						const userWithOnboarding = {
+							...user,
+							onboardingCompleted: hasCompletedOnboarding(user) || user.onboardingCompleted || user.onboarding_completed
+						};
+						console.log('✅ AuthContext: User profile refreshed from data refresh service');
+						dispatch({ type: 'UPDATE_USER', payload: userWithOnboarding });
+						setStoredUser(userWithOnboarding);
+					}
+				} catch (error) {
+					console.error('❌ AuthContext: Error refreshing user profile from data refresh:', error);
+				}
+			}
+		});
+
 		// Cleanup function to prevent state updates after unmount
 		return () => {
 			mountedRef.current = false;
 			if (unsubscribeRef.current) {
 				unsubscribeRef.current();
 				unsubscribeRef.current = null;
+			}
+			if (dataRefreshUnsubscribeRef.current) {
+				dataRefreshUnsubscribeRef.current();
+				dataRefreshUnsubscribeRef.current = null;
 			}
 		};
 	}, []);
@@ -151,6 +184,9 @@ export function AuthProvider({ children }) {
 		
 		// Stop automatic token refresh (infinite cycle)
 		tokenRefreshService.stopAutomaticRefresh();
+		
+		// Stop automatic data refresh
+		dataRefreshService.stopAutomaticRefresh();
 		
 		// Clear user-specific cache BEFORE clearing tokens
 		if (currentUserId) {

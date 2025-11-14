@@ -13,6 +13,7 @@ import { TransactionService } from '../services/api/transactionService';
 import { Input } from '../components/ui/input';
 import { useDebounce } from '../hooks/useDebounce';
 import { useTransactions } from '../hooks/useTransactions';
+import { useDataRefresh } from '../hooks/useDataRefresh';
 import SplitTransactionModal from '../components/modals/SplitTransactionModal';
 import AdvancedSearchModal from '../components/transactions/AdvancedSearchModal';
 import SearchResults from '../components/transactions/SearchResults';
@@ -113,6 +114,14 @@ export default function TransactionsPage() {
       count: transactions.length
     });
   }, [transactions, loading, error]);
+
+  // Subscribe to automatic data refresh (every 15 minutes or on token refresh)
+  useDataRefresh(() => {
+    console.log('🔄 Transactions: Auto-refreshing transactions data...');
+    refetch && refetch().catch(error => {
+      console.error('❌ Transactions: Error during auto-refresh:', error);
+    });
+  }, [refetch]);
 
   const handleDeductibleChange = async (tx, checked) => {
     try {

@@ -27,6 +27,41 @@ export default defineConfig({
     include: ['react', 'react-dom', 'react/jsx-runtime', 'framer-motion'],
     exclude: []
   },
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          // React core
+          'react-vendor': ['react', 'react-dom', 'react/jsx-runtime'],
+          // React Router
+          'router-vendor': ['react-router-dom'],
+          // UI Libraries
+          'ui-vendor': ['framer-motion', 'lucide-react'],
+          // Charts
+          'charts-vendor': ['recharts'],
+          // Forms & Validation
+          'forms-vendor': ['zod', 'class-variance-authority', 'clsx', 'tailwind-merge'],
+          // Date handling
+          'date-vendor': ['date-fns'],
+          // Payment
+          'stripe-vendor': ['@stripe/react-stripe-js', '@stripe/stripe-js'],
+          // Plaid
+          'plaid-vendor': ['react-plaid-link'],
+          // State Management
+          'state-vendor': ['@reduxjs/toolkit', 'react-redux', '@tanstack/react-query'],
+          // Utilities
+          'utils-vendor': ['axios', 'lodash-es'],
+          // Markdown & Content
+          'content-vendor': ['react-markdown', 'remark-gfm', 'rehype-highlight'],
+          // OCR
+          'ocr-vendor': ['tesseract.js'],
+          // Other large libraries
+          'other-vendor': ['react-window', 'socket.io-client', 'react-hot-toast']
+        }
+      }
+    },
+    chunkSizeWarningLimit: 1000
+  },
   server: {
     host: '0.0.0.0',
     port: process.env.PORT ? parseInt(process.env.PORT) : 5173,

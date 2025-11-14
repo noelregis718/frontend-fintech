@@ -62,38 +62,52 @@ export function useBills(initialParams = {}, isAuthenticated = false) {
 	const createBill = useCallback(async (billData, userId = null) => {
 		console.log('🔄 useBills - Creating bill with frontend data:', billData);
 		
-		// Use exact schema format as provided - data is already validated
+		// Prepare data - backend expects exactly these fields:
+		// { name, vendor, amount, dueDate, category, frequency, isRecurring }
+		// Format dueDate properly
+		let dueDate = billData.dueDate || billData.nextDueDate || '';
+		if (dueDate) {
+			// Convert to ISO string if it's a Date object or string
+			if (dueDate instanceof Date) {
+				dueDate = dueDate.toISOString();
+			} else if (typeof dueDate === 'string') {
+				// Ensure it's a valid ISO string
+				const date = new Date(dueDate);
+				if (!isNaN(date.getTime())) {
+					dueDate = date.toISOString();
+				}
+			}
+		}
+
 		const backendData = {
 			name: billData.name?.trim() || '',
 			vendor: billData.vendor?.trim() || '',
-			amount: parseFloat(billData.amount) || 0,
-			dueDate: billData.dueDate || '', // Use camelCase as per schema
-			category: billData.category || 'other',
+			amount: typeof billData.amount === 'number' ? billData.amount : parseFloat(billData.amount) || 0,
+			dueDate: dueDate,
+			category: billData.category?.trim() || 'Utilities',
 			frequency: billData.frequency || 'monthly',
-			isRecurring: billData.isRecurring !== undefined ? billData.isRecurring : true,
-			autopayEnabled: billData.autopayEnabled || false,
-			status: 'pending',
-			notificationDaysBefore: billData.notificationDaysBefore || 3,
-			lateFeeAmount: billData.lateFeeAmount || 0
+			isRecurring: billData.isRecurring !== undefined ? billData.isRecurring : true
 		};
+		
+		// Remove empty strings, undefined, and null values
+		Object.keys(backendData).forEach(key => {
+			if (backendData[key] === '' || backendData[key] === undefined || backendData[key] === null) {
+				delete backendData[key];
+			}
+		});
 		
 		console.log('🔄 useBills - Prepared backend data:', backendData);
 		
-		// Add userId if provided
-		if (userId) {
-			backendData.userId = userId;
-		}
-		
 		// Validate required fields
 		if (!backendData.name || !backendData.vendor || !backendData.dueDate) {
-			throw new Error('Missing required fields: name, vendor, and due date are required');
+			throw new Error('Missing required fields: name, vendor, and dueDate are required');
 		}
 		
 		if (backendData.amount <= 0) {
 			throw new Error('Amount must be greater than 0');
 		}
 		
-		console.log('🔄 useBills - Transformed backend data:', backendData);
+		console.log('🔄 useBills - Sending to BillService:', backendData);
 		await BillService.createBill(backendData);
 		await execute();
 	}, [execute]);
@@ -211,5 +225,6 @@ export function useBills(initialParams = {}, isAuthenticated = false) {
 		refetch: execute,
 	};
 }
+
 
 

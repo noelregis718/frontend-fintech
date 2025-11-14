@@ -44,13 +44,52 @@ export class BillService {
 	static async createBill(billData) {
 		console.log('🚀 BillService.createBill - Calling real backend:', billData);
 		try {
-			// Transform frontend data to backend format using mapping utility
-			const backendData = transformToBackend(billData, 'bill', { priority: 'medium' });
+			// Backend expects exactly these fields: { name, vendor, amount, dueDate, category, frequency, isRecurring }
+			// Format dueDate to ISO string if it's a Date object or string
+			let formattedDueDate = billData.dueDate;
+			if (formattedDueDate) {
+				// If it's already an ISO string, use it; otherwise convert
+				if (typeof formattedDueDate === 'string') {
+					// Ensure it's a valid ISO string
+					const date = new Date(formattedDueDate);
+					if (!isNaN(date.getTime())) {
+						formattedDueDate = date.toISOString();
+					}
+				} else if (formattedDueDate instanceof Date) {
+					formattedDueDate = formattedDueDate.toISOString();
+				}
+			}
 
-			console.log('🚀 BillService.createBill - Transformed data:', backendData);
+			const cleanedData = {
+				name: billData.name?.trim() || '',
+				vendor: billData.vendor?.trim() || '',
+				amount: typeof billData.amount === 'number' ? billData.amount : parseFloat(billData.amount) || 0,
+				dueDate: formattedDueDate,
+				category: billData.category?.trim() || 'Utilities',
+				frequency: billData.frequency || 'monthly',
+				isRecurring: billData.isRecurring !== undefined ? billData.isRecurring : true
+			};
+
+			// Remove any undefined, null, or empty string values
+			Object.keys(cleanedData).forEach(key => {
+				if (cleanedData[key] === undefined || cleanedData[key] === null || cleanedData[key] === '') {
+					delete cleanedData[key];
+				}
+			});
+
+			// Ensure all required fields are present
+			if (!cleanedData.name || !cleanedData.vendor || !cleanedData.dueDate) {
+				throw new Error('Missing required fields: name, vendor, and dueDate are required');
+			}
+
+			if (cleanedData.amount <= 0) {
+				throw new Error('Amount must be greater than 0');
+			}
+
+			console.log('🚀 BillService.createBill - Sending data:', cleanedData);
 
 			// Send with explicit headers
-			const response = await apiClient.post('/bills', backendData, {
+			const response = await apiClient.post('/bills', cleanedData, {
 				headers: {
 					'Content-Type': 'application/json',
 					'Accept': 'application/json'
@@ -77,12 +116,60 @@ export class BillService {
 	static async updateBill(id, updates) {
 		console.log('🚀 BillService.updateBill - Calling real backend:', id, updates);
 		try {
-			// Transform frontend data to backend format using mapping utility
-			const backendData = transformToBackend(updates, 'bill', { priority: 'medium' });
+			// Backend expects exactly these fields: { name, amount, category, frequency, nextDueDate }
+			// Format nextDueDate to ISO string if it's a Date object or string
+			let formattedNextDueDate = updates.nextDueDate || updates.dueDate;
+			if (formattedNextDueDate) {
+				// If it's already an ISO string, use it; otherwise convert
+				if (typeof formattedNextDueDate === 'string') {
+					// Ensure it's a valid ISO string
+					const date = new Date(formattedNextDueDate);
+					if (!isNaN(date.getTime())) {
+						formattedNextDueDate = date.toISOString();
+					}
+				} else if (formattedNextDueDate instanceof Date) {
+					formattedNextDueDate = formattedNextDueDate.toISOString();
+				}
+			}
 
-			console.log('🚀 BillService.updateBill - Transformed data:', backendData);
+			// Build request body matching API spec: { name, amount, category, frequency, nextDueDate }
+			const requestBody = {};
+			
+			if (updates.name !== undefined) {
+				requestBody.name = updates.name.trim();
+			}
+			
+			if (updates.amount !== undefined) {
+				requestBody.amount = typeof updates.amount === 'number' ? updates.amount : parseFloat(updates.amount) || 0;
+			}
+			
+			if (updates.category !== undefined) {
+				requestBody.category = updates.category.trim();
+			}
+			
+			if (updates.frequency !== undefined) {
+				requestBody.frequency = updates.frequency;
+			}
+			
+			if (formattedNextDueDate) {
+				requestBody.nextDueDate = formattedNextDueDate;
+			}
 
-			const response = await apiClient.put(`/bills/${id}`, backendData);
+			// Remove any undefined, null, or empty string values
+			Object.keys(requestBody).forEach(key => {
+				if (requestBody[key] === undefined || requestBody[key] === null || requestBody[key] === '') {
+					delete requestBody[key];
+				}
+			});
+
+			console.log('🚀 BillService.updateBill - Request body:', requestBody);
+
+			const response = await apiClient.put(`/bills/${id}`, requestBody, {
+				headers: {
+					'Content-Type': 'application/json',
+					'Accept': 'application/json'
+				}
+			});
 			console.log('✅ BillService.updateBill - Response:', response.data);
 			return response;
 		} catch (error) {

@@ -16,7 +16,8 @@ import {
   AlertCircle,
   CheckCircle,
   Loader2,
-  Trash2
+  Trash2,
+  Plus
 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
@@ -34,6 +35,7 @@ export function BudgetAdjustmentModal({
   onSaveBudget,
   onDeleteBudget,
   budgetId = null,
+  onAddCategory = null,
   className = "" 
 }) {
   const [budgetAmount, setBudgetAmount] = useState(currentBudget ?? 0);
@@ -283,10 +285,23 @@ export function BudgetAdjustmentModal({
             {/* Budget Categories Section */}
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center space-x-2">
-                  <ShoppingBag className="w-5 h-5 text-purple-600" />
-                  <span>Budget Categories</span>
-                </CardTitle>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="flex items-center space-x-2">
+                    <ShoppingBag className="w-5 h-5 text-purple-600" />
+                    <span>Budget Categories</span>
+                  </CardTitle>
+                  {onAddCategory && (
+                    <Button
+                      onClick={onAddCategory}
+                      variant="outline"
+                      size="sm"
+                      className="border-purple-300 text-purple-600 hover:bg-purple-50"
+                    >
+                      <Plus className="w-4 h-4 mr-2" />
+                      Add Category
+                    </Button>
+                  )}
+                </div>
               </CardHeader>
               <CardContent className="space-y-4">
                 <p className="text-sm text-gray-600">

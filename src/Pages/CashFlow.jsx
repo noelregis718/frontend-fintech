@@ -37,6 +37,7 @@ import { useBills } from "../hooks/useBills";
 import { useFinancialDataContext } from "../contexts/FinancialDataContext";
 import { useGoals } from "../hooks/useGoals";
 import { useTransactions } from "../hooks/useTransactions";
+import { useDataRefresh } from "../hooks/useDataRefresh";
 // Removed useFinancialData import - using centralized context instead
 import PageWrapper from "../components/layout/PageWrapper";
 import { useDashboardData } from "../hooks/useDashboardData";
@@ -58,11 +59,14 @@ export default function CashFlow() {
   const [analyticsData, setAnalyticsData] = useState(null);
   const [trendsAnalyticsData, setTrendsAnalyticsData] = useState(null);
   const [transactionCount, setTransactionCount] = useState(0);
+  const [categorySpending, setCategorySpending] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [showInsightsPopup, setShowInsightsPopup] = useState(false);
   const [insightsLoading, setInsightsLoading] = useState(false);
   const [userProfile, setUserProfile] = useState(null);
+  const [categoryHover, setCategoryHover] = useState(null);
+  const [hoveredCategory, setHoveredCategory] = useState(null);
 
   // Get authentication state
   const { user, isAuthenticated, loading: authLoading } = useAuth();
@@ -502,6 +506,382 @@ export default function CashFlow() {
     }
   };
 
+  // Fetch comprehensive spending by category including transactions, bills, goals, and receipts
+  const fetchCategorySpending = async () => {
+    try {
+      console.log('🚀 Fetching comprehensive category spending...');
+      
+      const now = new Date();
+      const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+      // Expand date range to include more bills - last 60 days and next 90 days
+      const sixtyDaysAgo = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
+      const ninetyDaysAhead = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
+      
+      // Initialize category map with source tracking
+      // Key format: "category|source" to track both category and source
+      const byCategory = new Map();
+      const sourceBreakdown = {
+        receipts: { amount: 0, count: 0, items: [] },
+        bills: { amount: 0, count: 0, items: [] },
+        goals: { amount: 0, count: 0, items: [] },
+        transactions: { amount: 0, count: 0, items: [] }
+      };
+      let totalSpending = 0;
+      let itemCount = 0;
+
+      // Get all transactions from various sources (use existing allTransactions from component)
+      // Note: allTransactions is already defined in the component scope
+
+      // Process transactions (last 30 days)
+      const recentTransactions = (allTransactions || []).filter(tx => {
+        const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+        return txDate >= thirtyDaysAgo;
+      });
+
+      console.log('📊 Processing transactions:', recentTransactions.length);
+      
+      // Track receipt IDs that are already in transactions to avoid double counting
+      const receiptIdsInTransactions = new Set();
+      recentTransactions.forEach(tx => {
+        if (tx.receipt_id || tx.isReceipt) {
+          receiptIdsInTransactions.add(tx.receipt_id || tx.id);
+        }
+        // Also check if transaction description matches receipt amount/merchant
+        if (tx.description && receipts && receipts.length > 0) {
+          receipts.forEach(receipt => {
+            const txAmount = Math.abs(parseFloat(tx.amount) || 0);
+            const receiptAmount = Math.abs(parseFloat(receipt.amount) || 0);
+            // If amounts match and dates are close, likely same transaction
+            if (Math.abs(txAmount - receiptAmount) < 0.01) {
+              receiptIdsInTransactions.add(receipt.id || receipt._id);
+            }
+          });
+        }
+      });
+
+      recentTransactions.forEach(tx => {
+        const rawAmount = Number(tx.amount || 0) || 0;
+        const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+        
+        // Only process expenses
+        let isExpense = false;
+        let amount = 0;
+        
+        if (type) {
+          if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase') {
+            isExpense = true;
+            amount = Math.abs(rawAmount);
+          } else if (!type.includes('income') && !type.includes('credit') && !type.includes('deposit')) {
+            if (rawAmount >= 0) {
+              isExpense = true;
+              amount = rawAmount;
+            }
+          }
+        } else {
+          if (rawAmount >= 0) {
+            isExpense = true;
+            amount = rawAmount;
+          }
+        }
+        
+        if (isExpense && amount > 0) {
+          let category = 'Transaction Expenses';
+          
+          // Try to categorize based on transaction data
+          const txCategory = (tx.category || tx.merchant_category || tx.description || '').toLowerCase();
+          if (txCategory.includes('food') || txCategory.includes('restaurant') || txCategory.includes('grocery')) {
+            category = 'Food & Dining';
+          } else if (txCategory.includes('transport') || txCategory.includes('gas') || txCategory.includes('uber') || txCategory.includes('lyft')) {
+            category = 'Transportation';
+          } else if (txCategory.includes('entertainment') || txCategory.includes('movie') || txCategory.includes('streaming')) {
+            category = 'Entertainment';
+          } else if (txCategory.includes('shopping') || txCategory.includes('retail') || txCategory.includes('amazon')) {
+            category = 'Shopping';
+          } else if (txCategory.includes('health') || txCategory.includes('medical') || txCategory.includes('pharmacy')) {
+            category = 'Healthcare';
+          } else if (txCategory.includes('education') || txCategory.includes('school') || txCategory.includes('tuition')) {
+            category = 'Education';
+          } else if (txCategory.includes('travel') || txCategory.includes('hotel') || txCategory.includes('flight')) {
+            category = 'Travel';
+          } else if (txCategory.includes('home') || txCategory.includes('household')) {
+            category = 'Household';
+          } else if (tx.isReceipt) {
+            category = 'Receipt Expenses';
+          }
+          
+          // Track by category with source
+          const categoryKey = `${category}|Transaction`;
+          byCategory.set(categoryKey, (byCategory.get(categoryKey) || 0) + amount);
+          totalSpending += amount;
+          itemCount += 1;
+        }
+      });
+
+      // Process bills - use existing allBills from component
+      // Note: allBills is already defined in the component scope via useMemo
+      const billsToProcess = allBills || [];
+      console.log('📊 Processing bills:', billsToProcess.length, 'bills found');
+      console.log('📊 All bills data:', billsToProcess);
+      console.log('📊 Date range for bills:', { sixtyDaysAgo, now, ninetyDaysAhead });
+      
+      let billsProcessed = 0;
+      let billsSkipped = 0;
+      
+      // Process ALL bills regardless of date - bills are recurring expenses that should be counted
+      billsToProcess.forEach(bill => {
+        const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
+        
+        if (amount > 0) {
+          billsProcessed++;
+          const dueDateStr = bill.due_date || bill.dueDate || bill.nextDueDate || bill.createdAt || bill.created_at;
+          let dueDate = new Date();
+          
+          if (dueDateStr) {
+            const parsedDate = new Date(dueDateStr);
+            if (!isNaN(parsedDate.getTime())) {
+              dueDate = parsedDate;
+            }
+          }
+          
+          console.log('✅ Processing bill:', bill.name || bill.description || 'Unnamed Bill', 'Amount:', amount, 'Due:', dueDate);
+          
+          let category = 'Bills & Utilities';
+          
+          // Categorize bills
+          const billName = (bill.name || bill.description || '').toLowerCase();
+          const billCategory = (bill.category || '').toLowerCase();
+          
+          if (billName.includes('rent') || billName.includes('mortgage') || billName.includes('housing')) {
+            category = 'Housing';
+          } else if (billName.includes('electric') || billName.includes('gas') || billName.includes('water') || billName.includes('utility') || billCategory === 'utilities') {
+            category = 'Utilities';
+          } else if (billName.includes('insurance') || billCategory === 'insurance') {
+            category = 'Insurance';
+          } else if (billName.includes('phone') || billName.includes('internet') || billName.includes('cable') || billCategory === 'communications') {
+            category = 'Communications';
+          } else if (billName.includes('loan') || billName.includes('credit') || billName.includes('payment') || billCategory === 'debt') {
+            category = 'Debt Payments';
+          } else if (billCategory === 'food' || billCategory === 'dining') {
+            category = 'Food';
+          } else if (billCategory === 'transport' || billCategory === 'transportation') {
+            category = 'Transport';
+          } else if (billCategory === 'entertainment') {
+            category = 'Entertainment';
+          } else if (billCategory === 'shopping') {
+            category = 'Shopping';
+          } else if (billCategory === 'health' || billCategory === 'healthcare') {
+            category = 'Healthcare';
+          }
+          
+          // Track by category with source
+          const categoryKey = `${category}|Bill`;
+          byCategory.set(categoryKey, (byCategory.get(categoryKey) || 0) + amount);
+          totalSpending += amount;
+          itemCount += 1;
+          
+          // Track bill details
+          sourceBreakdown.bills.amount += amount;
+          sourceBreakdown.bills.count += 1;
+          sourceBreakdown.bills.items.push({
+            id: bill.id || bill._id,
+            name: bill.name || bill.description || 'Bill',
+            amount: amount,
+            dueDate: dueDate,
+            category: category
+          });
+        } else {
+          console.log('⚠️ Bill has zero or negative amount:', bill.name || bill.description || 'Unnamed Bill');
+          billsSkipped++;
+        }
+      });
+      
+      console.log('📊 Bills processing summary:', { 
+        total: billsToProcess.length, 
+        processed: billsProcessed, 
+        skipped: billsSkipped,
+        billsTotal: sourceBreakdown.bills.amount,
+        billsCount: sourceBreakdown.bills.count
+      });
+
+      // Process goals (monthly contributions)
+      console.log('📊 Processing goals:', (goals || []).length);
+      (goals || []).forEach(goal => {
+        const targetDate = goal.target_date ? new Date(goal.target_date) : null;
+        const isActive = !targetDate || targetDate >= thirtyDaysAgo;
+        
+        if (isActive) {
+          const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
+          if (contribution > 0) {
+            let category = 'Savings Goals';
+            
+            // Categorize goals
+            const goalName = (goal.title || goal.name || '').toLowerCase();
+            if (goalName.includes('emergency') || goalName.includes('safety')) {
+              category = 'Emergency Fund';
+            } else if (goalName.includes('vacation') || goalName.includes('travel')) {
+              category = 'Travel Goals';
+            } else if (goalName.includes('home') || goalName.includes('house')) {
+              category = 'Home Goals';
+            } else if (goalName.includes('car') || goalName.includes('vehicle')) {
+              category = 'Vehicle Goals';
+            } else if (goalName.includes('education') || goalName.includes('school')) {
+              category = 'Education Goals';
+            } else if (goalName.includes('retirement')) {
+              category = 'Retirement Savings';
+            }
+            
+            // Track by category with source
+            const categoryKey = `${category}|Goal`;
+            byCategory.set(categoryKey, (byCategory.get(categoryKey) || 0) + contribution);
+            totalSpending += contribution;
+            itemCount += 1;
+            
+            // Track goal details
+            sourceBreakdown.goals.amount += contribution;
+            sourceBreakdown.goals.count += 1;
+            sourceBreakdown.goals.items.push({
+              id: goal.id || goal._id,
+              name: goal.title || goal.name || 'Goal',
+              amount: contribution,
+              category: category
+            });
+          }
+        }
+      });
+      
+      // Track transaction details (exclude receipts already counted)
+      recentTransactions.forEach(tx => {
+        const rawAmount = Number(tx.amount || 0) || 0;
+        const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+        
+        let isExpense = false;
+        let amount = 0;
+        
+        if (type) {
+          if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase') {
+            isExpense = true;
+            amount = Math.abs(rawAmount);
+          } else if (!type.includes('income') && !type.includes('credit') && !type.includes('deposit')) {
+            if (rawAmount >= 0) {
+              isExpense = true;
+              amount = rawAmount;
+            }
+          }
+        } else {
+          if (rawAmount >= 0) {
+            isExpense = true;
+            amount = rawAmount;
+          }
+        }
+        
+        if (isExpense && amount > 0) {
+          // Only track if not a receipt (receipts are tracked separately)
+          if (!tx.receipt_id && !tx.isReceipt && !receiptIdsInTransactions.has(tx.id)) {
+            sourceBreakdown.transactions.amount += amount;
+            sourceBreakdown.transactions.count += 1;
+            sourceBreakdown.transactions.items.push({
+              id: tx.id || tx._id,
+              name: tx.description || tx.merchant_name || tx.name || 'Transaction',
+              amount: amount,
+              date: new Date(tx.date || tx.createdAt || tx.transaction_date),
+              category: tx.category || 'Transaction Expenses'
+            });
+          }
+        }
+      });
+
+      // Process receipts (last 30 days) - only count receipts NOT already in transactions
+      console.log('📊 Processing receipts:', (receipts || []).length);
+      (receipts || []).forEach(receipt => {
+        const receiptId = receipt.id || receipt._id;
+        // Skip if this receipt is already counted in transactions
+        if (receiptIdsInTransactions.has(receiptId)) {
+          return;
+        }
+        
+        const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
+        if (receiptDate >= thirtyDaysAgo) {
+          const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
+          if (amount > 0) {
+            let category = 'Receipt Expenses';
+            
+            // Categorize receipts
+            const vendorName = (receipt.vendorName || receipt.merchant || '').toLowerCase();
+            const receiptCategory = (receipt.category || '').toLowerCase();
+            
+            if (receiptCategory.includes('food') || receiptCategory.includes('restaurant') || vendorName.includes('restaurant') || vendorName.includes('food')) {
+              category = 'Food';
+            } else if (receiptCategory.includes('gas') || receiptCategory.includes('fuel') || vendorName.includes('gas')) {
+              category = 'Transport';
+            } else if (receiptCategory.includes('grocery') || vendorName.includes('grocery') || vendorName.includes('supermarket')) {
+              category = 'Food';
+            } else if (receiptCategory.includes('shopping') || vendorName.includes('store') || vendorName.includes('retail')) {
+              category = 'Shopping';
+            } else if (receiptCategory.includes('pharmacy') || vendorName.includes('pharmacy') || vendorName.includes('drug')) {
+              category = 'Healthcare';
+            }
+            
+            // Track by category with source
+            const categoryKey = `${category}|Receipt`;
+            byCategory.set(categoryKey, (byCategory.get(categoryKey) || 0) + amount);
+            totalSpending += amount;
+            itemCount += 1;
+            
+            // Track receipt details
+            sourceBreakdown.receipts.amount += amount;
+            sourceBreakdown.receipts.count += 1;
+            sourceBreakdown.receipts.items.push({
+              id: receiptId,
+              name: receipt.vendorName || receipt.merchant || 'Receipt',
+              amount: amount,
+              date: receiptDate,
+              category: category
+            });
+          }
+        }
+      });
+
+      // Convert to array and parse category and source
+      const categories = Array.from(byCategory.entries())
+        .map(([categoryKey, amount]) => {
+          const [category, source] = categoryKey.split('|');
+          return {
+            category,
+            source: source || 'Other',
+            amount,
+            percentage: totalSpending > 0 ? (amount / totalSpending) * 100 : 0
+          };
+        })
+        .sort((a, b) => b.amount - a.amount);
+
+      const summary = {
+        transactionCount: itemCount,
+        averageTransaction: itemCount > 0 ? totalSpending / itemCount : 0,
+        topCategory: categories[0]?.category || null,
+        totalItems: itemCount,
+        sourceBreakdown: sourceBreakdown
+      };
+
+      console.log('✅ Comprehensive category spending computed:', { 
+        totalSpending, 
+        categories: categories.length, 
+        summary,
+        sourceBreakdown: {
+          receipts: { amount: sourceBreakdown.receipts.amount, count: sourceBreakdown.receipts.count },
+          bills: { amount: sourceBreakdown.bills.amount, count: sourceBreakdown.bills.count },
+          goals: { amount: sourceBreakdown.goals.amount, count: sourceBreakdown.goals.count },
+          transactions: { amount: sourceBreakdown.transactions.amount, count: sourceBreakdown.transactions.count }
+        },
+        breakdown: categories.map(c => `${c.category}: $${c.amount.toFixed(2)} (${c.percentage.toFixed(1)}%)`)
+      });
+      
+      setCategorySpending({ totalSpending, categories, summary, sourceBreakdown });
+    } catch (err) {
+      console.error('❌ Error computing comprehensive category spending:', err);
+      setCategorySpending(null);
+    }
+  };
+
   // Fetch Transaction Count - using same endpoint as Transactions page
   const fetchTransactionCount = async () => {
     try {
@@ -600,7 +980,8 @@ export default function CashFlow() {
           fetchScenarios(),
           fetchAnalytics(),
           fetchTrendsAnalytics(),
-          fetchTransactionCount()
+          fetchTransactionCount(),
+          fetchCategorySpending()
         ]);
       } catch (err) {
         console.error('❌ Data loading error:', err);
@@ -613,6 +994,25 @@ export default function CashFlow() {
     loadData();
   }, [timeframe, isAuthenticated, authLoading]);
 
+  // Subscribe to automatic data refresh (every 15 minutes or on token refresh)
+  useDataRefresh(() => {
+    if (isAuthenticated && !authLoading) {
+      console.log('🔄 CashFlow: Auto-refreshing cash flow data...');
+      Promise.all([
+        fetchUserProfile(),
+        fetchForecast(),
+        fetchScenarios(),
+        fetchAnalytics(),
+        fetchTrendsAnalytics(),
+        fetchTransactionCount(),
+        fetchUpcomingBills(365),
+        fetchCategorySpending()
+      ]).catch(error => {
+        console.error('❌ CashFlow: Error during auto-refresh:', error);
+      });
+    }
+  }, [isAuthenticated, authLoading]);
+
   // Update transaction count when allTransactions changes (primary source)
   useEffect(() => {
     if (allTransactions && allTransactions.length >= 0) {
@@ -620,6 +1020,14 @@ export default function CashFlow() {
       setTransactionCount(allTransactions.length);
     }
   }, [allTransactions]);
+
+  // Recalculate category spending when transactions, bills, goals, or receipts change
+  useEffect(() => {
+    if (isAuthenticated && !authLoading && (allTransactions?.length > 0 || allBills?.length > 0 || goals?.length > 0 || receipts?.length > 0)) {
+      console.log('🔄 Recalculating category spending due to data changes...');
+      fetchCategorySpending();
+    }
+  }, [allTransactions, allBills, goals, receipts, isAuthenticated, authLoading]);
 
   // Lock body scroll when scenario modal is open
   useEffect(() => {
@@ -2556,19 +2964,238 @@ export default function CashFlow() {
           </motion.div>
         </div>
 
-        {/* Right Column - Spending Analysis + Trends (temporarily simplified) */}
+        {/* Right Column - Spending Analysis */}
         <div className="space-y-6 flex flex-col">
-          <Card className="border-0 shadow-sm bg-white">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-3">
-                <PieChart className="w-6 h-6 text-indigo-600" />
-                <span className="text-xl font-bold text-gray-800">Spending Analysis</span>
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-sm text-gray-600">Detailed charts temporarily simplified for layout stabilization.</div>
-            </CardContent>
-          </Card>
+          <motion.div
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ delay: 0.3 }}
+          >
+            <Card className="border-0 shadow-sm bg-white">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-3">
+                  <PieChart className="w-6 h-6 text-indigo-600" />
+                  <span className="text-xl font-bold text-gray-800">Spending Analysis</span>
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="flex items-center gap-6">
+                {(() => {
+                  const categories = categorySpending?.categories || [];
+                  const total = categories.reduce((sum, c) => sum + (c.amount || 0), 0);
+                  
+                  if (!total || categories.length === 0) {
+                    return (
+                      <div className="w-full text-center py-8 text-gray-500">
+                        No category data available. Data will appear once you have transactions, bills, or receipts.
+                      </div>
+                    );
+                  }
+
+                  // Color palette matching the provided code
+                  const colorMap = {
+                    'Housing': '#4f46e5',           // Purple (indigo-600)
+                    'Food': '#10b981',              // Green (emerald-500)
+                    'Food & Dining': '#10b981',     // Green (alias)
+                    'Groceries': '#10b981',         // Green (alias)
+                    'Transport': '#3b82f6',         // Blue
+                    'Transportation': '#3b82f6',    // Blue (alias)
+                    'Utilities': '#f59e0b',         // Orange (amber-500)
+                    'Bills & Utilities': '#f59e0b', // Orange (alias)
+                    'Entertainment': '#ec4899',     // Pink
+                    'Other': '#6b7280',             // Gray
+                    'Shopping': '#eab308',          // Yellow
+                    'Healthcare': '#06b6d4',        // Cyan
+                    'Education': '#6366f1',          // Indigo
+                    'Travel': '#f59e0b',            // Amber
+                    'Household': '#6b7280',         // Gray
+                    'Insurance': '#059669',         // Green-600
+                    'Communications': '#7c3aed',    // Purple-600
+                    'Debt Payments': '#dc2626',     // Red-600
+                    'Savings Goals': '#16a34a',     // Green-600
+                    'Emergency Fund': '#0d9488',    // Teal-600
+                    'Travel Goals': '#0891b2',      // Cyan-600
+                    'Home Goals': '#7c2d12',        // Orange-800
+                    'Vehicle Goals': '#374151',     // Gray-700
+                    'Education Goals': '#1e40af',    // Blue-800
+                    'Retirement Savings': '#065f46', // Green-800
+                    'Receipt Expenses': '#be123c',   // Rose-700
+                    'Transaction Expenses': '#6366f1' // Indigo-500
+                  };
+
+                  // Group by category and source to avoid duplicates
+                  const categorySourceMap = new Map();
+                  
+                  categories.forEach((cat) => {
+                    let categoryName = cat.category || 'Other';
+                    let source = cat.source || 'Other';
+                    let displayName = categoryName;
+                    
+                    // Normalize category names
+                    if (categoryName.toLowerCase().includes('housing') || categoryName.toLowerCase().includes('home') || categoryName.toLowerCase().includes('rent') || categoryName.toLowerCase().includes('mortgage')) {
+                      displayName = 'Housing';
+                    } else if (categoryName.toLowerCase().includes('food') || categoryName.toLowerCase().includes('dining') || categoryName.toLowerCase().includes('grocery') || categoryName.toLowerCase().includes('restaurant')) {
+                      displayName = 'Food';
+                    } else if (categoryName.toLowerCase().includes('transport') || categoryName.toLowerCase().includes('car') || categoryName.toLowerCase().includes('gas') || categoryName.toLowerCase().includes('uber') || categoryName.toLowerCase().includes('lyft')) {
+                      displayName = 'Transport';
+                    } else if (categoryName.toLowerCase().includes('utility') || categoryName.toLowerCase().includes('bill')) {
+                      displayName = 'Utilities';
+                    } else if (categoryName.toLowerCase().includes('entertainment') || categoryName.toLowerCase().includes('movie') || categoryName.toLowerCase().includes('streaming')) {
+                      displayName = 'Entertainment';
+                    } else if (categoryName.toLowerCase().includes('shopping') || categoryName.toLowerCase().includes('retail')) {
+                      displayName = 'Shopping';
+                    } else if (categoryName.toLowerCase().includes('health') || categoryName.toLowerCase().includes('medical') || categoryName.toLowerCase().includes('pharmacy')) {
+                      displayName = 'Healthcare';
+                    } else {
+                      displayName = 'Other';
+                    }
+                    
+                    // Format source name for display
+                    let sourceDisplay = '';
+                    if (source === 'Receipt') {
+                      sourceDisplay = 'Receipt Capture';
+                    } else if (source === 'Bill') {
+                      sourceDisplay = 'Bills';
+                    } else if (source === 'Goal') {
+                      sourceDisplay = 'Goals';
+                    } else if (source === 'Transaction') {
+                      sourceDisplay = 'Transactions';
+                    } else {
+                      sourceDisplay = source;
+                    }
+                    
+                    // Create unique key: category + source
+                    const key = `${displayName}|${sourceDisplay}`;
+                    const existing = categorySourceMap.get(key);
+                    
+                    if (existing) {
+                      // Add to existing entry to avoid duplicates
+                      existing.value += Math.round(cat.amount || 0);
+                    } else {
+                      // Assign color based on source - bills get a distinct color
+                      let color;
+                      if (source === 'Bill' || sourceDisplay === 'Bills') {
+                        // Distinct color for bills - using a vibrant purple/indigo
+                        color = '#8b5cf6'; // Purple-500 (violet-500)
+                      } else if (source === 'Receipt' || sourceDisplay === 'Receipt Capture') {
+                        color = '#be123c'; // Rose-700
+                      } else if (source === 'Goal' || sourceDisplay === 'Goals') {
+                        color = '#16a34a'; // Green-600
+                      } else {
+                        // Use category-based color for transactions
+                        color = colorMap[displayName] || colorMap[categoryName] || '#6b7280';
+                      }
+                      
+                      categorySourceMap.set(key, {
+                        name: `${displayName} (${sourceDisplay})`,
+                        categoryName: displayName,
+                        source: sourceDisplay,
+                        value: Math.round(cat.amount || 0),
+                        color: color,
+                        originalCategory: categoryName
+                      });
+                    }
+                  });
+
+                  // Convert map to array
+                  const groupedBreakdown = Array.from(categorySourceMap.values());
+
+                  // Sort by value descending
+                  groupedBreakdown.sort((a, b) => b.value - a.value);
+
+                  return (
+                    <>
+                      {/* Donut Chart - Left Side */}
+                      <div 
+                        className="h-40 w-40 flex-shrink-0"
+                        onMouseLeave={() => setHoveredCategory(null)}
+                      >
+                        <ResponsiveContainer width="100%" height="100%">
+                          <RechartsPieChart>
+                            <Tooltip
+                              content={({ active, payload }) => {
+                                // Only show tooltip when actively hovering over a segment
+                                if (!active || !payload || !payload.length) {
+                                  // Clear hover state when not hovering
+                                  if (hoveredCategory) {
+                                    setHoveredCategory(null);
+                                  }
+                                  return null;
+                                }
+                                const data = payload[0];
+                                if (!data || !data.name) {
+                                  return null;
+                                }
+                                // Set hover state when hovering
+                                if (hoveredCategory !== data.name) {
+                                  setHoveredCategory(data.name);
+                                }
+                                return (
+                                  <div className="bg-gray-900 text-white px-3 py-2 rounded-lg shadow-lg text-sm z-50 pointer-events-none">
+                                    <div className="font-semibold">{data.name}</div>
+                                    <div>${(data.value || 0).toLocaleString()}</div>
+                                  </div>
+                                );
+                              }}
+                              cursor={false}
+                            />
+                            <Pie
+                              data={groupedBreakdown}
+                              cx="50%"
+                              cy="50%"
+                              innerRadius={45}
+                              outerRadius={70}
+                              paddingAngle={3}
+                              dataKey="value"
+                            >
+                              {groupedBreakdown.map((entry, index) => (
+                                <Cell 
+                                  key={`cell-${index}`} 
+                                  fill={entry.color} 
+                                  stroke={entry.color}
+                                  style={{ 
+                                    opacity: hoveredCategory && hoveredCategory !== entry.name ? 0.5 : 1,
+                                    cursor: 'pointer',
+                                    transition: 'opacity 0.2s'
+                                  }}
+                                />
+                              ))}
+                            </Pie>
+                          </RechartsPieChart>
+                        </ResponsiveContainer>
+                      </div>
+
+                      {/* Legend - Right Side */}
+                      <div className="space-y-2 flex-1">
+                        {groupedBreakdown.map((item, index) => (
+                          <div 
+                            key={index} 
+                            className="flex items-center justify-between text-sm"
+                            onMouseEnter={() => setHoveredCategory(item.name)}
+                            onMouseLeave={() => setHoveredCategory(null)}
+                            style={{
+                              opacity: hoveredCategory && hoveredCategory !== item.name ? 0.5 : 1,
+                              transition: 'opacity 0.2s'
+                            }}
+                          >
+                            <div className="flex items-center gap-2">
+                              <div 
+                                className="w-2.5 h-2.5 rounded-full" 
+                                style={{ backgroundColor: item.color }}
+                              />
+                              <span className="text-gray-600">{item.name}</span>
+                            </div>
+                            <span className="font-medium text-gray-800">
+                              ${item.value.toLocaleString()}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </>
+                  );
+                })()}
+              </CardContent>
+            </Card>
+          </motion.div>
         </div>
       </div>
 

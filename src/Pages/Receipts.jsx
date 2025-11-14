@@ -16,6 +16,7 @@ import Pagination from '../components/common/Pagination';
 import SkeletonList from '../components/common/SkeletonList';
 import { format } from 'date-fns';
 import { useReceipts } from '../hooks/useReceipts';
+import { useDataRefresh } from '../hooks/useDataRefresh';
 import { toast } from 'react-hot-toast';
 import FloatingChatButton from '../components/chat/FloatingChatButton';
 import DatePicker from '../components/ui/datePicker';
@@ -951,6 +952,15 @@ export default function ReceiptsPage() {
     if (isAuthenticated && !authLoading) {
       console.log('🔄 Triggering immediate receipts refetch on auth ready');
       refetch();
+    }
+  }, [isAuthenticated, authLoading, refetch]);
+
+  // Subscribe to automatic data refresh (every 15 minutes or on token refresh)
+  useDataRefresh(() => {
+    if (isAuthenticated && !authLoading) {
+      console.log('🔄 Receipts: Auto-refreshing receipts data...');
+      refetch();
+      fetchAnalytics();
     }
   }, [isAuthenticated, authLoading, refetch]);
 

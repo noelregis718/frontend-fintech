@@ -47,6 +47,7 @@ import { useFinancialDataContext } from '../contexts/FinancialDataContext';
 import { useGoals } from '../hooks/useGoals';
 import { useBills } from '../hooks/useBills';
 import { useBudget } from '../hooks/useBudget';
+import { useDataRefresh } from '../hooks/useDataRefresh';
 import FloatingChatButton from '../components/chat/FloatingChatButton';
 import PageWrapper from '../components/layout/PageWrapper';
 import AIScenarioPlanningBox from '../components/ai/AIScenarioPlanningBox';
@@ -146,6 +147,24 @@ export default function Budget() {
     fetchCategories,
     fetchSpending
   } = useBudget();
+
+  // Subscribe to automatic data refresh (every 15 minutes or on token refresh)
+  useDataRefresh(() => {
+    if (isAuthenticated && user?.id) {
+      console.log('🔄 Budget: Auto-refreshing budget data...');
+      Promise.all([
+        fetchBudget && fetchBudget(),
+        fetchCategories && fetchCategories(),
+        fetchSummary && fetchSummary(),
+        fetchSpending && fetchSpending({
+          startDate: new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().split('T')[0],
+          endDate: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).toISOString().split('T')[0]
+        })
+      ]).catch(error => {
+        console.error('❌ Budget: Error during auto-refresh:', error);
+      });
+    }
+  }, [isAuthenticated, user?.id, fetchBudget, fetchCategories, fetchSummary, fetchSpending]);
 
   // Budget adjustment modal state
   const [showBudgetModal, setShowBudgetModal] = useState(false);
@@ -1634,7 +1653,10 @@ export default function Budget() {
         console.log('âœ… Category added successfully:', result.data);
         // Show success message
         toast.success('Category added successfully!');
-        // Refresh categories and summary to get updated data
+        // Refresh all budget-related data to update Spending Overview
+        if (fetchBudget) {
+          await fetchBudget();
+        }
         await fetchCategories();
         await fetchSummary();
         // Also refresh spending breakdown
@@ -1705,7 +1727,7 @@ export default function Budget() {
   };
 
   // Update category budget - now connects to backend
-  const handleUpdateCategory = async (id, budget) => {
+  const handleUpdateCategory = async (id, updates) => {
     if (!user?.id) {
       console.error('âŒ User not authenticated');
       return;
@@ -1714,18 +1736,57 @@ export default function Budget() {
     // Ensure ID is a string (backend expects UUID string)
     const categoryId = String(id);
     
-    console.log('ðŸ" Updating category:', { categoryId, budget, smartCategories });
+    // Handle both old format (id, budget) and new format (id, updates object)
+    const updateData = typeof updates === 'number' || typeof updates === 'string'
+      ? { budget: parseFloat(updates) || 0 }
+      : {
+          ...(updates.name !== undefined && { name: updates.name }),
+          ...(updates.budget !== undefined && { budget: parseFloat(updates.budget) || 0 }),
+          ...(updates.icon !== undefined && { icon: updates.icon }),
+          ...(updates.color !== undefined && { color: updates.color }),
+          ...(updates.transactionCategory !== undefined && { transactionCategory: updates.transactionCategory }),
+          ...(updates.isActive !== undefined && { isActive: updates.isActive }),
+          ...(updates.order !== undefined && { order: updates.order })
+        };
+    
+    console.log('🔄 Updating category:', { categoryId, updateData, smartCategories });
 
     try {
-      const result = await updateCategory(categoryId, {
-        budget: parseFloat(budget) || 0
-      });
+      const result = await updateCategory(categoryId, updateData);
 
       if (result.success) {
-        console.log('âœ… Category updated successfully:', result.data);
-        // Refresh categories and summary to get updated data
+        console.log('✅ Category updated successfully:', result.data);
+        // Refresh all budget-related data to update Spending Overview
+        if (fetchBudget) {
+          await fetchBudget();
+        }
         await fetchCategories();
         await fetchSummary();
+        // Also refresh spending breakdown
+        if (fetchSpending && backendBudget) {
+          const now = new Date();
+          const period = backendBudget.period || 'monthly';
+          let startDate, endDate;
+          
+          if (period === 'monthly') {
+            startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+            endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+          } else if (period === 'weekly') {
+            const dayOfWeek = now.getDay();
+            startDate = new Date(now);
+            startDate.setDate(now.getDate() - dayOfWeek);
+            endDate = new Date(startDate);
+            endDate.setDate(startDate.getDate() + 6);
+          } else {
+            startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+            endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+          }
+          
+          await fetchSpending({
+            startDate: startDate.toISOString().split('T')[0],
+            endDate: endDate.toISOString().split('T')[0]
+          });
+        }
         // Show success message
         toast.success('Category updated successfully!');
         return { success: true };
@@ -1781,10 +1842,39 @@ export default function Budget() {
       const result = await deleteCategory(categoryToDelete);
 
       if (result.success) {
-        console.log('âœ… Category deleted successfully');
-        // Refresh categories and summary to get updated data
+        console.log('✅ Category deleted successfully');
+        // Refresh all budget-related data to update Spending Overview
+        if (fetchBudget) {
+          await fetchBudget();
+        }
         await fetchCategories();
         await fetchSummary();
+        // Also refresh spending breakdown
+        if (fetchSpending && backendBudget) {
+          const now = new Date();
+          const period = backendBudget.period || 'monthly';
+          let startDate, endDate;
+          
+          if (period === 'monthly') {
+            startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+            endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+          } else if (period === 'weekly') {
+            const dayOfWeek = now.getDay();
+            startDate = new Date(now);
+            startDate.setDate(now.getDate() - dayOfWeek);
+            endDate = new Date(startDate);
+            endDate.setDate(startDate.getDate() + 6);
+          } else {
+            startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+            endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+          }
+          
+          await fetchSpending({
+            startDate: startDate.toISOString().split('T')[0],
+            endDate: endDate.toISOString().split('T')[0]
+          });
+        }
+        
         // Show success message
         toast.success(result.message || 'Category deleted successfully!');
         
@@ -2656,36 +2746,6 @@ export default function Budget() {
       0
   ) || 0;
 
-  const totalAllocated =
-    budgetData.totalBudget && budgetData.totalBudget > 0
-      ? budgetData.totalBudget
-      : fallbackAllocated;
-
-  const totalExpensesForOverview =
-    (currentMonthSpending?.totalSpending || 0) > 0
-      ? currentMonthSpending.totalSpending
-      : (budgetData.currentSpending || expenseFromTransactions || 0);
-
-  const remainingFromState = Number.isFinite(budgetData.remainingBudget)
-    ? budgetData.remainingBudget
-    : parseFloat(
-        backendSummary?.remaining ??
-          backendSummary?.remainingBudget ??
-          backendSummary?.budget?.remaining ??
-          0
-      );
-
-  const remainingForOverview =
-    Number.isFinite(remainingFromState) && !Number.isNaN(remainingFromState)
-      ? Math.max(remainingFromState, 0)
-      : Math.max(totalAllocated - totalExpensesForOverview, 0);
-
-  const budgetUsagePercent =
-    totalAllocated > 0 ? (totalExpensesForOverview / totalAllocated) * 100 : 0;
-
-  const budgetGaugeMax =
-    totalAllocated > 0 ? totalAllocated : Math.max(totalExpensesForOverview, 1);
-
   const categoriesForOverview = useMemo(() => {
     const palette = ['#3B82F6', '#22C55E', '#8B5CF6', '#F97316', '#EC4899', '#F59E0B'];
     const normalizedName = (rawName, index = 0) =>
@@ -2801,6 +2861,50 @@ export default function Budget() {
 
     return values;
   }, [categoryBreakdown, backendCategories, currentMonthSpending]);
+
+  // Calculate totals from categories for Spending Overview
+  const totalAllocatedFromCategories = useMemo(() => {
+    if (categoriesForOverview.length === 0) {
+      // Fallback to main budget if no categories
+      return budgetData.totalBudget && budgetData.totalBudget > 0
+        ? budgetData.totalBudget
+        : fallbackAllocated;
+    }
+    // Sum of all category budgets
+    return categoriesForOverview.reduce((sum, category) => {
+      return sum + (category.allocated || 0);
+    }, 0);
+  }, [categoriesForOverview, budgetData.totalBudget, fallbackAllocated]);
+
+  const totalSpentFromCategories = useMemo(() => {
+    if (categoriesForOverview.length === 0) {
+      // Fallback to current spending if no categories
+      return (currentMonthSpending?.totalSpending || 0) > 0
+        ? currentMonthSpending.totalSpending
+        : (budgetData.currentSpending || expenseFromTransactions || 0);
+    }
+    // Sum of all category spent amounts
+    return categoriesForOverview.reduce((sum, category) => {
+      return sum + (category.spent || 0);
+    }, 0);
+  }, [categoriesForOverview, currentMonthSpending, budgetData.currentSpending, expenseFromTransactions]);
+
+  const totalAllocated =
+    totalAllocatedFromCategories > 0
+      ? totalAllocatedFromCategories
+      : (budgetData.totalBudget && budgetData.totalBudget > 0
+          ? budgetData.totalBudget
+          : fallbackAllocated);
+
+  const totalExpensesForOverview = totalSpentFromCategories;
+
+  const remainingForOverview = Math.max(totalAllocated - totalExpensesForOverview, 0);
+
+  const budgetUsagePercent =
+    totalAllocated > 0 ? (totalExpensesForOverview / totalAllocated) * 100 : 0;
+
+  const budgetGaugeMax =
+    totalAllocated > 0 ? totalAllocated : Math.max(totalExpensesForOverview, 1);
   
   // Budget health summary (show when > 78%)
   const showBudgetSummary = budgetData.percentage >= 78;
@@ -2872,7 +2976,37 @@ export default function Budget() {
               <Button
                 size="default"
                 variant="secondary"
-                onClick={() => setIsSummaryModalOpen(true)}
+                onClick={async () => {
+                  // Refresh summary data before opening modal
+                  if (fetchSummary) {
+                    await fetchSummary();
+                  }
+                  if (fetchSpending && backendBudget) {
+                    const now = new Date();
+                    const period = backendBudget.period || 'monthly';
+                    let startDate, endDate;
+                    
+                    if (period === 'monthly') {
+                      startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+                      endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+                    } else if (period === 'weekly') {
+                      const dayOfWeek = now.getDay();
+                      startDate = new Date(now);
+                      startDate.setDate(now.getDate() - dayOfWeek);
+                      endDate = new Date(startDate);
+                      endDate.setDate(startDate.getDate() + 6);
+                    } else {
+                      startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+                      endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+                    }
+                    
+                    await fetchSpending({
+                      startDate: startDate.toISOString().split('T')[0],
+                      endDate: endDate.toISOString().split('T')[0]
+                    });
+                  }
+                  setIsSummaryModalOpen(true);
+                }}
               >
                 <Download className="w-4 h-4" />
                 <span>Summary</span>
@@ -2973,12 +3107,10 @@ export default function Budget() {
               <CardContent className="space-y-4 pt-0">
                 {categoriesForOverview.length > 0 ? (
                   categoriesForOverview.map((category, index) => {
-                    const displayAllocated =
-                      category.allocated > 0
-                        ? category.allocated
-                        : category.spent > 0
-                        ? category.spent
-                        : 0;
+                    // Always use allocated budget amount, fallback to spent only if no allocation
+                    const displayAllocated = category.allocated > 0 
+                      ? category.allocated 
+                      : (category.spent > 0 ? category.spent : 0);
                     const safeAllocated = displayAllocated > 0 ? displayAllocated : 1;
                     const progressValue = safeAllocated > 0 ? (category.spent / safeAllocated) * 100 : 0;
                     
@@ -3002,6 +3134,48 @@ export default function Budget() {
                             <span className="text-sm text-muted-foreground whitespace-nowrap">
                               ${formatCurrency(Math.max(category.spent, 0))} / ${formatCurrency(Math.max(displayAllocated, 0))}
                             </span>
+                            <div className="flex items-center gap-1">
+                              <button
+                                onClick={() => {
+                                  // Find the full category data from backendCategories
+                                  const fullCategory = backendCategories?.find(
+                                    cat => cat.id === category.id || 
+                                    cat.name === category.name
+                                  ) || category;
+                                  setEditingCategory({
+                                    id: fullCategory.id || category.id,
+                                    name: fullCategory.name || category.name,
+                                    budget: displayAllocated,
+                                    icon: fullCategory.icon,
+                                    color: fullCategory.color || category.color,
+                                    transactionCategory: fullCategory.transactionCategory || fullCategory.name,
+                                    _backendData: fullCategory
+                                  });
+                                  setIsCategoryModalOpen(true);
+                                }}
+                                className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors text-gray-500 hover:text-purple-600"
+                                title="Edit category"
+                              >
+                                <Edit className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => {
+                                  // Find the full category data from backendCategories
+                                  const fullCategory = backendCategories?.find(
+                                    cat => cat.id === category.id || 
+                                    cat.name === category.name
+                                  ) || category;
+                                  const categoryId = fullCategory.id || category.id;
+                                  if (categoryId) {
+                                    openDeleteModal(categoryId, 'smart');
+                                  }
+                                }}
+                                className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors text-gray-500 hover:text-red-600"
+                                title="Delete category"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
                             <BudgetRadialProgress
                               value={category.spent}
                               maxValue={safeAllocated}
@@ -3056,18 +3230,24 @@ export default function Budget() {
                   </div>
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">Total Budget</span>
+                    <span className="font-semibold text-foreground">
+                      ${formatCurrency(Math.max(totalAllocated, 0))}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm">
                     <span className="text-muted-foreground">Spent</span>
                     <span className="font-semibold text-foreground">
                       ${formatCurrency(Math.max(totalExpensesForOverview, 0))}
                     </span>
-        </div>
+                  </div>
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-muted-foreground">Remaining</span>
                     <span className="font-semibold text-foreground">
                       ${formatCurrency(Math.max(remainingForOverview, 0))}
                     </span>
-                        </div>
-                            </div>
+                  </div>
+                </div>
               </CardContent>
             </Card>
           </motion.div>
@@ -3247,12 +3427,40 @@ export default function Budget() {
                       <div className="flex gap-2">
                         {insight.primaryAction && (
                           <Button
-                            onClick={() => {
+                            onClick={async () => {
                               if (insight.id === 'delivery-trend' || insight.id === 'grocery-savings') {
                                 setCurrentBudget(budgetData.totalBudget || 0);
                                 setShowBudgetModal(true);
                                 setShowAICoachModal(false);
                               } else if (insight.id === 'payday-preview') {
+                                // Refresh summary data before opening modal
+                                if (fetchSummary) {
+                                  await fetchSummary();
+                                }
+                                if (fetchSpending && backendBudget) {
+                                  const now = new Date();
+                                  const period = backendBudget.period || 'monthly';
+                                  let startDate, endDate;
+                                  
+                                  if (period === 'monthly') {
+                                    startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+                                    endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+                                  } else if (period === 'weekly') {
+                                    const dayOfWeek = now.getDay();
+                                    startDate = new Date(now);
+                                    startDate.setDate(now.getDate() - dayOfWeek);
+                                    endDate = new Date(startDate);
+                                    endDate.setDate(startDate.getDate() + 6);
+                                  } else {
+                                    startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+                                    endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+                                  }
+                                  
+                                  await fetchSpending({
+                                    startDate: startDate.toISOString().split('T')[0],
+                                    endDate: endDate.toISOString().split('T')[0]
+                                  });
+                                }
                                 setIsSummaryModalOpen(true);
                                 setShowAICoachModal(false);
                               }
@@ -4048,6 +4256,9 @@ export default function Budget() {
           onSaveBudget={handleSaveBudget}
           onDeleteBudget={handleDeleteBudget}
           budgetId={backendBudget?.id || null}
+          onAddCategory={() => {
+            setIsCategoryModalOpen(true);
+          }}
         />
 
         {/* Delete Budget Confirmation Modal */}
@@ -4138,7 +4349,7 @@ export default function Budget() {
         {/* Smart Category Modal */}
         {isCategoryModalOpen && createPortal(
           <div
-            className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
+            className="fixed inset-0 flex items-center justify-center p-4 z-[10000] bg-black/60"
             onClick={() => {
               setIsCategoryModalOpen(false);
               setEditingCategory(null);
@@ -4192,8 +4403,20 @@ export default function Budget() {
                       </label>
                       <input
                         type="number"
-                        value={editingCategory.budget}
-                        onChange={(e) => setEditingCategory({ ...editingCategory, budget: parseFloat(e.target.value) || 0 })}
+                        value={editingCategory.budget || ''}
+                        onChange={(e) => {
+                          const value = e.target.value;
+                          // Allow empty string for better UX, but store as 0 if empty
+                          setEditingCategory({ 
+                            ...editingCategory, 
+                            budget: value === '' ? 0 : parseFloat(value) || 0 
+                          });
+                        }}
+                        onBlur={(e) => {
+                          // Ensure we have a valid number on blur
+                          const value = parseFloat(e.target.value) || 0;
+                          setEditingCategory({ ...editingCategory, budget: value });
+                        }}
                         className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                         placeholder="Enter budget amount"
                         min="0"
@@ -4345,11 +4568,38 @@ export default function Budget() {
                         toast.error('Category ID is missing. Cannot update category.');
                         return;
                       }
+
+                      // Validate budget amount
+                      const budgetAmount = parseFloat(editingCategory.budget) || 0;
+                      if (budgetAmount < 0) {
+                        toast.error('Budget amount cannot be negative.');
+                        return;
+                      }
                       
-                      const result = await handleUpdateCategory(categoryId, editingCategory.budget);
-                      if (result?.success) {
-                        setIsCategoryModalOpen(false);
-                        setEditingCategory(null);
+                      try {
+                        const result = await handleUpdateCategory(categoryId, {
+                          budget: budgetAmount,
+                          name: editingCategory.name,
+                          icon: editingCategory.icon,
+                          color: editingCategory.color,
+                          transactionCategory: editingCategory.transactionCategory
+                        });
+                        
+                        if (result?.success) {
+                          // Wait a moment for data to refresh, then close modal
+                          setTimeout(() => {
+                            setIsCategoryModalOpen(false);
+                            setEditingCategory(null);
+                            setNewCategoryName('');
+                            setNewCategoryBudget('');
+                          }, 300);
+                        } else {
+                          // Error is already shown in handleUpdateCategory
+                          console.error('Failed to update category:', result?.error);
+                        }
+                      } catch (error) {
+                        console.error('Error updating category:', error);
+                        toast.error('An error occurred while updating the category. Please try again.');
                       }
                     }}
                     className="bg-purple-600 hover:bg-purple-700 text-white"
@@ -4594,45 +4844,80 @@ export default function Budget() {
                     {/* Spending by Category - from GET /api/budgets/{userId}/spending-by-category */}
                     {backendSpending?.categories && backendSpending.categories.length > 0 ? (
                       <div>
-                        <h3 className="text-lg font-semibold text-gray-900 mb-4">Spending by Category</h3>
-                        {backendSpending.totalSpent !== undefined && (
-                          <div className="mb-4 p-3 bg-purple-50 rounded-lg border border-purple-200">
-                            <div className="text-sm text-gray-600 mb-1">Total Spent This Period</div>
-                            <div className="text-2xl font-bold text-purple-700">
-                              {formatCurrency(parseFloat(backendSpending.totalSpent || 0))}
+                        <div className="flex items-center justify-between mb-4">
+                          <h3 className="text-lg font-semibold text-gray-900">Spending by Category</h3>
+                          {backendSpending.totalSpent !== undefined && (
+                            <div className="text-right">
+                              <div className="text-xs text-gray-600 mb-1">Total Spent This Period</div>
+                              <div className="text-xl font-bold text-purple-700">
+                                {formatCurrency(parseFloat(backendSpending.totalSpent || 0))}
+                              </div>
                             </div>
-                          </div>
-                        )}
+                          )}
+                        </div>
                         <div className="space-y-3">
                           {backendSpending.categories.map((category, index) => {
                             const spent = parseFloat(category.spentAmount || category.spent || 0);
                             const budget = parseFloat(category.budgetAmount || category.budget || 0);
                             const remaining = budget - spent;
                             const percentageUsed = budget > 0 ? (spent / budget) * 100 : 0;
+                            const categoryColor = category.color || '#8B5CF6';
+                            
+                            // Find matching category from backendCategories to get icon/color
+                            const matchingCategory = backendCategories?.find(
+                              cat => cat.id === category.id || 
+                              cat.id === category.categoryId ||
+                              cat.name === (category.name || category.categoryName)
+                            );
+                            const displayColor = matchingCategory?.color || category.color || categoryColor;
+                            const displayIcon = matchingCategory?.icon || category.icon;
                             
                             return (
-                              <div key={category.id || category.categoryId || index} className="bg-gray-50 rounded-lg p-4 border border-gray-200">
-                                <div className="flex items-center justify-between mb-2">
-                                  <span className="font-semibold text-gray-900">{category.name || category.categoryName || `Category ${index + 1}`}</span>
-                                  <span className="text-sm font-medium text-gray-700">
-                                    {percentageUsed.toFixed(1)}% used
-                                  </span>
+                              <motion.div
+                                key={category.id || category.categoryId || index}
+                                initial={{ opacity: 0, y: 8 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ delay: index * 0.05 }}
+                                className="bg-white rounded-lg p-4 border-2 border-gray-200 hover:border-purple-300 transition-all"
+                              >
+                                <div className="flex items-center justify-between mb-3">
+                                  <div className="flex items-center gap-3">
+                                    <span
+                                      className="inline-flex w-3 h-3 rounded-full flex-shrink-0"
+                                      style={{ backgroundColor: displayColor }}
+                                    />
+                                    <div>
+                                      <span className="font-semibold text-gray-900">
+                                        {category.name || category.categoryName || `Category ${index + 1}`}
+                                      </span>
+                                      {category.transactionCount !== undefined && (
+                                        <div className="text-xs text-gray-500 mt-0.5">
+                                          {category.transactionCount} {category.transactionCount === 1 ? 'transaction' : 'transactions'}
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                  <div className="text-right">
+                                    <div className="text-sm font-medium text-gray-700">
+                                      {percentageUsed.toFixed(1)}% used
+                                    </div>
+                                  </div>
                                 </div>
-                                <div className="grid grid-cols-3 gap-4 text-sm mb-2">
+                                <div className="grid grid-cols-3 gap-4 text-sm mb-3">
                                   <div>
-                                    <div className="text-gray-600">Budget</div>
+                                    <div className="text-xs text-gray-600 mb-1">Budget</div>
                                     <div className="font-semibold text-gray-900">
                                       {formatCurrency(budget)}
                                     </div>
                                   </div>
                                   <div>
-                                    <div className="text-gray-600">Spent</div>
+                                    <div className="text-xs text-gray-600 mb-1">Spent</div>
                                     <div className="font-semibold text-gray-900">
                                       {formatCurrency(spent)}
                                     </div>
                                   </div>
                                   <div>
-                                    <div className="text-gray-600">Remaining</div>
+                                    <div className="text-xs text-gray-600 mb-1">Remaining</div>
                                     <div className={`font-semibold ${
                                       remaining < 0 ? 'text-red-600' : 'text-green-600'
                                     }`}>
@@ -4640,24 +4925,20 @@ export default function Budget() {
                                     </div>
                                   </div>
                                 </div>
-                                {category.transactionCount !== undefined && (
-                                  <div className="text-xs text-gray-500 mb-2">
-                                    {category.transactionCount} {category.transactionCount === 1 ? 'transaction' : 'transactions'}
-                                  </div>
-                                )}
-                                <div className="w-full bg-gray-200 rounded-full h-2">
+                                <div className="w-full bg-gray-200 rounded-full h-2.5">
                                   <div
-                                    className={`h-2 rounded-full transition-all ${
-                                      percentageUsed >= 100
-                                        ? 'bg-red-500'
-                                        : percentageUsed >= 80
-                                        ? 'bg-yellow-500'
-                                        : 'bg-purple-500'
-                                    }`}
-                                    style={{ width: `${Math.min(percentageUsed, 100)}%` }}
+                                    className="h-2.5 rounded-full transition-all"
+                                    style={{ 
+                                      width: `${Math.min(percentageUsed, 100)}%`,
+                                      backgroundColor: percentageUsed >= 100 
+                                        ? '#ef4444' 
+                                        : percentageUsed >= 80 
+                                        ? '#eab308' 
+                                        : displayColor
+                                    }}
                                   />
                                 </div>
-                              </div>
+                              </motion.div>
                             );
                           })}
                         </div>
