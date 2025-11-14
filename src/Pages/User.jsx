@@ -200,6 +200,12 @@ export default function User() {
   const [verificationLoading, setVerificationLoading] = useState(false);
   const [emailSent, setEmailSent] = useState(false);
 
+  // Delete account state
+  const [isDeleteAccountOpen, setIsDeleteAccountOpen] = useState(false);
+  const [deleteAccountPassword, setDeleteAccountPassword] = useState('');
+  const [showDeletePassword, setShowDeletePassword] = useState(false);
+  const [deleteAccountLoading, setDeleteAccountLoading] = useState(false);
+
   // Activity modal state
   const [isActivityModalOpen, setIsActivityModalOpen] = useState(false);
   
@@ -228,6 +234,12 @@ export default function User() {
   
   const [autoSavingsEnabled, setAutoSavingsEnabled] = useState(true);
   const [splitEngineEnabled, setSplitEngineEnabled] = useState(true);
+  const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
+  const [twoFactorLoading, setTwoFactorLoading] = useState(false);
+  const [isDisable2FAModalOpen, setIsDisable2FAModalOpen] = useState(false);
+  const [disable2FAPassword, setDisable2FAPassword] = useState('');
+  const [showDisable2FAPassword, setShowDisable2FAPassword] = useState(false);
+  const [disable2FALoading, setDisable2FALoading] = useState(false);
   
   // Mortgage and Recurring Transactions modal state
   const [showMortgageModal, setShowMortgageModal] = useState(false);
@@ -1531,6 +1543,127 @@ export default function User() {
     setVerificationCode('');
     setVerificationLoading(false);
     setEmailSent(false);
+  };
+
+  const handleDeleteAccount = async () => {
+    if (!deleteAccountPassword) {
+      toast.error('Please enter your password to confirm account deletion');
+      return;
+    }
+
+    setDeleteAccountLoading(true);
+
+    try {
+      const response = await userService.deleteAccount(deleteAccountPassword);
+
+      if (response.success) {
+        toast.success('Your account has been deleted successfully');
+        
+        // Clear local storage and tokens
+        if (logout) {
+          await logout();
+        }
+        
+        // Navigate to home page
+        navigate('/');
+      } else {
+        const errorMessage = response.error || 'Failed to delete account. Please try again.';
+        toast.error(errorMessage);
+      }
+    } catch (error) {
+      console.error('❌ Delete account error:', error);
+      const errorMessage = error?.response?.data?.message || error?.message || 'Failed to delete account. Please try again.';
+      toast.error(errorMessage);
+    } finally {
+      setDeleteAccountLoading(false);
+    }
+  };
+
+  const handleDeleteAccountCancel = () => {
+    setDeleteAccountPassword('');
+    setShowDeletePassword(false);
+    setIsDeleteAccountOpen(false);
+  };
+
+  const handleToggle2FA = async () => {
+    // If already enabled, show password modal to disable
+    if (twoFactorEnabled) {
+      setIsDisable2FAModalOpen(true);
+      return;
+    }
+
+    // Enable 2FA
+    setTwoFactorLoading(true);
+    try {
+      const response = await AuthService.enable2FA();
+      
+      if (response?.data?.success) {
+        setTwoFactorEnabled(true);
+        toast.success(response.data.message || 'Two-factor authentication has been enabled successfully');
+      } else {
+        toast.error('Failed to enable two-factor authentication');
+      }
+    } catch (error) {
+      console.error('❌ Error enabling 2FA:', error);
+      
+      // Extract error message from various possible locations
+      const errorMessage = error?.response?.data?.message || 
+                          error?.response?.data?.error?.message ||
+                          error?.response?.data?.error ||
+                          error?.message || 
+                          'Failed to enable two-factor authentication';
+      
+      // Check if the error indicates 2FA is already enabled
+      const isAlreadyEnabled = errorMessage.toLowerCase().includes('already enabled') || 
+                               errorMessage.toLowerCase().includes('two-factor authentication is already enabled');
+      
+      if (isAlreadyEnabled) {
+        // If 2FA is already enabled, update state and show the error message
+        setTwoFactorEnabled(true);
+        toast.error(errorMessage);
+      } else {
+        // For other errors, just show the error message
+        toast.error(errorMessage);
+      }
+    } finally {
+      setTwoFactorLoading(false);
+    }
+  };
+
+  const handleDisable2FACancel = () => {
+    setDisable2FAPassword('');
+    setShowDisable2FAPassword(false);
+    setIsDisable2FAModalOpen(false);
+  };
+
+  const handleDisable2FA = async () => {
+    if (!disable2FAPassword) {
+      toast.error('Please enter your password to disable two-factor authentication');
+      return;
+    }
+
+    setDisable2FALoading(true);
+    try {
+      const response = await AuthService.disable2FA(disable2FAPassword);
+      
+      if (response?.data?.success) {
+        setTwoFactorEnabled(false);
+        toast.success(response.data.message || 'Two-factor authentication has been disabled');
+        handleDisable2FACancel();
+      } else {
+        toast.error('Failed to disable two-factor authentication');
+      }
+    } catch (error) {
+      console.error('❌ Error disabling 2FA:', error);
+      const errorMessage = error?.response?.data?.message || 
+                          error?.response?.data?.error?.message ||
+                          error?.response?.data?.error ||
+                          error?.message || 
+                          'Failed to disable two-factor authentication';
+      toast.error(errorMessage);
+    } finally {
+      setDisable2FALoading(false);
+    }
   };
 
   // Activity modal handlers
@@ -3152,6 +3285,37 @@ export default function User() {
           </div>
         </div>
 
+        {/* Two-Factor Authentication (with toggle) */}
+        <div className="bg-gray-100 rounded-xl p-3 mb-4">
+          <div className="flex items-center gap-3">
+            <div className="w-7 h-7 bg-purple-600 rounded-full flex items-center justify-center">
+              <Shield className="w-3.5 h-3.5 text-white" />
+            </div>
+            <div className="flex-1">
+              <div className="font-semibold text-gray-900 text-sm">Two-Factor Authentication</div>
+              <div className="text-xs text-gray-500">Add an extra layer of security to your account</div>
+            </div>
+            <button
+              onClick={handleToggle2FA}
+              disabled={twoFactorLoading}
+              className={`relative inline-flex h-6 w-11 items-center rounded-full overflow-hidden transition-colors ${
+                twoFactorEnabled ? 'bg-blue-600' : 'bg-gray-300'
+              } ${twoFactorLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
+              aria-label="Toggle Two-Factor Authentication"
+            >
+              {twoFactorLoading ? (
+                <Loader2 className="w-4 h-4 text-white animate-spin absolute left-1/2 top-1/2 transform -translate-x-1/2 -translate-y-1/2" />
+              ) : (
+                <span
+                  className={`inline-block h-6 w-6 transform rounded-full bg-white transition-transform ${
+                    twoFactorEnabled ? 'translate-x-[20px]' : 'translate-x-0'
+                  }`}
+                />
+              )}
+            </button>
+          </div>
+        </div>
+
         {/* Recent Activity Section */}
         <div className="bg-white rounded-2xl p-6 mb-4 shadow-sm border border-gray-100">
           <div className="flex items-center justify-between mb-4">
@@ -3290,6 +3454,24 @@ export default function User() {
                  >
                    Change Password
                  </button>
+              </div>
+            </div>
+
+            {/* Delete Account Card */}
+            <div className="bg-red-50 border border-red-200 rounded-xl p-3">
+              <div className="flex items-center justify-between">
+                <div>
+                  <div className="font-semibold text-gray-900 text-sm">Delete Account</div>
+                  <div className="text-xs text-gray-600 mt-1">
+                    Permanently delete your account and all associated data
+                  </div>
+                </div>
+                <button 
+                  onClick={() => setIsDeleteAccountOpen(true)}
+                  className="px-3 py-1.5 bg-gradient-to-r from-red-600 to-red-800 text-white rounded-lg hover:from-red-700 hover:to-red-900 transition-all shadow-sm hover:shadow-md text-xs font-medium"
+                >
+                  Delete Account
+                </button>
               </div>
             </div>
           </div>
@@ -3562,6 +3744,194 @@ export default function User() {
               )}
             </div>
           </div>
+        )}
+
+        {/* Delete Account Modal */}
+        {isDeleteAccountOpen && createPortal(
+          <AnimatePresence>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
+              onClick={handleDeleteAccountCancel}
+            >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
+                      <Shield className="w-5 h-5 text-red-600" />
+                    </div>
+                    <h3 className="text-lg font-bold text-gray-900">Delete Account</h3>
+                  </div>
+                  <button 
+                    onClick={handleDeleteAccountCancel}
+                    className="text-gray-400 hover:text-gray-600 transition-colors"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+                
+                <div className="space-y-4">
+                  <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+                    <p className="text-sm text-gray-700 mb-2">
+                      <strong className="text-red-600">Warning:</strong> This action cannot be undone.
+                    </p>
+                    <p className="text-xs text-gray-600">
+                      Permanently deleting your account will remove all your data including transactions, goals, bills, and other associated information.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Enter your password to confirm
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showDeletePassword ? "text" : "password"}
+                        value={deleteAccountPassword}
+                        onChange={(e) => setDeleteAccountPassword(e.target.value)}
+                        className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent text-sm"
+                        placeholder="Enter your current password"
+                        autoFocus
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowDeletePassword(!showDeletePassword)}
+                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                      >
+                        {showDeletePassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="flex gap-3 mt-6">
+                  <button
+                    onClick={handleDeleteAccountCancel}
+                    className="flex-1 px-4 py-2 bg-gradient-to-r from-gray-500 to-gray-600 text-white rounded-lg hover:from-gray-600 hover:to-gray-700 transition-all shadow-sm hover:shadow-md text-sm font-medium"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleDeleteAccount}
+                    disabled={deleteAccountLoading || !deleteAccountPassword}
+                    className="flex-1 px-4 py-2 bg-gradient-to-r from-red-600 to-red-800 text-white rounded-lg hover:from-red-700 hover:to-red-900 transition-all shadow-sm hover:shadow-md text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  >
+                    {deleteAccountLoading ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                        Deleting...
+                      </>
+                    ) : (
+                      'Delete Account'
+                    )}
+                  </button>
+                </div>
+              </motion.div>
+            </motion.div>
+          </AnimatePresence>,
+          document.body
+        )}
+
+        {/* Disable 2FA Modal */}
+        {isDisable2FAModalOpen && createPortal(
+          <AnimatePresence>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
+              onClick={handleDisable2FACancel}
+            >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between mb-4">
+                  <div className="flex items-center gap-3">
+                    <div className="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center">
+                      <Shield className="w-5 h-5 text-purple-600" />
+                    </div>
+                    <h3 className="text-lg font-bold text-gray-900">Disable Two-Factor Authentication</h3>
+                  </div>
+                  <button 
+                    onClick={handleDisable2FACancel}
+                    className="text-gray-400 hover:text-gray-600 transition-colors"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
+                
+                <div className="space-y-4">
+                  <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4">
+                    <p className="text-sm text-gray-700 mb-2">
+                      <strong className="text-yellow-600">Warning:</strong> Disabling two-factor authentication will reduce your account security.
+                    </p>
+                    <p className="text-xs text-gray-600">
+                      You'll need to enter your password to confirm this action.
+                    </p>
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                      Enter your password to confirm
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showDisable2FAPassword ? "text" : "password"}
+                        value={disable2FAPassword}
+                        onChange={(e) => setDisable2FAPassword(e.target.value)}
+                        className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm"
+                        placeholder="Enter your current password"
+                        autoFocus
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowDisable2FAPassword(!showDisable2FAPassword)}
+                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                      >
+                        {showDisable2FAPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+                
+                <div className="flex gap-3 mt-6">
+                  <button
+                    onClick={handleDisable2FACancel}
+                    className="flex-1 px-4 py-2 bg-gradient-to-r from-gray-500 to-gray-600 text-white rounded-lg hover:from-gray-600 hover:to-gray-700 transition-all shadow-sm hover:shadow-md text-sm font-medium"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={handleDisable2FA}
+                    disabled={disable2FALoading || !disable2FAPassword}
+                    className="flex-1 px-4 py-2 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                  >
+                    {disable2FALoading ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                        Disabling...
+                      </>
+                    ) : (
+                      'Disable 2FA'
+                    )}
+                  </button>
+                </div>
+              </motion.div>
+            </motion.div>
+          </AnimatePresence>,
+          document.body
         )}
 
         {/* Success Message */}

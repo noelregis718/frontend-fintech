@@ -420,6 +420,42 @@ class UserService {
       };
     }
   }
+
+  /**
+   * Delete user profile and all associated data
+   * @param {string} password - User's current password for confirmation
+   * @returns {Promise<Object>} API response
+   */
+  async deleteAccount(password) {
+    try {
+      console.log('🔄 UserService: Deleting user account');
+
+      const response = await apiClient.delete('/users/profile', {
+        data: {
+          password: password
+        }
+      });
+
+      console.log('✅ UserService: Account deletion successful');
+
+      return {
+        success: true,
+        data: response.data
+      };
+    } catch (error) {
+      console.error('❌ UserService: Account deletion failed:', error);
+
+      const errorMessage = error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        error?.message ||
+        'Failed to delete account';
+
+      return {
+        success: false,
+        error: errorMessage
+      };
+    }
+  }
 }
 
 // Export a singleton instance

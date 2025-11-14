@@ -133,6 +133,62 @@ export class AuthService {
 		console.log('✅ AuthService.getCurrentUser - Response:', response.data);
 		return response;
 	}
+
+	// Two-Factor Authentication
+	static async enable2FA() {
+		console.log('🚀 AuthService.enable2FA - Calling real backend');
+		try {
+			const response = await apiClient.post('/auth/2fa/enable');
+			console.log('✅ AuthService.enable2FA - Response:', response.data);
+			return response;
+		} catch (error) {
+			console.error('❌ AuthService.enable2FA - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	static async disable2FA(password) {
+		console.log('🚀 AuthService.disable2FA - Calling real backend');
+		try {
+			const response = await apiClient.post('/auth/2fa/disable', {
+				password: password
+			});
+			console.log('✅ AuthService.disable2FA - Response:', response.data);
+			return response;
+		} catch (error) {
+			console.error('❌ AuthService.disable2FA - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	static async verify2FA(code, sessionToken) {
+		console.log('🚀 AuthService.verify2FA - Calling real backend');
+		try {
+			const response = await apiClient.post('/auth/2fa/verify', {
+				code: code,
+				sessionToken: sessionToken
+			});
+			console.log('✅ AuthService.verify2FA - Response:', response.data);
+			return response;
+		} catch (error) {
+			console.error('❌ AuthService.verify2FA - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	static async resend2FA(sessionToken) {
+		console.log('🚀 AuthService.resend2FA - Calling real backend');
+		try {
+			const response = await apiClient.post('/auth/2fa/resend', {
+				sessionToken: sessionToken
+			});
+			console.log('✅ AuthService.resend2FA - Response:', response.data);
+			return response;
+		} catch (error) {
+			console.error('❌ AuthService.resend2FA - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
 }
 
 
