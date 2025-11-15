@@ -99,6 +99,13 @@ export default function OnboardingStep4() {
 
 const ZIP_CODE_REGEX = /^\d{5}(?:-\d{4})?$/;
 
+// Normalize postal code to 5 digits for Unit API (extract first 5 digits)
+const normalizePostalCodeForUnit = (postalCode) => {
+  if (!postalCode) return '';
+  const cleaned = String(postalCode).trim().replace(/-/g, '');
+  return cleaned.substring(0, 5);
+};
+
   // US States for address
   const usStates = [
   { value: 'AL', label: 'Alabama' },
@@ -347,7 +354,7 @@ const ZIP_CODE_REGEX = /^\d{5}(?:-\d{4})?$/;
           street: formData.addressStreet.trim(),
           city: formData.addressCity.trim(),
           state: formData.addressState.trim(),
-          postalCode: formData.addressPostalCode.trim(),
+          postalCode: normalizePostalCodeForUnit(formData.addressPostalCode),
           country: formData.addressCountry || 'US'
         }
       };
@@ -541,12 +548,39 @@ const ZIP_CODE_REGEX = /^\d{5}(?:-\d{4})?$/;
                 <input
                   type="text"
                   value={formData.addressPostalCode}
-                  onChange={(e) => handleInputChange('addressPostalCode', e.target.value)}
+                  onChange={(e) => {
+                    // Allow digits and hyphens only, format as user types
+                    let value = e.target.value.replace(/[^\d-]/g, '');
+                    // Ensure only one hyphen and in correct position
+                    const parts = value.split('-');
+                    if (parts.length > 2) {
+                      value = parts[0] + '-' + parts.slice(1).join('');
+                    }
+                    // Limit to 5 digits before hyphen, 4 after
+                    if (parts.length === 2) {
+                      value = parts[0].substring(0, 5) + '-' + parts[1].substring(0, 4);
+                    } else if (value.length > 5 && !value.includes('-')) {
+                      value = value.substring(0, 5) + '-' + value.substring(5, 9);
+                    }
+                    handleInputChange('addressPostalCode', value);
+                  }}
+                  onInvalid={(e) => {
+                    // Custom validation - check if it matches our regex
+                    const value = e.target.value.trim();
+                    if (ZIP_CODE_REGEX.test(value)) {
+                      e.target.setCustomValidity('');
+                    } else {
+                      e.target.setCustomValidity('Enter a valid US ZIP code (12345 or 12345-6789)');
+                    }
+                  }}
+                  onInput={(e) => {
+                    // Clear custom validity on input
+                    e.target.setCustomValidity('');
+                  }}
                   className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                  placeholder="10001"
+                  placeholder="07040 or 07040-9998"
                   maxLength="10"
-                  inputMode="numeric"
-                  pattern="\\d{5}(-\\d{4})?"
+                  pattern="[0-9]{5}(-[0-9]{4})?"
                   title="Enter a valid US ZIP code (12345 or 12345-6789)"
                 />
               </div>

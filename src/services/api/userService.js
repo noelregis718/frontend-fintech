@@ -309,7 +309,13 @@ class UserService {
           street: kycData.address.street || '',
           city: kycData.address.city || '',
           state: kycData.address.state || '',
-          postalCode: kycData.address.postalCode || '',
+          postalCode: (() => {
+            // Normalize postal code to 5 digits for Unit API (extract first 5 digits)
+            const postalCode = kycData.address.postalCode || '';
+            if (!postalCode) return '';
+            const cleaned = String(postalCode).trim().replace(/-/g, '');
+            return cleaned.substring(0, 5);
+          })(),
           country: kycData.address.country || 'US'
         }
       };

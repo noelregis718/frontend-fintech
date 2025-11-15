@@ -117,6 +117,13 @@ const US_STATE_OPTIONS = [
 
 const ZIP_CODE_REGEX = /^\d{5}(?:-\d{4})?$/;
 
+// Normalize postal code to 5 digits for Unit API (extract first 5 digits)
+const normalizePostalCodeForUnit = (postalCode) => {
+  if (!postalCode) return '';
+  const cleaned = String(postalCode).trim().replace(/-/g, '');
+  return cleaned.substring(0, 5);
+};
+
 export default function User() {
   // Get auth context
   const authContext = useAuth();
@@ -397,7 +404,7 @@ export default function User() {
         street: kycFormData.addressStreet,
         city: kycFormData.addressCity,
         state: kycFormData.addressState,
-          postalCode: String(kycFormData.addressPostalCode).trim(),
+        postalCode: normalizePostalCodeForUnit(kycFormData.addressPostalCode),
         country: kycFormData.addressCountry || 'US'
       }
     };
@@ -2341,14 +2348,42 @@ export default function User() {
                       <input
                         type="text"
                         value={profileData.address.zipCode}
-                        onChange={(e) => setProfileData(prev => ({ 
-                          ...prev, 
-                          address: { ...prev.address, zipCode: e.target.value } 
-                        }))}
+                        onChange={(e) => {
+                          // Allow digits and hyphens only, format as user types
+                          let value = e.target.value.replace(/[^\d-]/g, '');
+                          // Ensure only one hyphen and in correct position
+                          const parts = value.split('-');
+                          if (parts.length > 2) {
+                            value = parts[0] + '-' + parts.slice(1).join('');
+                          }
+                          // Limit to 5 digits before hyphen, 4 after
+                          if (parts.length === 2) {
+                            value = parts[0].substring(0, 5) + '-' + parts[1].substring(0, 4);
+                          } else if (value.length > 5 && !value.includes('-')) {
+                            value = value.substring(0, 5) + '-' + value.substring(5, 9);
+                          }
+                          setProfileData(prev => ({ 
+                            ...prev, 
+                            address: { ...prev.address, zipCode: value } 
+                          }));
+                        }}
+                        onInvalid={(e) => {
+                          // Custom validation - check if it matches our regex
+                          const value = e.target.value.trim();
+                          if (ZIP_CODE_REGEX.test(value)) {
+                            e.target.setCustomValidity('');
+                          } else {
+                            e.target.setCustomValidity('Enter a valid US ZIP code (12345 or 12345-6789)');
+                          }
+                        }}
+                        onInput={(e) => {
+                          // Clear custom validity on input
+                          e.target.setCustomValidity('');
+                        }}
                         className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                        placeholder="ZIP Code"
-                        inputMode="numeric"
-                        pattern="\\d{5}(-\\d{4})?"
+                        placeholder="07040 or 07040-9998"
+                        maxLength="10"
+                        pattern="[0-9]{5}(-[0-9]{4})?"
                         title="Enter a valid US ZIP code (12345 or 12345-6789)"
                       />
                     <input
@@ -2934,11 +2969,39 @@ export default function User() {
                         <input
                           type="text"
                           value={kycFormData.addressPostalCode}
-                          onChange={(event) => updateKycForm('addressPostalCode', event.target.value)}
+                          onChange={(event) => {
+                            // Allow digits and hyphens only, format as user types
+                            let value = event.target.value.replace(/[^\d-]/g, '');
+                            // Ensure only one hyphen and in correct position
+                            const parts = value.split('-');
+                            if (parts.length > 2) {
+                              value = parts[0] + '-' + parts.slice(1).join('');
+                            }
+                            // Limit to 5 digits before hyphen, 4 after
+                            if (parts.length === 2) {
+                              value = parts[0].substring(0, 5) + '-' + parts[1].substring(0, 4);
+                            } else if (value.length > 5 && !value.includes('-')) {
+                              value = value.substring(0, 5) + '-' + value.substring(5, 9);
+                            }
+                            updateKycForm('addressPostalCode', value);
+                          }}
+                          onInvalid={(e) => {
+                            // Custom validation - check if it matches our regex
+                            const value = e.target.value.trim();
+                            if (ZIP_CODE_REGEX.test(value)) {
+                              e.target.setCustomValidity('');
+                            } else {
+                              e.target.setCustomValidity('Enter a valid US ZIP code (12345 or 12345-6789)');
+                            }
+                          }}
+                          onInput={(e) => {
+                            // Clear custom validity on input
+                            e.target.setCustomValidity('');
+                          }}
                           className="w-full rounded-lg border border-gray-300 px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
-                          placeholder="ZIP / Postal Code"
-                          inputMode="numeric"
-                          pattern="\\d{5}(-\\d{4})?"
+                          placeholder="07040 or 07040-9998"
+                          maxLength="10"
+                          pattern="[0-9]{5}(-[0-9]{4})?"
                           title="Enter a valid US ZIP code (12345 or 12345-6789)"
                         />
                       </div>
