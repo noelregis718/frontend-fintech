@@ -2,19 +2,29 @@ import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../services/auth/AuthContext';
 import { hasCompletedOnboarding } from '../../services/storage/onboardingStorage';
-import { Bot, Mail, CheckCircle, AlertTriangle, Loader2 } from 'lucide-react';
+import { trackOnboardingProgress } from '../../utils/onboardingProgress';
+import { Bot, Mail, CheckCircle, AlertTriangle, Loader2, X } from 'lucide-react';
 import { AuthService } from '../../services/api/authService';
 import toast from 'react-hot-toast';
+import { createPortal } from 'react-dom';
 
 export default function OnboardingStep1() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, isAuthenticated } = useAuth();
+  const [showVerificationModal, setShowVerificationModal] = useState(false);
   const [resendState, setResendState] = useState({
     loading: false,
     status: null,
     message: ''
   });
+
+  // Check if email is verified and show modal if not
+  useEffect(() => {
+    if (user && !user.emailVerified && !user.email_verified) {
+      setShowVerificationModal(true);
+    }
+  }, [user]);
 
   // Redirect logic:
   // - If not authenticated: go to signup
@@ -71,73 +81,6 @@ export default function OnboardingStep1() {
               managing money proactively.
             </p>
 
-            {/* Email Verification Reminder */}
-            <div className="mt-8 mb-10 max-w-3xl mx-auto">
-              <div className="rounded-2xl border border-purple-200 bg-purple-50 p-6 text-left shadow-sm">
-                <div className="flex items-start gap-4">
-                  <div className="w-12 h-12 rounded-full bg-white border border-purple-200 flex items-center justify-center">
-                    <Mail className="w-6 h-6 text-purple-600" />
-                  </div>
-                  <div className="flex-1 space-y-2">
-                    <div>
-                      <p className="text-sm font-semibold text-purple-700 uppercase tracking-wide">Verify your email</p>
-                      <h2 className="text-lg font-semibold text-gray-900">Check {user?.email || 'your inbox'} to confirm your account</h2>
-                    </div>
-                    <p className="text-sm text-gray-600">
-                      We&apos;ve sent a verification link to your email. Click the button inside that email to activate your Ankfin account.
-                      You&apos;ll need to verify before continuing with onboarding.
-                    </p>
-                    <div className="flex flex-wrap items-center gap-3 mt-4">
-                      <button
-                        onClick={async () => {
-                          if (!user?.email) {
-                            toast.error('Missing email address for verification. Please sign out and try again.');
-                            return;
-                          }
-                          setResendState({ loading: true, status: null, message: '' });
-                          try {
-                            const response = await AuthService.resendVerification({ email: user.email });
-                            const message = response?.data?.message || 'Verification email resent successfully.';
-                            setResendState({ loading: false, status: 'success', message });
-                            toast.success(message);
-                          } catch (error) {
-                            const message = error?.response?.data?.message || error?.message || 'Failed to resend verification email';
-                            setResendState({ loading: false, status: 'error', message });
-                            toast.error(message);
-                          }
-                        }}
-                        disabled={resendState.loading}
-                        className="inline-flex items-center justify-center px-4 py-2 rounded-lg bg-gradient-to-r from-purple-600 to-purple-800 text-white text-sm font-semibold hover:from-purple-700 hover:to-purple-900 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        {resendState.loading ? (
-                          <>
-                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                            Sending...
-                          </>
-                        ) : (
-                          'Resend verification email'
-                        )}
-                      </button>
-                      <p className="text-xs text-gray-500">
-                        Didn&apos;t get the email? Check spam or promotions folders.
-                      </p>
-                    </div>
-                    {resendState.status === 'success' && (
-                      <div className="flex items-center gap-2 text-sm text-green-600 mt-3">
-                        <CheckCircle className="w-4 h-4" />
-                        <span>{resendState.message}</span>
-                      </div>
-                    )}
-                    {resendState.status === 'error' && (
-                      <div className="flex items-center gap-2 text-sm text-red-600 mt-3">
-                        <AlertTriangle className="w-4 h-4" />
-                        <span>{resendState.message}</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
 
             {/* Center Icon */}
             <div className="flex items-center justify-center mt-8 mb-6">
@@ -179,7 +122,13 @@ export default function OnboardingStep1() {
               <button onClick={() => navigate(-1)} className="text-sm text-gray-500 hover:text-gray-700">Back</button>
             </div>
             <button
-              onClick={() => navigate('/onboarding/step-2')}
+              onClick={async () => {
+                // Track progress before navigating
+                if (user) {
+                  await trackOnboardingProgress('step1', user, false);
+                }
+                navigate('/onboarding/step-2');
+              }}
               className="inline-flex items-center justify-center px-5 py-2 rounded-lg bg-gradient-to-r from-purple-600 to-purple-800 text-white text-sm font-semibold hover:from-purple-700 hover:to-purple-900 transition-all"
             >
               Continue
@@ -188,6 +137,115 @@ export default function OnboardingStep1() {
           </div>
         </div>
       </div>
+
+      {/* Email Verification Modal */}
+      {showVerificationModal && typeof document !== 'undefined' && createPortal(
+        <div 
+          className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-200"
+          onClick={() => setShowVerificationModal(false)}
+        >
+          <div 
+            className="bg-white rounded-3xl shadow-2xl w-full max-w-md relative border border-gray-100 animate-in zoom-in-95 duration-200 overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Decorative gradient background */}
+            <div className="absolute top-0 left-0 right-0 h-32 bg-gradient-to-br from-purple-50 via-indigo-50 to-purple-50 opacity-50"></div>
+            
+            {/* Close Button */}
+            <button
+              onClick={() => setShowVerificationModal(false)}
+              className="absolute top-5 right-5 p-2 text-gray-400 hover:text-gray-700 hover:bg-white/80 rounded-full transition-all duration-200 z-10 shadow-sm hover:shadow-md"
+              aria-label="Close"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            {/* Modal Content */}
+            <div className="relative p-8">
+              {/* Header */}
+              <div className="flex items-start gap-5 mb-6">
+                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center flex-shrink-0 shadow-lg shadow-purple-200">
+                  <Mail className="w-8 h-8 text-white" />
+                </div>
+                <div className="flex-1 pt-1">
+                  <p className="text-xs font-bold text-purple-600 uppercase tracking-wider mb-2">VERIFY YOUR EMAIL</p>
+                  <h2 className="text-xl font-bold text-gray-900 leading-tight">
+                    Check <span className="text-purple-600">{user?.email || 'your inbox'}</span> to confirm your account
+                  </h2>
+                </div>
+              </div>
+
+              {/* Description */}
+              <div className="bg-gray-50 rounded-xl p-4 mb-6 border border-gray-100">
+                <p className="text-sm text-gray-700 leading-relaxed">
+                  We&apos;ve sent a verification link to your email. Click the button inside that email to activate your Ankfin account.
+                  You&apos;ll need to verify before continuing with onboarding.
+                </p>
+              </div>
+
+              {/* Resend Button */}
+              <div className="space-y-4">
+                <button
+                  onClick={async () => {
+                    if (!user?.email) {
+                      toast.error('Missing email address for verification. Please sign out and try again.');
+                      return;
+                    }
+                    setResendState({ loading: true, status: null, message: '' });
+                    try {
+                      const response = await AuthService.resendVerification({ email: user.email });
+                      const message = response?.data?.message || 'Verification email resent successfully.';
+                      setResendState({ loading: false, status: 'success', message });
+                      toast.success(message);
+                    } catch (error) {
+                      const message = error?.response?.data?.message || error?.message || 'Failed to resend verification email';
+                      setResendState({ loading: false, status: 'error', message });
+                      toast.error(message);
+                    }
+                  }}
+                  disabled={resendState.loading}
+                  className="w-full inline-flex items-center justify-center px-6 py-3.5 rounded-xl bg-gradient-to-r from-purple-600 via-purple-700 to-indigo-600 text-white text-sm font-bold hover:from-purple-700 hover:via-purple-800 hover:to-indigo-700 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-purple-200 hover:shadow-xl hover:shadow-purple-300 hover:scale-[1.02] active:scale-[0.98]"
+                >
+                  {resendState.loading ? (
+                    <>
+                      <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                      Sending...
+                    </>
+                  ) : (
+                    <>
+                      <Mail className="w-4 h-4 mr-2" />
+                      Resend verification email
+                    </>
+                  )}
+                </button>
+                
+                <p className="text-xs text-gray-500 text-center">
+                  Didn&apos;t get the email? Check spam or promotions folders.
+                </p>
+              </div>
+
+              {/* Status Messages */}
+              {resendState.status === 'success' && (
+                <div className="flex items-center gap-3 text-sm text-green-700 mt-5 p-4 bg-gradient-to-r from-green-50 to-emerald-50 rounded-xl border border-green-200 shadow-sm animate-in slide-in-from-top-2 duration-200">
+                  <div className="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0">
+                    <CheckCircle className="w-5 h-5 text-green-600" />
+                  </div>
+                  <span className="font-medium">{resendState.message}</span>
+                </div>
+              )}
+              {resendState.status === 'error' && (
+                <div className="flex items-center gap-3 text-sm text-red-700 mt-5 p-4 bg-gradient-to-r from-red-50 to-rose-50 rounded-xl border border-red-200 shadow-sm animate-in slide-in-from-top-2 duration-200">
+                  <div className="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0">
+                    <AlertTriangle className="w-5 h-5 text-red-600" />
+                  </div>
+                  <span className="font-medium">{resendState.message}</span>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }

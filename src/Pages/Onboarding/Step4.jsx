@@ -4,6 +4,7 @@ import { User, DollarSign, Target, TrendingUp, Calendar, MapPin, Phone, Shield, 
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../../services/auth/AuthContext';
 import userService from '../../services/api/userService';
+import { trackOnboardingProgress } from '../../utils/onboardingProgress';
 import DatePicker from '../../components/ui/datePicker';
 import ModernDropdown from '../../components/ui/modernDropdown';
 
@@ -387,6 +388,13 @@ const normalizePostalCodeForUnit = (postalCode) => {
         }
         
         toast.success('Profile and Unit KYC information saved successfully!');
+        
+        // Track progress: Unit connected and step4 completed
+        if (user) {
+          await trackOnboardingProgress('unit_connected', user, false);
+          await trackOnboardingProgress('step4', user, false);
+        }
+        
         navigate('/onboarding/step-5');
       } else {
         // Check which call failed

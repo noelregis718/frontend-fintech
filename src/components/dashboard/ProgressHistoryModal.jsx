@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { SavingsGoalService } from '../../services/api/savingsGoalService';
 import { Button } from '../ui/button';
@@ -128,7 +129,7 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
 
   if (!isOpen) return null;
 
-  return (
+  return typeof document !== 'undefined' && createPortal(
     <AnimatePresence mode="wait">
       <motion.div
         initial={{ opacity: 0 }}
@@ -462,6 +463,7 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
           </div>
         </motion.div>
       </motion.div>
-    </AnimatePresence>
+    </AnimatePresence>,
+    document.body
   );
 }

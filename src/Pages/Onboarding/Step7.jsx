@@ -1,14 +1,34 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../services/auth/AuthContext';
+import { trackOnboardingProgress } from '../../utils/onboardingProgress';
+import userService from '../../services/api/userService';
 import { CheckCircle, ArrowRight, Target } from 'lucide-react';
 
 export default function OnboardingStep7() {
   const navigate = useNavigate();
+  const { user } = useAuth();
 
-  const handleComplete = () => {
-    // Mark onboarding as completed
-    localStorage.setItem('ankfin_onboarding_completed', 'true');
-    navigate('/app');
+  const handleComplete = async () => {
+    try {
+      // Mark onboarding as completed
+      if (user) {
+        // Update backend
+        const response = await trackOnboardingProgress('completed', user, true);
+        
+        // Also try the completeOnboarding method
+        await userService.completeOnboarding();
+        
+        console.log('✅ Onboarding marked as completed');
+      }
+      
+      // Navigate to dashboard
+      navigate('/app');
+    } catch (error) {
+      console.error('❌ Failed to complete onboarding:', error);
+      // Still navigate even if tracking fails
+      navigate('/app');
+    }
   };
 
   return (

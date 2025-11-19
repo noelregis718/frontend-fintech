@@ -63,7 +63,7 @@ export default function InstitutionSearchModal({ isOpen, onClose }) {
 
   return (
     <Dialog open={isOpen} onOpenChange={handleClose}>
-      <DialogContent className="max-w-3xl max-h-[70vh] overflow-hidden flex flex-col">
+      <DialogContent className="max-w-3xl max-h-[70vh] overflow-hidden flex flex-col" showCloseButton={false}>
         <DialogHeader className="px-4 pt-3 pb-3">
           <DialogTitle className="flex items-center justify-between text-lg">
             <div className="flex items-center gap-2">

@@ -19,7 +19,8 @@ import { setToken as persistToken, setRefreshToken } from '../services/storage/t
 import { setStoredUser } from '../services/storage/userStorage';
 import tokenRefreshService from '../services/auth/tokenRefreshService';
 import { extractTokensFromResponse } from '../utils/tokenUtils';
-import { hasCompletedOnboarding } from '../services/storage/onboardingStorage';
+import { hasCompletedOnboarding, getOnboardingRedirectRoute } from '../services/storage/onboardingStorage';
+import userService from '../services/api/userService';
 import toast from 'react-hot-toast';
 
 export default function SignUp() {
@@ -244,9 +245,28 @@ export default function SignUp() {
           
           toast.success('Login successful!');
           
-          // Always route returning users to dashboard; onboarding reserved for brand-new signups
-          console.log('👋 Login success - routing to dashboard');
-          navigate('/app');
+          // Check onboarding progress and redirect accordingly
+          try {
+            // Fetch onboarding progress from backend
+            const progressResponse = await userService.getOnboardingProgress();
+            const redirectRoute = getOnboardingRedirectRoute(user, progressResponse.data);
+            
+            console.log('🔄 Onboarding progress check:', {
+              currentStep: progressResponse.data?.currentStep,
+              completed: progressResponse.data?.completed,
+              redirectRoute
+            });
+            
+            navigate(redirectRoute);
+          } catch (error) {
+            console.error('❌ Failed to check onboarding progress:', error);
+            // Fallback: check if onboarding is completed
+            if (hasCompletedOnboarding(user)) {
+              navigate('/app');
+            } else {
+              navigate('/onboarding/step-1');
+            }
+          }
         } else {
           throw new Error('No token received from server');
         }

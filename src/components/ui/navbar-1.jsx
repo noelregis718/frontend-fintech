@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { Menu, X, ArrowRight } from "lucide-react";
 
@@ -12,6 +12,8 @@ const navItems = [
 const Navbar1 = () => {
   const [isOpen, setIsOpen] = useState(false);
   const navigate = useNavigate();
+  const location = useLocation();
+  const currentPath = location.pathname;
 
   const toggleMenu = () => setIsOpen((prev) => !prev);
 
@@ -41,20 +43,27 @@ const Navbar1 = () => {
         </button>
 
         <nav className="hidden md:flex items-center space-x-8">
-          {navItems.map((item) => (
-            <motion.button
-              key={item.label}
-              type="button"
-              onClick={() => handleNavigate(item.path)}
-              className="text-sm font-medium text-gray-800 hover:text-purple-600 transition-colors"
-              initial={{ opacity: 0, y: -10 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.25 }}
-              whileHover={{ scale: 1.05 }}
-            >
-              {item.label}
-            </motion.button>
-          ))}
+          {navItems.map((item) => {
+            const isActive = currentPath === item.path;
+            return (
+              <motion.button
+                key={item.label}
+                type="button"
+                onClick={() => handleNavigate(item.path)}
+                className={`text-sm font-medium transition-colors ${
+                  isActive 
+                    ? "text-purple-600 font-semibold" 
+                    : "text-gray-800 hover:text-purple-600"
+                }`}
+                initial={{ opacity: 0, y: -10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.25 }}
+                whileHover={{ scale: 1.05 }}
+              >
+                {item.label}
+              </motion.button>
+            );
+          })}
         </nav>
 
         <div className="hidden md:flex items-center space-x-3">
@@ -115,20 +124,27 @@ const Navbar1 = () => {
             </motion.button>
 
             <div className="flex flex-col space-y-6">
-              {navItems.map((item, index) => (
-                <motion.button
-                  key={item.label}
-                  type="button"
-                  onClick={() => handleNavigate(item.path)}
-                  className="text-base text-gray-900 font-medium text-left"
-                  initial={{ opacity: 0, x: 20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  exit={{ opacity: 0, x: 20 }}
-                  transition={{ delay: index * 0.08 + 0.08 }}
-                >
-                  {item.label}
-                </motion.button>
-              ))}
+              {navItems.map((item, index) => {
+                const isActive = currentPath === item.path;
+                return (
+                  <motion.button
+                    key={item.label}
+                    type="button"
+                    onClick={() => handleNavigate(item.path)}
+                    className={`text-base font-medium text-left ${
+                      isActive 
+                        ? "text-purple-600 font-semibold" 
+                        : "text-gray-900"
+                    }`}
+                    initial={{ opacity: 0, x: 20 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    exit={{ opacity: 0, x: 20 }}
+                    transition={{ delay: index * 0.08 + 0.08 }}
+                  >
+                    {item.label}
+                  </motion.button>
+                );
+              })}
 
               <motion.button
                 type="button"

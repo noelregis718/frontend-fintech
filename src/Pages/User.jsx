@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
 import { createPortal } from 'react-dom';
+import { motion, AnimatePresence } from 'framer-motion';
 import { User as UserIcon, Camera, CreditCard, Settings, Shield, Calendar, Phone, Mail, MapPin, Edit, Plus, CheckCircle, Clock, Save, X, Lock, Eye, EyeOff, Loader2, Target, LogOut, ArrowLeft, Search, Home, Building2 } from 'lucide-react';
 import { useAuth } from '../services/auth/AuthContext';
 import { PlaidService } from '../services/api/plaidService';
@@ -15,6 +15,17 @@ import InstitutionSearchModal from '../components/plaid/InstitutionSearchModal';
 import { Button } from '../components/ui/button';
 import DatePicker from '../components/ui/datePicker';
 import ModernDropdown from '../components/ui/modernDropdown';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogBody,
+  DialogFooter,
+  DialogClose,
+} from '../components/ui/dialog';
+import { ScrollArea } from '../components/ui/scroll-area';
 import { useUserProfileImage } from '../hooks/useUserProfileImage';
 import PageWrapper from '../components/layout/PageWrapper';
 
@@ -122,6 +133,45 @@ const normalizePostalCodeForUnit = (postalCode) => {
   if (!postalCode) return '';
   const cleaned = String(postalCode).trim().replace(/-/g, '');
   return cleaned.substring(0, 5);
+};
+
+// Map field names to human-readable labels
+const getFieldLabel = (fieldName) => {
+  const fieldLabelMap = {
+    'dateOfBirth': 'Date of Birth',
+    'date_of_birth': 'Date of Birth',
+    'phone': 'Phone Number',
+    'ssn': 'SSN',
+    'passport': 'Passport Number',
+    'ssn or passport': 'SSN or Passport',
+    'occupation': 'Occupation',
+    'annualIncome': 'Annual Income',
+    'annual_income': 'Annual Income',
+    'sourceOfIncome': 'Source of Income',
+    'source_of_income': 'Source of Income',
+    'address': 'Address',
+    'addressStreet': 'Street Address',
+    'address_street': 'Street Address',
+    'addressCity': 'City',
+    'address_city': 'City',
+    'addressState': 'State',
+    'address_state': 'State',
+    'addressPostalCode': 'Postal Code',
+    'address_postal_code': 'Postal Code',
+    'postalCode': 'Postal Code',
+    'postal_code': 'Postal Code'
+  };
+  
+  // Return mapped label or format the field name nicely
+  if (fieldLabelMap[fieldName]) {
+    return fieldLabelMap[fieldName];
+  }
+  
+  // Fallback: convert camelCase to Title Case
+  return fieldName
+    .replace(/([A-Z])/g, ' $1') // Add space before capital letters
+    .replace(/^./, str => str.toUpperCase()) // Capitalize first letter
+    .trim();
 };
 
 export default function User() {
@@ -2625,7 +2675,7 @@ export default function User() {
                       <div className="flex flex-wrap gap-2">
                         {kycStatus.missingFields.map((field, index) => (
                           <span key={index} className="px-2 py-1 bg-yellow-100 text-yellow-800 text-xs rounded">
-                            {field}
+                            {getFieldLabel(field)}
                           </span>
                         ))}
                       </div>
@@ -2730,60 +2780,38 @@ export default function User() {
           </div>
         )}
 
-        {isKycFormOpen && createPortal(
-          <AnimatePresence mode="wait">
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/60 p-4"
-              onClick={() => setIsKycFormOpen(false)}
-            >
-              <motion.div
-                initial={{ scale: 0.95, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.95, opacity: 0 }}
-                className="max-h-[90vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
-                onClick={(event) => event.stopPropagation()}
-              >
-                <div className="flex items-start justify-between gap-4 border-b border-gray-100 pb-4">
-                  <div>
-                    <h3 className="text-xl font-semibold text-gray-900">Complete Unit KYC</h3>
-                    <p className="mt-1 text-sm text-gray-600">
-                      Provide the required information to finish identity verification.
-                    </p>
-                    <div className="mt-3 rounded-lg border border-yellow-200 bg-yellow-50 px-3 py-2 text-xs text-yellow-800">
-                      Unit-powered banking is currently available only for US residents. Your mailing address and country must be in the United States.
-                    </div>
-                  </div>
-                  <button
-                    onClick={() => setIsKycFormOpen(false)}
-                    className="rounded-full p-1 text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600"
-                    type="button"
-                  >
-                    <X className="h-5 w-5" />
-                  </button>
+        <Dialog open={isKycFormOpen} onOpenChange={setIsKycFormOpen}>
+          <DialogContent className="p-0 sm:max-w-4xl sm:max-h-[min(90vh,800px)] bg-white" variant="default">
+            <DialogHeader className="pt-5 pb-3 m-0 border-b border-gray-200 px-8">
+              <DialogTitle className="text-xl">Complete Unit KYC</DialogTitle>
+              <DialogDescription className="mt-1">
+                Provide the required information to finish identity verification.
+              </DialogDescription>
+              <div className="mt-3 rounded-lg border border-yellow-200 bg-yellow-50 px-3 py-2 text-xs text-yellow-800">
+                Unit-powered banking is currently available only for US residents. Your mailing address and country must be in the United States.
+              </div>
+            </DialogHeader>
+
+            {kycStatus?.missingFields?.length > 0 && (
+              <div className="mx-8 mt-4 rounded-lg border border-yellow-200 bg-yellow-50 p-4">
+                <p className="text-sm font-semibold text-yellow-800 mb-2">Missing Fields</p>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {kycStatus.missingFields.map((field) => (
+                    <span
+                      key={field}
+                      className="rounded bg-yellow-100 px-2 py-1 text-xs font-medium text-yellow-800"
+                    >
+                      {getFieldLabel(field)}
+                    </span>
+                  ))}
                 </div>
+              </div>
+            )}
 
-                {kycStatus?.missingFields?.length > 0 && (
-                  <div className="mt-4 rounded-lg border border-yellow-200 bg-yellow-50 p-4">
-                    <p className="text-sm font-semibold text-yellow-800">Missing Fields</p>
-                    <div className="mt-2 flex flex-wrap gap-2">
-                      {kycStatus.missingFields.map((field) => (
-                        <span
-                          key={field}
-                          className="rounded bg-yellow-100 px-2 py-1 text-xs font-medium text-yellow-800"
-                        >
-                          {field}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <form className="mt-6 space-y-6" onSubmit={handleKycSubmit}>
+            <ScrollArea className="text-sm h-[calc(90vh-280px)] my-3 pl-8 pr-12">
+              <form id="kyc-form" className="space-y-6 pb-4 pr-8" onSubmit={handleKycSubmit}>
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    <div>
+                    <div className="pr-2 pl-1">
                       <label className="mb-2 block text-sm font-medium text-gray-700">
                         Date of Birth *
                       </label>
@@ -2794,7 +2822,7 @@ export default function User() {
                         triggerClassName="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
                       />
                     </div>
-                    <div>
+                    <div className="pl-1">
                       <label className="mb-2 block text-sm font-medium text-gray-700">
                         Phone Number *
                       </label>
@@ -2870,56 +2898,41 @@ export default function User() {
                   </div>
 
                   <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                    <div>
+                    <div className="pr-2">
                       <label className="mb-2 block text-sm font-medium text-gray-700">
                         Occupation *
                       </label>
-                      <select
+                      <ModernDropdown
                         value={kycFormData.occupation}
-                        onChange={(event) => updateKycForm('occupation', event.target.value)}
-                        className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
-                      >
-                        <option value="">Select occupation</option>
-                        {UNIT_OCCUPATION_OPTIONS.map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(value) => updateKycForm('occupation', value)}
+                        options={UNIT_OCCUPATION_OPTIONS}
+                        placeholder="Select occupation"
+                        triggerClassName="w-full"
+                      />
                     </div>
-                    <div>
+                    <div className="pr-1">
                       <label className="mb-2 block text-sm font-medium text-gray-700">
                         Annual Income *
                       </label>
-                      <select
+                      <ModernDropdown
                         value={kycFormData.annualIncome}
-                        onChange={(event) => updateKycForm('annualIncome', event.target.value)}
-                        className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
-                      >
-                        <option value="">Select range</option>
-                        {UNIT_ANNUAL_INCOME_OPTIONS.map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(value) => updateKycForm('annualIncome', value)}
+                        options={UNIT_ANNUAL_INCOME_OPTIONS}
+                        placeholder="Select range"
+                        triggerClassName="w-full"
+                      />
                     </div>
-                    <div>
+                    <div className="pr-1">
                       <label className="mb-2 block text-sm font-medium text-gray-700">
                         Source of Income *
                       </label>
-                      <select
+                      <ModernDropdown
                         value={kycFormData.sourceOfIncome}
-                        onChange={(event) => updateKycForm('sourceOfIncome', event.target.value)}
-                        className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
-                      >
-                        <option value="">Select source</option>
-                        {UNIT_SOURCE_OF_INCOME_OPTIONS.map((option) => (
-                          <option key={option.value} value={option.value}>
-                            {option.label}
-                          </option>
-                        ))}
-                      </select>
+                        onChange={(value) => updateKycForm('sourceOfIncome', value)}
+                        options={UNIT_SOURCE_OF_INCOME_OPTIONS}
+                        placeholder="Select source"
+                        triggerClassName="w-full"
+                      />
                     </div>
                   </div>
 
@@ -2950,7 +2963,7 @@ export default function User() {
                           placeholder="City"
                         />
                       </div>
-                      <div>
+                      <div className="pr-1">
                         <label className="mb-2 block text-sm font-medium text-gray-700">
                           State / Region *
                         </label>
@@ -3020,35 +3033,36 @@ export default function User() {
                     </div>
                   </div>
 
-                  <div className="flex flex-col-reverse gap-3 border-t border-gray-100 pt-4 sm:flex-row sm:items-center sm:justify-end">
-                    <button
-                      type="button"
-                      onClick={() => setIsKycFormOpen(false)}
-                      className="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 sm:w-auto"
-                    >
-                      Cancel
-                    </button>
-                    <Button
-                      type="submit"
-                      disabled={kycSubmitting}
-                      className="w-full bg-gradient-to-r from-purple-600 to-purple-800 text-white hover:from-purple-700 hover:to-purple-900 disabled:opacity-70 sm:w-auto"
-                    >
-                      {kycSubmitting ? (
-                        <span className="flex items-center gap-2 text-sm">
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          Submitting…
-                        </span>
-                      ) : (
-                        'Submit KYC Details'
-                      )}
-                    </Button>
-                  </div>
-                </form>
-              </motion.div>
-            </motion.div>
-          </AnimatePresence>,
-          document.body
-        )}
+              </form>
+            </ScrollArea>
+
+            <DialogFooter className="px-8 py-4 border-t border-gray-200">
+              <DialogClose asChild>
+                <button
+                  type="button"
+                  className="w-full rounded-lg border border-gray-300 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-100 sm:w-auto"
+                >
+                  Cancel
+                </button>
+              </DialogClose>
+              <Button
+                type="submit"
+                form="kyc-form"
+                disabled={kycSubmitting}
+                className="w-full bg-gradient-to-r from-purple-600 to-purple-800 text-white hover:from-purple-700 hover:to-purple-900 disabled:opacity-70 sm:w-auto"
+              >
+                {kycSubmitting ? (
+                  <span className="flex items-center gap-2 text-sm">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Submitting…
+                  </span>
+                ) : (
+                  'Submit KYC Details'
+                )}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {/* Minimal Plaid Connect Section */}
         <div className="bg-white rounded-2xl p-6 mb-4 shadow-sm border border-gray-100">
@@ -3199,7 +3213,43 @@ export default function User() {
                             <div>
                               <div className="text-xs text-gray-500 uppercase tracking-wide">Account Number</div>
                               <div className="text-sm font-medium text-gray-900">
-                                •••• {account.mask || '****'}
+                                {(() => {
+                                  // Helper function to check if string contains only digits
+                                  const isNumeric = (str) => str && /^\d+$/.test(str.toString());
+                                  
+                                  // Helper function to extract last 4 numeric digits from a string
+                                  const extractLastFourDigits = (str) => {
+                                    if (!str) return null;
+                                    const digits = str.toString().match(/\d/g);
+                                    if (digits && digits.length >= 4) {
+                                      return digits.slice(-4).join('');
+                                    }
+                                    return null;
+                                  };
+                                  
+                                  let lastFour = null;
+                                  
+                                  // Try account.mask first, but only if it's numeric
+                                  if (account.mask && isNumeric(account.mask)) {
+                                    lastFour = account.mask.toString().slice(-4);
+                                  }
+                                  // Try account.account_number
+                                  else if (account.account_number) {
+                                    lastFour = extractLastFourDigits(account.account_number.toString());
+                                  }
+                                  // Try to extract numeric digits from account_id as last resort
+                                  else if (account.account_id) {
+                                    lastFour = extractLastFourDigits(account.account_id.toString());
+                                  }
+                                  
+                                  // Display with **** prefix to show it's the last 4 digits
+                                  if (lastFour) {
+                                    return `**** ${lastFour}`;
+                                  }
+                                  
+                                  // Fallback
+                                  return '**** 0000';
+                                })()}
                               </div>
                             </div>
                           </div>
@@ -3560,8 +3610,8 @@ export default function User() {
         </div>
 
         {/* Password Reset Modal */}
-        {isPasswordResetOpen && (
-          <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4" onClick={handlePasswordResetCancel}>
+        {isPasswordResetOpen && typeof document !== 'undefined' && createPortal(
+          <div className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60" onClick={handlePasswordResetCancel}>
             <div className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl" onClick={(e) => e.stopPropagation()}>
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center gap-3">
@@ -3806,7 +3856,8 @@ export default function User() {
                 </div>
               )}
             </div>
-          </div>
+          </div>,
+          document.body
         )}
 
         {/* Delete Account Modal */}
@@ -4006,8 +4057,8 @@ export default function User() {
         )}
 
         {/* Activity Modal */}
-        {isActivityModalOpen && (
-          <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4" onClick={handleCloseActivityModal}>
+        {isActivityModalOpen && typeof document !== 'undefined' && createPortal(
+          <div className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60" onClick={handleCloseActivityModal}>
             <motion.div
               initial={{ opacity: 0, scale: 0.95 }}
               animate={{ opacity: 1, scale: 1 }}
@@ -4126,7 +4177,8 @@ export default function User() {
                 </div>
               </div>
             </motion.div>
-          </div>
+          </div>,
+          document.body
         )}
 
         {/* Institution Search Modal */}
@@ -4136,8 +4188,8 @@ export default function User() {
         />
 
         {/* Mortgage Modal */}
-        {showMortgageModal && (
-          <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4" onClick={() => setShowMortgageModal(false)}>
+        {showMortgageModal && typeof document !== 'undefined' && createPortal(
+          <div className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60" onClick={() => setShowMortgageModal(false)}>
             <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[80vh] overflow-hidden border border-gray-200" onClick={(e) => e.stopPropagation()}>
               {/* Modal Header */}
               <div className="bg-white border-b border-gray-200 p-6">
@@ -4273,12 +4325,13 @@ export default function User() {
                 )}
               </div>
             </div>
-          </div>
+          </div>,
+          document.body
         )}
 
         {/* Recurring Transactions Modal */}
-        {showRecurringModal && (
-          <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-50 p-4" onClick={() => setShowRecurringModal(false)}>
+        {showRecurringModal && typeof document !== 'undefined' && createPortal(
+          <div className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60" onClick={() => setShowRecurringModal(false)}>
             <div className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[80vh] overflow-hidden border border-gray-200" onClick={(e) => e.stopPropagation()}>
               {/* Modal Header */}
               <div className="bg-white border-b border-gray-200 p-6">
@@ -4448,7 +4501,8 @@ export default function User() {
                 )}
               </div>
             </div>
-          </div>
+          </div>,
+          document.body
         )}
       </div>
     </PageWrapper>

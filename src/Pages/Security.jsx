@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ArrowLeft, Shield, Lock, Eye, Database, CheckCircle, AlertTriangle, Server, Key, Fingerprint, Wifi, WifiOff, UserCheck, Calendar, Clock, Zap, Target, Sparkles, Heart, Star, Globe, Layers, Compass, Activity, BarChart3, PieChart, TrendingUp, Award, Settings, BookOpen, Mail, MapPin, ChevronRight, ChevronDown, Search, Filter, BookOpen as BookOpenIcon, Key as KeyIcon, Fingerprint as FingerprintIcon, Server as ServerIcon, Wifi as WifiIcon, WifiOff as WifiOffIcon, UserCheck as UserCheckIcon, Calendar as CalendarIcon } from 'lucide-react';
+import Footer7 from '../components/ui/footer-7';
 
 export default function Security() {
   const navigate = useNavigate();
@@ -507,56 +508,7 @@ export default function Security() {
       </section>
 
       {/* Footer */}
-      <footer className="bg-white border-t border-gray-100">
-        <div className="px-6 py-12">
-          <div className="max-w-7xl mx-auto">
-            <div className="flex flex-col lg:flex-row justify-between items-start space-y-8 lg:space-y-0">
-              <div className="flex items-center space-x-3">
-                <img src="/ankfin-logo.png" alt="Ankfin" className="w-16 h-16 object-contain" />
-                <div>
-                  <button 
-                    onClick={() => navigate('/')}
-                    className="text-xl font-bold hover:opacity-80 transition-opacity cursor-pointer"
-                    style={{color: '#5E4184'}}
-                  >
-                    Ankfin
-                  </button>
-                  <p className="text-gray-500 text-sm">AI-powered Financial Operating System</p>
-                </div>
-              </div>
-              <div className="flex w-full">
-                <div className="flex-1">
-                  <h4 className="font-bold text-gray-900 mb-3 text-sm">Product</h4>
-                  <ul className="space-y-1">
-                    <li><button onClick={() => navigate('/features')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Features</button></li>
-                    <li><button onClick={() => navigate('/pricing')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Pricing</button></li>
-                  </ul>
-                </div>
-                <div className="flex-1">
-                  <h4 className="font-bold text-gray-900 mb-3 text-sm">Company</h4>
-                  <ul className="space-y-1">
-                    <li><button onClick={() => navigate('/about')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">About</button></li>
-                    <li><button onClick={() => navigate('/contact')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Contact</button></li>
-                  </ul>
-                </div>
-                <div className="flex-1">
-                  <h4 className="font-bold text-gray-900 mb-3 text-sm">Legal</h4>
-                  <ul className="space-y-1">
-                    <li><button onClick={() => navigate('/privacy')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Privacy</button></li>
-                    <li><button onClick={() => navigate('/terms')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Terms</button></li>
-                    <li><button onClick={() => navigate('/security')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Security</button></li>
-                  </ul>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div className="border-t border-gray-200 px-6 py-6">
-          <div className="max-w-7xl mx-auto text-center">
-            <p className="text-sm text-gray-500">© 2025 AnkFin. All rights reserved.</p>
-          </div>
-        </div>
-      </footer>
+      <Footer7 />
     </div>
   );
 }

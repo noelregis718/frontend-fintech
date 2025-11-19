@@ -21,7 +21,14 @@ export class BalanceService {
 			let rawAccounts = [];
 			items.forEach(item => {
 				if (item.accounts && Array.isArray(item.accounts)) {
-					rawAccounts = rawAccounts.concat(item.accounts);
+					// Add institution info from parent item to each account
+					const institutionName = item.institutionName || item.institution_name || item.name || 'Bank';
+					item.accounts.forEach(account => {
+						rawAccounts.push({
+							...account,
+							institution_name: account.institution_name || institutionName
+						});
+					});
 				}
 			});
 			
@@ -52,12 +59,19 @@ export class BalanceService {
 				processedAccounts.push({
 					account_id: account.account_id || account.id,
 					account_name: account.name || account.official_name || account.account_name || `Account ${index + 1}`,
+					name: account.name || account.official_name || account.account_name || `Account ${index + 1}`,
+					mask: account.mask || null,
 					balance: currentBalance,
 					current_balance: currentBalance,
 					available_balance: availableBalance,
 					institution_name: account.institution_name || account.bank_name || 'Bank',
 					account_type: account.type || account.account_type,
-					subtype: account.subtype || account.account_subtype
+					type: account.type || account.account_type,
+					subtype: account.subtype || account.account_subtype,
+					balances: account.balances || {
+						current: currentBalance,
+						available: availableBalance
+					}
 				});
 				totalBalance += currentBalance;
 				totalAvailableBalance += availableBalance;

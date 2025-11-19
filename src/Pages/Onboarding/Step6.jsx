@@ -1,9 +1,12 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../services/auth/AuthContext';
+import { trackOnboardingProgress } from '../../utils/onboardingProgress';
 import { TrendingUp, Target, Sparkles, Clock } from 'lucide-react';
 
 export default function OnboardingStep6() {
   const navigate = useNavigate();
+  const { user } = useAuth();
 
   const features = [
     {
@@ -111,7 +114,12 @@ export default function OnboardingStep6() {
               </button>
             </div>
             <button 
-              onClick={() => navigate('/onboarding/step-7')}
+              onClick={async () => {
+                if (user) {
+                  await trackOnboardingProgress('step6', user, false);
+                }
+                navigate('/onboarding/step-7');
+              }}
               className="inline-flex items-center justify-center px-5 py-2 rounded-lg bg-gradient-to-r from-purple-600 to-purple-800 text-white text-sm font-semibold hover:from-purple-700 hover:to-purple-900 transition-all"
             >
               Continue<span className="ml-2">→</span>

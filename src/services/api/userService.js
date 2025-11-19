@@ -462,6 +462,186 @@ class UserService {
       };
     }
   }
+
+  /**
+   * Update onboarding progress/step
+   * @param {Object} progressData - Onboarding progress data
+   * @param {string} progressData.currentStep - Current step (e.g., 'step1', 'step2', 'email_verified', 'bank_connected', 'unit_connected')
+   * @param {boolean} progressData.completed - Whether onboarding is fully completed
+   * @returns {Promise<Object>} API response
+   */
+  async updateOnboardingProgress(progressData) {
+    try {
+      console.log('🔄 UserService: Updating onboarding progress:', progressData);
+
+      const payload = {
+        onboardingStep: progressData.currentStep,
+        onboardingCompleted: progressData.completed || false
+      };
+
+      // Try multiple route variations
+      const routesToTry = [
+        { method: 'put', path: '/users/onboarding/progress' },
+        { method: 'patch', path: '/users/onboarding/progress' },
+        { method: 'put', path: '/users/onboarding' },
+        { method: 'patch', path: '/users/onboarding' }
+      ];
+
+      let response;
+      let lastError;
+
+      for (const route of routesToTry) {
+        try {
+          console.log(`🔄 UserService: Trying ${route.method.toUpperCase()} ${route.path}...`);
+          response = await apiClient[route.method](route.path, payload);
+          console.log(`✅ UserService: Success with ${route.method.toUpperCase()} ${route.path}`);
+          break;
+        } catch (error) {
+          lastError = error;
+          const status = error.response?.status;
+          if (status !== 404 && status !== 405) {
+            console.error(`❌ UserService: Non-404/405 error with ${route.method.toUpperCase()} ${route.path}:`, status);
+            throw error;
+          }
+          console.log(`⚠️ UserService: ${route.method.toUpperCase()} ${route.path} returned ${status || 'unknown'}, trying next route...`);
+        }
+      }
+
+      if (!response) {
+        console.warn('⚠️ UserService: All onboarding progress routes failed, using fallback');
+        // Fallback: try updating via profile endpoint
+        return await this.updateProfile({
+          onboarding_step: progressData.currentStep,
+          onboarding_completed: progressData.completed || false
+        });
+      }
+
+      const result = (response?.data && response.data.data !== undefined)
+        ? response.data.data
+        : response?.data;
+
+      console.log('✅ UserService: Onboarding progress updated successfully:', result);
+
+      return {
+        success: true,
+        data: result
+      };
+    } catch (error) {
+      console.error('❌ UserService: Onboarding progress update failed:', error);
+
+      const errorMessage = error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        error?.message ||
+        'Failed to update onboarding progress';
+
+      return {
+        success: false,
+        error: errorMessage
+      };
+    }
+  }
+
+  /**
+   * Get onboarding progress
+   * @returns {Promise<Object>} API response with onboarding progress
+   */
+  async getOnboardingProgress() {
+    try {
+      console.log('🔄 UserService: Fetching onboarding progress');
+
+      // Try multiple route variations
+      const routesToTry = [
+        '/users/onboarding/progress',
+        '/users/onboarding',
+        '/users/profile' // Fallback to profile which should include onboarding data
+      ];
+
+      let response;
+      let lastError;
+
+      for (const route of routesToTry) {
+        try {
+          console.log(`🔄 UserService: Trying GET ${route}...`);
+          response = await apiClient.get(route);
+          console.log(`✅ UserService: Success with GET ${route}`);
+          break;
+        } catch (error) {
+          lastError = error;
+          const status = error.response?.status;
+          if (status !== 404 && status !== 405) {
+            console.error(`❌ UserService: Non-404/405 error with GET ${route}:`, status);
+            throw error;
+          }
+          console.log(`⚠️ UserService: GET ${route} returned ${status || 'unknown'}, trying next route...`);
+        }
+      }
+
+      if (!response) {
+        // Fallback: get from profile
+        const profileResponse = await this.getProfile();
+        if (profileResponse.success) {
+          return {
+            success: true,
+            data: {
+              currentStep: profileResponse.data?.onboarding_step || profileResponse.data?.onboardingStep || null,
+              completed: profileResponse.data?.onboarding_completed || profileResponse.data?.onboardingCompleted || false
+            }
+          };
+        }
+        throw lastError || new Error('Failed to fetch onboarding progress');
+      }
+
+      const result = (response?.data && response.data.data !== undefined)
+        ? response.data.data
+        : response?.data;
+
+      // Normalize the response
+      const normalized = {
+        currentStep: result?.onboarding_step || result?.onboardingStep || result?.currentStep || null,
+        completed: result?.onboarding_completed || result?.onboardingCompleted || result?.completed || false
+      };
+
+      console.log('✅ UserService: Onboarding progress fetched successfully:', normalized);
+
+      return {
+        success: true,
+        data: normalized
+      };
+    } catch (error) {
+      console.error('❌ UserService: Onboarding progress fetch failed:', error);
+
+      const errorMessage = error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        error?.message ||
+        'Failed to fetch onboarding progress';
+
+      return {
+        success: false,
+        error: errorMessage
+      };
+    }
+  }
+
+  /**
+   * Mark onboarding as completed
+   * @returns {Promise<Object>} API response
+   */
+  async completeOnboarding() {
+    try {
+      console.log('🔄 UserService: Marking onboarding as completed');
+
+      return await this.updateOnboardingProgress({
+        currentStep: 'completed',
+        completed: true
+      });
+    } catch (error) {
+      console.error('❌ UserService: Failed to complete onboarding:', error);
+      return {
+        success: false,
+        error: error?.message || 'Failed to complete onboarding'
+      };
+    }
+  }
 }
 
 // Export a singleton instance

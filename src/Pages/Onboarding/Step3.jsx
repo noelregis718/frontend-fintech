@@ -4,17 +4,23 @@ import { CreditCard, CheckCircle, Lock } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import PlaidLink from '../../components/plaid/PlaidLink';
 import { useAuth } from '../../services/auth/AuthContext';
+import { trackOnboardingProgress } from '../../utils/onboardingProgress';
 
 export default function OnboardingStep3() {
   const navigate = useNavigate();
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   const [isConnected, setIsConnected] = useState(false);
 
   // Success handler for PlaidLink component
-  const handlePlaidSuccess = (data, metadata) => {
+  const handlePlaidSuccess = async (data, metadata) => {
     console.log('✅ Plaid connection successful:', data, metadata);
     setIsConnected(true);
     toast.success(`Successfully connected ${metadata?.institution?.name || 'bank account'}! You can now continue to the next step.`);
+    
+    // Track bank connection progress
+    if (user) {
+      await trackOnboardingProgress('bank_connected', user, false);
+    }
   };
 
   // Error handler for PlaidLink component
@@ -33,7 +39,11 @@ export default function OnboardingStep3() {
   };
 
   // Handle continue button click - now allows skipping
-  const handleContinue = () => {
+  const handleContinue = async () => {
+    // Track step3 progress
+    if (user) {
+      await trackOnboardingProgress('step3', user, false);
+    }
     navigate('/onboarding/step-4');
   };
   return (

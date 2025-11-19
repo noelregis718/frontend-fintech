@@ -55,6 +55,7 @@ import BudgetAdjustmentModal from '../components/budget/BudgetAdjustmentModal';
 import { createPortal } from 'react-dom';
 import { toast } from 'react-hot-toast';
 import { InsightsService } from '../services/api/insightsService';
+import { TransactionService } from '../services/api/transactionService';
 
 // Helper function for currency formatting (without dollar sign)
 const formatCurrencyHelper = (amount) => {
@@ -352,6 +353,7 @@ export default function Budget() {
   const [selectedPeriod1, setSelectedPeriod1] = useState('thisMonth');
   const [selectedPeriod2, setSelectedPeriod2] = useState('lastMonth');
   const [compareData, setCompareData] = useState(null);
+  const [compareLoading, setCompareLoading] = useState(false);
   const [dropdown1Open, setDropdown1Open] = useState(false);
   const [dropdown2Open, setDropdown2Open] = useState(false);
 
@@ -503,9 +505,15 @@ export default function Budget() {
     const backendBudgetRaw = backendBudget?.amount ?? backendBudget?.totalAmount ?? backendBudget?.totalBudget ?? backendBudget?.budgetAmount;
     const backendBudgetAmount = parseFloat(backendBudgetRaw);
 
-    const budgetAmount = Number.isFinite(backendBudgetAmount) && backendBudgetAmount > 0
-      ? backendBudgetAmount
-      : 0;
+    // Only use budget amount if it's valid AND we have a backend budget record (user has created a budget)
+    // Also check if budget has categories - if no categories exist, treat as "no budget" (likely a default/fallback value)
+    const hasCategories = backendCategories && Array.isArray(backendCategories) && backendCategories.length > 0;
+    const isRealBudget = backendBudget?.id && 
+                        Number.isFinite(backendBudgetAmount) && 
+                        backendBudgetAmount > 0 && 
+                        hasCategories; // Only consider it a real budget if it has categories
+    
+    const budgetAmount = isRealBudget ? backendBudgetAmount : 0;
 
     const totalSpentRaw = backendSummary?.totalSpent ?? backendSummary?.budget?.totalSpent ?? backendSummary?.spent;
     const backendTotalSpent = parseFloat(totalSpentRaw) || 0;
@@ -745,41 +753,11 @@ export default function Budget() {
     // Only use user profile budget if no backend budget exists
     // Don't use Plaid balance as fallback
     if (!backendBudget) {
-      try {
-        const settings = {
-          monthlyBudget: user?.monthly_budget || user?.monthlyBudget || null,
-          flexSpendBudget: user?.flex_spend_budget || user?.flexSpendBudget || null
-        };
-
-        if (!settings.monthlyBudget && (user?.monthlyIncome ?? 0) > 0) {
-          settings.monthlyBudget = user.monthlyIncome;
-        }
-
-        // Removed Plaid balance fallback - only use actual budget or user monthly income
-        // Never use Plaid balance as a budget fallback
-
-        if (!settings.flexSpendBudget && settings.monthlyBudget != null) {
-          settings.flexSpendBudget = settings.monthlyBudget;
-        }
-
-        // Only set if we have actual values, not null/0
-        if (settings.monthlyBudget != null && settings.monthlyBudget > 0) {
-          setUserBudgetSettings(settings);
-        } else {
-          // Set to null/0 when no budget exists
-          setUserBudgetSettings({
-            monthlyBudget: 0,
-            flexSpendBudget: 0
-          });
-        }
-      } catch (e) {
-        console.error('Error deriving budget settings:', e);
-        // Set to 0 if error
-        setUserBudgetSettings({
-          monthlyBudget: 0,
-          flexSpendBudget: 0
-        });
-      }
+      // Set to 0 when no budget exists - no fallbacks
+      setUserBudgetSettings({
+        monthlyBudget: 0,
+        flexSpendBudget: 0
+      });
     }
   }, [isAuthenticated, user, backendBudget]);
 
@@ -879,9 +857,9 @@ export default function Budget() {
       // Debug: Log Plaid balance
       console.log('ðŸ" Budget: calculateBudgetData called with plaidTotalBalance =', plaidTotalBalance);
 
-      // Use default values if userBudgetSettings is not available
-      const MONTHLY_BUDGET = userBudgetSettings?.monthlyBudget || 0;
-      const FLEX_SPEND_BUDGET = userBudgetSettings?.flexSpendBudget || 0;
+      // Only use actual backend budget values - no fallbacks
+      const MONTHLY_BUDGET = (userBudgetSettings?.monthlyBudget && backendBudget?.id) ? userBudgetSettings.monthlyBudget : 0;
+      const FLEX_SPEND_BUDGET = (userBudgetSettings?.flexSpendBudget && backendBudget?.id) ? userBudgetSettings.flexSpendBudget : 0;
 
       const now = new Date();
       const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
@@ -1935,7 +1913,8 @@ export default function Budget() {
   // Calculate income allocation (Income â†' Expenses â†' Bills â†' Savings)
   useEffect(() => {
     if (!plaidLoading && !billsLoading && !transactionsLoading) {
-      const monthlyIncome = (user?.monthlyIncome ?? plaidTotalBalance ?? 0) || 0;
+      // Only use actual user income - no Plaid balance fallback
+      const monthlyIncome = user?.monthlyIncome || 0;
 
       // Calculate total expenses from transactions and receipts (current month)
       const now = new Date();
@@ -2302,8 +2281,171 @@ export default function Budget() {
     return { startDate, endDate };
   };
 
-  // Calculate spending for a specific period
-  const calculatePeriodData = (period) => {
+  // Fetch period data from API
+  const fetchPeriodDataFromAPI = async (period) => {
+    const { startDate, endDate } = getDateRangeForPeriod(period);
+    const startDateStr = startDate.toISOString().split('T')[0];
+    const endDateStr = endDate.toISOString().split('T')[0];
+
+    try {
+      // Fetch transactions from API
+      const transactionsResponse = await TransactionService.getTransactions({
+        startDate: startDateStr,
+        endDate: endDateStr,
+        type: 'expense' // Only get expenses for spending comparison
+      });
+
+      const apiTransactions = transactionsResponse?.data?.data || transactionsResponse?.data?.transactions || [];
+      
+      // Use API transactions if available, otherwise fall back to local
+      const transactionsList = apiTransactions.length > 0 ? apiTransactions : (Array.isArray(transactions) ? transactions : []);
+
+      // Filter transactions by date range (in case API doesn't filter properly)
+      const periodTransactions = transactionsList.filter(tx => {
+        const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+        return txDate >= startDate && txDate <= endDate;
+      });
+
+      // Filter receipts (still use local data as receipts API may be separate)
+      const periodReceipts = Array.isArray(receipts) ? receipts.filter(receipt => {
+        const receiptDate = new Date(receipt.uploadDate || receipt.createdAt || receipt.date);
+        return receiptDate >= startDate && receiptDate <= endDate;
+      }) : [];
+
+      // Filter bills - count all active recurring bills
+      const periodBills = Array.isArray(bills) ? bills.filter(bill => {
+        const isActive = bill.status !== 'cancelled' && bill.is_recurring !== false;
+        const frequency = bill.frequency || 'monthly';
+
+        // For monthly bills, always include them
+        if (frequency === 'monthly' && isActive) {
+          return true;
+        }
+
+        // For other frequencies, check if they fall in period
+        const billDate = new Date(bill.dueDate || bill.date || bill.createdAt);
+        return billDate >= startDate && billDate <= endDate && isActive;
+      }) : [];
+
+      // Track receipts already in transactions
+      const receiptIdsInTransactions = new Set();
+      periodTransactions.forEach(tx => {
+        if (tx.receipt_id || tx.isReceipt) {
+          receiptIdsInTransactions.add(tx.receipt_id || tx.id);
+        }
+        // Also check if transaction description matches receipt amount/merchant
+        if (tx.description) {
+          periodReceipts.forEach(receipt => {
+            const txAmount = Math.abs(parseFloat(tx.amount) || 0);
+            const receiptAmount = Math.abs(parseFloat(receipt.amount) || 0);
+            // If amounts match and dates are close, likely same transaction
+            if (Math.abs(txAmount - receiptAmount) < 0.01) {
+              receiptIdsInTransactions.add(receipt.id || receipt._id);
+            }
+          });
+        }
+      });
+
+      // Calculate spending
+      const txSpending = periodTransactions.reduce((sum, tx) => {
+        const amount = parseFloat(tx.amount) || 0;
+        // Count expenses (negative amounts or type === 'expense')
+        if (tx.type === 'expense' || amount < 0) {
+          return sum + Math.abs(amount);
+        }
+        return sum;
+      }, 0);
+
+      const receiptSpending = periodReceipts.reduce((sum, receipt) => {
+        const receiptId = receipt.id || receipt._id;
+        if (!receiptIdsInTransactions.has(receiptId)) {
+          const amount = Math.abs(parseFloat(receipt.amount) || 0);
+          return sum + amount;
+        }
+        return sum;
+      }, 0);
+
+      const billSpending = periodBills.reduce((sum, bill) => {
+        const amount = Math.abs(parseFloat(bill.amount) || 0);
+        return sum + amount;
+      }, 0);
+
+      const totalSpending = txSpending + receiptSpending + billSpending;
+
+      // Calculate category breakdown
+      const categoryMap = {};
+      const transactionCountMap = {};
+
+      periodTransactions.forEach(tx => {
+        const amount = parseFloat(tx.amount) || 0;
+        // Count expenses (negative amounts or type === 'expense')
+        if (tx.type === 'expense' || amount < 0) {
+          const category = tx.category || tx.subcategory || 'Other';
+          categoryMap[category] = (categoryMap[category] || 0) + Math.abs(amount);
+
+          if (!transactionCountMap[category]) {
+            transactionCountMap[category] = new Set();
+          }
+          transactionCountMap[category].add(tx.id || tx._id);
+        }
+      });
+
+      periodReceipts.forEach(receipt => {
+        const receiptId = receipt.id || receipt._id;
+        if (!receiptIdsInTransactions.has(receiptId)) {
+          const amount = Math.abs(parseFloat(receipt.amount) || 0);
+          const category = receipt.category || receipt.vendorName || 'Receipts';
+          categoryMap[category] = (categoryMap[category] || 0) + amount;
+
+          if (!transactionCountMap[category]) {
+            transactionCountMap[category] = new Set();
+          }
+          transactionCountMap[category].add(receiptId);
+        }
+      });
+
+      periodBills.forEach(bill => {
+        const amount = parseFloat(bill.amount) || 0;
+        const category = bill.category || bill.name || bill.vendor || 'Bills';
+        categoryMap[category] = (categoryMap[category] || 0) + Math.abs(amount);
+
+        if (!transactionCountMap[category]) {
+          transactionCountMap[category] = new Set();
+        }
+        transactionCountMap[category].add(bill.id || bill._id);
+      });
+
+      const categories = Object.entries(categoryMap)
+        .map(([name, amount]) => ({
+          name,
+          amount,
+          percentage: totalSpending > 0 ? (amount / totalSpending) * 100 : 0,
+          transactionCount: transactionCountMap[name] ? transactionCountMap[name].size : 0
+        }))
+        .sort((a, b) => b.amount - a.amount)
+        .slice(0, 10);
+
+      return {
+        totalSpending,
+        transactionCount: periodTransactions.length,
+        receiptCount: periodReceipts.length,
+        billCount: periodBills.length,
+        categories,
+        breakdown: {
+          transactions: txSpending,
+          receipts: receiptSpending,
+          bills: billSpending
+        }
+      };
+    } catch (error) {
+      console.error(`❌ Error fetching period data for ${period}:`, error);
+      // Fall back to local calculation if API fails
+      return calculatePeriodDataLocal(period);
+    }
+  };
+
+  // Calculate spending for a specific period (local fallback)
+  const calculatePeriodDataLocal = (period) => {
     const { startDate, endDate } = getDateRangeForPeriod(period);
     const transactionsList = Array.isArray(transactions) ? transactions : [];
 
@@ -2446,28 +2588,42 @@ export default function Budget() {
     };
   };
 
-  // Handle comparison calculation
-  const handleCompare = () => {
-    if (!transactions || !userBudgetSettings) return;
+  // Handle comparison calculation with live API data
+  const handleCompare = async () => {
+    if (!userBudgetSettings) {
+      toast.error('Budget settings not loaded. Please try again.');
+      return;
+    }
 
-    const data1 = calculatePeriodData(selectedPeriod1);
-    const data2 = calculatePeriodData(selectedPeriod2);
+    setCompareLoading(true);
+    try {
+      // Fetch data for both periods in parallel
+      const [data1, data2] = await Promise.all([
+        fetchPeriodDataFromAPI(selectedPeriod1),
+        fetchPeriodDataFromAPI(selectedPeriod2)
+      ]);
 
-    const spendingChange = data2.totalSpending > 0
-      ? ((data1.totalSpending - data2.totalSpending) / data2.totalSpending) * 100
-      : (data1.totalSpending > 0 ? 100 : null);
+      const spendingChange = data2.totalSpending > 0
+        ? ((data1.totalSpending - data2.totalSpending) / data2.totalSpending) * 100
+        : (data1.totalSpending > 0 ? 100 : null);
 
-    setCompareData({
-      period1: {
-        name: getPeriodName(selectedPeriod1),
-        ...data1
-      },
-      period2: {
-        name: getPeriodName(selectedPeriod2),
-        ...data2
-      },
-      spendingChange
-    });
+      setCompareData({
+        period1: {
+          name: getPeriodName(selectedPeriod1),
+          ...data1
+        },
+        period2: {
+          name: getPeriodName(selectedPeriod2),
+          ...data2
+        },
+        spendingChange
+      });
+    } catch (error) {
+      console.error('❌ Error comparing periods:', error);
+      toast.error('Failed to fetch comparison data. Please try again.');
+    } finally {
+      setCompareLoading(false);
+    }
   };
 
   // Get period display name
@@ -2487,7 +2643,7 @@ export default function Budget() {
 
   // Recalculate comparison when selections change
   useEffect(() => {
-    if (isCompareModalOpen && transactions && userBudgetSettings) {
+    if (isCompareModalOpen && userBudgetSettings) {
       handleCompare();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2701,7 +2857,7 @@ export default function Budget() {
   }, [transactions]);
   
   const currentMonthSpending = useMemo(() => {
-    return calculatePeriodData('thisMonth');
+    return calculatePeriodDataLocal('thisMonth');
   }, [transactions, receipts, bills]);
 
   const { incomeTotal: computedIncomeTotal, expenseTotal: computedExpenseTotal } = useMemo(() => {
@@ -2738,13 +2894,7 @@ export default function Budget() {
   const expenseFromTransactions =
     computedExpenseTotal > 0 ? computedExpenseTotal : 0;
 
-  const fallbackAllocated = parseFloat(
-    backendSummary?.totalBudget ??
-      backendBudget?.totalAmount ??
-      backendBudget?.amount ??
-      backendBudget?.budgetAmount ??
-      0
-  ) || 0;
+  // No fallback values - only use actual backend budget data
 
   const categoriesForOverview = useMemo(() => {
     const palette = ['#3B82F6', '#22C55E', '#8B5CF6', '#F97316', '#EC4899', '#F59E0B'];
@@ -2865,20 +3015,20 @@ export default function Budget() {
   // Calculate totals from categories for Spending Overview
   const totalAllocatedFromCategories = useMemo(() => {
     if (categoriesForOverview.length === 0) {
-      // Fallback to main budget if no categories
-      return budgetData.totalBudget && budgetData.totalBudget > 0
+      // No fallback - only use actual budget if backend budget exists
+      return (budgetData.totalBudget && budgetData.totalBudget > 0 && backendBudget?.id)
         ? budgetData.totalBudget
-        : fallbackAllocated;
+        : 0;
     }
     // Sum of all category budgets
     return categoriesForOverview.reduce((sum, category) => {
       return sum + (category.allocated || 0);
     }, 0);
-  }, [categoriesForOverview, budgetData.totalBudget, fallbackAllocated]);
+  }, [categoriesForOverview, budgetData.totalBudget, backendBudget?.id]);
 
   const totalSpentFromCategories = useMemo(() => {
     if (categoriesForOverview.length === 0) {
-      // Fallback to current spending if no categories
+      // No fallback - only use actual spending data
       return (currentMonthSpending?.totalSpending || 0) > 0
         ? currentMonthSpending.totalSpending
         : (budgetData.currentSpending || expenseFromTransactions || 0);
@@ -2889,12 +3039,19 @@ export default function Budget() {
     }, 0);
   }, [categoriesForOverview, currentMonthSpending, budgetData.currentSpending, expenseFromTransactions]);
 
-  const totalAllocated =
-    totalAllocatedFromCategories > 0
-      ? totalAllocatedFromCategories
-      : (budgetData.totalBudget && budgetData.totalBudget > 0
-          ? budgetData.totalBudget
-          : fallbackAllocated);
+  // Only show allocated budget if user has actually created a budget - no fallbacks
+  const totalAllocated = (() => {
+    // First check if there are category budgets
+    if (totalAllocatedFromCategories > 0) {
+      return totalAllocatedFromCategories;
+    }
+    // Then check if budgetData has a valid budget (only if backend budget exists)
+    if (budgetData.totalBudget && budgetData.totalBudget > 0 && backendBudget?.id) {
+      return budgetData.totalBudget;
+    }
+    // No fallback - return 0 if no budget exists
+    return 0;
+  })();
 
   const totalExpensesForOverview = totalSpentFromCategories;
 
@@ -2975,7 +3132,8 @@ export default function Budget() {
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 size="default"
-                variant="secondary"
+                variant="outline"
+                className="bg-white text-black border border-purple-200 hover:bg-purple-50"
                 onClick={async () => {
                   // Refresh summary data before opening modal
                   if (fetchSummary) {
@@ -3014,7 +3172,16 @@ export default function Budget() {
               <Button
                 size="default"
                 variant="outline"
-                className="bg-white text-purple-600 border border-purple-200 hover:bg-purple-50"
+                className="bg-white text-black border border-purple-200 hover:bg-purple-50"
+                onClick={() => setIsCompareModalOpen(true)}
+              >
+                <BarChart3 className="w-4 h-4" />
+                <span>Compare</span>
+              </Button>
+              <Button
+                size="default"
+                variant="outline"
+                className="bg-white text-black border border-purple-200 hover:bg-purple-50"
                 onClick={handleBudgetButtonClick}
                 disabled={isOpeningBudgetModal}
               >
@@ -3107,10 +3274,8 @@ export default function Budget() {
               <CardContent className="space-y-4 pt-0">
                 {categoriesForOverview.length > 0 ? (
                   categoriesForOverview.map((category, index) => {
-                    // Always use allocated budget amount, fallback to spent only if no allocation
-                    const displayAllocated = category.allocated > 0 
-                      ? category.allocated 
-                      : (category.spent > 0 ? category.spent : 0);
+                    // Only use allocated budget amount - no fallback to spent
+                    const displayAllocated = category.allocated > 0 ? category.allocated : 0;
                     const safeAllocated = displayAllocated > 0 ? displayAllocated : 1;
                     const progressValue = safeAllocated > 0 ? (category.spent / safeAllocated) * 100 : 0;
                     
@@ -3699,6 +3864,13 @@ export default function Budget() {
 
               {/* Modal Content */}
               <div className="flex-1 overflow-y-auto p-6">
+                {compareLoading ? (
+                  <div className="flex flex-col items-center justify-center py-12">
+                    <Loader2 className="w-8 h-8 animate-spin text-purple-600 mb-4" />
+                    <p className="text-gray-600">Loading comparison data from your bank accounts...</p>
+                  </div>
+                ) : (
+                  <>
                 {/* Period Selection */}
                 <div className="grid grid-cols-2 gap-4 mb-6">
                   {/* Period 1 Dropdown */}
@@ -3924,6 +4096,8 @@ export default function Budget() {
                   <div className="flex items-center justify-center py-12">
                     <Loader2 className="h-8 w-8 animate-spin text-purple-600" />
                   </div>
+                )}
+                  </>
                 )}
               </div>
 

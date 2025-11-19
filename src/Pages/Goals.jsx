@@ -249,15 +249,97 @@ export default function Goals() {
       if (editingGoal) {
         await updateGoal(editingGoal.id, goalData);
         toast.success('Goal updated successfully!');
+        resetForm();
+        fetchAnalytics();
       } else {
-        await createGoal(goalData);
-        toast.success('Goal created successfully!');
-      }
+        // Create the goal and get the response
+        const createResponse = await SavingsGoalService.createGoal({
+          title: goalData.title,
+          description: goalData.description,
+          targetAmount: parseFloat(goalData.target_amount),
+          currentAmount: parseFloat(goalData.current_amount || 0),
+          targetDate: goalData.target_date,
+          category: goalData.category,
+          priority: goalData.priority,
+          monthlyContribution: parseFloat(goalData.monthly_contribution),
+          autoContribute: goalData.autoContribute || false,
+          contributionSource: goalData.contributionSource || 'checking'
+        });
 
-      resetForm();
-      
-      // Refresh analytics data
-      fetchAnalytics();
+        // Extract goal ID from response
+        let goalId = null;
+        if (createResponse?.data?.success && createResponse?.data?.data) {
+          goalId = createResponse.data.data.id || createResponse.data.data._id;
+        } else if (createResponse?.data?.goal) {
+          goalId = createResponse.data.goal.id || createResponse.data.goal._id;
+        } else if (createResponse?.data?.id) {
+          goalId = createResponse.data.id;
+        }
+
+        if (goalId) {
+          // Automatically create unit account for the new goal
+          try {
+            await SavingsGoalService.createUnitAccount(goalId);
+            // Small delay to ensure unit account is fully processed
+            await new Promise(resolve => setTimeout(resolve, 300));
+            toast.success('Goal created successfully! Unit account created.');
+          } catch (unitError) {
+            console.error('Failed to create unit account:', unitError);
+            // Still show success for goal creation, but warn about unit account
+            toast.success('Goal created successfully!');
+            toast.error('Unit account creation failed. You can create it manually from the goal details.');
+          }
+        } else {
+          toast.success('Goal created successfully!');
+          console.warn('Could not extract goal ID from response:', createResponse);
+        }
+
+        // Refresh the goals list to get the updated data
+        await refetch();
+        
+        // Wait a moment for the state to update, then find and open the goal
+        setTimeout(() => {
+          // Try to get goal data from response first
+          let newlyCreatedGoal = null;
+          
+          if (createResponse?.data?.success && createResponse?.data?.data) {
+            newlyCreatedGoal = createResponse.data.data;
+          } else if (createResponse?.data?.goal) {
+            newlyCreatedGoal = createResponse.data.goal;
+          }
+          
+          // If not in response, find it in the refreshed list
+          if (!newlyCreatedGoal && goalId) {
+            const currentGoalList = Array.isArray(goals) ? goals : [];
+            newlyCreatedGoal = currentGoalList.find(g => 
+              (g.id === goalId || g._id === goalId) ||
+              (g.title === goalData.title && Math.abs(g.target_amount - parseFloat(goalData.target_amount)) < 0.01)
+            );
+          }
+          
+          if (newlyCreatedGoal) {
+            // Open the modal with the newly created goal
+            setSelectedGoal(newlyCreatedGoal);
+            setIsGoalModalOpen(true);
+          } else if (goalId) {
+            // If we have the ID but couldn't find the goal, try fetching it directly
+            SavingsGoalService.getGoalById(goalId)
+              .then(response => {
+                const goal = response?.data?.success ? response.data.data : response?.data;
+                if (goal) {
+                  setSelectedGoal(goal);
+                  setIsGoalModalOpen(true);
+                }
+              })
+              .catch(err => {
+                console.error('Failed to fetch newly created goal:', err);
+              });
+          }
+        }, 500);
+
+        resetForm();
+        fetchAnalytics();
+      }
     } catch (error) {
       console.error("Error saving goal:", error);
       setFormError('Failed to save goal. Please try again.');

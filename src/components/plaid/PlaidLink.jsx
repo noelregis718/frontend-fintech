@@ -71,7 +71,23 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 					count: 500
 				};
 
-				await Promise.allSettled(Array.from(itemIds).map(itemId => PlaidService.syncItemTransactions(itemId, payload)));
+				const syncResults = await Promise.allSettled(Array.from(itemIds).map(itemId => PlaidService.syncItemTransactions(itemId, payload)));
+				
+				// Check if any sync was successful
+				const hasSuccessfulSync = syncResults.some(result => result.status === 'fulfilled' && result.value?.success);
+				
+				// Auto-refresh balances after successful sync
+				if (hasSuccessfulSync) {
+					try {
+						console.log('🔄 PlaidLink: Refreshing balances after transaction sync...');
+						if (financialDataContext?.refetchPlaid) {
+							await financialDataContext.refetchPlaid();
+						}
+						console.log('✅ PlaidLink: Balances refreshed after sync');
+					} catch (error) {
+						console.warn('⚠️ PlaidLink: Failed to refresh balances after sync:', error);
+					}
+				}
 			}
 		} catch (error) {
 			console.error('❌ PlaidLink: Failed to sync transactions after link:', error);

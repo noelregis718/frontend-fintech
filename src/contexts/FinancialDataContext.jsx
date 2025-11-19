@@ -150,6 +150,7 @@ const fetchPlaidTransactions = async () => {
 
     const syncResults = await Promise.all(syncPromises);
     const transactionMap = new Map();
+    let hasSuccessfulSync = false;
 
     syncResults.forEach(({ result, error, item }) => {
       const itemId = item?.item_id || item?.id;
@@ -157,6 +158,8 @@ const fetchPlaidTransactions = async () => {
         console.warn(`⚠️ FinancialDataContext: Sync failed for item ${itemId}:`, error || result?.error);
         return;
       }
+
+      hasSuccessfulSync = true;
 
       const transactions = annotateTransactions(
         extractTransactionsFromPayload(result.data),
@@ -174,6 +177,17 @@ const fetchPlaidTransactions = async () => {
         }
       });
     });
+
+    // Auto-refresh balances after successful sync
+    if (hasSuccessfulSync) {
+      try {
+        console.log('🔄 FinancialDataContext: Refreshing balances after transaction sync...');
+        await BalanceService.getBalanceSummary();
+        console.log('✅ FinancialDataContext: Balances refreshed after sync');
+      } catch (error) {
+        console.warn('⚠️ FinancialDataContext: Failed to refresh balances after sync:', error);
+      }
+    }
 
     const allTransactions = Array.from(transactionMap.values()).sort((a, b) => {
       const dateA = new Date(a.date || a.createdAt || a.transaction_date || 0);
@@ -257,7 +271,9 @@ export const FinancialDataProvider = ({ children }) => {
     queryFn: fetchPlaidBalance,
     enabled: queriesEnabled,
     staleTime: 60 * 1000,
-    cacheTime: 5 * 60 * 1000
+    cacheTime: 5 * 60 * 1000,
+    refetchInterval: 5 * 60 * 1000, // Auto-refresh every 5 minutes
+    refetchIntervalInBackground: true // Continue refreshing even when tab is in background
   });
 
   const plaidItemsQuery = useQuery({
@@ -336,15 +352,25 @@ export const FinancialDataProvider = ({ children }) => {
     plaidDerivedData: plaidBalanceQuery.data?.derivedData || {},
     plaidLoading: plaidBalanceQuery.isFetching,
     plaidError: plaidBalanceQuery.error?.message || null,
-    refetchPlaid: () => invalidate(['financial', 'plaid-balance']),
+    refetchPlaid: async () => {
+      // Invalidate and refetch balances
+      await queryClient.invalidateQueries({ queryKey: ['financial', 'plaid-balance'] });
+      await plaidBalanceQuery.refetch();
+    },
 
     transactions: allTransactions,
     transactionsLoading: plaidTransactionsQuery.isFetching || receiptsQuery.isFetching,
     transactionsError: plaidTransactionsQuery.error?.message || receiptsQuery.error?.message || null,
-    refetchTransactions: () => Promise.all([
-      invalidate(['financial', 'transactions']),
-      invalidate(['financial', 'receipts'])
-    ]),
+    refetchTransactions: async () => {
+      // Invalidate transactions and receipts, and also refresh balances
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['financial', 'transactions'] }),
+        queryClient.invalidateQueries({ queryKey: ['financial', 'receipts'] }),
+        queryClient.invalidateQueries({ queryKey: ['financial', 'plaid-balance'] })
+      ]);
+      // Refetch balances after transaction sync
+      await plaidBalanceQuery.refetch();
+    },
 
     plaidItems: plaidItemsQuery.data || [],
     plaidItemsLoading: plaidItemsQuery.isFetching,
@@ -366,7 +392,11 @@ export const FinancialDataProvider = ({ children }) => {
     recurringError: recurringQuery.error?.message || null,
     refetchRecurring: () => invalidate(['financial', 'recurring']),
 
-    refetchAll: () => invalidate(['financial']),
+    refetchAll: async () => {
+      // Invalidate all financial queries and refetch balances
+      await queryClient.invalidateQueries({ queryKey: ['financial'] });
+      await plaidBalanceQuery.refetch();
+    },
 
     isLoading: [
       plaidBalanceQuery.isFetching,

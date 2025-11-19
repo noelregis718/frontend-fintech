@@ -1,9 +1,12 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../services/auth/AuthContext';
+import { trackOnboardingProgress } from '../../utils/onboardingProgress';
 import { ChevronDown } from 'lucide-react';
 
 export default function OnboardingStep2() {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [monthlyIncome, setMonthlyIncome] = useState('5,000');
   const [payFrequency, setPayFrequency] = useState('Monthly');
   const [risk, setRisk] = useState('Moderate – Balanced approach');
@@ -11,7 +14,7 @@ export default function OnboardingStep2() {
   const [isPayFrequencyOpen, setIsPayFrequencyOpen] = useState(false);
 
   // Save income data to localStorage when continue is clicked
-  const handleContinue = () => {
+  const handleContinue = async () => {
     // Convert income string to number (remove commas and dollar signs)
     const incomeValue = parseFloat(monthlyIncome.replace(/[,$]/g, ''));
     
@@ -28,6 +31,11 @@ export default function OnboardingStep2() {
       console.log('Income data saved:', incomeData);
     } catch (error) {
       console.error('Error saving income data:', error);
+    }
+    
+    // Track progress before navigating
+    if (user) {
+      await trackOnboardingProgress('step2', user, false);
     }
     
     navigate('/onboarding/step-3');
