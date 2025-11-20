@@ -96,10 +96,10 @@ export default function Pricing() {
         </div>
 
         {/* Hero Section */}
-        <main className="px-12 md:px-24 pt-16 pb-8 relative z-10">
-        <div className="max-w-6xl mx-auto">
+        <main className="px-6 md:px-10 lg:px-12 pt-16 pb-8 relative z-10">
+        <div className="max-w-7xl mx-auto">
           {/* Top Banner */}
-          <div className="text-center mb-6">
+          <div className="text-center mb-6 lg:mx-12">
             <div className="inline-flex items-center space-x-2 bg-purple-50 text-purple-700 px-5 py-2.5 rounded-full mb-8 transition-all duration-300 hover:bg-purple-100 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer">
               <Zap className="w-5 h-5" />
               <span className="font-medium">14-day free trial on all paid plans</span>
@@ -107,7 +107,7 @@ export default function Pricing() {
           </div>
 
           {/* Main Headline */}
-          <div className="text-center mb-10">
+          <div className="text-center mb-10 lg:mx-12">
             <h1 className="text-4xl md:text-5xl font-bold mb-5">
               <span className="text-gray-900">Choose your Financial</span>
               <br />
@@ -119,7 +119,7 @@ export default function Pricing() {
           </div>
 
           {/* Billing Toggle */}
-          <div className="flex justify-center items-center space-x-4 mb-12">
+          <div className="flex justify-center items-center space-x-4 mb-12 lg:mx-12">
             <span className={`text-base ${billingPeriod === 'monthly' ? 'text-gray-900' : 'text-gray-500'}`}>
               Monthly
             </span>
@@ -148,7 +148,7 @@ export default function Pricing() {
           </div>
 
           {/* Pricing Cards */}
-          <div className="grid md:grid-cols-3 gap-6 mb-16">
+          <div className="grid md:grid-cols-3 gap-6 mb-16 lg:mx-12">
             {/* Free Plan */}
             <div className="bg-white rounded-2xl p-6 shadow-lg border border-gray-200">
               <div className="text-center mb-6">
@@ -249,7 +249,7 @@ export default function Pricing() {
                 </div>
                 <button 
                   onClick={() => navigate('/signup')}
-                  className="w-full px-5 py-2.5 bg-purple-600 text-white rounded-xl font-semibold hover:bg-purple-700 transition-colors"
+                  className="w-full px-5 py-2.5 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-xl font-semibold hover:from-purple-700 hover:to-purple-900 transition-all"
                 >
                   Start Pro Trial
                 </button>
@@ -382,7 +382,7 @@ export default function Pricing() {
           </div>
 
           {/* Feature Comparison Table */}
-          <div className="mb-20">
+          <div className="mb-20 lg:mx-12">
             <div className="text-center mb-8">
               <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-3">Compare All Features</h2>
               <p className="text-base md:text-lg text-gray-600">See exactly what's included in each plan.</p>
@@ -526,8 +526,8 @@ export default function Pricing() {
           </div>
 
           {/* FAQ Section */}
-          <section className="mb-16 px-2 md:px-4">
-            <div className="max-w-7xl mx-auto">
+          <section className="mb-16">
+            <div className="max-w-7xl mx-auto lg:mx-12">
               <div className="flex flex-col lg:flex-row gap-12 lg:gap-20">
                 {/* Left Content Block */}
                 <div className="flex-1">
@@ -593,7 +593,7 @@ export default function Pricing() {
           </section>
 
           {/* CTA Section */}
-          <div className="bg-gradient-to-r from-purple-600 to-pink-600 rounded-2xl p-8 text-center mb-0">
+          <div className="bg-gradient-to-r from-purple-600 to-pink-600 rounded-2xl p-8 text-center mb-0 lg:mx-12">
             <h2 className="text-3xl md:text-4xl font-bold text-white mb-5">
               Ready to Take Control of Your Finances?
             </h2>

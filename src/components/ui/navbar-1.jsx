@@ -39,7 +39,7 @@ const Navbar1 = () => {
           >
             <img src="/ankfin-logo.png" alt="Ankfin" className="w-8 h-8 object-contain" />
           </motion.div>
-          <span className="text-lg font-semibold text-gray-900">Ankfin</span>
+          <span className="text-lg font-semibold bg-gradient-to-r from-purple-600 to-purple-800 bg-clip-text text-transparent">Ankfin</span>
         </button>
 
         <nav className="hidden md:flex items-center space-x-8">

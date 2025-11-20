@@ -61,7 +61,7 @@ export default function Features() {
         </div>
 
         {/* Hero Section */}
-        <main className="px-6 md:px-10 pt-32 pb-2 relative z-10 min-h-[600px]">
+        <main className="px-6 md:px-10 lg:px-12 pt-32 pb-2 relative z-10 min-h-[600px]">
           <div className="max-w-4xl mx-auto">
             <div className="text-center">
               {/* Main Headline */}
@@ -75,7 +75,7 @@ export default function Features() {
               <p className="text-base md:text-lg text-gray-600 mb-8 leading-relaxed max-w-2xl mx-auto">
                 Explore Ankfin's powerful features designed to make financial
                 <br />
-                management simple, intuitive, and mobile-friendly.
+                management simple, intuitive, and user-friendly.
               </p>
 
               {/* CTA Buttons */}
@@ -101,12 +101,12 @@ export default function Features() {
       </div>
 
       {/* Two Column Section - Phone and Content */}
-      <section className="px-6 md:px-10 pt-2 pb-20 bg-white">
+      <section className="px-6 md:px-10 lg:px-12 pt-2 pb-20 bg-white">
         <div className="max-w-7xl mx-auto">
           <div className="grid lg:grid-cols-2 gap-16 items-stretch">
             {/* Left Column - Phone Image */}
-            <div className="relative flex justify-center lg:justify-end">
-              <div className="relative w-full max-w-sm lg:max-w-md lg:mr-12">
+            <div className="relative flex justify-center lg:justify-start">
+              <div className="relative w-full max-w-sm lg:max-w-md lg:ml-12">
                 <div className="relative rounded-3xl overflow-hidden border border-gray-200 shadow-2xl">
                   <img 
                     src="/3.png" 
@@ -118,14 +118,14 @@ export default function Features() {
             </div>
 
             {/* Right Column - Content */}
-            <div className="flex flex-col h-full space-y-4">
+            <div className="flex flex-col h-full space-y-4 lg:mr-12">
               {/* Title Block */}
               <div className="space-y-4">
                 <h2 className="text-4xl md:text-5xl font-bold text-gray-900 leading-tight">
                   Track, plan, and master<br />your finances
                 </h2>
                 <p className="text-base text-gray-600 leading-relaxed">
-                  Manage your money easily with Ankfin—set budgets, monitor expenses,<br />and achieve savings goals, all in one seamless app experience.
+                  Manage your money easily with Ankfin set budgets, monitor expenses,<br />and achieve savings goals, all in one seamless experience.
                 </p>
               </div>
 
@@ -147,10 +147,10 @@ export default function Features() {
       </section>
 
       {/* Smart Savings Section */}
-      <section className="px-8 md:px-20 py-16 bg-white">
-        <div className="max-w-[95%] mx-auto">
+      <section className="px-6 md:px-10 lg:px-12 py-16 bg-white">
+        <div className="max-w-7xl mx-auto lg:mx-auto">
           {/* Section Header */}
-          <header className="text-center mb-12">
+          <header className="text-center mb-12 lg:mx-12">
             <div className="inline-flex items-center space-x-2 bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-full mb-6">
               <div className="w-2 h-2 bg-purple-600 rounded"></div>
               <span className="text-sm font-medium">Smart Savings</span>
@@ -164,7 +164,7 @@ export default function Features() {
           </header>
 
           {/* Bento Grid Layout */}
-          <div className="grid md:grid-cols-6 gap-6">
+          <div className="grid md:grid-cols-6 gap-6 lg:mx-12">
             {/* Top Row - 3 equal images */}
             {/* Savings Goals - 10.png */}
             <img src="/10.png" alt="Savings Goals" className="w-full h-auto md:col-span-2 rounded-xl hover:scale-105 transition-transform duration-300 cursor-pointer" />
@@ -186,9 +186,9 @@ export default function Features() {
       </section>
 
       {/* CTA Section */}
-      <section className="px-8 md:px-20 py-12 bg-gray-50">
-        <div className="max-w-[95%] mx-auto">
-          <div className="max-w-2xl">
+      <section className="px-6 md:px-10 lg:px-12 py-12 bg-gray-50">
+        <div className="max-w-7xl mx-auto">
+          <div className="max-w-2xl lg:mx-12">
             <h2 className="text-2xl md:text-3xl font-bold text-gray-900 mb-3 leading-tight">
               Smart savings made simple.
             </h2>

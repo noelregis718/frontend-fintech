@@ -82,7 +82,7 @@ const Footer7 = ({
                   className="h-8 w-auto object-contain"
                 />
               </button>
-              <h2 className="text-xl font-semibold text-gray-900">{logo.title}</h2>
+              <h2 className="text-xl font-semibold bg-gradient-to-r from-purple-600 to-purple-800 bg-clip-text text-transparent">{logo.title}</h2>
             </div>
             <p className="max-w-[70%] text-sm text-gray-600">
               {description}

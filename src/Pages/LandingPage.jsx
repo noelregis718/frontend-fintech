@@ -111,9 +111,9 @@ export default function LandingPage() {
       </div>
 
       {/* Expense Tracking Section */}
-      <section className="px-6 py-16 bg-white overflow-hidden">
+      <section className="px-6 md:px-10 lg:px-12 py-16 bg-white overflow-hidden">
         <div className="max-w-7xl mx-auto">
-          <div className="grid lg:grid-cols-2 gap-12 items-center">
+          <div className="grid lg:grid-cols-2 gap-12 items-center lg:mx-12">
             {/* Left Column - Content */}
             <div>
               {/* Header Stack */}
@@ -186,9 +186,9 @@ export default function LandingPage() {
       </section>
 
       {/* Multi-Account Sync Section */}
-      <section className="px-6 py-16 bg-white overflow-hidden">
+      <section className="px-6 md:px-10 lg:px-12 py-16 bg-white overflow-hidden">
         <div className="max-w-7xl mx-auto">
-          <div className="grid lg:grid-cols-2 gap-12 items-center">
+          <div className="grid lg:grid-cols-2 gap-12 items-center lg:mx-12">
             {/* Left Column - Image */}
             <div className="relative order-2 lg:order-1">
               <div className="relative rounded-xl overflow-hidden shadow-lg">
@@ -261,9 +261,9 @@ export default function LandingPage() {
       </section>
 
       {/* Custom Budgets Section */}
-      <section className="px-6 py-16 bg-white overflow-hidden">
+      <section className="px-6 md:px-10 lg:px-12 py-16 bg-white overflow-hidden">
         <div className="max-w-7xl mx-auto">
-          <div className="grid lg:grid-cols-2 gap-12 items-center">
+          <div className="grid lg:grid-cols-2 gap-12 items-center lg:mx-12">
             {/* Left Column - Content */}
             <div>
               {/* Header Stack */}

@@ -53,7 +53,7 @@ function VerticalMarquee({
 }
 
 const marqueeItems = [
-  "Budget Management",
+  "Bills Management",
   "Expense Tracking",
   "Multi-Account Sync",
   "Custom Budgets",
@@ -61,6 +61,8 @@ const marqueeItems = [
   "Goal Buckets",
   "AI Financial Insights",
   "Automated Savings",
+  "Marketplace",
+  "Agentic Chat",
 ];
 
 export default function CTAWithVerticalMarquee({ onGetStarted, onScheduleDemo }) {
@@ -97,9 +99,9 @@ export default function CTAWithVerticalMarquee({ onGetStarted, onScheduleDemo })
   }, []);
 
   return (
-    <div className="min-h-[600px] bg-purple-50 text-gray-900 flex items-center justify-center px-6 py-12 overflow-hidden">
+    <div className="min-h-[600px] bg-purple-50 text-gray-900 flex items-center justify-center px-6 md:px-10 lg:px-12 py-12 overflow-hidden">
       <div className="w-full max-w-7xl animate-fade-in-up">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-24 items-center">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-24 items-center lg:mx-12">
           {/* Left Marquee */}
           <div ref={marqueeRef} className="relative h-[600px] lg:h-[700px] flex items-center justify-center animate-fade-in-up [animation-delay:400ms] lg:order-1">
             <div className="relative w-full h-full">

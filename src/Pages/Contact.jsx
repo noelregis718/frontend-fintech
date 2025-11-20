@@ -91,10 +91,10 @@ export default function Contact() {
         </div>
 
         {/* Main Content */}
-        <main className="px-8 md:px-16 py-12 relative z-10">
-        <div className="max-w-6xl mx-auto">
+        <main className="px-6 md:px-10 lg:px-12 py-12 relative z-10">
+        <div className="max-w-7xl mx-auto">
           {/* Hero Section */}
-          <div className="text-center mb-12">
+          <div className="text-center mb-12 lg:mx-12">
             <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold mb-6">
               <span className="text-gray-900">Let's talk about your</span>
               <br />
@@ -107,7 +107,7 @@ export default function Contact() {
           </div>
 
           {/* Two Column Layout */}
-          <div className="grid lg:grid-cols-2 gap-12">
+          <div className="grid lg:grid-cols-2 gap-12 lg:mx-12">
             {/* Left Column - Contact Form */}
             <div>
               <h2 className="text-2xl font-bold text-gray-900 mb-3">Send us a Message</h2>
@@ -383,7 +383,7 @@ export default function Contact() {
                   <h3 className="text-xl font-bold text-gray-900">Security Notice</h3>
                 </div>
                 <p className="text-gray-700 leading-relaxed mt-3">
-                  We take your privacy seriously. All communications are encrypted and we never share your personal information with third parties. For security-related inquiries, please use our secure contact form above.
+                  We take your privacy seriously. All communications are encrypted and we never share your personal information with third parties. For security-related inquiries, please use our secure contact form.
                 </p>
               </div>
             </div>
