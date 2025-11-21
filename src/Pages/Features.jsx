@@ -81,7 +81,7 @@ export default function Features() {
               {/* CTA Buttons */}
               <div className="flex flex-col sm:flex-row items-center justify-center gap-4 mt-8">
                 <button
-                  onClick={() => navigate('/contact')}
+                  onClick={() => window.open('https://cal.com/noel-regis/30min', '_blank', 'noopener,noreferrer')}
                   className="px-8 py-3 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-xl font-semibold text-base hover:from-purple-700 hover:to-purple-900 transition-all flex items-center space-x-2 shadow-lg hover:shadow-xl"
                 >
                   <span>Schedule Meeting</span>
@@ -100,47 +100,43 @@ export default function Features() {
         </main>
       </div>
 
-      {/* Two Column Section - Phone and Content */}
+      {/* Finance Simple Section */}
       <section className="px-6 md:px-10 lg:px-12 pt-2 pb-20 bg-white">
         <div className="max-w-7xl mx-auto">
-          <div className="grid lg:grid-cols-2 gap-16 items-stretch">
-            {/* Left Column - Phone Image */}
-            <div className="relative flex justify-center lg:justify-start">
-              <div className="relative w-full max-w-sm lg:max-w-md lg:ml-12">
-                <div className="relative rounded-3xl overflow-hidden border border-gray-200 shadow-2xl">
-                  <img 
-                    src="/3.png" 
-                    alt="Mobile App" 
-                    className="w-full h-auto object-cover object-center-top block"
-                  />
-                </div>
-              </div>
+          <h2 className="text-center text-3xl md:text-4xl lg:text-5xl font-bold leading-tight mb-12" style={{ color: 'rgb(11, 7, 7)' }}>
+            Making Finance simple & accessible.<br />Fewer tools. Better results.
+          </h2>
+          
+          {/* Image Grid */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-6xl mx-auto items-start">
+            {/* Image 1 */}
+            <div className="w-full flex flex-col pt-4 md:pt-6 pb-8 md:pb-12">
+              <img 
+                decoding="auto"
+                src="/1.png" 
+                alt="Feature Image" 
+                className="w-full h-auto rounded-xl hover:scale-105 transition-transform duration-300 cursor-pointer"
+              />
             </div>
-
-            {/* Right Column - Content */}
-            <div className="flex flex-col h-full space-y-4 lg:mr-12">
-              {/* Title Block */}
-              <div className="space-y-4">
-                <h2 className="text-4xl md:text-5xl font-bold text-gray-900 leading-tight">
-                  Track, plan, and master<br />your finances
-                </h2>
-                <p className="text-base text-gray-600 leading-relaxed">
-                  Manage your money easily with Ankfin set budgets, monitor expenses,<br />and achieve savings goals, all in one seamless experience.
-                </p>
-              </div>
-
-              {/* Second Image - Aligned with master line */}
-              <div className="flex justify-start">
-                <div className="relative w-full max-w-lg lg:max-w-xl">
-                  <div className="relative rounded-3xl overflow-hidden border border-gray-200 shadow-2xl">
-                    <img 
-                      src="/6.png" 
-                      alt="Mobile App" 
-                      className="w-full h-auto object-cover object-center-top block"
-                    />
-                  </div>
-                </div>
-              </div>
+            
+            {/* Image 2 - 4.png in center */}
+            <div className="w-full rounded-xl overflow-hidden flex items-center justify-center" style={{ aspectRatio: 'auto' }}>
+              <img 
+                decoding="auto"
+                src="/4.png" 
+                alt="Feature Image" 
+                className="w-full h-auto rounded-xl hover:scale-105 transition-transform duration-300 cursor-pointer object-contain max-h-full"
+              />
+            </div>
+            
+            {/* Image 3 */}
+            <div className="w-full flex flex-col pt-4 md:pt-6 pb-8 md:pb-12">
+              <img 
+                decoding="auto"
+                src="/2.png" 
+                alt="Feature Image" 
+                className="w-full h-auto rounded-xl hover:scale-105 transition-transform duration-300 cursor-pointer"
+              />
             </div>
           </div>
         </div>
@@ -151,16 +147,9 @@ export default function Features() {
         <div className="max-w-7xl mx-auto lg:mx-auto">
           {/* Section Header */}
           <header className="text-center mb-12 lg:mx-12">
-            <div className="inline-flex items-center space-x-2 bg-white border border-gray-300 text-gray-700 px-4 py-2 rounded-full mb-6">
-              <div className="w-2 h-2 bg-purple-600 rounded"></div>
-              <span className="text-sm font-medium">Smart Savings</span>
-            </div>
             <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold text-gray-900 mb-4">
-              Optimize Your Savings Journey
-            </h2>
-            <p className="text-base md:text-lg text-gray-600 max-w-2xl mx-auto">
               Whether it's a vacation or an emergency fund,<br />we'll help you get there faster.
-            </p>
+            </h2>
           </header>
 
           {/* Bento Grid Layout */}

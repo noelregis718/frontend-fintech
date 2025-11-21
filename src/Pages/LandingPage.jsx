@@ -339,7 +339,7 @@ export default function LandingPage() {
       <section className="w-full">
         <CTAWithVerticalMarquee
           onGetStarted={() => navigate('/signup')}
-          onScheduleDemo={() => navigate('/demo')}
+          onScheduleDemo={() => window.open('https://cal.com/noel-regis/30min', '_blank', 'noopener,noreferrer')}
         />
       </section>
 

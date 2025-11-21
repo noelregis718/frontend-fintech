@@ -35,10 +35,10 @@ const Footer7 = ({
   ],
   description = "We're here to assist you! Whether you have a question, need guidance, or want to learn more about our AI-powered financial management solutions.",
   socialLinks = [
-    { icon: <FaInstagram className="size-5" />, href: "#", label: "Instagram" },
+    { icon: <FaInstagram className="size-5" />, href: "https://www.instagram.com/ankfin.ai/", label: "Instagram" },
     { icon: <FaFacebook className="size-5" />, href: "#", label: "Facebook" },
-    { icon: <FaTwitter className="size-5" />, href: "#", label: "Twitter" },
-    { icon: <FaLinkedin className="size-5" />, href: "#", label: "LinkedIn" },
+    { icon: <FaTwitter className="size-5" />, href: "https://x.com/Ankfin_?s=20", label: "Twitter" },
+    { icon: <FaLinkedin className="size-5" />, href: "https://www.linkedin.com/company/ankfin/", label: "LinkedIn" },
   ],
   copyright = "© 2025 AnkFin. All rights reserved.",
   legalLinks = [
