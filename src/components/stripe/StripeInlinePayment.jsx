@@ -29,7 +29,7 @@ function StripeInlinePaymentContent({
   const [isProcessing, setIsProcessing] = useState(false);
   const [isElementReady, setIsElementReady] = useState(false);
   const [elementError, setElementError] = useState(null);
-  
+
   // Debug: Log stripe and elements status
   useEffect(() => {
     console.log('🔍 StripeInlinePaymentContent - Stripe/Elements status:', {
@@ -40,7 +40,7 @@ function StripeInlinePaymentContent({
       timestamp: new Date().toISOString()
     });
   }, [stripe, elements]);
-  
+
   // Debug: Log stripe and elements status
   useEffect(() => {
     console.log('🔍 StripeInlinePaymentContent - Stripe/Elements status:', {
@@ -87,7 +87,7 @@ function StripeInlinePaymentContent({
 
       // Get payment intent ID - try multiple sources
       let intentId = propPaymentIntentId;
-      
+
       // If not provided as prop, try to extract from client secret
       // Client secret format: pi_xxx_secret_yyy
       if (!intentId) {
@@ -127,7 +127,7 @@ function StripeInlinePaymentContent({
 
       if (result.success) {
         console.log('✅ Payment confirmed successfully:', result.data);
-        
+
         if (onPaymentSuccess) {
           onPaymentSuccess({
             billId: bill.id,
@@ -198,12 +198,12 @@ function StripeInlinePaymentContent({
             <h3 className="text-base font-semibold text-gray-900 mb-3">Payment Method</h3>
             <div className="border-2 border-gray-200 rounded-lg p-5 bg-white" style={{ minHeight: '280px' }}>
               {(() => {
-                console.log('🔍 PaymentElement render check:', { 
-                  stripe: !!stripe, 
+                console.log('🔍 PaymentElement render check:', {
+                  stripe: !!stripe,
                   elements: !!elements,
-                  isElementReady 
+                  isElementReady
                 });
-                
+
                 if (!stripe || !elements) {
                   return (
                     <div className="flex items-center justify-center py-8">
@@ -214,16 +214,16 @@ function StripeInlinePaymentContent({
                     </div>
                   );
                 }
-                
+
                 // Show error if PaymentElement failed to load
                 if (elementError) {
-                  const isClientSecretMismatch = elementError?.type === 'invalid_request_error' && 
-                                                 elementError?.param === 'client_secret' &&
-                                                 elementError?.message?.includes('does not match');
-                  const isMockError = elementError?.type === 'validation_error' || 
-                                     elementError?.code === 'resource_missing' ||
-                                     elementError?.message?.includes('400');
-                  
+                  const isClientSecretMismatch = elementError?.type === 'invalid_request_error' &&
+                    elementError?.param === 'client_secret' &&
+                    elementError?.message?.includes('does not match');
+                  const isMockError = elementError?.type === 'validation_error' ||
+                    elementError?.code === 'resource_missing' ||
+                    elementError?.message?.includes('400');
+
                   return (
                     <div className="flex flex-col items-center justify-center py-8 px-4">
                       <div className="text-red-600 mb-2">
@@ -235,9 +235,9 @@ function StripeInlinePaymentContent({
                         Payment form failed to load
                       </p>
                       <p className="text-gray-600 text-sm text-center">
-                        {isClientSecretMismatch 
+                        {isClientSecretMismatch
                           ? 'The payment intent from the server is invalid. Please contact support or try again.'
-                          : isMockError 
+                          : isMockError
                             ? 'Mock payment intents are not supported. Please use a real backend that creates actual Stripe payment intents.'
                             : 'Please try refreshing the page or contact support if the issue persists.'}
                       </p>
@@ -259,14 +259,14 @@ function StripeInlinePaymentContent({
                     </div>
                   );
                 }
-                
+
                 console.log('✅ Rendering PaymentElement - stripe and elements are ready');
                 console.log('🔍 PaymentElement render details:', {
                   stripe: !!stripe,
                   elements: !!elements,
                   paymentIntentId: propPaymentIntentId
                 });
-                
+
                 return (
                   <div id="stripe-payment-element-container" className="w-full">
                     <PaymentElement
@@ -292,9 +292,9 @@ function StripeInlinePaymentContent({
                           }
                         }
                       }}
-                      onReady={() => { 
+                      onReady={() => {
                         console.log('✅ PaymentElement is ready and rendered');
-                        setIsElementReady(true); 
+                        setIsElementReady(true);
                       }}
                       onLoaderStart={() => {
                         console.log('🔄 PaymentElement loader started');
@@ -312,12 +312,12 @@ function StripeInlinePaymentContent({
                           status: error?.status
                         });
                         setElementError(error);
-                        
+
                         // Check for client secret mismatch error
-                        if (error?.type === 'invalid_request_error' && 
-                            error?.param === 'client_secret' &&
-                            error?.message?.includes('client_secret') &&
-                            error?.message?.includes('does not match')) {
+                        if (error?.type === 'invalid_request_error' &&
+                          error?.param === 'client_secret' &&
+                          error?.message?.includes('client_secret') &&
+                          error?.message?.includes('does not match')) {
                           console.error('❌ CRITICAL: Client secret mismatch - The client secret does not match any PaymentIntent in Stripe');
                           console.error('❌ This usually means:');
                           console.error('   1. The backend returned an invalid client secret');
@@ -330,8 +330,6 @@ function StripeInlinePaymentContent({
                   </div>
                 );
               })()}
-            </div>
-          </div>
             </div>
           </div>
 
@@ -404,10 +402,10 @@ export function StripeInlinePayment({
   }, [bill?.id]); // Removed clientSecret from dependencies to prevent re-runs
 
   const handleCreatePaymentIntent = async () => {
-    if (!bill || !bill.id) { 
+    if (!bill || !bill.id) {
       console.warn('⚠️ No bill or bill.id provided');
-      setIsLoading(false); 
-      return; 
+      setIsLoading(false);
+      return;
     }
 
     console.log('🔄 Creating payment intent for bill:', bill.id);
@@ -416,7 +414,7 @@ export function StripeInlinePayment({
     try {
       const result = await createPaymentIntent(bill.id);
       console.log('📦 Payment intent result:', result);
-      
+
       if (result && result.success && result.data && result.data.clientSecret) {
         console.log('✅ Client secret received:', result.data.clientSecret.substring(0, 20) + '...');
         setClientSecret(result.data.clientSecret);
