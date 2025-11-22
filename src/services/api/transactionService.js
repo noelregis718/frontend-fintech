@@ -51,14 +51,16 @@ export class TransactionService {
 		console.log('🚀 TransactionService.getTransactions - Calling real backend:', url);
 		const response = await apiClient.get(url);
 		console.log('✅ TransactionService.getTransactions - Response:', response.data);
-		return response;
+
+		// Return response.data which contains { success: true, data: { transactions: [], pagination: {} } }
+		return response.data;
 	}
 
 	static async getTransactionById(id) {
 		console.log('🚀 TransactionService.getTransactionById - Calling real backend:', id);
 		const response = await apiClient.get(`/transactions/${id}`);
 		console.log('✅ TransactionService.getTransactionById - Response:', response.data);
-		return response;
+		return response.data;
 	}
 
 	static async createTransaction(data) {
@@ -94,7 +96,7 @@ export class TransactionService {
 
 			const response = await apiClient.post('/transactions', payload);
 			console.log('✅ TransactionService.createTransaction - Response:', response.data);
-			return response;
+			return response.data;
 		} catch (error) {
 			console.error('❌ TransactionService.createTransaction - Error:', error.response?.data || error.message);
 			throw error;
@@ -111,7 +113,7 @@ export class TransactionService {
 
 			const response = await apiClient.put(`/transactions/${id}`, backendData);
 			console.log('✅ TransactionService.updateTransaction - Response:', response.data);
-			return response;
+			return response.data;
 		} catch (error) {
 			console.error('❌ TransactionService.updateTransaction - Error:', error.response?.data || error.message);
 			throw error;
@@ -202,7 +204,7 @@ export class TransactionService {
 		try {
 			const response = await apiClient.delete(`/transactions/${id}`);
 			console.log('✅ TransactionService.deleteTransaction - Response:', response.data);
-			return response;
+			return response.data;
 		} catch (error) {
 			console.error('❌ TransactionService.deleteTransaction - Error:', error.response?.data || error.message);
 			throw error;
@@ -215,7 +217,7 @@ export class TransactionService {
 		console.log('🚀 TransactionService.getTransactionStatistics - Calling real backend:', `/transactions/statistics${query ? `?${query}` : ''}`);
 		const response = await apiClient.get(`/transactions/statistics${query ? `?${query}` : ''}`);
 		console.log('✅ TransactionService.getTransactionStatistics - Response:', response.data);
-		return response;
+		return response.data;
 	}
 
 	static async getSpendingByCategory(params = {}) {
@@ -223,7 +225,7 @@ export class TransactionService {
 		console.log('🚀 TransactionService.getSpendingByCategory - Calling real backend:', `/transactions/spending-by-category${query ? `?${query}` : ''}`);
 		const response = await apiClient.get(`/transactions/spending-by-category${query ? `?${query}` : ''}`);
 		console.log('✅ TransactionService.getSpendingByCategory - Response:', response.data);
-		return response;
+		return response.data;
 	}
 
 	static async getTransactionTrends(params = {}) {
@@ -231,7 +233,7 @@ export class TransactionService {
 		console.log('🚀 TransactionService.getTransactionTrends - Calling real backend:', `/transactions/trends${query ? `?${query}` : ''}`);
 		const response = await apiClient.get(`/transactions/trends${query ? `?${query}` : ''}`);
 		console.log('✅ TransactionService.getTransactionTrends - Response:', response.data);
-		return response;
+		return response.data;
 	}
 
 	// AI and Automation
@@ -240,7 +242,7 @@ export class TransactionService {
 		try {
 			const response = await apiClient.post('/transactions/ai-categorize');
 			console.log('✅ TransactionService.aiCategorizeTransactions - Response:', response.data);
-			return response;
+			return response.data;
 		} catch (error) {
 			console.error('❌ TransactionService.aiCategorizeTransactions - Error:', error.response?.data || error.message);
 			throw error;
@@ -252,7 +254,7 @@ export class TransactionService {
 		try {
 			const response = await apiClient.post(`/transactions/${id}/ai-categorize`);
 			console.log('✅ TransactionService.aiCategorizeTransaction - Response:', response.data);
-			return response;
+			return response.data;
 		} catch (error) {
 			console.error('❌ TransactionService.aiCategorizeTransaction - Error:', error.response?.data || error.message);
 			throw error;
@@ -273,7 +275,7 @@ export class TransactionService {
 
 			const response = await apiClient.post('/transactions/bulk-categorize', backendData);
 			console.log('✅ TransactionService.bulkCategorize - Response:', response.data);
-			return response;
+			return response.data;
 		} catch (error) {
 			console.error('❌ TransactionService.bulkCategorize - Error:', error.response?.data || error.message);
 			throw error;
@@ -290,7 +292,7 @@ export class TransactionService {
 
 			const response = await apiClient.post('/transactions/bulk-update', backendData);
 			console.log('✅ TransactionService.bulkUpdateTransactions - Response:', response.data);
-			return response;
+			return response.data;
 		} catch (error) {
 			console.error('❌ TransactionService.bulkUpdateTransactions - Error:', error.response?.data || error.message);
 			throw error;
@@ -303,7 +305,7 @@ export class TransactionService {
 		console.log('🚀 TransactionService.getDuplicateTransactions - Calling real backend:', `/transactions/duplicates${query ? `?${query}` : ''}`);
 		const response = await apiClient.get(`/transactions/duplicates${query ? `?${query}` : ''}`);
 		console.log('✅ TransactionService.getDuplicateTransactions - Response:', response.data);
-		return response;
+		return response.data;
 	}
 
 	static async splitTransaction(id, splitData) {
@@ -316,7 +318,7 @@ export class TransactionService {
 
 			const response = await apiClient.post(`/transactions/${id}/split`, backendData);
 			console.log('✅ TransactionService.splitTransaction - Response:', response.data);
-			return response;
+			return response.data;
 		} catch (error) {
 			console.error('❌ TransactionService.splitTransaction - Error:', error.response?.data || error.message);
 			throw error;
@@ -333,7 +335,7 @@ export class TransactionService {
 
 			const response = await apiClient.post('/transactions/search/advanced', backendData);
 			console.log('✅ TransactionService.advancedSearch - Response:', response.data);
-			return response;
+			return response.data;
 		} catch (error) {
 			console.error('❌ TransactionService.advancedSearch - Error:', error.response?.data || error.message);
 			throw error;
@@ -346,7 +348,7 @@ export class TransactionService {
 		console.log('🚀 TransactionService.exportTransactions - Calling real backend:', `/transactions/export?${query}`);
 		const response = await apiClient.get(`/transactions/export?${query}`);
 		console.log('✅ TransactionService.exportTransactions - Response:', response.data);
-		return response;
+		return response.data;
 	}
 }
 
