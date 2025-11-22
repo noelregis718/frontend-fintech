@@ -6,6 +6,12 @@ const publishableKey = keyFromVite || ENV.stripePublishableKey;
 
 const isValidKey = !!publishableKey && (publishableKey.startsWith('pk_test_') || publishableKey.startsWith('pk_live_'));
 
+console.log('🔑 Stripe Configuration:', {
+	hasKey: !!publishableKey,
+	keyPrefix: publishableKey ? publishableKey.substring(0, 10) + '...' : 'none',
+	isValid: isValidKey
+});
+
 export const STRIPE_CONFIG = {
 	publishableKey,
 	options: {

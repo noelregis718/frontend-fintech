@@ -146,12 +146,24 @@ function StripeInlinePaymentContent({
                       }
                     }
                   }}
-                  onReady={() => { setIsElementReady(true); }}
+                  onReady={() => { 
+                    console.log('✅ Stripe PaymentElement is ready');
+                    setIsElementReady(true); 
+                  }}
+                  onLoadError={(error) => {
+                    console.error('❌ Stripe PaymentElement load error:', error);
+                  }}
                 />
               ) : (
                 <div className="flex items-center justify-center py-8">
                   <Loader2 className="w-5 h-5 animate-spin text-purple-600 mr-2" />
                   <span className="text-gray-600">Loading payment form...</span>
+                  {/* Debug info */}
+                  {process.env.NODE_ENV === 'development' && (
+                    <div className="text-xs text-gray-400 mt-2">
+                      Stripe: {stripe ? '✅' : '❌'} | Elements: {elements ? '✅' : '❌'}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -218,19 +230,29 @@ export function StripeInlinePayment({
   }, [bill?.id, clientSecret]);
 
   const handleCreatePaymentIntent = async () => {
-    if (!bill || !bill.id) { setIsLoading(false); return; }
+    if (!bill || !bill.id) { 
+      console.warn('⚠️ No bill or bill.id provided');
+      setIsLoading(false); 
+      return; 
+    }
 
+    console.log('🔄 Creating payment intent for bill:', bill.id);
     setIsLoading(true);
 
     try {
       const result = await createPaymentIntent(bill.id);
+      console.log('📦 Payment intent result:', result);
+      
       if (result && result.success && result.data && result.data.clientSecret) {
+        console.log('✅ Client secret received:', result.data.clientSecret.substring(0, 20) + '...');
         setClientSecret(result.data.clientSecret);
         setIsLoading(false);
       } else {
+        console.error('❌ Invalid payment intent response:', result);
         setIsLoading(false);
       }
-    } catch (_) {
+    } catch (error) {
+      console.error('❌ Error creating payment intent:', error);
       setIsLoading(false);
     }
   };
