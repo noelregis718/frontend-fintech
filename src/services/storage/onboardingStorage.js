@@ -107,12 +107,17 @@ export function getCurrentOnboardingStep(user) {
 export function getOnboardingRedirectRoute(user, progressData = null) {
 	if (!user) return '/signup?tab=signup';
 	
-	// Check if onboarding is completed
+	// First check if onboarding is completed from backend data (most reliable)
+	if (progressData?.completed === true) {
+		return '/app'; // Go to dashboard
+	}
+	
+	// Also check user object for completion status
 	if (hasCompletedOnboarding(user)) {
 		return '/app'; // Go to dashboard
 	}
 	
-	// Get current step
+	// Get current step from backend data first, then fallback to user object
 	const currentStep = progressData?.currentStep || getCurrentOnboardingStep(user);
 	
 	// Map steps to routes
@@ -125,8 +130,8 @@ export function getOnboardingRedirectRoute(user, progressData = null) {
 		'step5': '/onboarding/step-5',
 		'step6': '/onboarding/step-6',
 		'step7': '/onboarding/step-7',
-		'bank_connected': '/onboarding/step-1', // After bank connection, continue with onboarding
-		'unit_connected': '/onboarding/step-1', // After unit connection, continue with onboarding
+		'bank_connected': '/onboarding/step-4', // After bank connection, go to step 4
+		'unit_connected': '/onboarding/step-5', // After unit connection, go to step 5
 		'completed': '/app'
 	};
 	

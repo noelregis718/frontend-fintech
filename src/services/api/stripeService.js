@@ -59,10 +59,14 @@ export class StripeService {
 		try {
 			const returnUrl = this.getReturnUrl();
 
+			console.log('🚀 StripeService.createPaymentIntent - Request:', { billId, returnUrl });
+
 			const response = await apiClient.post('/stripe/payments/create-intent', {
 				billId: billId,
 				return_url: returnUrl
 			});
+
+			console.log('📦 StripeService.createPaymentIntent - Raw response:', JSON.stringify(response.data, null, 2));
 
 			// Validate response data
 			if (!response.data) {
@@ -73,9 +77,28 @@ export class StripeService {
 			// So we need to access response.data.data.clientSecret
 			const paymentData = response.data.data || response.data;
 
+			console.log('🚀 StripeService.createPaymentIntent - Payment data:', paymentData);
+
 			if (!paymentData.clientSecret) {
+				console.error('❌ Missing clientSecret in payment data:', {
+					responseData: response.data,
+					paymentData: paymentData,
+					keys: Object.keys(paymentData)
+				});
 				throw new Error('Missing client secret in response');
 			}
+
+			// Validate client secret format
+			// Stripe client secrets should be in format: pi_xxx_secret_yyy
+			const clientSecretPattern = /^pi_[a-zA-Z0-9]+_secret_[a-zA-Z0-9]+$/;
+			if (!clientSecretPattern.test(paymentData.clientSecret)) {
+				console.error('❌ Invalid client secret format:', paymentData.clientSecret);
+				console.error('❌ Expected format: pi_xxx_secret_yyy');
+				console.error('❌ Full payment data:', JSON.stringify(paymentData, null, 2));
+				throw new Error('Invalid client secret format received from server');
+			}
+
+			console.log('✅ StripeService.createPaymentIntent - Client secret format validated');
 
 			return {
 				success: true,

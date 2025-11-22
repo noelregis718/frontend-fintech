@@ -432,10 +432,12 @@ function Bills() {
     }
   }, [bills, isAuthenticated]);
 
-  // Fetch saved payment methods when authenticated
+  // Fetch saved payment methods when authenticated - only once
+  const hasFetchedPaymentMethods = useRef(false);
   useEffect(() => {
-    if (isAuthenticated && !authLoading) {
+    if (isAuthenticated && !authLoading && !hasFetchedPaymentMethods.current) {
       console.log('🔄 User authenticated, fetching saved payment methods...');
+      hasFetchedPaymentMethods.current = true;
       fetchSavedPaymentMethods();
     }
   }, [isAuthenticated, authLoading]);

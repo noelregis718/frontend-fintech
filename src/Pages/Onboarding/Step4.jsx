@@ -1,8 +1,9 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { User, DollarSign, Target, TrendingUp, Calendar, MapPin, Phone, Shield, Briefcase, FileText } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../../services/auth/AuthContext';
+import { hasCompletedOnboarding, getOnboardingRedirectRoute } from '../../services/storage/onboardingStorage';
 import userService from '../../services/api/userService';
 import { trackOnboardingProgress } from '../../utils/onboardingProgress';
 import DatePicker from '../../components/ui/datePicker';
@@ -10,9 +11,63 @@ import ModernDropdown from '../../components/ui/modernDropdown';
 
 export default function OnboardingStep4() {
   const navigate = useNavigate();
-  const { user, updateUser } = useAuth();
+  const { user, updateUser, isAuthenticated } = useAuth();
   const [loading, setLoading] = useState(false);
+  const [checkingProgress, setCheckingProgress] = useState(true);
   const [attemptedSubmit, setAttemptedSubmit] = useState(false);
+
+  // Fetch onboarding progress and redirect if needed
+  useEffect(() => {
+    const checkProgress = async () => {
+      if (!isAuthenticated || !user) {
+        navigate('/signup?tab=signup');
+        return;
+      }
+
+      try {
+        const progressResponse = await userService.getOnboardingProgress();
+        
+        if (progressResponse.success && progressResponse.data) {
+          const { currentStep: step, completed } = progressResponse.data;
+
+          if (completed || progressResponse.data?.completed === true) {
+            navigate('/app');
+            return;
+          }
+
+          // If user is on a different step, redirect them
+          // Allow both step4 and unit_connected to stay on step4 page
+          if (step && step !== 'step4' && step !== 'unit_connected') {
+            const redirectRoute = getOnboardingRedirectRoute(user, progressResponse.data);
+            if (redirectRoute !== '/onboarding/step-4') {
+              navigate(redirectRoute);
+              return;
+            }
+          }
+          
+          // If user has already completed step4 and moved forward, redirect to next step
+          if (step && ['step5', 'step6', 'step7'].includes(step)) {
+            const redirectRoute = getOnboardingRedirectRoute(user, progressResponse.data);
+            if (redirectRoute !== '/onboarding/step-4') {
+              navigate(redirectRoute);
+              return;
+            }
+          }
+        }
+      } catch (error) {
+        console.error('❌ Failed to fetch onboarding progress:', error);
+        const completed = hasCompletedOnboarding(user);
+        if (completed) {
+          navigate('/app');
+          return;
+        }
+      } finally {
+        setCheckingProgress(false);
+      }
+    };
+
+    checkProgress();
+  }, [isAuthenticated, user, navigate]);
   
   // Form state
   const [formData, setFormData] = useState({
@@ -389,9 +444,8 @@ const normalizePostalCodeForUnit = (postalCode) => {
         
         toast.success('Profile and Unit KYC information saved successfully!');
         
-        // Track progress: Unit connected and step4 completed
+        // Track progress: Update to step4 (unit connection is part of step4)
         if (user) {
-          await trackOnboardingProgress('unit_connected', user, false);
           await trackOnboardingProgress('step4', user, false);
         }
         
@@ -437,6 +491,17 @@ const normalizePostalCodeForUnit = (postalCode) => {
     }
   };
 
+  if (checkingProgress) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-white">
       <div className="max-w-6xl mx-auto px-6 pt-8 pb-24">
@@ -451,7 +516,7 @@ const normalizePostalCodeForUnit = (postalCode) => {
 
         {/* Progress Bar */}
         <div className="h-2 w-full rounded-full bg-purple-200 overflow-hidden mb-6">
-          <div className="h-full bg-purple-600" style={{width: '50%'}} />
+          <div className="h-full bg-purple-600 transition-all duration-300" style={{width: '57.1%'}} />
         </div>
 
         {/* Main Content */}

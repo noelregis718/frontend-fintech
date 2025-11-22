@@ -520,11 +520,20 @@ class UserService {
         ? response.data.data
         : response?.data;
 
-      console.log('✅ UserService: Onboarding progress updated successfully:', result);
+      // Normalize the response to match backend format
+      const normalized = {
+        currentStep: result?.currentStep || result?.onboarding_step || result?.onboardingStep || progressData.currentStep || null,
+        completed: result?.completed !== undefined ? result.completed : (result?.onboarding_completed || result?.onboardingCompleted || progressData.completed || false),
+        emailVerified: result?.emailVerified !== undefined ? result.emailVerified : (result?.email_verified || false),
+        createdAt: result?.createdAt || result?.created_at || null,
+        updatedAt: result?.updatedAt || result?.updated_at || new Date().toISOString()
+      };
+
+      console.log('✅ UserService: Onboarding progress updated successfully:', normalized);
 
       return {
         success: true,
-        data: result
+        data: normalized
       };
     } catch (error) {
       console.error('❌ UserService: Onboarding progress update failed:', error);
@@ -595,10 +604,13 @@ class UserService {
         ? response.data.data
         : response?.data;
 
-      // Normalize the response
+      // Normalize the response - backend returns currentStep, completed, emailVerified, createdAt, updatedAt
       const normalized = {
-        currentStep: result?.onboarding_step || result?.onboardingStep || result?.currentStep || null,
-        completed: result?.onboarding_completed || result?.onboardingCompleted || result?.completed || false
+        currentStep: result?.currentStep || result?.onboarding_step || result?.onboardingStep || null,
+        completed: result?.completed !== undefined ? result.completed : (result?.onboarding_completed || result?.onboardingCompleted || false),
+        emailVerified: result?.emailVerified !== undefined ? result.emailVerified : (result?.email_verified || result?.emailVerified || false),
+        createdAt: result?.createdAt || result?.created_at || null,
+        updatedAt: result?.updatedAt || result?.updated_at || null
       };
 
       console.log('✅ UserService: Onboarding progress fetched successfully:', normalized);

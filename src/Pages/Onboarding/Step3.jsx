@@ -1,15 +1,72 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { CreditCard, CheckCircle, Lock } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import PlaidLink from '../../components/plaid/PlaidLink';
 import { useAuth } from '../../services/auth/AuthContext';
+import { hasCompletedOnboarding, getOnboardingRedirectRoute } from '../../services/storage/onboardingStorage';
 import { trackOnboardingProgress } from '../../utils/onboardingProgress';
+import userService from '../../services/api/userService';
+import { getProgressPercentage } from '../../utils/onboardingHelpers';
 
 export default function OnboardingStep3() {
   const navigate = useNavigate();
   const { isAuthenticated, user } = useAuth();
+  const [loading, setLoading] = useState(true);
   const [isConnected, setIsConnected] = useState(false);
+
+  // Fetch onboarding progress and redirect if needed
+  useEffect(() => {
+    const checkProgress = async () => {
+      if (!isAuthenticated || !user) {
+        navigate('/signup?tab=signup');
+        return;
+      }
+
+      try {
+        const progressResponse = await userService.getOnboardingProgress();
+        
+        if (progressResponse.success && progressResponse.data) {
+          const { currentStep: step, completed } = progressResponse.data;
+
+          if (completed || progressResponse.data?.completed === true) {
+            navigate('/app');
+            return;
+          }
+
+          // If user is on a different step, redirect them
+          // Allow both step3 and bank_connected to stay on step3 page
+          if (step && step !== 'step3' && step !== 'bank_connected') {
+            const redirectRoute = getOnboardingRedirectRoute(user, progressResponse.data);
+            if (redirectRoute !== '/onboarding/step-3') {
+              navigate(redirectRoute);
+              return;
+            }
+          }
+          
+          // If user has already connected bank and moved past step3, redirect to next step
+          if (step === 'bank_connected' || (step && ['step4', 'step5', 'step6', 'step7'].includes(step))) {
+            const redirectRoute = getOnboardingRedirectRoute(user, progressResponse.data);
+            if (redirectRoute !== '/onboarding/step-3') {
+              navigate(redirectRoute);
+              return;
+            }
+          }
+        }
+      } catch (error) {
+        console.error('❌ Failed to fetch onboarding progress:', error);
+        const completed = hasCompletedOnboarding(user);
+        if (completed) {
+          navigate('/app');
+          return;
+        }
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    checkProgress();
+  }, [isAuthenticated, user, navigate]);
 
   // Success handler for PlaidLink component
   const handlePlaidSuccess = async (data, metadata) => {
@@ -17,9 +74,9 @@ export default function OnboardingStep3() {
     setIsConnected(true);
     toast.success(`Successfully connected ${metadata?.institution?.name || 'bank account'}! You can now continue to the next step.`);
     
-    // Track bank connection progress
+    // Track bank connection progress - update to step3 since bank is now connected
     if (user) {
-      await trackOnboardingProgress('bank_connected', user, false);
+      await trackOnboardingProgress('step3', user, false);
     }
   };
 
@@ -46,6 +103,17 @@ export default function OnboardingStep3() {
     }
     navigate('/onboarding/step-4');
   };
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-white">
       <div className="max-w-6xl mx-auto px-6 pt-8 pb-24">
@@ -60,7 +128,7 @@ export default function OnboardingStep3() {
 
         {/* Progress Bar */}
         <div className="h-2 w-full rounded-full bg-purple-200 overflow-hidden mb-6">
-          <div className="h-full bg-purple-600" style={{width: '45%'}} />
+          <div className="h-full bg-purple-600 transition-all duration-300" style={{width: '42.9%'}} />
         </div>
 
         {/* Card Container */}

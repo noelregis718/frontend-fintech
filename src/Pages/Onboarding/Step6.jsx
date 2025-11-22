@@ -1,12 +1,58 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../services/auth/AuthContext';
+import { hasCompletedOnboarding, getOnboardingRedirectRoute } from '../../services/storage/onboardingStorage';
 import { trackOnboardingProgress } from '../../utils/onboardingProgress';
+import userService from '../../services/api/userService';
 import { TrendingUp, Target, Sparkles, Clock } from 'lucide-react';
 
 export default function OnboardingStep6() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
+  const [checkingProgress, setCheckingProgress] = useState(true);
+
+  // Fetch onboarding progress and redirect if needed
+  useEffect(() => {
+    const checkProgress = async () => {
+      if (!isAuthenticated || !user) {
+        navigate('/signup?tab=signup');
+        return;
+      }
+
+      try {
+        const progressResponse = await userService.getOnboardingProgress();
+        
+        if (progressResponse.success && progressResponse.data) {
+          const { currentStep: step, completed } = progressResponse.data;
+
+          if (completed || progressResponse.data?.completed === true) {
+            navigate('/app');
+            return;
+          }
+
+          // If user is on a different step, redirect them
+          if (step && step !== 'step6') {
+            const redirectRoute = getOnboardingRedirectRoute(user, progressResponse.data);
+            if (redirectRoute !== '/onboarding/step-6') {
+              navigate(redirectRoute);
+              return;
+            }
+          }
+        }
+      } catch (error) {
+        console.error('❌ Failed to fetch onboarding progress:', error);
+        const completed = hasCompletedOnboarding(user);
+        if (completed) {
+          navigate('/app');
+          return;
+        }
+      } finally {
+        setCheckingProgress(false);
+      }
+    };
+
+    checkProgress();
+  }, [isAuthenticated, user, navigate]);
 
   const features = [
     {
@@ -46,6 +92,17 @@ export default function OnboardingStep6() {
       iconColor: "text-orange-600"
     }
   ];
+
+  if (checkingProgress) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen bg-white">

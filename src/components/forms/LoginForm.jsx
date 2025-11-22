@@ -221,6 +221,13 @@ export default function LoginForm({ onSuccess }) {
 											const value = e.target.value.replace(/\D/g, '').slice(0, 6);
 											setTwoFACode(value);
 										}}
+										onKeyDown={(e) => {
+											// Trigger verify when Enter is pressed and code is 6 digits
+											if (e.key === 'Enter' && twoFACode.length === 6 && !twoFALoading) {
+												e.preventDefault();
+												handle2FAVerify();
+											}
+										}}
 										className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm text-center text-lg tracking-widest"
 										placeholder="000000"
 										maxLength="6"

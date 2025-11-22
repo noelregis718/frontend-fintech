@@ -1,17 +1,63 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../services/auth/AuthContext';
+import { hasCompletedOnboarding, getOnboardingRedirectRoute } from '../../services/storage/onboardingStorage';
 import { trackOnboardingProgress } from '../../utils/onboardingProgress';
+import userService from '../../services/api/userService';
 import { ChevronDown } from 'lucide-react';
 
 export default function OnboardingStep2() {
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
+  const [loading, setLoading] = useState(true);
   const [monthlyIncome, setMonthlyIncome] = useState('5,000');
   const [payFrequency, setPayFrequency] = useState('Monthly');
   const [risk, setRisk] = useState('Moderate – Balanced approach');
   const [isRiskOpen, setIsRiskOpen] = useState(false);
   const [isPayFrequencyOpen, setIsPayFrequencyOpen] = useState(false);
+
+  // Fetch onboarding progress and redirect if needed
+  useEffect(() => {
+    const checkProgress = async () => {
+      if (!isAuthenticated || !user) {
+        navigate('/signup?tab=signup');
+        return;
+      }
+
+      try {
+        const progressResponse = await userService.getOnboardingProgress();
+        
+        if (progressResponse.success && progressResponse.data) {
+          const { currentStep: step, completed } = progressResponse.data;
+
+          if (completed || progressResponse.data?.completed === true) {
+            navigate('/app');
+            return;
+          }
+
+          // If user is on a different step, redirect them
+          if (step && step !== 'step2') {
+            const redirectRoute = getOnboardingRedirectRoute(user, progressResponse.data);
+            if (redirectRoute !== '/onboarding/step-2') {
+              navigate(redirectRoute);
+              return;
+            }
+          }
+        }
+      } catch (error) {
+        console.error('❌ Failed to fetch onboarding progress:', error);
+        const completed = hasCompletedOnboarding(user);
+        if (completed) {
+          navigate('/app');
+          return;
+        }
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    checkProgress();
+  }, [isAuthenticated, user, navigate]);
 
   // Save income data to localStorage when continue is clicked
   const handleContinue = async () => {
@@ -54,6 +100,17 @@ export default function OnboardingStep2() {
     'Semi-Monthly'
   ];
 
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-white">
       <div className="max-w-6xl mx-auto px-6 pt-10 pb-18">
@@ -68,7 +125,7 @@ export default function OnboardingStep2() {
 
         {/* Progress Bar */}
         <div className="h-2 w-full rounded-full bg-purple-200 overflow-hidden mb-7">
-          <div className="h-full bg-purple-600" style={{width: '28%'}} />
+          <div className="h-full bg-purple-600 transition-all duration-300" style={{width: '28.6%'}} />
         </div>
 
         {/* Card Container */}

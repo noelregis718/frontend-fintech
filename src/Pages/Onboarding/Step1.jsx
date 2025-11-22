@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../../services/auth/AuthContext';
-import { hasCompletedOnboarding } from '../../services/storage/onboardingStorage';
+import { hasCompletedOnboarding, getOnboardingRedirectRoute } from '../../services/storage/onboardingStorage';
 import { trackOnboardingProgress } from '../../utils/onboardingProgress';
+import userService from '../../services/api/userService';
 import { Bot, Mail, CheckCircle, AlertTriangle, Loader2, X } from 'lucide-react';
 import { AuthService } from '../../services/api/authService';
 import toast from 'react-hot-toast';
@@ -12,6 +13,8 @@ export default function OnboardingStep1() {
   const navigate = useNavigate();
   const location = useLocation();
   const { user, isAuthenticated } = useAuth();
+  const [loading, setLoading] = useState(true);
+  const [currentStep, setCurrentStep] = useState('step1');
   const [showVerificationModal, setShowVerificationModal] = useState(false);
   const [resendState, setResendState] = useState({
     loading: false,
@@ -26,26 +29,56 @@ export default function OnboardingStep1() {
     }
   }, [user]);
 
-  // Redirect logic:
-  // - If not authenticated: go to signup
-  // - If authenticated AND onboarding already completed: go to dashboard
+  // Fetch onboarding progress and redirect if needed
   useEffect(() => {
-    if (!isAuthenticated || !user) {
-      console.log('🚫 User not authenticated, redirecting to signup');
-      navigate('/signup?tab=signup');
-      return;
-    }
+    const checkProgress = async () => {
+      if (!isAuthenticated || !user) {
+        console.log('🚫 User not authenticated, redirecting to signup');
+        navigate('/signup?tab=signup');
+        return;
+      }
 
-    const completed = hasCompletedOnboarding(user) || user?.onboardingCompleted || user?.onboarding_completed;
-    if (completed) {
-      console.log('✅ Onboarding already completed — redirecting to dashboard');
-      navigate('/app');
-      return;
-    }
+      try {
+        // Fetch current onboarding progress from backend
+        const progressResponse = await userService.getOnboardingProgress();
+        
+        if (progressResponse.success && progressResponse.data) {
+          const { currentStep: step, completed } = progressResponse.data;
+          setCurrentStep(step || 'step1');
+
+          // If onboarding is completed, go to dashboard
+          if (completed || progressResponse.data?.completed === true) {
+            console.log('✅ Onboarding already completed — redirecting to dashboard');
+            navigate('/app');
+            return;
+          }
+
+          // If user is on a different step, redirect them
+          if (step && step !== 'step1' && step !== 'email_verified') {
+            const redirectRoute = getOnboardingRedirectRoute(user, progressResponse.data);
+            console.log(`🔄 User is on ${step}, redirecting to ${redirectRoute}`);
+            navigate(redirectRoute);
+            return;
+          }
+        }
+      } catch (error) {
+        console.error('❌ Failed to fetch onboarding progress:', error);
+        // Fallback: check local data
+        const completed = hasCompletedOnboarding(user) || user?.onboardingCompleted || user?.onboarding_completed;
+        if (completed) {
+          navigate('/app');
+          return;
+        }
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    checkProgress();
   }, [isAuthenticated, user, navigate, location]);
 
-  // Show loading while checking authentication
-  if (!isAuthenticated || !user) {
+  // Show loading while checking authentication and progress
+  if (!isAuthenticated || !user || loading) {
     return (
       <div className="min-h-screen bg-white flex items-center justify-center">
         <div className="text-center">
@@ -70,7 +103,7 @@ export default function OnboardingStep1() {
 
         {/* Progress Bar */}
         <div className="h-2 w-full rounded-full bg-purple-200 overflow-hidden mb-8">
-          <div className="h-full w-1/4 bg-purple-600" />
+          <div className="h-full bg-purple-600 transition-all duration-300" style={{ width: '14.3%' }} />
         </div>
 
         {/* Card Container */}
