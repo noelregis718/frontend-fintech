@@ -74,6 +74,29 @@ export const handlers = [
     });
   }),
 
+  // Two-Factor Authentication
+  http.get('/api/auth/2fa/status', () => {
+    return HttpResponse.json({
+      success: true,
+      enabled: false
+    });
+  }),
+
+  http.post('/api/auth/2fa/enable', () => {
+    return HttpResponse.json({
+      success: true,
+      message: 'Two-factor authentication has been enabled successfully'
+    });
+  }),
+
+  http.post('/api/auth/2fa/disable', async ({ request }) => {
+    const body = await request.json();
+    return HttpResponse.json({
+      success: true,
+      message: 'Two-factor authentication has been disabled'
+    });
+  }),
+
   // Transactions
   http.get('/api/transactions', ({ request }) => {
     const url = new URL(request.url);
@@ -460,6 +483,99 @@ export const handlers = [
   // http.get('/api/cash-flow/scenarios', () => {
   //   // Mock handler disabled - will cause API calls to fail
   // }),
+
+  // Stripe Payment Intent - Create endpoint
+  // DISABLED: Stripe endpoints must use real backend to create valid payment intents
+  // Mock client secrets are invalid and cause 400 errors from Stripe API
+  // Uncomment below to enable mock (not recommended - will cause Stripe validation errors)
+  /*
+  http.post('/api/stripe/payments/create-intent', async ({ request }) => {
+    try {
+      const body = await request.json();
+      const { billId } = body;
+      
+      console.log('⚠️ Mock Stripe handler disabled - Stripe requires real payment intents');
+      console.log('⚠️ This request will be forwarded to the real backend');
+      
+      // Return error to indicate mock is disabled
+      return HttpResponse.json({
+        success: false,
+        error: 'Mock Stripe handler disabled - use real backend for payment intents'
+      }, { status: 500 });
+    } catch (error) {
+      return HttpResponse.json({
+        success: false,
+        error: 'Failed to create payment intent (mock disabled)'
+      }, { status: 400 });
+    }
+  }),
+  */
+
+  // Stripe Payment Confirm endpoint
+  http.post('/api/stripe/payments/confirm', async ({ request }) => {
+    try {
+      const body = await request.json();
+      const { paymentIntentId, paymentMethodId } = body;
+      
+      console.log('🎭 Mock: Confirming payment:', { paymentIntentId, paymentMethodId });
+      
+      if (!paymentIntentId || !paymentMethodId) {
+        return HttpResponse.json({
+          success: false,
+          error: 'Missing paymentIntentId or paymentMethodId'
+        }, { status: 400 });
+      }
+      
+      // Generate a mock payment method ID if not provided
+      const mockPaymentMethodId = paymentMethodId || `pm_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      
+      return HttpResponse.json({
+        success: true,
+        data: {
+          paymentIntentId: paymentIntentId,
+          paymentMethodId: mockPaymentMethodId,
+          status: 'succeeded',
+          amount: 5000,
+          currency: 'usd'
+        },
+        message: 'Payment confirmed successfully (mock)'
+      });
+    } catch (error) {
+      return HttpResponse.json({
+        success: false,
+        error: 'Failed to confirm payment (mock)'
+      }, { status: 400 });
+    }
+  }),
+
+  // Onboarding Progress - GET endpoint
+  http.get('/api/users/onboarding/progress', () => {
+    return HttpResponse.json({
+      success: true,
+      data: {
+        currentStep: 'step1',
+        completed: false,
+        emailVerified: true,
+        createdAt: '2025-11-15T05:56:51.485Z',
+        updatedAt: new Date().toISOString()
+      }
+    });
+  }),
+
+  // Onboarding Progress - PUT endpoint
+  http.put('/api/users/onboarding/progress', async ({ request }) => {
+    const body = await request.json();
+    return HttpResponse.json({
+      success: true,
+      data: {
+        currentStep: body.onboardingStep || 'step1',
+        completed: body.onboardingCompleted || false,
+        emailVerified: true,
+        createdAt: '2025-11-15T05:56:51.485Z',
+        updatedAt: new Date().toISOString()
+      }
+    });
+  }),
 ];
 
 

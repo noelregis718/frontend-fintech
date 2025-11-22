@@ -25,7 +25,8 @@ import {
   X
 } from "lucide-react";
 import { motion } from "framer-motion";
-import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip, PieChart as RechartsPieChart, Pie, Cell } from 'recharts';
+import { AreaChart, Area, LineChart, Line, XAxis, YAxis, ResponsiveContainer, Tooltip, PieChart as RechartsPieChart, Pie, Cell, CartesianGrid } from 'recharts';
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from '../components/ui/line-charts-4';
 import { toast } from "react-hot-toast";
 import apiClient from "../services/api/apiClient";
 import { CashFlowService } from "../services/api/cashFlowService";
@@ -2327,12 +2328,12 @@ export default function CashFlow() {
         transition={{ delay: 0.1 }}
       >
         <Card className="border-0 shadow-sm bg-white">
-          <CardHeader>
+          <CardHeader className="px-4.5">
             <CardTitle className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <TrendingUp className="w-12 h-12 text-indigo-600" />
+                <TrendingUp className="w-5 h-5 text-purple-600" />
                 <div>
-                  <span className="text-xl font-bold text-gray-800">
+                  <span className="text-xl font-bold text-gray-900">
                     {timeframe === '1' ? '1-Day' :
                      timeframe === '7' ? '7-Day' :
                      timeframe === '30' ? '30-Day' :
@@ -2342,43 +2343,51 @@ export default function CashFlow() {
                   </span>
                 </div>
               </div>
-              {/* Runway display removed per request */}
             </CardTitle>
           </CardHeader>
-          <CardContent>
-            <div className="h-80 mb-6">
-              {loading ? (
-                <div className="flex items-center justify-center h-full">
-                  <div className="text-center">
-                    <Loader2 className="w-12 h-12 text-indigo-600 animate-spin mx-auto mb-2" />
-                    <p className="text-gray-500">Loading forecast data...</p>
-                  </div>
+          <CardContent className="ps-4.5 pe-4.5 pb-6">
+            {loading ? (
+              <div className="flex items-center justify-center h-80">
+                <div className="text-center">
+                  <Loader2 className="w-12 h-12 text-indigo-600 animate-spin mx-auto mb-2" />
+                  <p className="text-gray-500">Loading forecast data...</p>
                 </div>
-              ) : chartData && chartData.length > 0 ? (
-                <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={chartData} margin={{ top: 5, right: 20, left: -10, bottom: 5 }}>
-                    <defs>
-                      <linearGradient id="balanceGradientClean" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#4f46e5" stopOpacity={0.1}/>
-                        <stop offset="95%" stopColor="#4f46e5" stopOpacity={0}/>
-                      </linearGradient>
-                    </defs>
-                    <XAxis 
-                      dataKey="day" 
-                      axisLine={false} 
+              </div>
+            ) : chartData && chartData.length > 0 ? (
+              <>
+                <ChartContainer
+                  config={{
+                    balance: {
+                      label: 'Cash Flow Balance',
+                      color: 'rgb(59, 130, 246)',
+                    },
+                  }}
+                  className="h-80 w-full mb-6 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-initial"
+                >
+                  <LineChart
+                    data={chartData}
+                    margin={{
+                      top: 5,
+                      right: 5,
+                      left: 5,
+                      bottom: 5,
+                    }}
+                  >
+                    <CartesianGrid
+                      strokeDasharray="4 8"
+                      stroke="rgb(var(--input))"
+                      strokeOpacity={1}
+                      horizontal={true}
+                      vertical={false}
+                    />
+                    <XAxis
+                      dataKey="day"
+                      axisLine={false}
                       tickLine={false}
-                      type="category"
-                      allowDuplicatedCategory={false}
-                      tick={{ fill: '#6b7280', fontSize: 12 }}
-                      interval="preserveStartEnd"
-                      minTickGap={20}
-                      tickMargin={8}
-                      padding={{ left: 10, right: 10 }}
-                      angle={0}
-                      textAnchor="middle"
-                      height={timeframe === '365' ? 42 : timeframe === '90' ? 38 : 28}
+                      tick={{ fontSize: 11, fill: 'rgb(var(--muted-foreground))' }}
+                      tickMargin={10}
                       tickFormatter={(value, index) => {
-                        // For all timeframes, show day numbers
+                        // For all timeframes, show day numbers (1, 2, 3, ...)
                         if (value && typeof value === 'string' && !isNaN(parseInt(value))) {
                           return value;
                         }
@@ -2387,160 +2396,160 @@ export default function CashFlow() {
                           const dayMatch = value.match(/(\d+)/);
                           return dayMatch ? dayMatch[1] : value;
                         }
-                        return value;
+                        // Return index + 1 for day numbers
+                        return (index + 1).toString();
                       }}
                     />
-                    <YAxis 
-                      axisLine={false} 
-                      tickLine={false} 
-                      tick={{ fill: '#6b7280', fontSize: 12 }} 
-                      tickFormatter={(value) => {
-                        // Format based on the value range
-                        if (Math.abs(value) >= 1000) {
-                          return `$${(value/1000).toFixed(1)}k`;
-                        } else if (Math.abs(value) >= 1) {
-                          return `$${value.toFixed(0)}`;
-                        } else {
-                          return `$${value.toFixed(2)}`;
-                        }
-                      }}
+                    <YAxis
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fontSize: 11, fill: 'rgb(var(--muted-foreground))' }}
+                      tickFormatter={(value) => `$${value.toFixed(0)}`}
                       domain={yAxisConfig.domain}
                       ticks={yAxisConfig.ticks}
-                      allowDataOverflow={false}
-                      interval={0}
+                      tickMargin={10}
                     />
-                    <Tooltip
-                      contentStyle={{
-                        backgroundColor: 'white',
-                        border: '1px solid #e5e7eb',
-                        borderRadius: '0.5rem',
+                    <ChartTooltip
+                      content={({ active, payload, label }) => {
+                        if (active && payload && payload.length) {
+                          return (
+                            <div className="rounded-lg border bg-popover p-3 shadow-sm shadow-black/5 min-w-[150px]">
+                              <div className="text-xs font-medium text-muted-foreground tracking-wide mb-2.5">
+                                Day {label}
+                              </div>
+                              <div className="space-y-2">
+                                {payload.map((entry, index) => (
+                                  <div key={index} className="flex items-center gap-2 text-xs">
+                                    <div className="size-3.5 border-4 rounded-full bg-background" style={{ borderColor: entry.color }}></div>
+                                    <span className="text-muted-foreground">Balance:</span>
+                                    <span className="font-semibold text-popover-foreground">
+                                      ${typeof entry.value === 'number' ? entry.value.toLocaleString() : entry.value}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          );
+                        }
+                        return null;
                       }}
-                      formatter={(value) => [`$${value.toLocaleString()}`, 'Balance']}
+                      cursor={{ strokeDasharray: '3 3', stroke: 'rgb(var(--input))' }}
                     />
-                    <Area
-                      type="monotone"
+                    <Line
                       dataKey="balance"
-                      stroke="#4f46e5"
+                      type="monotone"
+                      stroke="rgb(59, 130, 246)"
                       strokeWidth={2}
-                      fill="url(#balanceGradientClean)"
+                      dot={false}
+                      activeDot={{ r: 4, fill: 'rgb(59, 130, 246)' }}
                     />
-                  </AreaChart>
-                </ResponsiveContainer>
+                  </LineChart>
+                </ChartContainer>
+              </>
               ) : (
-                <div className="flex items-center justify-center h-full">
-                  <div className="text-center">
-                    <TrendingUp className="w-12 h-12 text-gray-300 mx-auto mb-2" />
-                    <p className="text-gray-500">No forecast data available</p>
-                  </div>
+              <div className="flex items-center justify-center h-80">
+                <div className="text-center">
+                  <TrendingUp className="w-12 h-12 text-gray-300 mx-auto mb-2" />
+                  <p className="text-gray-500">No forecast data available</p>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
 
 
             {/* Enhanced Interactive Dashboard Widgets */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
               {/* Income Forecast Widget */}
               <motion.div 
-                className="group cursor-pointer bg-gradient-to-br from-green-50 to-emerald-100 rounded-lg p-4 border border-green-200 hover:shadow-lg transition-all duration-300 hover:scale-105"
-                whileHover={{ y: -2 }}
+                className="group cursor-pointer bg-gradient-to-br from-green-50 to-emerald-100 rounded-lg p-3 border border-green-200 hover:shadow-md transition-all duration-300"
+                whileHover={{ y: -1 }}
                 whileTap={{ scale: 0.98 }}
               >
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-2">
-                    <div className="p-1.5 bg-green-500 rounded-lg group-hover:bg-green-600 transition-colors">
-                      <ArrowUpRight className="w-4 h-4 text-white" />
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-1.5">
+                    <div className="p-1 bg-green-500 rounded-lg group-hover:bg-green-600 transition-colors">
+                      <ArrowUpRight className="w-3 h-3 text-white" />
                 </div>
                     <div>
-                      <h3 className="text-sm font-semibold text-green-800">Real Income</h3>
-                      <p className="text-xs text-green-600">Actual {timeframe === '1' ? 'daily' : timeframe === '7' ? 'weekly' : timeframe === '30' ? 'monthly' : timeframe === '90' ? 'quarterly' : 'yearly'} income from all sources</p>
+                      <h3 className="text-xs font-semibold text-green-800">Real Income</h3>
+                      <p className="text-[10px] text-green-600 leading-tight">Actual {timeframe === '1' ? 'daily' : timeframe === '7' ? 'weekly' : timeframe === '30' ? 'monthly' : timeframe === '90' ? 'quarterly' : 'yearly'} income</p>
                     </div>
-                  </div>
-                  <div className="text-right">
                   </div>
                 </div>
                 
-                <div className="space-y-2">
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-xl font-bold text-green-900">
+                <div className="space-y-1">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-lg font-bold text-green-900">
                       ${tileValues.income.toLocaleString()}
                     </span>
-                    <span className="text-sm text-green-600 font-medium">USD</span>
+                    <span className="text-xs text-green-600 font-medium">USD</span>
                   </div>
-                  <div className="text-xs text-green-700">
-                    {plaidAccountCount > 0 ? (
-                      `From ${plaidAccountCount} connected account${plaidAccountCount > 1 ? 's' : ''}`
-                    ) : null}
-                  </div>
-                  
-                  {/* Insight removed as requested */}
-
+                  {plaidAccountCount > 0 && (
+                    <div className="text-[10px] text-green-700">
+                      {plaidAccountCount} account{plaidAccountCount > 1 ? 's' : ''}
+                    </div>
+                  )}
                 </div>
               </motion.div>
 
               {/* Expense Forecast Widget */}
               <motion.div 
-                className="group cursor-pointer bg-gradient-to-br from-red-50 to-rose-100 rounded-lg p-4 border border-red-200 hover:shadow-lg transition-all duration-300 hover:scale-105"
-                whileHover={{ y: -2 }}
+                className="group cursor-pointer bg-gradient-to-br from-red-50 to-rose-100 rounded-lg p-3 border border-red-200 hover:shadow-md transition-all duration-300"
+                whileHover={{ y: -1 }}
                 whileTap={{ scale: 0.98 }}
               >
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-2">
-                    <div className="p-1.5 bg-red-500 rounded-lg group-hover:bg-red-600 transition-colors">
-                      <ArrowDownRight className="w-4 h-4 text-white" />
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-1.5">
+                    <div className="p-1 bg-red-500 rounded-lg group-hover:bg-red-600 transition-colors">
+                      <ArrowDownRight className="w-3 h-3 text-white" />
                     </div>
                     <div>
-                      <h3 className="text-sm font-semibold text-red-800">Real Expenses</h3>
-                      <p className="text-xs text-red-600">Actual {timeframe === '1' ? 'daily' : timeframe === '7' ? 'weekly' : timeframe === '30' ? 'monthly' : timeframe === '90' ? 'quarterly' : 'yearly'} spending including bills & goals</p>
+                      <h3 className="text-xs font-semibold text-red-800">Real Expenses</h3>
+                      <p className="text-[10px] text-red-600 leading-tight">Actual {timeframe === '1' ? 'daily' : timeframe === '7' ? 'weekly' : timeframe === '30' ? 'monthly' : timeframe === '90' ? 'quarterly' : 'yearly'} spending</p>
                     </div>
-                  </div>
-                  <div className="text-right">
                   </div>
                 </div>
                 
-                <div className="space-y-2">
-                  <div className="flex items-baseline gap-2">
-                    <span className="text-xl font-bold text-red-900">
+                <div className="space-y-1">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-lg font-bold text-red-900">
                       ${tileValues.expenses.toLocaleString()}
                     </span>
-                    <span className="text-sm text-red-600 font-medium">USD</span>
+                    <span className="text-xs text-red-600 font-medium">USD</span>
                   </div>
-                  <div className="text-xs text-red-700">
-                    {plaidAccountCount > 0 ? (
-                      `From ${plaidAccountCount} connected account${plaidAccountCount > 1 ? 's' : ''}`
-                    ) : null}
-                  </div>
-                  
-                  {/* Insight removed as requested */}
-
+                  {plaidAccountCount > 0 && (
+                    <div className="text-[10px] text-red-700">
+                      {plaidAccountCount} account{plaidAccountCount > 1 ? 's' : ''}
+                    </div>
+                  )}
                 </div>
               </motion.div>
 
               {/* Net Change Widget */}
               <motion.div 
-                className={`group cursor-pointer rounded-lg p-4 border hover:shadow-lg transition-all duration-300 hover:scale-105 ${
+                className={`group cursor-pointer rounded-lg p-3 border hover:shadow-md transition-all duration-300 ${
                   tileValues.net >= 0 
                       ? 'bg-gradient-to-br from-blue-50 to-indigo-100 border-blue-200' 
                     : 'bg-gradient-to-br from-orange-50 to-red-100 border-orange-200'
                 }`}
-                whileHover={{ y: -2 }}
+                whileHover={{ y: -1 }}
                 whileTap={{ scale: 0.98 }}
               >
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center gap-3">
+                <div className="flex items-center justify-between mb-2">
+                  <div className="flex items-center gap-2">
                     <div>
-                      <h3 className="text-sm font-semibold text-blue-800">Real Net Cash Flow</h3>
+                      <h3 className="text-xs font-semibold text-blue-800">Real Net Cash Flow</h3>
                     </div>
                   </div>
                 </div>
                 
-                <div className="space-y-3">
-                  <div className="flex items-baseline gap-2">
-                    <span className={`text-3xl font-bold ${
+                <div className="space-y-1">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className={`text-2xl font-bold ${
                       tileValues.net >= 0 ? 'text-blue-900' : 'text-orange-900'
                     }`}>
                       {(tileValues.net >= 0 ? '+' : '') + '$' + Math.abs(tileValues.net).toLocaleString()}
                     </span>
-                    <span className={`text-sm font-medium ${
+                    <span className={`text-xs font-medium ${
                       (() => {
                         const monthlyIncome = financialSummary?.totalIncome || derivedData?.monthlyIncome || allAnalytics?.monthlyIncome || 0;
                         const monthlyBillsTotal = allBills.reduce((sum, bill) => {
@@ -2586,7 +2595,6 @@ export default function CashFlow() {
                       })()
                     }`}>USD</span>
                   </div>
-                  
                 </div>
               </motion.div>
             </div>

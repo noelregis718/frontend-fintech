@@ -135,6 +135,18 @@ export class AuthService {
 	}
 
 	// Two-Factor Authentication
+	static async get2FAStatus() {
+		console.log('🚀 AuthService.get2FAStatus - Calling real backend');
+		try {
+			const response = await apiClient.get('/auth/2fa/status');
+			console.log('✅ AuthService.get2FAStatus - Response:', response.data);
+			return response;
+		} catch (error) {
+			console.error('❌ AuthService.get2FAStatus - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
 	static async enable2FA() {
 		console.log('🚀 AuthService.enable2FA - Calling real backend');
 		try {

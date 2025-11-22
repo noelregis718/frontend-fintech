@@ -249,21 +249,33 @@ export default function SignUp() {
           try {
             // Fetch onboarding progress from backend
             const progressResponse = await userService.getOnboardingProgress();
-            const redirectRoute = getOnboardingRedirectRoute(user, progressResponse.data);
             
             console.log('🔄 Onboarding progress check:', {
               currentStep: progressResponse.data?.currentStep,
               completed: progressResponse.data?.completed,
-              redirectRoute
+              emailVerified: progressResponse.data?.emailVerified
             });
             
+            // If onboarding is completed, always go to dashboard
+            if (progressResponse.data?.completed === true) {
+              console.log('✅ Onboarding completed - redirecting to dashboard');
+              navigate('/app');
+              return;
+            }
+            
+            // Otherwise, determine the correct route based on progress
+            const redirectRoute = getOnboardingRedirectRoute(user, progressResponse.data);
+            
+            console.log('🔄 Redirecting to:', redirectRoute);
             navigate(redirectRoute);
           } catch (error) {
             console.error('❌ Failed to check onboarding progress:', error);
             // Fallback: check if onboarding is completed
-            if (hasCompletedOnboarding(user)) {
+            if (hasCompletedOnboarding(user) || user?.onboardingCompleted || user?.onboarding_completed) {
+              console.log('✅ Onboarding completed (fallback) - redirecting to dashboard');
               navigate('/app');
             } else {
+              console.log('🔄 No onboarding data - redirecting to step 1');
               navigate('/onboarding/step-1');
             }
           }
@@ -741,6 +753,13 @@ export default function SignUp() {
                       // Only allow numbers and limit to 6 digits
                       const value = e.target.value.replace(/\D/g, '').slice(0, 6);
                       setTwoFACode(value);
+                    }}
+                    onKeyDown={(e) => {
+                      // Trigger verify when Enter is pressed and code is 6 digits
+                      if (e.key === 'Enter' && twoFACode.length === 6 && !twoFALoading) {
+                        e.preventDefault();
+                        handle2FAVerify();
+                      }
                     }}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm text-center text-lg tracking-widest"
                     placeholder="000000"

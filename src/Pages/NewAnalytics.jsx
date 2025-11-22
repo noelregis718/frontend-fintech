@@ -234,10 +234,75 @@ export default function NewAnalytics() {
   // Fetch comprehensive spending by category including transactions, bills, goals, and receipts
   const fetchCategorySpending = async () => {
     try {
-      console.log('🚀 Fetching comprehensive category spending...');
+      console.log('🚀 Fetching category spending from backend endpoint...');
       
       const now = new Date();
       const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+      const startDate = thirtyDaysAgo.toISOString().split('T')[0];
+      const endDate = now.toISOString().split('T')[0];
+
+      // Try to fetch from backend endpoint first
+      try {
+        const response = await TransactionService.getSpendingByCategory({
+          period: 'month',
+          startDate,
+          endDate
+        });
+
+        console.log('✅ Backend category spending response:', response);
+
+        // Handle different response structures
+        let spendingData = response;
+        if (response && response.success && response.data) {
+          spendingData = response.data;
+        } else if (response && response.data) {
+          spendingData = response.data;
+        }
+
+        // Normalize the response structure
+        const totalSpending = spendingData?.totalSpending || 0;
+        const categoriesArray = Array.isArray(spendingData?.categories) 
+          ? spendingData.categories 
+          : (spendingData?.categories && typeof spendingData.categories === 'object' 
+              ? Object.entries(spendingData.categories).map(([category, amount]) => ({
+                  category,
+                  amount: typeof amount === 'number' ? amount : parseFloat(amount) || 0
+                }))
+              : []);
+
+        // Calculate percentages and sort
+        const categories = categoriesArray
+          .map(cat => ({
+            category: cat.category || cat.name || 'Other',
+            amount: typeof cat.amount === 'number' ? cat.amount : parseFloat(cat.amount) || 0,
+            percentage: totalSpending > 0 ? (cat.amount / totalSpending) * 100 : 0
+          }))
+          .filter(cat => cat.amount > 0)
+          .sort((a, b) => b.amount - a.amount);
+
+        const summary = spendingData?.summary || {
+          transactionCount: spendingData?.transactionCount || categories.reduce((sum, cat) => sum + (cat.count || 0), 0),
+          averageTransaction: totalSpending > 0 && categories.length > 0 ? totalSpending / categories.length : 0,
+          topCategory: categories[0]?.category || null,
+          totalItems: categories.length
+        };
+
+        console.log('✅ Category spending from backend:', { 
+          totalSpending, 
+          categories: categories.length, 
+          summary,
+          breakdown: categories.map(c => `${c.category}: $${c.amount.toFixed(2)} (${c.percentage.toFixed(1)}%)`)
+        });
+
+        setCategorySpending({ totalSpending, categories, summary });
+        return;
+      } catch (endpointError) {
+        console.warn('⚠️ Backend endpoint failed, falling back to local computation:', endpointError);
+        // Fall through to local computation
+      }
+
+      // Fallback: Compute locally if endpoint fails
+      console.log('🔄 Computing category spending locally...');
       
       // Initialize category map
       const byCategory = new Map();
@@ -278,30 +343,7 @@ export default function NewAnalytics() {
         }
         
         if (isExpense && amount > 0) {
-          let category = 'Transaction Expenses';
-          
-          // Try to categorize based on transaction data
-          const txCategory = (tx.category || tx.merchant_category || tx.description || '').toLowerCase();
-          if (txCategory.includes('food') || txCategory.includes('restaurant') || txCategory.includes('grocery')) {
-            category = 'Food & Dining';
-          } else if (txCategory.includes('transport') || txCategory.includes('gas') || txCategory.includes('uber') || txCategory.includes('lyft')) {
-            category = 'Transportation';
-          } else if (txCategory.includes('entertainment') || txCategory.includes('movie') || txCategory.includes('streaming')) {
-            category = 'Entertainment';
-          } else if (txCategory.includes('shopping') || txCategory.includes('retail') || txCategory.includes('amazon')) {
-            category = 'Shopping';
-          } else if (txCategory.includes('health') || txCategory.includes('medical') || txCategory.includes('pharmacy')) {
-            category = 'Healthcare';
-          } else if (txCategory.includes('education') || txCategory.includes('school') || txCategory.includes('tuition')) {
-            category = 'Education';
-          } else if (txCategory.includes('travel') || txCategory.includes('hotel') || txCategory.includes('flight')) {
-            category = 'Travel';
-          } else if (txCategory.includes('home') || txCategory.includes('household')) {
-            category = 'Household';
-          } else if (tx.isReceipt) {
-            category = 'Receipt Expenses';
-          }
-          
+          const category = tx.category || 'Transaction Expenses';
           byCategory.set(category, (byCategory.get(category) || 0) + amount);
           totalSpending += amount;
           itemCount += 1;
@@ -315,58 +357,9 @@ export default function NewAnalytics() {
         if (dueDate >= thirtyDaysAgo && dueDate <= now) {
           const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
           if (amount > 0) {
-            let category = 'Bills & Utilities';
-            
-            // Categorize bills
-            const billName = (bill.name || bill.description || '').toLowerCase();
-            if (billName.includes('rent') || billName.includes('mortgage') || billName.includes('housing')) {
-              category = 'Housing';
-            } else if (billName.includes('electric') || billName.includes('gas') || billName.includes('water') || billName.includes('utility')) {
-              category = 'Utilities';
-            } else if (billName.includes('insurance')) {
-              category = 'Insurance';
-            } else if (billName.includes('phone') || billName.includes('internet') || billName.includes('cable')) {
-              category = 'Communications';
-            } else if (billName.includes('loan') || billName.includes('credit') || billName.includes('payment')) {
-              category = 'Debt Payments';
-            }
-            
+            const category = bill.category || 'Bills & Utilities';
             byCategory.set(category, (byCategory.get(category) || 0) + amount);
             totalSpending += amount;
-            itemCount += 1;
-          }
-        }
-      });
-
-      // Process goals (monthly contributions)
-      console.log('📊 Processing goals:', (goals || []).length);
-      (goals || []).forEach(goal => {
-        const targetDate = goal.target_date ? new Date(goal.target_date) : null;
-        const isActive = !targetDate || targetDate >= thirtyDaysAgo;
-        
-        if (isActive) {
-          const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
-          if (contribution > 0) {
-            let category = 'Savings Goals';
-            
-            // Categorize goals
-            const goalName = (goal.title || goal.name || '').toLowerCase();
-            if (goalName.includes('emergency') || goalName.includes('safety')) {
-              category = 'Emergency Fund';
-            } else if (goalName.includes('vacation') || goalName.includes('travel')) {
-              category = 'Travel Goals';
-            } else if (goalName.includes('home') || goalName.includes('house')) {
-              category = 'Home Goals';
-            } else if (goalName.includes('car') || goalName.includes('vehicle')) {
-              category = 'Vehicle Goals';
-            } else if (goalName.includes('education') || goalName.includes('school')) {
-              category = 'Education Goals';
-            } else if (goalName.includes('retirement')) {
-              category = 'Retirement Savings';
-            }
-            
-            byCategory.set(category, (byCategory.get(category) || 0) + contribution);
-            totalSpending += contribution;
             itemCount += 1;
           }
         }
@@ -379,24 +372,7 @@ export default function NewAnalytics() {
         if (receiptDate >= thirtyDaysAgo) {
           const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
           if (amount > 0) {
-            let category = 'Receipt Expenses';
-            
-            // Categorize receipts
-            const vendorName = (receipt.vendorName || receipt.merchant || '').toLowerCase();
-            const receiptCategory = (receipt.category || '').toLowerCase();
-            
-            if (receiptCategory.includes('food') || receiptCategory.includes('restaurant') || vendorName.includes('restaurant') || vendorName.includes('food')) {
-              category = 'Food & Dining';
-            } else if (receiptCategory.includes('gas') || receiptCategory.includes('fuel') || vendorName.includes('gas')) {
-              category = 'Transportation';
-            } else if (receiptCategory.includes('grocery') || vendorName.includes('grocery') || vendorName.includes('supermarket')) {
-              category = 'Groceries';
-            } else if (receiptCategory.includes('shopping') || vendorName.includes('store') || vendorName.includes('retail')) {
-              category = 'Shopping';
-            } else if (receiptCategory.includes('pharmacy') || vendorName.includes('pharmacy') || vendorName.includes('drug')) {
-              category = 'Healthcare';
-            }
-            
+            const category = receipt.category || 'Receipt Expenses';
             byCategory.set(category, (byCategory.get(category) || 0) + amount);
             totalSpending += amount;
             itemCount += 1;
@@ -420,7 +396,7 @@ export default function NewAnalytics() {
         totalItems: itemCount
       };
 
-      console.log('✅ Comprehensive category spending computed:', { 
+      console.log('✅ Category spending computed locally:', { 
         totalSpending, 
         categories: categories.length, 
         summary,
@@ -429,7 +405,7 @@ export default function NewAnalytics() {
       
       setCategorySpending({ totalSpending, categories, summary });
     } catch (err) {
-      console.error('❌ Error computing comprehensive category spending:', err);
+      console.error('❌ Error fetching category spending:', err);
       setCategorySpending(null);
     }
   };

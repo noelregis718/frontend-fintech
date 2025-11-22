@@ -900,6 +900,48 @@ export default function ReceiptsPage() {
     }
   }, [receipts, allReceipts, receiptsLoading, receiptsError, isAuthenticated, authLoading, currentPage, totalPages, hasNextPage, hasPrevPage, hasError]);
 
+  // Trigger receipts fetch when authentication becomes available
+  useEffect(() => {
+    if (isAuthenticated && !authLoading) {
+      console.log('🔄 Triggering immediate receipts refetch on auth ready');
+      refetch();
+    }
+  }, [isAuthenticated, authLoading, refetch]);
+
+  // Subscribe to automatic data refresh (every 15 minutes or on token refresh)
+  useDataRefresh(() => {
+    if (isAuthenticated && !authLoading) {
+      console.log('🔄 Receipts: Auto-refreshing receipts data...');
+      refetch();
+      fetchAnalytics();
+    }
+  }, [isAuthenticated, authLoading, refetch]);
+
+  // Handle receipts errors
+  useEffect(() => {
+    if (receiptsError) {
+      console.error('❌ Receipts Error:', receiptsError.message);
+      console.error('❌ Status:', receiptsError?.status || 'No status');
+      
+      // Check for different types of errors
+      if (receiptsError.message?.includes('Authentication failed') || receiptsError.message?.includes('401') || receiptsError?.status === 401) {
+        toast.error('Authentication expired. Please refresh the page or log in again.');
+      } else if (receiptsError.message?.includes('Rate limit') || receiptsError?.status === 429) {
+        toast.error('Too many requests. Please wait a moment and try again.');
+        // Auto-retry after a longer delay for rate limiting
+        setTimeout(() => {
+          refetch();
+        }, 10000);
+      } else if (receiptsError.status === 404) {
+        toast.error('Receipts endpoint not found. Please contact support.');
+      } else if (receiptsError.message?.includes('Network error')) {
+        toast.error('Network error. Please check your connection and try again.');
+      } else {
+        toast.error(`Failed to load receipts: ${receiptsError?.message || 'Unknown error'}`);
+      }
+    }
+  }, [receiptsError, refetch]);
+
   // Show error state only for critical errors
   if (hasError && receiptsError && (receiptsError?.status === 401 || receiptsError?.status === 500)) {
     return (
@@ -944,52 +986,6 @@ export default function ReceiptsPage() {
       </PageWrapper>
     );
   }
-
-
-
-  // Trigger receipts fetch when authentication becomes available
-  useEffect(() => {
-    if (isAuthenticated && !authLoading) {
-      console.log('🔄 Triggering immediate receipts refetch on auth ready');
-      refetch();
-    }
-  }, [isAuthenticated, authLoading, refetch]);
-
-  // Subscribe to automatic data refresh (every 15 minutes or on token refresh)
-  useDataRefresh(() => {
-    if (isAuthenticated && !authLoading) {
-      console.log('🔄 Receipts: Auto-refreshing receipts data...');
-      refetch();
-      fetchAnalytics();
-    }
-  }, [isAuthenticated, authLoading, refetch]);
-
-  // Handle receipts errors
-  useEffect(() => {
-    if (receiptsError) {
-      console.error('❌ Receipts Error:', receiptsError.message);
-      console.error('❌ Status:', receiptsError?.status || 'No status');
-      
-      // Check for different types of errors
-      if (receiptsError.message?.includes('Authentication failed') || receiptsError.message?.includes('401') || receiptsError?.status === 401) {
-        toast.error('Authentication expired. Please refresh the page or log in again.');
-      } else if (receiptsError.message?.includes('Rate limit') || receiptsError?.status === 429) {
-        toast.error('Too many requests. Please wait a moment and try again.');
-        // Auto-retry after a longer delay for rate limiting
-        setTimeout(() => {
-          refetch();
-        }, 10000);
-      } else if (receiptsError.status === 404) {
-        toast.error('Receipts endpoint not found. Please contact support.');
-      } else if (receiptsError.message?.includes('Network error')) {
-        toast.error('Network error. Please check your connection and try again.');
-      } else {
-        toast.error(`Failed to load receipts: ${receiptsError?.message || 'Unknown error'}`);
-      }
-    }
-  }, [receiptsError, refetch]);
-
-
 
   const handleReceiptSaved = async (created) => {
     if (created) {
