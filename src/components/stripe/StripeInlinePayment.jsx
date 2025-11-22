@@ -3,9 +3,9 @@ import { Elements, PaymentElement, useStripe, useElements } from '@stripe/react-
 import { stripePromise, isStripeConfigured } from '../../config/stripe';
 import { useStripePayments } from '../../hooks/useStripePayments';
 import { Button } from '../ui/button';
-import { 
-  CreditCard, 
-  Loader2, 
+import {
+  CreditCard,
+  Loader2,
   Calendar
 } from 'lucide-react';
 import { motion } from 'framer-motion';
@@ -14,16 +14,16 @@ import { motion } from 'framer-motion';
  * StripeInlinePaymentContent Component
  * Handles the actual payment form with Stripe Payment Element
  */
-function StripeInlinePaymentContent({ 
-  bill, 
-  onPaymentSuccess, 
+function StripeInlinePaymentContent({
+  bill,
+  onPaymentSuccess,
   onCancel,
-  className = "" 
+  className = ""
 }) {
   const stripe = useStripe();
   const elements = useElements();
   const { getPaymentStatus } = useStripePayments();
-  
+
   const [isProcessing, setIsProcessing] = useState(false);
   const [isElementReady, setIsElementReady] = useState(false);
 
@@ -45,7 +45,7 @@ function StripeInlinePaymentContent({
 
       // Submit payment
       const { error: submitError } = await elements.submit();
-      
+
       if (submitError) { setIsProcessing(false); return; }
 
       // Confirm payment
@@ -146,9 +146,9 @@ function StripeInlinePaymentContent({
                       }
                     }
                   }}
-                  onReady={() => { 
+                  onReady={() => {
                     console.log('✅ Stripe PaymentElement is ready');
-                    setIsElementReady(true); 
+                    setIsElementReady(true);
                   }}
                   onLoadError={(error) => {
                     console.error('❌ Stripe PaymentElement load error:', error);
@@ -191,7 +191,7 @@ function StripeInlinePaymentContent({
                 </>
               )}
             </Button>
-            
+
             <Button
               type="button"
               onClick={onCancel}
@@ -211,11 +211,11 @@ function StripeInlinePaymentContent({
  * StripeInlinePayment Component
  * Wraps the payment content with Stripe Elements provider
  */
-export function StripeInlinePayment({ 
-  bill, 
-  onPaymentSuccess, 
+export function StripeInlinePayment({
+  bill,
+  onPaymentSuccess,
   onCancel,
-  className = "" 
+  className = ""
 }) {
   const [clientSecret, setClientSecret] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -230,10 +230,10 @@ export function StripeInlinePayment({
   }, [bill?.id, clientSecret]);
 
   const handleCreatePaymentIntent = async () => {
-    if (!bill || !bill.id) { 
+    if (!bill || !bill.id) {
       console.warn('⚠️ No bill or bill.id provided');
-      setIsLoading(false); 
-      return; 
+      setIsLoading(false);
+      return;
     }
 
     console.log('🔄 Creating payment intent for bill:', bill.id);
@@ -242,7 +242,7 @@ export function StripeInlinePayment({
     try {
       const result = await createPaymentIntent(bill.id);
       console.log('📦 Payment intent result:', result);
-      
+
       if (result && result.success && result.data && result.data.clientSecret) {
         console.log('✅ Client secret received:', result.data.clientSecret.substring(0, 20) + '...');
         setClientSecret(result.data.clientSecret);
