@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { 
-  ArrowLeft, 
-  Mail, 
+import {
+  ArrowLeft,
+  Mail,
   CheckCircle,
   AlertCircle,
   Loader
@@ -46,14 +46,14 @@ export default function VerifyEmail() {
       // Display success message from backend
       const message = response?.data?.message || 'Email verified successfully';
       toast.success(message);
-      
+
       setVerificationStatus('success');
-      
+
       // Refresh user data to get updated email_verified status
       if (refreshUser) {
         await refreshUser();
       }
-      
+
       // Redirect based on onboarding status after successful verification
       setTimeout(() => {
         // If user is logged in and has onboarding data, redirect to appropriate onboarding step
@@ -69,7 +69,7 @@ export default function VerifyEmail() {
     } catch (error) {
       const errorMessage = error?.response?.data?.message || error?.message || 'Failed to verify email';
       toast.error(errorMessage);
-      
+
       setVerificationStatus('error');
       setErrorMessage(errorMessage);
     } finally {
@@ -109,10 +109,9 @@ export default function VerifyEmail() {
         <div className="bg-white rounded-2xl shadow-xl p-8 border border-gray-100">
           {/* Header */}
           <div className="text-center mb-8">
-            <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 ${
-              verificationStatus === 'success' ? 'bg-green-100' : 
-              verificationStatus === 'error' ? 'bg-red-100' : 'bg-purple-100'
-            }`}>
+            <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 ${verificationStatus === 'success' ? 'bg-green-100' :
+                verificationStatus === 'error' ? 'bg-red-100' : 'bg-purple-100'
+              }`}>
               {verificationStatus === 'success' ? (
                 <CheckCircle className="w-8 h-8 text-green-600" />
               ) : verificationStatus === 'error' ? (
@@ -124,13 +123,13 @@ export default function VerifyEmail() {
               )}
             </div>
             <h1 className="text-2xl font-bold text-gray-900 mb-2">
-              {verificationStatus === 'success' ? 'Email Verified!' : 
-               verificationStatus === 'error' ? 'Verification Failed' : 'Verifying Email'}
+              {verificationStatus === 'success' ? 'Email Verified!' :
+                verificationStatus === 'error' ? 'Verification Failed' : 'Verifying Email'}
             </h1>
             <p className="text-gray-600">
-              {verificationStatus === 'success' ? 'Your email has been successfully verified' : 
-               verificationStatus === 'error' ? 'We encountered an issue verifying your email' : 
-               'Please wait while we verify your email address'}
+              {verificationStatus === 'success' ? 'Your email has been successfully verified' :
+                verificationStatus === 'error' ? 'We encountered an issue verifying your email' :
+                  'Please wait while we verify your email address'}
             </p>
           </div>
 
@@ -185,7 +184,7 @@ export default function VerifyEmail() {
                   >
                     Try Again
                   </button>
-                  
+
                   <button
                     onClick={handleResendVerification}
                     className="w-full py-3 bg-gray-100 text-gray-700 rounded-lg font-semibold hover:bg-gray-200 transition-all text-sm"
