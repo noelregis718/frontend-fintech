@@ -15,9 +15,9 @@ export function useTransactions(initialParams = {}) {
 			return response;
 		},
 		[params],
-		{ 
-			immediate: true, 
-			cacheKey: `transactions:${JSON.stringify(params)}`, 
+		{
+			immediate: true,
+			cacheKey: `transactions:${JSON.stringify(params)}`,
 			cacheTtlMs: 30_000
 		}
 	);
@@ -83,7 +83,7 @@ export function useTransactions(initialParams = {}) {
 	const transformedTransactions = React.useMemo(() => {
 		// Handle different possible response structures
 		let transactionsArray = [];
-		
+
 		if (data) {
 			// If data is already an array
 			if (Array.isArray(data)) {
@@ -102,13 +102,13 @@ export function useTransactions(initialParams = {}) {
 				transactionsArray = data.results;
 			}
 		}
-		
+
 		// Ensure we have an array before mapping
 		if (!Array.isArray(transactionsArray)) {
 			console.warn('⚠️ useTransactions: Expected array but got:', typeof transactionsArray, transactionsArray);
 			transactionsArray = [];
 		}
-		
+
 		return transactionsArray.map(transformTransaction);
 	}, [data, transformTransaction]);
 

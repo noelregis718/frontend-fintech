@@ -120,11 +120,11 @@ const fetchPlaidItems = async () => {
 const fetchPlaidTransactions = async () => {
   try {
     console.log('🔄 FinancialDataContext: Fetching transactions from /api/transactions');
-    
+
     // Fetch transactions from the unified /api/transactions endpoint
     // This endpoint returns all transactions (Plaid-synced + manual + receipts) from the database
     const response = await TransactionService.getTransactions({ limit: 500 });
-    
+
     if (!response || !response.data) {
       console.warn('⚠️ FinancialDataContext: No transaction data received');
       return [];
@@ -288,13 +288,13 @@ export const FinancialDataProvider = ({ children }) => {
       account_name: 'Receipt',
       isReceipt: true
     }));
-    
+
     const combined = [...plaidTransactions, ...receiptTransactions];
-    
+
     const unique = combined
       .filter((tx, index, self) => index === self.findIndex(t => t.id === tx.id))
       .sort((a, b) => new Date(b.date || b.createdAt) - new Date(a.date || a.createdAt));
-    
+
     return unique;
   }, [plaidTransactionsQuery.data, receiptsQuery.data]);
 
