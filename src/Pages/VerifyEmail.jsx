@@ -8,11 +8,14 @@ import {
   Loader
 } from 'lucide-react';
 import { AuthService } from '../services/api/authService';
+import { useAuth } from '../services/auth/AuthContext';
+import { getOnboardingRedirectRoute } from '../services/storage/onboardingStorage';
 import toast from 'react-hot-toast';
 
 export default function VerifyEmail() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+  const { user, refreshUser } = useAuth();
   const [loading, setLoading] = useState(false);
   const [token, setToken] = useState('');
   const [verificationStatus, setVerificationStatus] = useState('pending'); // pending, success, error
@@ -46,10 +49,22 @@ export default function VerifyEmail() {
       
       setVerificationStatus('success');
       
-      // Redirect to login page after successful verification
+      // Refresh user data to get updated email_verified status
+      if (refreshUser) {
+        await refreshUser();
+      }
+      
+      // Redirect based on onboarding status after successful verification
       setTimeout(() => {
-        navigate('/signup?tab=signin');
-      }, 3000);
+        // If user is logged in and has onboarding data, redirect to appropriate onboarding step
+        if (user) {
+          const redirectRoute = getOnboardingRedirectRoute(user);
+          navigate(redirectRoute);
+        } else {
+          // If not logged in, redirect to signin page
+          navigate('/signup?tab=signin');
+        }
+      }, 2000);
 
     } catch (error) {
       const errorMessage = error?.response?.data?.message || error?.message || 'Failed to verify email';
@@ -141,11 +156,11 @@ export default function VerifyEmail() {
                     <span className="font-medium">Verification Successful</span>
                   </div>
                   <p className="text-sm text-green-700">
-                    Your email has been verified successfully. You can now sign in to your account.
+                    Your email has been verified successfully. {user ? 'Redirecting you back to complete your account setup...' : 'You can now sign in to your account.'}
                   </p>
                 </div>
                 <p className="text-sm text-gray-600">
-                  Redirecting to login page in a few seconds...
+                  {user ? 'Redirecting to onboarding...' : 'Redirecting to login page...'}
                 </p>
               </div>
             )}
