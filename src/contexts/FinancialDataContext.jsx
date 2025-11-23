@@ -2,6 +2,7 @@ import React, { createContext, useContext, useMemo } from 'react';
 import { useAuth } from '../services/auth/AuthContext';
 import { BalanceService } from '../services/api/balanceService';
 import { PlaidService } from '../services/api/plaidService';
+import { TransactionService } from '../services/api/transactionService';
 import { ReceiptService } from '../services/api/receiptService';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -118,78 +119,31 @@ const fetchPlaidItems = async () => {
 
 const fetchPlaidTransactions = async () => {
   try {
-    const itemsResponse = await PlaidService.getItems();
-    if (!itemsResponse?.success || !itemsResponse.data) {
+    console.log('🔄 FinancialDataContext: Fetching transactions from /api/transactions');
+    
+    // Fetch transactions from the unified /api/transactions endpoint
+    // This endpoint returns all transactions (Plaid-synced + manual + receipts) from the database
+    const response = await TransactionService.getTransactions({ limit: 500 });
+    
+    if (!response || !response.data) {
+      console.warn('⚠️ FinancialDataContext: No transaction data received');
       return [];
     }
 
-    const items = itemsResponse.data.items || itemsResponse.data.data || itemsResponse.data || [];
-    const validItems = items.filter(item => {
-      const itemId = item.item_id || item.id;
-      return itemId && itemId !== 'undefined' && itemId !== 'null' && String(itemId).trim() !== '';
-    });
-
-    if (validItems.length === 0) {
-      return [];
+    // Extract transactions from response
+    let transactions = [];
+    if (Array.isArray(response.data)) {
+      transactions = response.data;
+    } else if (response.data.data && Array.isArray(response.data.data)) {
+      transactions = response.data.data;
+    } else if (response.data.transactions && Array.isArray(response.data.transactions)) {
+      transactions = response.data.transactions;
     }
 
-    const today = new Date();
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(today.getDate() - 30);
+    console.log('✅ FinancialDataContext: Fetched transactions:', transactions.length);
 
-    const startDate = thirtyDaysAgo.toISOString().split('T')[0];
-    const endDate = today.toISOString().split('T')[0];
-    const count = 500;
-
-    const syncPromises = validItems.map(item => {
-      const itemId = item.item_id || item.id;
-      return PlaidService.syncItemTransactions(itemId, { startDate, endDate, count })
-        .then(result => ({ result, item }))
-        .catch(error => ({ error, item }));
-    });
-
-    const syncResults = await Promise.all(syncPromises);
-    const transactionMap = new Map();
-    let hasSuccessfulSync = false;
-
-    syncResults.forEach(({ result, error, item }) => {
-      const itemId = item?.item_id || item?.id;
-      if (error || !result?.success) {
-        console.warn(`⚠️ FinancialDataContext: Sync failed for item ${itemId}:`, error || result?.error);
-        return;
-      }
-
-      hasSuccessfulSync = true;
-
-      const transactions = annotateTransactions(
-        extractTransactionsFromPayload(result.data),
-        itemId,
-        item
-      );
-
-      transactions.forEach((tx, index) => {
-        const txId = tx.transaction_id || tx.id || `${tx.date || ''}-${tx.amount || 0}-${index}`;
-        if (!transactionMap.has(txId)) {
-          transactionMap.set(txId, {
-            ...tx,
-            source: tx.source || 'plaid'
-          });
-        }
-      });
-    });
-
-    // Auto-refresh balances after successful sync
-    if (hasSuccessfulSync) {
-      try {
-        console.log('🔄 FinancialDataContext: Refreshing balances after transaction sync...');
-        await BalanceService.getBalanceSummary();
-        console.log('✅ FinancialDataContext: Balances refreshed after sync');
-      } catch (error) {
-        console.warn('⚠️ FinancialDataContext: Failed to refresh balances after sync:', error);
-      }
-    }
-
-    const allTransactions = Array.from(transactionMap.values()).sort((a, b) => {
+    // Sort by date (newest first)
+    const allTransactions = transactions.sort((a, b) => {
       const dateA = new Date(a.date || a.createdAt || a.transaction_date || 0);
       const dateB = new Date(b.date || b.createdAt || b.transaction_date || 0);
       return dateB - dateA;
