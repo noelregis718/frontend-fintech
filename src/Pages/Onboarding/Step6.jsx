@@ -173,7 +173,7 @@ export default function OnboardingStep6() {
             <button 
               onClick={async () => {
                 if (user) {
-                  await trackOnboardingProgress('step6', user, false);
+                  await trackOnboardingProgress('step7', user, false);
                 }
                 navigate('/onboarding/step-7');
               }}

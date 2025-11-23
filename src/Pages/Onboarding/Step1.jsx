@@ -158,7 +158,7 @@ export default function OnboardingStep1() {
               onClick={async () => {
                 // Track progress before navigating
                 if (user) {
-                  await trackOnboardingProgress('step1', user, false);
+                  await trackOnboardingProgress('step2', user, false);
                 }
                 navigate('/onboarding/step-2');
               }}

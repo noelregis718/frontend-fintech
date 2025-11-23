@@ -74,9 +74,9 @@ export default function OnboardingStep3() {
     setIsConnected(true);
     toast.success(`Successfully connected ${metadata?.institution?.name || 'bank account'}! You can now continue to the next step.`);
     
-    // Track bank connection progress - update to step3 since bank is now connected
+    // Track bank connection progress - update to step4 since bank is now connected
     if (user) {
-      await trackOnboardingProgress('step3', user, false);
+      await trackOnboardingProgress('step4', user, false);
     }
   };
 
@@ -97,9 +97,9 @@ export default function OnboardingStep3() {
 
   // Handle continue button click - now allows skipping
   const handleContinue = async () => {
-    // Track step3 progress
+    // Track step4 progress
     if (user) {
-      await trackOnboardingProgress('step3', user, false);
+      await trackOnboardingProgress('step4', user, false);
     }
     navigate('/onboarding/step-4');
   };

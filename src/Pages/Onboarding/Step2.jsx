@@ -81,7 +81,7 @@ export default function OnboardingStep2() {
     
     // Track progress before navigating
     if (user) {
-      await trackOnboardingProgress('step2', user, false);
+      await trackOnboardingProgress('step3', user, false);
     }
     
     navigate('/onboarding/step-3');

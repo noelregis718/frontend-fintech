@@ -474,53 +474,21 @@ class UserService {
     try {
       console.log('🔄 UserService: Updating onboarding progress:', progressData);
 
+      // Backend expects onboardingStep and onboardingCompleted
       const payload = {
-        onboardingStep: progressData.currentStep,
-        onboardingCompleted: progressData.completed || false
+        onboardingStep: progressData.currentStep || progressData.onboardingStep || progressData.step,
+        onboardingCompleted: progressData.completed !== undefined ? progressData.completed : progressData.onboardingCompleted
       };
 
-      // Try multiple route variations
-      const routesToTry = [
-        { method: 'put', path: '/users/onboarding/progress' },
-        { method: 'patch', path: '/users/onboarding/progress' },
-        { method: 'put', path: '/users/onboarding' },
-        { method: 'patch', path: '/users/onboarding' }
-      ];
+      console.log('🔄 UserService: Sending payload to backend:', payload);
 
-      let response;
-      let lastError;
-
-      for (const route of routesToTry) {
-        try {
-          console.log(`🔄 UserService: Trying ${route.method.toUpperCase()} ${route.path}...`);
-          response = await apiClient[route.method](route.path, payload);
-          console.log(`✅ UserService: Success with ${route.method.toUpperCase()} ${route.path}`);
-          break;
-        } catch (error) {
-          lastError = error;
-          const status = error.response?.status;
-          if (status !== 404 && status !== 405) {
-            console.error(`❌ UserService: Non-404/405 error with ${route.method.toUpperCase()} ${route.path}:`, status);
-            throw error;
-          }
-          console.log(`⚠️ UserService: ${route.method.toUpperCase()} ${route.path} returned ${status || 'unknown'}, trying next route...`);
-        }
-      }
-
-      if (!response) {
-        console.warn('⚠️ UserService: All onboarding progress routes failed, using fallback');
-        // Fallback: try updating via profile endpoint
-        return await this.updateProfile({
-          onboarding_step: progressData.currentStep,
-          onboarding_completed: progressData.completed || false
-        });
-      }
+      const response = await apiClient.put('/users/onboarding/progress', payload);
 
       const result = (response?.data && response.data.data !== undefined)
         ? response.data.data
         : response?.data;
 
-      // Normalize the response to match backend format
+      // Normalize the response to match expected format
       const normalized = {
         currentStep: result?.currentStep || result?.onboarding_step || result?.onboardingStep || progressData.currentStep || null,
         completed: result?.completed !== undefined ? result.completed : (result?.onboarding_completed || result?.onboardingCompleted || progressData.completed || false),

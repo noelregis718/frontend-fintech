@@ -10,6 +10,7 @@ import {
 import { AuthService } from '../services/api/authService';
 import { useAuth } from '../services/auth/AuthContext';
 import { getOnboardingRedirectRoute } from '../services/storage/onboardingStorage';
+import { trackOnboardingProgress } from '../utils/onboardingProgress';
 import toast from 'react-hot-toast';
 
 export default function VerifyEmail() {
@@ -52,6 +53,11 @@ export default function VerifyEmail() {
       // Refresh user data to get updated email_verified status
       if (refreshUser) {
         await refreshUser();
+      }
+
+      // Track onboarding progress - user should start at step1 after verification
+      if (user) {
+        await trackOnboardingProgress('step1', user, false);
       }
 
       // Redirect based on onboarding status after successful verification

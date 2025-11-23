@@ -446,7 +446,7 @@ const normalizePostalCodeForUnit = (postalCode) => {
         
         // Track progress: Update to step4 (unit connection is part of step4)
         if (user) {
-          await trackOnboardingProgress('step4', user, false);
+          await trackOnboardingProgress('step5', user, false);
         }
         
         navigate('/onboarding/step-5');
