@@ -8,12 +8,43 @@ import { hasCompletedOnboarding, getOnboardingRedirectRoute } from '../../servic
 import { trackOnboardingProgress } from '../../utils/onboardingProgress';
 import userService from '../../services/api/userService';
 import { getProgressPercentage } from '../../utils/onboardingHelpers';
+import { PlaidService } from '../../services/api/plaidService';
 
 export default function OnboardingStep3() {
   const navigate = useNavigate();
   const { isAuthenticated, user } = useAuth();
   const [loading, setLoading] = useState(true);
   const [isConnected, setIsConnected] = useState(false);
+
+  // Check for existing bank connections
+  useEffect(() => {
+    const checkExistingConnections = async () => {
+      if (!isAuthenticated || !user) return;
+      
+      try {
+        const response = await PlaidService.getItems();
+        if (response.success && response.data) {
+          // Check if there are any connected items
+          let items = [];
+          if (Array.isArray(response.data)) {
+            items = response.data;
+          } else if (response.data.items && Array.isArray(response.data.items)) {
+            items = response.data.items;
+          } else if (response.data.data && Array.isArray(response.data.data)) {
+            items = response.data.data;
+          }
+          
+          if (items && items.length > 0) {
+            setIsConnected(true);
+          }
+        }
+      } catch (error) {
+        console.error('❌ Failed to check existing connections:', error);
+      }
+    };
+
+    checkExistingConnections();
+  }, [isAuthenticated, user]);
 
   // Fetch onboarding progress and redirect if needed
   useEffect(() => {
@@ -95,8 +126,13 @@ export default function OnboardingStep3() {
     }
   };
 
-  // Handle continue button click - now allows skipping
+  // Handle continue button click - requires bank connection
   const handleContinue = async () => {
+    if (!isConnected) {
+      toast.error('Please connect your bank account to continue.');
+      return;
+    }
+    
     // Track step4 progress
     if (user) {
       await trackOnboardingProgress('step4', user, false);
@@ -195,10 +231,19 @@ export default function OnboardingStep3() {
             <div className="flex items-center gap-4">
               <button onClick={() => navigate('/onboarding/step-2')} className="text-sm text-gray-500 hover:text-gray-700">Back</button>
             </div>
-            <button onClick={handleContinue} className="inline-flex items-center justify-center px-5 py-2 rounded-lg bg-gradient-to-r from-purple-600 to-purple-800 text-white text-sm font-semibold hover:from-purple-700 hover:to-purple-900 transition-all">
+            <button 
+              onClick={handleContinue} 
+              disabled={!isConnected}
+              className="inline-flex items-center justify-center px-5 py-2 rounded-lg bg-gradient-to-r from-purple-600 to-purple-800 text-white text-sm font-semibold hover:from-purple-700 hover:to-purple-900 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            >
               Continue<span className="ml-2">→</span>
             </button>
           </div>
+          {!isConnected && (
+            <div className="max-w-6xl mx-auto px-6 pb-3 text-xs text-red-500">
+              Please connect your bank account to continue.
+            </div>
+          )}
         </div>
       </div>
     </div>

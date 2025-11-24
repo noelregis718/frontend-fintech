@@ -134,16 +134,15 @@ export default function Dashboard() {
         </div>
 
 
-        <div className="space-y-4 flex-1 overflow-hidden">
+        <div className="space-y-4">
           <motion.div
             initial={{ opacity: 0, x: -10 }}
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.35, delay: 0.1 }}
-            className="h-full flex flex-col"
           >
-            <div className="grid lg:grid-cols-3 gap-2 flex-1">
-              <div className="lg:col-span-2 flex flex-col">
-                <div className="bg-white border border-gray-100 rounded-lg shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-2.5 md:p-3 flex-1 overflow-hidden">
+            <div className="grid lg:grid-cols-3 gap-2 items-stretch">
+              <div className="lg:col-span-2 flex">
+                <div className="bg-white border border-gray-100 rounded-lg shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-2.5 md:p-3 w-full flex flex-col">
                   <AIInsights 
                     transactions={realTransactions || []} 
                     analytics={{
@@ -154,8 +153,8 @@ export default function Dashboard() {
                   />
                 </div>
               </div>
-              <div className="lg:col-span-1 flex flex-col">
-                <div className="bg-white border border-gray-100 rounded-lg shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-2.5 md:p-3 flex-1 overflow-hidden">
+              <div className="lg:col-span-1 flex">
+                <div className="bg-white border border-gray-100 rounded-lg shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-2.5 md:p-3 w-full flex flex-col">
                   <SmartNudges 
                     onAdvancedSearch={() => setShowAdvancedSearch(true)} 
                     transactions={realTransactions || []}

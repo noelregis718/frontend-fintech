@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect, useMemo } from 'react';
+import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { User as UserIcon, Camera, CreditCard, Settings, Shield, Calendar, Phone, Mail, MapPin, Edit, Plus, CheckCircle, Clock, Save, X, Lock, Eye, EyeOff, Loader2, Target, LogOut, ArrowLeft, Search, Home, Building2 } from 'lucide-react';
@@ -8,7 +8,7 @@ import { useFinancialDataContext } from '../contexts/FinancialDataContext';
 import { AuthService } from '../services/api/authService';
 import userService from '../services/api/userService';
 import { toast } from 'react-hot-toast';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import UserAvatar from '../components/common/UserAvatar';
 import PlaidLink from '../components/plaid/PlaidLink';
 import InstitutionSearchModal from '../components/plaid/InstitutionSearchModal';
@@ -181,6 +181,7 @@ export default function User() {
   // Safely destructure auth context with fallbacks
   const { user, isAuthenticated, loading, logout } = authContext || {};
   const navigate = useNavigate();
+  const location = useLocation();
   
   // Get user profile image
   const { profileImage, loading: imageLoading, error: imageError, refetch: refetchImage } = useUserProfileImage();
@@ -293,6 +294,7 @@ export default function User() {
   const [splitEngineEnabled, setSplitEngineEnabled] = useState(true);
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
   const [twoFactorLoading, setTwoFactorLoading] = useState(false);
+  const [twoFactorInitialLoad, setTwoFactorInitialLoad] = useState(true);
   const [isDisable2FAModalOpen, setIsDisable2FAModalOpen] = useState(false);
   const [disable2FAPassword, setDisable2FAPassword] = useState('');
   const [showDisable2FAPassword, setShowDisable2FAPassword] = useState(false);
@@ -669,212 +671,63 @@ export default function User() {
     }
   };
 
-  // Load 2FA status from backend
+  // SUPER SIMPLE: Just load 2FA status from backend
   const load2FAStatus = async () => {
-    if (!isAuthenticated) return;
+    if (!isAuthenticated) {
+      console.log('Not authenticated');
+      return;
+    }
+    
+    console.log('=================================================');
+    console.log('FETCHING 2FA STATUS...');
+    console.log('=================================================');
     
     try {
-      console.log('🔍 Loading 2FA status from API...');
       const response = await AuthService.get2FAStatus();
+      console.log('FULL RESPONSE:', response);
+      console.log('response.data:', response.data);
       
-      console.log('🔍 2FA Status API Response:', JSON.stringify(response?.data, null, 2));
-      console.log('🔍 Full response object:', JSON.stringify(response, null, 2));
+      // Check ALL possible locations for the status
+      const data = response?.data?.data || response?.data || {};
+      console.log('DATA TO CHECK:', data);
       
-      // Handle various possible response formats
-      let twoFactorEnabled = false;
-      let foundStatus = false;
+      // List of all possible field names
+      const fields = ['enabled', 'twoFactorEnabled', 'two_factor_enabled', 'isEnabled', 'is_enabled', 'status'];
       
-      // Check if response has data wrapper - try multiple levels
-      const responseData = response?.data?.data || response?.data || response;
-      
-      // Also check direct response properties
-      const directResponse = response?.data || response;
-      
-      // Check all possible field names for 2FA status in responseData
-      if (responseData?.enabled !== undefined) {
-        twoFactorEnabled = Boolean(responseData.enabled);
-        foundStatus = true;
-      } else if (responseData?.twoFactorEnabled !== undefined) {
-        twoFactorEnabled = Boolean(responseData.twoFactorEnabled);
-        foundStatus = true;
-      } else if (responseData?.two_factor_enabled !== undefined) {
-        twoFactorEnabled = Boolean(responseData.two_factor_enabled);
-        foundStatus = true;
-      } else if (responseData?.isEnabled !== undefined) {
-        twoFactorEnabled = Boolean(responseData.isEnabled);
-        foundStatus = true;
-      } else if (responseData?.is_enabled !== undefined) {
-        twoFactorEnabled = Boolean(responseData.is_enabled);
-        foundStatus = true;
-      } else if (responseData?.status === 'enabled' || responseData?.status === true) {
-        twoFactorEnabled = true;
-        foundStatus = true;
-      } else if (responseData?.twoFactorAuthEnabled !== undefined) {
-        twoFactorEnabled = Boolean(responseData.twoFactorAuthEnabled);
-        foundStatus = true;
-      } else if (responseData?.two_factor_auth_enabled !== undefined) {
-        twoFactorEnabled = Boolean(responseData.two_factor_auth_enabled);
-        foundStatus = true;
-      }
-      
-      // Also check direct response (in case it's not wrapped)
-      if (!foundStatus && directResponse) {
-        if (directResponse?.enabled !== undefined) {
-          twoFactorEnabled = Boolean(directResponse.enabled);
-          foundStatus = true;
-        } else if (directResponse?.twoFactorEnabled !== undefined) {
-          twoFactorEnabled = Boolean(directResponse.twoFactorEnabled);
-          foundStatus = true;
-        } else if (directResponse?.two_factor_enabled !== undefined) {
-          twoFactorEnabled = Boolean(directResponse.two_factor_enabled);
-          foundStatus = true;
+      let finalStatus = false;
+      for (const field of fields) {
+        if (data[field] !== undefined) {
+          finalStatus = Boolean(data[field]);
+          console.log(`FOUND IT! Field "${field}" = ${data[field]} => ${finalStatus}`);
+          break;
         }
       }
       
-      if (foundStatus) {
-        const enabledValue = Boolean(twoFactorEnabled);
-        console.log('✅ 2FA status parsed from endpoint:', enabledValue, '(raw value:', twoFactorEnabled, ')');
-        console.log('✅ Full response data:', JSON.stringify(responseData, null, 2));
-        setTwoFactorEnabled(enabledValue);
-        console.log('✅ 2FA toggle state updated to:', enabledValue);
-      } else {
-        console.log('⚠️ No 2FA status found in endpoint response, will check profile');
-        console.log('🔍 Response data keys available:', Object.keys(responseData || {}));
-        console.log('🔍 All response data values:', responseData);
-        
-        // Last resort: check if any boolean field exists that might be 2FA
-        const allKeys = Object.keys(responseData || {});
-        for (const key of allKeys) {
-          if (typeof responseData[key] === 'boolean' && 
-              (key.toLowerCase().includes('2fa') || 
-               key.toLowerCase().includes('two') || 
-               key.toLowerCase().includes('factor') ||
-               key.toLowerCase().includes('auth'))) {
-            console.log(`🔍 Found potential 2FA field: ${key} = ${responseData[key]}`);
-            setTwoFactorEnabled(Boolean(responseData[key]));
-            foundStatus = true;
-            break;
-          }
-        }
-        
-        if (!foundStatus) {
-          // Try to get from profile as fallback
-          await load2FAStatusFromProfile();
-        }
-      }
+      console.log('SETTING twoFactorEnabled to:', finalStatus);
+      setTwoFactorEnabled(finalStatus);
+      setTwoFactorInitialLoad(false);
+      console.log('=================================================');
+      
     } catch (error) {
-      console.error('❌ Error loading 2FA status from endpoint:', error);
-      console.error('❌ Error details:', {
-        message: error?.message,
-        response: error?.response?.data,
-        status: error?.response?.status
-      });
-      
-      // Check if error indicates 2FA is enabled (some backends return error when enabled)
-      const errorData = error?.response?.data;
-      const errorMessage = error?.message || errorData?.message || '';
-      const errorLower = errorMessage.toLowerCase();
-      
-      // Some backends might return an error with status info
-      if (errorData?.enabled === true || errorData?.twoFactorEnabled === true || 
-          errorData?.two_factor_enabled === true || errorLower.includes('already enabled')) {
-        console.log('✅ 2FA appears to be enabled based on error response');
-        setTwoFactorEnabled(true);
-        return;
-      }
-      
-      // If endpoint doesn't exist or returns 404, try to get from profile
-      console.log('⚠️ 2FA status endpoint not available, checking profile data');
-      await load2FAStatusFromProfile();
+      console.error('ERROR:', error);
+      console.error('ERROR DATA:', error?.response?.data);
+      setTwoFactorEnabled(false);
+      setTwoFactorInitialLoad(false);
     }
   };
 
-  // Load 2FA status from user profile as fallback
-  const load2FAStatusFromProfile = async () => {
-    if (!isAuthenticated) return;
-    
-    try {
-      console.log('🔍 Loading 2FA status from profile...');
-      const profileResponse = await userService.getProfile();
-      
-      if (profileResponse.success && profileResponse.data) {
-        const profile = profileResponse.data;
-        
-        console.log('🔍 Profile data for 2FA check:', JSON.stringify(profile, null, 2));
-        
-        // Check all possible field names for 2FA status in profile
-        let twoFactorStatus = undefined;
-        if (profile.twoFactorEnabled !== undefined) {
-          twoFactorStatus = profile.twoFactorEnabled;
-        } else if (profile.two_factor_enabled !== undefined) {
-          twoFactorStatus = profile.two_factor_enabled;
-        } else if (profile.twoFactorAuthEnabled !== undefined) {
-          twoFactorStatus = profile.twoFactorAuthEnabled;
-        } else if (profile.two_factor_auth_enabled !== undefined) {
-          twoFactorStatus = profile.two_factor_auth_enabled;
-        } else if (profile.enabled !== undefined) {
-          twoFactorStatus = profile.enabled;
-        } else if (profile.is2FAEnabled !== undefined) {
-          twoFactorStatus = profile.is2FAEnabled;
-        } else if (profile.is_2fa_enabled !== undefined) {
-          twoFactorStatus = profile.is_2fa_enabled;
-        } else if (profile.has2FA !== undefined) {
-          twoFactorStatus = profile.has2FA;
-        } else if (profile.has_2fa !== undefined) {
-          twoFactorStatus = profile.has_2fa;
-        }
-        
-        if (twoFactorStatus !== undefined) {
-          console.log('✅ 2FA status found in profile:', twoFactorStatus);
-          setTwoFactorEnabled(Boolean(twoFactorStatus));
-        } else {
-          console.log('⚠️ No 2FA status found in profile either');
-        }
-      }
-    } catch (error) {
-      console.error('❌ Error loading 2FA status from profile:', error);
-    }
-  };
 
-  // Check user object from AuthContext for 2FA status on mount
-  useEffect(() => {
-    if (user) {
-      // Check if user object from context has 2FA status
-      let user2FAStatus = undefined;
-      if (user.twoFactorEnabled !== undefined) {
-        user2FAStatus = user.twoFactorEnabled;
-      } else if (user.two_factor_enabled !== undefined) {
-        user2FAStatus = user.two_factor_enabled;
-      } else if (user.twoFactorAuthEnabled !== undefined) {
-        user2FAStatus = user.twoFactorAuthEnabled;
-      } else if (user.two_factor_auth_enabled !== undefined) {
-        user2FAStatus = user.two_factor_auth_enabled;
-      } else if (user.enabled !== undefined) {
-        user2FAStatus = user.enabled;
-      } else if (user.is2FAEnabled !== undefined) {
-        user2FAStatus = user.is2FAEnabled;
-      } else if (user.is_2fa_enabled !== undefined) {
-        user2FAStatus = user.is_2fa_enabled;
-      } else if (user.has2FA !== undefined) {
-        user2FAStatus = user.has2FA;
-      } else if (user.has_2fa !== undefined) {
-        user2FAStatus = user.has_2fa;
-      }
-      
-      if (user2FAStatus !== undefined) {
-        console.log('✅ 2FA status found in user context:', user2FAStatus);
-        setTwoFactorEnabled(Boolean(user2FAStatus));
-      }
-    }
-  }, [user]);
-
-  // Load profile when component mounts and user is authenticated
+  // Load 2FA status on mount and when navigating to this page
   useEffect(() => {
     if (isAuthenticated && !loading) {
-      // Load 2FA status immediately (don't wait for profile)
+      console.log('COMPONENT MOUNTED - LOADING 2FA STATUS');
       load2FAStatus();
-      
-      // Load profile (which may also contain 2FA status as fallback)
+    }
+  }, [location.pathname, isAuthenticated, loading]);
+
+  // Load profile
+  useEffect(() => {
+    if (isAuthenticated && !loading) {
       loadUserProfile();
       loadKYCStatus();
     }
@@ -1879,6 +1732,8 @@ export default function User() {
   };
 
   const handleToggle2FA = async () => {
+    console.log('TOGGLE CLICKED - current state:', twoFactorEnabled);
+    
     // If already enabled, show password modal to disable
     if (twoFactorEnabled) {
       setIsDisable2FAModalOpen(true);
@@ -1888,52 +1743,34 @@ export default function User() {
     // Enable 2FA
     setTwoFactorLoading(true);
     try {
+      console.log('Calling enable2FA API...');
       const response = await AuthService.enable2FA();
+      console.log('Enable2FA response:', response);
       
       if (response?.data?.success) {
+        console.log('2FA ENABLED SUCCESSFULLY');
         setTwoFactorEnabled(true);
-        toast.success(response.data.message || 'Two-factor authentication has been enabled successfully');
+        toast.success(response.data.message || 'Two-factor authentication enabled');
         
-        // Reload 2FA status to ensure it's in sync with backend
-        await load2FAStatus();
+        // Reload from backend
+        setTimeout(() => load2FAStatus(), 500);
       } else {
         toast.error('Failed to enable two-factor authentication');
       }
     } catch (error) {
-      console.error('❌ Error enabling 2FA:', error);
-      console.error('❌ Full error response:', JSON.stringify(error?.response?.data, null, 2));
+      console.error('Error enabling 2FA:', error);
       
-      // Extract error message from various possible locations
       const errorMessage = error?.response?.data?.message || 
                           error?.response?.data?.error?.message ||
-                          error?.response?.data?.error ||
                           error?.message || 
                           'Failed to enable two-factor authentication';
       
-      // Check if the error indicates 2FA is already enabled
-      const errorLower = errorMessage.toLowerCase();
-      const isAlreadyEnabled = errorLower.includes('already enabled') || 
-                               errorLower.includes('two-factor authentication is already enabled') ||
-                               errorLower.includes('2fa is already enabled') ||
-                               errorLower.includes('two factor is already enabled');
-      
-      if (isAlreadyEnabled) {
-        // If 2FA is already enabled, immediately set state to true
-        console.log('✅ Detected 2FA is already enabled from error message');
+      if (errorMessage.toLowerCase().includes('already enabled')) {
+        console.log('2FA ALREADY ENABLED');
         setTwoFactorEnabled(true);
-        
-        // Force reload status from backend to ensure sync
-        try {
-          await load2FAStatus();
-        } catch (statusError) {
-          console.error('❌ Error reloading 2FA status:', statusError);
-          // Even if reload fails, keep it as enabled since backend confirmed it
-        }
-        
-        // Show info message instead of error since it's actually enabled
         toast.info('Two-factor authentication is already enabled');
+        setTimeout(() => load2FAStatus(), 500);
       } else {
-        // For other errors, just show the error message
         toast.error(errorMessage);
       }
     } finally {
@@ -1955,23 +1792,25 @@ export default function User() {
 
     setDisable2FALoading(true);
     try {
+      console.log('Calling disable2FA API...');
       const response = await AuthService.disable2FA(disable2FAPassword);
+      console.log('Disable2FA response:', response);
       
       if (response?.data?.success) {
+        console.log('2FA DISABLED SUCCESSFULLY');
         setTwoFactorEnabled(false);
-        toast.success(response.data.message || 'Two-factor authentication has been disabled');
+        toast.success(response.data.message || 'Two-factor authentication disabled');
         handleDisable2FACancel();
         
-        // Reload 2FA status to ensure it's in sync with backend
-        await load2FAStatus();
+        // Reload from backend
+        setTimeout(() => load2FAStatus(), 500);
       } else {
         toast.error('Failed to disable two-factor authentication');
       }
     } catch (error) {
-      console.error('❌ Error disabling 2FA:', error);
+      console.error('Error disabling 2FA:', error);
       const errorMessage = error?.response?.data?.message || 
                           error?.response?.data?.error?.message ||
-                          error?.response?.data?.error ||
                           error?.message || 
                           'Failed to disable two-factor authentication';
       toast.error(errorMessage);
@@ -3668,9 +3507,9 @@ export default function User() {
             <button
               onClick={handleToggle2FA}
               disabled={twoFactorLoading}
-              className={`relative inline-flex h-6 w-11 items-center rounded-full overflow-hidden transition-colors ${
+              className={`relative inline-flex h-6 w-11 items-center rounded-full overflow-hidden transition-colors cursor-pointer ${
                 twoFactorEnabled ? 'bg-blue-600' : 'bg-gray-300'
-              } ${twoFactorLoading ? 'opacity-50 cursor-not-allowed' : ''}`}
+              } ${twoFactorLoading ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
               aria-label="Toggle Two-Factor Authentication"
             >
               {twoFactorLoading ? (

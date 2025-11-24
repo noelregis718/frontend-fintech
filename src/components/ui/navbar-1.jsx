@@ -24,11 +24,11 @@ const Navbar1 = () => {
 
   return (
     <div className="flex justify-center w-full py-6 px-4">
-      <div className="flex items-center justify-between px-6 py-3 bg-white rounded-2xl shadow-md border border-gray-100 w-full max-w-5xl relative z-10">
+      <div className="flex items-center px-6 py-3 bg-white rounded-2xl shadow-md border border-gray-100 w-full max-w-4xl relative z-10">
         <button
           type="button"
           onClick={() => handleNavigate("/")}
-          className="flex items-center focus:outline-none"
+          className="flex items-center focus:outline-none flex-shrink-0"
         >
           <motion.div
             className="w-10 h-10 rounded-full flex items-center justify-center mr-3 overflow-hidden"
@@ -42,7 +42,7 @@ const Navbar1 = () => {
           <span className="text-lg font-semibold bg-gradient-to-r from-purple-600 to-purple-800 bg-clip-text text-transparent">Ankfin</span>
         </button>
 
-        <nav className="hidden md:flex items-center space-x-8">
+        <nav className="hidden md:flex items-center space-x-8 absolute left-1/2 transform -translate-x-1/2">
           {navItems.map((item) => {
             const isActive = currentPath === item.path;
             return (
@@ -66,7 +66,7 @@ const Navbar1 = () => {
           })}
         </nav>
 
-        <div className="hidden md:flex items-center space-x-3">
+        <div className="hidden md:flex items-center space-x-3 ml-auto">
           <motion.button
             type="button"
             onClick={() => handleNavigate("/signup?tab=signin")}
@@ -94,7 +94,7 @@ const Navbar1 = () => {
 
         <motion.button
           type="button"
-          className="md:hidden flex items-center"
+          className="md:hidden flex items-center ml-auto"
           onClick={toggleMenu}
           whileTap={{ scale: 0.92 }}
         >

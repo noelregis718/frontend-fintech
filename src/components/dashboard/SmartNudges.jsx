@@ -488,7 +488,7 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
           </div>
         </CardTitle>
       </CardHeader>
-      <CardContent className="space-y-2">
+      <CardContent className="space-y-2 pb-0">
         {/* Analytics summary */}
         {analytics && (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-2 mb-2">
@@ -511,9 +511,9 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
           </div>
         )}
 
-        {/* Keep container height similar to previous nudges box for layout consistency */}
-        <div className="mt-1 min-h-[200px]">
-          <div className="flex items-center justify-between mb-1.5">
+        {/* Recent transactions container */}
+        <div className="mt-1 mb-0">
+          <div className="flex items-center justify-between mb-0">
             <p className="text-sm font-medium text-gray-900">Recent transactions</p>
             <div className="flex items-center gap-3">
               <button onClick={syncAndFetchTransactions} className="text-xs text-indigo-600 hover:underline focus:outline-none">
@@ -534,8 +534,8 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
             </div>
           ) : (
             <div 
-              className="rounded-md border border-gray-200 overflow-y-auto overflow-x-hidden pr-1"
-              style={{ maxHeight: 240, scrollbarWidth: 'thin', scrollbarColor: '#d1d5db #f3f4f6' }}
+              className="rounded-md border border-gray-200 overflow-y-auto overflow-x-hidden w-full mb-0"
+              style={{ maxHeight: 300, scrollbarWidth: 'thin', scrollbarColor: '#d1d5db #f3f4f6' }}
             >
               <ul className="divide-y divide-gray-100">
               {displayTransactions.map((tx) => {
