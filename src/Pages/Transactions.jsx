@@ -69,36 +69,36 @@ export default function TransactionsPage() {
   };
   const [search, setSearch] = useState('');
   const debounced = useDebounce(search, 400);
-  
+
   // Split transaction modal state
   const [showSplitModal, setShowSplitModal] = useState(false);
   const [selectedTransaction, setSelectedTransaction] = useState(null);
   const [splitLoading, setSplitLoading] = useState(false);
-  
+
   // Advanced search state
   const [showAdvancedSearch, setShowAdvancedSearch] = useState(false);
   const [showSearchResults, setShowSearchResults] = useState(false);
-  const { 
-    searchResults, 
-    searchLoading, 
-    searchError, 
-    performSearch, 
-    clearResults, 
-    loadMore 
+  const {
+    searchResults,
+    searchLoading,
+    searchError,
+    performSearch,
+    clearResults,
+    loadMore
   } = useAdvancedSearch();
-  
+
   // Use the hook instead of Redux
-  const { 
-    transactions, 
-    loading, 
-    error, 
-    updateFilters, 
+  const {
+    transactions,
+    loading,
+    error,
+    updateFilters,
     updateTransaction,
     splitTransaction,
-    refetch 
-  } = useTransactions({ 
+    refetch
+  } = useTransactions({
     search: debounced,
-    limit: 50 
+    limit: 50
   });
 
   React.useEffect(() => {
@@ -216,183 +216,183 @@ export default function TransactionsPage() {
 
   return (
     <PageWrapper contentClassName="space-y-8">
-        <div className="flex items-end justify-between gap-4 w-full">
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">Transactions</h1>
-            <p className="text-gray-600 mt-1">A complete history of your financial activity from backend API. Showing {transactions.length} transactions.</p>
-          </div>
-          <div className="w-64">
-            <Input placeholder="Search..." value={search} onChange={(e) => setSearch(e.target.value)} />
-          </div>
+      <div className="flex items-end justify-between gap-4 w-full">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900">Transactions</h1>
+          <p className="text-gray-600 mt-1">A complete history of your financial activity from backend API. Showing {transactions.length} transactions.</p>
         </div>
-        
-        {/* Debug Info */}
-        {process.env.NODE_ENV === 'development' && (
-          <Card className="bg-yellow-50 border-yellow-200">
-            <CardHeader>
-              <CardTitle className="text-yellow-800">Debug Info</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-sm text-yellow-700">
-                <p><strong>Loading:</strong> {loading ? 'Yes' : 'No'}</p>
-                <p><strong>Error:</strong> {error ? error.message : 'None'}</p>
-                <p><strong>Transaction Count:</strong> {transactions.length}</p>
-                <p><strong>Raw Data:</strong></p>
-                <pre className="bg-yellow-100 p-2 rounded text-xs overflow-auto max-h-32">
-                  {JSON.stringify(transactions, null, 2)}
-                </pre>
-              </div>
-            </CardContent>
-          </Card>
-        )}
+        <div className="w-64">
+          <Input placeholder="Search..." value={search} onChange={(e) => setSearch(e.target.value)} />
+        </div>
+      </div>
 
-        <Card className="bg-white shadow-sm border-0">
+      {/* Debug Info */}
+      {process.env.NODE_ENV === 'development' && (
+        <Card className="bg-yellow-50 border-yellow-200">
           <CardHeader>
-            <div className="flex justify-between items-center">
-                <CardTitle>All Transactions ({transactions.length})</CardTitle>
-                <div className="flex items-center gap-2">
-                  {selectedIds.size > 0 && (
-                    <>
-                      <Button variant="outline" onClick={() => bulkMarkTaxDeductible(true)}>
-                        Mark Deductible ({selectedIds.size})
-                      </Button>
-                      <Button variant="outline" onClick={() => bulkMarkTaxDeductible(false)}>
-                        Unmark Deductible
-                      </Button>
-                    </>
-                  )}
-                  <Button
-                    variant="outline"
-                    onClick={() => setShowAdvancedSearch(true)}
-                    className="flex items-center gap-2"
-                  >
-                    <Search className="w-4 h-4" />
-                    Advanced Search
-                  </Button>
-                  {showSearchResults && (
-                    <Button
-                      variant="outline"
-                      onClick={handleClearSearch}
-                      className="text-red-600 hover:text-red-700"
-                    >
-                      Clear Search
-                    </Button>
-                  )}
-                  <Button variant="outline" onClick={refetch}>
-                    <Filter className="w-4 h-4 mr-2" /> Refresh
-                  </Button>
-                </div>
-            </div>
+            <CardTitle className="text-yellow-800">Debug Info</CardTitle>
           </CardHeader>
-          <CardContent className="overflow-x-auto">
-            {loading ? (
-              <SkeletonList rows={8} />
-            ) : transactions.length === 0 ? (
-              <div className="text-center py-8">
-                <p className="text-gray-500">No transactions found.</p>
-              </div>
-            ) : (
+          <CardContent>
+            <div className="text-sm text-yellow-700">
+              <p><strong>Loading:</strong> {loading ? 'Yes' : 'No'}</p>
+              <p><strong>Error:</strong> {error ? error.message : 'None'}</p>
+              <p><strong>Transaction Count:</strong> {transactions.length}</p>
+              <p><strong>Raw Data:</strong></p>
+              <pre className="bg-yellow-100 p-2 rounded text-xs overflow-auto max-h-32">
+                {JSON.stringify(transactions, null, 2)}
+              </pre>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      <Card className="bg-white shadow-sm border-0">
+        <CardHeader>
+          <div className="flex justify-between items-center">
+            <CardTitle>All Transactions ({transactions.length})</CardTitle>
+            <div className="flex items-center gap-2">
+              {selectedIds.size > 0 && (
+                <>
+                  <Button variant="outline" onClick={() => bulkMarkTaxDeductible(true)}>
+                    Mark Deductible ({selectedIds.size})
+                  </Button>
+                  <Button variant="outline" onClick={() => bulkMarkTaxDeductible(false)}>
+                    Unmark Deductible
+                  </Button>
+                </>
+              )}
+              <Button
+                variant="outline"
+                onClick={() => setShowAdvancedSearch(true)}
+                className="flex items-center gap-2"
+              >
+                <Search className="w-4 h-4" />
+                Advanced Search
+              </Button>
+              {showSearchResults && (
+                <Button
+                  variant="outline"
+                  onClick={handleClearSearch}
+                  className="text-red-600 hover:text-red-700"
+                >
+                  Clear Search
+                </Button>
+              )}
+              <Button variant="outline" onClick={refetch}>
+                <Filter className="w-4 h-4 mr-2" /> Refresh
+              </Button>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="overflow-x-auto">
+          {loading ? (
+            <SkeletonList rows={8} />
+          ) : transactions.length === 0 ? (
+            <div className="text-center py-8">
+              <p className="text-gray-500">No transactions found.</p>
+            </div>
+          ) : (
             <div className="min-w-full">
               <Table>
                 <TableHeader>
-                <TableRow>
-                  <TableHead className="w-8 text-center">
-                    <Checkbox checked={allSelected} onCheckedChange={toggleSelectAll} />
-                  </TableHead>
-                  <TableHead>Date</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead>Category</TableHead>
-                  <TableHead className="text-right">Amount</TableHead>
-                  <TableHead className="text-center">Tax Deductible</TableHead>
-                  <TableHead className="text-center">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                <List height={400} itemCount={transactions.length} itemSize={56} width={'100%'}>
-                  {({ index, style }) => {
-                    const tx = transactions[index];
-                    return (
-                      <TableRow key={tx.id} style={style}>
-                        <TableCell className="text-center">
-                          <Checkbox checked={selectedIds.has(tx.id)} onCheckedChange={() => toggleSelectOne(tx.id)} />
-                        </TableCell>
-                        <TableCell>{format(new Date(tx.date), 'MMM d, yyyy')}</TableCell>
-                        <TableCell className="font-medium">
-                          <div className="flex items-center gap-2">
-                            <span>{tx.description}</span>
-                            {tx.isSplit && (
-                              <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700">
-                                Split
-                              </Badge>
-                            )}
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant="secondary" className={`${categoryColors[tx.category] || categoryColors.other} capitalize`}>
-                            {tx.category}
-                          </Badge>
-                        </TableCell>
-                        <TableCell className={`text-right font-semibold ${(tx.type === 'income' || tx.type === 'credit') ? 'text-green-600' : 'text-gray-800'}`}>
-                          {(tx.type === 'income' || tx.type === 'credit') ? '+' : '-'}${typeof tx.amount === 'number' ? tx.amount.toFixed(2) : parseFloat(tx.amount || 0).toFixed(2)}
-                        </TableCell>
-                        <TableCell className="text-center">
-                          <Checkbox 
-                            checked={tx.tax_deductible || false}
-                            onCheckedChange={(checked) => handleDeductibleChange(tx, checked)}
-                          />
-                        </TableCell>
-                        <TableCell className="text-center">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handleSplitTransaction(tx)}
-                            disabled={tx.isSplit || tx.parentTransactionId}
-                            className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-                          >
-                            <Scissors className="w-4 h-4 mr-1" />
-                            Split
-                          </Button>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  }}
-                </List>
-              </TableBody>
-            </Table>
+                  <TableRow>
+                    <TableHead className="w-8 text-center">
+                      <Checkbox checked={allSelected} onCheckedChange={toggleSelectAll} />
+                    </TableHead>
+                    <TableHead>Date</TableHead>
+                    <TableHead>Description</TableHead>
+                    <TableHead>Category</TableHead>
+                    <TableHead className="text-right">Amount</TableHead>
+                    <TableHead className="text-center">Tax Deductible</TableHead>
+                    <TableHead className="text-center">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  <List height={400} itemCount={transactions.length} itemSize={56} width={'100%'}>
+                    {({ index, style }) => {
+                      const tx = transactions[index];
+                      return (
+                        <TableRow key={tx.id} style={style}>
+                          <TableCell className="text-center">
+                            <Checkbox checked={selectedIds.has(tx.id)} onCheckedChange={() => toggleSelectOne(tx.id)} />
+                          </TableCell>
+                          <TableCell>{format(new Date(tx.date), 'MMM d, yyyy')}</TableCell>
+                          <TableCell className="font-medium">
+                            <div className="flex items-center gap-2">
+                              <span>{tx.description}</span>
+                              {tx.isSplit && (
+                                <Badge variant="outline" className="text-xs bg-blue-50 text-blue-700">
+                                  Split
+                                </Badge>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="secondary" className={`${categoryColors[tx.category] || categoryColors.other} capitalize`}>
+                              {tx.category}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className={`text-right font-semibold ${(tx.type === 'income' || tx.type === 'credit') ? 'text-green-600' : 'text-gray-800'}`}>
+                            {(tx.type === 'income' || tx.type === 'credit') ? '+' : '-'}${typeof tx.amount === 'number' ? tx.amount.toFixed(2) : parseFloat(tx.amount || 0).toFixed(2)}
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <Checkbox
+                              checked={tx.tax_deductible || false}
+                              onCheckedChange={(checked) => handleDeductibleChange(tx, checked)}
+                            />
+                          </TableCell>
+                          <TableCell className="text-center">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => handleSplitTransaction(tx)}
+                              disabled={tx.isSplit || tx.parentTransactionId}
+                              className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                            >
+                              <Scissors className="w-4 h-4 mr-1" />
+                              Split
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    }}
+                  </List>
+                </TableBody>
+              </Table>
             </div>
-            )}
-          </CardContent>
-        </Card>
+          )}
+        </CardContent>
+      </Card>
 
-        {/* Search Results */}
-        {showSearchResults && (
-          <div className="mt-6">
-            <SearchResults
-              searchResults={searchResults}
-              loading={searchLoading}
-              error={searchError}
-              onLoadMore={handleLoadMore}
-              hasMore={searchResults?.pagination?.hasMore}
-            />
-          </div>
-        )}
+      {/* Search Results */}
+      {showSearchResults && (
+        <div className="mt-6">
+          <SearchResults
+            searchResults={searchResults}
+            loading={searchLoading}
+            error={searchError}
+            onLoadMore={handleLoadMore}
+            hasMore={searchResults?.pagination?.hasMore}
+          />
+        </div>
+      )}
 
-        {/* Advanced Search Modal */}
-        <AdvancedSearchModal
-          isOpen={showAdvancedSearch}
-          onClose={handleCloseAdvancedSearch}
-          onSearch={handleAdvancedSearch}
-          loading={searchLoading}
-        />
+      {/* Advanced Search Modal */}
+      <AdvancedSearchModal
+        isOpen={showAdvancedSearch}
+        onClose={handleCloseAdvancedSearch}
+        onSearch={handleAdvancedSearch}
+        loading={searchLoading}
+      />
 
-        {/* Split Transaction Modal */}
-        <SplitTransactionModal
-          isOpen={showSplitModal}
-          onClose={handleCloseSplitModal}
-          transaction={selectedTransaction}
-          onSplit={handleSplitSubmit}
-          loading={splitLoading}
-        />
+      {/* Split Transaction Modal */}
+      <SplitTransactionModal
+        isOpen={showSplitModal}
+        onClose={handleCloseSplitModal}
+        transaction={selectedTransaction}
+        onSplit={handleSplitSubmit}
+        loading={splitLoading}
+      />
     </PageWrapper>
   );
 }

@@ -72,7 +72,7 @@ export default function RecentTransactions({ transactions }) {
         <div className="space-y-4 max-h-96 overflow-y-auto">
           {recentTransactions.map((transaction, index) => {
             const Icon = getCategoryIcon(transaction?.type);
-            
+
             return (
               <motion.div
                 key={transaction.id}
@@ -82,11 +82,10 @@ export default function RecentTransactions({ transactions }) {
                 className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-50 transition-colors duration-200"
               >
                 <div className="flex items-center gap-3">
-                  <div className={`p-2 rounded-lg ${
-                    (transaction.type === 'income' || transaction.type === 'credit')
-                      ? 'bg-green-100 text-green-600' 
+                  <div className={`p-2 rounded-lg ${(transaction.type === 'income' || transaction.type === 'credit')
+                      ? 'bg-green-100 text-green-600'
                       : 'bg-red-100 text-red-600'
-                  }`}>
+                    }`}>
                     <Icon className="w-4 h-4" />
                   </div>
                   <div>
@@ -100,9 +99,8 @@ export default function RecentTransactions({ transactions }) {
                   </div>
                 </div>
                 <div className="text-right">
-                  <p className={`font-semibold ${
-                    (transaction.type === 'income' || transaction.type === 'credit') ? 'text-green-600' : 'text-gray-900'
-                  }`}>
+                  <p className={`font-semibold ${(transaction.type === 'income' || transaction.type === 'credit') ? 'text-green-600' : 'text-gray-900'
+                    }`}>
                     {(transaction?.type === 'income' || transaction?.type === 'credit') ? '+' : '-'}${Number(transaction?.amount || 0).toFixed(2)}
                   </p>
                   <p className="text-sm text-gray-500">
