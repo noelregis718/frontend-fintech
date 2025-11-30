@@ -48,7 +48,6 @@ import { useGoals } from '../hooks/useGoals';
 import { useBills } from '../hooks/useBills';
 import { useBudget } from '../hooks/useBudget';
 import { useDataRefresh } from '../hooks/useDataRefresh';
-import FloatingChatButton from '../components/chat/FloatingChatButton';
 import PageWrapper from '../components/layout/PageWrapper';
 import AIScenarioPlanningBox from '../components/ai/AIScenarioPlanningBox';
 import BudgetAdjustmentModal from '../components/budget/BudgetAdjustmentModal';
@@ -56,6 +55,7 @@ import { createPortal } from 'react-dom';
 import { toast } from 'react-hot-toast';
 import { InsightsService } from '../services/api/insightsService';
 import { TransactionService } from '../services/api/transactionService';
+import { BudgetService } from '../services/api/budgetService';
 
 // Helper function for currency formatting (without dollar sign)
 const formatCurrencyHelper = (amount) => {
@@ -171,6 +171,82 @@ export default function Budget() {
   const [showBudgetModal, setShowBudgetModal] = useState(false);
   const [currentBudget, setCurrentBudget] = useState(0);
   const [isOpeningBudgetModal, setIsOpeningBudgetModal] = useState(false);
+  
+  // State for budget from endpoint (for Budget Allocated display)
+  const [budgetFromEndpoint, setBudgetFromEndpoint] = useState(null);
+  const [isLoadingBudgetFromEndpoint, setIsLoadingBudgetFromEndpoint] = useState(false);
+  
+  // Sync currentBudget with backend budget data from GET /api/budgets/{userId} endpoint
+  useEffect(() => {
+    if (backendBudget) {
+      // Get budget amount from the backend response (from GET /api/budgets/{userId})
+      const budgetAmount = parseFloat(
+        backendBudget.totalAmount || 
+        backendBudget.amount || 
+        backendBudget.totalBudget || 
+        backendBudget.budgetAmount || 
+        0
+      );
+      if (Number.isFinite(budgetAmount) && budgetAmount >= 0) {
+        console.log('💰 Budget - Setting currentBudget from backendBudget:', budgetAmount);
+        setCurrentBudget(budgetAmount);
+      }
+    } else if (backendSummary?.totalBudget) {
+      const summaryBudget = parseFloat(backendSummary.totalBudget);
+      if (Number.isFinite(summaryBudget) && summaryBudget >= 0) {
+        console.log('💰 Budget - Setting currentBudget from backendSummary:', summaryBudget);
+        setCurrentBudget(summaryBudget);
+      }
+    }
+  }, [backendBudget, backendSummary]);
+
+  // Fetch budget from GET /api/budgets/{userId} endpoint when modal opens
+  useEffect(() => {
+    if (showBudgetModal && user?.id && fetchBudget) {
+      console.log('🔄 Budget Modal - Fetching budget from GET /api/budgets/{userId} for user:', user.id);
+      fetchBudget();
+    }
+  }, [showBudgetModal, user?.id, fetchBudget]);
+
+  // Fetch budget from GET /api/budgets/{userId} endpoint for Budget Allocated display
+  useEffect(() => {
+    if (user?.id && isAuthenticated) {
+      setIsLoadingBudgetFromEndpoint(true);
+      console.log('🔄 Budget Page - Fetching budget from GET /api/budgets/{userId} for Budget Allocated, user:', user.id);
+      
+      BudgetService.getBudget(user.id)
+        .then((result) => {
+          if (result.success && result.data) {
+            const budgetData = result.data;
+            const budgetAmount = parseFloat(
+              budgetData.totalAmount || 
+              budgetData.amount || 
+              budgetData.totalBudget || 
+              budgetData.budgetAmount || 
+              0
+            );
+            
+            if (Number.isFinite(budgetAmount) && budgetAmount >= 0) {
+              console.log('✅ Budget Page - Fetched budget from endpoint for Budget Allocated:', budgetAmount);
+              setBudgetFromEndpoint(budgetAmount);
+            } else {
+              console.log('⚠️ Budget Page - Invalid budget amount from endpoint');
+              setBudgetFromEndpoint(0);
+            }
+          } else {
+            console.log('⚠️ Budget Page - Failed to fetch budget from endpoint');
+            setBudgetFromEndpoint(0);
+          }
+        })
+        .catch((error) => {
+          console.error('❌ Budget Page - Error fetching budget from endpoint:', error);
+          setBudgetFromEndpoint(0);
+        })
+        .finally(() => {
+          setIsLoadingBudgetFromEndpoint(false);
+        });
+    }
+  }, [user?.id, isAuthenticated]);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
 
@@ -287,6 +363,11 @@ export default function Budget() {
 
       if (result.success) {
         console.log('Budget saved successfully!', result.data);
+        // Update currentBudget with the saved amount
+        const savedAmount = parseFloat(budgetData.amount || 0);
+        if (Number.isFinite(savedAmount) && savedAmount > 0) {
+          setCurrentBudget(savedAmount);
+        }
         
         // Refresh budget data after saving
         if (fetchBudget) {
@@ -350,8 +431,8 @@ export default function Budget() {
 
   // Compare modal state
   const [isCompareModalOpen, setIsCompareModalOpen] = useState(false);
-  const [selectedPeriod1, setSelectedPeriod1] = useState('thisMonth');
-  const [selectedPeriod2, setSelectedPeriod2] = useState('lastMonth');
+  const [selectedPeriod1, setSelectedPeriod1] = useState('thisWeek');
+  const [selectedPeriod2, setSelectedPeriod2] = useState('lastWeek');
   const [compareData, setCompareData] = useState(null);
   const [compareLoading, setCompareLoading] = useState(false);
   const [dropdown1Open, setDropdown1Open] = useState(false);
@@ -2288,19 +2369,10 @@ export default function Budget() {
     const endDateStr = endDate.toISOString().split('T')[0];
 
     try {
-      // Fetch transactions from API
-      const transactionsResponse = await TransactionService.getTransactions({
-        startDate: startDateStr,
-        endDate: endDateStr,
-        type: 'expense' // Only get expenses for spending comparison
-      });
+      // Use Plaid transactions from FinancialDataContext (already loaded)
+      const transactionsList = Array.isArray(transactions) ? transactions : [];
 
-      const apiTransactions = transactionsResponse?.data?.data || transactionsResponse?.data?.transactions || [];
-      
-      // Use API transactions if available, otherwise fall back to local
-      const transactionsList = apiTransactions.length > 0 ? apiTransactions : (Array.isArray(transactions) ? transactions : []);
-
-      // Filter transactions by date range (in case API doesn't filter properly)
+      // Filter transactions by date range for the selected period
       const periodTransactions = transactionsList.filter(tx => {
         const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
         return txDate >= startDate && txDate <= endDate;
@@ -2312,19 +2384,23 @@ export default function Budget() {
         return receiptDate >= startDate && receiptDate <= endDate;
       }) : [];
 
-      // Filter bills - count all active recurring bills
+      // Filter bills - include paid bills for the period
       const periodBills = Array.isArray(bills) ? bills.filter(bill => {
-        const isActive = bill.status !== 'cancelled' && bill.is_recurring !== false;
-        const frequency = bill.frequency || 'monthly';
-
-        // For monthly bills, always include them
-        if (frequency === 'monthly' && isActive) {
-          return true;
+        const billDate = new Date(bill.dueDate || bill.date || bill.createdAt || bill.paidDate);
+        const billStatus = bill.status || 'pending';
+        
+        // Include bills that were paid during this period
+        if (billStatus === 'paid' && bill.paidDate) {
+          const paidDate = new Date(bill.paidDate);
+          return paidDate >= startDate && paidDate <= endDate;
         }
-
-        // For other frequencies, check if they fall in period
-        const billDate = new Date(bill.dueDate || bill.date || bill.createdAt);
-        return billDate >= startDate && billDate <= endDate && isActive;
+        
+        // Include bills that are due during this period (for unpaid bills)
+        if (billStatus !== 'paid' && billStatus !== 'cancelled') {
+          return billDate >= startDate && billDate <= endDate;
+        }
+        
+        return false;
       }) : [];
 
       // Track receipts already in transactions
@@ -2346,12 +2422,46 @@ export default function Budget() {
         }
       });
 
-      // Calculate spending
+      // Calculate spending from Plaid transactions (using improved expense detection)
       const txSpending = periodTransactions.reduce((sum, tx) => {
-        const amount = parseFloat(tx.amount) || 0;
-        // Count expenses (negative amounts or type === 'expense')
-        if (tx.type === 'expense' || amount < 0) {
-          return sum + Math.abs(amount);
+        const rawAmount = Number(tx.amount) || 0;
+        const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+        const description = String(tx.description || tx.merchant || tx.name || '').toLowerCase();
+        
+        // Determine if this is an expense
+        let isExpense = false;
+        
+        // Check transaction type for expense indicators
+        if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase' || type === 'withdrawal') {
+          isExpense = true;
+        }
+        
+        // Check description for expense keywords
+        if (!isExpense) {
+          if (description.includes('purchase') || description.includes('payment') ||
+              description.includes('bill') || description.includes('fee') ||
+              description.includes('charge') || description.includes('withdrawal') ||
+              description.includes('debit')) {
+            isExpense = true;
+          } else if (description.includes('deposit') || description.includes('salary') || 
+                     description.includes('payroll') || description.includes('paycheck') ||
+                     description.includes('income') || description.includes('refund') ||
+                     description.includes('interest') || description.includes('dividend') ||
+                     description.includes('transfer in') || description.includes('credit')) {
+            // This is income, not expense
+            isExpense = false;
+          }
+        }
+        
+        // Fallback: use amount sign (in Plaid, positive amounts are often expenses)
+        if (!isExpense && type === '') {
+          if (rawAmount > 0) {
+            isExpense = true;
+          }
+        }
+        
+        if (isExpense) {
+          return sum + Math.abs(rawAmount);
         }
         return sum;
       }, 0);
@@ -2365,9 +2475,15 @@ export default function Budget() {
         return sum;
       }, 0);
 
+      // Calculate bill spending - only count paid bills or bills due in this period
       const billSpending = periodBills.reduce((sum, bill) => {
-        const amount = Math.abs(parseFloat(bill.amount) || 0);
-        return sum + amount;
+        const billStatus = bill.status || 'pending';
+        // Only count if paid or if it's due in this period
+        if (billStatus === 'paid' || (bill.dueDate && new Date(bill.dueDate) >= startDate && new Date(bill.dueDate) <= endDate)) {
+          const amount = Math.abs(parseFloat(bill.amount) || 0);
+          return sum + amount;
+        }
+        return sum;
       }, 0);
 
       const totalSpending = txSpending + receiptSpending + billSpending;
@@ -2377,16 +2493,57 @@ export default function Budget() {
       const transactionCountMap = {};
 
       periodTransactions.forEach(tx => {
-        const amount = parseFloat(tx.amount) || 0;
-        // Count expenses (negative amounts or type === 'expense')
-        if (tx.type === 'expense' || amount < 0) {
-          const category = tx.category || tx.subcategory || 'Other';
-          categoryMap[category] = (categoryMap[category] || 0) + Math.abs(amount);
-
-          if (!transactionCountMap[category]) {
-            transactionCountMap[category] = new Set();
+        const rawAmount = Number(tx.amount) || 0;
+        const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+        const description = String(tx.description || tx.merchant || tx.name || '').toLowerCase();
+        
+        // Determine if this is an expense (same logic as above)
+        let isExpense = false;
+        
+        if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase' || type === 'withdrawal') {
+          isExpense = true;
+        }
+        
+        if (!isExpense) {
+          if (description.includes('purchase') || description.includes('payment') ||
+              description.includes('bill') || description.includes('fee') ||
+              description.includes('charge') || description.includes('withdrawal') ||
+              description.includes('debit')) {
+            isExpense = true;
+          } else if (description.includes('deposit') || description.includes('salary') || 
+                     description.includes('payroll') || description.includes('paycheck') ||
+                     description.includes('income') || description.includes('refund') ||
+                     description.includes('interest') || description.includes('dividend') ||
+                     description.includes('transfer in') || description.includes('credit')) {
+            isExpense = false;
           }
-          transactionCountMap[category].add(tx.id || tx._id);
+        }
+        
+        if (!isExpense && type === '') {
+          if (rawAmount > 0) {
+            isExpense = true;
+          }
+        }
+        
+        if (isExpense) {
+          // Get category name (handle array format)
+          let categoryName = 'Other';
+          if (tx.category) {
+            if (Array.isArray(tx.category)) {
+              categoryName = tx.category[0] || 'Other';
+            } else if (typeof tx.category === 'string') {
+              categoryName = tx.category;
+            }
+          } else if (tx.subcategory) {
+            categoryName = tx.subcategory;
+          }
+          
+          categoryMap[categoryName] = (categoryMap[categoryName] || 0) + Math.abs(rawAmount);
+
+          if (!transactionCountMap[categoryName]) {
+            transactionCountMap[categoryName] = new Set();
+          }
+          transactionCountMap[categoryName].add(tx.id || tx._id || tx.transaction_id);
         }
       });
 
@@ -2461,19 +2618,23 @@ export default function Budget() {
       return receiptDate >= startDate && receiptDate <= endDate;
     }) : [];
 
-    // Filter bills - count all active recurring bills
+    // Filter bills - include paid bills for the period
     const periodBills = Array.isArray(bills) ? bills.filter(bill => {
-      const isActive = bill.status !== 'cancelled' && bill.is_recurring !== false;
-      const frequency = bill.frequency || 'monthly';
-
-      // For monthly bills, always include them
-      if (frequency === 'monthly' && isActive) {
-        return true;
+      const billDate = new Date(bill.dueDate || bill.date || bill.createdAt || bill.paidDate);
+      const billStatus = bill.status || 'pending';
+      
+      // Include bills that were paid during this period
+      if (billStatus === 'paid' && bill.paidDate) {
+        const paidDate = new Date(bill.paidDate);
+        return paidDate >= startDate && paidDate <= endDate;
       }
-
-      // For other frequencies, check if they fall in period
-      const billDate = new Date(bill.dueDate || bill.date || bill.createdAt);
-      return billDate >= startDate && billDate <= endDate && isActive;
+      
+      // Include bills that are due during this period (for unpaid bills)
+      if (billStatus !== 'paid' && billStatus !== 'cancelled') {
+        return billDate >= startDate && billDate <= endDate;
+      }
+      
+      return false;
     }) : [];
 
     // Track receipts already in transactions
@@ -2495,12 +2656,46 @@ export default function Budget() {
       }
     });
 
-    // Calculate spending
+    // Calculate spending from Plaid transactions (using improved expense detection)
     const txSpending = periodTransactions.reduce((sum, tx) => {
-      const amount = parseFloat(tx.amount) || 0;
-      // Count expenses (negative amounts or type === 'expense')
-      if (tx.type === 'expense' || amount < 0) {
-        return sum + Math.abs(amount);
+      const rawAmount = Number(tx.amount) || 0;
+      const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+      const description = String(tx.description || tx.merchant || tx.name || '').toLowerCase();
+      
+      // Determine if this is an expense
+      let isExpense = false;
+      
+      // Check transaction type for expense indicators
+      if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase' || type === 'withdrawal') {
+        isExpense = true;
+      }
+      
+      // Check description for expense keywords
+      if (!isExpense) {
+        if (description.includes('purchase') || description.includes('payment') ||
+            description.includes('bill') || description.includes('fee') ||
+            description.includes('charge') || description.includes('withdrawal') ||
+            description.includes('debit')) {
+          isExpense = true;
+        } else if (description.includes('deposit') || description.includes('salary') || 
+                   description.includes('payroll') || description.includes('paycheck') ||
+                   description.includes('income') || description.includes('refund') ||
+                   description.includes('interest') || description.includes('dividend') ||
+                   description.includes('transfer in') || description.includes('credit')) {
+          // This is income, not expense
+          isExpense = false;
+        }
+      }
+      
+      // Fallback: use amount sign (in Plaid, positive amounts are often expenses)
+      if (!isExpense && type === '') {
+        if (rawAmount > 0) {
+          isExpense = true;
+        }
+      }
+      
+      if (isExpense) {
+        return sum + Math.abs(rawAmount);
       }
       return sum;
     }, 0);
@@ -2514,9 +2709,15 @@ export default function Budget() {
       return sum;
     }, 0);
 
+    // Calculate bill spending - only count paid bills or bills due in this period
     const billSpending = periodBills.reduce((sum, bill) => {
-      const amount = Math.abs(parseFloat(bill.amount) || 0);
-      return sum + amount;
+      const billStatus = bill.status || 'pending';
+      // Only count if paid or if it's due in this period
+      if (billStatus === 'paid' || (bill.dueDate && new Date(bill.dueDate) >= startDate && new Date(bill.dueDate) <= endDate)) {
+        const amount = Math.abs(parseFloat(bill.amount) || 0);
+        return sum + amount;
+      }
+      return sum;
     }, 0);
 
     const totalSpending = txSpending + receiptSpending + billSpending;
@@ -2526,16 +2727,57 @@ export default function Budget() {
     const transactionCountMap = {};
 
     periodTransactions.forEach(tx => {
-      const amount = parseFloat(tx.amount) || 0;
-      // Count expenses (negative amounts or type === 'expense')
-      if (tx.type === 'expense' || amount < 0) {
-        const category = tx.category || tx.subcategory || 'Other';
-        categoryMap[category] = (categoryMap[category] || 0) + Math.abs(amount);
-
-        if (!transactionCountMap[category]) {
-          transactionCountMap[category] = new Set();
+      const rawAmount = Number(tx.amount) || 0;
+      const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+      const description = String(tx.description || tx.merchant || tx.name || '').toLowerCase();
+      
+      // Determine if this is an expense (same logic as above)
+      let isExpense = false;
+      
+      if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase' || type === 'withdrawal') {
+        isExpense = true;
+      }
+      
+      if (!isExpense) {
+        if (description.includes('purchase') || description.includes('payment') ||
+            description.includes('bill') || description.includes('fee') ||
+            description.includes('charge') || description.includes('withdrawal') ||
+            description.includes('debit')) {
+          isExpense = true;
+        } else if (description.includes('deposit') || description.includes('salary') || 
+                   description.includes('payroll') || description.includes('paycheck') ||
+                   description.includes('income') || description.includes('refund') ||
+                   description.includes('interest') || description.includes('dividend') ||
+                   description.includes('transfer in') || description.includes('credit')) {
+          isExpense = false;
         }
-        transactionCountMap[category].add(tx.id || tx._id);
+      }
+      
+      if (!isExpense && type === '') {
+        if (rawAmount > 0) {
+          isExpense = true;
+        }
+      }
+      
+      if (isExpense) {
+        // Get category name (handle array format)
+        let categoryName = 'Other';
+        if (tx.category) {
+          if (Array.isArray(tx.category)) {
+            categoryName = tx.category[0] || 'Other';
+          } else if (typeof tx.category === 'string') {
+            categoryName = tx.category;
+          }
+        } else if (tx.subcategory) {
+          categoryName = tx.subcategory;
+        }
+        
+        categoryMap[categoryName] = (categoryMap[categoryName] || 0) + Math.abs(rawAmount);
+
+        if (!transactionCountMap[categoryName]) {
+          transactionCountMap[categoryName] = new Set();
+        }
+        transactionCountMap[categoryName].add(tx.id || tx._id || tx.transaction_id);
       }
     });
 
@@ -2867,17 +3109,59 @@ export default function Budget() {
     let expenseTotal = 0;
 
     transactionsList.forEach((tx) => {
-      const txDate = new Date(tx.date || tx.createdAt);
+      const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
       if (Number.isNaN(txDate.getTime())) {
         return;
       }
       if (txDate >= startDate && txDate <= endDate) {
-        const amount = Number(tx.amount) || 0;
-        const type = typeof tx.type === 'string' ? tx.type.toLowerCase() : '';
-        if (type === 'income' || amount > 0) {
-          incomeTotal += Math.abs(amount);
-        } else if (type === 'expense' || amount < 0) {
-          expenseTotal += Math.abs(amount);
+        const rawAmount = Number(tx.amount) || 0;
+        const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+        const description = String(tx.description || tx.merchant || tx.name || '').toLowerCase();
+        
+        // Determine if this is income/deposit
+        let isIncome = false;
+        let isExpense = false;
+        
+        // Check transaction type for income indicators
+        if (type === 'income' || type === 'credit' || type === 'deposit' || type === 'transfer' || type === 'refund') {
+          isIncome = true;
+        } else if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase' || type === 'withdrawal') {
+          isExpense = true;
+        }
+        
+        // Check description for income keywords
+        if (!isIncome && !isExpense) {
+          if (description.includes('deposit') || description.includes('salary') || 
+              description.includes('payroll') || description.includes('paycheck') ||
+              description.includes('income') || description.includes('refund') ||
+              description.includes('interest') || description.includes('dividend') ||
+              description.includes('transfer in') || description.includes('credit')) {
+            isIncome = true;
+          } else if (description.includes('purchase') || description.includes('payment') ||
+                     description.includes('bill') || description.includes('fee') ||
+                     description.includes('charge') || description.includes('withdrawal') ||
+                     description.includes('debit')) {
+            isExpense = true;
+          }
+        }
+        
+        // Fallback: use amount sign (in Plaid, positive amounts are often expenses, negative are income)
+        // But we'll be more careful - if type is explicitly set, trust it
+        if (!isIncome && !isExpense) {
+          // For Plaid data, if no type is specified, positive amounts are typically expenses
+          // and negative amounts might be income (money coming in)
+          if (rawAmount < 0) {
+            isIncome = true;
+          } else if (rawAmount > 0 && type === '') {
+            // If no type and positive, likely expense
+            isExpense = true;
+          }
+        }
+        
+        if (isIncome) {
+          incomeTotal += Math.abs(rawAmount);
+        } else if (isExpense) {
+          expenseTotal += Math.abs(rawAmount);
         }
       }
     });
@@ -2888,11 +3172,11 @@ export default function Budget() {
     };
   }, [transactions]);
 
-  const incomeForOverview =
-    computedIncomeTotal > 0 ? computedIncomeTotal : monthlyIncome;
+  // Use computed income from Plaid deposits for current month, fallback to user's monthly income if no transactions
+  const incomeForOverview = computedIncomeTotal > 0 ? computedIncomeTotal : (monthlyIncome || 0);
 
-  const expenseFromTransactions =
-    computedExpenseTotal > 0 ? computedExpenseTotal : 0;
+  // Use computed expenses from Plaid accounts for current month
+  const expenseFromTransactions = computedExpenseTotal || 0;
 
   // No fallback values - only use actual backend budget data
 
@@ -2990,6 +3274,318 @@ export default function Budget() {
       });
     });
 
+    // Calculate current month's bills paid and expenses from Plaid transactions and receipts
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
+    
+    const currentMonthTransactions = Array.isArray(transactions) ? transactions.filter(tx => {
+      const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+      return txDate >= startOfMonth && txDate <= endOfMonth;
+    }) : [];
+    
+    // Get current month receipts (receipt capture bills)
+    const currentMonthReceipts = Array.isArray(receipts) ? receipts.filter(receipt => {
+      const receiptDate = new Date(receipt.uploadDate || receipt.createdAt || receipt.date);
+      return receiptDate >= startOfMonth && receiptDate <= endOfMonth;
+    }) : [];
+    
+    // Get current month bills from bills array
+    const currentMonthBills = Array.isArray(bills) ? bills.filter(bill => {
+      const billDate = new Date(bill.dueDate || bill.date || bill.createdAt || bill.paidDate);
+      return billDate >= startOfMonth && billDate <= endOfMonth;
+    }) : [];
+    
+    // Track receipts already in transactions to avoid duplicates
+    const receiptIdsInTransactions = new Set();
+    currentMonthTransactions.forEach(tx => {
+      if (tx.receipt_id || tx.isReceipt) {
+        receiptIdsInTransactions.add(tx.receipt_id || tx.id);
+      }
+      // Also check if transaction description matches receipt amount/merchant
+      if (tx.description || tx.merchant || tx.name) {
+        currentMonthReceipts.forEach(receipt => {
+          const txAmount = Math.abs(parseFloat(tx.amount) || 0);
+          const receiptAmount = Math.abs(parseFloat(receipt.amount) || 0);
+          // If amounts match and dates are close, likely same transaction
+          if (Math.abs(txAmount - receiptAmount) < 0.01) {
+            receiptIdsInTransactions.add(receipt.id || receipt._id);
+          }
+        });
+      }
+    });
+    
+    // Calculate bills paid from Plaid transactions (bill-like transactions)
+    const billsPaidFromTransactions = currentMonthTransactions
+      .filter(tx => {
+        // Handle category - can be string, array, or object
+        let cat = '';
+        if (tx.category) {
+          if (Array.isArray(tx.category)) {
+            cat = tx.category.map(c => (typeof c === 'string' ? c.toLowerCase() : String(c))).join(' ');
+          } else if (typeof tx.category === 'string') {
+            cat = tx.category.toLowerCase();
+          } else if (tx.category_name) {
+            cat = String(tx.category_name).toLowerCase();
+          }
+        } else if (tx.categories) {
+          if (Array.isArray(tx.categories)) {
+            cat = tx.categories.map(c => (typeof c === 'string' ? c.toLowerCase() : String(c))).join(' ');
+          } else if (typeof tx.categories === 'string') {
+            cat = tx.categories.toLowerCase();
+          }
+        } else if (tx.category_name) {
+          cat = String(tx.category_name).toLowerCase();
+        }
+        
+        const isBill = /utilities|telecom|internet|phone|water|electric|rent|mortgage|insurance|subscription|streaming|loan|credit card|bill/.test(cat);
+        const isRecurring = !!tx.isRecurring || !!tx.recurring || (tx.recurringPattern && tx.recurringPattern !== 'none');
+        return isBill || isRecurring;
+      })
+      .reduce((sum, tx) => {
+        const amount = Math.abs(typeof tx.amount === 'string' ? parseFloat(tx.amount) : (tx.amount || 0));
+        return sum + amount;
+      }, 0);
+    
+    // Calculate bills paid from receipt capture (not already in transactions)
+    const billsPaidFromReceipts = currentMonthReceipts
+      .filter(receipt => {
+        const receiptId = receipt.id || receipt._id;
+        return !receiptIdsInTransactions.has(receiptId);
+      })
+      .reduce((sum, receipt) => {
+        const amount = Math.abs(parseFloat(receipt.amount) || 0);
+        return sum + amount;
+      }, 0);
+    
+    // Calculate bills paid from bills array (paid bills for current month)
+    const billsPaidFromBillsArray = currentMonthBills
+      .filter(bill => {
+        const billStatus = bill.status || 'pending';
+        // Only count paid bills or bills that have been paid this month
+        return billStatus === 'paid' || (bill.paidDate && new Date(bill.paidDate) >= startOfMonth && new Date(bill.paidDate) <= endOfMonth);
+      })
+      .reduce((sum, bill) => {
+        const amount = Math.abs(parseFloat(bill.amount) || 0);
+        return sum + amount;
+      }, 0);
+    
+    // Total bills paid (from Plaid transactions, receipt capture, and bills array)
+    const billsPaid = billsPaidFromTransactions + billsPaidFromReceipts + billsPaidFromBillsArray;
+    
+    // Group all expenses by category/merchant for detailed display
+    const expenseCategories = new Map();
+    
+    // Add expenses from Plaid transactions
+    currentMonthTransactions.forEach(tx => {
+      const amount = typeof tx.amount === 'string' ? parseFloat(tx.amount) : (tx.amount || 0);
+      const type = String(tx.type || tx.transaction_type || '').toLowerCase();
+      // Count as expense if it's a debit/expense or negative amount
+      const isExpense = (type === 'debit' || type === 'expense' || type === 'payment' || type === 'withdrawal') || amount < 0;
+      
+      if (isExpense && amount !== 0) {
+        const absAmount = Math.abs(amount);
+        
+        // Get category name
+        let categoryName = 'Other';
+        if (tx.category) {
+          if (Array.isArray(tx.category)) {
+            categoryName = tx.category[0] || 'Other';
+          } else if (typeof tx.category === 'string') {
+            categoryName = tx.category;
+          } else if (tx.category_name) {
+            categoryName = tx.category_name;
+          }
+        } else if (tx.categories) {
+          if (Array.isArray(tx.categories)) {
+            categoryName = tx.categories[0] || 'Other';
+          } else if (typeof tx.categories === 'string') {
+            categoryName = tx.categories;
+          }
+        } else if (tx.category_name) {
+          categoryName = tx.category_name;
+        }
+        
+        // Use merchant/description as fallback
+        const merchant = tx.merchant || tx.name || tx.description || 'Transaction';
+        categoryName = categoryName || merchant;
+        
+        // Normalize category name
+        categoryName = formatCategoryName(categoryName);
+        
+        if (!expenseCategories.has(categoryName)) {
+          expenseCategories.set(categoryName, {
+            name: categoryName,
+            spent: 0,
+            transactions: []
+          });
+        }
+        
+        const category = expenseCategories.get(categoryName);
+        category.spent += absAmount;
+        category.transactions.push({
+          name: merchant,
+          amount: absAmount,
+          date: tx.date || tx.createdAt || tx.transaction_date,
+          source: 'plaid'
+        });
+      }
+    });
+    
+    // Add expenses from receipts (not already in transactions)
+    currentMonthReceipts.forEach(receipt => {
+      const receiptId = receipt.id || receipt._id;
+      if (!receiptIdsInTransactions.has(receiptId)) {
+        const absAmount = Math.abs(parseFloat(receipt.amount) || 0);
+        if (absAmount > 0) {
+          const merchant = receipt.merchant || receipt.vendor || receipt.description || receipt.storeName || 'Receipt';
+          let categoryName = receipt.category || receipt.categoryName || merchant;
+          categoryName = formatCategoryName(categoryName);
+          
+          if (!expenseCategories.has(categoryName)) {
+            expenseCategories.set(categoryName, {
+              name: categoryName,
+              spent: 0,
+              transactions: []
+            });
+          }
+          
+          const category = expenseCategories.get(categoryName);
+          category.spent += absAmount;
+          category.transactions.push({
+            name: merchant,
+            amount: absAmount,
+            date: receipt.uploadDate || receipt.createdAt || receipt.date,
+            source: 'receipt'
+          });
+        }
+      }
+    });
+    
+    // Add bills from bills array (paid bills for current month)
+    currentMonthBills.forEach(bill => {
+      const billStatus = bill.status || 'pending';
+      // Only count paid bills or bills that have been paid this month
+      if (billStatus === 'paid' || (bill.paidDate && new Date(bill.paidDate) >= startOfMonth && new Date(bill.paidDate) <= endOfMonth)) {
+        const absAmount = Math.abs(parseFloat(bill.amount) || 0);
+        if (absAmount > 0) {
+          const billName = bill.name || bill.vendor || bill.description || 'Bill';
+          let categoryName = bill.category || 'Bills';
+          categoryName = formatCategoryName(categoryName);
+          
+          if (!expenseCategories.has(categoryName)) {
+            expenseCategories.set(categoryName, {
+              name: categoryName,
+              spent: 0,
+              transactions: []
+            });
+          }
+          
+          const category = expenseCategories.get(categoryName);
+          category.spent += absAmount;
+          category.transactions.push({
+            name: billName,
+            amount: absAmount,
+            date: bill.paidDate || bill.dueDate || bill.date || bill.createdAt,
+            source: 'bill'
+          });
+        }
+      }
+    });
+    
+    // Add all expense categories to the map
+    expenseCategories.forEach((category, index) => {
+      const existing = map.get(category.name);
+      if (existing) {
+        // Merge with existing category
+        existing.spent = (existing.spent || 0) + category.spent;
+        existing.transactions = [...(existing.transactions || []), ...category.transactions];
+      } else {
+        map.set(category.name, {
+          id: `expense-${category.name}-${index}`,
+          name: category.name,
+          spent: category.spent,
+          allocated: category.spent, // Use spent as allocated for display
+          color: '#3B82F6', // Blue color for expenses
+          transactions: category.transactions
+        });
+      }
+    });
+    
+    // Add Bills Paid category with transaction details (from both Plaid and receipts)
+    if (billsPaid > 0) {
+      // Get bill transactions from Plaid
+      const billTransactionsFromPlaid = currentMonthTransactions
+        .filter(tx => {
+          let cat = '';
+          if (tx.category) {
+            if (Array.isArray(tx.category)) {
+              cat = tx.category.map(c => (typeof c === 'string' ? c.toLowerCase() : String(c))).join(' ');
+            } else if (typeof tx.category === 'string') {
+              cat = tx.category.toLowerCase();
+            } else if (tx.category_name) {
+              cat = String(tx.category_name).toLowerCase();
+            }
+          } else if (tx.categories) {
+            if (Array.isArray(tx.categories)) {
+              cat = tx.categories.map(c => (typeof c === 'string' ? c.toLowerCase() : String(c))).join(' ');
+            } else if (typeof tx.categories === 'string') {
+              cat = tx.categories.toLowerCase();
+            }
+          } else if (tx.category_name) {
+            cat = String(tx.category_name).toLowerCase();
+          }
+          
+          const isBill = /utilities|telecom|internet|phone|water|electric|rent|mortgage|insurance|subscription|streaming|loan|credit card|bill/.test(cat);
+          const isRecurring = !!tx.isRecurring || !!tx.recurring || (tx.recurringPattern && tx.recurringPattern !== 'none');
+          return isBill || isRecurring;
+        })
+        .map(tx => ({
+          name: tx.merchant || tx.name || tx.description || 'Bill',
+          amount: Math.abs(typeof tx.amount === 'string' ? parseFloat(tx.amount) : (tx.amount || 0)),
+          date: tx.date || tx.createdAt || tx.transaction_date,
+          source: 'plaid'
+        }));
+      
+      // Get bill transactions from receipt capture (not already in transactions)
+      const billTransactionsFromReceipts = currentMonthReceipts
+        .filter(receipt => {
+          const receiptId = receipt.id || receipt._id;
+          return !receiptIdsInTransactions.has(receiptId);
+        })
+        .map(receipt => ({
+          name: receipt.merchant || receipt.vendor || receipt.description || receipt.storeName || 'Receipt Bill',
+          amount: Math.abs(parseFloat(receipt.amount) || 0),
+          date: receipt.uploadDate || receipt.createdAt || receipt.date,
+          source: 'receipt'
+        }));
+      
+      // Get bill transactions from bills array (paid bills for current month)
+      const billTransactionsFromBillsArray = currentMonthBills
+        .filter(bill => {
+          const billStatus = bill.status || 'pending';
+          return billStatus === 'paid' || (bill.paidDate && new Date(bill.paidDate) >= startOfMonth && new Date(bill.paidDate) <= endOfMonth);
+        })
+        .map(bill => ({
+          name: bill.name || bill.vendor || bill.description || 'Bill',
+          amount: Math.abs(parseFloat(bill.amount) || 0),
+          date: bill.paidDate || bill.dueDate || bill.date || bill.createdAt,
+          source: 'bill'
+        }));
+      
+      // Combine all bill transactions
+      const allBillTransactions = [...billTransactionsFromPlaid, ...billTransactionsFromReceipts, ...billTransactionsFromBillsArray];
+      
+      map.set('Bills Paid', {
+        id: 'bills-paid-plaid',
+        name: 'Bills Paid',
+        spent: billsPaid,
+        allocated: billsPaid,
+        color: '#EF4444',
+        transactions: allBillTransactions
+      });
+    }
+
     const values = Array.from(map.values())
       .filter((category) => category.allocated > 0 || category.spent > 0)
       .map((category, index) => {
@@ -3010,7 +3606,7 @@ export default function Budget() {
       });
 
     return values;
-  }, [categoryBreakdown, backendCategories, currentMonthSpending]);
+  }, [categoryBreakdown, backendCategories, currentMonthSpending, transactions, receipts, bills]);
 
   // Calculate totals from categories for Spending Overview
   const totalAllocatedFromCategories = useMemo(() => {
@@ -3039,23 +3635,42 @@ export default function Budget() {
     }, 0);
   }, [categoriesForOverview, currentMonthSpending, budgetData.currentSpending, expenseFromTransactions]);
 
-  // Only show allocated budget if user has actually created a budget - no fallbacks
+  // Use budget from endpoint (GET /api/budgets/{userId}) for Budget Allocated, with fallbacks
   const totalAllocated = (() => {
-    // First check if there are category budgets
+    // First priority: Use budget from endpoint
+    if (budgetFromEndpoint !== null && budgetFromEndpoint > 0) {
+      return budgetFromEndpoint;
+    }
+    // Second priority: Check if there are category budgets
     if (totalAllocatedFromCategories > 0) {
       return totalAllocatedFromCategories;
     }
-    // Then check if budgetData has a valid budget (only if backend budget exists)
+    // Third priority: Check if budgetData has a valid budget (only if backend budget exists)
     if (budgetData.totalBudget && budgetData.totalBudget > 0 && backendBudget?.id) {
       return budgetData.totalBudget;
+    }
+    // Fallback: Use backendBudget if available
+    if (backendBudget) {
+      const backendAmount = parseFloat(
+        backendBudget.totalAmount || 
+        backendBudget.amount || 
+        backendBudget.totalBudget || 
+        backendBudget.budgetAmount || 
+        0
+      );
+      if (Number.isFinite(backendAmount) && backendAmount > 0) {
+        return backendAmount;
+      }
     }
     // No fallback - return 0 if no budget exists
     return 0;
   })();
 
-  const totalExpensesForOverview = totalSpentFromCategories;
+  // Use total expenses from Plaid accounts for current month, fallback to category spending
+  const totalExpensesForOverview = expenseFromTransactions > 0 ? expenseFromTransactions : totalSpentFromCategories;
 
-  const remainingForOverview = Math.max(totalAllocated - totalExpensesForOverview, 0);
+  // Calculate remaining as difference between expenses and budget allocated
+  const remainingForOverview = totalAllocated - totalExpensesForOverview;
 
   const budgetUsagePercent =
     totalAllocated > 0 ? (totalExpensesForOverview / totalAllocated) * 100 : 0;
@@ -3072,26 +3687,32 @@ export default function Budget() {
     setIsOpeningBudgetModal(true);
 
     try {
-      if (!backendBudget || !backendBudget.id) {
-        await handleGetOrCreateBudget();
-      } else if (fetchBudget) {
+      // Always fetch the latest budget from the endpoint when opening the modal
+      if (fetchBudget && user?.id) {
         await fetchBudget();
       }
 
+      // Also fetch summary and categories
       await fetchSummary();
       if (fetchCategories) {
         await fetchCategories();
       }
 
+      // Wait a bit for state to update after fetch
+      await new Promise(resolve => setTimeout(resolve, 100));
+
+      // Get the latest budget amount from backendBudget (fetched from GET /api/budgets/{userId})
       const latestBudgetAmount = parseFloat(
-        backendSummary?.totalBudget ??
-        backendBudget?.amount ??
-        backendBudget?.totalAmount ??
+        backendBudget?.totalAmount ?? 
+        backendBudget?.amount ?? 
+        backendBudget?.totalBudget ?? 
         backendBudget?.budgetAmount ??
+        backendSummary?.totalBudget ??
         budgetData.totalBudget ??
         0
       ) || 0;
 
+      console.log('📊 Budget Modal - Setting currentBudget:', latestBudgetAmount, 'from backendBudget:', backendBudget);
       setCurrentBudget(latestBudgetAmount);
       setShowBudgetModal(true);
     } catch (error) {
@@ -3108,7 +3729,8 @@ export default function Budget() {
     fetchSummary,
     fetchCategories,
     handleGetOrCreateBudget,
-    budgetData.totalBudget
+    budgetData.totalBudget,
+    user?.id
   ]);
 
   return (
@@ -3224,26 +3846,37 @@ export default function Budget() {
                 {
                   id: 'allocated',
                   label: 'Budget Allocated',
-                  value: totalAllocated,
+                  value: isLoadingBudgetFromEndpoint ? null : totalAllocated,
                   icon: <DollarSign className="w-6 h-6 text-blue-500" />,
-                  bg: 'bg-blue-500/10'
+                  bg: 'bg-blue-500/10',
+                  isLoading: isLoadingBudgetFromEndpoint
                 },
                 {
                   id: 'remaining',
                   label: 'Remaining',
                   value: remainingForOverview,
                   icon: <Calendar className="w-6 h-6 text-purple-500" />,
-                  bg: 'bg-purple-500/10'
+                  bg: 'bg-purple-500/10',
+                  // Show negative values (over budget) in red
+                  isNegative: remainingForOverview < 0
                 }
               ].map((card) => {
-                const safeValue = Number.isFinite(card.value) ? card.value : 0;
+                const safeValue = card.value === null ? null : (Number.isFinite(card.value) ? card.value : 0);
                         return (
                   <Card key={card.id} className="p-6 border-border">
                     <div className="flex items-center justify-between">
                       <div>
                         <p className="text-sm text-muted-foreground">{card.label}</p>
-                        <h3 className="text-2xl font-bold text-foreground mt-1">
-                          ${formatCurrency(Math.max(safeValue, 0))}
+                        <h3 className={`text-2xl font-bold mt-1 ${
+                          card.isNegative ? 'text-red-600' : 'text-foreground'
+                        }`}>
+                          {card.isLoading ? (
+                            <Loader2 className="w-6 h-6 animate-spin text-blue-500" />
+                          ) : safeValue === null ? (
+                            <Loader2 className="w-6 h-6 animate-spin text-blue-500" />
+                          ) : (
+                            `$${formatCurrency(card.isNegative ? safeValue : Math.max(safeValue, 0))}`
+                          )}
                         </h3>
                         </div>
                       <div className={`w-12 h-12 rounded-full ${card.bg} flex items-center justify-center`}>
@@ -3271,7 +3904,12 @@ export default function Budget() {
                   Top categories for the current budget cycle with live Plaid spending data.
                 </CardDescription>
               </CardHeader>
-              <CardContent className="space-y-4 pt-0">
+              <CardContent className="pt-0">
+                <div className="space-y-4 overflow-y-auto overflow-x-hidden pr-2" style={{
+                  maxHeight: '2900px',
+                  scrollbarWidth: 'thin',
+                  scrollbarColor: '#d1d5db #f3f4f6'
+                }}>
                 {categoriesForOverview.length > 0 ? (
                   categoriesForOverview.map((category, index) => {
                     // Only use allocated budget amount - no fallback to spent
@@ -3351,6 +3989,32 @@ export default function Budget() {
                         </div>
                         </div>
                         <Progress value={Math.min(progressValue, 100)} className="h-2" />
+                        
+                        {/* Show transaction/bill names for this category */}
+                        {category.transactions && category.transactions.length > 0 && (
+                          <div className="ml-6 mt-2 space-y-1 max-h-[200px] overflow-y-auto pr-1" style={{
+                            scrollbarWidth: 'thin',
+                            scrollbarColor: '#d1d5db #f3f4f6'
+                          }}>
+                            {category.transactions.map((tx, txIndex) => (
+                              <div key={txIndex} className="flex items-center justify-between text-xs text-muted-foreground py-0.5">
+                                <div className="flex items-center gap-2 flex-1 min-w-0">
+                                  <span className="truncate flex-1">{tx.name}</span>
+                                  {tx.source && tx.source !== 'plaid' && (
+                                    <span className={`text-[10px] px-1.5 py-0.5 rounded ${
+                                      tx.source === 'receipt' 
+                                        ? 'bg-blue-100 text-blue-700' 
+                                        : 'bg-purple-100 text-purple-700'
+                                    }`}>
+                                      {tx.source === 'receipt' ? 'Receipt' : 'Bill'}
+                                    </span>
+                                  )}
+                                </div>
+                                <span className="ml-2 whitespace-nowrap font-medium">${formatCurrency(tx.amount)}</span>
+                              </div>
+                            ))}
+                          </div>
+                        )}
                       </motion.div>
                     );
                   })
@@ -3359,6 +4023,7 @@ export default function Budget() {
                     No categorized spending found for this budget period yet.
                   </div>
                 )}
+                </div>
               </CardContent>
             </Card>
             <Card>
@@ -5230,8 +5895,6 @@ export default function Budget() {
           document.body
         )}
 
-        {/* Floating Chat Button */}
-        <FloatingChatButton />
     </PageWrapper>
   );
 }

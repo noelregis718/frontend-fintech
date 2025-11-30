@@ -18,7 +18,6 @@ import { format } from 'date-fns';
 import { useReceipts } from '../hooks/useReceipts';
 import { useDataRefresh } from '../hooks/useDataRefresh';
 import { toast } from 'react-hot-toast';
-import FloatingChatButton from '../components/chat/FloatingChatButton';
 import DatePicker from '../components/ui/datePicker';
 import PageWrapper from '../components/layout/PageWrapper';
 
@@ -1278,8 +1277,6 @@ export default function ReceiptsPage() {
           </CardContent>
         </Card>
 
-        {/* Floating AI Chat */}
-        <FloatingChatButton />
     </PageWrapper>
   );
 }

@@ -425,40 +425,7 @@ const CalendarPopup = React.memo(function CalendarPopup({
     const dayStart = new Date(currentDate.getFullYear(), currentDate.getMonth(), day);
     const dayEnd = new Date(currentDate.getFullYear(), currentDate.getMonth(), day, 23, 59, 59);
     
-    // Check if we're looking at a past month
-    const today = new Date();
-    const currentMonth = today.getMonth();
-    const currentYear = today.getFullYear();
-    const viewingMonth = currentDate.getMonth();
-    const viewingYear = currentDate.getFullYear();
-    const isPastMonth = viewingYear < currentYear || (viewingYear === currentYear && viewingMonth < currentMonth);
-    const isCurrentMonth = viewingYear === currentYear && viewingMonth === currentMonth;
-    const isFutureMonth = viewingYear > currentYear || (viewingYear === currentYear && viewingMonth > currentMonth);
-
-    // For past months, only show data if there were goals/bills created in those months
-    // For current and future months, show all data normally
-    let shouldShowData = true;
-    
-    if (isPastMonth) {
-      // Check if there were any goals or bills created in this past month
-      const monthStart = new Date(viewingYear, viewingMonth, 1);
-      const monthEnd = new Date(viewingYear, viewingMonth + 1, 0, 23, 59, 59);
-      
-      const hasGoalsInMonth = allGoals.some(goal => {
-        const goalCreated = new Date(goal.created_at || goal.createdAt || goal.date_created);
-        return goalCreated >= monthStart && goalCreated <= monthEnd;
-      });
-      
-      const hasBillsInMonth = allBills.some(bill => {
-        const billCreated = new Date(bill.created_at || bill.createdAt || bill.date_created);
-        return billCreated >= monthStart && billCreated <= monthEnd;
-      });
-      
-      shouldShowData = hasGoalsInMonth || hasBillsInMonth;
-    }
-
-    // Bills due exactly on this day (only if we should show data for this month)
-    if (shouldShowData) {
+    // Bills due exactly on this day
       allBills.forEach(bill => {
         const due = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
         if (due >= dayStart && due <= dayEnd) {
@@ -467,7 +434,7 @@ const CalendarPopup = React.memo(function CalendarPopup({
         }
       });
 
-      // Goal autopay/contribution on its configured day of month (only if we should show data for this month)
+    // Goal autopay/contribution on its configured day of month
       allGoals.forEach(goal => {
         const contributionDay = goal.contribution_day || goal.contributionDay || 1;
         const isContributionToday = day === contributionDay;
@@ -478,10 +445,9 @@ const CalendarPopup = React.memo(function CalendarPopup({
           if (amount > 0) events.push({ kind: 'goal', label: goal.title || goal.name || 'Goal', amount, color: 'red' });
         }
       });
-    }
 
     // Transactions on this day (credit = green, debit/expense = red)
-    if (shouldShowData) {
+    // Always show transactions for the viewed month, regardless of past/current/future
       const txs = allTransactions.filter(tx => {
         const t = new Date(tx.date || tx.createdAt || tx.transaction_date);
         return t >= dayStart && t <= dayEnd;
@@ -496,11 +462,9 @@ const CalendarPopup = React.memo(function CalendarPopup({
         const isCredit = signed >= 0;
         events.push({ kind: 'transaction', label: tx.description || tx.merchant || 'Transaction', amount: Math.abs(signed), color: isCredit ? 'green' : 'red', direction: isCredit ? 'in' : 'out' });
       });
-    }
 
     // Receipts captured on this day (from FinancialDataContext)
-    // Only show receipts for current month and future months, or past months if there were goals/bills created then
-    if (shouldShowData) {
+    // Always show receipts for the viewed month
       const receipts = (contextReceipts || []).filter(r => {
         const d = new Date(r.date || r.uploadDate || r.createdAt);
         return d >= dayStart && d <= dayEnd;
@@ -515,7 +479,6 @@ const CalendarPopup = React.memo(function CalendarPopup({
           icon: 'receipt' // Add icon identifier
         });
       });
-    }
 
     return events;
   };
@@ -564,93 +527,36 @@ const CalendarPopup = React.memo(function CalendarPopup({
 
   // Helper function to calculate filtered counts for the current month
   const getFilteredMonthCounts = React.useMemo(() => {
-    const today = new Date();
-    const currentMonth = today.getMonth();
-    const currentYear = today.getFullYear();
     const viewingMonth = currentDate.getMonth();
     const viewingYear = currentDate.getFullYear();
-    const isPastMonth = viewingYear < currentYear || (viewingYear === currentYear && viewingMonth < currentMonth);
-    
-    let billsCount = 0;
-    let goalsCount = 0;
-    let transactionsCount = 0;
-    let receiptsCount = 0;
-    
-    if (isPastMonth) {
-      // For past months, only count if there were goals/bills created in those months
       const monthStart = new Date(viewingYear, viewingMonth, 1);
       const monthEnd = new Date(viewingYear, viewingMonth + 1, 0, 23, 59, 59);
       
-      const hasGoalsInMonth = allGoals.some(goal => {
-        const goalCreated = new Date(goal.created_at || goal.createdAt || goal.date_created);
-        return goalCreated >= monthStart && goalCreated <= monthEnd;
-      });
-      
-      const hasBillsInMonth = allBills.some(bill => {
-        const billCreated = new Date(bill.created_at || bill.createdAt || bill.date_created);
-        return billCreated >= monthStart && billCreated <= monthEnd;
-      });
-      
-      const shouldShowData = hasGoalsInMonth || hasBillsInMonth;
-      
-      if (shouldShowData) {
         // Count bills due in this month
-        billsCount = allBills.filter(bill => {
+    const billsCount = allBills.filter(bill => {
           const due = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
           return due >= monthStart && due <= monthEnd;
         }).length;
         
         // Count goals with contributions in this month
-        goalsCount = allGoals.filter(goal => {
+    const goalsCount = allGoals.filter(goal => {
           const targetDate = goal.target_date ? new Date(goal.target_date) : null;
           const isActive = !targetDate || targetDate >= monthStart;
           return isActive;
         }).length;
         
-        // Count transactions in this month
+    // Count transactions in this month (always show for all months)
         const monthTransactions = allTransactions.filter(tx => {
           const t = new Date(tx.date || tx.createdAt || tx.transaction_date);
           return t >= monthStart && t <= monthEnd;
         });
-        transactionsCount = monthTransactions.length;
+    const transactionsCount = monthTransactions.length;
         
         // Count receipts in this month
-        receiptsCount = (contextReceipts || []).filter(r => {
+    const receiptsCount = (contextReceipts || []).filter(r => {
           const d = new Date(r.date || r.uploadDate || r.createdAt);
           return d >= monthStart && d <= monthEnd;
         }).length;
-      }
-    } else {
-      // For current and future months, count everything normally
-      const monthStart = new Date(viewingYear, viewingMonth, 1);
-      const monthEnd = new Date(viewingYear, viewingMonth + 1, 0, 23, 59, 59);
-      
-      // Count bills due in this month
-      billsCount = allBills.filter(bill => {
-        const due = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
-        return due >= monthStart && due <= monthEnd;
-      }).length;
-      
-      // Count goals with contributions in this month
-      goalsCount = allGoals.filter(goal => {
-        const targetDate = goal.target_date ? new Date(goal.target_date) : null;
-        const isActive = !targetDate || targetDate >= monthStart;
-        return isActive;
-      }).length;
-      
-      // Count transactions in this month
-      const monthTransactions = allTransactions.filter(tx => {
-        const t = new Date(tx.date || tx.createdAt || tx.transaction_date);
-        return t >= monthStart && t <= monthEnd;
-      });
-      transactionsCount = monthTransactions.length;
-      
-      // Count receipts in this month
-      receiptsCount = (contextReceipts || []).filter(r => {
-        const d = new Date(r.date || r.uploadDate || r.createdAt);
-        return d >= monthStart && d <= monthEnd;
-      }).length;
-    }
     
     return { billsCount, goalsCount, transactionsCount, receiptsCount };
   }, [currentDate, allBills, allGoals, allTransactions, contextReceipts]);
@@ -714,7 +620,9 @@ const CalendarPopup = React.memo(function CalendarPopup({
     return { bills: billsForDay, goals: goalsForDay, transactions: transactionsForDay, receipts: receiptsForDay, creditsTotal, debitsTotal, events };
   }, [selectedDay, currentDate, dayEvents, allBills, allGoals, allTransactions, contextReceipts]);
 
-  return createPortal(
+  return (
+    <>
+      {createPortal(
     <AnimatePresence>
       {isOpen && (
         <motion.div
@@ -853,47 +761,16 @@ const CalendarPopup = React.memo(function CalendarPopup({
                         {(() => {
                           // Use filtered transaction data for income/expense breakdown
                           if (getFilteredMonthCounts.transactionsCount > 0) {
-                            const today = new Date();
-                            const currentMonth = today.getMonth();
-                            const currentYear = today.getFullYear();
                             const viewingMonth = currentDate.getMonth();
                             const viewingYear = currentDate.getFullYear();
-                            const isPastMonth = viewingYear < currentYear || (viewingYear === currentYear && viewingMonth < currentMonth);
-                            
-                            let monthTransactions = [];
-                            
-                            if (isPastMonth) {
-                              // For past months, only include if there were goals/bills created then
                               const monthStart = new Date(viewingYear, viewingMonth, 1);
                               const monthEnd = new Date(viewingYear, viewingMonth + 1, 0, 23, 59, 59);
                               
-                              const hasGoalsInMonth = allGoals.some(goal => {
-                                const goalCreated = new Date(goal.created_at || goal.createdAt || goal.date_created);
-                                return goalCreated >= monthStart && goalCreated <= monthEnd;
-                              });
-                              
-                              const hasBillsInMonth = allBills.some(bill => {
-                                const billCreated = new Date(bill.created_at || bill.createdAt || bill.date_created);
-                                return billCreated >= monthStart && billCreated <= monthEnd;
-                              });
-                              
-                              const shouldShowData = hasGoalsInMonth || hasBillsInMonth;
-                              
-                              if (shouldShowData) {
-                                monthTransactions = allTransactions.filter(tx => {
+                            // Always include all transactions for the viewed month
+                            const monthTransactions = allTransactions.filter(tx => {
                                   const t = new Date(tx.date || tx.createdAt || tx.transaction_date);
                                   return t >= monthStart && t <= monthEnd;
                                 });
-                              }
-                            } else {
-                              // For current and future months, include all transactions
-                              const monthStart = new Date(viewingYear, viewingMonth, 1);
-                              const monthEnd = new Date(viewingYear, viewingMonth + 1, 0, 23, 59, 59);
-                              monthTransactions = allTransactions.filter(tx => {
-                                const t = new Date(tx.date || tx.createdAt || tx.transaction_date);
-                                return t >= monthStart && t <= monthEnd;
-                              });
-                            }
                             
                             const incomeCount = monthTransactions.filter(tx => (Number(tx.amount) || 0) > 0 || String(tx.type || tx.transaction_type || '').toLowerCase() === 'credit').length;
                             const expenseCount = monthTransactions.filter(tx => (Number(tx.amount) || 0) < 0 || String(tx.type || tx.transaction_type || '').toLowerCase() === 'debit').length;
@@ -1021,22 +898,7 @@ const CalendarPopup = React.memo(function CalendarPopup({
                     })}
                   </div>
 
-                  {/* Selected Day Details (moved to modal) */}
-                  {selectedDay && showDayDetailsModal && (
-                    <AnimatePresence>
-                      <motion.div
-                        initial={{ opacity: 0 }}
-                        animate={{ opacity: 1 }}
-                        exit={{ opacity: 0 }}
-                        className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4"
-                      >
-                        <motion.div
-                          initial={{ scale: 0.95, opacity: 0 }}
-                          animate={{ scale: 1, opacity: 1 }}
-                          exit={{ scale: 0.95, opacity: 0 }}
-                          className="relative bg-white rounded-2xl shadow-xl w-full max-w-2xl max-h-[85vh] overflow-hidden"
-                        >
-                          <div className="flex items-center justify-between p-4 border-b">
+                          <div className="flex items-center justify-between p-4 border-b flex-shrink-0">
                             <div className="flex items-center gap-2">
                               <DollarSign className="w-5 h-5 text-indigo-600" />
                               <h3 className="text-base font-semibold text-gray-900">
@@ -1047,7 +909,10 @@ const CalendarPopup = React.memo(function CalendarPopup({
                               <X className="w-4 h-4" />
                             </Button>
                           </div>
-                          <div className="p-4 overflow-y-auto" style={{ maxHeight: '75vh' }}>
+                          <div className="flex-1 overflow-y-auto p-4" style={{
+                            scrollbarWidth: 'thin',
+                            scrollbarColor: '#d1d5db #f3f4f6'
+                          }}>
                               {(() => {
                               const details = getDetailedEventsForSelectedDay();
                               return (
@@ -1201,11 +1066,417 @@ const CalendarPopup = React.memo(function CalendarPopup({
                                                   {category}
                                                   {accountName && ` • ${accountName}`}
                                                 </div>
-                                                {tx.location && (
-                                                  <div className="text-xs text-gray-500 mt-1">
-                                                    📍 {tx.location}
+                                                <div className="text-xs text-gray-500 mt-1">
+                                                  {new Date(tx.date || tx.createdAt || tx.transaction_date).toLocaleTimeString('en-US', {
+                                                    hour: '2-digit',
+                                                    minute: '2-digit'
+                                                  })}
+                                                </div>
+                                              </div>
+                                              <div className="text-right ml-3">
+                                                <div className={`font-semibold text-sm ${
+                                                  isIncome ? 'text-green-600' : 'text-red-600'
+                                                }`}>
+                                                  {isIncome ? '+' : '-'}{formatCurrency(amount)}
+                                                </div>
+                                                {tx.isRecurring && (
+                                                  <div className="text-xs text-purple-600 mt-1">
+                                                    🔄 Recurring
                                                   </div>
                                                 )}
+                                              </div>
+                                            </div>
+                                          </div>
+                                        );
+                                      })}
+                                      {transactionsForDay.length > 8 && (
+                                        <div className="text-center py-3 bg-gray-50 rounded-lg">
+                                          <div className="text-sm text-gray-600 font-medium">
+                                            +{transactionsForDay.length - 8} more transactions
+                                          </div>
+                                          <div className="text-xs text-gray-500 mt-1">
+                                            Click to view all transactions for this day
+                                          </div>
+                                        </div>
+                                      )}
+                                      <div className="border-t pt-3 mt-3">
+                                        <div className="grid grid-cols-2 gap-4 text-sm">
+                                          <div className="text-center">
+                                            <div className="text-xs text-gray-500">Total Income</div>
+                                            <div className="font-semibold text-green-600">
+                                              +{formatCurrency(transactionsForDay.filter(tx => (Number(tx.amount) || 0) > 0).reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0))}
+                                            </div>
+                                          </div>
+                                          <div className="text-center">
+                                            <div className="text-xs text-gray-500">Total Expenses</div>
+                                            <div className="font-semibold text-red-600">
+                                              {formatCurrency(Math.abs(transactionsForDay.filter(tx => (Number(tx.amount) || 0) < 0).reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0)))}
+                                            </div>
+                                          </div>
+                                        </div>
+                                        <div className="flex justify-between items-center text-sm font-semibold mt-3 pt-3 border-t">
+                                          <span className="text-gray-900">Net Transactions:</span>
+                                          <span className={`${
+                                            transactionsForDay.reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0) >= 0 
+                                              ? 'text-green-600' : 'text-red-600'
+                                          }`}>
+                                            {(() => {
+                                              const net = transactionsForDay.reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
+                                              return net >= 0 ? `+${formatCurrency(net)}` : formatCurrency(net);
+                                            })()}
+                                          </span>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                ) : null;
+                              })()}
+                              
+                              {/* Goals for this day */}
+                              {(() => {
+                                const { goals: goalsForDay } = getDetailedEventsForSelectedDay();
+                                return goalsForDay.length > 0 ? (
+                                  <div className="bg-white p-4 rounded-lg border border-green-200">
+                                    <div className="flex items-center gap-2 mb-3">
+                                      <Target className="w-4 h-4 text-green-500" />
+                                      <h4 className="font-semibold text-gray-900">Goal Contributions ({goalsForDay.length})</h4>
+                                    </div>
+                                    <div className="space-y-3">
+                                      {goalsForDay.map((goal, index) => {
+                                        const monthlyContribution = goal.monthly_contribution || goal.monthlyContribution || 0;
+                                        const targetAmount = goal.target_amount || goal.targetAmount || 0;
+                                        const currentAmount = goal.current_amount || goal.currentAmount || 0;
+                                        const progress = targetAmount > 0 ? (currentAmount / targetAmount) * 100 : 0;
+                                        const category = goal.category || 'general';
+                                        
+                                        return (
+                                          <div key={goal.id || index} className="p-2 rounded border-l-4 border-l-green-400 bg-green-50">
+                                            <div className="flex justify-between items-start">
+                                              <div className="flex-1">
+                                                <div className="flex items-center gap-2">
+                                                  <span className="font-medium text-gray-900 text-sm">
+                                                    {goal.title || goal.name || 'Goal'}
+                                                  </span>
+                                                  <span className={`px-1.5 py-0.5 text-xs rounded ${
+                                                    goal.priority === 'high' ? 'bg-red-100 text-red-700' :
+                                                    goal.priority === 'medium' ? 'bg-yellow-100 text-yellow-700' :
+                                                    'bg-gray-100 text-gray-700'
+                                                  }`}>
+                                                    {goal.priority || 'Low'}
+                                                  </span>
+                                                </div>
+                                                <div className="text-xs text-gray-600 mt-1">
+                                                  {category.charAt(0).toUpperCase() + category.slice(1)} • {Math.round(progress)}% Complete
+                                                </div>
+                                                <div className="text-xs text-gray-500">
+                                                  ${currentAmount?.toLocaleString()} / ${targetAmount?.toLocaleString()}
+                                                </div>
+                                                {goal.target_date && (
+                                                  <div className="text-xs text-gray-500">
+                                                    Target: {new Date(goal.target_date).toLocaleDateString()}
+                                                  </div>
+                                                )}
+                                              </div>
+                                              <div className="text-right">
+                                                <div className="font-semibold text-green-600 text-sm">
+                                                  -{formatCurrency(monthlyContribution)}
+                                                </div>
+                                                <div className="text-xs text-gray-500">
+                                                  Monthly
+                                                </div>
+                                              </div>
+                                            </div>
+                                            <div className="mt-2">
+                                              <div className="w-full bg-gray-200 rounded-full h-1.5">
+                                                <div 
+                                                  className="bg-green-500 h-1.5 rounded-full transition-all duration-300"
+                                                  style={{ width: `${Math.min(100, progress)}%` }}
+                                                ></div>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        );
+                                      })}
+                                      <div className="border-t pt-2 mt-2">
+                                        <div className="flex justify-between items-center text-sm font-semibold">
+                                          <span className="text-gray-900">Total Goal Contributions:</span>
+                                          <span className="text-green-600">
+                                            -{formatCurrency(goalsForDay.reduce((sum, goal) => sum + (goal.monthly_contribution || goal.monthlyContribution || 0), 0))}
+                                          </span>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                ) : null;
+                              })()}
+                              
+                              {/* Receipts captured on this day */}
+                              {(() => {
+                                const { receipts: receiptsForDay } = getDetailedEventsForSelectedDay();
+                                return receiptsForDay.length > 0 ? (
+                                  <div className="bg-white p-4 rounded-lg border border-blue-200">
+                                    <div className="flex items-center gap-2 mb-3">
+                                      <Receipt className="w-4 h-4 text-blue-500" />
+                                      <h4 className="font-semibold text-gray-900">Receipts Captured ({receiptsForDay.length})</h4>
+                                    </div>
+                                    <div className="space-y-3">
+                                      {receiptsForDay.map((receipt, index) => {
+                                        const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
+                                        const vendorName = receipt.vendorName || receipt.merchant || 'Receipt';
+                                        const category = receipt.category || 'Other';
+                                        const uploadDate = receipt.uploadDate || receipt.createdAt || receipt.date;
+                                        
+                                        return (
+                                          <div key={receipt.id || index} className="p-3 rounded-lg border-l-4 border-l-blue-400 bg-blue-50">
+                                            <div className="flex justify-between items-start">
+                                              <div className="flex-1 min-w-0">
+                                                <div className="font-medium text-gray-900 text-sm truncate">
+                                                  📄 {vendorName}
+                                                </div>
+                                                <div className="text-xs text-gray-600 mt-1">
+                                                  {category}
+                                                </div>
+                                                {receipt.description && (
+                                                  <div className="text-xs text-gray-500 mt-1">
+                                                    {receipt.description}
+                                                  </div>
+                                                )}
+                                                <div className="text-xs text-gray-500 mt-1">
+                                                  Captured: {new Date(uploadDate).toLocaleString('en-US', {
+                                                    month: 'short',
+                                                    day: 'numeric',
+                                                    hour: '2-digit',
+                                                    minute: '2-digit'
+                                                  })}
+                                                </div>
+                                              </div>
+                                              <div className="text-right ml-3">
+                                                <div className="font-semibold text-blue-600 text-sm">
+                                                  -{formatCurrency(amount)}
+                                                </div>
+                                                <div className="text-xs text-gray-500">
+                                                  Expense
+                                                </div>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        );
+                                      })}
+                                      <div className="border-t pt-3 mt-3">
+                                        <div className="flex justify-between items-center text-sm font-semibold">
+                                          <span className="text-gray-900">Total Receipt Amount:</span>
+                                          <span className="text-blue-600">
+                                            -{formatCurrency(receiptsForDay.reduce((sum, receipt) => {
+                                              const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
+                                              return sum + amount;
+                                            }, 0))}
+                                          </span>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                ) : null;
+                              })()}
+                            </div>
+                          </div>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>,
+    document.body
+      )}
+      {/* Day Details Modal - Separate portal for full-screen overlay */}
+      {selectedDay && showDayDetailsModal && typeof document !== 'undefined' && createPortal(
+                    <AnimatePresence>
+                      <motion.div
+                        initial={{ opacity: 0 }}
+                        animate={{ opacity: 1 }}
+                        exit={{ opacity: 0 }}
+        className="fixed inset-0 flex items-center justify-center p-4 z-[10000] bg-black/60"
+        onClick={(e) => {
+          if (e.target === e.currentTarget) {
+            setShowDayDetailsModal(false);
+          }
+        }}
+                      >
+                        <motion.div
+                          initial={{ scale: 0.95, opacity: 0 }}
+                          animate={{ scale: 1, opacity: 1 }}
+                          exit={{ scale: 0.95, opacity: 0 }}
+          className="relative bg-white rounded-2xl shadow-2xl w-full max-w-3xl max-h-[90vh] overflow-hidden flex flex-col"
+          onClick={(e) => e.stopPropagation()}
+                        >
+          <div className="flex items-center justify-between p-4 border-b flex-shrink-0">
+                            <div className="flex items-center gap-2">
+                              <DollarSign className="w-5 h-5 text-indigo-600" />
+                              <h3 className="text-base font-semibold text-gray-900">
+                                {monthNames[currentDate.getMonth()]} {selectedDay}, {currentDate.getFullYear()}
+                              </h3>
+                            </div>
+                            <Button variant="ghost" size="sm" className="p-2" onClick={() => setShowDayDetailsModal(false)}>
+                              <X className="w-4 h-4" />
+                            </Button>
+                          </div>
+          <div className="flex-1 overflow-y-auto p-4" style={{
+            scrollbarWidth: 'thin',
+            scrollbarColor: '#d1d5db #f3f4f6'
+          }}>
+                              {(() => {
+                              const details = getDetailedEventsForSelectedDay();
+                              return (
+                                <div className="mb-4">
+                                  <div className="text-sm text-gray-600">Totals</div>
+                                  <div className="flex items-baseline gap-4">
+                                    <div className="text-xl font-bold text-green-600">+{formatCurrency(details.creditsTotal)}</div>
+                                    <div className="text-xl font-bold text-red-600">-{formatCurrency(details.debitsTotal)}</div>
+                                    <div className="text-xl font-bold text-indigo-700">{formatCurrency(details.creditsTotal - details.debitsTotal)}</div>
+                            </div>
+                                </div>
+                              );
+                            })()}
+                          {/* Plaid accounts snapshot */}
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+                            <div className="bg-white p-4 rounded-lg border">
+                              <div className="text-sm text-gray-600 mb-2">Plaid total balance</div>
+                              <div className="text-xl font-semibold text-gray-900">
+                                {formatCurrency(calendarPlaidTotalBalance || 0)}
+                              </div>
+                              {calendarPlaidLoading && (
+                                <div className="text-xs text-gray-500 mt-1">Fetching accounts…</div>
+                              )}
+                              {calendarPlaidError && (
+                                <div className="text-xs text-red-600 mt-1">{String(calendarPlaidError)}</div>
+                              )}
+                            </div>
+                            <div className="bg-white p-4 rounded-lg border">
+                              <div className="text-sm text-gray-600 mb-2">Accounts</div>
+                              <div className="space-y-2 max-h-36 overflow-y-auto">
+                                {(calendarPlaidAccounts || []).map((acc, idx) => (
+                                  <div key={acc.account_id || acc.id || idx} className="flex justify-between text-sm">
+                                    <div className="text-gray-700">
+                                      {acc.institution_name || 'Bank'} • {acc.account_name || acc.name || 'Account'}
+                                    </div>
+                                    <div className="font-medium text-gray-900">
+                                      {formatCurrency(acc.current_balance || acc.balance || 0)}
+                                    </div>
+                                  </div>
+                                ))}
+                                {(calendarPlaidAccounts?.length || 0) === 0 && (
+                                  <div className="text-xs text-gray-500">No linked accounts</div>
+                                )}
+                              </div>
+                            </div>
+                          </div>
+                            <div className="grid grid-cols-1 gap-4">
+                              {/* Bills for this day */}
+                              {(() => {
+                                const { bills: billsForDay } = getDetailedEventsForSelectedDay();
+                                return billsForDay.length > 0 ? (
+                                  <div className="bg-white p-4 rounded-lg border border-red-200">
+                                    <div className="flex items-center gap-2 mb-3">
+                                      <CreditCard className="w-4 h-4 text-red-500" />
+                                      <h4 className="font-semibold text-gray-900">Bills Due ({billsForDay.length})</h4>
+                                    </div>
+                                    <div className="space-y-3">
+                                      {billsForDay.map((bill, index) => {
+                                        const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
+                                        const isPaid = bill.is_paid || bill.isPaid || bill.status === 'paid';
+                                        
+                                        return (
+                                          <div key={bill.id || index} className={`p-2 rounded border-l-4 ${
+                                            isPaid ? 'border-l-green-400 bg-green-50' : 'border-l-red-400 bg-red-50'
+                                          }`}>
+                                            <div className="flex justify-between items-start">
+                                              <div className="flex-1">
+                                                <div className="flex items-center gap-2">
+                                                  <span className="font-medium text-gray-900">
+                                                    {bill.name || bill.vendor || 'Bill'}
+                                                  </span>
+                                                  {isPaid && (
+                                                    <span className="px-1.5 py-0.5 text-xs bg-green-100 text-green-700 rounded">
+                                                      Paid
+                                                    </span>
+                                                  )}
+                                                  {bill.autopay_enabled && (
+                                                    <span className="px-1.5 py-0.5 text-xs bg-blue-100 text-blue-700 rounded">
+                                                      Auto
+                                                    </span>
+                                                  )}
+                                                </div>
+                                                <div className="text-xs text-gray-600 mt-1">
+                                                  {bill.category || 'Other'} • {bill.frequency || 'Monthly'}
+                                                </div>
+                                                {bill.vendor && bill.vendor !== bill.name && (
+                                                  <div className="text-xs text-gray-500">
+                                                    {bill.vendor}
+                                                  </div>
+                                                )}
+                                              </div>
+                                              <div className="text-right">
+                                                <div className={`font-semibold ${isPaid ? 'text-green-600' : 'text-red-600'}`}>
+                                                  -{formatCurrency(amount)}
+                                                </div>
+                                              </div>
+                                            </div>
+                                          </div>
+                                        );
+                                      })}
+                                      <div className="border-t pt-2 mt-2">
+                                        <div className="flex justify-between items-center text-sm font-semibold">
+                                          <span className="text-gray-900">Total Bills Due:</span>
+                                          <span className="text-red-600">
+                                            -{formatCurrency(billsForDay.reduce((sum, bill) => {
+                                              const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
+                                              return sum + amount;
+                                            }, 0))}
+                                          </span>
+                                        </div>
+                                      </div>
+                                    </div>
+                                  </div>
+                                ) : null;
+                              })()}
+                              
+                              {/* Transactions for this day */}
+                              {(() => {
+                                const { transactions: transactionsForDay } = getDetailedEventsForSelectedDay();
+                                return transactionsForDay.length > 0 ? (
+                                  <div className="bg-white p-4 rounded-lg border border-blue-200">
+                                    <div className="flex items-center gap-2 mb-3">
+                                      <Receipt className="w-4 h-4 text-blue-500" />
+                                      <h4 className="font-semibold text-gray-900">Transactions ({transactionsForDay.length})</h4>
+                                      <div className="ml-auto text-xs text-gray-500">
+                                        {(() => {
+                                          const incomeCount = transactionsForDay.filter(tx => (Number(tx.amount) || 0) > 0).length;
+                                          const expenseCount = transactionsForDay.filter(tx => (Number(tx.amount) || 0) < 0).length;
+                                          return `${incomeCount} income, ${expenseCount} expenses`;
+                                        })()}
+                                      </div>
+                                    </div>
+                                    <div className="space-y-2 max-h-64 overflow-y-auto">
+                                      {transactionsForDay.slice(0, 8).map((tx, index) => {
+                                        const amount = Math.abs(Number(tx.amount || 0));
+                                        const isIncome = (Number(tx.amount) || 0) > 0;
+                                        const category = tx.category || tx.category_name || tx.subcategory || 'Other';
+                                        const accountName = tx.account_name || tx.accountName || 'Account';
+                                        const merchant = tx.merchant || tx.name || tx.description || 'Transaction';
+                                        
+                                        return (
+                                          <div key={tx.id || index} className={`p-3 rounded-lg border-l-4 shadow-sm ${
+                                            isIncome ? 'border-l-green-400 bg-green-50' : 'border-l-blue-400 bg-blue-50'
+                                          }`}>
+                                            <div className="flex justify-between items-start">
+                                              <div className="flex-1 min-w-0">
+                                                <div className="font-medium text-gray-900 text-sm truncate">
+                                                  {merchant}
+                                                </div>
+                                                <div className="text-xs text-gray-600 mt-1">
+                                                  {category}
+                                                  {accountName && ` • ${accountName}`}
+                                                </div>
                                                 <div className="text-xs text-gray-500 mt-1">
                                                   {new Date(tx.date || tx.createdAt || tx.transaction_date).toLocaleTimeString('en-US', {
                                                     hour: '2-digit',
@@ -1421,16 +1692,10 @@ const CalendarPopup = React.memo(function CalendarPopup({
                           </div>
                         </motion.div>
                       </motion.div>
-                    </AnimatePresence>
-                  )}
-                </div>
-              )}
-            </div>
-          </motion.div>
-        </motion.div>
-      )}
     </AnimatePresence>,
     document.body
+      )}
+    </>
   );
 }, (prevProps, nextProps) => {
   // Custom comparison function to prevent unnecessary re-renders

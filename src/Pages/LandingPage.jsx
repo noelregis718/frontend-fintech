@@ -1,5 +1,4 @@
 import React from 'react';
-import FloatingChatButton from '../components/chat/FloatingChatButton';
 import { useNavigate } from 'react-router-dom';
 import { Navbar1 } from '../components/ui/navbar-1';
 import CTAWithVerticalMarquee from '../components/ui/cta-with-vertical-marquee';
@@ -345,8 +344,6 @@ export default function LandingPage() {
 
       {/* Footer */}
       <Footer7 />
-      {/* Floating AI Chat */}
-      <FloatingChatButton />
     </div>
   );
 }

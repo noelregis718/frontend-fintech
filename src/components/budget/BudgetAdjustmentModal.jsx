@@ -23,6 +23,8 @@ import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Badge } from '../ui/badge';
 import { toast } from 'react-hot-toast';
+import { BudgetService } from '../../services/api/budgetService';
+import { useAuth } from '../../services/auth/AuthContext';
 
 /**
  * Budget Adjustment Modal Component
@@ -52,13 +54,60 @@ export function BudgetAdjustmentModal({
   const [hasChanges, setHasChanges] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [fetchedBudget, setFetchedBudget] = useState(null);
+  const [isLoadingBudget, setIsLoadingBudget] = useState(false);
+  const { user } = useAuth();
 
-  // Sync budget amount when modal opens or currentBudget changes
+  // Fetch budget from GET /api/budgets/{userId} endpoint when modal opens
   useEffect(() => {
-    if (isOpen && currentBudget !== undefined) {
+    if (isOpen && user?.id) {
+      setIsLoadingBudget(true);
+      console.log('🔄 BudgetAdjustmentModal - Fetching budget from GET /api/budgets/{userId} for user:', user.id);
+      
+      BudgetService.getBudget(user.id)
+        .then((result) => {
+          if (result.success && result.data) {
+            const budgetData = result.data;
+            const budgetAmount = parseFloat(
+              budgetData.totalAmount || 
+              budgetData.amount || 
+              budgetData.totalBudget || 
+              budgetData.budgetAmount || 
+              0
+            );
+            
+            if (Number.isFinite(budgetAmount) && budgetAmount >= 0) {
+              console.log('✅ BudgetAdjustmentModal - Fetched budget from endpoint:', budgetAmount);
+              setFetchedBudget(budgetAmount);
+              setBudgetAmount(budgetAmount);
+            } else {
+              console.log('⚠️ BudgetAdjustmentModal - Invalid budget amount from endpoint, using prop value');
+              setFetchedBudget(currentBudget ?? 0);
+              setBudgetAmount(currentBudget ?? 0);
+            }
+          } else {
+            console.log('⚠️ BudgetAdjustmentModal - Failed to fetch budget, using prop value');
+            setFetchedBudget(currentBudget ?? 0);
+            setBudgetAmount(currentBudget ?? 0);
+          }
+        })
+        .catch((error) => {
+          console.error('❌ BudgetAdjustmentModal - Error fetching budget:', error);
+          setFetchedBudget(currentBudget ?? 0);
+          setBudgetAmount(currentBudget ?? 0);
+        })
+        .finally(() => {
+          setIsLoadingBudget(false);
+        });
+    }
+  }, [isOpen, user?.id]);
+
+  // Sync budget amount when currentBudget prop changes (fallback)
+  useEffect(() => {
+    if (isOpen && currentBudget !== undefined && !fetchedBudget) {
       setBudgetAmount(currentBudget);
     }
-  }, [isOpen, currentBudget]);
+  }, [isOpen, currentBudget, fetchedBudget]);
 
   // Update hasChanges when budget or categories change
   useEffect(() => {
@@ -197,12 +246,21 @@ export function BudgetAdjustmentModal({
                 {/* Current Budget Display - Prominent Card */}
                 <div className="bg-white border border-gray-200 rounded-xl p-6 text-center shadow-sm">
                   <p className="text-sm text-gray-500 mb-2">Current Budget</p>
-                  <p className="text-4xl font-bold text-gray-900">
-                    ${(() => {
-                      const value = typeof currentBudget === 'number' ? currentBudget : parseFloat(currentBudget ?? 0);
-                      return Number.isFinite(value) ? value.toFixed(2) : '0.00';
-                    })()}
-                  </p>
+                  {isLoadingBudget ? (
+                    <div className="flex items-center justify-center py-4">
+                      <Loader2 className="w-6 h-6 animate-spin text-purple-600" />
+                    </div>
+                  ) : (
+                    <p className="text-4xl font-bold text-gray-900">
+                      ${(() => {
+                        // Use fetched budget from endpoint first, then fallback to prop
+                        const value = fetchedBudget !== null 
+                          ? fetchedBudget 
+                          : (typeof currentBudget === 'number' ? currentBudget : parseFloat(currentBudget ?? 0));
+                        return Number.isFinite(value) ? value.toFixed(2) : '0.00';
+                      })()}
+                    </p>
+                  )}
                 </div>
 
                 {/* Budget Input */}

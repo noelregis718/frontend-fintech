@@ -11,7 +11,6 @@ import RateLimitIndicator from "../components/common/RateLimitIndicator";
 import AdvancedSearchModal from "../components/transactions/AdvancedSearchModal";
 import SearchResults from "../components/transactions/SearchResults";
 import { useAdvancedSearch } from "../hooks/useAdvancedSearch";
-import FloatingChatButton from "../components/chat/FloatingChatButton";
 import PageWrapper from "../components/layout/PageWrapper";
 
 import { useAuth } from "../services/auth/AuthContext";
@@ -191,8 +190,6 @@ export default function Dashboard() {
         loading={searchLoading}
       />
 
-      {/* Floating AI Chat */}
-      <FloatingChatButton />
     </PageWrapper>
   );
 }

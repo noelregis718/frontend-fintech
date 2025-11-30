@@ -31,7 +31,6 @@ import { toast } from "react-hot-toast";
 import apiClient from "../services/api/apiClient";
 import { CashFlowService } from "../services/api/cashFlowService";
 import { TransactionService } from "../services/api/transactionService";
-import FloatingChatButton from "../components/chat/FloatingChatButton";
 // Button already imported above
 import { useAuth } from "../services/auth/AuthContext";
 import { useBills } from "../hooks/useBills";
@@ -1934,80 +1933,193 @@ export default function CashFlow() {
 
   // Use live transactions/Plaid for tile values (timeframe-aware)
   const tileValues = React.useMemo(() => {
-    // Calculate comprehensive expenses including bills, goals, and transactions
+    // Calculate comprehensive expenses and income from Plaid data for the selected timeframe
     const now = new Date();
     const days = timeframe === '1' ? 1 : timeframe === '7' ? 7 : timeframe === '30' ? 30 : timeframe === '90' ? 90 : timeframe === '365' ? 365 : 30;
-    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1));
-    const next30 = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30);
+    const start = new Date(now);
+    start.setDate(start.getDate() - (days - 1));
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(now);
+    end.setHours(23, 59, 59, 999);
     
-    // Calculate bills total for the NEXT 30 days (upcoming bills only)
-    const timeframeBillsTotal = allBills.reduce((sum, bill) => {
-      const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
-      const isInPeriod = dueDate >= now && dueDate <= next30;
-      if (!isInPeriod) return sum;
-      const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
-      return sum + amount;
-    }, 0);
-    
-    // Goals are savings and should NOT be counted in Real Expenses tile
-    const timeframeGoalsTotal = 0;
-    
-    // Calculate transaction expenses for the timeframe
-    const timeframeTransactionExpenses = allTransactions.reduce((sum, tx) => {
-      const amount = Math.abs(Number(tx.amount || 0));
+    // Filter transactions for the selected timeframe
+    const timeframeTransactions = Array.isArray(allTransactions) ? allTransactions.filter(tx => {
       const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-      const isInTimeframe = txDate >= start && txDate <= now;
-      return isInTimeframe && amount > 0 ? sum + amount : sum;
-    }, 0);
+      return txDate >= start && txDate <= end;
+    }) : [];
     
-    // Calculate income from transactions
-    const timeframeIncome = allTransactions.reduce((sum, tx) => {
-      const rawAmount = Number(tx.amount || 0) || 0;
+    // Filter receipts for the selected timeframe
+    const timeframeReceipts = Array.isArray(receipts) ? receipts.filter(receipt => {
+      const receiptDate = new Date(receipt.uploadDate || receipt.createdAt || receipt.date);
+      return receiptDate >= start && receiptDate <= end;
+    }) : [];
+    
+    // Track receipts already in transactions to avoid duplicates
+    const receiptIdsInTransactions = new Set();
+    timeframeTransactions.forEach(tx => {
+      if (tx.receipt_id || tx.isReceipt) {
+        receiptIdsInTransactions.add(tx.receipt_id || tx.id);
+      }
+      // Also check if transaction description matches receipt amount/merchant
+      if (tx.description || tx.merchant || tx.name) {
+        timeframeReceipts.forEach(receipt => {
+          const txAmount = Math.abs(parseFloat(tx.amount) || 0);
+          const receiptAmount = Math.abs(parseFloat(receipt.amount) || 0);
+          // If amounts match and dates are close, likely same transaction
+          if (Math.abs(txAmount - receiptAmount) < 0.01) {
+            receiptIdsInTransactions.add(receipt.id || receipt._id);
+          }
+        });
+      }
+    });
+    
+    // Calculate income from Plaid transactions (using improved detection logic)
+    const timeframeIncome = timeframeTransactions.reduce((sum, tx) => {
+      const rawAmount = Number(tx.amount) || 0;
       const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
-      let signed = rawAmount;
-      if (type === 'income' || type === 'credit') signed = Math.abs(rawAmount);
-      else if (type === 'debit' || type === 'expense' || type === 'payment') signed = -Math.abs(rawAmount);
-      else signed = rawAmount >= 0 ? Math.abs(rawAmount) : -Math.abs(rawAmount);
+      const description = String(tx.description || tx.merchant || tx.name || '').toLowerCase();
       
-      const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-      const isInTimeframe = txDate >= start && txDate <= now;
-      return isInTimeframe && signed >= 0 ? sum + Math.abs(signed) : sum;
+      // Determine if this is income/deposit
+      let isIncome = false;
+      
+      // Check transaction type for income indicators
+      if (type === 'income' || type === 'credit' || type === 'deposit' || type === 'transfer' || type === 'refund') {
+        isIncome = true;
+      }
+      
+      // Check description for income keywords
+      if (!isIncome) {
+        if (description.includes('deposit') || description.includes('salary') || 
+            description.includes('payroll') || description.includes('paycheck') ||
+            description.includes('income') || description.includes('refund') ||
+            description.includes('interest') || description.includes('dividend') ||
+            description.includes('transfer in') || description.includes('credit')) {
+          isIncome = true;
+        } else if (description.includes('purchase') || description.includes('payment') ||
+                   description.includes('bill') || description.includes('fee') ||
+                   description.includes('charge') || description.includes('withdrawal') ||
+                   description.includes('debit')) {
+          // This is expense, not income
+          isIncome = false;
+        }
+      }
+      
+      // Fallback: use amount sign (in Plaid, negative amounts are often income)
+      if (!isIncome && type === '') {
+        if (rawAmount < 0) {
+          isIncome = true;
+        }
+      }
+      
+      if (isIncome) {
+        return sum + Math.abs(rawAmount);
+      }
+      return sum;
     }, 0);
     
-    // Base totals from existing data (exclude goals from expenses as requested)
-    let totalExpenses = timeframeBillsTotal + timeframeTransactionExpenses;
-    let netCashFlow = timeframeIncome - totalExpenses;
-
-    // Add Plaid cash-flow metrics (already timeframe-aware via usePlaidCashFlow hook)
-    const addPlaidIncome = Number(plaidIncome || 0);
-    const addPlaidExpenses = Number(plaidExpenses || 0);
-    if (addPlaidIncome || addPlaidExpenses) {
-      totalExpenses += addPlaidExpenses;
-      netCashFlow = (timeframeIncome + addPlaidIncome) - totalExpenses;
-      console.log('🔗 CashFlow: Added Plaid values to tiles:', { addPlaidIncome, addPlaidExpenses, newExpenses: totalExpenses, newNet: netCashFlow });
-    }
+    // Calculate expenses from Plaid transactions (using improved detection logic)
+    const timeframeTransactionExpenses = timeframeTransactions.reduce((sum, tx) => {
+      const rawAmount = Number(tx.amount) || 0;
+      const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+      const description = String(tx.description || tx.merchant || tx.name || '').toLowerCase();
+      
+      // Determine if this is an expense
+      let isExpense = false;
+      
+      // Check transaction type for expense indicators
+      if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase' || type === 'withdrawal') {
+        isExpense = true;
+      }
+      
+      // Check description for expense keywords
+      if (!isExpense) {
+        if (description.includes('purchase') || description.includes('payment') ||
+            description.includes('bill') || description.includes('fee') ||
+            description.includes('charge') || description.includes('withdrawal') ||
+            description.includes('debit')) {
+          isExpense = true;
+        } else if (description.includes('deposit') || description.includes('salary') || 
+                   description.includes('payroll') || description.includes('paycheck') ||
+                   description.includes('income') || description.includes('refund') ||
+                   description.includes('interest') || description.includes('dividend') ||
+                   description.includes('transfer in') || description.includes('credit')) {
+          // This is income, not expense
+          isExpense = false;
+        }
+      }
+      
+      // Fallback: use amount sign (in Plaid, positive amounts are often expenses)
+      if (!isExpense && type === '') {
+        if (rawAmount > 0) {
+          isExpense = true;
+        }
+      }
+      
+      if (isExpense) {
+        return sum + Math.abs(rawAmount);
+      }
+      return sum;
+    }, 0);
     
-    console.log('✅ CashFlow: Using comprehensive calculation for tiles:', {
+    // Calculate expenses from receipts (not already in transactions)
+    const timeframeReceiptExpenses = timeframeReceipts.reduce((sum, receipt) => {
+      const receiptId = receipt.id || receipt._id;
+      if (!receiptIdsInTransactions.has(receiptId)) {
+        const amount = Math.abs(parseFloat(receipt.amount) || 0);
+        return sum + amount;
+      }
+      return sum;
+    }, 0);
+    
+    // Calculate bills paid in the timeframe
+    const timeframeBillsTotal = Array.isArray(allBills) ? allBills.reduce((sum, bill) => {
+      const billDate = new Date(bill.dueDate || bill.date || bill.createdAt || bill.paidDate);
+      const billStatus = bill.status || 'pending';
+      
+      // Include bills that were paid during this timeframe
+      if (billStatus === 'paid' && bill.paidDate) {
+        const paidDate = new Date(bill.paidDate);
+        if (paidDate >= start && paidDate <= end) {
+          const amount = Math.abs(parseFloat(bill.amount) || 0);
+          return sum + amount;
+        }
+      }
+      
+      // Include bills that are due during this timeframe (for unpaid bills)
+      if (billStatus !== 'paid' && billStatus !== 'cancelled') {
+        if (billDate >= start && billDate <= end) {
+          const amount = Math.abs(parseFloat(bill.amount) || 0);
+          return sum + amount;
+        }
+      }
+      
+      return sum;
+    }, 0) : 0;
+    
+    // Total expenses = transaction expenses + receipt expenses + bills
+    const totalExpenses = timeframeTransactionExpenses + timeframeReceiptExpenses + timeframeBillsTotal;
+    
+    // Net cash flow = income - expenses
+    const netCashFlow = timeframeIncome - totalExpenses;
+    
+    console.log('✅ CashFlow: Using Plaid data for tiles (timeframe-aware):', {
+      timeframe: `${days} days`,
       income: timeframeIncome,
       expenses: totalExpenses,
       net: netCashFlow,
       breakdown: {
-        bills: timeframeBillsTotal,
-        transactions: timeframeTransactionExpenses
-      },
-      timeframe: `${timeframe} days`,
-      summary: `Total expenses: $${Math.round(totalExpenses)} = $${Math.round(timeframeBillsTotal)} bills + $${Math.round(timeframeTransactionExpenses)} transactions`
+        transactionExpenses: timeframeTransactionExpenses,
+        receiptExpenses: timeframeReceiptExpenses,
+        bills: timeframeBillsTotal
+      }
     });
     
     return {
-      income: Math.round(timeframeIncome + addPlaidIncome),
+      income: Math.round(timeframeIncome),
       expenses: Math.round(totalExpenses),
       net: Math.round(netCashFlow)
     };
-
-    // Fallback: if no data available, return zeros
-    return { income: 0, expenses: 0, net: 0 };
-  }, [allBills, allGoals, allTransactions, timeframe]);
+  }, [allBills, allTransactions, receipts, timeframe]);
 
   // Use real Plaid balance data for tiles
   const tileBalances = React.useMemo(() => {
@@ -3207,8 +3319,6 @@ export default function CashFlow() {
         </div>
       </div>
 
-    {/* Floating AI Chat */}
-    <FloatingChatButton />
 
     {/* Insights/Risk/Trends Popup */}
     {showInsightsPopup && (
