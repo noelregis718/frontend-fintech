@@ -4123,8 +4123,8 @@ export default function Budget() {
                 </div>
               <div>
                 <div className="text-sm text-gray-600">Amount</div>
-                <div className={`text-lg font-bold ${selectedTransaction.type === 'income' ? 'text-green-600' : 'text-red-600'}`}>
-                  {selectedTransaction.type === 'income' ? '+' : '-'}${formatCurrency(Math.abs(selectedTransaction.amount || 0))}
+                <div className={`text-lg font-bold ${(selectedTransaction.type === 'income' || selectedTransaction.type === 'credit') ? 'text-green-600' : 'text-red-600'}`}>
+                  {(selectedTransaction.type === 'income' || selectedTransaction.type === 'credit') ? '+' : '-'}${formatCurrency(Math.abs(selectedTransaction.amount || 0))}
                   </div>
               </div>
               <div>

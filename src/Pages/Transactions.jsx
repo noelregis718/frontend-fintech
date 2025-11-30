@@ -332,8 +332,8 @@ export default function TransactionsPage() {
                             {tx.category}
                           </Badge>
                         </TableCell>
-                        <TableCell className={`text-right font-semibold ${tx.type === 'income' ? 'text-green-600' : 'text-gray-800'}`}>
-                          {tx.type === 'income' ? '+' : '-'}${typeof tx.amount === 'number' ? tx.amount.toFixed(2) : parseFloat(tx.amount || 0).toFixed(2)}
+                        <TableCell className={`text-right font-semibold ${(tx.type === 'income' || tx.type === 'credit') ? 'text-green-600' : 'text-gray-800'}`}>
+                          {(tx.type === 'income' || tx.type === 'credit') ? '+' : '-'}${typeof tx.amount === 'number' ? tx.amount.toFixed(2) : parseFloat(tx.amount || 0).toFixed(2)}
                         </TableCell>
                         <TableCell className="text-center">
                           <Checkbox 

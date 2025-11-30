@@ -83,7 +83,7 @@ export default function RecentTransactions({ transactions }) {
               >
                 <div className="flex items-center gap-3">
                   <div className={`p-2 rounded-lg ${
-                    transaction.type === 'income' 
+                    (transaction.type === 'income' || transaction.type === 'credit')
                       ? 'bg-green-100 text-green-600' 
                       : 'bg-red-100 text-red-600'
                   }`}>
@@ -101,9 +101,9 @@ export default function RecentTransactions({ transactions }) {
                 </div>
                 <div className="text-right">
                   <p className={`font-semibold ${
-                    transaction.type === 'income' ? 'text-green-600' : 'text-gray-900'
+                    (transaction.type === 'income' || transaction.type === 'credit') ? 'text-green-600' : 'text-gray-900'
                   }`}>
-                    {transaction?.type === 'income' ? '+' : '-'}${Number(transaction?.amount || 0).toFixed(2)}
+                    {(transaction?.type === 'income' || transaction?.type === 'credit') ? '+' : '-'}${Number(transaction?.amount || 0).toFixed(2)}
                   </p>
                   <p className="text-sm text-gray-500">
                     {(() => { const d = new Date(transaction?.date); return isNaN(d.getTime()) ? '-' : format(d, "MMM d"); })()}

@@ -351,11 +351,11 @@ class FinancialService {
       });
 
       const totalIncome = currentMonthTransactions
-        .filter(txn => txn.type === 'income')
+        .filter(txn => txn.type === 'income' || txn.type === 'credit')
         .reduce((sum, txn) => sum + (txn.amount || 0), 0);
 
       const totalExpenses = currentMonthTransactions
-        .filter(txn => txn.type === 'expense')
+        .filter(txn => txn.type === 'expense' || txn.type === 'debit')
         .reduce((sum, txn) => sum + (txn.amount || 0), 0);
 
       // Calculate current balance (use monthly income as base if no transactions)
@@ -373,11 +373,11 @@ class FinancialService {
       });
 
       const previousMonthIncome = previousMonthTransactions
-        .filter(txn => txn.type === 'income')
+        .filter(txn => txn.type === 'income' || txn.type === 'credit')
         .reduce((sum, txn) => sum + (txn.amount || 0), 0);
 
       const previousMonthExpenses = previousMonthTransactions
-        .filter(txn => txn.type === 'expense')
+        .filter(txn => txn.type === 'expense' || txn.type === 'debit')
         .reduce((sum, txn) => sum + (txn.amount || 0), 0);
 
       // Calculate percentage changes
