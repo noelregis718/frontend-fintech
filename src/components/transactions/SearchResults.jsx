@@ -2,12 +2,12 @@ import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Badge } from '../ui/badge';
 import { Button } from '../ui/button';
-import { 
-  DollarSign, 
-  Calendar, 
-  Building, 
-  Tag, 
-  TrendingUp, 
+import {
+  DollarSign,
+  Calendar,
+  Building,
+  Tag,
+  TrendingUp,
   TrendingDown,
   Loader2,
   AlertCircle,
@@ -17,12 +17,12 @@ import {
 import { format } from 'date-fns';
 import { getCategoryColor, formatCategoryName } from '@/utils/categoryUtils';
 
-export default function SearchResults({ 
-  searchResults, 
-  loading, 
-  error, 
-  onLoadMore, 
-  hasMore = false 
+export default function SearchResults({
+  searchResults,
+  loading,
+  error,
+  onLoadMore,
+  hasMore = false
 }) {
   if (loading) {
     return (
@@ -116,9 +116,9 @@ export default function SearchResults({
             <div className="mt-4 p-3 bg-gray-50 rounded-lg">
               <div className="text-sm text-gray-600 mb-1">Date Range</div>
               <div className="text-sm">
-                {searchStats.dateRange.earliest ? 
+                {searchStats.dateRange.earliest ?
                   format(new Date(searchStats.dateRange.earliest), 'MMM d, yyyy') : 'N/A'
-                } - {searchStats.dateRange.latest ? 
+                } - {searchStats.dateRange.latest ?
                   format(new Date(searchStats.dateRange.latest), 'MMM d, yyyy') : 'N/A'
                 }
               </div>
@@ -159,7 +159,7 @@ export default function SearchResults({
           <CardTitle className="flex items-center justify-between">
             <span>Transactions ({transactions.length})</span>
             {pagination.hasMore && (
-              <Button 
+              <Button
                 onClick={onLoadMore}
                 variant="outline"
                 size="sm"
@@ -174,9 +174,9 @@ export default function SearchResults({
             {transactions.map((transaction) => {
               const amount = parseFloat(transaction.amount) || 0;
               const isCredit = transaction.type === 'credit' || transaction.type === 'income';
-              
+
               return (
-                <div 
+                <div
                   key={transaction.id}
                   className="flex items-center justify-between p-4 border border-gray-200 rounded-lg hover:bg-gray-50"
                 >
@@ -191,29 +191,29 @@ export default function SearchResults({
                         </Badge>
                       )}
                     </div>
-                    
+
                     <div className="flex items-center gap-4 text-sm text-gray-600">
                       <div className="flex items-center gap-1">
                         <Calendar className="w-4 h-4" />
                         <span>{format(new Date(transaction.date), 'MMM d, yyyy')}</span>
                       </div>
-                      
+
                       {transaction.merchant && (
                         <div className="flex items-center gap-1">
                           <Building className="w-4 h-4" />
                           <span>{transaction.merchant}</span>
                         </div>
                       )}
-                      
+
                       {transaction.category && (
-                        <Badge 
-                          variant="secondary" 
+                        <Badge
+                          variant="secondary"
                           className={`text-xs ${getCategoryColor(transaction.category)}`}
                         >
                           {formatCategoryName(transaction.category)}
                         </Badge>
                       )}
-                      
+
                       {transaction.tags?.length > 0 && (
                         <div className="flex items-center gap-1">
                           <Tag className="w-4 h-4" />
@@ -222,11 +222,10 @@ export default function SearchResults({
                       )}
                     </div>
                   </div>
-                  
+
                   <div className="flex items-center gap-3">
-                    <div className={`flex items-center gap-1 text-lg font-semibold ${
-                      isCredit ? 'text-green-600' : 'text-red-600'
-                    }`}>
+                    <div className={`flex items-center gap-1 text-lg font-semibold ${isCredit ? 'text-green-600' : 'text-red-600'
+                      }`}>
                       {isCredit ? (
                         <TrendingUp className="w-4 h-4" />
                       ) : (
@@ -236,7 +235,7 @@ export default function SearchResults({
                         {isCredit ? '+' : '-'}${amount.toFixed(2)}
                       </span>
                     </div>
-                    
+
                     {transaction.taxDeductible && (
                       <Badge variant="outline" className="text-xs bg-green-50 text-green-700">
                         Tax Deductible

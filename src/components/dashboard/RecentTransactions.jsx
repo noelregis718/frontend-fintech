@@ -73,8 +73,8 @@ export default function RecentTransactions({ transactions }) {
               >
                 <div className="flex items-center gap-3">
                   <div className={`p-2 rounded-lg ${(transaction.type === 'income' || transaction.type === 'credit')
-                      ? 'bg-green-100 text-green-600'
-                      : 'bg-red-100 text-red-600'
+                    ? 'bg-green-100 text-green-600'
+                    : 'bg-red-100 text-red-600'
                     }`}>
                     <Icon className="w-4 h-4" />
                   </div>

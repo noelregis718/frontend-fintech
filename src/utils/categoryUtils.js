@@ -26,7 +26,7 @@ export const CATEGORY_COLORS = {
   'Travel': 'bg-cyan-100 text-cyan-800',
   'Personal Care': 'bg-violet-100 text-violet-800',
   'Government And Non Profit': 'bg-indigo-100 text-indigo-800',
-  
+
   // Legacy lowercase categories (for backward compatibility)
   'food': 'bg-orange-100 text-orange-800',
   'food_and_drink': 'bg-orange-100 text-orange-800',
@@ -46,7 +46,7 @@ export const CATEGORY_COLORS = {
   'transfer': 'bg-blue-100 text-blue-800',
   'loan': 'bg-amber-100 text-amber-800',
   'travel': 'bg-cyan-100 text-cyan-800',
-  
+
   // Old UI category names
   'Food & Dining': 'bg-orange-100 text-orange-800',
   'Bills & Utilities': 'bg-yellow-100 text-yellow-800',
@@ -57,7 +57,7 @@ export const CATEGORY_COLORS = {
   'Travel': 'bg-cyan-100 text-cyan-800',
   'Entertainment': 'bg-fuchsia-100 text-fuchsia-800',
   'Transportation': 'bg-blue-100 text-blue-800',
-  
+
   // Default fallback
   'other': 'bg-gray-100 text-gray-800',
   'Other': 'bg-gray-100 text-gray-800',
@@ -71,26 +71,26 @@ export const CATEGORY_COLORS = {
  */
 export function getCategoryColor(category) {
   if (!category) return CATEGORY_COLORS['other'];
-  
+
   // Direct match
   if (CATEGORY_COLORS[category]) {
     return CATEGORY_COLORS[category];
   }
-  
+
   // Try lowercase match
   const lowerCategory = category.toLowerCase();
   if (CATEGORY_COLORS[lowerCategory]) {
     return CATEGORY_COLORS[lowerCategory];
   }
-  
+
   // Try to match partial (e.g., "Food And Drink Fast Food" -> "Food And Drink")
   for (const key of Object.keys(CATEGORY_COLORS)) {
-    if (category.toLowerCase().includes(key.toLowerCase()) || 
-        key.toLowerCase().includes(category.toLowerCase())) {
+    if (category.toLowerCase().includes(key.toLowerCase()) ||
+      key.toLowerCase().includes(category.toLowerCase())) {
       return CATEGORY_COLORS[key];
     }
   }
-  
+
   return CATEGORY_COLORS['other'];
 }
 
@@ -101,7 +101,7 @@ export function getCategoryColor(category) {
  */
 export function formatCategoryName(category) {
   if (!category) return 'Uncategorized';
-  
+
   // Category display name mapping
   const displayNames = {
     'Food And Drink': 'Food & Dining',
@@ -120,19 +120,19 @@ export function formatCategoryName(category) {
     'Personal Care': 'Personal Care',
     'Government And Non Profit': 'Government',
   };
-  
+
   // Check if we have a display name mapping
   if (displayNames[category]) {
     return displayNames[category];
   }
-  
+
   // For legacy lowercase categories, just capitalize
   if (category.includes('_')) {
-    return category.split('_').map(word => 
+    return category.split('_').map(word =>
       word.charAt(0).toUpperCase() + word.slice(1)
     ).join(' ');
   }
-  
+
   return category;
 }
 

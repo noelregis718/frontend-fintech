@@ -134,23 +134,23 @@ export class BillService {
 
 			// Build request body matching API spec: { name, amount, category, frequency, nextDueDate }
 			const requestBody = {};
-			
+
 			if (updates.name !== undefined) {
 				requestBody.name = updates.name.trim();
 			}
-			
+
 			if (updates.amount !== undefined) {
 				requestBody.amount = typeof updates.amount === 'number' ? updates.amount : parseFloat(updates.amount) || 0;
 			}
-			
+
 			if (updates.category !== undefined) {
 				requestBody.category = updates.category.trim();
 			}
-			
+
 			if (updates.frequency !== undefined) {
 				requestBody.frequency = updates.frequency;
 			}
-			
+
 			if (formattedNextDueDate) {
 				requestBody.nextDueDate = formattedNextDueDate;
 			}
