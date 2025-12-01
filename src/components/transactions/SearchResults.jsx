@@ -15,19 +15,7 @@ import {
   Filter
 } from 'lucide-react';
 import { format } from 'date-fns';
-
-const categoryColors = {
-  'Food & Dining': 'bg-orange-100 text-orange-800',
-  'Transportation': 'bg-blue-100 text-blue-800',
-  'Shopping': 'bg-purple-100 text-purple-800',
-  'Entertainment': 'bg-pink-100 text-pink-800',
-  'Bills & Utilities': 'bg-yellow-100 text-yellow-800',
-  'Healthcare': 'bg-red-100 text-red-800',
-  'Education': 'bg-green-100 text-green-800',
-  'Travel': 'bg-cyan-100 text-cyan-800',
-  'Household': 'bg-gray-100 text-gray-800',
-  'Other': 'bg-slate-100 text-slate-800'
-};
+import { getCategoryColor, formatCategoryName } from '@/utils/categoryUtils';
 
 export default function SearchResults({ 
   searchResults, 
@@ -220,9 +208,9 @@ export default function SearchResults({
                       {transaction.category && (
                         <Badge 
                           variant="secondary" 
-                          className={`text-xs ${categoryColors[transaction.category] || categoryColors.Other}`}
+                          className={`text-xs ${getCategoryColor(transaction.category)}`}
                         >
-                          {transaction.category}
+                          {formatCategoryName(transaction.category)}
                         </Badge>
                       )}
                       

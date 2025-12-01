@@ -7,20 +7,10 @@ import { Link } from "react-router-dom";
 import { createPageUrl } from "@/utils";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
+import { getCategoryColor, formatCategoryName } from "@/utils/categoryUtils";
 
 export default function RecentTransactions({ transactions }) {
   const recentTransactions = Array.isArray(transactions) ? transactions.slice(0, 5) : [];
-
-  const categoryColors = {
-    food: "bg-orange-100 text-orange-800",
-    transport: "bg-blue-100 text-blue-800",
-    entertainment: "bg-purple-100 text-purple-800",
-    bills: "bg-red-100 text-red-800",
-    shopping: "bg-pink-100 text-pink-800",
-    health: "bg-green-100 text-green-800",
-    education: "bg-yellow-100 text-yellow-800",
-    other: "bg-gray-100 text-gray-800"
-  };
 
   const getCategoryIcon = (category) => {
     return category === 'income' ? ArrowUpRight : ArrowDownRight;
@@ -92,8 +82,8 @@ export default function RecentTransactions({ transactions }) {
                     <p className="font-medium text-gray-900">{transaction?.description || '-'}</p>
                     <div className="flex items-center gap-2 mt-1">
                       <p className="text-sm text-gray-500">{transaction?.merchant || ''}</p>
-                      <Badge className={categoryColors[transaction?.category] || categoryColors.other}>
-                        {transaction?.category || 'other'}
+                      <Badge className={getCategoryColor(transaction?.category)}>
+                        {formatCategoryName(transaction?.category)}
                       </Badge>
                     </div>
                   </div>

@@ -300,11 +300,13 @@ export class BillService {
 			console.log('🚀 BillService.detectBills - Request body:', backendData);
 			console.log('🚀 BillService.detectBills - Calling POST /bills/ai-detect');
 
+			// Extended timeout for AI bill detection (processes multiple merchants with AI)
 			const response = await apiClient.post('/bills/ai-detect', backendData, {
 				headers: {
 					'Content-Type': 'application/json',
 					'Accept': 'application/json'
-				}
+				},
+				timeout: 120000 // 2 minutes for AI processing
 			});
 
 			console.log('✅ BillService.detectBills - Response:', response.data);

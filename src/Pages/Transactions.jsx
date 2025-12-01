@@ -19,6 +19,7 @@ import AdvancedSearchModal from '../components/transactions/AdvancedSearchModal'
 import SearchResults from '../components/transactions/SearchResults';
 import { useAdvancedSearch } from '../hooks/useAdvancedSearch';
 import { toast } from 'react-hot-toast';
+import { getCategoryColor, formatCategoryName } from '../utils/categoryUtils';
 import PageWrapper from '../components/layout/PageWrapper';
 
 export default function TransactionsPage() {
@@ -184,18 +185,6 @@ export default function TransactionsPage() {
     }
   };
 
-  const categoryColors = {
-    food: "bg-orange-100 text-orange-800",
-    transport: "bg-blue-100 text-blue-800",
-    entertainment: "bg-purple-100 text-purple-800",
-    bills: "bg-red-100 text-red-800",
-    shopping: "bg-pink-100 text-pink-800",
-    health: "bg-green-100 text-green-800",
-    education: "bg-yellow-100 text-yellow-800",
-    income: "bg-emerald-100 text-emerald-800",
-    other: "bg-gray-100 text-gray-800"
-  };
-
   // Show error state
   if (error) {
     return (
@@ -328,8 +317,8 @@ export default function TransactionsPage() {
                             </div>
                           </TableCell>
                           <TableCell>
-                            <Badge variant="secondary" className={`${categoryColors[tx.category] || categoryColors.other} capitalize`}>
-                              {tx.category}
+                            <Badge variant="secondary" className={`${getCategoryColor(tx.category)} capitalize`}>
+                              {formatCategoryName(tx.category)}
                             </Badge>
                           </TableCell>
                           <TableCell className={`text-right font-semibold ${(tx.type === 'income' || tx.type === 'credit') ? 'text-green-600' : 'text-gray-800'}`}>
