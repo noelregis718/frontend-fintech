@@ -1,8 +1,10 @@
 import React, { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { ChatService } from "../services/api/chatService";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
+import { ScrollArea } from "../components/ui/scroll-area";
 import MarkdownRenderer from "../components/common/MarkdownRenderer";
 import {
   MessageCircle,
@@ -27,6 +29,7 @@ import { useTransactions } from "../hooks/useTransactions";
 import { useReceipts } from "../hooks/useReceipts";
 import { useFinancialDataContext } from "../contexts/FinancialDataContext";
 import userService from "../services/api/userService";
+import { CreditsService } from "../services/api/creditsService";
 import VoiceAgent from "../components/chat/VoiceAgent";
 import VoiceChatButton from "../components/ui/VoiceChatButton";
 import PlusButton from "../components/ui/PlusButton";
@@ -78,6 +81,33 @@ export default function Chat() {
   // Track last input method for auto-speak policy ('voice' | 'text')
   const [lastInputMethod, setLastInputMethod] = useState('text');
 
+  // Clarity credits (C2) state
+  const [creditBalance, setCreditBalance] = useState(null);
+  const [creditLoading, setCreditLoading] = useState(false);
+  const [creditError, setCreditError] = useState(null);
+  const [creditPackages, setCreditPackages] = useState([]);
+  const [creditPackagesLoading, setCreditPackagesLoading] = useState(false);
+  const [creditPackagesError, setCreditPackagesError] = useState(null);
+  const [showCreditPackages, setShowCreditPackages] = useState(false);
+  const [purchasingPackageId, setPurchasingPackageId] = useState(null);
+  const [creditHistory, setCreditHistory] = useState([]);
+  const [creditHistoryLoading, setCreditHistoryLoading] = useState(false);
+  const [creditHistoryError, setCreditHistoryError] = useState(null);
+  const [showCreditHistory, setShowCreditHistory] = useState(false);
+  const [creditAnalytics, setCreditAnalytics] = useState(null);
+  const [creditAnalyticsLoading, setCreditAnalyticsLoading] = useState(false);
+  const [creditAnalyticsError, setCreditAnalyticsError] = useState(null);
+  const [isCreditsAnalyticsOpen, setIsCreditsAnalyticsOpen] = useState(false);
+  const [conversationCredits, setConversationCredits] = useState(null);
+  const [conversationCreditsLoading, setConversationCreditsLoading] = useState(false);
+  const [conversationCreditsError, setConversationCreditsError] = useState(null);
+  const [initializingCredits, setInitializingCredits] = useState(false);
+  const [initializeCreditsError, setInitializeCreditsError] = useState(null);
+  const [bonusAmount, setBonusAmount] = useState('');
+  const [bonusReason, setBonusReason] = useState('');
+  const [bonusSubmitting, setBonusSubmitting] = useState(false);
+  const [bonusError, setBonusError] = useState(null);
+
   // Load voices once available
   useEffect(() => {
     if (!('speechSynthesis' in window)) return;
@@ -93,6 +123,313 @@ export default function Chat() {
       window.speechSynthesis.onvoiceschanged = null;
     };
   }, []);
+
+  // Load Clarity credits balance
+  useEffect(() => {
+    const fetchCredits = async () => {
+      // Only attempt when authenticated; backend expects a bearer token
+      if (!isAuthenticated) {
+        setCreditBalance(null);
+        setCreditPackages([]);
+        return;
+      }
+      setCreditLoading(true);
+      setCreditError(null);
+      try {
+        const res = await CreditsService.getBalance();
+        // Expected shape:
+        // { success: true, data: { balance, lifetimeEarned, lifetimeSpent, monthlyAllocation, lastAllocationAt, conversationsRemaining } }
+        const payload = res?.data || {};
+        const data = payload.data || payload;
+        setCreditBalance(data || null);
+      } catch (err) {
+        console.error("❌ Failed to load Clarity credits balance:", err);
+        setCreditError("Unable to load credits");
+        setCreditBalance(null);
+      } finally {
+        setCreditLoading(false);
+      }
+    };
+
+    fetchCredits();
+  }, [isAuthenticated]);
+
+  // Handle credit package purchase
+  const handlePurchasePackage = async (pkg) => {
+    if (!pkg?.id || purchasingPackageId) return;
+
+    try {
+      setPurchasingPackageId(pkg.id);
+      console.log('🧾 Initiating credit package purchase:', pkg);
+
+      const response = await CreditsService.purchasePackage(pkg.id);
+      console.log('✅ Credits purchase response:', response?.data);
+
+      const payload = response?.data || {};
+      const data = payload.data || payload;
+
+      // Expected shape: { success, data: { clientSecret, paymentIntentId, package } }
+      if (!data?.clientSecret || !data?.paymentIntentId) {
+        console.warn('⚠️ Credits purchase response missing clientSecret or paymentIntentId', data);
+      } else {
+        try {
+          // Immediately confirm the purchase using the returned paymentIntentId
+          const confirmRes = await CreditsService.confirmPurchase(data.paymentIntentId);
+          console.log('✅ Credits confirm response:', confirmRes?.data);
+
+          const confirmPayload = confirmRes?.data || {};
+          const confirmData = confirmPayload.data || confirmPayload;
+
+          // Expected confirm shape: { success, data: { newBalance, creditsAdded } }
+          if (confirmData?.newBalance != null || confirmData?.creditsAdded != null) {
+            setCreditBalance((prev) => {
+              const currentBalance = prev?.balance ?? prev?.conversationsRemaining ?? 0;
+              const newBalance =
+                confirmData.newBalance != null
+                  ? confirmData.newBalance
+                  : currentBalance + (confirmData.creditsAdded || 0);
+
+              return {
+                ...(prev || {}),
+                balance: newBalance,
+                conversationsRemaining: newBalance
+              };
+            });
+          }
+
+          toast.success('Credits added successfully to your account.');
+        } catch (confirmErr) {
+          console.error('❌ Failed to confirm credit purchase:', confirmErr);
+          toast.error('Payment succeeded but credits could not be confirmed. Please contact support if balance is incorrect.');
+        }
+      }
+
+    } catch (err) {
+      console.error('❌ Failed to initiate credit package purchase:', err);
+      toast.error('Unable to start credit purchase. Please try again.');
+    } finally {
+      setPurchasingPackageId(null);
+    }
+  };
+
+  // Load Clarity credit packages (list of bundles user can buy)
+  useEffect(() => {
+    const fetchPackages = async () => {
+      if (!isAuthenticated) {
+        setCreditPackages([]);
+        return;
+      }
+      setCreditPackagesLoading(true);
+      setCreditPackagesError(null);
+      try {
+        const res = await CreditsService.getPackages();
+        const payload = res?.data || {};
+        const data = payload.data || payload;
+        const packages = Array.isArray(data?.packages) ? data.packages : [];
+        setCreditPackages(packages);
+      } catch (err) {
+        console.error("❌ Failed to load Clarity credits packages:", err);
+        setCreditPackagesError("Unable to load credit packages");
+        setCreditPackages([]);
+      } finally {
+        setCreditPackagesLoading(false);
+      }
+    };
+
+    fetchPackages();
+  }, [isAuthenticated]);
+
+  // Load Clarity credits transaction history (first page)
+  useEffect(() => {
+    const fetchHistory = async () => {
+      if (!isAuthenticated) {
+        setCreditHistory([]);
+        return;
+      }
+      setCreditHistoryLoading(true);
+      setCreditHistoryError(null);
+      try {
+        const res = await CreditsService.getHistory({ page: 1, limit: 20 });
+        const payload = res?.data || {};
+        const data = payload.data || payload;
+        const txns = Array.isArray(data?.transactions) ? data.transactions : [];
+        setCreditHistory(txns);
+      } catch (err) {
+        console.error("❌ Failed to load Clarity credits history:", err);
+        setCreditHistoryError("Unable to load credit history");
+        setCreditHistory([]);
+      } finally {
+        setCreditHistoryLoading(false);
+      }
+    };
+
+    fetchHistory();
+  }, [isAuthenticated]);
+
+  // Load Clarity credits usage analytics
+  useEffect(() => {
+    const fetchAnalytics = async () => {
+      if (!isAuthenticated) {
+        setCreditAnalytics(null);
+        return;
+      }
+      setCreditAnalyticsLoading(true);
+      setCreditAnalyticsError(null);
+      try {
+        const res = await CreditsService.getAnalytics();
+        const payload = res?.data || {};
+        const data = payload.data || payload;
+        setCreditAnalytics(data || null);
+
+        // If analytics carries an updated balance, sync it into the balance state
+        if (data && typeof data.balance === 'number') {
+          setCreditBalance((prev) => ({
+            ...(prev || {}),
+            balance: data.balance,
+            conversationsRemaining: data.balance,
+            lifetimeEarned: data.lifetimeEarned ?? prev?.lifetimeEarned,
+            lifetimeSpent: data.lifetimeSpent ?? prev?.lifetimeSpent
+          }));
+        }
+      } catch (err) {
+        console.error("❌ Failed to load Clarity credits analytics:", err);
+        setCreditAnalyticsError("Unable to load credit analytics");
+        setCreditAnalytics(null);
+      } finally {
+        setCreditAnalyticsLoading(false);
+      }
+    };
+
+    fetchAnalytics();
+  }, [isAuthenticated]);
+
+  // Load credit status for the currently selected conversation when analytics modal opens
+  useEffect(() => {
+    const fetchConversationCredits = async () => {
+      if (!isCreditsAnalyticsOpen) return;
+      const convoId = selectedConversation?.id;
+      if (!convoId) {
+        setConversationCredits(null);
+        setConversationCreditsError(null);
+        return;
+      }
+      setConversationCreditsLoading(true);
+      setConversationCreditsError(null);
+      try {
+        const res = await CreditsService.getConversationStatus(convoId);
+        const payload = res?.data || {};
+        const data = payload.data || payload;
+        setConversationCredits(data || null);
+      } catch (err) {
+        console.error("❌ Failed to load conversation credits status:", err);
+        setConversationCreditsError("Unable to load conversation usage");
+        setConversationCredits(null);
+      } finally {
+        setConversationCreditsLoading(false);
+      }
+    };
+
+    fetchConversationCredits();
+  }, [isCreditsAnalyticsOpen, selectedConversation?.id]);
+
+  // Initialize credits for current user
+  const handleInitializeCredits = async () => {
+    if (initializingCredits) return;
+    try {
+      setInitializingCredits(true);
+      setInitializeCreditsError(null);
+      console.log('🧾 Initializing Clarity credits for current user...');
+      await CreditsService.initializeCredits(0);
+      toast.success('Credits initialized for your account.');
+
+      // Refresh balance and analytics after initialization
+      try {
+        const balanceRes = await CreditsService.getBalance();
+        const balancePayload = balanceRes?.data || {};
+        const balanceData = balancePayload.data || balancePayload;
+        setCreditBalance(balanceData || null);
+      } catch (err) {
+        console.error('❌ Failed to refresh credits balance after init:', err);
+      }
+
+      try {
+        const analyticsRes = await CreditsService.getAnalytics();
+        const analyticsPayload = analyticsRes?.data || {};
+        const analyticsData = analyticsPayload.data || analyticsPayload;
+        setCreditAnalytics(analyticsData || null);
+      } catch (err) {
+        console.error('❌ Failed to refresh credits analytics after init:', err);
+      }
+    } catch (err) {
+      console.error('❌ Failed to initialize credits:', err);
+      // Try to surface backend error message (e.g. "User already has credits initialized")
+      const apiData = err?.response?.data;
+      const apiMessage =
+        (apiData && (apiData.error || apiData.message)) ||
+        err?.message ||
+        'Unable to initialize credits. Please try again.';
+      setInitializeCreditsError(apiMessage);
+      toast.error(apiMessage);
+    } finally {
+      setInitializingCredits(false);
+    }
+  };
+
+  // Admin: add bonus credits for current user
+  const handleAddBonusCredits = async () => {
+    if (bonusSubmitting) return;
+    const amountNumber = Number(bonusAmount);
+    if (!Number.isFinite(amountNumber) || amountNumber === 0) {
+      setBonusError('Enter a non-zero bonus amount.');
+      return;
+    }
+    try {
+      setBonusSubmitting(true);
+      setBonusError(null);
+      const payload = {
+        userId: authUser?.id,
+        amount: amountNumber,
+        reason: bonusReason || 'Bonus credits'
+      };
+      await CreditsService.addBonusCredits(payload);
+      toast.success('Bonus credits added successfully.');
+      // Refresh balance and analytics
+      try {
+        const balanceRes = await CreditsService.getBalance();
+        const balancePayload = balanceRes?.data || {};
+        const balanceData = balancePayload.data || balancePayload;
+        setCreditBalance(balanceData || null);
+      } catch (err) {
+        console.error('❌ Failed to refresh credits balance after bonus:', err);
+      }
+      try {
+        const analyticsRes = await CreditsService.getAnalytics();
+        const analyticsPayload = analyticsRes?.data || {};
+        const analyticsData = analyticsPayload.data || analyticsPayload;
+        setCreditAnalytics(analyticsData || null);
+      } catch (err) {
+        console.error('❌ Failed to refresh credits analytics after bonus:', err);
+      }
+      // Clear form
+      setBonusAmount('');
+      setBonusReason('');
+    } catch (err) {
+      console.error('❌ Failed to add bonus credits:', err);
+      const apiData = err?.response?.data;
+      const baseMessage =
+        (apiData && (apiData.error || apiData.message)) ||
+        err?.message ||
+        'Unable to add bonus credits. Please try again.';
+      const detailMessage = apiData?.details;
+      const combinedMessage = detailMessage
+        ? `${baseMessage}: ${detailMessage}`
+        : baseMessage;
+      setBonusError(combinedMessage);
+      toast.error(combinedMessage);
+    } finally {
+      setBonusSubmitting(false);
+    }
+  };
 
   const speakText = (text) => {
     console.log('speakText called with:', { text: text.substring(0, 50) + '...', ttsEnabled, speechSynthesis: 'speechSynthesis' in window });
@@ -859,7 +1196,74 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                   <h1 className="text-xl font-bold text-gray-800">AI Financial Advisor</h1>
                   <p className="text-sm text-gray-500">Your personal CFO assistant</p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-4">
+                  {/* Clarity Credits (C2) summary */}
+                  <div className="hidden md:flex flex-col text-xs text-gray-500">
+                    <div className="flex items-center gap-2">
+                      <span className="font-semibold text-gray-700">
+                        Clarity Credits
+                      </span>
+                      {creditPackages && creditPackages.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowCreditPackages(true);
+                            setShowCreditHistory(false);
+                          }}
+                          className="px-2 py-0.5 text-[11px] rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 hover:bg-indigo-100 transition"
+                        >
+                          View packages
+                        </button>
+                      )}
+                      {creditHistory && creditHistory.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowCreditHistory(true);
+                            setShowCreditPackages(false);
+                          }}
+                          className="px-2 py-0.5 text-[11px] rounded-full bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 transition"
+                        >
+                          View history
+                        </button>
+                      )}
+                      {creditAnalytics && (
+                        <button
+                          type="button"
+                          onClick={() => setIsCreditsAnalyticsOpen(true)}
+                          className="px-2 py-0.5 text-[11px] rounded-full bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100 transition"
+                        >
+                          View analytics
+                        </button>
+                      )}
+                    </div>
+                    {creditLoading && (
+                      <span>Loading credits…</span>
+                    )}
+                    {!creditLoading && creditError && (
+                      <span className="text-red-500">Credits unavailable</span>
+                    )}
+                    {!creditLoading && !creditError && creditBalance && (
+                      <span>
+                        {creditBalance.conversationsRemaining ?? creditBalance.balance} left •
+                        Lifetime used {creditBalance.lifetimeSpent ?? 0}
+                      </span>
+                    )}
+                    {creditAnalyticsLoading && (
+                      <span>Loading usage analytics…</span>
+                    )}
+                    {!creditAnalyticsLoading && creditAnalyticsError && (
+                      <span className="text-red-500">{creditAnalyticsError}</span>
+                    )}
+                    {!creditAnalyticsLoading && !creditAnalyticsError && creditAnalytics && (
+                      <span>
+                        {creditAnalytics.totalConversations ?? 0} conversations •{" "}
+                        {creditAnalytics.totalExchanges ?? 0} exchanges • est $
+                        {creditAnalytics.estimatedCostPerExchange ?? "0.00"}/exchange
+                      </span>
+                    )}
+                    {/* Packages and history are now shown in modal popups, not inline */}
+                  </div>
                   <Button
                     type="button"
                     variant="outline"
@@ -1151,6 +1555,457 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
         conversationId={currentChatId}
         sessionId={selectedVoiceSessionId}
       />
+
+      {/* Credits Analytics Modal */}
+      {isCreditsAnalyticsOpen &&
+        createPortal(
+          <div
+            className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
+            onClick={() => setIsCreditsAnalyticsOpen(false)}
+          >
+            <div
+              className="w-[96vw] max-w-5xl bg-white border border-gray-200 rounded-2xl shadow-2xl max-h-[90vh] flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
+                <div>
+                  <h2 className="text-lg font-semibold text-gray-900">Clarity Credits Analytics</h2>
+                  <p className="text-xs text-gray-500">
+                    Detailed usage analytics for your AnkFin AI conversations and credits.
+                  </p>
+                </div>
+                <button
+                  onClick={() => setIsCreditsAnalyticsOpen(false)}
+                  className="p-1.5 rounded-full text-gray-500 hover:text-gray-700 hover:bg-gray-100"
+                >
+                  ✕
+                </button>
+              </div>
+              <div className="flex-1 min-h-0">
+                <ScrollArea className="h-[70vh] pr-4">
+                  <div className="flex flex-col gap-5 px-6 py-4">
+                    {creditAnalyticsLoading && !creditAnalytics && (
+                      <p className="text-sm text-gray-500">Loading analytics…</p>
+                    )}
+                    {!creditAnalyticsLoading && creditAnalyticsError && !creditAnalytics && (
+                      <p className="text-sm text-red-500">{creditAnalyticsError}</p>
+                    )}
+                    {!creditAnalyticsLoading && creditAnalytics && (
+                      <>
+                        <div className="flex items-center justify-between gap-3">
+                          <p className="text-sm text-gray-600">
+                            Manage and inspect how your Clarity credits are being used across conversations.
+                          </p>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={handleInitializeCredits}
+                            disabled={initializingCredits}
+                            className="whitespace-nowrap"
+                          >
+                            {initializingCredits ? 'Initializing…' : 'Initialize credits'}
+                          </Button>
+                        </div>
+                        {initializeCreditsError && (
+                          <p className="text-xs text-red-600">
+                            {initializeCreditsError}
+                          </p>
+                        )}
+
+                        {/* Admin: Bonus credits */}
+                        <div className="mt-2 rounded-lg border border-purple-100 bg-purple-50 px-4 py-3 text-xs flex flex-col gap-2">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="font-semibold text-purple-800">
+                              Admin: Add bonus credits to this account
+                            </p>
+                            {authUser?.id && (
+                              <p className="text-[11px] text-purple-700">
+                                User ID: {authUser.id}
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <input
+                              type="number"
+                              className="w-24 rounded-md border border-purple-200 px-2 py-1 text-xs"
+                              placeholder="Amount"
+                              value={bonusAmount}
+                              onChange={(e) => setBonusAmount(e.target.value)}
+                            />
+                            <input
+                              type="text"
+                              className="flex-1 min-w-[140px] rounded-md border border-purple-200 px-2 py-1 text-xs"
+                              placeholder="Reason (optional)"
+                              value={bonusReason}
+                              onChange={(e) => setBonusReason(e.target.value)}
+                            />
+                            <Button
+                              size="xs"
+                              variant="outline"
+                              disabled={bonusSubmitting}
+                              onClick={handleAddBonusCredits}
+                              className="text-xs"
+                            >
+                              {bonusSubmitting ? 'Adding…' : 'Add bonus'}
+                            </Button>
+                          </div>
+                          {bonusError && (
+                            <p className="text-[11px] text-red-600">
+                              {bonusError}
+                            </p>
+                          )}
+                        </div>
+
+                        {/* Current conversation usage */}
+                        <div className="rounded-lg border border-indigo-100 bg-indigo-50 px-5 py-4 text-sm flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                          <div>
+                            <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">
+                              Current conversation usage
+                            </p>
+                            {selectedConversation?.id ? (
+                              <p className="text-xs text-indigo-800">
+                                Conversation ID: {selectedConversation.id}
+                              </p>
+                            ) : (
+                              <p className="text-xs text-indigo-800">
+                                No conversation selected. Open a conversation to see per-chat usage.
+                              </p>
+                            )}
+                          </div>
+                          <div className="flex flex-wrap gap-4 items-center">
+                            {conversationCreditsLoading && (
+                              <p className="text-xs text-indigo-700">Loading conversation usage…</p>
+                            )}
+                            {!conversationCreditsLoading && conversationCreditsError && (
+                              <p className="text-xs text-red-600">{conversationCreditsError}</p>
+                            )}
+                            {!conversationCreditsLoading &&
+                              !conversationCreditsError &&
+                              conversationCredits && (
+                                <>
+                                  <div className="flex flex-col">
+                                    <span className="text-[11px] text-indigo-700">Exchanges</span>
+                                    <span className="text-sm font-semibold text-indigo-900">
+                                      {conversationCredits.exchangeCount}/{conversationCredits.maxExchanges}
+                                    </span>
+                                  </div>
+                                  <div className="flex flex-col">
+                                    <span className="text-[11px] text-indigo-700">Remaining</span>
+                                    <span className="text-sm font-semibold text-indigo-900">
+                                      {conversationCredits.remainingExchanges}
+                                    </span>
+                                  </div>
+                                  <div className="flex flex-col">
+                                    <span className="text-[11px] text-indigo-700">Tokens used</span>
+                                    <span className="text-sm font-semibold text-indigo-900">
+                                      {conversationCredits.totalTokensUsed}
+                                    </span>
+                                  </div>
+                                  <div className="flex flex-col">
+                                    <span className="text-[11px] text-indigo-700">Credits used</span>
+                                    <span className="text-sm font-semibold text-indigo-900">
+                                      {conversationCredits.creditsUsed}
+                                    </span>
+                                  </div>
+                                  <div className="flex flex-col">
+                                    <span className="text-[11px] text-indigo-700">Status</span>
+                                    <span className="text-sm font-semibold text-indigo-900">
+                                      {conversationCredits.needsMoreCredits
+                                        ? "Needs more credits"
+                                        : conversationCredits.isActive
+                                        ? "Active"
+                                        : "Inactive"}
+                                    </span>
+                                  </div>
+                                </>
+                              )}
+                          </div>
+                        </div>
+
+                        <div className="grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
+                          <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3">
+                            <p className="text-xs text-gray-500">Current balance</p>
+                            <p className="text-lg font-semibold text-gray-900">
+                              {creditAnalytics.balance}
+                            </p>
+                          </div>
+                          <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3">
+                            <p className="text-xs text-gray-500">Lifetime earned</p>
+                            <p className="text-lg font-semibold text-emerald-700">
+                              {creditAnalytics.lifetimeEarned}
+                            </p>
+                          </div>
+                          <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3">
+                            <p className="text-xs text-gray-500">Lifetime spent</p>
+                            <p className="text-lg font-semibold text-rose-700">
+                              {creditAnalytics.lifetimeSpent}
+                            </p>
+                          </div>
+                          <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3">
+                            <p className="text-xs text-gray-500">Total conversations</p>
+                            <p className="text-lg font-semibold text-gray-900">
+                              {creditAnalytics.totalConversations}
+                            </p>
+                          </div>
+                          <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3">
+                            <p className="text-xs text-gray-500">Total exchanges</p>
+                            <p className="text-lg font-semibold text-gray-900">
+                              {creditAnalytics.totalExchanges}
+                            </p>
+                          </div>
+                          <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3">
+                            <p className="text-xs text-gray-500">Total tokens used</p>
+                            <p className="text-lg font-semibold text-gray-900">
+                              {creditAnalytics.totalTokensUsed}
+                            </p>
+                          </div>
+                          <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2">
+                            <p className="text-xs text-gray-500">Voice vs text exchanges</p>
+                            <p className="text-sm font-semibold text-gray-900">
+                              {creditAnalytics.voiceExchanges} voice •{" "}
+                              {creditAnalytics.textExchanges} text
+                            </p>
+                            <p className="text-xs text-gray-500">
+                              Voice ratio {creditAnalytics.voiceRatio}
+                            </p>
+                          </div>
+                          <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2">
+                            <p className="text-xs text-gray-500">Est. cost per exchange</p>
+                            <p className="text-lg font-semibold text-gray-900">
+                              ${creditAnalytics.estimatedCostPerExchange}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="mt-2">
+                          <h3 className="text-sm font-semibold text-gray-900 mb-2">
+                            Recent credit transactions
+                          </h3>
+                          {Array.isArray(creditAnalytics.recentTransactions) &&
+                          creditAnalytics.recentTransactions.length > 0 ? (
+                            <ScrollArea className="h-64 border border-gray-200 rounded-lg bg-gray-50">
+                              <div className="divide-y divide-gray-200">
+                                {creditAnalytics.recentTransactions.map((txn) => (
+                                  <div
+                                    key={txn.id}
+                                    className="flex items-center justify-between px-3 py-2 text-sm bg-white"
+                                  >
+                                    <div className="flex flex-col">
+                                      <span className="font-medium text-gray-900 capitalize">
+                                        {txn.type?.replace(/_/g, " ") || "transaction"}
+                                      </span>
+                                      <span className="text-xs text-gray-500">
+                                        {txn.description || "No description"}
+                                      </span>
+                                      <span className="text-[11px] text-gray-400">
+                                        {txn.createdAt
+                                          ? new Date(txn.createdAt).toLocaleString()
+                                          : ""}
+                                      </span>
+                                    </div>
+                                    <div className="flex flex-col items-end gap-0.5">
+                                      <span
+                                        className={
+                                          txn.amount < 0 ? "text-rose-600" : "text-emerald-600"
+                                        }
+                                      >
+                                        {txn.amount > 0 ? `+${txn.amount}` : txn.amount}
+                                      </span>
+                                      <span className="text-[11px] text-gray-500">
+                                        Balance after: {txn.balanceAfter}
+                                      </span>
+                                      {txn.priceUsd != null && (
+                                        <span className="text-[11px] text-gray-500">
+                                          Price: ${txn.priceUsd}
+                                        </span>
+                                      )}
+                                    </div>
+                                  </div>
+                                ))}
+                              </div>
+                            </ScrollArea>
+                          ) : (
+                            <p className="text-xs text-gray-500">
+                              No recent credit transactions found.
+                            </p>
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                </ScrollArea>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Credit Packages Modal */}
+      {showCreditPackages &&
+        createPortal(
+          <div
+            className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
+            onClick={() => setShowCreditPackages(false)}
+          >
+            <div
+              className="w-[95vw] max-w-md bg-white border border-gray-200 rounded-xl shadow-2xl max-h-[80vh] flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between p-4 border-b border-gray-200">
+                <div>
+                  <h2 className="text-sm font-semibold text-gray-900">Clarity Credit Packages</h2>
+                  <p className="text-xs text-gray-500">
+                    Choose a package to purchase additional AI conversations.
+                  </p>
+                </div>
+                <button
+                  onClick={() => setShowCreditPackages(false)}
+                  className="p-1 rounded-full text-gray-500 hover:text-gray-700 hover:bg-gray-100"
+                >
+                  ✕
+                </button>
+              </div>
+              <div className="flex-1 min-h-0">
+                <ScrollArea className="h-[60vh] pr-2">
+                  <div className="p-4 space-y-2">
+                    {creditPackagesLoading && (
+                      <p className="text-xs text-gray-500">Loading packages…</p>
+                    )}
+                    {!creditPackagesLoading && creditPackagesError && (
+                      <p className="text-xs text-red-500">{creditPackagesError}</p>
+                    )}
+                    {!creditPackagesLoading &&
+                      !creditPackagesError &&
+                      creditPackages &&
+                      creditPackages.map((pkg) => (
+                        <button
+                          key={pkg.id}
+                          type="button"
+                          onClick={() => handlePurchasePackage(pkg)}
+                          className={`w-full text-left px-3 py-2 rounded-md border text-xs bg-white shadow-sm flex flex-col cursor-pointer transition ${
+                            pkg.popular
+                              ? "border-indigo-300 bg-indigo-50/70"
+                              : "border-gray-200 hover:border-indigo-200 hover:bg-indigo-50/40"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="font-semibold text-gray-800">{pkg.name}</span>
+                            {pkg.popular && (
+                              <span className="text-[10px] font-semibold text-indigo-700">
+                                Popular
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-gray-600">
+                            {pkg.credits} convos • ${pkg.priceUsd}
+                          </span>
+                          <div className="flex items-center justify-between mt-0.5">
+                            <span className="text-[10px] text-gray-500">
+                              ${pkg.pricePerCredit}/credit
+                            </span>
+                            {purchasingPackageId === pkg.id && (
+                              <span className="text-[10px] text-indigo-600">Processing...</span>
+                            )}
+                          </div>
+                        </button>
+                      ))}
+                    {!creditPackagesLoading &&
+                      !creditPackagesError &&
+                      creditPackages &&
+                      creditPackages.length === 0 && (
+                        <p className="text-xs text-gray-500">
+                          No packages available at the moment. Please try again later.
+                        </p>
+                      )}
+                  </div>
+                </ScrollArea>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Credit History Modal */}
+      {showCreditHistory &&
+        createPortal(
+          <div
+            className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
+            onClick={() => setShowCreditHistory(false)}
+          >
+            <div
+              className="w-[95vw] max-w-md bg-white border border-gray-200 rounded-xl shadow-2xl max-h-[80vh] flex flex-col"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between p-4 border-b border-gray-200">
+                <div>
+                  <h2 className="text-sm font-semibold text-gray-900">Clarity Credit History</h2>
+                  <p className="text-xs text-gray-500">
+                    Recent transactions for your Clarity credits.
+                  </p>
+                </div>
+                <button
+                  onClick={() => setShowCreditHistory(false)}
+                  className="p-1 rounded-full text-gray-500 hover:text-gray-700 hover:bg-gray-100"
+                >
+                  ✕
+                </button>
+              </div>
+              <div className="flex-1 min-h-0">
+                <ScrollArea className="h-[60vh] pr-2">
+                  <div className="p-4 space-y-2">
+                    {creditHistoryLoading && (
+                      <p className="text-xs text-gray-500">Loading history…</p>
+                    )}
+                    {!creditHistoryLoading && creditHistoryError && (
+                      <p className="text-xs text-red-500">{creditHistoryError}</p>
+                    )}
+                    {!creditHistoryLoading &&
+                      !creditHistoryError &&
+                      creditHistory &&
+                      creditHistory.map((txn) => (
+                        <div
+                          key={txn.id}
+                          className="flex items-center justify-between text-[11px] text-gray-700 bg-white border border-gray-200 rounded-md px-2 py-1"
+                        >
+                          <div className="flex flex-col">
+                            <span className="font-medium capitalize">
+                              {txn.type?.replace(/_/g, " ") || "transaction"}
+                            </span>
+                            <span className="text-[10px] text-gray-500 line-clamp-1">
+                              {txn.description}
+                            </span>
+                          </div>
+                          <div className="flex flex-col items-end">
+                            <span
+                              className={
+                                txn.amount < 0 ? "text-red-600" : "text-green-600"
+                              }
+                            >
+                              {txn.amount > 0 ? `+${txn.amount}` : txn.amount}
+                            </span>
+                            <span className="text-[10px] text-gray-400">
+                              {txn.createdAt
+                                ? new Date(txn.createdAt).toLocaleDateString()
+                                : ""}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    {!creditHistoryLoading &&
+                      !creditHistoryError &&
+                      creditHistory &&
+                      creditHistory.length === 0 && (
+                        <p className="text-xs text-gray-500">
+                          No credit history available yet.
+                        </p>
+                      )}
+                  </div>
+                </ScrollArea>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </PageWrapper>
   );
 }

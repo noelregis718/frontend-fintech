@@ -306,13 +306,16 @@ function Bills() {
   };
 
   // Extract Plaid-derived bills from transactions (recurring vendors etc.)
-  const extractPlaidBillsFromTransactions = (txns = [], days = 30) => {
-    if (!txns || txns.length === 0) return [];
+  // Note: No longer filtering by days - we return ALL detected bills
+  const extractPlaidBillsFromTransactions = (txns = []) => {
+    console.log('🔍 extractPlaidBillsFromTransactions called with', txns.length, 'transactions');
+    if (!txns || txns.length === 0) {
+      console.log('⚠️ No transactions to extract bills from');
+      return [];
+    }
     
     const today = new Date();
     today.setHours(0, 0, 0, 0);
-    const futureDate = new Date(today);
-    futureDate.setDate(futureDate.getDate() + days);
     
     // Group transactions by merchant/vendor to identify recurring bills
     const merchantGroups = {};
@@ -361,48 +364,50 @@ function Bills() {
         // Estimate next due date based on average interval
         const nextDueDate = new Date(latest.txDate.getTime() + avgInterval);
         
-        // Only include if it's within the upcoming days window
-        if (nextDueDate >= today && nextDueDate <= futureDate) {
-          // Determine category
-          const cat = (latest.category || latest.categories || []).map(c => (typeof c === 'string' ? c.toLowerCase() : c)).join(' ');
-          let category = 'utilities';
-          if (/telecom|phone|internet|mobile/.test(cat)) category = 'telecom';
-          else if (/rent|housing|mortgage/.test(cat)) category = 'housing';
-          else if (/insurance/.test(cat)) category = 'insurance';
-          else if (/subscription|streaming|entertainment/.test(cat)) category = 'subscriptions';
-          else if (/loan|credit/.test(cat)) category = 'loans';
-          else if (/utilities|electric|water|gas/.test(cat)) category = 'utilities';
-          
-          // Determine frequency
-          const daysInterval = avgInterval / (1000 * 60 * 60 * 24);
-          let frequency = 'monthly';
-          if (daysInterval <= 7) frequency = 'weekly';
-          else if (daysInterval <= 14) frequency = 'biweekly';
-          else if (daysInterval <= 35) frequency = 'monthly';
-          else if (daysInterval <= 90) frequency = 'quarterly';
-          else frequency = 'yearly';
-          
-          recurringBills.push({
-            id: `plaid_${merchant}_${amount}`,
-            name: merchant,
-            vendor: merchant,
-            amount,
-            dueDate: nextDueDate.toISOString(),
-            nextDueDate: nextDueDate.toISOString(),
-            category,
-            frequency,
-            isRecurring: true,
-            status: 'pending',
-            aiDetected: true,
-            source: 'plaid'
-          });
-        }
+        // Include ALL recurring bills, not just upcoming ones
+        // Determine category - handle both string and array formats
+        const rawCat = latest.category || latest.categories || [];
+        const catArray = Array.isArray(rawCat) ? rawCat : [rawCat];
+        const cat = catArray.map(c => (typeof c === 'string' ? c.toLowerCase() : String(c || ''))).join(' ');
+        let category = 'utilities';
+        if (/telecom|phone|internet|mobile/.test(cat)) category = 'telecom';
+        else if (/rent|housing|mortgage/.test(cat)) category = 'housing';
+        else if (/insurance/.test(cat)) category = 'insurance';
+        else if (/subscription|streaming|entertainment/.test(cat)) category = 'subscriptions';
+        else if (/loan|credit/.test(cat)) category = 'loans';
+        else if (/utilities|electric|water|gas/.test(cat)) category = 'utilities';
+        
+        // Determine frequency
+        const daysInterval = avgInterval / (1000 * 60 * 60 * 24);
+        let frequency = 'monthly';
+        if (daysInterval <= 7) frequency = 'weekly';
+        else if (daysInterval <= 14) frequency = 'biweekly';
+        else if (daysInterval <= 35) frequency = 'monthly';
+        else if (daysInterval <= 90) frequency = 'quarterly';
+        else frequency = 'yearly';
+        
+        recurringBills.push({
+          id: `plaid_${merchant}_${amount}`,
+          name: merchant,
+          vendor: merchant,
+          amount,
+          dueDate: nextDueDate.toISOString(),
+          nextDueDate: nextDueDate.toISOString(),
+          category,
+          frequency,
+          isRecurring: true,
+          status: 'pending',
+          aiDetected: true,
+          source: 'plaid'
+        });
       }
     });
     
     // Also include transactions with explicit recurring flags or bill categories
     const explicitBills = txns.filter(tx => {
-      const cat = (tx.category || tx.categories || []).map(c => (typeof c === 'string' ? c.toLowerCase() : c)).join(' ');
+      const rawCat = tx.category || tx.categories || [];
+      const catArray = Array.isArray(rawCat) ? rawCat : [rawCat];
+      const cat = catArray.map(c => (typeof c === 'string' ? c.toLowerCase() : String(c || ''))).join(' ');
       const isRecurring = !!tx.isRecurring || !!tx.recurring || (tx.recurringPattern && tx.recurringPattern !== 'none');
       const billCategory = /utilities|telecom|internet|phone|water|electric|rent|mortgage|insurance|subscription|streaming|loan|credit card|bill/.test(cat);
       
@@ -411,20 +416,8 @@ function Bills() {
       const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
       if (isNaN(txDate.getTime())) return false;
       
-      // Calculate next due date (assume monthly if recurring, or use nextDueDate if available)
-      let nextDueDate;
-      if (tx.nextDueDate) {
-        nextDueDate = new Date(tx.nextDueDate);
-      } else if (tx.expectedDate) {
-        nextDueDate = new Date(tx.expectedDate);
-      } else {
-        // Estimate next month for recurring transactions
-        nextDueDate = new Date(txDate);
-        nextDueDate.setMonth(nextDueDate.getMonth() + 1);
-      }
-      
-      // Only include if upcoming
-      return nextDueDate >= today && nextDueDate <= futureDate;
+      // Always include explicit bills
+      return true;
     }).map((t, i) => {
       const amount = Math.abs(typeof t.amount === 'string' ? parseFloat(t.amount) : (t.amount ?? 0));
       let nextDueDate;
@@ -438,7 +431,9 @@ function Bills() {
         nextDueDate.setMonth(nextDueDate.getMonth() + 1);
       }
       
-      const cat = (t.category || t.categories || []).map(c => (typeof c === 'string' ? c.toLowerCase() : c)).join(' ');
+      const rawCat = t.category || t.categories || [];
+      const catArray = Array.isArray(rawCat) ? rawCat : [rawCat];
+      const cat = catArray.map(c => (typeof c === 'string' ? c.toLowerCase() : String(c || ''))).join(' ');
       let category = 'utilities';
       if (/telecom|phone|internet|mobile/.test(cat)) category = 'telecom';
       else if (/rent|housing|mortgage/.test(cat)) category = 'housing';
@@ -465,14 +460,21 @@ function Bills() {
     
     // Combine and deduplicate
     const allBills = [...recurringBills, ...explicitBills];
+    console.log('💰 Recurring bills found:', recurringBills.length);
+    console.log('💰 Explicit bills found:', explicitBills.length);
+    console.log('💰 Sample recurring bills:', recurringBills.slice(0, 2));
+    
     const key = b => `${(b.vendor||'').toLowerCase()}_${b.amount}_${(b.dueDate||'').slice(0,10)}`;
     const seen = new Set();
-    return allBills.filter(b => { 
+    const deduped = allBills.filter(b => { 
       const k = key(b); 
       if (seen.has(k)) return false; 
       seen.add(k); 
       return true; 
     });
+    
+    console.log('✨ Final deduplicated Plaid bills:', deduped.length);
+    return deduped;
   };
 
   // Calculate summary data from bills if API summary is not available
@@ -1136,35 +1138,59 @@ function Bills() {
       }
 
       const normalized = (upstream || []).map(normalizeBill).filter(b => !!(b.dueDate || b.nextDueDate));
-      let plaidBills = [];
+      console.log('📋 Normalized backend bills:', normalized.length);
+      
+      let allPlaidBills = [];
       const txData = txRes?.data?.data?.transactions || txRes?.data?.transactions || txRes?.data?.data || txRes?.data || [];
+      console.log('📊 Transaction data type:', Array.isArray(txData) ? 'array' : typeof txData);
+      console.log('📊 Transaction data length:', Array.isArray(txData) ? txData.length : 'N/A');
+      
       if (Array.isArray(txData)) {
-        plaidBills = extractPlaidBillsFromTransactions(txData, days);
-        // Store all Plaid bills (365 days) for summary cards
-        const allPlaidBills = extractPlaidBillsFromTransactions(txData, 365);
+        // Extract ALL Plaid bills (no date filtering in extraction)
+        allPlaidBills = extractPlaidBillsFromTransactions(txData);
+        console.log('💳 Extracted Plaid bills:', allPlaidBills.length);
+        console.log('💳 Sample Plaid bills:', allPlaidBills.slice(0, 3));
         setPlaidBills(allPlaidBills);
       } else if (Array.isArray(txData?.results)) {
-        plaidBills = extractPlaidBillsFromTransactions(txData.results, days);
-        // Store all Plaid bills (365 days) for summary cards
-        const allPlaidBills = extractPlaidBillsFromTransactions(txData.results, 365);
+        // Extract ALL Plaid bills (no date filtering in extraction)
+        allPlaidBills = extractPlaidBillsFromTransactions(txData.results);
+        console.log('💳 Extracted Plaid bills from results:', allPlaidBills.length);
+        console.log('💳 Sample Plaid bills:', allPlaidBills.slice(0, 3));
         setPlaidBills(allPlaidBills);
       }
 
-      // Merge backend upcoming bills (existing feature) with Plaid-derived bills (new)
-      // Filter to only include bills within the upcoming days window
+      // Merge backend bills with Plaid bills, then filter by the selected timeframe
       const today = new Date();
       today.setHours(0, 0, 0, 0);
       const futureDate = new Date(today);
       futureDate.setDate(futureDate.getDate() + days);
       
-      const allBills = [...normalized, ...plaidBills];
+      console.log('📅 Filtering bills between:', {
+        today: today.toISOString(),
+        futureDate: futureDate.toISOString(),
+        days
+      });
+      
+      const allBills = [...normalized, ...allPlaidBills];
+      console.log('📦 Total bills before filtering:', allBills.length);
+      
+      // Filter to only show bills within the selected timeframe
       const upcomingFiltered = allBills.filter(bill => {
         const dueDate = bill.dueDate || bill.nextDueDate;
-        if (!dueDate) return false;
+        if (!dueDate) {
+          console.log('⚠️ Bill has no due date:', bill.name);
+          return false;
+        }
         const due = new Date(dueDate);
         due.setHours(0, 0, 0, 0);
-        return due >= today && due <= futureDate;
+        const isInRange = due >= today && due <= futureDate;
+        if (!isInRange) {
+          console.log('⏰ Bill outside range:', bill.name, 'due:', due.toISOString());
+        }
+        return isInRange;
       });
+      
+      console.log('✅ Bills after date filtering:', upcomingFiltered.length);
       
       // De-duplicate by id or vendor+amount+month to avoid flicker
       const merged = upcomingFiltered.filter((bill, idx, arr) => {
@@ -1172,13 +1198,18 @@ function Bills() {
         return arr.findIndex(x => key(x) === key(bill)) === idx;
       });
       
+      console.log('🎯 Final merged bills:', merged.length);
+      console.log('🎯 Merged bills sample:', merged.slice(0, 3));
+      
       if (merged.length > 0) {
         // Sort by due date ascending
         merged.sort((a, b) => new Date(a.dueDate || a.nextDueDate) - new Date(b.dueDate || b.nextDueDate));
         setUpcomingBills(merged);
       } else {
         // Final fallback: derive from the currently loaded backend bill list
+        console.log('⚠️ No merged bills, using fallback calculation');
         const calculatedBills = calculateUpcomingBills(bills, days);
+        console.log('📊 Calculated bills from fallback:', calculatedBills.length);
         setUpcomingBills(calculatedBills);
       }
     } catch (error) {

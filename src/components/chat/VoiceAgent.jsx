@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Mic, MicOff, Phone, PhoneOff, Volume2, VolumeX, Activity, Sparkles, Zap, Loader2, Clock, MessageSquare } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getToken } from '../../services/storage/tokenStorage';
@@ -592,15 +593,14 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
 
     if (!isOpen) return null;
 
-    return (
-        <AnimatePresence>
-            <motion.div 
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
-                onClick={onClose}
-            >
+    return createPortal(
+        <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
+            onClick={onClose}
+        >
                 <motion.div 
                     initial={{ scale: 0.9, opacity: 0, y: 20 }}
                     animate={{ scale: 1, opacity: 1, y: 0 }}
@@ -1062,8 +1062,8 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
                     )}
                 </motion.div>
             </motion.div>
-        </motion.div>
-        </AnimatePresence>
+        </motion.div>,
+        document.body
     );
 };
 
