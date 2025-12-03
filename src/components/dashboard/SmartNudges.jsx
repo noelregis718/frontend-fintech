@@ -21,7 +21,8 @@ import {
   Info,
   X,
   Scissors,
-  Search
+  Search,
+  Building2
 } from "lucide-react";
 import { useFinancialDataContext } from '../../contexts/FinancialDataContext';
 import { createPortal } from 'react-dom';
@@ -31,8 +32,44 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
   const [txError, setTxError] = React.useState(null);
   const [transactions, setTransactions] = React.useState([]);
   
-  // Use passed transactions if available, otherwise use local state
-  const displayTransactions = passedTransactions || transactions;
+  // Get connected accounts first (needed for enrichment)
+  const { plaidAccounts } = useFinancialDataContext();
+  
+  // Create account lookup map for enriching transactions with bank account info
+  const accountLookupMap = React.useMemo(() => {
+    const map = new Map();
+    (plaidAccounts || []).forEach((account) => {
+      const accountId = account.account_id || account.id;
+      if (accountId) {
+        map.set(accountId, {
+          institution_name: account.institution_name || account.institutionName || account.name || null,
+          account_name: account.name || account.account_name || account.official_name || null
+        });
+      }
+    });
+    return map;
+  }, [plaidAccounts]);
+  
+  // Enrich passed transactions with account info if they're provided
+  const enrichedPassedTransactions = React.useMemo(() => {
+    if (!passedTransactions) return null;
+    
+    return passedTransactions.map(tx => {
+      const accountId = tx.account_id || tx.accountId || tx.account?.account_id || tx.account?.id;
+      const accountInfo = accountId ? accountLookupMap.get(accountId) : null;
+      const existingAccount = tx.account || tx.Account || null;
+      const existingInstitution = tx.institution || tx.Institution || null;
+      
+      return {
+        ...tx,
+        institution_name: tx.institution_name || existingInstitution?.name || accountInfo?.institution_name || null,
+        account_name: tx.account_name || existingAccount?.name || tx.account?.name || accountInfo?.account_name || null
+      };
+    });
+  }, [passedTransactions, accountLookupMap]);
+  
+  // Use enriched passed transactions if available, otherwise use local state
+  const displayTransactions = enrichedPassedTransactions || transactions;
   const displayLoading = passedLoading !== undefined ? passedLoading : txLoading;
   const displayError = passedError !== undefined ? passedError : txError;
   const [showAll, setShowAll] = React.useState(false);
@@ -48,6 +85,9 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
   const [showBulkModal, setShowBulkModal] = React.useState(false);
   const [bulkCategory, setBulkCategory] = React.useState('');
   const [bulkLoading, setBulkLoading] = React.useState(false);
+  const [bulkOperationType, setBulkOperationType] = React.useState('categorize');
+  const [bulkResponse, setBulkResponse] = React.useState(null);
+  const [bulkOperationData, setBulkOperationData] = React.useState({});
   const [aiLoading, setAiLoading] = React.useState(false);
   const [popupSelected, setPopupSelected] = React.useState(null);
   const [popupSelectedLoading, setPopupSelectedLoading] = React.useState(false);
@@ -73,6 +113,111 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
       await fetchPopupData(popupPeriod);
       setShowBulkModal(false);
     } catch (e) {
+      toast.error(e?.response?.data?.message || 'Bulk update failed');
+    } finally {
+      setBulkLoading(false);
+    }
+  };
+
+  const handleBulkUpdate = async () => {
+    try {
+      setBulkLoading(true);
+      setBulkResponse(null);
+      
+      // Get transaction IDs from popup transactions
+      const transactionIds = (popupTransactions || []).map(t => t.id).filter(Boolean);
+      if (transactionIds.length === 0) {
+        toast.error('No transactions selected');
+        return;
+      }
+
+      // Build operation data based on type
+      let operationData = {};
+      switch (bulkOperationType) {
+        case 'categorize':
+          operationData = { category: bulkCategory || 'general' };
+          break;
+        case 'tax_deductible':
+          operationData = { taxDeductible: bulkOperationData.taxDeductible ?? true };
+          break;
+        default:
+          operationData = bulkOperationData;
+      }
+
+      // If we're categorizing, use the dedicated bulkCategorize endpoint
+      if (bulkOperationType === 'categorize') {
+        try {
+          console.log('🚀 Bulk Categorize Request:', { transactionIds, category: bulkCategory || 'general' });
+          const res = await TransactionService.bulkCategorize(transactionIds, bulkCategory || 'general');
+          const count = res?.data?.count ?? res?.count ?? transactionIds.length;
+
+          const responseData = {
+            success: true,
+            data: {
+              processed: count,
+              successful: count,
+              failed: 0,
+              operations: [
+                {
+                  type: 'categorize',
+                  transactionIds,
+                  success: true,
+                  updatedCount: count,
+                  data: { category: bulkCategory || 'general' }
+                }
+              ]
+            },
+            message: `Processed ${count} operations, ${count} successful, 0 failed`
+          };
+
+          console.log('✅ Bulk Categorize Response (normalized):', responseData);
+          setBulkResponse(responseData);
+          toast.success(responseData.message);
+          await fetchPopupData(popupPeriod);
+        } catch (e) {
+          console.error('❌ Bulk Categorize Error:', e);
+          const errorResponse = {
+            success: false,
+            message: e?.response?.data?.message || e?.message || 'Bulk categorize failed',
+            error: e?.response?.data || e?.message
+          };
+          setBulkResponse(errorResponse);
+          toast.error(errorResponse.message);
+        }
+        return;
+      }
+
+      const payload = {
+        operations: [{
+          type: bulkOperationType,
+          transactionIds: transactionIds,
+          data: operationData
+        }]
+      };
+
+      console.log('🚀 Bulk Update Request:', payload);
+      const res = await TransactionService.bulkUpdateTransactions(payload);
+      
+      // Handle response structure
+      const responseData = res?.data || res;
+      console.log('✅ Bulk Update Response:', responseData);
+      
+      setBulkResponse(responseData);
+      
+      if (responseData?.success) {
+        const message = responseData?.message || `Processed ${responseData?.data?.processed || 0} operations, ${responseData?.data?.successful || 0} successful, ${responseData?.data?.failed || 0} failed`;
+        toast.success(message);
+        await fetchPopupData(popupPeriod);
+      } else {
+        toast.error(responseData?.message || 'Bulk update failed');
+      }
+    } catch (e) {
+      console.error('❌ Bulk Update Error:', e);
+      setBulkResponse({
+        success: false,
+        message: e?.response?.data?.message || e?.message || 'Bulk update failed',
+        error: e?.response?.data || e?.message
+      });
       toast.error(e?.response?.data?.message || 'Bulk update failed');
     } finally {
       setBulkLoading(false);
@@ -177,7 +322,24 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
       try {
         const qs = start && end ? `?limit=100&offset=0&startDate=${encodeURIComponent(start)}&endDate=${encodeURIComponent(end)}&sortBy=date&sortOrder=desc` : `?limit=100&offset=0`;
         const txRes = await apiClient.get(`/transactions${qs}`);
-        const list = txRes?.data?.data?.transactions || txRes?.data?.transactions || [];
+        let list = txRes?.data?.data?.transactions || txRes?.data?.transactions || [];
+        
+        // Enrich transactions with account information
+        list = list.map(tx => {
+          const accountId = tx.account_id || tx.accountId || tx.account?.account_id || tx.account?.id;
+          const accountInfo = accountId ? accountLookupMap.get(accountId) : null;
+          
+          // Also check if transaction already has account/institution embedded
+          const existingAccount = tx.account || tx.Account || null;
+          const existingInstitution = tx.institution || tx.Institution || null;
+          
+          return {
+            ...tx,
+            institution_name: tx.institution_name || existingInstitution?.name || accountInfo?.institution_name || null,
+            account_name: tx.account_name || existingAccount?.name || tx.account?.name || accountInfo?.account_name || null
+          };
+        });
+        
         setPopupTransactions(Array.isArray(list) ? list : []);
         // Always compute stats from transactions to ensure accuracy (override backend data)
         const totals = (Array.isArray(list) ? list : []).reduce((acc, t) => {
@@ -231,7 +393,7 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
       setPopupAnalytics(null);
       setPopupTransactions([]);
     }
-  }, []);
+  }, [accountLookupMap]);
 
   // Split transaction handlers
   const handleSplitTransaction = React.useCallback((transaction) => {
@@ -362,9 +524,7 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
     date: new Date().toISOString().slice(0,10)
   });
 
-  // Connected accounts used to filter transactions
-  const { plaidAccounts } = useFinancialDataContext();
-  // Build fast lookup sets for filtering
+  // Build fast lookup sets for filtering (using plaidAccounts defined earlier)
   const allowedAccountIds = React.useMemo(() => new Set((plaidAccounts || []).map(a => a.account_id || a.id).filter(Boolean)), [plaidAccounts]);
   const allowedItemIds = React.useMemo(() => new Set((plaidAccounts || []).map(a => a.item_id || a.plaid_item_id || a.itemId).filter(Boolean)), [plaidAccounts]);
 
@@ -419,16 +579,31 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
         other: transactions.length - plaidCount - receiptCount
       });
       
-      // Mark sources if not already marked
+      // Mark sources if not already marked and enrich with account info
       const marked = transactions.map(tx => {
-        if (!tx.source) {
+        let enrichedTx = { ...tx };
+        
+        // Mark source if not already marked
+        if (!enrichedTx.source) {
           if (tx.item_id || tx.plaid_item_id || tx.account_id || tx.plaid_account_id) {
-            return { ...tx, source: 'plaid' };
+            enrichedTx.source = 'plaid';
           } else if (tx.isReceipt) {
-            return { ...tx, source: 'receipt' };
+            enrichedTx.source = 'receipt';
           }
         }
-        return tx;
+        
+        // Enrich with bank account information
+        const accountId = tx.account_id || tx.accountId || tx.account?.account_id || tx.account?.id;
+        const accountInfo = accountId ? accountLookupMap.get(accountId) : null;
+        
+        // Also check if transaction already has account/institution embedded
+        const existingAccount = tx.account || tx.Account || null;
+        const existingInstitution = tx.institution || tx.Institution || null;
+        
+        enrichedTx.institution_name = tx.institution_name || existingInstitution?.name || accountInfo?.institution_name || null;
+        enrichedTx.account_name = tx.account_name || existingAccount?.name || tx.account?.name || accountInfo?.account_name || null;
+        
+        return enrichedTx;
       });
       
       setTransactions(marked);
@@ -441,7 +616,7 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
     } finally {
       setTxLoading(false);
     }
-  }, []);
+  }, [accountLookupMap]);
 
   React.useEffect(() => {
     // Only fetch transactions if no passed transactions are provided
@@ -548,49 +723,53 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
                   .map(s => s.charAt(0).toUpperCase() + s.slice(1))
                   .join(' ') || 'General';
                 const typeLabel = (tx.transaction_type || tx.type || '').toString().replace(/_/g, ' ').toLowerCase();
+                
+                // Get bank name - prioritize shorter institution name
+                const bankName = tx.institution_name || tx.account_name || null;
+                
                 return (
-                  <li key={tx.id || `${tx.date}-${tx.description}`} className="p-2 bg-white">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className={`w-7 h-7 rounded-full flex items-center justify-center shadow-sm ${isCredit ? 'bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200' : 'bg-rose-50 text-rose-600 ring-1 ring-rose-200'}`}>
-                          {isCredit ? <ArrowDownRight className="w-3.5 h-3.5" /> : <ArrowUpRight className="w-3.5 h-3.5" />}
+                  <li key={tx.id || `${tx.date}-${tx.description}`} className="p-2.5 bg-white hover:bg-gray-50 transition-colors">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-2.5 flex-1 min-w-0">
+                        <div className={`w-8 h-8 rounded-full flex items-center justify-center flex-shrink-0 shadow-sm ${isCredit ? 'bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200' : 'bg-rose-50 text-rose-600 ring-1 ring-rose-200'}`}>
+                          {isCredit ? <ArrowDownRight className="w-4 h-4" /> : <ArrowUpRight className="w-4 h-4" />}
                         </div>
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <p className="text-xs font-semibold text-gray-900 line-clamp-1">{tx.description || tx.merchant || 'Transaction'}</p>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5 mb-1">
+                            <p className="text-xs font-semibold text-gray-900 truncate">{tx.description || tx.merchant || 'Transaction'}</p>
                             {(tx.source === 'receipt' || tx.isReceipt) && (
-                              <Badge variant="secondary" className="text-[10px] px-1 py-0.5 bg-blue-100 text-blue-700">
+                              <Badge variant="secondary" className="text-[9px] px-1.5 py-0.5 bg-blue-100 text-blue-700 flex-shrink-0">
                                 Receipt
                               </Badge>
                             )}
-                            {tx.source === 'plaid' && (
-                              <Badge variant="secondary" className="text-[10px] px-1 py-0.5 bg-green-100 text-green-700">
-                                Bank
-                              </Badge>
-                            )}
                             {typeLabel && (
-                              <span className="text-[9px] px-1 py-0.5 rounded-full bg-gray-100 text-gray-700 tracking-wide">
+                              <span className="text-[9px] px-1.5 py-0.5 rounded bg-gray-100 text-gray-600 flex-shrink-0">
                                 {typeLabel.replace(/\b\w/g, c => c.toUpperCase())}
                               </span>
                             )}
                           </div>
-                          <div className="flex items-center gap-2 text-[10px] text-gray-500 mt-0.5">
-                            <Calendar className="w-2.5 h-2.5" />
-                            <span>{tx.date ? new Date(tx.date).toLocaleDateString() : '—'}</span>
+                          <div className="flex items-center gap-1.5 text-[10px] text-gray-500">
+                            <div className="flex items-center gap-1">
+                              <Calendar className="w-3 h-3" />
+                              <span>{tx.date ? new Date(tx.date).toLocaleDateString() : '—'}</span>
+                            </div>
                             {category && (
-                              <span className="px-1 py-0.5 rounded-full bg-indigo-50 text-indigo-700 ring-1 ring-indigo-200">
+                              <span className="px-1.5 py-0.5 rounded bg-indigo-50 text-indigo-700 font-medium whitespace-nowrap">
                                 {category}
                               </span>
                             )}
-                            {(tx.account_name || tx.institution_name) && (
-                              <span className="px-1 py-0.5 rounded-full bg-gray-50 text-gray-600 ring-1 ring-gray-200">
-                                {tx.institution_name || tx.account_name}
-                              </span>
+                            {bankName && (
+                              <div className="flex items-center gap-1 px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 whitespace-nowrap">
+                                <Building2 className="w-3 h-3 flex-shrink-0" />
+                                <span className="font-medium" title={`${tx.institution_name || ''}${tx.institution_name && tx.account_name ? ' • ' : ''}${tx.account_name || ''}`}>
+                                  {bankName}
+                                </span>
+                              </div>
                             )}
                           </div>
                         </div>
                       </div>
-                      <div className={`flex items-center gap-1 text-xs font-semibold ${isCredit ? 'text-emerald-600' : 'text-rose-600'}`}>
+                      <div className={`flex items-center gap-0.5 text-sm font-bold flex-shrink-0 ${isCredit ? 'text-emerald-600' : 'text-rose-600'}`}>
                         <DollarSign className="w-3.5 h-3.5" />
                         <span>{amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                       </div>
@@ -625,9 +804,6 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
                 >
                   Bulk Updates
                 </button>
-                <div className="rounded-md bg-gray-100 p-0.5">
-                  <span className="px-2 py-1 text-xs text-gray-600">All Transactions</span>
-                </div>
                 <button onClick={() => setShowAll(false)} className="p-1 text-gray-500 hover:text-gray-700 focus:outline-none">
                   <X className="w-4 h-4" />
                 </button>
@@ -808,71 +984,87 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
                   {displayTransactions.map((tx) => {
                     const isCredit = (tx.type || '').toLowerCase() === 'credit';
                     const amount = Number(tx.amount) || 0;
+                    const bankName = tx.institution_name || tx.account_name || null;
+                    
                     return (
-                      <li key={tx.id || `${tx.date}-${tx.description}`} className="p-3 bg-white">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-3">
-                            <div className={`w-8 h-8 rounded-full flex items-center justify-center ${isCredit ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'}`}>
+                      <li key={tx.id || `${tx.date}-${tx.description}`} className="p-3 bg-white hover:bg-gray-50 transition-colors border-b border-gray-100 last:border-b-0">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-start gap-3 flex-1 min-w-0">
+                            <div className={`w-9 h-9 rounded-full flex items-center justify-center flex-shrink-0 ${isCredit ? 'bg-emerald-50 text-emerald-600 ring-2 ring-emerald-200' : 'bg-rose-50 text-rose-600 ring-2 ring-rose-200'}`}>
                               {isCredit ? <ArrowDownRight className="w-4 h-4" /> : <ArrowUpRight className="w-4 h-4" />}
                             </div>
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <p className="text-sm font-medium text-gray-900 line-clamp-1">{tx.description || tx.merchant || 'Transaction'}</p>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2 mb-1.5">
+                                <p className="text-sm font-semibold text-gray-900 truncate">{tx.description || tx.merchant || 'Transaction'}</p>
                                 {(tx.source === 'receipt' || tx.isReceipt) && (
-                                  <Badge variant="secondary" className="text-xs px-1.5 py-0.5 bg-blue-100 text-blue-700">
+                                  <Badge variant="secondary" className="text-xs px-2 py-0.5 bg-blue-100 text-blue-700 flex-shrink-0">
                                     Receipt
                                   </Badge>
                                 )}
                               </div>
-                              <div className="flex items-center gap-2 text-xs text-gray-500">
-                                <Calendar className="w-3 h-3" />
-                                <span>{tx.date ? new Date(tx.date).toLocaleDateString() : '—'}</span>
-                                {tx.category && <span className="px-1.5 py-0.5 rounded bg-gray-100 text-gray-700">{tx.category}</span>}
+                              <div className="flex items-center flex-wrap gap-2 text-xs text-gray-600 mb-2">
+                                <div className="flex items-center gap-1">
+                                  <Calendar className="w-3.5 h-3.5" />
+                                  <span>{tx.date ? new Date(tx.date).toLocaleDateString() : '—'}</span>
+                                </div>
+                                {tx.category && (
+                                  <span className="px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 font-medium">
+                                    {tx.category}
+                                  </span>
+                                )}
+                                {bankName && (
+                                  <div className="flex items-center gap-1 px-2 py-0.5 rounded bg-blue-50 text-blue-700">
+                                    <Building2 className="w-3.5 h-3.5 flex-shrink-0" />
+                                    <span className="font-medium truncate max-w-[150px]" title={`${tx.institution_name || ''}${tx.institution_name && tx.account_name ? ' • ' : ''}${tx.account_name || ''}`}>
+                                      {bankName}
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+                              <div className="flex items-center gap-2">
+                                <button
+                                  onClick={() => loadTransactionDetails(tx.id)}
+                                  className="text-xs px-2.5 py-1 rounded border border-gray-300 hover:bg-gray-100 transition-colors"
+                                >
+                                  View
+                                </button>
+                                <button 
+                                  onClick={() => openEditFor(tx.id)}
+                                  className="text-xs px-2.5 py-1 rounded border border-indigo-300 text-indigo-600 hover:bg-indigo-50 transition-colors"
+                                >
+                                  Edit
+                                </button>
+                                <button 
+                                  onClick={() => handleSplitTransaction(tx)}
+                                  className="text-xs px-2.5 py-1 rounded border border-blue-300 text-blue-600 hover:bg-blue-50 flex items-center gap-1 transition-colors"
+                                >
+                                  <Scissors className="w-3 h-3" />
+                                  Split
+                                </button>
+                                <button
+                                  onClick={async () => {
+                                    if (!tx.id) return;
+                                    const ok = window.confirm('Delete this transaction? This cannot be undone.');
+                                    if (!ok) return;
+                                    try {
+                                      await TransactionService.deleteTransaction(tx.id);
+                                      toast.success('Transaction deleted successfully');
+                                      await fetchPopupData(popupPeriod);
+                                    } catch (err) {
+                                      toast.error(err?.response?.data?.message || 'Failed to delete');
+                                    }
+                                  }}
+                                  className="text-xs px-2.5 py-1 rounded border border-red-300 text-red-600 hover:bg-red-50 transition-colors"
+                                >
+                                  Delete
+                                </button>
                               </div>
                             </div>
                           </div>
-                          <div className={`flex items-center gap-1 text-sm font-semibold ${isCredit ? 'text-emerald-600' : 'text-rose-600'}`}>
+                          <div className={`flex items-center gap-0.5 text-base font-bold flex-shrink-0 ${isCredit ? 'text-emerald-600' : 'text-rose-600'}`}>
                             <DollarSign className="w-4 h-4" />
                             <span>{amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                           </div>
-                        </div>
-                        <div className="mt-2 flex items-center gap-2">
-                          <button
-                            onClick={() => loadTransactionDetails(tx.id)}
-                            className="text-xs px-2 py-1 rounded border border-gray-300 hover:bg-gray-50"
-                          >
-                            View
-                          </button>
-                          <button 
-                            onClick={() => openEditFor(tx.id)}
-                            className="text-xs px-2 py-1 rounded border border-indigo-300 text-indigo-600 hover:bg-indigo-50"
-                          >
-                            Edit
-                          </button>
-                          <button 
-                            onClick={() => handleSplitTransaction(tx)}
-                            className="text-xs px-2 py-1 rounded border border-blue-300 text-blue-600 hover:bg-blue-50 flex items-center gap-1"
-                          >
-                            <Scissors className="w-3 h-3" />
-                            Split
-                          </button>
-                          <button
-                            onClick={async () => {
-                              if (!tx.id) return;
-                              const ok = window.confirm('Delete this transaction? This cannot be undone.');
-                              if (!ok) return;
-                              try {
-                                await TransactionService.deleteTransaction(tx.id);
-                                toast.success('Transaction deleted successfully');
-                                await fetchPopupData(popupPeriod);
-                              } catch (err) {
-                                toast.error(err?.response?.data?.message || 'Failed to delete');
-                              }
-                            }}
-                            className="text-xs px-2 py-1 rounded border border-red-300 text-red-600 hover:bg-red-50"
-                          >
-                            Delete
-                          </button>
                         </div>
                       </li>
                     );
@@ -901,6 +1093,22 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
                     <div><span className="text-gray-500">Type:</span> <span className="font-medium text-gray-900">{popupSelected.type || '—'}</span></div>
                     <div><span className="text-gray-500">Merchant:</span> <span className="font-medium text-gray-900">{popupSelected.merchant || '—'}</span></div>
                     <div><span className="text-gray-500">Date:</span> <span className="font-medium text-gray-900">{popupSelected.date ? new Date(popupSelected.date).toLocaleString() : '—'}</span></div>
+                    {(popupSelected.institution_name || popupSelected.account_name) && (
+                      <div className="col-span-2">
+                        <span className="text-gray-500">Bank Account:</span>
+                        <div className="flex items-center gap-2 mt-1">
+                          <Building2 className="w-4 h-4 text-gray-500" />
+                          <div className="flex flex-col">
+                            {popupSelected.institution_name && (
+                              <span className="font-medium text-gray-900">{popupSelected.institution_name}</span>
+                            )}
+                            {popupSelected.account_name && (
+                              <span className="text-xs text-gray-500">{popupSelected.account_name}</span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
                     <div className="col-span-2"><span className="text-gray-500">Status:</span> <span className="font-medium text-gray-900">{popupSelected.status || '—'}</span></div>
                   </div>
                 )}
@@ -1383,6 +1591,190 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
               </div>
             </div>
           </div>
+        )}
+
+        {/* Bulk Updates Modal */}
+        {showBulkModal && createPortal(
+          <div className="fixed inset-0 z-[99999] flex items-center justify-center bg-black/60" onClick={() => setShowBulkModal(false)}>
+            <div className="relative bg-white rounded-2xl shadow-2xl w-full max-w-2xl mx-4 max-h-[90vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
+              <div className="p-5 border-b flex items-center justify-between flex-shrink-0">
+                <div className="flex items-center gap-2">
+                  <FileText className="w-5 h-5 text-indigo-600" />
+                  <h3 className="font-semibold text-gray-900">Bulk Update Transactions</h3>
+                  <span className="text-sm text-gray-500">
+                    {popupTransactions.length} transaction{popupTransactions.length !== 1 ? 's' : ''}
+                  </span>
+                </div>
+                <button 
+                  onClick={() => {
+                    setShowBulkModal(false);
+                    setBulkResponse(null);
+                    setBulkCategory('');
+                    setBulkOperationData({});
+                  }}
+                  className="p-1 text-gray-500 hover:text-gray-700 focus:outline-none"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+              
+              <div className="flex-1 overflow-y-auto p-5">
+                {/* Operation Type Selection */}
+                <div className="mb-6">
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Request Type
+                  </label>
+                  <Select value={bulkOperationType} onValueChange={(value) => {
+                    setBulkOperationType(value);
+                    setBulkResponse(null);
+                    setBulkOperationData({});
+                  }}>
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Select operation type" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="categorize">Categorize</SelectItem>
+                      <SelectItem value="tax_deductible">Tax Deductible</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                {/* Dynamic Form Fields Based on Operation Type */}
+                {bulkOperationType === 'categorize' && (
+                  <div className="mb-6">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Category
+                    </label>
+                    <input
+                      type="text"
+                      value={bulkCategory}
+                      onChange={(e) => setBulkCategory(e.target.value)}
+                      placeholder="Enter category name"
+                      className="w-full border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                    />
+                  </div>
+                )}
+
+                {bulkOperationType === 'tax_deductible' && (
+                  <div className="mb-6">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      Tax Deductible
+                    </label>
+                    <Select 
+                      value={bulkOperationData.taxDeductible?.toString() || 'true'} 
+                      onValueChange={(value) => setBulkOperationData({ taxDeductible: value === 'true' })}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="true">Yes</SelectItem>
+                        <SelectItem value="false">No</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+
+                {/* Response Display */}
+                {bulkResponse && (
+                  <div className={`mb-6 p-4 rounded-lg border-2 ${bulkResponse.success ? 'bg-green-50 border-green-200' : 'bg-red-50 border-red-200'}`}>
+                    <div className="flex items-start gap-3">
+                      {bulkResponse.success ? (
+                        <div className="w-5 h-5 rounded-full bg-green-500 flex items-center justify-center flex-shrink-0 mt-0.5">
+                          <span className="text-white text-xs">✓</span>
+                        </div>
+                      ) : (
+                        <div className="w-5 h-5 rounded-full bg-red-500 flex items-center justify-center flex-shrink-0 mt-0.5">
+                          <span className="text-white text-xs">✗</span>
+                        </div>
+                      )}
+                      <div className="flex-1">
+                        <h4 className={`font-semibold mb-2 ${bulkResponse.success ? 'text-green-900' : 'text-red-900'}`}>
+                          {bulkResponse.success ? 'Success' : 'Error'}
+                        </h4>
+                        {bulkResponse.message && (
+                          <p className={`text-sm mb-2 ${bulkResponse.success ? 'text-green-800' : 'text-red-800'}`}>
+                            {bulkResponse.message}
+                          </p>
+                        )}
+                        {bulkResponse.data && (
+                          <div className="space-y-1 text-xs">
+                            <div className="flex items-center gap-2">
+                              <span className="font-medium">Processed:</span>
+                              <span className={bulkResponse.success ? 'text-green-700' : 'text-red-700'}>{bulkResponse.data.processed || 0}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-medium">Successful:</span>
+                              <span className="text-green-700">{bulkResponse.data.successful || 0}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="font-medium">Failed:</span>
+                              <span className="text-red-700">{bulkResponse.data.failed || 0}</span>
+                            </div>
+                            {bulkResponse.data.operations && Array.isArray(bulkResponse.data.operations) && (
+                              <div className="mt-2 pt-2 border-t border-gray-300">
+                                <p className="font-medium mb-1">Operations:</p>
+                                {bulkResponse.data.operations.map((op, idx) => (
+                                  <div key={idx} className="ml-2 text-xs">
+                                    <span className="font-medium">{op.type}:</span>
+                                    <span className={op.success ? 'text-green-700' : 'text-red-700'}>
+                                      {' '}{op.success ? 'Success' : 'Failed'} ({op.updatedCount || 0} updated)
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        )}
+                        {bulkResponse.error && (
+                          <div className="mt-2 pt-2 border-t border-red-300">
+                            <p className="text-xs text-red-700 font-mono">{JSON.stringify(bulkResponse.error, null, 2)}</p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Transaction Count Info */}
+                <div className="mb-6 p-3 bg-gray-50 rounded-lg">
+                  <p className="text-sm text-gray-600">
+                    This will update <span className="font-semibold text-gray-900">{popupTransactions.length}</span> transaction{popupTransactions.length !== 1 ? 's' : ''}
+                  </p>
+                </div>
+              </div>
+
+              <div className="p-5 border-t flex items-center justify-end gap-3 flex-shrink-0">
+                <button
+                  onClick={() => {
+                    setShowBulkModal(false);
+                    setBulkResponse(null);
+                    setBulkCategory('');
+                    setBulkOperationData({});
+                  }}
+                  className="px-4 py-2 text-sm border border-gray-300 rounded-md hover:bg-gray-50"
+                  disabled={bulkLoading}
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleBulkUpdate}
+                  disabled={bulkLoading || (bulkOperationType === 'categorize' && !bulkCategory.trim())}
+                  className="px-4 py-2 text-sm bg-indigo-600 text-white rounded-md hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {bulkLoading ? (
+                    <span className="flex items-center gap-2">
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      Processing...
+                    </span>
+                  ) : (
+                    'Execute'
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
         )}
       </CardContent>
     </Card>

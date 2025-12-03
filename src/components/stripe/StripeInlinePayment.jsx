@@ -19,6 +19,7 @@ function StripeInlinePaymentContent({
   bill,
   onPaymentSuccess,
   onCancel,
+  paymentIntentId,
   className = ""
 }) {
   const stripe = useStripe();
@@ -86,7 +87,7 @@ function StripeInlinePaymentContent({
       console.log('✅ Payment method created:', paymentMethod.id);
 
       // Get payment intent ID - try multiple sources
-      let intentId = propPaymentIntentId;
+      let intentId = paymentIntentId;
 
       // If not provided as prop, try to extract from client secret
       // Client secret format: pi_xxx_secret_yyy
@@ -107,7 +108,7 @@ function StripeInlinePaymentContent({
       if (!intentId) {
         console.error('❌ Payment intent ID not found. Cannot confirm payment.');
         console.error('Available sources:', {
-          propPaymentIntentId,
+          paymentIntentId,
           billPaymentIntentId: bill.paymentIntentId,
           bill: bill
         });
@@ -264,13 +265,13 @@ function StripeInlinePaymentContent({
                 console.log('🔍 PaymentElement render details:', {
                   stripe: !!stripe,
                   elements: !!elements,
-                  paymentIntentId: propPaymentIntentId
+                  paymentIntentId: paymentIntentId
                 });
 
                 return (
                   <div id="stripe-payment-element-container" className="w-full">
                     <PaymentElement
-                      key={`payment-element-${propPaymentIntentId || 'default'}`}
+                      key={`payment-element-${paymentIntentId || 'default'}`}
                       options={{
                         paymentMethodOrder: ['card'],
                         layout: 'tabs',
@@ -418,6 +419,18 @@ export function StripeInlinePayment({
       if (result && result.success && result.data && result.data.clientSecret) {
         console.log('✅ Client secret received:', result.data.clientSecret.substring(0, 20) + '...');
         setClientSecret(result.data.clientSecret);
+        
+        // Extract payment intent ID from client secret (format: pi_xxx_secret_yyy)
+        const intentId = result.data.clientSecret.split('_secret_')[0];
+        if (intentId) {
+          setPaymentIntentId(intentId);
+        }
+        
+        // Also check if payment intent ID is provided directly in the response
+        if (result.data.paymentIntentId) {
+          setPaymentIntentId(result.data.paymentIntentId);
+        }
+        
         setIsLoading(false);
       } else {
         console.error('❌ Invalid payment intent response:', result);

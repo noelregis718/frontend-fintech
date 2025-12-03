@@ -36,7 +36,8 @@ import {
   Mail,
   TrendingDown,
   BarChart3,
-  Database
+  Database,
+  Building2
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/card';
 import { Button } from '../components/ui/button';
@@ -4148,6 +4149,22 @@ export default function Budget() {
                 <div>
                   <div className="text-sm text-gray-600">Category</div>
                   <Badge>{formatCategoryName(selectedTransaction.category)}</Badge>
+                </div>
+              )}
+              {(selectedTransaction.institution_name || selectedTransaction.account_name) && (
+                <div>
+                  <div className="text-sm text-gray-600">Bank Account</div>
+                  <div className="flex items-center gap-2 mt-1">
+                    <Building2 className="w-4 h-4 text-gray-500" />
+                    <div className="flex flex-col">
+                      {selectedTransaction.institution_name && (
+                        <span className="font-medium text-gray-900">{selectedTransaction.institution_name}</span>
+                      )}
+                      {selectedTransaction.account_name && (
+                        <span className="text-xs text-gray-500">{selectedTransaction.account_name}</span>
+                      )}
+                    </div>
+                  </div>
                 </div>
               )}
             </div>

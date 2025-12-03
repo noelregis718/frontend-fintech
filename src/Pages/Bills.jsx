@@ -127,6 +127,9 @@ function Bills() {
   const [upcomingDays, setUpcomingDays] = useState(30);
   const hasInitializedUpcomingBills = useRef(false);
 
+  // Allowed bill categories (utilities and other essential bills, excluding subscriptions and others)
+  const ALLOWED_BILL_CATEGORIES = ['utilities', 'telecom', 'housing', 'insurance', 'loans'];
+
   // Plaid bills state (all bills from Plaid, not just upcoming)
   const [plaidBills, setPlaidBills] = useState([]);
   const [plaidBillsLoading, setPlaidBillsLoading] = useState(false);
@@ -270,6 +273,14 @@ function Bills() {
         return false;
       }
       
+      // Filter by allowed categories only (utilities and other essential bills)
+      const billCategory = (bill.category || 'others').toLowerCase();
+      const isAllowedCategory = ALLOWED_BILL_CATEGORIES.includes(billCategory);
+      if (!isAllowedCategory) {
+        console.log('🚫 Bill excluded (not in allowed categories):', bill.name, 'category:', billCategory);
+        return false;
+      }
+      
       // Check if bill has a due date - prioritize nextDueDate, fallback to dueDate
       const rawDue = bill.nextDueDate || bill.next_due_date || bill.dueDate || bill.due_date;
       if (!rawDue) {
@@ -290,7 +301,8 @@ function Bills() {
         name: bill.name,
         dueDate: dueDate.toISOString(),
         isUpcoming,
-        status: getEffectiveStatus(bill)
+        status: getEffectiveStatus(bill),
+        category: billCategory
       });
       
       return isUpcoming;
@@ -305,8 +317,7 @@ function Bills() {
     return upcomingBills;
   };
 
-  // Extract Plaid-derived bills from transactions (recurring vendors etc.)
-  // Note: No longer filtering by days - we return ALL detected bills
+  // Extract Plaid-derived bills from transactions - only show unpaid bills for this month
   const extractPlaidBillsFromTransactions = (txns = []) => {
     console.log('🔍 extractPlaidBillsFromTransactions called with', txns.length, 'transactions');
     if (!txns || txns.length === 0) {
@@ -316,6 +327,8 @@ function Bills() {
     
     const today = new Date();
     today.setHours(0, 0, 0, 0);
+    const currentMonth = today.getMonth();
+    const currentYear = today.getFullYear();
     
     // Group transactions by merchant/vendor to identify recurring bills
     const merchantGroups = {};
@@ -328,6 +341,7 @@ function Bills() {
       
       const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
       if (isNaN(txDate.getTime())) return;
+      txDate.setHours(0, 0, 0, 0);
       
       const key = merchant.toLowerCase();
       if (!merchantGroups[key]) {
@@ -340,71 +354,118 @@ function Bills() {
       });
     });
     
-    // Identify recurring bills (merchants with multiple transactions)
-    const recurringBills = [];
+    // Identify recurring bills (merchants with multiple transactions) - only unpaid ones
+    const unpaidBills = [];
+    
     Object.entries(merchantGroups).forEach(([merchant, transactions]) => {
       if (transactions.length < 2) return; // Need at least 2 transactions to be considered recurring
       
-      // Sort by date
+      // Sort by date (newest first)
       transactions.sort((a, b) => b.txDate - a.txDate);
       
       // Get the most recent transaction
       const latest = transactions[0];
       const amount = latest.amount;
       
-      // Calculate average interval between transactions
-      if (transactions.length >= 2) {
-        const intervals = [];
-        for (let i = 0; i < transactions.length - 1; i++) {
-          const diff = transactions[i].txDate - transactions[i + 1].txDate;
-          intervals.push(diff);
-        }
-        const avgInterval = intervals.reduce((sum, interval) => sum + interval, 0) / intervals.length;
-        
-        // Estimate next due date based on average interval
-        const nextDueDate = new Date(latest.txDate.getTime() + avgInterval);
-        
-        // Include ALL recurring bills, not just upcoming ones
-        // Determine category - handle both string and array formats
-        const rawCat = latest.category || latest.categories || [];
-        const catArray = Array.isArray(rawCat) ? rawCat : [rawCat];
-        const cat = catArray.map(c => (typeof c === 'string' ? c.toLowerCase() : String(c || ''))).join(' ');
-        let category = 'utilities';
-        if (/telecom|phone|internet|mobile/.test(cat)) category = 'telecom';
-        else if (/rent|housing|mortgage/.test(cat)) category = 'housing';
-        else if (/insurance/.test(cat)) category = 'insurance';
-        else if (/subscription|streaming|entertainment/.test(cat)) category = 'subscriptions';
-        else if (/loan|credit/.test(cat)) category = 'loans';
-        else if (/utilities|electric|water|gas/.test(cat)) category = 'utilities';
-        
-        // Determine frequency
-        const daysInterval = avgInterval / (1000 * 60 * 60 * 24);
-        let frequency = 'monthly';
-        if (daysInterval <= 7) frequency = 'weekly';
-        else if (daysInterval <= 14) frequency = 'biweekly';
-        else if (daysInterval <= 35) frequency = 'monthly';
-        else if (daysInterval <= 90) frequency = 'quarterly';
-        else frequency = 'yearly';
-        
-        recurringBills.push({
-          id: `plaid_${merchant}_${amount}`,
-          name: merchant,
-          vendor: merchant,
-          amount,
-          dueDate: nextDueDate.toISOString(),
-          nextDueDate: nextDueDate.toISOString(),
-          category,
-          frequency,
-          isRecurring: true,
-          status: 'pending',
-          aiDetected: true,
-          source: 'plaid'
-        });
+      // Check if this bill was already paid this month
+      const paidThisMonth = transactions.some(tx => {
+        const txMonth = tx.txDate.getMonth();
+        const txYear = tx.txDate.getFullYear();
+        // Allow small amount variance (±$0.50) to account for price changes
+        const amountDiff = Math.abs(tx.amount - amount);
+        return txMonth === currentMonth && txYear === currentYear && amountDiff <= 0.50;
+      });
+      
+      if (paidThisMonth) {
+        console.log(`✅ ${merchant} already paid this month - excluding from upcoming bills`);
+        return; // Skip this bill - already paid
       }
+      
+      // Calculate average interval and day of month from previous transactions
+      const intervals = [];
+      const dayOfMonth = [];
+      
+      for (let i = 0; i < transactions.length - 1; i++) {
+        const diff = transactions[i].txDate - transactions[i + 1].txDate;
+        intervals.push(diff);
+        dayOfMonth.push(transactions[i].txDate.getDate());
+      }
+      dayOfMonth.push(transactions[transactions.length - 1].txDate.getDate());
+      
+      const avgInterval = intervals.reduce((sum, interval) => sum + interval, 0) / intervals.length;
+      const avgDayOfMonth = Math.round(dayOfMonth.reduce((sum, day) => sum + day, 0) / dayOfMonth.length);
+      
+      // Calculate expected due date based on pattern
+      // Use the day of month from previous transactions, in the current or next month
+      let expectedDueDate = new Date(currentYear, currentMonth, avgDayOfMonth);
+      expectedDueDate.setHours(0, 0, 0, 0);
+      
+      // If the expected day has already passed this month, move to next month
+      if (expectedDueDate < today) {
+        expectedDueDate = new Date(currentYear, currentMonth + 1, avgDayOfMonth);
+        expectedDueDate.setHours(0, 0, 0, 0);
+      }
+      
+      // Also check based on average interval from last transaction
+      const lastTxDate = new Date(latest.txDate);
+      lastTxDate.setHours(0, 0, 0, 0);
+      const daysSinceLastTx = Math.floor((today - lastTxDate) / (1000 * 60 * 60 * 24));
+      const avgDaysInterval = avgInterval / (1000 * 60 * 60 * 24);
+      
+      // Only show if we're approaching or past the expected interval
+      // If the last transaction was very recent (less than half the interval), don't show yet
+      if (daysSinceLastTx < avgDaysInterval * 0.5) {
+        console.log(`⏳ ${merchant} - too early to show (last paid ${daysSinceLastTx} days ago, interval is ${avgDaysInterval} days)`);
+        return; // Too early to show this bill
+      }
+      
+      // Determine category - handle both string and array formats
+      const rawCat = latest.category || latest.categories || [];
+      const catArray = Array.isArray(rawCat) ? rawCat : [rawCat];
+      const cat = catArray.map(c => (typeof c === 'string' ? c.toLowerCase() : String(c || ''))).join(' ');
+      let category = 'others';
+      if (/utilities|electric|water|gas/.test(cat)) category = 'utilities';
+      else if (/telecom|phone|internet|mobile/.test(cat)) category = 'telecom';
+      else if (/rent|housing|mortgage/.test(cat)) category = 'housing';
+      else if (/insurance/.test(cat)) category = 'insurance';
+      else if (/subscription|streaming|entertainment/.test(cat)) category = 'subscriptions';
+      else if (/loan|credit/.test(cat)) category = 'loans';
+      
+      // Determine frequency
+      let frequency = 'monthly';
+      if (avgDaysInterval <= 7) frequency = 'weekly';
+      else if (avgDaysInterval <= 14) frequency = 'biweekly';
+      else if (avgDaysInterval <= 35) frequency = 'monthly';
+      else if (avgDaysInterval <= 90) frequency = 'quarterly';
+      else frequency = 'yearly';
+      
+      unpaidBills.push({
+        id: `plaid_${merchant}_${amount}`,
+        name: merchant,
+        vendor: merchant,
+        amount,
+        dueDate: expectedDueDate.toISOString(),
+        nextDueDate: expectedDueDate.toISOString(),
+        category,
+        frequency,
+        isRecurring: true,
+        status: 'pending',
+        aiDetected: true,
+        source: 'plaid'
+      });
+      
+      console.log(`📋 ${merchant} - unpaid bill added:`, {
+        amount,
+        expectedDueDate: expectedDueDate.toISOString().split('T')[0],
+        lastPaid: latest.txDate.toISOString().split('T')[0],
+        daysSinceLastTx,
+        avgInterval: avgDaysInterval.toFixed(1),
+        frequency
+      });
     });
     
-    // Also include transactions with explicit recurring flags or bill categories
-    const explicitBills = txns.filter(tx => {
+    // Also check explicit recurring transactions that might not be grouped
+    const explicitRecurring = txns.filter(tx => {
       const rawCat = tx.category || tx.categories || [];
       const catArray = Array.isArray(rawCat) ? rawCat : [rawCat];
       const cat = catArray.map(c => (typeof c === 'string' ? c.toLowerCase() : String(c || ''))).join(' ');
@@ -415,34 +476,58 @@ function Bills() {
       
       const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
       if (isNaN(txDate.getTime())) return false;
+      txDate.setHours(0, 0, 0, 0);
       
-      // Always include explicit bills
+      // Check if already paid this month
+      const txMonth = txDate.getMonth();
+      const txYear = txDate.getFullYear();
+      if (txMonth === currentMonth && txYear === currentYear) {
+        return false; // Already paid this month, exclude
+      }
+      
       return true;
-    }).map((t, i) => {
+    });
+    
+    // Deduplicate explicit bills against recurring bills we already found
+    explicitRecurring.forEach((t, i) => {
+      const merchant = (t.merchant || t.name || '').trim().toLowerCase();
       const amount = Math.abs(typeof t.amount === 'string' ? parseFloat(t.amount) : (t.amount ?? 0));
-      let nextDueDate;
-      if (t.nextDueDate) {
-        nextDueDate = new Date(t.nextDueDate);
-      } else if (t.expectedDate) {
-        nextDueDate = new Date(t.expectedDate);
-      } else {
-        const txDate = new Date(t.date || t.createdAt || t.transaction_date);
-        nextDueDate = new Date(txDate);
+      
+      // Check if we already have this merchant in unpaidBills
+      const alreadyAdded = unpaidBills.some(bill => 
+        bill.vendor.toLowerCase() === merchant && Math.abs(bill.amount - amount) <= 0.50
+      );
+      
+      if (alreadyAdded) return; // Skip, already added
+      
+      const txDate = new Date(t.date || t.createdAt || t.transaction_date);
+      txDate.setHours(0, 0, 0, 0);
+      
+      // Calculate next due date based on transaction date
+      let nextDueDate = new Date(txDate);
+      nextDueDate.setMonth(nextDueDate.getMonth() + 1);
+      nextDueDate.setHours(0, 0, 0, 0);
+      
+      // If that date is in the past, move to next month
+      if (nextDueDate < today) {
+        nextDueDate = new Date(today);
         nextDueDate.setMonth(nextDueDate.getMonth() + 1);
+        nextDueDate.setDate(txDate.getDate()); // Use same day of month
+        nextDueDate.setHours(0, 0, 0, 0);
       }
       
       const rawCat = t.category || t.categories || [];
       const catArray = Array.isArray(rawCat) ? rawCat : [rawCat];
       const cat = catArray.map(c => (typeof c === 'string' ? c.toLowerCase() : String(c || ''))).join(' ');
-      let category = 'utilities';
-      if (/telecom|phone|internet|mobile/.test(cat)) category = 'telecom';
+      let category = 'others';
+      if (/utilities|electric|water|gas/.test(cat)) category = 'utilities';
+      else if (/telecom|phone|internet|mobile/.test(cat)) category = 'telecom';
       else if (/rent|housing|mortgage/.test(cat)) category = 'housing';
       else if (/insurance/.test(cat)) category = 'insurance';
       else if (/subscription|streaming|entertainment/.test(cat)) category = 'subscriptions';
       else if (/loan|credit/.test(cat)) category = 'loans';
-      else if (/utilities|electric|water|gas/.test(cat)) category = 'utilities';
       
-      return {
+      unpaidBills.push({
         id: t.id || `plaid_explicit_${i}`,
         name: t.merchant || t.name || 'Bill',
         vendor: t.merchant || t.name || '',
@@ -455,25 +540,22 @@ function Bills() {
         status: 'pending',
         aiDetected: true,
         source: 'plaid'
-      };
+      });
     });
     
-    // Combine and deduplicate
-    const allBills = [...recurringBills, ...explicitBills];
-    console.log('💰 Recurring bills found:', recurringBills.length);
-    console.log('💰 Explicit bills found:', explicitBills.length);
-    console.log('💰 Sample recurring bills:', recurringBills.slice(0, 2));
+    console.log('💰 Unpaid recurring bills found:', unpaidBills.length);
     
-    const key = b => `${(b.vendor||'').toLowerCase()}_${b.amount}_${(b.dueDate||'').slice(0,10)}`;
+    // Deduplicate final list
+    const key = b => `${(b.vendor||'').toLowerCase()}_${b.amount.toFixed(2)}`;
     const seen = new Set();
-    const deduped = allBills.filter(b => { 
+    const deduped = unpaidBills.filter(b => { 
       const k = key(b); 
       if (seen.has(k)) return false; 
       seen.add(k); 
       return true; 
     });
     
-    console.log('✨ Final deduplicated Plaid bills:', deduped.length);
+    console.log('✨ Final deduplicated unpaid Plaid bills:', deduped.length);
     return deduped;
   };
 
@@ -511,9 +593,17 @@ function Bills() {
     const futureDate = new Date(today);
     futureDate.setDate(futureDate.getDate() + days);
     
+    // Define allowed bill categories (utilities and other essential bills, excluding subscriptions)
+    const allowedCategories = ['utilities', 'telecom', 'housing', 'insurance', 'loans'];
+    
     return billsList.filter(bill => {
       // Only count non-paid bills
       if (getEffectiveStatus(bill) === 'paid') return false;
+      
+      // Filter by allowed categories only (utilities and other essential bills)
+      const billCategory = (bill.category || 'others').toLowerCase();
+      const isAllowedCategory = ALLOWED_BILL_CATEGORIES.includes(billCategory);
+      if (!isAllowedCategory) return false;
       
       // Check if bill has a due date within the timeframe
       const rawDue = bill.nextDueDate || bill.next_due_date || bill.dueDate || bill.due_date;
@@ -536,9 +626,17 @@ function Bills() {
     const futureDate = new Date(today);
     futureDate.setDate(futureDate.getDate() + days);
     
+    // Define allowed bill categories (utilities and other essential bills, excluding subscriptions)
+    const allowedCategories = ['utilities', 'telecom', 'housing', 'insurance', 'loans'];
+    
     return billsList.filter(bill => {
       // Only count non-paid bills
       if (getEffectiveStatus(bill) === 'paid') return false;
+      
+      // Filter by allowed categories only (utilities and other essential bills)
+      const billCategory = (bill.category || 'others').toLowerCase();
+      const isAllowedCategory = ALLOWED_BILL_CATEGORIES.includes(billCategory);
+      if (!isAllowedCategory) return false;
       
       // Check if bill has a due date within the timeframe
       const rawDue = bill.nextDueDate || bill.next_due_date || bill.dueDate || bill.due_date;
@@ -925,7 +1023,7 @@ function Bills() {
       vendor: bill.vendor || bill.merchant || '',
       amount: bill.amount || '',
       nextDueDate: formatDateForInput(nextDueDateValue),
-      category: bill.category || 'utilities',
+      category: bill.category || 'others',
       frequency: bill.frequency || 'monthly',
       isRecurring: bill.isRecurring !== undefined ? bill.isRecurring : true,
       autopayEnabled: bill.autopayEnabled || false,
@@ -951,7 +1049,7 @@ function Bills() {
       const updateData = {
         name: editFormData.name?.trim() || '',
         amount: parseFloat(editFormData.amount) || 0,
-        category: editFormData.category || 'Utilities',
+        category: editFormData.category || 'others',
         frequency: editFormData.frequency || 'monthly',
         nextDueDate: editFormData.nextDueDate 
           ? new Date(editFormData.nextDueDate).toISOString() 
@@ -1106,7 +1204,7 @@ function Bills() {
         amount,
         dueDate: due ? new Date(due).toISOString() : null,
         nextDueDate: raw.nextDueDate || raw.next_due_date || null,
-        category: raw.category || raw.type || 'utilities',
+        category: raw.category || raw.type || 'others',
         frequency: raw.frequency || raw.interval || 'monthly',
         isRecurring: raw.isRecurring ?? true,
         status: raw.status || 'pending',
@@ -1159,57 +1257,21 @@ function Bills() {
         setPlaidBills(allPlaidBills);
       }
 
-      // Merge backend bills with Plaid bills, then filter by the selected timeframe
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const futureDate = new Date(today);
-      futureDate.setDate(futureDate.getDate() + days);
-      
-      console.log('📅 Filtering bills between:', {
-        today: today.toISOString(),
-        futureDate: futureDate.toISOString(),
-        days
-      });
-      
+      // Merge backend bills with Plaid bills, then use calculateUpcomingBills to filter
       const allBills = [...normalized, ...allPlaidBills];
       console.log('📦 Total bills before filtering:', allBills.length);
       
-      // Filter to only show bills within the selected timeframe
-      const upcomingFiltered = allBills.filter(bill => {
-        const dueDate = bill.dueDate || bill.nextDueDate;
-        if (!dueDate) {
-          console.log('⚠️ Bill has no due date:', bill.name);
-          return false;
-        }
-        const due = new Date(dueDate);
-        due.setHours(0, 0, 0, 0);
-        const isInRange = due >= today && due <= futureDate;
-        if (!isInRange) {
-          console.log('⏰ Bill outside range:', bill.name, 'due:', due.toISOString());
-        }
-        return isInRange;
-      });
+      // Use calculateUpcomingBills to filter by timeframe and allowed categories
+      // This function handles: date range, category filtering, and sorting
+      const upcomingBillsFiltered = calculateUpcomingBills(allBills, days);
+      console.log('✅ Bills after filtering (category + date range):', upcomingBillsFiltered.length);
       
-      console.log('✅ Bills after date filtering:', upcomingFiltered.length);
-      
-      // De-duplicate by id or vendor+amount+month to avoid flicker
-      const merged = upcomingFiltered.filter((bill, idx, arr) => {
-        const key = (b) => (b.id || `${(b.vendor||'').toLowerCase()}_${b.amount}_${(b.dueDate||'').slice(0,7)}`);
-        return arr.findIndex(x => key(x) === key(bill)) === idx;
-      });
-      
-      console.log('🎯 Final merged bills:', merged.length);
-      console.log('🎯 Merged bills sample:', merged.slice(0, 3));
-      
-      if (merged.length > 0) {
-        // Sort by due date ascending
-        merged.sort((a, b) => new Date(a.dueDate || a.nextDueDate) - new Date(b.dueDate || b.nextDueDate));
-        setUpcomingBills(merged);
+      if (upcomingBillsFiltered.length > 0) {
+        setUpcomingBills(upcomingBillsFiltered);
       } else {
-        // Final fallback: derive from the currently loaded backend bill list
-        console.log('⚠️ No merged bills, using fallback calculation');
+        // Fallback: also check the main bills list if no bills found from merged sources
         const calculatedBills = calculateUpcomingBills(bills, days);
-        console.log('📊 Calculated bills from fallback:', calculatedBills.length);
+        console.log('📊 Calculated bills from main bills list:', calculatedBills.length);
         setUpcomingBills(calculatedBills);
       }
     } catch (error) {
@@ -1994,10 +2056,21 @@ function Bills() {
                           const futureDate = new Date(today);
                           futureDate.setDate(futureDate.getDate() + upcomingDays);
                           
-                          return plaidBills.filter(bill => {
+                          // Define allowed bill categories (utilities and other essential bills, excluding subscriptions)
+                          const allowedCategories = ['utilities', 'telecom', 'housing', 'insurance', 'loans'];
+                          
+                          // Use upcomingBills which are already filtered by category and date, or filter plaidBills + bills
+                          const allBillsToCheck = upcomingBills.length > 0 ? upcomingBills : [...(bills || []), ...plaidBills];
+                          
+                          return allBillsToCheck.filter(bill => {
                             // Only count non-paid bills
-                            const status = bill.status || 'pending';
+                            const status = bill.status || getEffectiveStatus(bill) || 'pending';
                             if (status === 'paid') return false;
+                            
+                            // Filter by allowed categories only (utilities and other essential bills)
+                            const billCategory = (bill.category || 'others').toLowerCase();
+                            const isAllowedCategory = allowedCategories.includes(billCategory);
+                            if (!isAllowedCategory) return false;
                             
                             // Check if bill has a due date within the timeframe
                             const dueDate = bill.dueDate || bill.nextDueDate;
@@ -2020,9 +2093,20 @@ function Bills() {
                           const futureDate = new Date(today);
                           futureDate.setDate(futureDate.getDate() + upcomingDays);
                           
-                          const activeCount = plaidBills.filter(bill => {
-                            const status = bill.status || 'pending';
+                          // Define allowed bill categories (utilities and other essential bills, excluding subscriptions)
+                          const allowedCategories = ['utilities', 'telecom', 'housing', 'insurance', 'loans'];
+                          
+                          // Use upcomingBills which are already filtered by category and date, or filter plaidBills + bills
+                          const allBillsToCheck = upcomingBills.length > 0 ? upcomingBills : [...(bills || []), ...plaidBills];
+                          
+                          const activeCount = allBillsToCheck.filter(bill => {
+                            const status = bill.status || getEffectiveStatus(bill) || 'pending';
                             if (status === 'paid') return false;
+                            
+                            // Filter by allowed categories only (utilities and other essential bills)
+                            const billCategory = (bill.category || 'others').toLowerCase();
+                            const isAllowedCategory = allowedCategories.includes(billCategory);
+                            if (!isAllowedCategory) return false;
                             
                             const dueDate = bill.dueDate || bill.nextDueDate;
                             if (!dueDate) return false;
@@ -2075,11 +2159,22 @@ function Bills() {
                           const futureDate = new Date(today);
                           futureDate.setDate(futureDate.getDate() + upcomingDays);
                           
-                          const total = plaidBills
+                          // Define allowed bill categories (utilities and other essential bills, excluding subscriptions)
+                          const allowedCategories = ['utilities', 'telecom', 'housing', 'insurance', 'loans'];
+                          
+                          // Use upcomingBills which are already filtered by category and date, or filter plaidBills + bills
+                          const allBillsToCheck = upcomingBills.length > 0 ? upcomingBills : [...(bills || []), ...plaidBills];
+                          
+                          const total = allBillsToCheck
                             .filter(bill => {
                               // Only count non-paid bills
-                              const status = bill.status || 'pending';
+                              const status = bill.status || getEffectiveStatus(bill) || 'pending';
                               if (status === 'paid') return false;
+                              
+                              // Filter by allowed categories only (utilities and other essential bills)
+                              const billCategory = (bill.category || 'utilities').toLowerCase();
+                              const isAllowedCategory = allowedCategories.includes(billCategory);
+                              if (!isAllowedCategory) return false;
                               
                               // Check if bill has a due date within the timeframe
                               const dueDate = bill.dueDate || bill.nextDueDate;
@@ -2132,7 +2227,13 @@ function Bills() {
                       {upcomingLoading ? (
                         <Loader2 className="w-6 h-6 animate-spin" />
                       ) : (
-                        upcomingBills.length
+                        (() => {
+                          // Filter by allowed categories (matching Active Bills logic)
+                          return upcomingBills.filter(bill => {
+                            const billCategory = (bill.category || 'others').toLowerCase();
+                            return ALLOWED_BILL_CATEGORIES.includes(billCategory);
+                          }).length;
+                        })()
                       )}
                     </p>
                     <p className="text-sm text-orange-600">
@@ -2265,90 +2366,118 @@ function Bills() {
           </div>
 
           <div className="p-6">
-            {upcomingLoading ? (
-              <div className="flex items-center justify-center py-8">
-                <Loader2 className="w-6 h-6 animate-spin text-purple-600" />
-                <span className="ml-2 text-gray-600">Loading upcoming bills...</span>
-              </div>
-            ) : upcomingBills.length === 0 ? (
-              <div className="text-center py-8">
-                <Calendar className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-                <p className="text-gray-500">No upcoming bills in the next {upcomingDays} days</p>
-                <p className="text-sm text-gray-400 mt-1">All caught up! 🎉</p>
-              </div>
-            ) : (
-              <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {upcomingBills.map((bill) => (
-                  <motion.div
-                    key={bill.id}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="bg-gray-50 rounded-lg border border-gray-200 p-4 hover:shadow-md transition-shadow"
-                  >
-                    <div className="flex items-start justify-between mb-3">
-                      <div>
-                        <h3 className="font-semibold text-gray-900">{bill.name}</h3>
-                        <p className="text-sm text-gray-500">{bill.merchant || bill.vendor}</p>
-                      </div>
-                      <Badge 
-                        variant="outline"
-                        className="text-xs"
-                      >
-                        {bill.category}
-                      </Badge>
-                    </div>
+            {(() => {
+              if (upcomingLoading) {
+                return (
+                  <div className="flex items-center justify-center py-8">
+                    <Loader2 className="w-6 h-6 animate-spin text-purple-600" />
+                    <span className="ml-2 text-gray-600">Loading upcoming bills...</span>
+                  </div>
+                );
+              }
 
-                    <div className="space-y-2 mb-3">
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm text-gray-600">Amount</span>
-                        <span className="font-semibold text-gray-900">${bill.amount}</span>
+              // Filter bills by allowed categories (matching Active Bills logic)
+              const filteredUpcomingBills = upcomingBills.filter((bill) => {
+                const billCategory = (bill.category || 'others').toLowerCase();
+                return ALLOWED_BILL_CATEGORIES.includes(billCategory);
+              });
+
+              if (filteredUpcomingBills.length === 0) {
+                return (
+                  <div className="text-center py-8">
+                    <Calendar className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+                    <p className="text-gray-500">
+                      No upcoming bills in the next {upcomingDays} days
+                    </p>
+                    <p className="text-sm text-gray-400 mt-1">All caught up! 🎉</p>
+                  </div>
+                );
+              }
+
+              return (
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                  {filteredUpcomingBills.map((bill) => (
+                    <motion.div
+                      key={bill.id}
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="bg-gray-50 rounded-lg border border-gray-200 p-4 hover:shadow-md transition-shadow"
+                    >
+                      <div className="flex items-start justify-between mb-3">
+                        <div>
+                          <h3 className="font-semibold text-gray-900">{bill.name}</h3>
+                          <p className="text-sm text-gray-500">
+                            {bill.merchant || bill.vendor}
+                          </p>
+                        </div>
+                        <Badge variant="outline" className="text-xs">
+                          {bill.category}
+                        </Badge>
                       </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm text-gray-600">Due Date</span>
-                        <span className="text-sm text-gray-900">
-                          {(() => {
-                            const dueDateValue = bill.nextDueDate || bill.next_due_date || bill.dueDate || bill.due_date;
-                            if (dueDateValue) {
-                              try {
-                                return format(new Date(dueDateValue), 'MMM d, yyyy');
-                              } catch (e) {
-                                return 'Invalid date';
+
+                      <div className="space-y-2 mb-3">
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm text-gray-600">Amount</span>
+                          <span className="font-semibold text-gray-900">
+                            ${bill.amount}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm text-gray-600">Due Date</span>
+                          <span className="text-sm text-gray-900">
+                            {(() => {
+                              const dueDateValue =
+                                bill.nextDueDate ||
+                                bill.next_due_date ||
+                                bill.dueDate ||
+                                bill.due_date;
+                              if (dueDateValue) {
+                                try {
+                                  return format(
+                                    new Date(dueDateValue),
+                                    'MMM d, yyyy'
+                                  );
+                                } catch (e) {
+                                  return 'Invalid date';
+                                }
                               }
-                            }
-                            return 'Not set';
-                          })()}
-                        </span>
+                              return 'Not set';
+                            })()}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-sm text-gray-600">Frequency</span>
+                          <span className="text-sm text-gray-900 capitalize">
+                            {bill.frequency}
+                          </span>
+                        </div>
                       </div>
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm text-gray-600">Frequency</span>
-                        <span className="text-sm text-gray-900 capitalize">{bill.frequency}</span>
-                      </div>
-                    </div>
 
-                    <div className="flex items-center justify-between pt-3 border-t border-gray-200">
-                      {getEffectiveStatus(bill) !== 'paid' && (
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => handleMarkAsPaid(bill)}
-                          className="text-xs"
-                          disabled={processingBills.has(bill.id)}
-                        >
-                          {processingBills.has(bill.id) ? (
-                            <>
-                              <Loader2 className="w-3 h-3 mr-1 animate-spin" />
-                              Processing...
-                            </>
-                          ) : (
-                            'Mark Paid'
-                          )}
-                        </Button>
-                      )}
-                    </div>
-                  </motion.div>
-                ))}
-              </div>
-            )}
+                      <div className="flex items-center justify-between pt-3 border-t border-gray-200">
+                        {getEffectiveStatus(bill) !== 'paid' && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleMarkAsPaid(bill)}
+                            className="text-xs"
+                            disabled={processingBills.has(bill.id)}
+                          >
+                            {processingBills.has(bill.id) ? (
+                              <>
+                                <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                                Processing...
+                              </>
+                            ) : (
+                              'Mark Paid'
+                            )}
+                          </Button>
+                        )}
+                      </div>
+                    </motion.div>
+                  ))}
+                </div>
+              );
+            })()}
           </div>
         </div>
 
@@ -2358,7 +2487,18 @@ function Bills() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <Receipt className="w-5 h-5 text-gray-600" />
-                <h2 className="text-lg font-semibold text-gray-900">Your Bills ({totalBills})</h2>
+                <h2 className="text-lg font-semibold text-gray-900">
+                  Your Bills ({(() => {
+                    // Count actual filtered bills displayed (matching the filter logic below)
+                    if (billsLoading || !bills || bills.length === 0) return 0;
+                    return bills.filter(bill => {
+                      // Filter by allowed categories only (matching Active Bills logic)
+                      const billCategory = (bill.category || 'others').toLowerCase();
+                      const isAllowedCategory = ALLOWED_BILL_CATEGORIES.includes(billCategory);
+                      return getEffectiveStatus(bill) !== 'paid' && isAllowedCategory;
+                    }).length;
+                  })()})
+                </h2>
               </div>
               <Button 
                 variant="ghost" 
@@ -2536,7 +2676,12 @@ function Bills() {
                 </div>
 
                 <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                  {bills.filter(bill => getEffectiveStatus(bill) !== 'paid').map((bill) => (
+                  {bills.filter(bill => {
+                    // Filter by allowed categories only (matching Active Bills logic)
+                    const billCategory = (bill.category || 'others').toLowerCase();
+                    const isAllowedCategory = ALLOWED_BILL_CATEGORIES.includes(billCategory);
+                    return getEffectiveStatus(bill) !== 'paid' && isAllowedCategory;
+                  }).map((bill) => (
                   <motion.div
                     key={`${bill.id}-${processingBills.has(bill.id) ? 'processing' : 'normal'}`}
                     initial={{ opacity: 0, y: 20 }}

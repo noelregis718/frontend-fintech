@@ -1192,17 +1192,18 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                 <div className="p-2 bg-indigo-100 text-indigo-600 rounded-lg">
                   <MessageCircle className="w-6 h-6" />
                 </div>
-                <div>
-                  <h1 className="text-xl font-bold text-gray-800">AI Financial Advisor</h1>
-                  <p className="text-sm text-gray-500">Your personal CFO assistant</p>
-                </div>
-                <div className="flex items-center gap-4">
-                  {/* Clarity Credits (C2) summary */}
-                  <div className="hidden md:flex flex-col text-xs text-gray-500">
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-gray-700">
-                        Clarity Credits
-                      </span>
+                <div className="flex-1">
+                  <div className="flex items-center gap-3">
+                    <h1 className="text-xl font-bold text-gray-800">AI Financial Advisor</h1>
+                    {/* Clarity Credits on the same line as Advisor */}
+                    <span className="hidden md:inline font-semibold text-gray-700 text-sm">
+                      Clarity Credits
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-2 mt-1">
+                    <p className="text-sm text-gray-500">Your personal CFO assistant</p>
+                    {/* Buttons on the same line as Assistant */}
+                    <div className="hidden md:flex items-center gap-2">
                       {creditPackages && creditPackages.length > 0 && (
                         <button
                           type="button"
@@ -1237,17 +1238,16 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                         </button>
                       )}
                     </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-4">
+                  {/* Error states */}
+                  <div className="hidden md:flex flex-col text-xs text-gray-500">
                     {creditLoading && (
                       <span>Loading credits…</span>
                     )}
                     {!creditLoading && creditError && (
                       <span className="text-red-500">Credits unavailable</span>
-                    )}
-                    {!creditLoading && !creditError && creditBalance && (
-                      <span>
-                        {creditBalance.conversationsRemaining ?? creditBalance.balance} left •
-                        Lifetime used {creditBalance.lifetimeSpent ?? 0}
-                      </span>
                     )}
                     {creditAnalyticsLoading && (
                       <span>Loading usage analytics…</span>
@@ -1255,14 +1255,6 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                     {!creditAnalyticsLoading && creditAnalyticsError && (
                       <span className="text-red-500">{creditAnalyticsError}</span>
                     )}
-                    {!creditAnalyticsLoading && !creditAnalyticsError && creditAnalytics && (
-                      <span>
-                        {creditAnalytics.totalConversations ?? 0} conversations •{" "}
-                        {creditAnalytics.totalExchanges ?? 0} exchanges • est $
-                        {creditAnalytics.estimatedCostPerExchange ?? "0.00"}/exchange
-                      </span>
-                    )}
-                    {/* Packages and history are now shown in modal popups, not inline */}
                   </div>
                   <Button
                     type="button"
@@ -1898,15 +1890,12 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                           </div>
                           <span className="text-gray-600">
                             {pkg.credits} convos • ${pkg.priceUsd}
-                          </span>
-                          <div className="flex items-center justify-between mt-0.5">
-                            <span className="text-[10px] text-gray-500">
-                              ${pkg.pricePerCredit}/credit
                             </span>
                             {purchasingPackageId === pkg.id && (
+                            <div className="mt-0.5">
                               <span className="text-[10px] text-indigo-600">Processing...</span>
-                            )}
                           </div>
+                          )}
                         </button>
                       ))}
                     {!creditPackagesLoading &&

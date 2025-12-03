@@ -7,7 +7,7 @@ import { FixedSizeList as List } from 'react-window';
 import { Badge } from '../components/ui/badge';
 import { Checkbox } from '../components/ui/checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
-import { CreditCard, ArrowUpRight, ArrowDownRight, Filter, Scissors, Search } from 'lucide-react';
+import { CreditCard, ArrowUpRight, ArrowDownRight, Filter, Scissors, Search, Building2 } from 'lucide-react';
 import { format } from 'date-fns';
 import { TransactionService } from '../services/api/transactionService';
 import { Input } from '../components/ui/input';
@@ -291,13 +291,14 @@ export default function TransactionsPage() {
                     <TableHead>Date</TableHead>
                     <TableHead>Description</TableHead>
                     <TableHead>Category</TableHead>
+                    <TableHead>Bank Account</TableHead>
                     <TableHead className="text-right">Amount</TableHead>
                     <TableHead className="text-center">Tax Deductible</TableHead>
                     <TableHead className="text-center">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  <List height={400} itemCount={transactions.length} itemSize={56} width={'100%'}>
+                  <List height={400} itemCount={transactions.length} itemSize={72} width={'100%'}>
                     {({ index, style }) => {
                       const tx = transactions[index];
                       return (
@@ -320,6 +321,25 @@ export default function TransactionsPage() {
                             <Badge variant="secondary" className={`${getCategoryColor(tx.category)} capitalize`}>
                               {formatCategoryName(tx.category)}
                             </Badge>
+                          </TableCell>
+                          <TableCell>
+                            {(tx.institution_name || tx.account_name) ? (
+                              <div className="flex flex-col gap-0.5">
+                                {tx.institution_name && (
+                                  <div className="flex items-center gap-1.5 text-xs text-gray-700">
+                                    <Building2 className="w-3 h-3 text-gray-500" />
+                                    <span className="font-medium">{tx.institution_name}</span>
+                                  </div>
+                                )}
+                                {tx.account_name && (
+                                  <div className="text-xs text-gray-500 ml-4">
+                                    {tx.account_name}
+                                  </div>
+                                )}
+                              </div>
+                            ) : (
+                              <span className="text-xs text-gray-400">—</span>
+                            )}
                           </TableCell>
                           <TableCell className={`text-right font-semibold ${(tx.type === 'income' || tx.type === 'credit') ? 'text-green-600' : 'text-gray-800'}`}>
                             {(tx.type === 'income' || tx.type === 'credit') ? '+' : '-'}${typeof tx.amount === 'number' ? tx.amount.toFixed(2) : parseFloat(tx.amount || 0).toFixed(2)}

@@ -6,6 +6,7 @@ import {
   DollarSign,
   Calendar,
   Building,
+  Building2,
   Tag,
   TrendingUp,
   TrendingDown,
@@ -218,6 +219,16 @@ export default function SearchResults({
                         <div className="flex items-center gap-1">
                           <Tag className="w-4 h-4" />
                           <span>{transaction.tags.join(', ')}</span>
+                        </div>
+                      )}
+
+                      {(transaction.institution_name || transaction.account_name) && (
+                        <div className="flex items-center gap-1">
+                          <Building2 className="w-4 h-4 text-blue-600" />
+                          <span className="font-medium text-blue-700">
+                            {transaction.institution_name || transaction.account_name}
+                            {transaction.institution_name && transaction.account_name && ` • ${transaction.account_name}`}
+                          </span>
                         </div>
                       )}
                     </div>
