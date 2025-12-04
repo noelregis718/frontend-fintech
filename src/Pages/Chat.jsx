@@ -1588,64 +1588,6 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                           <p className="text-sm text-gray-600">
                             Manage and inspect how your Clarity credits are being used across conversations.
                           </p>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            onClick={handleInitializeCredits}
-                            disabled={initializingCredits}
-                            className="whitespace-nowrap"
-                          >
-                            {initializingCredits ? 'Initializing…' : 'Initialize credits'}
-                          </Button>
-                        </div>
-                        {initializeCreditsError && (
-                          <p className="text-xs text-red-600">
-                            {initializeCreditsError}
-                          </p>
-                        )}
-
-                        {/* Admin: Bonus credits */}
-                        <div className="mt-2 rounded-lg border border-purple-100 bg-purple-50 px-4 py-3 text-xs flex flex-col gap-2">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <p className="font-semibold text-purple-800">
-                              Admin: Add bonus credits to this account
-                            </p>
-                            {authUser?.id && (
-                              <p className="text-[11px] text-purple-700">
-                                User ID: {authUser.id}
-                              </p>
-                            )}
-                          </div>
-                          <div className="flex flex-wrap items-center gap-2">
-                            <input
-                              type="number"
-                              className="w-24 rounded-md border border-purple-200 px-2 py-1 text-xs"
-                              placeholder="Amount"
-                              value={bonusAmount}
-                              onChange={(e) => setBonusAmount(e.target.value)}
-                            />
-                            <input
-                              type="text"
-                              className="flex-1 min-w-[140px] rounded-md border border-purple-200 px-2 py-1 text-xs"
-                              placeholder="Reason (optional)"
-                              value={bonusReason}
-                              onChange={(e) => setBonusReason(e.target.value)}
-                            />
-                            <Button
-                              size="xs"
-                              variant="outline"
-                              disabled={bonusSubmitting}
-                              onClick={handleAddBonusCredits}
-                              className="text-xs"
-                            >
-                              {bonusSubmitting ? 'Adding…' : 'Add bonus'}
-                            </Button>
-                          </div>
-                          {bonusError && (
-                            <p className="text-[11px] text-red-600">
-                              {bonusError}
-                            </p>
-                          )}
                         </div>
 
                         {/* Current conversation usage */}
@@ -1685,18 +1627,6 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                                     <span className="text-[11px] text-indigo-700">Remaining</span>
                                     <span className="text-sm font-semibold text-indigo-900">
                                       {conversationCredits.remainingExchanges}
-                                    </span>
-                                  </div>
-                                  <div className="flex flex-col">
-                                    <span className="text-[11px] text-indigo-700">Tokens used</span>
-                                    <span className="text-sm font-semibold text-indigo-900">
-                                      {conversationCredits.totalTokensUsed}
-                                    </span>
-                                  </div>
-                                  <div className="flex flex-col">
-                                    <span className="text-[11px] text-indigo-700">Credits used</span>
-                                    <span className="text-sm font-semibold text-indigo-900">
-                                      {conversationCredits.creditsUsed}
                                     </span>
                                   </div>
                                   <div className="flex flex-col">
@@ -1743,28 +1673,6 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                             <p className="text-xs text-gray-500">Total exchanges</p>
                             <p className="text-lg font-semibold text-gray-900">
                               {creditAnalytics.totalExchanges}
-                            </p>
-                          </div>
-                          <div className="rounded-lg border border-gray-200 bg-gray-50 px-4 py-3">
-                            <p className="text-xs text-gray-500">Total tokens used</p>
-                            <p className="text-lg font-semibold text-gray-900">
-                              {creditAnalytics.totalTokensUsed}
-                            </p>
-                          </div>
-                          <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2">
-                            <p className="text-xs text-gray-500">Voice vs text exchanges</p>
-                            <p className="text-sm font-semibold text-gray-900">
-                              {creditAnalytics.voiceExchanges} voice •{" "}
-                              {creditAnalytics.textExchanges} text
-                            </p>
-                            <p className="text-xs text-gray-500">
-                              Voice ratio {creditAnalytics.voiceRatio}
-                            </p>
-                          </div>
-                          <div className="rounded-lg border border-gray-200 bg-gray-50 px-3 py-2">
-                            <p className="text-xs text-gray-500">Est. cost per exchange</p>
-                            <p className="text-lg font-semibold text-gray-900">
-                              ${creditAnalytics.estimatedCostPerExchange}
                             </p>
                           </div>
                         </div>
@@ -1922,7 +1830,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
             onClick={() => setShowCreditHistory(false)}
           >
             <div
-              className="w-[95vw] max-w-md bg-white border border-gray-200 rounded-xl shadow-2xl max-h-[80vh] flex flex-col"
+              className="w-[95vw] max-w-2xl bg-white border border-gray-200 rounded-xl shadow-2xl max-h-[80vh] flex flex-col"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between p-4 border-b border-gray-200">
@@ -1951,35 +1859,81 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                     {!creditHistoryLoading &&
                       !creditHistoryError &&
                       creditHistory &&
-                      creditHistory.map((txn) => (
-                        <div
-                          key={txn.id}
-                          className="flex items-center justify-between text-[11px] text-gray-700 bg-white border border-gray-200 rounded-md px-2 py-1"
-                        >
-                          <div className="flex flex-col">
-                            <span className="font-medium capitalize">
-                              {txn.type?.replace(/_/g, " ") || "transaction"}
-                            </span>
-                            <span className="text-[10px] text-gray-500 line-clamp-1">
-                              {txn.description}
-                            </span>
+                      creditHistory.map((txn) => {
+                        const txnDate = txn.createdAt ? new Date(txn.createdAt) : null;
+                        const dateStr = txnDate ? txnDate.toLocaleDateString('en-US', { 
+                          month: 'short', 
+                          day: 'numeric', 
+                          year: 'numeric' 
+                        }) : '';
+                        const timeStr = txnDate ? txnDate.toLocaleTimeString('en-US', { 
+                          hour: '2-digit', 
+                          minute: '2-digit',
+                          hour12: true 
+                        }) : '';
+                        const conversationId = txn.conversationId || txn.conversation_id || null;
+                        const balanceAfter = txn.balanceAfter || txn.balance_after || null;
+                        const priceUsd = txn.priceUsd || txn.price_usd || null;
+                        
+                        return (
+                          <div
+                            key={txn.id}
+                            className="bg-white border border-gray-200 rounded-lg px-3 py-2.5 space-y-2 hover:bg-gray-50 transition-colors"
+                          >
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2 mb-1">
+                                  <span className="font-semibold text-sm text-gray-900 capitalize">
+                                    {txn.type?.replace(/_/g, " ") || "Transaction"}
+                                  </span>
+                                  {conversationId && (
+                                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 font-medium">
+                                      Chat: {conversationId.slice(0, 8)}...
+                                    </span>
+                                  )}
+                                </div>
+                                <p className="text-xs text-gray-600 mb-1.5">
+                                  {txn.description || 'No description available'}
+                                </p>
+                                <div className="flex flex-wrap items-center gap-3 text-[10px] text-gray-500">
+                                  <div className="flex items-center gap-1">
+                                    <span className="font-medium">Date:</span>
+                                    <span>{dateStr}</span>
+                                  </div>
+                                  <div className="flex items-center gap-1">
+                                    <span className="font-medium">Time:</span>
+                                    <span>{timeStr}</span>
+                                  </div>
+                                  {balanceAfter != null && (
+                                    <div className="flex items-center gap-1">
+                                      <span className="font-medium">Balance after:</span>
+                                      <span className="text-gray-700">{balanceAfter}</span>
+                                    </div>
+                                  )}
+                                  {priceUsd != null && (
+                                    <div className="flex items-center gap-1">
+                                      <span className="font-medium">Price:</span>
+                                      <span className="text-gray-700">${priceUsd}</span>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="flex flex-col items-end flex-shrink-0">
+                                <span
+                                  className={`text-base font-bold ${
+                                    txn.amount < 0 ? "text-red-600" : "text-emerald-600"
+                                  }`}
+                                >
+                                  {txn.amount > 0 ? `+${txn.amount}` : txn.amount}
+                                </span>
+                                <span className="text-[10px] text-gray-400 mt-0.5">
+                                  credits
+                                </span>
+                              </div>
+                            </div>
                           </div>
-                          <div className="flex flex-col items-end">
-                            <span
-                              className={
-                                txn.amount < 0 ? "text-red-600" : "text-green-600"
-                              }
-                            >
-                              {txn.amount > 0 ? `+${txn.amount}` : txn.amount}
-                            </span>
-                            <span className="text-[10px] text-gray-400">
-                              {txn.createdAt
-                                ? new Date(txn.createdAt).toLocaleDateString()
-                                : ""}
-                            </span>
-                          </div>
-                        </div>
-                      ))}
+                        );
+                      })}
                     {!creditHistoryLoading &&
                       !creditHistoryError &&
                       creditHistory &&

@@ -22,7 +22,9 @@ import {
   X,
   Scissors,
   Search,
-  Building2
+  Building2,
+  Eye,
+  EyeOff
 } from "lucide-react";
 import { useFinancialDataContext } from '../../contexts/FinancialDataContext';
 import { createPortal } from 'react-dom';
@@ -96,6 +98,9 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
   const [popupEditForm, setPopupEditForm] = React.useState({ amount: '', description: '', merchant: '', category: '' });
   const [popupTxLoading, setPopupTxLoading] = React.useState(false);
   const [popupTransactions, setPopupTransactions] = React.useState([]);
+  const [showSpendingByCategory, setShowSpendingByCategory] = React.useState(true);
+  const [popupDaysFilter, setPopupDaysFilter] = React.useState(30);
+  const [popupSearchTerm, setPopupSearchTerm] = React.useState('');
 
   const handleBulkTaxDeductible = async (value) => {
     try {
@@ -641,6 +646,46 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
     }
   }, [allowedAccountIds, allowedItemIds, passedTransactions, syncAndFetchTransactions]);
 
+  // Helper to get modal transactions filtered by timeframe and search term
+  const getPopupFilteredTransactions = () => {
+    const baseList = Array.isArray(displayTransactions) ? displayTransactions : [];
+    if (!baseList.length) return [];
+
+    // Timeframe filter
+    let filtered = baseList;
+    if (popupDaysFilter && popupDaysFilter > 0) {
+      const now = new Date();
+      const cutoffTime = now.getTime() - popupDaysFilter * 24 * 60 * 60 * 1000;
+      filtered = filtered.filter(tx => {
+        const rawDate = tx.date || tx.createdAt || tx.transaction_date;
+        if (!rawDate) return false;
+        const d = new Date(rawDate);
+        if (Number.isNaN(d.getTime())) return false;
+        return d.getTime() >= cutoffTime;
+      });
+    }
+
+    // Text search filter
+    const term = popupSearchTerm.trim().toLowerCase();
+    if (term) {
+      filtered = filtered.filter(tx => {
+        const fields = [
+          tx.description,
+          tx.merchant,
+          tx.category,
+          tx.category_name,
+          tx.institution_name,
+          tx.account_name
+        ];
+        return fields.some(
+          f => typeof f === 'string' && f.toLowerCase().includes(term)
+        );
+      });
+    }
+
+    return filtered;
+  };
+
   return (
     <>
       <Card className="border-0 shadow-sm bg-white">
@@ -792,58 +837,112 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
                 <h3 className="text-sm font-semibold text-gray-900">All Transactions</h3>
               </div>
               <div className="flex items-center gap-3">
-                <button
-                  onClick={onAdvancedSearch}
-                  className="text-[11px] text-gray-600 hover:text-indigo-600 focus:outline-none inline-flex items-center gap-1"
-                >
-                  <Search className="w-3.5 h-3.5" /> Advanced Search
-                </button>
-                <button
-                  onClick={() => setShowBulkModal(true)}
-                  className="text-[11px] text-gray-600 hover:text-indigo-600 focus:outline-none inline-flex items-center gap-1"
-                >
-                  Bulk Updates
-                </button>
+                {/* Timeframe filter for modal transactions - matches app dropdown style */}
+                <div className="flex items-center gap-2 text-[11px] text-gray-600">
+                  <span className="whitespace-nowrap">Timeframe</span>
+                  <Select
+                    value={String(popupDaysFilter)}
+                    onValueChange={(value) => setPopupDaysFilter(Number(value) || 30)}
+                  >
+                    <SelectTrigger className="h-8 px-2 py-1 rounded-md border-gray-300 bg-white shadow-sm text-[11px] min-w-[110px]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent className="text-[11px]">
+                      <SelectItem value="7">Last 7 days</SelectItem>
+                      <SelectItem value="15">Last 15 days</SelectItem>
+                      <SelectItem value="30">Last 30 days</SelectItem>
+                      <SelectItem value="45">Last 45 days</SelectItem>
+                      <SelectItem value="90">Last 90 days</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                {/* Search within timeframe */}
+                <div className="flex items-center gap-2 text-[11px] text-gray-600">
+                  <span className="hidden md:inline whitespace-nowrap">Search</span>
+                  <div className="relative">
+                    <Search className="w-3 h-3 text-gray-400 absolute left-2 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={popupSearchTerm}
+                      onChange={(e) => setPopupSearchTerm(e.target.value)}
+                      placeholder="e.g. Uber"
+                      className="h-8 pl-5 pr-2 py-1 border border-gray-300 rounded-md bg-white text-[11px] focus:outline-none focus:ring-1 focus:ring-indigo-500 min-w-[120px]"
+                    />
+                  </div>
+                </div>
                 <button onClick={() => setShowAll(false)} className="p-1 text-gray-500 hover:text-gray-700 focus:outline-none">
                   <X className="w-4 h-4" />
                 </button>
               </div>
             </div>
-            {displayTransactions.length > 0 && (
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3 p-4 border-b border-gray-200 flex-shrink-0">
-                <div className="rounded-lg bg-gray-50 p-3">
-                  <p className="text-xs text-gray-500">Total Transactions</p>
-                  <p className="text-sm font-semibold text-gray-900">{displayTransactions.length}</p>
-                </div>
-                <div className="rounded-lg bg-emerald-50 p-3">
-                  <p className="text-xs text-emerald-700">Total Income</p>
-                  <p className="text-sm font-semibold text-emerald-700">${displayTransactions
-                    .filter(tx => (tx.type || '').toLowerCase().includes('income') || (tx.type || '').toLowerCase().includes('credit'))
-                    .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0)
-                    .toLocaleString()}</p>
-                </div>
-                <div className="rounded-lg bg-rose-50 p-3">
-                  <p className="text-xs text-rose-700">Total Expenses</p>
-                  <p className="text-sm font-semibold text-rose-700">${displayTransactions
+            {(() => {
+              const popupFilteredTransactions = getPopupFilteredTransactions();
+              if (popupFilteredTransactions.length === 0) {
+                return null;
+              }
+
+              const totalIncome = popupFilteredTransactions
+                .filter(tx => (tx.type || '').toLowerCase().includes('income') || (tx.type || '').toLowerCase().includes('credit'))
+                .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
+
+              const totalExpenses = popupFilteredTransactions
+                .filter(tx => !(tx.type || '').toLowerCase().includes('income') && !(tx.type || '').toLowerCase().includes('credit'))
+                .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0);
+
+              const netCashFlow = totalIncome - totalExpenses;
+
+              const searchLabel = popupSearchTerm.trim();
+              const searchTotal = searchLabel
+                ? popupFilteredTransactions
                     .filter(tx => !(tx.type || '').toLowerCase().includes('income') && !(tx.type || '').toLowerCase().includes('credit'))
                     .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0)
-                    .toLocaleString()}</p>
+                : 0;
+
+              return (
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 p-4 border-b border-gray-200 flex-shrink-0">
+                  <div className="rounded-lg bg-gray-50 p-3">
+                    <p className="text-xs text-gray-500">Total Transactions</p>
+                    <p className="text-sm font-semibold text-gray-900">{popupFilteredTransactions.length}</p>
+                  </div>
+                  <div className="rounded-lg bg-emerald-50 p-3">
+                    <p className="text-xs text-emerald-700">Total Income</p>
+                    <p className="text-sm font-semibold text-emerald-700">
+                      ${totalIncome.toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="rounded-lg bg-rose-50 p-3">
+                    <p className="text-xs text-rose-700">Total Expenses</p>
+                    <p className="text-sm font-semibold text-rose-700">
+                      ${totalExpenses.toLocaleString()}
+                    </p>
+                  </div>
+                  <div className="rounded-lg bg-indigo-50 p-3">
+                    <p className="text-xs text-indigo-700">Net Cash Flow</p>
+                    <p className="text-sm font-semibold text-indigo-700">
+                      ${netCashFlow.toLocaleString()}
+                    </p>
+                  </div>
+                  {searchLabel && (
+                    <div className="rounded-lg bg-yellow-50 p-3 md:col-span-2">
+                      <p className="text-xs text-yellow-800">
+                        Total spent on "<span className="font-semibold">{searchLabel}</span>" in this timeframe
+                      </p>
+                      <p className="text-sm font-semibold text-yellow-800">
+                        ${searchTotal.toLocaleString()}
+                      </p>
+                    </div>
+                  )}
                 </div>
-                <div className="rounded-lg bg-indigo-50 p-3">
-                  <p className="text-xs text-indigo-700">Net Cash Flow</p>
-                  <p className="text-sm font-semibold text-indigo-700">${(displayTransactions
-                    .filter(tx => (tx.type || '').toLowerCase().includes('income') || (tx.type || '').toLowerCase().includes('credit'))
-                    .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0) - 
-                    displayTransactions
-                    .filter(tx => !(tx.type || '').toLowerCase().includes('income') && !(tx.type || '').toLowerCase().includes('credit'))
-                    .reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0)
-                  ).toLocaleString()}</p>
-                </div>
-              </div>
-            )}
-            {displayTransactions.length > 0 && (() => {
+              );
+            })()}
+            {(() => {
+              const popupFilteredTransactions = getPopupFilteredTransactions();
+              if (popupFilteredTransactions.length === 0) {
+                return null;
+              }
+
               // Calculate spending by category from real transactions
-              const categorySpending = displayTransactions.reduce((acc, tx) => {
+              const categorySpending = popupFilteredTransactions.reduce((acc, tx) => {
                 const category = tx.category || tx.category_name || 'Uncategorized';
                 const amount = Number(tx.amount) || 0;
                 if (!acc[category]) {
@@ -857,11 +956,37 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
                 .map(([category, amount]) => ({ category, amount }))
                 .sort((a, b) => b.amount - a.amount);
 
+              // When hidden, show only a small "View section" control without extra text
+              if (!showSpendingByCategory) {
+                return (
+                  <div className="px-4 py-2 border-b border-gray-200 bg-gray-50 flex items-center justify-end flex-shrink-0">
+                    <button
+                      onClick={() => setShowSpendingByCategory(true)}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-indigo-600 hover:text-indigo-700"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      View section
+                    </button>
+                  </div>
+                );
+              }
+
               return (
                 <div className="p-4 border-b border-gray-200 flex-shrink-0">
                   <div className="flex items-center justify-between">
                     <p className="text-sm font-medium text-gray-900">Spending by Category</p>
-                    <span className="text-xs text-gray-600">Total: ${Object.values(categorySpending).reduce((sum, amount) => sum + amount, 0).toLocaleString()}</span>
+                    <div className="flex items-center gap-3">
+                      <span className="text-xs text-gray-600">
+                        Total: ${Object.values(categorySpending).reduce((sum, amount) => sum + amount, 0).toLocaleString()}
+                      </span>
+                      <button
+                        onClick={() => setShowSpendingByCategory(false)}
+                        className="inline-flex items-center gap-1 text-[11px] text-gray-600 hover:text-indigo-600"
+                      >
+                        <EyeOff className="w-3 h-3" />
+                        Hide section
+                      </button>
+                    </div>
                   </div>
                   {categoryArray.length > 0 ? (
                     <ul className="mt-2 grid grid-cols-1 md:grid-cols-2 gap-2">
@@ -975,13 +1100,20 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
                 <div className="p-4 flex items-center gap-2 text-red-600">
                   <FileText className="w-4 h-4" /> {displayError}
                 </div>
-              ) : displayTransactions.length === 0 ? (
+              ) : (() => {
+                const popupFilteredTransactions = getPopupFilteredTransactions();
+
+                if (popupFilteredTransactions.length === 0) {
+                  return (
                 <div className="p-4 flex items-center gap-2 text-gray-500">
                   <FileText className="w-4 h-4" /> No transactions found.
                 </div>
-              ) : (
+                  );
+                }
+
+                return (
                 <ul className="divide-y divide-gray-200 min-h-0 pb-2">
-                  {displayTransactions.map((tx) => {
+                  {popupFilteredTransactions.map((tx) => {
                     const isCredit = (tx.type || '').toLowerCase() === 'credit';
                     const amount = Number(tx.amount) || 0;
                     const bankName = tx.institution_name || tx.account_name || null;
@@ -1070,7 +1202,8 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
                     );
                   })}
                 </ul>
-              )}
+                );
+              })()}
             </div>
             {popupSelected && (
               <div className="p-4 border-t border-gray-200 bg-gray-50">

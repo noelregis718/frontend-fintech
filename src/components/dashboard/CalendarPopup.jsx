@@ -14,6 +14,7 @@ import { useDashboardData } from '../../hooks/useDashboardData';
 import { useFinancialDataContext } from '../../contexts/FinancialDataContext';
 import apiClient from '../../services/api/apiClient';
 import userService from '../../services/api/userService';
+import { BillService } from '../../services/api/billService';
 
 const CalendarPopup = React.memo(function CalendarPopup({ 
   isOpen, 
@@ -40,6 +41,8 @@ const CalendarPopup = React.memo(function CalendarPopup({
   const [showDayDetailsModal, setShowDayDetailsModal] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
   const [userProfile, setUserProfile] = useState(null);
+  const [upcomingBills, setUpcomingBills] = useState([]);
+  const [upcomingBillsLoading, setUpcomingBillsLoading] = useState(false);
   
   // Real data hooks (same pattern as CashFlow page)
   const { isAuthenticated } = useAuth();
@@ -160,6 +163,16 @@ const CalendarPopup = React.memo(function CalendarPopup({
       combined.push(...financialBills);
     }
     
+    // Add upcoming bills for current month only (compute current month locally)
+    const todayLocal = new Date();
+    const isCurrentMonthLocal =
+      currentDate.getMonth() === todayLocal.getMonth() &&
+      currentDate.getFullYear() === todayLocal.getFullYear();
+    if (isCurrentMonthLocal && Array.isArray(upcomingBills) && upcomingBills.length > 0) {
+      console.log('🔍 CalendarPopup: Adding upcoming bills for current month:', upcomingBills);
+      combined.push(...upcomingBills);
+    }
+    
     // Remove duplicates based on id
     const unique = combined.filter((bill, index, self) => 
       index === self.findIndex(b => b.id === bill.id)
@@ -167,7 +180,7 @@ const CalendarPopup = React.memo(function CalendarPopup({
     
     console.log('🔍 CalendarPopup: Final allBills array:', unique.length, 'bills:', unique);
     return unique;
-  }, [directBills, billsDataRaw, financialBills]);
+  }, [directBills, billsDataRaw, financialBills, upcomingBills, currentDate]);
 
   const allGoals = useMemo(() => {
     const combined = [
@@ -525,6 +538,56 @@ const CalendarPopup = React.memo(function CalendarPopup({
   const isCurrentMonth = currentDate.getMonth() === today.getMonth() && 
                         currentDate.getFullYear() === today.getFullYear();
 
+  // Fetch upcoming bills for current month only
+  React.useEffect(() => {
+    if (!isAuthenticated || !isOpen) return;
+    
+    // Only fetch upcoming bills if viewing the current month
+    if (isCurrentMonth) {
+      const fetchUpcomingBills = async () => {
+        setUpcomingBillsLoading(true);
+        try {
+          console.log('🔄 CalendarPopup: Fetching upcoming bills for current month...');
+          const daysInMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0).getDate();
+          const daysRemaining = daysInMonth - today.getDate() + 1;
+          const response = await BillService.getUpcomingBills({ days: Math.max(daysRemaining, 30) });
+          
+          let bills = [];
+          if (response.data && response.data.success) {
+            if (Array.isArray(response.data.data)) {
+              bills = response.data.data;
+            } else if (Array.isArray(response.data.data.bills)) {
+              bills = response.data.data.bills;
+            } else if (Array.isArray(response.data.data.results)) {
+              bills = response.data.data.results;
+            }
+          }
+          
+          // Filter to only include bills within the current month
+          const monthStart = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
+          const monthEnd = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0, 23, 59, 59);
+          bills = bills.filter(bill => {
+            const due = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
+            return due >= monthStart && due <= monthEnd;
+          });
+          
+          console.log('✅ CalendarPopup: Processed upcoming bills for current month:', bills.length, bills);
+          setUpcomingBills(bills);
+        } catch (error) {
+          console.error('❌ CalendarPopup: Error fetching upcoming bills:', error);
+          setUpcomingBills([]);
+        } finally {
+          setUpcomingBillsLoading(false);
+        }
+      };
+      
+      fetchUpcomingBills();
+    } else {
+      // Clear upcoming bills when viewing other months
+      setUpcomingBills([]);
+    }
+  }, [isAuthenticated, isOpen, isCurrentMonth, currentDate]);
+
   // Helper function to calculate filtered counts for the current month
   const getFilteredMonthCounts = React.useMemo(() => {
     const viewingMonth = currentDate.getMonth();
@@ -573,6 +636,57 @@ const CalendarPopup = React.memo(function CalendarPopup({
     return result;
   }, [currentDate, allBills, allGoals, allTransactions, derivedData]);
 
+  // Helper to determine if a transaction is income (matches CashFlow detection)
+  const isIncomeTransaction = (tx) => {
+    const raw = Number(tx.amount || 0) || 0;
+    const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+    const description = String(tx.description || tx.merchant || tx.name || '').toLowerCase();
+
+    // Strong income signals from type
+    if (type === 'income' || type === 'credit' || type === 'deposit' || type === 'refund') {
+      return true;
+    }
+    // Strong expense signals from type
+    if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase' || type === 'withdrawal') {
+      return false;
+    }
+
+    // Look for income keywords
+    if (
+      description.includes('deposit') ||
+      description.includes('salary') ||
+      description.includes('payroll') ||
+      description.includes('paycheck') ||
+      description.includes('income') ||
+      description.includes('refund') ||
+      description.includes('interest') ||
+      description.includes('dividend') ||
+      description.includes('transfer in') ||
+      description.includes('credit')
+    ) {
+      return true;
+    }
+
+    // Look for expense keywords
+    if (
+      description.includes('purchase') ||
+      description.includes('payment') ||
+      description.includes('bill') ||
+      description.includes('fee') ||
+      description.includes('charge') ||
+      description.includes('withdrawal') ||
+      description.includes('debit')
+    ) {
+      return false;
+    }
+
+    // Fallback: Plaid often represents income as negative amounts
+    if (raw < 0) return true;
+
+    // Default to expense if uncertain
+    return false;
+  };
+
   // Helper to fetch full, typed details for the selected day (for modal)
   const getDetailedEventsForSelectedDay = React.useCallback(() => {
     if (!selectedDay) return { bills: [], goals: [], transactions: [], receipts: [], creditsTotal: 0, debitsTotal: 0 };
@@ -601,15 +715,16 @@ const CalendarPopup = React.memo(function CalendarPopup({
       return d >= dayStart && d <= dayEnd;
     });
 
-    // Totals by credit/debit using normalized sign
-    let creditsTotal = 0; let debitsTotal = 0;
+    // Totals by credit/debit using normalized sign and improved classification
+    let creditsTotal = 0;
+    let debitsTotal = 0;
     transactionsForDay.forEach(tx => {
       const raw = Number(tx.amount || 0) || 0;
-      const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
-      let signed = raw;
-      if (type === 'credit' || type === 'income' || type === 'deposit') signed = Math.abs(raw);
-      else if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'withdrawal') signed = -Math.abs(raw);
-      if (signed >= 0) creditsTotal += Math.abs(signed); else debitsTotal += Math.abs(signed);
+      if (isIncomeTransaction(tx)) {
+        creditsTotal += Math.abs(raw);
+      } else {
+        debitsTotal += Math.abs(raw);
+      }
     });
     // Bills, goals, receipts treated as debits
     const addAmount = (n) => { if (n > 0) debitsTotal += n; };
@@ -919,10 +1034,13 @@ const CalendarPopup = React.memo(function CalendarPopup({
                                 <div className="mb-4">
                                   <div className="text-sm text-gray-600">Totals</div>
                                   <div className="flex items-baseline gap-4">
-                                    <div className="text-xl font-bold text-green-600">+{formatCurrency(details.creditsTotal)}</div>
-                                    <div className="text-xl font-bold text-red-600">-{formatCurrency(details.debitsTotal)}</div>
-                                    <div className="text-xl font-bold text-indigo-700">{formatCurrency(details.creditsTotal - details.debitsTotal)}</div>
-                            </div>
+                                    <div className="text-xl font-bold text-green-600">
+                                      +{formatCurrency(details.creditsTotal)}
+                                    </div>
+                                    <div className="text-xl font-bold text-red-600">
+                                      -{formatCurrency(details.debitsTotal)}
+                                    </div>
+                                  </div>
                                 </div>
                               );
                             })()}
@@ -1034,29 +1152,35 @@ const CalendarPopup = React.memo(function CalendarPopup({
                                 const { transactions: transactionsForDay } = getDetailedEventsForSelectedDay();
                                 return transactionsForDay.length > 0 ? (
                                   <div className="bg-white p-4 rounded-lg border border-blue-200">
-                                    <div className="flex items-center gap-2 mb-3">
-                                      <Receipt className="w-4 h-4 text-blue-500" />
-                                      <h4 className="font-semibold text-gray-900">Transactions ({transactionsForDay.length})</h4>
-                                      <div className="ml-auto text-xs text-gray-500">
-                                        {(() => {
-                                          const incomeCount = transactionsForDay.filter(tx => (Number(tx.amount) || 0) > 0).length;
-                                          const expenseCount = transactionsForDay.filter(tx => (Number(tx.amount) || 0) < 0).length;
-                                          return `${incomeCount} income, ${expenseCount} expenses`;
-                                        })()}
-                                      </div>
-                                    </div>
+                              <div className="flex items-center gap-2 mb-3">
+                                <Receipt className="w-4 h-4 text-blue-500" />
+                                <h4 className="font-semibold text-gray-900">Transactions ({transactionsForDay.length})</h4>
+                                <div className="ml-auto text-xs text-gray-500">
+                                  {(() => {
+                                    const incomeCount = transactionsForDay.filter(tx => isIncomeTransaction(tx)).length;
+                                    const expenseCount = transactionsForDay.length - incomeCount;
+                                    return `${incomeCount} income, ${expenseCount} expenses`;
+                                  })()}
+                                </div>
+                              </div>
                                     <div className="space-y-2 max-h-64 overflow-y-auto">
                                       {transactionsForDay.slice(0, 8).map((tx, index) => {
-                                        const amount = Math.abs(Number(tx.amount || 0));
-                                        const isIncome = (Number(tx.amount) || 0) > 0;
+                                        const rawAmount = Number(tx.amount || 0) || 0;
+                                        const isIncome = isIncomeTransaction(tx);
+                                        const amount = Math.abs(rawAmount);
                                         const category = tx.category || tx.category_name || tx.subcategory || 'Other';
                                         const accountName = tx.account_name || tx.accountName || 'Account';
                                         const merchant = tx.merchant || tx.name || tx.description || 'Transaction';
                                         
                                         return (
-                                          <div key={tx.id || index} className={`p-3 rounded-lg border-l-4 shadow-sm ${
-                                            isIncome ? 'border-l-green-400 bg-green-50' : 'border-l-blue-400 bg-blue-50'
-                                          }`}>
+                                          <div
+                                            key={tx.id || index}
+                                            className={`p-3 rounded-lg border-l-4 shadow-sm ${
+                                              isIncome
+                                                ? 'border-l-green-400 bg-green-50'
+                                                : 'border-l-red-400 bg-red-50'
+                                            }`}
+                                          >
                                             <div className="flex justify-between items-start">
                                               <div className="flex-1 min-w-0">
                                                 <div className="font-medium text-gray-900 text-sm truncate">
@@ -1074,10 +1198,13 @@ const CalendarPopup = React.memo(function CalendarPopup({
                                                 </div>
                                               </div>
                                               <div className="text-right ml-3">
-                                                <div className={`font-semibold text-sm ${
-                                                  isIncome ? 'text-green-600' : 'text-red-600'
-                                                }`}>
-                                                  {isIncome ? '+' : '-'}{formatCurrency(amount)}
+                                                <div
+                                                  className={`font-semibold text-sm ${
+                                                    isIncome ? 'text-green-600' : 'text-red-600'
+                                                  }`}
+                                                >
+                                                  {isIncome ? '+' : '-'}
+                                                  {formatCurrency(amount)}
                                                 </div>
                                                 {tx.isRecurring && (
                                                   <div className="text-xs text-purple-600 mt-1">
@@ -1100,20 +1227,37 @@ const CalendarPopup = React.memo(function CalendarPopup({
                                         </div>
                                       )}
                                       <div className="border-t pt-3 mt-3">
-                                        <div className="grid grid-cols-2 gap-4 text-sm">
-                                          <div className="text-center">
-                                            <div className="text-xs text-gray-500">Total Income</div>
-                                            <div className="font-semibold text-green-600">
-                                              +{formatCurrency(transactionsForDay.filter(tx => (Number(tx.amount) || 0) > 0).reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0))}
+                                        {(() => {
+                                          const incomeTotal = transactionsForDay
+                                            .filter(tx => isIncomeTransaction(tx))
+                                            .reduce(
+                                              (sum, tx) => sum + Math.abs(Number(tx.amount) || 0),
+                                              0
+                                            );
+                                          const expenseTotal = transactionsForDay
+                                            .filter(tx => !isIncomeTransaction(tx))
+                                            .reduce(
+                                              (sum, tx) => sum + Math.abs(Number(tx.amount) || 0),
+                                              0
+                                            );
+
+                                          return (
+                                            <div className="grid grid-cols-2 gap-4 text-sm">
+                                              <div className="text-center">
+                                                <div className="text-xs text-gray-500">Total Income</div>
+                                                <div className="font-semibold text-green-600">
+                                                  +{formatCurrency(incomeTotal)}
+                                                </div>
+                                              </div>
+                                              <div className="text-center">
+                                                <div className="text-xs text-gray-500">Total Expenses</div>
+                                                <div className="font-semibold text-red-600">
+                                                  -{formatCurrency(expenseTotal)}
+                                                </div>
+                                              </div>
                                             </div>
-                                          </div>
-                                          <div className="text-center">
-                                            <div className="text-xs text-gray-500">Total Expenses</div>
-                                            <div className="font-semibold text-red-600">
-                                              {formatCurrency(Math.abs(transactionsForDay.filter(tx => (Number(tx.amount) || 0) < 0).reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0)))}
-                                            </div>
-                                          </div>
-                                        </div>
+                                          );
+                                        })()}
                                         <div className="flex justify-between items-center text-sm font-semibold mt-3 pt-3 border-t">
                                           <span className="text-gray-900">Net Transactions:</span>
                                           <span className={`${
@@ -1458,16 +1602,22 @@ const CalendarPopup = React.memo(function CalendarPopup({
                                     </div>
                                     <div className="space-y-2 max-h-64 overflow-y-auto">
                                       {transactionsForDay.slice(0, 8).map((tx, index) => {
-                                        const amount = Math.abs(Number(tx.amount || 0));
-                                        const isIncome = (Number(tx.amount) || 0) > 0;
+                                        const rawAmount = Number(tx.amount || 0) || 0;
+                                        const isIncome = isIncomeTransaction(tx);
+                                        const amount = Math.abs(rawAmount);
                                         const category = tx.category || tx.category_name || tx.subcategory || 'Other';
                                         const accountName = tx.account_name || tx.accountName || 'Account';
                                         const merchant = tx.merchant || tx.name || tx.description || 'Transaction';
                                         
                                         return (
-                                          <div key={tx.id || index} className={`p-3 rounded-lg border-l-4 shadow-sm ${
-                                            isIncome ? 'border-l-green-400 bg-green-50' : 'border-l-blue-400 bg-blue-50'
-                                          }`}>
+                                          <div
+                                            key={tx.id || index}
+                                            className={`p-3 rounded-lg border-l-4 shadow-sm ${
+                                              isIncome
+                                                ? 'border-l-green-400 bg-green-50'
+                                                : 'border-l-red-400 bg-red-50'
+                                            }`}
+                                          >
                                             <div className="flex justify-between items-start">
                                               <div className="flex-1 min-w-0">
                                                 <div className="font-medium text-gray-900 text-sm truncate">
@@ -1485,10 +1635,13 @@ const CalendarPopup = React.memo(function CalendarPopup({
                                                 </div>
                                               </div>
                                               <div className="text-right ml-3">
-                                                <div className={`font-semibold text-sm ${
-                                                  isIncome ? 'text-green-600' : 'text-red-600'
-                                                }`}>
-                                                  {isIncome ? '+' : '-'}{formatCurrency(amount)}
+                                                <div
+                                                  className={`font-semibold text-sm ${
+                                                    isIncome ? 'text-green-600' : 'text-red-600'
+                                                  }`}
+                                                >
+                                                  {isIncome ? '+' : '-'}
+                                                  {formatCurrency(amount)}
                                                 </div>
                                                 {tx.isRecurring && (
                                                   <div className="text-xs text-purple-600 mt-1">
@@ -1511,20 +1664,37 @@ const CalendarPopup = React.memo(function CalendarPopup({
                                         </div>
                                       )}
                                       <div className="border-t pt-3 mt-3">
-                                        <div className="grid grid-cols-2 gap-4 text-sm">
-                                          <div className="text-center">
-                                            <div className="text-xs text-gray-500">Total Income</div>
-                                            <div className="font-semibold text-green-600">
-                                              +{formatCurrency(transactionsForDay.filter(tx => (Number(tx.amount) || 0) > 0).reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0))}
+                                        {(() => {
+                                          const incomeTotal = transactionsForDay
+                                            .filter(tx => isIncomeTransaction(tx))
+                                            .reduce(
+                                              (sum, tx) => sum + Math.abs(Number(tx.amount) || 0),
+                                              0
+                                            );
+                                          const expenseTotal = transactionsForDay
+                                            .filter(tx => !isIncomeTransaction(tx))
+                                            .reduce(
+                                              (sum, tx) => sum + Math.abs(Number(tx.amount) || 0),
+                                              0
+                                            );
+
+                                          return (
+                                            <div className="grid grid-cols-2 gap-4 text-sm">
+                                              <div className="text-center">
+                                                <div className="text-xs text-gray-500">Total Income</div>
+                                                <div className="font-semibold text-green-600">
+                                                  +{formatCurrency(incomeTotal)}
+                                                </div>
+                                              </div>
+                                              <div className="text-center">
+                                                <div className="text-xs text-gray-500">Total Expenses</div>
+                                                <div className="font-semibold text-red-600">
+                                                  -{formatCurrency(expenseTotal)}
+                                                </div>
+                                              </div>
                                             </div>
-                                          </div>
-                                          <div className="text-center">
-                                            <div className="text-xs text-gray-500">Total Expenses</div>
-                                            <div className="font-semibold text-red-600">
-                                              {formatCurrency(Math.abs(transactionsForDay.filter(tx => (Number(tx.amount) || 0) < 0).reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0)))}
-                                            </div>
-                                          </div>
-                                        </div>
+                                          );
+                                        })()}
                                         <div className="flex justify-between items-center text-sm font-semibold mt-3 pt-3 border-t">
                                           <span className="text-gray-900">Net Transactions:</span>
                                           <span className={`${

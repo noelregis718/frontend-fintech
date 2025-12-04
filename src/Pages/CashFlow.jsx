@@ -1165,6 +1165,18 @@ export default function CashFlow() {
 
   // Removed old standalone tile calculations. Tiles now strictly derive from chart data below.
 
+  // Helper function to format date with ordinal suffix (1st, 2nd, 3rd, 4th, etc.)
+  const formatDateWithOrdinal = (date) => {
+    if (!date) return '';
+    const dateObj = date instanceof Date ? date : new Date(date);
+    if (isNaN(dateObj.getTime())) return '';
+    const day = dateObj.getDate();
+    const suffix = day % 10 === 1 && day % 100 !== 11 ? 'st' :
+                   day % 10 === 2 && day % 100 !== 12 ? 'nd' :
+                   day % 10 === 3 && day % 100 !== 13 ? 'rd' : 'th';
+    return `${day}${suffix}`;
+  };
+
   // Generate chart data from real backend data and forecast
   const chartData = React.useMemo(() => {
     console.log('🔍 CashFlow: Generating chart data with Plaid + backend');
@@ -1250,7 +1262,7 @@ export default function CashFlow() {
           running += buckets[k].net;
           return {
             date: buckets[k].dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-            day: (idx + 1).toString(),
+            day: formatDateWithOrdinal(buckets[k].dateObj),
             balance: Math.round(running),
             income: Math.round(buckets[k].income),
             expenses: Math.round(buckets[k].expenses),
@@ -1325,7 +1337,7 @@ export default function CashFlow() {
           running += buckets[k].net;
           return {
             date: buckets[k].dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-            day: (idx + 1).toString(),
+            day: formatDateWithOrdinal(buckets[k].dateObj),
             balance: Math.round(running),
             income: Math.round(buckets[k].income),
             expenses: Math.round(buckets[k].expenses),
@@ -1630,7 +1642,7 @@ export default function CashFlow() {
           return {
             date: event.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
             balance: Math.round(runningBalance),
-            day: (index + 1).toString(),
+            day: formatDateWithOrdinal(event.date),
             income: Math.round(event.dayIncome),
             expenses: Math.round(event.dayExpenses),
             events: event.events
@@ -1648,7 +1660,7 @@ export default function CashFlow() {
           return {
             date: event.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
             balance: Math.round(runningBalance),
-            day: (index + 1).toString(),
+            day: formatDateWithOrdinal(event.date),
             income: Math.round(event.dayIncome),
             expenses: Math.round(event.dayExpenses),
             events: event.events
@@ -1666,7 +1678,7 @@ export default function CashFlow() {
           return {
             date: event.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
             balance: Math.round(runningBalance),
-            day: (index + 1).toString(),
+            day: formatDateWithOrdinal(event.date),
             income: Math.round(event.dayIncome),
             expenses: Math.round(event.dayExpenses),
             events: event.events
@@ -1684,7 +1696,7 @@ export default function CashFlow() {
           return {
             date: event.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
             balance: Math.round(runningBalance),
-            day: (index + 1).toString(),
+            day: formatDateWithOrdinal(event.date),
             income: Math.round(event.dayIncome),
             expenses: Math.round(event.dayExpenses),
             events: event.events
@@ -1693,11 +1705,14 @@ export default function CashFlow() {
       }
       
       // Default for when forecast array exists but timeframe isn't one of the above
-      return balances.slice(0, daysToShow).map((item, index) => ({
-        date: item.date || new Date().toISOString().split('T')[0],
-        balance: Math.round(item.balance || item.runningBalance || item.amount || item.projected_balance || 0),
-        day: item.day || `Day ${index + 1}`
-      }));
+      return balances.slice(0, daysToShow).map((item, index) => {
+        const date = item.date ? new Date(item.date) : new Date(Date.now() + (index * 24 * 60 * 60 * 1000));
+        return {
+          date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+          balance: Math.round(item.balance || item.runningBalance || item.amount || item.projected_balance || 0),
+          day: formatDateWithOrdinal(date)
+        };
+      });
     }
 
     else {
@@ -1721,7 +1736,7 @@ export default function CashFlow() {
         return {
           date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
           balance: Math.round(runningBalance),
-          day: 'Today',
+          day: formatDateWithOrdinal(event.date),
           income: Math.round(event.dayIncome),
           expenses: Math.round(event.dayExpenses),
           events: event.events
@@ -1736,16 +1751,15 @@ export default function CashFlow() {
       
       return sequencedEvents.map((event, index) => {
         runningBalance += event.netChange;
-        const targetDate = new Date(Date.now() + (index * 24 * 60 * 60 * 1000));
-          return {
-          date: targetDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+        return {
+          date: event.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
           balance: Math.round(runningBalance),
-          day: targetDate.getDate().toString(),
+          day: formatDateWithOrdinal(event.date),
           income: Math.round(event.dayIncome),
           expenses: Math.round(event.dayExpenses),
           events: event.events
-          };
-        });
+        };
+      });
     }
     
     if (timeframe === '30') {
@@ -1806,12 +1820,12 @@ export default function CashFlow() {
     return Array.from({ length: daysToShow }, (_, index) => {
       const dayBalance = baseBalance + (dailyNetChange * (index + 1));
       const date = new Date(Date.now() + (index * 24 * 60 * 60 * 1000));
-        return {
-          date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
+      return {
+        date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
         balance: Math.round(dayBalance),
-        day: daysToShow <= 7 ? date.toLocaleDateString('en-US', { weekday: 'short' }) : `Day ${index + 1}`
-        };
-      });
+        day: formatDateWithOrdinal(date)
+      };
+    });
     }
   }, [forecastData, timeframe, allBills, allGoals, allTransactions, allReceipts, financialSummary, derivedData, dashboardSummary, allAnalytics, userProfile]);
 
@@ -2498,18 +2512,9 @@ export default function CashFlow() {
                       tickLine={false}
                       tick={{ fontSize: 11, fill: 'rgb(var(--muted-foreground))' }}
                       tickMargin={10}
-                      tickFormatter={(value, index) => {
-                        // For all timeframes, show day numbers (1, 2, 3, ...)
-                        if (value && typeof value === 'string' && !isNaN(parseInt(value))) {
-                          return value;
-                        }
-                        // For date strings, extract day number
-                        if (value && typeof value === 'string') {
-                          const dayMatch = value.match(/(\d+)/);
-                          return dayMatch ? dayMatch[1] : value;
-                        }
-                        // Return index + 1 for day numbers
-                        return (index + 1).toString();
+                      tickFormatter={(value) => {
+                        // Return the ordinal date directly (e.g., "30th", "31st", "5th")
+                        return value || '';
                       }}
                     />
                     <YAxis
@@ -2582,7 +2587,7 @@ export default function CashFlow() {
                       <ArrowUpRight className="w-3 h-3 text-white" />
                 </div>
                     <div>
-                      <h3 className="text-xs font-semibold text-green-800">Real Income</h3>
+                      <h3 className="text-xs font-semibold text-green-800">Income</h3>
                       <p className="text-[10px] text-green-600 leading-tight">Actual {timeframe === '1' ? 'daily' : timeframe === '7' ? 'weekly' : timeframe === '30' ? 'monthly' : timeframe === '90' ? 'quarterly' : 'yearly'} income</p>
                     </div>
                   </div>
@@ -2615,7 +2620,7 @@ export default function CashFlow() {
                       <ArrowDownRight className="w-3 h-3 text-white" />
                     </div>
                     <div>
-                      <h3 className="text-xs font-semibold text-red-800">Real Expenses</h3>
+                      <h3 className="text-xs font-semibold text-red-800">Expenses</h3>
                       <p className="text-[10px] text-red-600 leading-tight">Actual {timeframe === '1' ? 'daily' : timeframe === '7' ? 'weekly' : timeframe === '30' ? 'monthly' : timeframe === '90' ? 'quarterly' : 'yearly'} spending</p>
                     </div>
                   </div>
@@ -2649,7 +2654,7 @@ export default function CashFlow() {
                 <div className="flex items-center justify-between mb-2">
                   <div className="flex items-center gap-2">
                     <div>
-                      <h3 className="text-xs font-semibold text-blue-800">Real Net Cash Flow</h3>
+                      <h3 className="text-xs font-semibold text-blue-800">Net Cash Flow</h3>
                     </div>
                   </div>
                 </div>
