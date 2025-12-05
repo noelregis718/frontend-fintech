@@ -7,6 +7,7 @@ const navItems = [
   { label: "Features", path: "/features" },
   { label: "Pricing", path: "/pricing" },
   { label: "Contact", path: "/contact" },
+  { label: "About", path: "/about" },
 ];
 
 const Navbar1 = () => {
@@ -42,7 +43,7 @@ const Navbar1 = () => {
           <span className="text-lg font-semibold bg-gradient-to-r from-purple-600 to-purple-800 bg-clip-text text-transparent">Ankfin</span>
         </button>
 
-        <nav className="hidden md:flex items-center space-x-8 absolute left-1/2 transform -translate-x-1/2">
+        <nav className="hidden md:flex items-center space-x-8 absolute left-[45%] transform -translate-x-1/2">
           {navItems.map((item) => {
             const isActive = currentPath === item.path;
             return (

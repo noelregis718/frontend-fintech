@@ -75,43 +75,59 @@ export class ChatService {
 		try {
 			// Single API call to the documented endpoint
 			const response = await apiClient.get(endpoint);
-			console.log('✅ ChatService.getConversations - Success:', response.data);
+			console.log('✅ ChatService.getConversations - Raw response:', response);
+			console.log('✅ ChatService.getConversations - Response data:', response.data);
+			console.log('✅ ChatService.getConversations - Response data type:', typeof response.data);
 			
-			// Handle the new response format from backend
-			if (response.data.success && response.data.data) {
-				// New format: { success: true, data: [...] }
-				const conversations = response.data.data || [];
-				
-				// Transform each conversation to include messages if available
-				const transformedConversations = conversations.map(conv => ({
-					id: conv.id,
-					title: conv.title,
-					messageCount: conv.messageCount,
-					lastMessage: conv.lastMessage,
-					createdAt: conv.createdAt,
-					updatedAt: conv.updatedAt,
-					messages: conv.messages || []
-				}));
-				
-				return this.normalizeResponse({
-					data: {
-						conversations: transformedConversations,
-						total: conversations.length,
-						success: true
-					}
-				}, 'Conversations fetched successfully');
-			} else {
-				// Fallback for old format
-				const transformedData = {
-					conversations: response.data.conversations || response.data || [],
-					messages: response.data.messages || [],
-					total: response.data.total || 0,
-					limit: response.data.limit || 50,
-					offset: response.data.offset || 0
-				};
-				
-				return this.normalizeResponse({ data: transformedData }, 'Conversations fetched successfully');
+			// Handle multiple possible response formats
+			let conversations = [];
+			
+			// Try different response formats
+			if (response.data?.success && Array.isArray(response.data.data)) {
+				// Format: { success: true, data: [...] }
+				conversations = response.data.data;
+				console.log('📋 Found conversations in response.data.data:', conversations.length);
+			} else if (Array.isArray(response.data?.data)) {
+				// Format: { data: [...] }
+				conversations = response.data.data;
+				console.log('📋 Found conversations in response.data.data (no success):', conversations.length);
+			} else if (Array.isArray(response.data?.conversations)) {
+				// Format: { conversations: [...] }
+				conversations = response.data.conversations;
+				console.log('📋 Found conversations in response.data.conversations:', conversations.length);
+			} else if (Array.isArray(response.data)) {
+				// Format: [...] (direct array)
+				conversations = response.data;
+				console.log('📋 Found conversations as direct array:', conversations.length);
+			} else if (response.data?.data?.conversations && Array.isArray(response.data.data.conversations)) {
+				// Nested format
+				conversations = response.data.data.conversations;
+				console.log('📋 Found conversations in response.data.data.conversations:', conversations.length);
 			}
+			
+			console.log('📋 Total conversations extracted:', conversations.length);
+			console.log('📋 Conversation IDs:', conversations.map(c => c?.id || 'no-id'));
+			
+			// Transform each conversation to include messages if available
+			const transformedConversations = conversations.map(conv => ({
+				id: conv.id,
+				title: conv.title || conv.name || 'Untitled Chat',
+				messageCount: conv.messageCount || conv.message_count || (conv.messages?.length || 0),
+				lastMessage: conv.lastMessage || conv.last_message || (conv.messages && conv.messages.length > 0 ? conv.messages[conv.messages.length - 1] : null),
+				createdAt: conv.createdAt || conv.created_at,
+				updatedAt: conv.updatedAt || conv.updated_at || conv.createdAt || conv.created_at,
+				messages: conv.messages || []
+			}));
+			
+			console.log('📋 Transformed conversations:', transformedConversations.length);
+			
+			return this.normalizeResponse({
+				data: {
+					conversations: transformedConversations,
+					total: transformedConversations.length,
+					success: true
+				}
+			}, 'Conversations fetched successfully');
 		} catch (error) {
 			console.error('❌ ChatService.getConversations - Error:', {
 				status: error.response?.status,
@@ -158,8 +174,10 @@ export class ChatService {
 		console.log('🔍 Payload:', messagePayload);
 
 		try {
-			// Single API call to the documented endpoint
-			const response = await apiClient.post('/chat/messages', messagePayload);
+			// Single API call to the documented endpoint with extended timeout for AI processing
+			const response = await apiClient.post('/chat/messages', messagePayload, {
+				timeout: 12000 // 12 seconds timeout for AI chat requests
+			});
 			console.log('✅ ChatService.sendMessage - Success:', response.data);
 			
 			// Transform response to match expected frontend format
@@ -288,6 +306,34 @@ export class ChatService {
 			});
 			
 			throw error;
+		}
+	}
+
+	// Create a new conversation
+	static async createConversation(title = null) {
+		console.log('🚀 ChatService.createConversation - Creating new conversation');
+		
+		const payload = {
+			title: title || `Chat - ${new Date().toLocaleDateString()}`,
+			createdAt: new Date().toISOString(),
+			updatedAt: new Date().toISOString()
+		};
+
+		try {
+			const response = await apiClient.post('/chat/conversations', payload);
+			console.log('✅ ChatService.createConversation - Success:', response.data);
+			
+			return { data: response.data };
+		} catch (error) {
+			console.error('❌ ChatService.createConversation - Error:', {
+				status: error.response?.status,
+				statusText: error.response?.statusText,
+				data: error.response?.data,
+				message: error.response?.data?.message || error.message
+			});
+			
+			// If creation fails, return null - we'll let the backend create it when first message is sent
+			return { data: null };
 		}
 	}
 

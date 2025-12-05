@@ -591,29 +591,128 @@ export default function Chat() {
   };
 
   // Function to start a new chat
-  const handleNewChat = () => {
+  const handleNewChat = async () => {
+    console.log('🆕 User clicked New Chat button - creating new conversation');
+    
     // Save current conversation if it has messages
-    if (messages.length > 0) {
-      const currentDate = new Date().toLocaleDateString();
-      const newConversation = {
-        id: currentChatId || Date.now().toString(),
-        // Use first meaningful user text as the title; fallback handled inside helper
-        title: deriveTitleFromMessages(messages) || `Voice Chat - ${currentDate}`,
+    if (selectedConversation && messages.length > 0) {
+      const currentConvo = {
+        ...selectedConversation,
         messages: [...messages],
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
         messageCount: messages.length,
-        lastMessage: messages[messages.length - 1]
+        lastMessage: messages[messages.length - 1],
+        updatedAt: new Date().toISOString()
       };
-
-      setConversations(prev => [newConversation, ...prev]);
+      
+      setConversations(prev => {
+        const idx = prev.findIndex(c => c.id === selectedConversation.id);
+        if (idx >= 0) {
+          const updated = [...prev];
+          updated[idx] = currentConvo;
+          return updated;
+        }
+        return prev;
+      });
+      
+      console.log('💾 Saved current conversation:', selectedConversation.id);
     }
-
-    // Clear current chat and create new chat ID
+    
+    // Clear current chat state
     setMessages([]);
-    setSelectedConversation(null);
     setInputMessage("");
-    setCurrentChatId(Date.now().toString());
+    
+    // Create a NEW conversation explicitly
+    try {
+      const newConvoRes = await ChatService.createConversation({
+        title: `New Chat - ${new Date().toLocaleDateString()}`,
+        messages: [],
+        messageCount: 0
+      });
+      
+      if (newConvoRes?.data?.id) {
+        const newConvo = {
+          id: newConvoRes.data.id,
+          title: newConvoRes.data.title || `New Chat - ${new Date().toLocaleDateString()}`,
+          messages: [],
+          messageCount: 0,
+          createdAt: newConvoRes.data.createdAt || new Date().toISOString(),
+          updatedAt: newConvoRes.data.updatedAt || new Date().toISOString()
+        };
+        
+        setCurrentChatId(newConvo.id);
+        setSelectedConversation(newConvo);
+        setConversations(prev => [newConvo, ...prev]);
+        
+        console.log('✅ New conversation created:', newConvo.id);
+      } else {
+        // Fallback: create with timestamp ID
+        const newConvo = {
+          id: `conv-${Date.now()}`,
+          title: `New Chat - ${new Date().toLocaleDateString()}`,
+          messages: [],
+          messageCount: 0,
+          createdAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString()
+        };
+        
+        setCurrentChatId(newConvo.id);
+        setSelectedConversation(newConvo);
+        setConversations(prev => [newConvo, ...prev]);
+        
+        console.log('⚠️ Using fallback conversation ID:', newConvo.id);
+      }
+    } catch (err) {
+      console.error('❌ Failed to create conversation:', err);
+      // Fallback
+      const newConvo = {
+        id: `conv-${Date.now()}`,
+        title: `New Chat - ${new Date().toLocaleDateString()}`,
+        messages: [],
+        messageCount: 0,
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString()
+      };
+      
+      setCurrentChatId(newConvo.id);
+      setSelectedConversation(newConvo);
+      setConversations(prev => [newConvo, ...prev]);
+    }
+    
+    // Refresh conversations list to ensure we have the latest from backend
+    try {
+      console.log('🔄 Refreshing conversations after new chat...');
+      const res = await ChatService.getConversations({ limit: 100 });
+      console.log('🔄 New chat refresh response:', res);
+      
+      // Handle multiple possible response formats
+      let conversationsList = [];
+      
+      if (res?.data?.conversations && Array.isArray(res.data.conversations)) {
+        conversationsList = res.data.conversations;
+      } else if (res?.data?.data && Array.isArray(res.data.data)) {
+        conversationsList = res.data.data;
+      } else if (Array.isArray(res?.data)) {
+        conversationsList = res.data;
+      } else if (res?.conversations && Array.isArray(res.conversations)) {
+        conversationsList = res.conversations;
+      }
+      
+      if (conversationsList.length > 0) {
+        const sorted = [...conversationsList].sort((a, b) => {
+          const dateA = new Date(a.updatedAt || a.createdAt || 0);
+          const dateB = new Date(b.updatedAt || b.createdAt || 0);
+          return dateB - dateA;
+        });
+        setConversations(sorted);
+        console.log('✅ Conversations refreshed after new chat:', sorted.length);
+        console.log('📋 All conversation IDs:', sorted.map(c => ({ id: c.id, title: c.title, messageCount: c.messageCount })));
+      } else {
+        console.warn('⚠️ No conversations found in refresh after new chat');
+      }
+    } catch (err) {
+      console.error('❌ Failed to refresh conversations:', err);
+      console.error('❌ Error details:', err.response?.data || err.message);
+    }
   };
 
   // Function to update current chat in conversations (only when not active)
@@ -678,34 +777,246 @@ export default function Chat() {
 
   const loadData = async () => {
     try {
-      console.log("🔄 Loading chat conversations...");
+      console.log("🔄 Loading ALL chat conversations...");
 
-      // Single API call to get conversations using documented endpoint
-      const res = await ChatService.getConversations({ isActive: true });
-      console.log("✅ Chat conversations loaded:", res?.data);
+      // Load ALL conversations (both active and inactive) to show all history
+      const res = await ChatService.getConversations({ limit: 100 }); // Get up to 100 conversations
+      console.log("📥 Raw response from getConversations:", res);
+      console.log("📥 Response data:", res?.data);
+      console.log("📥 Conversations array:", res?.data?.conversations);
+      console.log("📥 Number of conversations:", res?.data?.conversations?.length);
 
-      // Handle response format from documented endpoint
-      if (res?.data?.conversations && res.data.conversations.length > 0) {
-        setConversations(res.data.conversations);
-        // Select the first conversation by default and fetch its full thread
-        const firstConversation = res.data.conversations[0];
-        setSelectedConversation(firstConversation);
-        try {
-          const thread = await ChatService.getConversation(firstConversation.id, { includeMetadata: true });
-          const threadMessages = thread?.data?.messages || thread?.data?.conversation?.messages || firstConversation?.messages || [];
-          setMessages(threadMessages);
-        } catch (e) {
-          console.warn('⚠️ Falling back to messages embedded in list response');
-          setMessages(firstConversation?.messages || []);
+      // Handle multiple possible response formats
+      let conversationsList = [];
+      
+      if (res?.data?.conversations && Array.isArray(res.data.conversations)) {
+        conversationsList = res.data.conversations;
+      } else if (res?.data?.data && Array.isArray(res.data.data)) {
+        conversationsList = res.data.data;
+      } else if (Array.isArray(res?.data)) {
+        conversationsList = res.data;
+      } else if (res?.conversations && Array.isArray(res.conversations)) {
+        conversationsList = res.conversations;
+      }
+      
+      console.log("📋 Extracted conversations list:", conversationsList);
+      console.log("📋 Number of conversations extracted:", conversationsList.length);
+
+      if (conversationsList.length > 0) {
+        // Group conversations by title and date (same day)
+        // If messages are within 1 hour of the first message, group them together
+        const conversationGroups = new Map();
+        
+        conversationsList.forEach(conv => {
+          const title = conv.title || 'Untitled Chat';
+          const date = new Date(conv.createdAt || conv.updatedAt || Date.now());
+          const dateKey = date.toLocaleDateString(); // Same day
+          const groupKey = `${title}|${dateKey}`;
+          
+          if (!conversationGroups.has(groupKey)) {
+            // First conversation in this group
+            const initialMessages = conv.messages || [];
+            conversationGroups.set(groupKey, {
+              id: conv.id, // Use first conversation ID as group ID
+              title: title,
+              dateKey: dateKey,
+              createdAt: date,
+              updatedAt: date,
+              conversationIds: [conv.id], // Track all conversation IDs in this group
+              messages: initialMessages,
+              messageCount: conv.messageCount || initialMessages.length, // Use messageCount from conversation or messages length
+              lastMessage: conv.lastMessage,
+              firstMessageTime: date // Track first message time for 1-hour window
+            });
+            const initialCount = conv.messageCount || initialMessages.length;
+            console.log(`📝 Created new group "${title}" with ${initialCount} messages`);
+          } else {
+            // Add to existing group if within 1 hour
+            const group = conversationGroups.get(groupKey);
+            const groupFirstTime = new Date(group.firstMessageTime);
+            const currentTime = new Date(conv.createdAt || conv.updatedAt || Date.now());
+            const hoursDiff = Math.abs(currentTime - groupFirstTime) / (1000 * 60 * 60);
+            
+            if (hoursDiff <= 1) {
+              // Within 1 hour - add to group
+              group.conversationIds.push(conv.id);
+              
+              // Get messages from this conversation (may need to fetch if not embedded)
+              let newMessages = conv.messages || [];
+              
+              // If no embedded messages, try to get message count from conversation metadata
+              if (newMessages.length === 0 && conv.messageCount) {
+                // Use messageCount as fallback, but we'll fetch actual messages later if needed
+                console.log(`⚠️ No embedded messages for ${conv.id}, but messageCount is ${conv.messageCount}`);
+              }
+              
+              // Merge messages and deduplicate
+              const allMessages = [...group.messages, ...newMessages];
+              const uniqueMessages = allMessages.filter((msg, index, self) => 
+                index === self.findIndex(m => 
+                  m.id === msg.id || 
+                  (m.message === msg.message && 
+                   m.sender === msg.sender && 
+                   Math.abs(new Date(m.createdAt || 0) - new Date(msg.createdAt || 0)) < 1000)
+                )
+              );
+              
+              // Sort by date
+              uniqueMessages.sort((a, b) => {
+                const dateA = new Date(a.createdAt || a.created_at || 0);
+                const dateB = new Date(b.createdAt || b.created_at || 0);
+                return dateA - dateB;
+              });
+              
+              group.messages = uniqueMessages;
+              // Calculate total: use actual messages length, or sum of messageCounts if messages not available
+              if (uniqueMessages.length > 0) {
+                group.messageCount = uniqueMessages.length;
+              } else {
+                // Sum messageCounts from all conversations in group
+                const totalCount = (group.messageCount || 0) + (conv.messageCount || 0);
+                group.messageCount = totalCount;
+              }
+              group.lastMessage = uniqueMessages[uniqueMessages.length - 1] || group.lastMessage || conv.lastMessage;
+              
+              // Update updatedAt to most recent
+              if (currentTime > new Date(group.updatedAt)) {
+                group.updatedAt = currentTime;
+              }
+              
+              console.log(`✅ Grouped conversation ${conv.id} into "${title}" (${hoursDiff.toFixed(2)}h difference) - Total: ${group.messageCount} messages`);
+            } else {
+              // More than 1 hour - create separate group with time suffix
+              const timeSuffix = currentTime.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+              const newGroupKey = `${title}|${dateKey}|${timeSuffix}`;
+              conversationGroups.set(newGroupKey, {
+                id: conv.id,
+                title: `${title} (${timeSuffix})`,
+                dateKey: dateKey,
+                createdAt: currentTime,
+                updatedAt: currentTime,
+                conversationIds: [conv.id],
+                messages: conv.messages || [],
+                messageCount: (conv.messages || []).length,
+                lastMessage: conv.lastMessage,
+                firstMessageTime: currentTime
+              });
+            }
+          }
+        });
+        
+        // Convert groups to array and sort by updatedAt (most recent first)
+        const groupedConversations = Array.from(conversationGroups.values()).sort((a, b) => {
+          const dateA = new Date(a.updatedAt || a.createdAt || 0);
+          const dateB = new Date(b.updatedAt || b.createdAt || 0);
+          return dateB - dateA;
+        });
+        
+        // CRITICAL: Calculate accurate messageCount for each group BEFORE displaying
+        // Sum messageCounts from all conversations in each group
+        for (const group of groupedConversations) {
+          if (group.conversationIds && group.conversationIds.length > 0) {
+            let totalCount = 0;
+            for (const convId of group.conversationIds) {
+              const conv = conversationsList.find(c => c.id === convId);
+              if (conv) {
+                // Use messageCount if available, otherwise use messages array length
+                const convCount = conv.messageCount || (conv.messages?.length || 0);
+                totalCount += convCount;
+              }
+            }
+            // Use the calculated total, or messages array length if messages are available
+            if (group.messages && group.messages.length > 0) {
+              group.messageCount = group.messages.length;
+            } else {
+              group.messageCount = totalCount;
+            }
+            console.log(`📊 Calculated message count for "${group.title}": ${group.messageCount} messages (from ${group.conversationIds.length} conversations)`);
+          }
         }
+        
+        console.log("✅ Grouped conversations:", groupedConversations.length, "from", conversationsList.length, "raw");
+        console.log("📋 Grouped conversation details:", groupedConversations.map(c => ({ 
+          title: c.title, 
+          conversationIds: c.conversationIds.length,
+          messageCount: c.messageCount,
+          hasMessages: !!(c.messages && c.messages.length > 0)
+        })));
+        setConversations(groupedConversations);
+        
+        // Select the first (most recent) grouped conversation by default
+        const firstConversation = groupedConversations[0];
+        setSelectedConversation(firstConversation);
+        setCurrentChatId(firstConversation.id);
+        
+        // Load all messages from all conversation IDs in the group
+        let allGroupMessages = [...(firstConversation.messages || [])];
+        
+        if (firstConversation.conversationIds && firstConversation.conversationIds.length > 1) {
+          // Fetch messages from all conversation IDs in the group
+          console.log(`🔄 Loading messages from ${firstConversation.conversationIds.length} conversations in group`);
+          
+          for (const convId of firstConversation.conversationIds) {
+            if (convId === firstConversation.id) continue; // Already have messages from first
+            
+            try {
+              const thread = await ChatService.getConversation(convId, { includeMetadata: true });
+              const threadMessages = thread?.data?.messages || thread?.data?.conversation?.messages || [];
+              allGroupMessages = [...allGroupMessages, ...threadMessages];
+            } catch (e) {
+              console.warn(`⚠️ Could not fetch messages for conversation ${convId}`);
+            }
+          }
+          
+          // Deduplicate and sort
+          const uniqueMessages = allGroupMessages.filter((msg, index, self) => 
+            index === self.findIndex(m => 
+              m.id === msg.id || 
+              (m.message === msg.message && 
+               m.sender === msg.sender && 
+               Math.abs(new Date(m.createdAt || 0) - new Date(msg.createdAt || 0)) < 1000)
+            )
+          );
+          
+          uniqueMessages.sort((a, b) => {
+            const dateA = new Date(a.createdAt || a.created_at || 0);
+            const dateB = new Date(b.createdAt || b.created_at || 0);
+            return dateA - dateB;
+          });
+          
+          allGroupMessages = uniqueMessages;
+        } else {
+          // Single conversation - use embedded messages or fetch
+          if (allGroupMessages.length === 0) {
+            try {
+              const thread = await ChatService.getConversation(firstConversation.id, { includeMetadata: true });
+              allGroupMessages = thread?.data?.messages || thread?.data?.conversation?.messages || [];
+            } catch (e) {
+              console.warn('⚠️ Could not fetch messages');
+            }
+          }
+        }
+        
+        // Sort all messages by date
+        const sortedMessages = Array.isArray(allGroupMessages) ? allGroupMessages.sort((a, b) => {
+          const dateA = new Date(a.createdAt || a.created_at || 0);
+          const dateB = new Date(b.createdAt || b.created_at || 0);
+          return dateA - dateB;
+        }) : [];
+        
+        setMessages(sortedMessages);
+        console.log(`✅ Loaded ${sortedMessages.length} messages from grouped conversation`);
       } else {
+        console.warn("⚠️ No conversations found in response");
         // No conversations found, start with empty arrays
         setConversations([]);
         setMessages([]);
         setSelectedConversation(null);
+        setCurrentChatId(null);
       }
     } catch (error) {
       console.error("❌ Error loading chat data:", error);
+      console.error("❌ Error details:", error.response?.data || error.message);
       // Set empty arrays on error
       setConversations([]);
       setMessages([]);
@@ -714,7 +1025,22 @@ export default function Chat() {
   };
 
   const handleConversationSelect = async (conversation) => {
+    console.log('🔄 Selecting grouped conversation:', conversation.id);
+    console.log('📊 Group details:', {
+      id: conversation.id,
+      title: conversation.title,
+      conversationIds: conversation.conversationIds?.length || 1,
+      messageCount: conversation.messageCount,
+      hasEmbeddedMessages: !!conversation.messages,
+      embeddedMessageCount: conversation.messages?.length || 0
+    });
+    
+    // CRITICAL: Set the conversationId BEFORE clearing messages to ensure continuity
+    setCurrentChatId(conversation.id);
     setSelectedConversation(conversation);
+    
+    // Clear current messages immediately for better UX
+    setMessages([]);
     
     // Check if this is a voice session conversation
     if (conversation.type === 'voice' && conversation.sessionId) {
@@ -726,22 +1052,118 @@ export default function Chat() {
     
     setIsLoading(true);
     try {
-      // Prefer the dedicated endpoint to fetch a conversation thread
-      let thread = await ChatService.getConversation(conversation.id, { includeMetadata: true });
-      let threadMessages = thread?.data?.messages || thread?.data?.conversation?.messages;
-      // If not available, try the alt endpoint with includeMessages flag
-      if (!Array.isArray(threadMessages) || threadMessages.length === 0) {
-        const alt = await ChatService.getConversationById(conversation.id, { includeMessages: true, messageLimit: 500 });
-        threadMessages = alt?.data?.messages || alt?.data?.conversation?.messages;
+      // If this is a grouped conversation, load messages from ALL conversation IDs
+      let allMessages = [...(conversation.messages || [])];
+      
+      if (conversation.conversationIds && conversation.conversationIds.length > 1) {
+        console.log(`🔄 Loading messages from ${conversation.conversationIds.length} conversations in group`);
+        
+        // Load messages from all conversation IDs in the group
+        for (const convId of conversation.conversationIds) {
+          try {
+            const alt = await ChatService.getConversationById(convId, { 
+              includeMessages: true, 
+              messageLimit: 1000
+            });
+            const threadMessages = alt?.data?.messages || alt?.data?.conversation?.messages || alt?.data?.data?.messages || [];
+            allMessages = [...allMessages, ...threadMessages];
+            console.log(`✅ Loaded ${threadMessages.length} messages from conversation ${convId}`);
+          } catch (e1) {
+            try {
+              const thread = await ChatService.getConversation(convId, { includeMetadata: true });
+              const threadMessages = thread?.data?.messages || thread?.data?.conversation?.messages || [];
+              allMessages = [...allMessages, ...threadMessages];
+              console.log(`✅ Loaded ${threadMessages.length} messages from conversation ${convId} (alt method)`);
+            } catch (e2) {
+              console.warn(`⚠️ Could not load messages for conversation ${convId}`);
+            }
+          }
+        }
+      } else {
+        // Single conversation - try to load messages
+        try {
+          const alt = await ChatService.getConversationById(conversation.id, { 
+            includeMessages: true, 
+            messageLimit: 1000
+          });
+          allMessages = alt?.data?.messages || alt?.data?.conversation?.messages || alt?.data?.data?.messages || conversation.messages || [];
+        } catch (e1) {
+          try {
+            const thread = await ChatService.getConversation(conversation.id, { includeMetadata: true });
+            allMessages = thread?.data?.messages || thread?.data?.conversation?.messages || conversation.messages || [];
+          } catch (e2) {
+            allMessages = conversation.messages || [];
+          }
+        }
       }
-      setMessages(Array.isArray(threadMessages) ? threadMessages : (conversation?.messages || []));
+      
+      // Deduplicate messages
+      const uniqueMessages = allMessages.filter((msg, index, self) => 
+        index === self.findIndex(m => 
+          m.id === msg.id || 
+          (m.message === msg.message && 
+           m.sender === msg.sender && 
+           Math.abs(new Date(m.createdAt || 0) - new Date(msg.createdAt || 0)) < 1000)
+        )
+      );
+      
+      let threadMessages = uniqueMessages;
+      
+      // Ensure messages are sorted by creation date
+      if (Array.isArray(threadMessages) && threadMessages.length > 0) {
+        threadMessages = threadMessages.sort((a, b) => {
+          const dateA = new Date(a.createdAt || a.created_at || 0);
+          const dateB = new Date(b.createdAt || b.created_at || 0);
+          return dateA - dateB;
+        });
+      }
+      
+      // Set messages - this will trigger the UI to display them
+      const finalMessages = Array.isArray(threadMessages) && threadMessages.length > 0 ? threadMessages : [];
+      setMessages(finalMessages);
+      
+      // Update conversation in list with loaded messages
+      setConversations(prev => {
+        const existingIndex = prev.findIndex(c => c.id === conversation.id);
+        if (existingIndex >= 0) {
+          const updated = [...prev];
+          updated[existingIndex] = {
+            ...updated[existingIndex],
+            messages: finalMessages,
+            messageCount: finalMessages.length,
+            lastMessage: finalMessages[finalMessages.length - 1]
+          };
+          return updated;
+        }
+        return prev;
+      });
+      
+      console.log('✅ Conversation loaded with', finalMessages.length, 'messages');
+      
+      // Wait a bit for React to render, then scroll to bottom
+      setTimeout(() => {
+        if (messagesEndRef.current) {
+          messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+        }
+      }, 200);
+      
     } catch (err) {
       console.error('❌ Failed to load conversation thread:', err);
-      setMessages(conversation?.messages || []);
+      // Fallback to embedded messages if available
+      const fallbackMessages = conversation?.messages || [];
+      const finalFallback = Array.isArray(fallbackMessages) ? fallbackMessages : [];
+      setMessages(finalFallback);
+      
+      // Scroll even on error if we have fallback messages
+      if (finalFallback.length > 0) {
+        setTimeout(() => {
+          if (messagesEndRef.current) {
+            messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+          }
+        }, 200);
+      }
     } finally {
       setIsLoading(false);
-      // Scroll to bottom after loading
-      setTimeout(() => messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' }), 0);
     }
   };
 
@@ -1060,12 +1482,162 @@ export default function Chat() {
         processedPlaidAccountsSummary: plaidAccountsSummary,
         contextPlaidAccounts: contextSnapshot.plaidAccounts
       });
+      // Check if we need to create a new conversation after 10 message exchanges
+      // 10 exchanges = 20 messages total (10 user + 10 AI)
+      const currentMessageCount = messages.length;
+      const MAX_MESSAGES = 20;
+      const shouldCreateNewConversation = currentMessageCount >= MAX_MESSAGES;
+      
+      // CRITICAL: Always use existing conversation unless user explicitly started a new chat
+      // Priority: selectedConversation > currentChatId > most recent conversation > create new
+      let conversationIdToUse = selectedConversation?.id || currentChatId;
+      
+      // If no conversation is selected, use the most recent one from the list
+      if (!conversationIdToUse && conversations.length > 0) {
+        const mostRecent = conversations[0]; // Already sorted by most recent
+        conversationIdToUse = mostRecent.id;
+        setSelectedConversation(mostRecent);
+        setCurrentChatId(mostRecent.id);
+        setMessages(mostRecent.messages || []);
+        console.log('📌 Using most recent conversation:', conversationIdToUse);
+      }
+      
+      console.log('🔍 Conversation check:', {
+        currentMessages: currentMessageCount,
+        maxMessages: MAX_MESSAGES,
+        shouldCreateNew: shouldCreateNewConversation,
+        currentConvoId: conversationIdToUse,
+        hasSelectedConvo: !!selectedConversation,
+        hasCurrentChatId: !!currentChatId,
+        conversationsCount: conversations.length
+      });
+      
+      // If we've reached 10 exchanges (20 messages), create a new conversation
+      if (shouldCreateNewConversation && conversationIdToUse) {
+        console.log('🔄 REACHED 10 EXCHANGES - Creating new conversation...');
+        console.log('📊 Current conversation has:', currentMessageCount, 'messages');
+        
+        // Save current conversation before creating new one
+        if (selectedConversation && messages.length > 0) {
+          const savedConvo = {
+            ...selectedConversation,
+            messages: [...messages],
+            messageCount: messages.length,
+            lastMessage: messages[messages.length - 1],
+            updatedAt: new Date().toISOString(),
+            isComplete: true
+          };
+          
+          setConversations(prev => {
+            const existingIndex = prev.findIndex(c => c.id === selectedConversation.id);
+            if (existingIndex >= 0) {
+              const updated = [...prev];
+              updated[existingIndex] = savedConvo;
+              return updated;
+            } else {
+              return [savedConvo, ...prev];
+            }
+          });
+          
+          console.log('💾 Saved completed conversation:', selectedConversation.id, 'with', messages.length, 'messages');
+        }
+        
+        // Create new conversation with NEW ID
+        try {
+          const newConvoRes = await ChatService.createConversation({
+            title: `Chat - ${new Date().toLocaleDateString()}`,
+            messages: [],
+            messageCount: 0
+          });
+          
+          if (newConvoRes?.data?.id) {
+            conversationIdToUse = newConvoRes.data.id;
+            const newConvo = {
+              id: conversationIdToUse,
+              title: newConvoRes.data.title || `Chat - ${new Date().toLocaleDateString()}`,
+              messages: [],
+              messageCount: 0,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString()
+            };
+            
+            setCurrentChatId(conversationIdToUse);
+            setSelectedConversation(newConvo);
+            setMessages([]);
+            setConversations(prev => [newConvo, ...prev]);
+            
+            console.log('✅ NEW CONVERSATION CREATED:', conversationIdToUse);
+          } else {
+            conversationIdToUse = `conv-${Date.now()}`;
+            const newConvo = {
+              id: conversationIdToUse,
+              title: `Chat - ${new Date().toLocaleDateString()}`,
+              messages: [],
+              messageCount: 0,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString()
+            };
+            
+            setCurrentChatId(conversationIdToUse);
+            setSelectedConversation(newConvo);
+            setMessages([]);
+            setConversations(prev => [newConvo, ...prev]);
+            
+            console.log('⚠️ Using fallback conversation ID:', conversationIdToUse);
+          }
+        } catch (err) {
+          console.error('❌ Failed to create new conversation:', err);
+          conversationIdToUse = `conv-${Date.now()}`;
+          const newConvo = {
+            id: conversationIdToUse,
+            title: `Chat - ${new Date().toLocaleDateString()}`,
+            messages: [],
+            messageCount: 0,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          };
+          
+          setCurrentChatId(conversationIdToUse);
+          setSelectedConversation(newConvo);
+          setMessages([]);
+          setConversations(prev => [newConvo, ...prev]);
+        }
+        } else if (!conversationIdToUse) {
+          // Only create new conversation if truly no conversation exists
+          // This should rarely happen since we check for most recent above
+          console.log('⚠️ No conversation found - creating new one');
+          conversationIdToUse = `conv-${Date.now()}`;
+          const newConvo = {
+            id: conversationIdToUse,
+            title: `Chat - ${new Date().toLocaleDateString()}`,
+            messages: [],
+            messageCount: 0,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString()
+          };
+          setCurrentChatId(conversationIdToUse);
+          setSelectedConversation(newConvo);
+          setConversations(prev => [newConvo, ...prev]);
+          console.log('📝 Created new conversation:', conversationIdToUse);
+        } else {
+          console.log('✅ REUSING existing conversationId:', conversationIdToUse, 'Messages:', currentMessageCount, '/ 20');
+        }
+      
+      console.log('📤 Sending message with conversationId:', conversationIdToUse);
+      console.log('📤 Current state:', { 
+        selectedConversationId: selectedConversation?.id, 
+        currentChatId, 
+        conversationIdToUse,
+        messageCount: messages.length,
+        shouldCreateNew: shouldCreateNewConversation
+      });
+      
       const response = await ChatService.sendMessage({
         message: currentMessage,
         sender: 'user',
         messageType: 'text',
         isSensitive: false,
-        conversationId: selectedConversation?.id,
+        conversationId: conversationIdToUse,
         metadata: {
           app_context: contextSnapshot,
           plaid_data: {
@@ -1123,7 +1695,193 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
         createdAt: response.data.createdAt || new Date().toISOString()
       };
 
+      // CRITICAL: Ensure both user and AI messages have the SAME conversationId
+      userMessage.conversationId = conversationIdToUse;
+      aiMessage.conversationId = conversationIdToUse;
+      
+      // Add AI message to local state
       setMessages(prev => [...prev, aiMessage]);
+      
+      // CRITICAL: ALWAYS use the conversationId we sent, NEVER use the one from response
+      // This ensures all messages in the same window use the SAME conversationId
+      const finalConversationId = conversationIdToUse; // Always use what we sent
+      
+      // Get current messages from state (includes the AI message we just added)
+      const currentMessages = [...messages, userMessage, aiMessage];
+      
+      console.log('📥 Response conversationId (IGNORING):', response.data.conversationId);
+      console.log('📥 ConversationId we sent (USING THIS):', conversationIdToUse);
+      console.log('📥 Final conversationId:', finalConversationId);
+      console.log('📥 Total messages in this conversation:', currentMessages.length);
+      console.log('📥 Will create new conversation after:', 20 - currentMessages.length, 'more messages');
+      console.log('📋 All messages have conversationId:', currentMessages.every(m => m.conversationId === finalConversationId));
+      
+      if (finalConversationId) {
+        // Update conversation with ALL messages - SAME ID for all messages in this window
+        const updatedConvo = {
+          id: finalConversationId,
+          title: selectedConversation?.title || deriveTitleFromMessages([userMessage]),
+          messages: currentMessages, // ALL messages with same conversationId
+          messageCount: currentMessages.length,
+          lastMessage: aiMessage,
+          createdAt: selectedConversation?.createdAt || new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+          isComplete: currentMessages.length >= 20 // Mark complete after 10 exchanges
+        };
+        
+        // CRITICAL: Persist the same conversationId for next message
+        setSelectedConversation(updatedConvo);
+        setCurrentChatId(finalConversationId);
+        
+        console.log('✅ UPDATED CONVERSATION:', finalConversationId);
+        console.log('   - Total messages:', currentMessages.length, '/ 20');
+        console.log('   - Messages until new conversation:', 20 - currentMessages.length);
+        console.log('   - Is complete:', currentMessages.length >= 20);
+        console.log('   - All messages saved together:', currentMessages.length);
+        
+        // CRITICAL: ONLY update existing conversation in the list, DON'T add duplicates
+        // The conversation should already exist in the list from when it was created
+        setConversations(prev => {
+          const existingIndex = prev.findIndex(c => c.id === finalConversationId);
+          if (existingIndex >= 0) {
+            // UPDATE existing conversation with ALL messages - this keeps it in the same position
+            const updated = [...prev];
+            updated[existingIndex] = {
+              ...updatedConvo,
+              messages: currentMessages // Ensure ALL messages are included
+            };
+            console.log('   ✅ Updated existing conversation at index:', existingIndex, 'with', currentMessages.length, 'messages');
+            return updated;
+          } else {
+            // Only add if this is truly the first message in a new conversation
+            console.log('   📝 First message - adding conversation to list with', currentMessages.length, 'messages');
+            return [updatedConvo, ...prev];
+          }
+        });
+        
+        // Log next action
+        if (currentMessages.length === 20) {
+          console.log('🎉 CONVERSATION COMPLETE! Next message will start a new conversation.');
+        }
+      } else {
+        console.error('❌ No conversationId available after message send!');
+      }
+      
+      // Refresh conversations list from backend to ensure all are saved
+      // Wait a bit longer to ensure backend has saved the conversation
+      const refreshConversations = async () => {
+        try {
+          // Wait 1.5 seconds for backend to process and save
+          await new Promise(resolve => setTimeout(resolve, 1500));
+          
+          console.log('🔄 Refreshing conversations list from backend...');
+          const res = await ChatService.getConversations({ limit: 100 });
+          console.log('🔄 Refresh response:', res);
+          console.log('🔄 Refresh response data:', res?.data);
+          
+          // Handle multiple possible response formats (same as loadData)
+          let conversationsList = [];
+          
+          if (res?.data?.conversations && Array.isArray(res.data.conversations)) {
+            conversationsList = res.data.conversations;
+          } else if (res?.data?.data && Array.isArray(res.data.data)) {
+            conversationsList = res.data.data;
+          } else if (Array.isArray(res?.data)) {
+            conversationsList = res.data;
+          } else if (res?.conversations && Array.isArray(res.conversations)) {
+            conversationsList = res.conversations;
+          }
+          
+          console.log('🔄 Extracted conversations from refresh:', conversationsList.length);
+          
+          if (conversationsList.length > 0) {
+            // Sort by most recent
+            const sorted = [...conversationsList].sort((a, b) => {
+              const dateA = new Date(a.updatedAt || a.createdAt || 0);
+              const dateB = new Date(b.updatedAt || b.createdAt || 0);
+              return dateB - dateA;
+            });
+            setConversations(sorted);
+            console.log('✅ Conversations refreshed from backend:', sorted.length, 'conversations');
+            console.log('📋 Conversation IDs:', sorted.map(c => c.id));
+            console.log('📋 Conversation details:', sorted.map(c => ({ 
+              id: c.id, 
+              title: c.title || 'Untitled', 
+              messageCount: c.messageCount || 0,
+              updatedAt: c.updatedAt || c.createdAt 
+            })));
+          } else {
+            console.warn('⚠️ No conversations returned from backend refresh, response:', res);
+          }
+        } catch (err) {
+          console.error('❌ Failed to refresh conversations:', err);
+          console.error('❌ Error details:', err.response?.data || err.message);
+        }
+      };
+
+      // Real-time update: Refresh credit balance and analytics immediately after message
+      const updateCreditsInRealTime = async () => {
+        try {
+          // Update credit balance in real-time
+          const balanceRes = await CreditsService.getBalance();
+          const balancePayload = balanceRes?.data || {};
+          const balanceData = balancePayload.data || balancePayload;
+          if (balanceData) {
+            setCreditBalance(balanceData);
+          }
+
+          // Update analytics in real-time
+          const analyticsRes = await CreditsService.getAnalytics();
+          const analyticsPayload = analyticsRes?.data || {};
+          const analyticsData = analyticsPayload.data || analyticsPayload;
+          if (analyticsData) {
+            setCreditAnalytics(analyticsData);
+            // Sync balance from analytics if available
+            if (typeof analyticsData.balance === 'number') {
+              setCreditBalance((prev) => ({
+                ...(prev || {}),
+                balance: analyticsData.balance,
+                conversationsRemaining: analyticsData.balance,
+                lifetimeEarned: analyticsData.lifetimeEarned ?? prev?.lifetimeEarned,
+                lifetimeSpent: analyticsData.lifetimeSpent ?? prev?.lifetimeSpent
+              }));
+            }
+          }
+
+          // Update credit history to show the new transaction
+          const historyRes = await CreditsService.getHistory({ page: 1, limit: 20 });
+          const historyPayload = historyRes?.data || {};
+          const historyData = historyPayload.data || historyPayload;
+          if (Array.isArray(historyData?.transactions)) {
+            setCreditHistory(historyData.transactions);
+          }
+
+          // Update conversation credits if analytics modal is open
+          if (isCreditsAnalyticsOpen && selectedConversation?.id) {
+            try {
+              const convoRes = await CreditsService.getConversationStatus(selectedConversation.id);
+              const convoPayload = convoRes?.data || {};
+              const convoData = convoPayload.data || convoPayload;
+              if (convoData) {
+                setConversationCredits(convoData);
+              }
+            } catch (convoErr) {
+              console.error('❌ Failed to update conversation credits in real-time:', convoErr);
+            }
+          }
+
+          console.log('✅ Real-time credits updated:', { balance: balanceData, analytics: analyticsData });
+        } catch (err) {
+          console.error('❌ Failed to update credits in real-time:', err);
+          // Don't show error toast - this is a background update
+        }
+      };
+
+      // Update credits and refresh conversations immediately (don't await to avoid blocking UI)
+      updateCreditsInRealTime();
+      // DON'T refresh conversations - already updated locally above
+      // refreshConversations(); // REMOVED - was causing duplicates in sidebar
+
       // Speak latest AI message only when last input was via voice
       console.log('Speech response check:', { inputMethod, ttsEnabled, message: aiMessage.message.substring(0, 50) + '...' });
       if (inputMethod === 'voice' && ttsEnabled) {
@@ -1306,29 +2064,12 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                     <p className="text-sm text-gray-500">{conversations.length} conversations</p>
                   </div>
                   <div className="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100">
-                    {/* Show current active chat if it has messages */}
-                    {messages.length > 0 && currentChatId && (
-                      <div className="p-4 border-b border-gray-100 bg-indigo-50 border-indigo-200">
-                        <div className="flex items-start justify-between">
-                          <div className="flex-1 min-w-0">
-                            <h4 className="font-medium text-gray-900 truncate">
-                              {deriveTitleFromMessages(messages)}
-                            </h4>
-                            <p className="text-sm text-gray-500 mt-1 line-clamp-2">
-                              {messages[messages.length - 1]?.message || 'No messages yet'}
-                            </p>
-                            <div className="flex items-center gap-2 mt-2 text-xs text-gray-400">
-                              <span>{messages.length} messages</span>
-                              <span>•</span>
-                              <span>{new Date().toLocaleDateString()}</span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Show saved conversations (excluding current chat) */}
-                    {conversations.filter(conversation => conversation.id !== currentChatId).map((conversation) => (
+                    {/* Show ALL conversations including the currently selected one, sorted by most recent */}
+                    {[...conversations].sort((a, b) => {
+                      const dateA = new Date(a.updatedAt || a.createdAt || 0);
+                      const dateB = new Date(b.updatedAt || b.createdAt || 0);
+                      return dateB - dateA; // Most recent first
+                    }).map((conversation) => (
                       <div
                         key={conversation.id}
                         onClick={() => handleConversationSelect(conversation)}
@@ -1342,9 +2083,15 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                               {conversation.lastMessage?.message || 'No messages yet'}
                             </p>
                             <div className="flex items-center gap-2 mt-2 text-xs text-gray-400">
-                              <span>{conversation.messageCount} messages</span>
+                              <span>
+                                {(() => {
+                                  // Calculate actual message count from messages array or use stored count
+                                  const actualCount = conversation.messages?.length || conversation.messageCount || 0;
+                                  return `${actualCount} ${actualCount === 1 ? 'message' : 'messages'}`;
+                                })()}
+                              </span>
                               <span>•</span>
-                              <span>{new Date(conversation.updatedAt).toLocaleDateString()}</span>
+                              <span>{new Date(conversation.updatedAt || conversation.createdAt).toLocaleDateString()}</span>
                             </div>
                           </div>
                         </div>

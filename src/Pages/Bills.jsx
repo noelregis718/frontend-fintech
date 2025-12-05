@@ -127,8 +127,8 @@ function Bills() {
   const [upcomingDays, setUpcomingDays] = useState(30);
   const hasInitializedUpcomingBills = useRef(false);
 
-  // Allowed bill categories (utilities and other essential bills, excluding subscriptions and others)
-  const ALLOWED_BILL_CATEGORIES = ['utilities', 'telecom', 'housing', 'insurance', 'loans'];
+  // Allowed bill categories - only utilities for upcoming bills
+  const ALLOWED_BILL_CATEGORIES = ['utilities'];
 
   // Plaid bills state (all bills from Plaid, not just upcoming)
   const [plaidBills, setPlaidBills] = useState([]);
@@ -593,8 +593,8 @@ function Bills() {
     const futureDate = new Date(today);
     futureDate.setDate(futureDate.getDate() + days);
     
-    // Define allowed bill categories (utilities and other essential bills, excluding subscriptions)
-    const allowedCategories = ['utilities', 'telecom', 'housing', 'insurance', 'loans'];
+    // Define allowed bill categories - only utilities
+    const allowedCategories = ['utilities'];
     
     return billsList.filter(bill => {
       // Only count non-paid bills
@@ -626,8 +626,8 @@ function Bills() {
     const futureDate = new Date(today);
     futureDate.setDate(futureDate.getDate() + days);
     
-    // Define allowed bill categories (utilities and other essential bills, excluding subscriptions)
-    const allowedCategories = ['utilities', 'telecom', 'housing', 'insurance', 'loans'];
+    // Define allowed bill categories - only utilities
+    const allowedCategories = ['utilities'];
     
     return billsList.filter(bill => {
       // Only count non-paid bills
@@ -704,16 +704,8 @@ function Bills() {
     }
   }, [currentPage, isAuthenticated, authLoading, setParams, billsPerPage, filters]);
 
-  // Auto-calculate upcoming bills when bills list changes (only if already initialized)
-  useEffect(() => {
-    if (hasInitializedUpcomingBills.current && bills && bills.length > 0) {
-      console.log('🔄 Bills list changed, recalculating upcoming bills...');
-      const calculatedBills = calculateUpcomingBills(bills, upcomingDays);
-      console.log('📋 Auto-calculated upcoming bills:', calculatedBills);
-      setUpcomingBills(calculatedBills);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bills, upcomingDays]);
+  // REMOVED: Auto-calculate logic - only use data from fetchUpcomingBills
+  // This was causing intermediate/incorrect data to show before the main fetch completes
 
   // Fetch payment statuses when bills are loaded
   useEffect(() => {
@@ -751,9 +743,11 @@ function Bills() {
     }
   }, [isAuthenticated, authLoading, refetch]);
 
-  // Initial fetch for upcoming bills
+  // Initial fetch for upcoming bills - clear state first to avoid showing old data
   useEffect(() => {
     if (isAuthenticated && !authLoading && !hasInitializedUpcomingBills.current) {
+      // Clear any existing data first to avoid showing stale data
+      setUpcomingBills([]);
       fetchUpcomingBills(upcomingDays);
       hasInitializedUpcomingBills.current = true;
     }
@@ -763,6 +757,8 @@ function Bills() {
   // Refresh upcoming bills when period/days change (but not on initial load)
   useEffect(() => {
     if (hasInitializedUpcomingBills.current) {
+      // Clear existing data before fetching new data
+      setUpcomingBills([]);
       fetchUpcomingBills(upcomingDays);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1191,7 +1187,14 @@ function Bills() {
 
   // Fetch upcoming bills (robust extraction of backend shapes mapped from Plaid)
   const fetchUpcomingBills = useCallback(async (days = 30) => {
-    if (!isAuthenticated || authLoading) return;
+    if (!isAuthenticated || authLoading) {
+      // Clear data if not authenticated
+      setUpcomingBills([]);
+      return;
+    }
+    
+    // Clear existing data at the start of fetch to avoid showing stale data
+    setUpcomingBills([]);
 
     // Normalize various backend bill shapes to a single shape the UI expects
     const normalizeBill = (raw, idx) => {
@@ -1266,18 +1269,12 @@ function Bills() {
       const upcomingBillsFiltered = calculateUpcomingBills(allBills, days);
       console.log('✅ Bills after filtering (category + date range):', upcomingBillsFiltered.length);
       
-      if (upcomingBillsFiltered.length > 0) {
-        setUpcomingBills(upcomingBillsFiltered);
-      } else {
-        // Fallback: also check the main bills list if no bills found from merged sources
-        const calculatedBills = calculateUpcomingBills(bills, days);
-        console.log('📊 Calculated bills from main bills list:', calculatedBills.length);
-        setUpcomingBills(calculatedBills);
-      }
+      // Use only the filtered bills - no fallback
+      setUpcomingBills(upcomingBillsFiltered);
     } catch (error) {
       console.error('❌ Error fetching upcoming bills:', error);
-      const calculatedBills = calculateUpcomingBills(bills, days);
-      setUpcomingBills(calculatedBills);
+      // On error, set empty array - no fallback
+      setUpcomingBills([]);
     } finally {
       setUpcomingLoading(false);
       setPlaidBillsLoading(false);
@@ -2056,21 +2053,14 @@ function Bills() {
                           const futureDate = new Date(today);
                           futureDate.setDate(futureDate.getDate() + upcomingDays);
                           
-                          // Define allowed bill categories (utilities and other essential bills, excluding subscriptions)
-                          const allowedCategories = ['utilities', 'telecom', 'housing', 'insurance', 'loans'];
-                          
-                          // Use upcomingBills which are already filtered by category and date, or filter plaidBills + bills
-                          const allBillsToCheck = upcomingBills.length > 0 ? upcomingBills : [...(bills || []), ...plaidBills];
-                          
-                          return allBillsToCheck.filter(bill => {
+                          // Use upcomingBills which are already filtered by category (utilities only) and date
+                          return upcomingBills.filter(bill => {
                             // Only count non-paid bills
                             const status = bill.status || getEffectiveStatus(bill) || 'pending';
                             if (status === 'paid') return false;
                             
-                            // Filter by allowed categories only (utilities and other essential bills)
-                            const billCategory = (bill.category || 'others').toLowerCase();
-                            const isAllowedCategory = allowedCategories.includes(billCategory);
-                            if (!isAllowedCategory) return false;
+                            // upcomingBills is already filtered to only utilities, so no need to filter again
+                            return true;
                             
                             // Check if bill has a due date within the timeframe
                             const dueDate = bill.dueDate || bill.nextDueDate;
@@ -2093,20 +2083,13 @@ function Bills() {
                           const futureDate = new Date(today);
                           futureDate.setDate(futureDate.getDate() + upcomingDays);
                           
-                          // Define allowed bill categories (utilities and other essential bills, excluding subscriptions)
-                          const allowedCategories = ['utilities', 'telecom', 'housing', 'insurance', 'loans'];
-                          
-                          // Use upcomingBills which are already filtered by category and date, or filter plaidBills + bills
-                          const allBillsToCheck = upcomingBills.length > 0 ? upcomingBills : [...(bills || []), ...plaidBills];
-                          
-                          const activeCount = allBillsToCheck.filter(bill => {
+                          // Use upcomingBills which are already filtered by category (utilities only) and date
+                          const activeCount = upcomingBills.filter(bill => {
                             const status = bill.status || getEffectiveStatus(bill) || 'pending';
                             if (status === 'paid') return false;
                             
-                            // Filter by allowed categories only (utilities and other essential bills)
-                            const billCategory = (bill.category || 'others').toLowerCase();
-                            const isAllowedCategory = allowedCategories.includes(billCategory);
-                            if (!isAllowedCategory) return false;
+                            // upcomingBills is already filtered to only utilities, so no need to filter again
+                            return true;
                             
                             const dueDate = bill.dueDate || bill.nextDueDate;
                             if (!dueDate) return false;
@@ -2162,29 +2145,15 @@ function Bills() {
                           // Define allowed bill categories (utilities and other essential bills, excluding subscriptions)
                           const allowedCategories = ['utilities', 'telecom', 'housing', 'insurance', 'loans'];
                           
-                          // Use upcomingBills which are already filtered by category and date, or filter plaidBills + bills
-                          const allBillsToCheck = upcomingBills.length > 0 ? upcomingBills : [...(bills || []), ...plaidBills];
-                          
-                          const total = allBillsToCheck
+                          // Use upcomingBills which are already filtered by category (utilities only) and date
+                          const total = upcomingBills
                             .filter(bill => {
                               // Only count non-paid bills
                               const status = bill.status || getEffectiveStatus(bill) || 'pending';
                               if (status === 'paid') return false;
                               
-                              // Filter by allowed categories only (utilities and other essential bills)
-                              const billCategory = (bill.category || 'utilities').toLowerCase();
-                              const isAllowedCategory = allowedCategories.includes(billCategory);
-                              if (!isAllowedCategory) return false;
-                              
-                              // Check if bill has a due date within the timeframe
-                              const dueDate = bill.dueDate || bill.nextDueDate;
-                              if (!dueDate) return false;
-                              
-                              const due = new Date(dueDate);
-                              if (isNaN(due.getTime())) return false;
-                              
-                              due.setHours(0, 0, 0, 0);
-                              return due >= today && due <= futureDate;
+                              // upcomingBills is already filtered to only utilities and within date range, so no need to filter again
+                              return true;
                             })
                             .reduce((sum, bill) => {
                               const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
@@ -2489,14 +2458,9 @@ function Bills() {
                 <Receipt className="w-5 h-5 text-gray-600" />
                 <h2 className="text-lg font-semibold text-gray-900">
                   Your Bills ({(() => {
-                    // Count actual filtered bills displayed (matching the filter logic below)
-                    if (billsLoading || !bills || bills.length === 0) return 0;
-                    return bills.filter(bill => {
-                      // Filter by allowed categories only (matching Active Bills logic)
-                      const billCategory = (bill.category || 'others').toLowerCase();
-                      const isAllowedCategory = ALLOWED_BILL_CATEGORIES.includes(billCategory);
-                      return getEffectiveStatus(bill) !== 'paid' && isAllowedCategory;
-                    }).length;
+                    // Use the same upcomingBills data as the Upcoming Bills section
+                    if (upcomingLoading || !upcomingBills || upcomingBills.length === 0) return 0;
+                    return upcomingBills.length;
                   })()})
                 </h2>
               </div>
@@ -2514,30 +2478,13 @@ function Bills() {
 
           {/* Bills Content */}
           <div className="p-6">
-            {billsLoading ? (
+            {upcomingLoading ? (
               <SkeletonList rows={6} />
-            ) : bills.length === 0 ? (
+            ) : upcomingBills.length === 0 ? (
               <div className="text-center py-12">
                 <Receipt className="w-16 h-16 text-gray-300 mx-auto mb-4" />
                 <h3 className="text-lg font-medium text-gray-900 mb-2">No Bills Found</h3>
-                <p className="text-gray-500 mb-6">Add bills manually or let our AI detect them from your transactions.</p>
-                <Button 
-                  onClick={scanForBills}
-                  disabled={isScanning}
-                  className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white"
-                >
-                  {isScanning ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Scanning...
-                    </>
-                  ) : (
-                    <>
-                      <Brain className="w-4 h-4 mr-2" />
-                      Start AI Bill Scan
-                    </>
-                  )}
-                </Button>
+                <p className="text-gray-500 mb-6">No upcoming utility bills in the next {upcomingDays} days.</p>
               </div>
             ) : (
               <>
@@ -2676,12 +2623,16 @@ function Bills() {
                 </div>
 
                 <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                  {bills.filter(bill => {
-                    // Filter by allowed categories only (matching Active Bills logic)
-                    const billCategory = (bill.category || 'others').toLowerCase();
-                    const isAllowedCategory = ALLOWED_BILL_CATEGORIES.includes(billCategory);
-                    return getEffectiveStatus(bill) !== 'paid' && isAllowedCategory;
-                  }).map((bill) => (
+                  {upcomingLoading ? (
+                    <SkeletonList rows={3} />
+                  ) : upcomingBills.length === 0 ? (
+                    <div className="col-span-full text-center py-12">
+                      <Receipt className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+                      <h3 className="text-lg font-medium text-gray-900 mb-2">No Bills Found</h3>
+                      <p className="text-gray-500">No upcoming utility bills in the next {upcomingDays} days.</p>
+                    </div>
+                  ) : (
+                    upcomingBills.map((bill) => (
                   <motion.div
                     key={`${bill.id}-${processingBills.has(bill.id) ? 'processing' : 'normal'}`}
                     initial={{ opacity: 0, y: 20 }}
@@ -2953,21 +2904,11 @@ function Bills() {
                     </div>
 
                   </motion.div>
-                ))}
+                    ))
+                  )}
                 </div>
                 
-                {/* Pagination Component */}
-                {bills && bills.length > 0 && (
-                  <div className="pt-2">
-                    <Pagination 
-                      page={currentPage}
-                      onPrev={goToPrevPage}
-                      onNext={goToNextPage}
-                      disabledPrev={!hasPrevPage || billsLoading}
-                      disabledNext={!hasNextPage || billsLoading}
-                    />
-                  </div>
-                )}
+                {/* Pagination removed - using filtered upcomingBills which doesn't need pagination */}
               </>
             )}
           </div>
