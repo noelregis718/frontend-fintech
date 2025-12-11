@@ -48,7 +48,7 @@
     "socket.io-client": "^4.8.1",
     "tailwind-merge": "^1.14.0",
     "tesseract.js": "^6.0.1",
-    "unframer": "^3.2.14",
+    "unframer": "^3.2.17",
     "zod": "^4.0.17"
   },
   "devDependencies": {
