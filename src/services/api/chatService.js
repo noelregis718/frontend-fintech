@@ -31,6 +31,15 @@ export class ChatService {
 	 * @returns {Object} Normalized error { success: false, data: null, message }
 	 */
 	static normalizeError(error, defaultMessage = 'Operation failed') {
+		// Axios timeout
+		if (error?.code === 'ECONNABORTED') {
+			return {
+				success: false,
+				data: null,
+				message: 'Request timed out. The assistant may still be working — please try again in a moment.'
+			};
+		}
+
 		return {
 			success: false,
 			data: null,
@@ -148,6 +157,7 @@ export class ChatService {
 	// Send message using documented endpoint
 	static async sendMessage(payload) {
 		console.log('🚀 ChatService.sendMessage - Using documented endpoint with proper parameters');
+		const conversationId = payload?.conversationId || payload?.conversation_id;
 		
 		// Build proper payload based on the ChatMessage schema
 		const messagePayload = {
@@ -158,7 +168,7 @@ export class ChatService {
 			
 			// Optional fields from ChatMessage schema
 			...(payload.userId && { userId: payload.userId }),
-			...(payload.conversationId && { conversationId: payload.conversationId }),
+			...(conversationId && { conversationId: conversationId }),
 			...(payload.metadata && { metadata: payload.metadata }),
 			...(payload.aiModel && { aiModel: payload.aiModel }),
 			...(payload.processingTime && { processingTime: payload.processingTime }),
@@ -176,26 +186,36 @@ export class ChatService {
 		try {
 			// Single API call to the documented endpoint with extended timeout for AI processing
 			const response = await apiClient.post('/chat/messages', messagePayload, {
-				timeout: 12000 // 12 seconds timeout for AI chat requests
+				timeout: 60000 // Allow slower AI/tool-calling paths
 			});
 			console.log('✅ ChatService.sendMessage - Success:', response.data);
 			
+			const responseData = response.data?.data || response.data || {};
+			const resolvedConversationId =
+				responseData.conversationId ||
+				responseData.conversation_id ||
+				responseData.conversation?.id ||
+				responseData.conversation?.conversationId ||
+				responseData.conversation?.conversation_id ||
+				conversationId ||
+				'';
+
 			// Transform response to match expected frontend format
 			const transformedData = {
 				// Map backend response to frontend format
-				id: response.data.data?.id || response.data.id || '',
-				userId: response.data.data?.userId || response.data.userId || '',
-				conversationId: response.data.data?.conversationId || response.data.conversationId || '',
-				message: response.data.data?.message || response.data.message || response.data.response || response.data.content || '',
-				sender: response.data.data?.sender || response.data.sender || 'ai',
-				messageType: response.data.data?.messageType || response.data.messageType || 'text',
-				metadata: response.data.data?.metadata || response.data.metadata || null,
-				aiModel: response.data.data?.aiModel || response.data.aiModel || null,
-				processingTime: response.data.data?.processingTime || response.data.processingTime || null,
-				feedbackRating: response.data.data?.feedbackRating || response.data.feedbackRating || null,
-				isSensitive: response.data.data?.isSensitive || response.data.isSensitive || false,
-				parentMessageId: response.data.data?.parentMessageId || response.data.parentMessageId || null,
-				createdAt: response.data.data?.createdAt || response.data.createdAt || new Date().toISOString()
+				id: responseData.id || '',
+				userId: responseData.userId || '',
+				conversationId: resolvedConversationId,
+				message: responseData.message || responseData.response || responseData.content || '',
+				sender: responseData.sender || 'ai',
+				messageType: responseData.messageType || 'text',
+				metadata: responseData.metadata || null,
+				aiModel: responseData.aiModel || null,
+				processingTime: responseData.processingTime || null,
+				feedbackRating: responseData.feedbackRating || null,
+				isSensitive: responseData.isSensitive || false,
+				parentMessageId: responseData.parentMessageId || null,
+				createdAt: responseData.createdAt || new Date().toISOString()
 			};
 			
 			return this.normalizeResponse({ data: transformedData }, 'Message sent successfully');
@@ -310,8 +330,10 @@ export class ChatService {
 	}
 
 	// Create a new conversation
-	static async createConversation(title = null) {
+	// Accepts either a title string or an options object (e.g. { title, ... })
+	static async createConversation(titleOrOptions = null) {
 		console.log('🚀 ChatService.createConversation - Creating new conversation');
+		const title = typeof titleOrOptions === 'string' ? titleOrOptions : titleOrOptions?.title;
 		
 		const payload = {
 			title: title || `Chat - ${new Date().toLocaleDateString()}`,

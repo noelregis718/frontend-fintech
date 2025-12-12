@@ -1603,22 +1603,8 @@ export default function Chat() {
           setConversations(prev => [newConvo, ...prev]);
         }
         } else if (!conversationIdToUse) {
-          // Only create new conversation if truly no conversation exists
-          // This should rarely happen since we check for most recent above
-          console.log('⚠️ No conversation found - creating new one');
-          conversationIdToUse = `conv-${Date.now()}`;
-          const newConvo = {
-            id: conversationIdToUse,
-            title: `Chat - ${new Date().toLocaleDateString()}`,
-            messages: [],
-            messageCount: 0,
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString()
-          };
-          setCurrentChatId(conversationIdToUse);
-          setSelectedConversation(newConvo);
-          setConversations(prev => [newConvo, ...prev]);
-          console.log('📝 Created new conversation:', conversationIdToUse);
+          // No conversation yet - let backend create one on first message
+          console.log('⚠️ No conversation found - backend will create one');
         } else {
           console.log('✅ REUSING existing conversationId:', conversationIdToUse, 'Messages:', currentMessageCount, '/ 20');
         }
@@ -1637,7 +1623,7 @@ export default function Chat() {
         sender: 'user',
         messageType: 'text',
         isSensitive: false,
-        conversationId: conversationIdToUse,
+        ...(conversationIdToUse ? { conversationId: conversationIdToUse } : {}),
         metadata: {
           app_context: contextSnapshot,
           plaid_data: {
@@ -1678,11 +1664,23 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
       });
       console.log("✅ Chat API response:", response?.data);
 
+      // Prefer the backend-provided conversation id when present.
+      // This prevents the UI from pinning to a stale/empty id and accidentally starting new conversations.
+      const responseConversationId = response?.data?.conversationId;
+      const canonicalConversationId = responseConversationId || conversationIdToUse || selectedConversation?.id || '';
+
+      if (responseConversationId && conversationIdToUse && responseConversationId !== conversationIdToUse) {
+        console.warn('⚠️ Backend returned a different conversationId than requested; switching to backend id for continuity.', {
+          requested: conversationIdToUse,
+          returned: responseConversationId
+        });
+      }
+
       // Use the response data directly (already transformed by service)
       const aiMessage = {
         id: response.data.id || Date.now().toString(),
         userId: response.data.userId || '',
-        conversationId: response.data.conversationId || selectedConversation?.id || '',
+        conversationId: canonicalConversationId,
         message: response.data.message || 'I received your message, but I\'m having trouble processing it right now.',
         sender: response.data.sender || 'ai',
         messageType: response.data.messageType || 'text',
@@ -1696,21 +1694,20 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
       };
 
       // CRITICAL: Ensure both user and AI messages have the SAME conversationId
-      userMessage.conversationId = conversationIdToUse;
-      aiMessage.conversationId = conversationIdToUse;
+      userMessage.conversationId = canonicalConversationId;
+      aiMessage.conversationId = canonicalConversationId;
       
       // Add AI message to local state
       setMessages(prev => [...prev, aiMessage]);
       
-      // CRITICAL: ALWAYS use the conversationId we sent, NEVER use the one from response
-      // This ensures all messages in the same window use the SAME conversationId
-      const finalConversationId = conversationIdToUse; // Always use what we sent
+      // Use the canonical conversation id (backend when available)
+      const finalConversationId = canonicalConversationId;
       
       // Get current messages from state (includes the AI message we just added)
       const currentMessages = [...messages, userMessage, aiMessage];
       
-      console.log('📥 Response conversationId (IGNORING):', response.data.conversationId);
-      console.log('📥 ConversationId we sent (USING THIS):', conversationIdToUse);
+      console.log('📥 Response conversationId:', response.data.conversationId);
+      console.log('📥 ConversationId we sent:', conversationIdToUse);
       console.log('📥 Final conversationId:', finalConversationId);
       console.log('📥 Total messages in this conversation:', currentMessages.length);
       console.log('📥 Will create new conversation after:', 20 - currentMessages.length, 'more messages');
