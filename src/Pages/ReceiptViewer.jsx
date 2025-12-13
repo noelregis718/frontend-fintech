@@ -107,8 +107,32 @@ export default function ReceiptViewer() {
       const updated = res?.data || res;
       const message = res?.message || res?.data?.message || 'Receipt metadata updated successfully';
       toast.success(message);
+      
       // Always reload from API to ensure we display canonical values and types
       await fetchReceipt();
+      
+      // Refresh the receipts page (parent window if opened in new tab, or current window)
+      setTimeout(() => {
+        if (window.opener && !window.opener.closed) {
+          // We're in a new tab - refresh the parent window's receipts page
+          try {
+            window.opener.location.href = '/receipts';
+            setTimeout(() => {
+              if (!window.opener.closed) {
+                window.opener.location.reload();
+              }
+            }, 300);
+          } catch (e) {
+            console.log('Could not access parent window');
+          }
+        } else {
+          // We're in the same window - navigate to receipts and reload
+          navigate('/receipts');
+          setTimeout(() => {
+            window.location.reload();
+          }, 300);
+        }
+      }, 500); // Small delay to show the success toast
     } catch (err) {
       const msg = err?.response?.data?.message || err?.message || 'Failed to update receipt';
       toast.error(msg);

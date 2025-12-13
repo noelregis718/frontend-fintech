@@ -58,19 +58,12 @@ const Footer7 = ({
   };
 
   return (
-    <section className="py-32 relative">
-      {/* Radial Gradient Background from Top */}
-      <div
-        className="absolute inset-0 z-0"
-        style={{
-          background: "radial-gradient(125% 125% at 50% 10%, #fff 40%, #7c3aed 100%)",
-        }}
-      />
-      <div className="container mx-auto max-w-7xl px-6 relative z-10">
-        <div className="flex w-full flex-col justify-between gap-10 lg:flex-row lg:items-start lg:text-left">
-          <div className="flex w-full flex-col justify-between gap-6 lg:items-start">
+    <section className="py-8 bg-white border-t border-gray-200">
+      <div className="container mx-auto max-w-7xl px-6">
+        <div className="flex w-full flex-col justify-between gap-8 lg:flex-row lg:items-start">
+          <div className="flex w-full flex-col gap-4 lg:max-w-md">
             {/* Logo */}
-            <div className="flex items-center gap-2 lg:justify-start">
+            <div className="flex items-center gap-2">
               <button
                 onClick={() => navigate(logo.url)}
                 className="hover:opacity-80 transition-opacity"
@@ -82,19 +75,19 @@ const Footer7 = ({
                   className="h-8 w-auto object-contain"
                 />
               </button>
-              <h2 className="text-xl font-semibold bg-gradient-to-r from-purple-600 to-purple-800 bg-clip-text text-transparent">{logo.title}</h2>
+              <h2 className="text-xl font-semibold text-gray-900">{logo.title}</h2>
             </div>
-            <p className="max-w-[70%] text-sm text-gray-600">
+            <p className="text-sm text-gray-600">
               {description}
             </p>
-            <ul className="flex items-center space-x-6 text-gray-500">
+            <ul className="flex items-center space-x-4 text-gray-600">
               {socialLinks.map((social, idx) => (
-                <li key={idx} className="font-medium hover:text-purple-600 transition-colors">
+                <li key={idx}>
                   <a
                     href={social.href}
                     aria-label={social.label}
                     onClick={(e) => handleLinkClick(social.href, e)}
-                    className="cursor-pointer"
+                    className="cursor-pointer hover:text-gray-900 transition-colors"
                   >
                     {social.icon}
                   </a>
@@ -102,19 +95,16 @@ const Footer7 = ({
               ))}
             </ul>
           </div>
-          <div className="grid w-full gap-6 md:grid-cols-3 lg:gap-20">
+          <div className="grid w-full gap-8 md:grid-cols-3">
             {sections.map((section, sectionIdx) => (
               <div key={sectionIdx}>
-                <h3 className="mb-4 font-bold text-gray-900">{section.title}</h3>
-                <ul className="space-y-3 text-sm text-gray-600">
+                <h3 className="mb-4 font-semibold text-gray-900">{section.title}</h3>
+                <ul className="space-y-2 text-sm text-gray-600">
                   {section.links.map((link, linkIdx) => (
-                    <li
-                      key={linkIdx}
-                      className="font-medium hover:text-purple-600 transition-colors cursor-pointer"
-                    >
+                    <li key={linkIdx}>
                       <button
                         onClick={(e) => handleLinkClick(link.href, e)}
-                        className="text-left"
+                        className="text-left hover:text-gray-900 transition-colors cursor-pointer"
                       >
                         {link.name}
                       </button>
@@ -125,8 +115,8 @@ const Footer7 = ({
             ))}
           </div>
         </div>
-        <div className="mt-8 flex flex-col justify-between gap-4 border-t border-gray-200 py-8 text-xs font-medium text-gray-500 md:flex-row md:items-center md:text-left">
-          <p>{copyright}</p>
+        <div className="mt-8 pt-6 border-t border-gray-200">
+          <p className="text-xs text-gray-500">{copyright}</p>
         </div>
       </div>
     </section>

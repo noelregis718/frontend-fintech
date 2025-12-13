@@ -113,9 +113,12 @@ function Bills() {
   const [filters, setFilters] = useState({
     category: '',
     status: '',
-    sortBy: 'amount',
-    sortOrder: 'asc'
+    sortBy: '',
+    sortOrder: ''
   });
+  
+  // Key to force re-render of Select components when filters are cleared
+  const [filterResetKey, setFilterResetKey] = useState(0);
 
   // Summary data state
   const [summaryData, setSummaryData] = useState(null);
@@ -672,9 +675,24 @@ function Bills() {
     return effectiveStatus;
   };
 
-  // Use the hook with pagination parameters
+  // Prepare backend params - exclude status filter and sorting (filter/sort on frontend instead)
+  // Only send parameters that the backend accepts
+  const backendParams = React.useMemo(() => {
+    const params = {};
+    
+    // Only include backend-compatible filters with valid values
+    if (filters.category && filters.category !== '') {
+      params.category = filters.category;
+    }
+    
+    // Do NOT include sortBy and sortOrder - backend doesn't accept them, we'll sort on frontend
+    // Do NOT include status filter, limit, or offset - we'll filter/paginate on frontend
+    return params;
+  }, [filters.category]);
+
+  // Use the hook with pagination parameters (without status filter)
   const { 
-    bills, 
+    bills: allBills, 
     pagination,
     loading: billsLoading, 
     error: billsError, 
@@ -687,22 +705,95 @@ function Bills() {
     processAutopay, 
     refetch,
     setParams
-  } = useBills({ 
-    limit: billsPerPage, 
-    offset: (currentPage - 1) * billsPerPage,
-    ...filters
-  }, isAuthenticated);
+  } = useBills(backendParams, isAuthenticated);
 
-  // Update pagination parameters when page changes
-  useEffect(() => {
-    if (isAuthenticated && !authLoading) {
-      setParams({ 
-        limit: billsPerPage, 
-        offset: (currentPage - 1) * billsPerPage,
-        ...filters
+  // Filter and sort bills on frontend (from backend response)
+  const filteredBills = React.useMemo(() => {
+    if (!allBills || !Array.isArray(allBills)) return [];
+    
+    let result = [...allBills];
+    
+    // Filter by status on frontend
+    if (filters.status && filters.status !== '') {
+      result = result.filter(bill => {
+        const effectiveStatus = getEffectiveStatus(bill).toLowerCase();
+        const filterStatus = filters.status.toLowerCase();
+        
+        // Handle "active" status (not paid)
+        if (filterStatus === 'active') {
+          return effectiveStatus !== 'paid';
+        }
+        
+        // For other statuses, match exactly
+        return effectiveStatus === filterStatus;
       });
     }
-  }, [currentPage, isAuthenticated, authLoading, setParams, billsPerPage, filters]);
+    
+    // Sort on frontend (backend doesn't accept sortBy/sortOrder)
+    if (filters.sortBy && filters.sortBy !== '' && filters.sortOrder && filters.sortOrder !== '') {
+      result.sort((a, b) => {
+        let aValue, bValue;
+        
+        switch (filters.sortBy) {
+          case 'amount':
+            aValue = typeof a.amount === 'number' ? a.amount : parseFloat(a.amount) || 0;
+            bValue = typeof b.amount === 'number' ? b.amount : parseFloat(b.amount) || 0;
+            break;
+          case 'due_date':
+            aValue = a.dueDate || a.due_date || a.nextDueDate || a.next_due_date || '';
+            bValue = b.dueDate || b.due_date || b.nextDueDate || b.next_due_date || '';
+            aValue = aValue ? new Date(aValue).getTime() : 0;
+            bValue = bValue ? new Date(bValue).getTime() : 0;
+            break;
+          case 'name':
+            aValue = (a.name || '').toLowerCase();
+            bValue = (b.name || '').toLowerCase();
+            break;
+          case 'vendor':
+            aValue = (a.vendor || a.merchant || '').toLowerCase();
+            bValue = (b.vendor || b.merchant || '').toLowerCase();
+            break;
+          default:
+            return 0;
+        }
+        
+        if (aValue < bValue) return filters.sortOrder === 'asc' ? -1 : 1;
+        if (aValue > bValue) return filters.sortOrder === 'asc' ? 1 : -1;
+        return 0;
+      });
+    }
+    
+    return result;
+  }, [allBills, filters.status, filters.sortBy, filters.sortOrder]);
+
+  // Paginate filtered bills on frontend
+  const bills = React.useMemo(() => {
+    const startIndex = (currentPage - 1) * billsPerPage;
+    const endIndex = startIndex + billsPerPage;
+    return filteredBills.slice(startIndex, endIndex);
+  }, [filteredBills, currentPage, billsPerPage]);
+
+  // Update pagination based on filtered bills
+  useEffect(() => {
+    const total = filteredBills.length;
+    setTotalBills(total);
+    setTotalPages(Math.ceil(total / billsPerPage));
+    
+    // Reset to page 1 if current page is beyond available pages
+    if (currentPage > Math.ceil(total / billsPerPage) && total > 0) {
+      setCurrentPage(1);
+    }
+  }, [filteredBills, billsPerPage, currentPage]);
+
+  // Update backend params when filters change (excluding status)
+  useEffect(() => {
+    if (isAuthenticated && !authLoading) {
+      // Only update params if we have valid parameters to send
+      // Empty object is fine - backend should return all bills
+      console.log('🔄 Updating backend params:', backendParams);
+      setParams(backendParams);
+    }
+  }, [isAuthenticated, authLoading, setParams, backendParams]);
 
   // REMOVED: Auto-calculate logic - only use data from fetchUpcomingBills
   // This was causing intermediate/incorrect data to show before the main fetch completes
@@ -820,16 +911,7 @@ function Bills() {
     };
   }, [showBillDetailsModal]);
 
-  // Calculate pagination info from API pagination data
-  useEffect(() => {
-    if (pagination) {
-      setTotalBills(pagination.total || 0);
-      setTotalPages(Math.ceil((pagination.total || 0) / billsPerPage));
-    } else {
-      setTotalBills(0);
-      setTotalPages(1);
-    }
-  }, [pagination, billsPerPage]);
+  // Pagination is now handled by frontend filtering (see filteredBills useEffect above)
 
   // Pagination handlers
   const goToPrevPage = () => {
@@ -857,6 +939,7 @@ function Bills() {
   };
 
   const clearFilters = () => {
+    console.log('🔄 Clearing all filters...');
     setFilters({
       category: '',
       status: '',
@@ -864,6 +947,14 @@ function Bills() {
       sortOrder: ''
     });
     setCurrentPage(1);
+    // Force re-render of Select components
+    setFilterResetKey(prev => prev + 1);
+    // Force refetch to get all bills without filters
+    if (isAuthenticated && !authLoading) {
+      console.log('🔄 Refetching bills after clearing filters...');
+      refetch();
+    }
+    console.log('✅ Filters cleared');
   };
 
 
@@ -1331,15 +1422,24 @@ function Bills() {
       console.log('✅ AI detection response:', response);
       
       // Handle the response - detectBills from useBills hook returns the response directly
-      if (response && response.data && response.data.success) {
-        const detectionData = response.data.data;
+      console.log('🔍 Full response structure:', JSON.stringify(response, null, 2));
+      
+      if (response && response.data) {
+        // Handle different response structures
+        const detectionData = response.data.data || response.data;
         console.log('📋 AI Detection data:', detectionData);
+        console.log('📋 AI Detection patterns:', detectionData.patterns);
+        if (detectionData.patterns && detectionData.patterns.length > 0) {
+          console.log('📋 First pattern sample (full):', JSON.stringify(detectionData.patterns[0], null, 2));
+          console.log('📋 First pattern keys:', Object.keys(detectionData.patterns[0]));
+        }
         setAiDetectionResults(detectionData);
         setShowAiDetectionModal(true);
         
         // Show appropriate message based on results
-        if (detectionData.detected > 0) {
-          toast.success(`AI detected ${detectionData.detected} potential bills!`);
+        const detectedCount = detectionData.detected || detectionData.patterns?.length || 0;
+        if (detectedCount > 0) {
+          toast.success(`AI detected ${detectedCount} potential bills!`);
         } else {
           toast(detectionData.message || 'No bills detected. Try adjusting the parameters.', {
             icon: 'ℹ️',
@@ -1351,12 +1451,13 @@ function Bills() {
         }
         
         // Refresh bills list if any were detected
-        if (detectionData.detected > 0) {
+        if (detectedCount > 0) {
           await refetch();
           fetchSummaryData();
           fetchUpcomingBills(upcomingDays);
         }
       } else {
+        console.error('❌ Invalid response structure:', response);
         toast.error('AI detection failed. Please try again.');
       }
     } catch (error) {
@@ -1954,8 +2055,11 @@ function Bills() {
         {/* Filters Section */}
         <div className="flex flex-wrap items-center gap-3">
             {/* Category */}
-            <div className="w-44">
-              <Select value={filters.category} onValueChange={(v)=>handleFilterChange('category', v)}>
+            <div className="w-44" key={`category-wrapper-${filterResetKey}`}>
+              <Select 
+                value={filters.category || undefined} 
+                onValueChange={(v)=>handleFilterChange('category', v)}
+              >
                 <SelectTrigger className="h-10 rounded-md border-gray-300">
                   <SelectValue placeholder="Categories" />
                 </SelectTrigger>
@@ -1971,8 +2075,11 @@ function Bills() {
             </div>
 
             {/* Status */}
-            <div className="w-36">
-              <Select value={filters.status} onValueChange={(v)=>handleFilterChange('status', v)}>
+            <div className="w-36" key={`status-wrapper-${filterResetKey}`}>
+              <Select 
+                value={filters.status || undefined} 
+                onValueChange={(v)=>handleFilterChange('status', v)}
+              >
                 <SelectTrigger className="h-10 rounded-md border-gray-300">
                   <SelectValue placeholder="Status" />
                 </SelectTrigger>
@@ -1986,8 +2093,11 @@ function Bills() {
             </div>
 
             {/* Sort By */}
-            <div className="w-40">
-              <Select value={filters.sortBy} onValueChange={(v)=>handleFilterChange('sortBy', v)}>
+            <div className="w-40" key={`sortBy-wrapper-${filterResetKey}`}>
+              <Select 
+                value={filters.sortBy || undefined} 
+                onValueChange={(v)=>handleFilterChange('sortBy', v)}
+              >
                 <SelectTrigger className="h-10 rounded-md border-gray-300">
                   <SelectValue placeholder="Sort By" />
                 </SelectTrigger>
@@ -2001,8 +2111,11 @@ function Bills() {
             </div>
 
             {/* Order */}
-            <div className="w-36">
-              <Select value={filters.sortOrder} onValueChange={(v)=>handleFilterChange('sortOrder', v)}>
+            <div className="w-36" key={`sortOrder-wrapper-${filterResetKey}`}>
+              <Select 
+                value={filters.sortOrder || undefined} 
+                onValueChange={(v)=>handleFilterChange('sortOrder', v)}
+              >
                 <SelectTrigger className="h-10 rounded-md border-gray-300">
                   <SelectValue placeholder="Order" />
                 </SelectTrigger>
@@ -2345,20 +2458,97 @@ function Bills() {
                 );
               }
 
-              // Filter bills by allowed categories (matching Active Bills logic)
-              const filteredUpcomingBills = upcomingBills.filter((bill) => {
-                const billCategory = (bill.category || 'others').toLowerCase();
-                return ALLOWED_BILL_CATEGORIES.includes(billCategory);
-              });
+              // Enhanced filtering logic for upcoming bills
+              let filteredUpcomingBills = [...upcomingBills];
+              
+              // Filter by category if selected
+              if (filters.category && filters.category !== '') {
+                filteredUpcomingBills = filteredUpcomingBills.filter((bill) => {
+                  const billCategory = (bill.category || 'others').toLowerCase();
+                  const filterCategory = filters.category.toLowerCase();
+                  
+                  // Handle category mapping
+                  if (filterCategory === 'rent') {
+                    return billCategory === 'rent' || billCategory === 'housing';
+                  } else if (filterCategory === 'other') {
+                    return billCategory === 'others' || billCategory === 'other';
+                  } else {
+                    return billCategory === filterCategory;
+                  }
+                });
+              }
+              
+              // Filter by status if selected
+              if (filters.status && filters.status !== '') {
+                filteredUpcomingBills = filteredUpcomingBills.filter((bill) => {
+                  const effectiveStatus = getEffectiveStatus(bill).toLowerCase();
+                  const filterStatus = filters.status.toLowerCase();
+                  
+                  // Handle "active" status (not paid)
+                  if (filterStatus === 'active') {
+                    return effectiveStatus !== 'paid';
+                  }
+                  
+                  // For other statuses, match exactly
+                  return effectiveStatus === filterStatus;
+                });
+              }
+              
+              // Sort bills if sortBy and sortOrder are selected
+              if (filters.sortBy && filters.sortBy !== '' && filters.sortOrder && filters.sortOrder !== '') {
+                filteredUpcomingBills.sort((a, b) => {
+                  let aValue, bValue;
+                  
+                  switch (filters.sortBy) {
+                    case 'amount':
+                      aValue = typeof a.amount === 'number' ? a.amount : parseFloat(a.amount) || 0;
+                      bValue = typeof b.amount === 'number' ? b.amount : parseFloat(b.amount) || 0;
+                      break;
+                    case 'due_date':
+                      aValue = a.dueDate || a.due_date || a.nextDueDate || a.next_due_date || '';
+                      bValue = b.dueDate || b.due_date || b.nextDueDate || b.next_due_date || '';
+                      aValue = aValue ? new Date(aValue).getTime() : 0;
+                      bValue = bValue ? new Date(bValue).getTime() : 0;
+                      break;
+                    case 'name':
+                      aValue = (a.name || '').toLowerCase();
+                      bValue = (b.name || '').toLowerCase();
+                      break;
+                    case 'vendor':
+                      aValue = (a.vendor || a.merchant || '').toLowerCase();
+                      bValue = (b.vendor || b.merchant || '').toLowerCase();
+                      break;
+                    default:
+                      return 0;
+                  }
+                  
+                  if (aValue < bValue) return filters.sortOrder === 'asc' ? -1 : 1;
+                  if (aValue > bValue) return filters.sortOrder === 'asc' ? 1 : -1;
+                  return 0;
+                });
+              }
 
               if (filteredUpcomingBills.length === 0) {
+                const hasFilters = (filters.category && filters.category !== '') || 
+                                 (filters.status && filters.status !== '');
                 return (
                   <div className="text-center py-8">
                     <Calendar className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-                    <p className="text-gray-500">
-                      No upcoming bills in the next {upcomingDays} days
-                    </p>
-                    <p className="text-sm text-gray-400 mt-1">All caught up! 🎉</p>
+                    {hasFilters ? (
+                      <>
+                        <p className="text-gray-500 font-medium">No bills found</p>
+                        <p className="text-sm text-gray-400 mt-1">
+                          Try adjusting your filters or clear them to see all bills
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="text-gray-500">
+                          No upcoming bills in the next {upcomingDays} days
+                        </p>
+                        <p className="text-sm text-gray-400 mt-1">All caught up! 🎉</p>
+                      </>
+                    )}
                   </div>
                 );
               }
@@ -2492,25 +2682,9 @@ function Bills() {
                 <div className="mb-6">
                   <Card className="bg-gradient-to-r from-purple-50 to-blue-50 border-purple-200">
                     <CardHeader className="pb-3">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center space-x-3">
-                          <CreditCard className="w-6 h-6 text-purple-600" />
-                          <CardTitle className="text-lg text-gray-900">Saved Payment Methods</CardTitle>
-                        </div>
-                        <Button
-                          onClick={fetchSavedPaymentMethods}
-                          disabled={loadingPaymentMethods}
-                          variant="outline"
-                          size="sm"
-                          className="text-purple-600 border-purple-300 hover:bg-purple-50"
-                        >
-                          {loadingPaymentMethods ? (
-                            <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                          ) : (
-                            <CreditCard className="w-4 h-4 mr-2" />
-                          )}
-                          {loadingPaymentMethods ? 'Loading...' : 'Refresh'}
-                        </Button>
+                      <div className="flex items-center space-x-3">
+                        <CreditCard className="w-6 h-6 text-purple-600" />
+                        <CardTitle className="text-lg text-gray-900">Saved Payment Methods</CardTitle>
                       </div>
                     </CardHeader>
                     <CardContent className="pt-0">
@@ -3121,30 +3295,66 @@ function Bills() {
                       <div>
                         <h3 className="text-lg font-semibold mb-3">Detected Patterns</h3>
                         <div className="space-y-3">
-                          {aiDetectionResults.patterns.map((pattern, index) => (
-                            <div key={index} className="bg-gray-50 rounded-lg p-4">
-                              <div className="flex items-center justify-between mb-2">
-                                <h4 className="font-medium">{pattern.merchant || pattern.name}</h4>
-                                <Badge variant="outline">
-                                  {pattern.confidence}% confidence
-                                </Badge>
+                          {aiDetectionResults.patterns.map((pattern, index) => {
+                            // Get data from aiAnalysis object (backend response structure)
+                            const aiAnalysis = pattern.aiAnalysis || {};
+                            
+                            // Amount from aiAnalysis.estimated_amount (can be 0, so check for undefined)
+                            const amount = aiAnalysis.estimated_amount !== undefined
+                              ? aiAnalysis.estimated_amount
+                              : (pattern.estimated_amount !== undefined
+                                ? pattern.estimated_amount
+                                : (pattern.amount || 0));
+                            
+                            // Frequency from aiAnalysis.frequency
+                            const frequency = aiAnalysis.frequency || 
+                                            pattern.frequency || 
+                                            'N/A';
+                            
+                            // Confidence from aiAnalysis.confidence (already a percentage like 30, 85, not 0-1)
+                            const confidence = aiAnalysis.confidence !== undefined 
+                              ? aiAnalysis.confidence 
+                              : (pattern.confidence !== undefined ? pattern.confidence : 0);
+                            
+                            // Confidence is already a percentage (30, 85, etc.), not 0-1
+                            const confidencePercent = typeof confidence === 'number' 
+                              ? Math.round(confidence) 
+                              : (typeof confidence === 'string' 
+                                ? Math.round(parseFloat(confidence) || 0) 
+                                : 0);
+                            
+                            // Format amount properly (0 is a valid value)
+                            const formattedAmount = typeof amount === 'number' 
+                              ? amount.toFixed(2) 
+                              : (typeof amount === 'string' 
+                                ? parseFloat(amount || 0).toFixed(2) 
+                                : '0.00');
+                            
+                            // Merchant name
+                            const merchantName = pattern.merchant || 
+                                               aiAnalysis.merchant_pattern ||
+                                               pattern.name || 
+                                               'Unknown';
+                            
+                            return (
+                              <div key={index} className="bg-gray-50 rounded-lg p-4">
+                                <div className="flex items-center justify-between mb-2">
+                                  <h4 className="font-medium">{merchantName}</h4>
+                                  <Badge variant="outline">
+                                    {confidencePercent}% confidence
+                                  </Badge>
+                                </div>
+                                <div className="grid grid-cols-2 gap-4 text-sm text-gray-600">
+                                  <div>
+                                    <span className="font-medium">Amount:</span> ${formattedAmount}
+                                  </div>
+                                  <div>
+                                    <span className="font-medium">Frequency:</span> {frequency}
+                                  </div>
+                                </div>
                               </div>
-                              <div className="grid grid-cols-2 gap-4 text-sm text-gray-600">
-                                <div>
-                                  <span className="font-medium">Amount:</span> ${pattern.amount}
-                                </div>
-                                <div>
-                                  <span className="font-medium">Frequency:</span> {pattern.frequency}
-                                </div>
-                                <div>
-                                  <span className="font-medium">Category:</span> {pattern.category}
-                                </div>
-                                <div>
-                                  <span className="font-medium">Occurrences:</span> {pattern.occurrences}
-                                </div>
-                              </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       </div>
                     )}
@@ -3152,11 +3362,6 @@ function Bills() {
                     {/* No Results */}
                     {aiDetectionResults.detected === 0 && (
                       <div className="text-center py-4">
-                        <Brain className="w-12 h-12 text-gray-300 mx-auto mb-3" />
-                        <h3 className="text-base font-medium text-gray-900 mb-2">No Bills Detected</h3>
-                        <p className="text-gray-500 mb-3 text-sm">
-                          Try adjusting the detection parameters for better results.
-                        </p>
                         <div className="bg-gray-50 rounded-lg p-3">
                           <h4 className="font-medium mb-2 text-sm">Current Parameters:</h4>
                           <div className="grid grid-cols-3 gap-3 text-xs">

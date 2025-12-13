@@ -10,7 +10,7 @@ import { Badge } from '../components/ui/badge';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
-import { FileText, Upload, Camera, Loader2, CheckCircle, Download, Search, Trash2, DollarSign, Calendar, BarChart3, TrendingUp, Users, Target } from 'lucide-react';
+import { FileText, Upload, Camera, Loader2, CheckCircle, Download, Search, Trash2, DollarSign, Calendar, BarChart3, TrendingUp, Users, Target, AlertTriangle, Tag } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Pagination from '../components/common/Pagination';
 import SkeletonList from '../components/common/SkeletonList';
@@ -20,6 +20,7 @@ import { useDataRefresh } from '../hooks/useDataRefresh';
 import { toast } from 'react-hot-toast';
 import DatePicker from '../components/ui/datePicker';
 import PageWrapper from '../components/layout/PageWrapper';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
 
 // Unified search component for both receipt ID and vendor name
 const UnifiedReceiptSearch = ({ onSearchResults }) => {
@@ -553,35 +554,18 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
         
         const response = await ReceiptService.updateReceipt(extractedData.receiptId, updateData);
 
-        // Optimistically update the UI list without requiring a reload
-        if (response?.data) {
-          const updated = response.data;
-          toast.success('Receipt captured successfully');
+        // Handle response - updateReceipt returns the data directly or wrapped in response.data
+        const updated = response?.data || response;
+        
+        toast.success('Receipt updated successfully!');
 
-          // Build a minimal updated receipt row
-          const updatedRow = {
-            id: updated.id || extractedData.receiptId,
-            vendorName: updated.vendorName || extractedData.vendor_name || 'Receipt',
-            amount: typeof updated.amount === 'number' ? updated.amount : Number(extractedData.amount || 0),
-            currency: updated.currency || 'USD',
-            processingStatus: updated.processingStatus || 'completed',
-            uploadDate: updated.date || updated.uploadDate || new Date().toISOString()
-          };
+        // Reset selection so upload area shows Choose file
+        resetSelection();
 
-          // Optimistic prepend into temporary list using local state only
-          setTempReceipts(prev => {
-            const current = Array.isArray(prev) ? prev : [];
-            return [updatedRow, ...current.filter(r => r.id !== updatedRow.id)];
-          });
-          setLastUpdatedReceiptId(updatedRow.id);
-
-          // Auto-refresh the Recent Receipts list (same behavior as new receipt flow)
-          await refetch();
-          setAnalyticsRefreshKey(k => k + 1);
-
-          // Reset selection so upload area shows Choose file
-          resetSelection();
-        }
+        // Full page refresh to show the updated receipt in the receipts section
+        setTimeout(() => {
+          window.location.reload();
+        }, 500); // Small delay to show the success toast
       } catch (error) {
         // Suppress duplicate error toast if success already shown or fallback succeeded
         console.error('Error updating receipt (suppressed):', error?.message || error);
@@ -817,6 +801,11 @@ export default function ReceiptsPage() {
   const [lastUpdatedReceiptId, setLastUpdatedReceiptId] = useState(null);
   const [analyticsRefreshKey, setAnalyticsRefreshKey] = useState(0);
   
+  // Delete confirmation dialog state
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [receiptToDelete, setReceiptToDelete] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  
   
   // Use the hook for backend integration - call unconditionally at top level
   const receiptsHookData = useReceipts({ 
@@ -916,6 +905,82 @@ export default function ReceiptsPage() {
     }
   }, [isAuthenticated, authLoading, refetch]);
 
+  // Listen for receipt update events from ReceiptViewer or other components
+  useEffect(() => {
+    let lastTriggerTime = 0;
+    
+    const handleReceiptUpdate = (event) => {
+      console.log('🔄 Receipt updated event received:', event.detail);
+      const now = Date.now();
+      // Prevent duplicate refreshes within 500ms
+      if (now - lastTriggerTime < 500) {
+        console.log('⏭️ Skipping duplicate refresh');
+        return;
+      }
+      lastTriggerTime = now;
+      
+      if (isAuthenticated && !authLoading) {
+        console.log('✅ Triggering receipts list refresh...');
+        // Clear temp receipts to show fresh data
+        setTempReceipts(null);
+        setLastUpdatedReceiptId(null);
+        // Refresh the receipts list to show updated receipt
+        refetch().then(() => {
+          console.log('✅ Receipts list refreshed successfully');
+          setAnalyticsRefreshKey(k => k + 1);
+        }).catch(err => {
+          console.error('❌ Error refreshing receipts:', err);
+        });
+      }
+    };
+
+    const handleStorageChange = (e) => {
+      if (e.key === 'receipts_refresh_trigger') {
+        console.log('🔄 Receipts refresh triggered via localStorage (storage event)');
+        handleReceiptUpdate({ detail: {} });
+      }
+    };
+
+    // Listen for custom event
+    window.addEventListener('receiptUpdated', handleReceiptUpdate, true);
+    // Listen for storage events (cross-tab communication)
+    window.addEventListener('storage', handleStorageChange);
+    
+    // Also check localStorage periodically for same-tab updates (more aggressive)
+    const checkInterval = setInterval(() => {
+      const trigger = localStorage.getItem('receipts_refresh_trigger');
+      if (trigger) {
+        const triggerTime = parseInt(trigger, 10);
+        const now = Date.now();
+        // If trigger was set in the last 3 seconds, refresh
+        if (now - triggerTime < 3000 && now - lastTriggerTime > 500) {
+          console.log('🔄 Receipts refresh triggered via localStorage check');
+          lastTriggerTime = now;
+          if (isAuthenticated && !authLoading) {
+            setTempReceipts(null);
+            setLastUpdatedReceiptId(null);
+            refetch().then(() => {
+              console.log('✅ Receipts list refreshed successfully');
+              setAnalyticsRefreshKey(k => k + 1);
+            }).catch(err => {
+              console.error('❌ Error refreshing receipts:', err);
+            });
+          }
+          // Clear the trigger after a delay to allow multiple checks
+          setTimeout(() => {
+            localStorage.removeItem('receipts_refresh_trigger');
+          }, 1000);
+        }
+      }
+    }, 200); // Check every 200ms for faster response
+
+    return () => {
+      window.removeEventListener('receiptUpdated', handleReceiptUpdate, true);
+      window.removeEventListener('storage', handleStorageChange);
+      clearInterval(checkInterval);
+    };
+  }, [isAuthenticated, authLoading, refetch]);
+
   // Handle receipts errors
   useEffect(() => {
     if (receiptsError) {
@@ -1010,26 +1075,43 @@ export default function ReceiptsPage() {
     }
   };
 
-  const onDeleteClick = async (e, receipt) => {
+  const onDeleteClick = (e, receipt) => {
     e.stopPropagation();
     if (!receipt?.id) return;
+    
+    // Open the delete confirmation dialog
+    setReceiptToDelete(receipt);
+    setDeleteDialogOpen(true);
+  };
 
-    const confirm = window.confirm('Delete this receipt? This cannot be undone.');
-    if (!confirm) return;
-
+  const handleDeleteConfirm = async () => {
+    if (!receiptToDelete?.id) return;
+    
+    setIsDeleting(true);
     try {
-      const res = await ReceiptService.deleteReceipt(receipt.id);
+      const res = await ReceiptService.deleteReceipt(receiptToDelete.id);
       const message = res?.message || res?.data?.message || 'Receipt deleted successfully';
       toast.success(message);
       // Immediate UI updates
-      setTempReceipts(prev => (Array.isArray(prev) ? prev.filter(r => r.id !== receipt.id) : prev));
+      setTempReceipts(prev => (Array.isArray(prev) ? prev.filter(r => r.id !== receiptToDelete.id) : prev));
       await refetch();
       // Refresh analytics without page reload
       setAnalyticsRefreshKey(k => k + 1);
+      
+      // Close dialog and reset state
+      setDeleteDialogOpen(false);
+      setReceiptToDelete(null);
     } catch (err) {
       const msg = err?.response?.data?.message || err?.message || 'Failed to delete receipt';
       toast.error(msg);
+    } finally {
+      setIsDeleting(false);
     }
+  };
+
+  const handleDeleteCancel = () => {
+    setDeleteDialogOpen(false);
+    setReceiptToDelete(null);
   };
 
   // Handle search results
@@ -1276,6 +1358,115 @@ export default function ReceiptsPage() {
             </div>
           </CardContent>
         </Card>
+
+        {/* Delete Confirmation Dialog */}
+        <Dialog open={deleteDialogOpen} onOpenChange={(open) => {
+          setDeleteDialogOpen(open);
+          if (!open) {
+            setReceiptToDelete(null);
+            setIsDeleting(false);
+          }
+        }}>
+          <DialogContent className="max-w-md bg-white rounded-2xl shadow-2xl border-0 p-0 overflow-hidden" showCloseButton={true}>
+            {/* Header Section with Icon */}
+            <div className="bg-gradient-to-br from-red-50 to-red-100/50 px-6 pt-8 pb-6">
+              <div className="flex flex-col items-center text-center">
+                <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-lg mb-4 ring-4 ring-red-100/50">
+                  <AlertTriangle className="w-8 h-8 text-red-600" />
+                </div>
+                <DialogTitle className="text-2xl font-bold text-gray-900 mb-2">
+                  Delete Receipt?
+                </DialogTitle>
+                <DialogDescription className="text-gray-600 text-base">
+                  This action cannot be undone
+                </DialogDescription>
+              </div>
+            </div>
+
+            {/* Content Section */}
+            <div className="px-6 py-6 bg-white">
+              <p className="text-gray-700 text-center mb-6">
+                Are you sure you want to delete this receipt? All associated data will be permanently removed.
+              </p>
+              
+              {/* Receipt Details Card */}
+              {receiptToDelete && (
+                <div className="bg-gradient-to-br from-gray-50 to-white border border-gray-200 rounded-xl p-5 mb-6 shadow-sm">
+                  <div className="flex items-start gap-4">
+                    <div className="w-12 h-12 bg-indigo-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                      <FileText className="w-6 h-6 text-indigo-600" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <h4 className="text-lg font-semibold text-gray-900 mb-2 truncate">
+                        {receiptToDelete.vendorName || 'Unknown Vendor'}
+                      </h4>
+                      <div className="space-y-1.5">
+                        {receiptToDelete.amount && (
+                          <div className="flex items-center gap-2">
+                            <DollarSign className="w-4 h-4 text-gray-400" />
+                            <span className="text-base font-semibold text-gray-900">
+                              {receiptToDelete.currency || 'USD'} {typeof receiptToDelete.amount === 'number' ? receiptToDelete.amount.toFixed(2) : receiptToDelete.amount}
+                            </span>
+                          </div>
+                        )}
+                        {receiptToDelete.date && (
+                          <div className="flex items-center gap-2">
+                            <Calendar className="w-4 h-4 text-gray-400" />
+                            <span className="text-sm text-gray-600">
+                              {(() => {
+                                const d = new Date(receiptToDelete.date);
+                                return isNaN(d.getTime()) ? 'Unknown date' : format(d, 'MMM d, yyyy');
+                              })()}
+                            </span>
+                          </div>
+                        )}
+                        {receiptToDelete.category && (
+                          <div className="flex items-center gap-2">
+                            <Tag className="w-4 h-4 text-gray-400" />
+                            <span className="text-sm text-gray-600 capitalize">
+                              {receiptToDelete.category}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Footer with Buttons */}
+            <div className="px-6 pb-6 pt-4 bg-gray-50/50 border-t border-gray-100">
+              <div className="flex flex-col-reverse sm:flex-row gap-3 sm:justify-end">
+                <Button
+                  variant="outline"
+                  onClick={handleDeleteCancel}
+                  disabled={isDeleting}
+                  className="bg-white hover:bg-gray-50 text-gray-700 border-gray-300 hover:border-gray-400 font-medium px-6 py-2.5 rounded-lg transition-all duration-200 shadow-sm hover:shadow"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleDeleteConfirm}
+                  disabled={isDeleting}
+                  className="bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-medium px-6 py-2.5 rounded-lg transition-all duration-200 shadow-md hover:shadow-lg disabled:opacity-70 disabled:cursor-not-allowed"
+                >
+                  {isDeleting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Deleting...
+                    </>
+                  ) : (
+                    <>
+                      <Trash2 className="w-4 h-4 mr-2" />
+                      Delete Receipt
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
 
     </PageWrapper>
   );

@@ -1,362 +1,175 @@
-import React from "react";
-import { Link, useLocation } from "react-router-dom";
-import { createPageUrl } from "./utils";
-import { 
-  Home, // House icon for Dashboard
-  MessageCircle, 
-  Target, // Target icon for Goals
-  TrendingUp, // Bar chart with upward trend for Cash Flow
-  CreditCard,
-  Bell,
-  Receipt,
-  Settings,
-  Brain,
-  Map, // Map icon for Budget
-  Briefcase, // New import
-  ShieldCheck, // New import
-  FileText, // New import
-  LogOut, // New import
-  BarChart, // Simple bar chart for Cash Flow
-  BarChart2, // Alternative bar chart for Cash Flow
-  BarChart3, // Analytics import
-  LineChart, // NewAnalytics import
-  Layers, // Three stacked bars for Accounts
-  CreditCard as Cards, // Alternative for accounts
-  Search, // Search action icon
-  PanelLeft as DashboardIcon, // Dashboard enlarge icon matching screenshot
-  ChevronRight // Compressed/expand icon
-} from "lucide-react";
+import React, { useState } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Sidebar,
+  SidebarProvider,
+  SidebarHeader,
   SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
   SidebarMenu,
-  SidebarMenuButton,
   SidebarMenuItem,
-  SidebarHeader,
-  SidebarProvider,
-  SidebarTrigger,
-} from "./components/ui/sidebar";
-import { Badge } from "./components/ui/badge";
-import { Button } from "./components/ui/button";
-import { useAuth } from "./services/auth/AuthContext";
-import { useNavigate } from "react-router-dom";
-import UserAvatar from "./components/common/UserAvatar";
+  SidebarMenuButton,
+  useSidebar,
+} from './components/ui/sidebar';
+import { cn } from './lib/utils';
+import {
+  LayoutDashboard,
+  FileText,
+  Target,
+  BarChart3,
+  TrendingUp,
+  Wallet,
+  MessageSquare,
+  ReceiptText,
+  User,
+  LogOut,
+  ChevronLeft,
+  ChevronRight,
+  Brain,
+  DollarSign,
+  FolderOpen,
+} from 'lucide-react';
+import { useAuth } from './services/auth/AuthContext';
 
-const navigationItems = [
-  {
-    title: "Dashboard",
-    url: createPageUrl("Dashboard"),
-    icon: Home, // House icon matching the reference image
-  },
-  {
-    title: "AI Assistant",
-    url: createPageUrl("Chat"),
-    icon: Brain
-  },
-  {
-    title: "Cash Flow",
-    url: createPageUrl("CashFlow"),
-    icon: BarChart, // Three vertical bars chart matching the reference image
-  },
-  {
-    title: "Budget",
-    url: createPageUrl("Budget"),
-    icon: Map, // Map icon for Budget (as per screenshot)
-  },
-  {
-    title: "Bills Manager",
-    url: createPageUrl("Bills"),
-    icon: Receipt,
-  },
-  {
-    title: "Goal Buckets",
-    url: createPageUrl("Goals"),
-    icon: Target, // Target/bullseye icon matching the reference image
-  },
-  {
-    title: "Receipt Capture",
-    url: createPageUrl("Receipts"),
-    icon: FileText,
-  },
-  {
-    title: "Analytics",
-    url: createPageUrl("NewAnalytics"),
-    icon: LineChart,
-  },
-  {
-    title: "User",
-    url: "/user",
-    icon: Layers, // Three stacked bars matching the reference image
-  }
+const menuItems = [
+  { icon: LayoutDashboard, label: 'Dashboard', path: '/app' },
+  { icon: Brain, label: 'AI Assistant', path: '/chat' },
+  { icon: BarChart3, label: 'Cash Flow', path: '/cash-flow' },
+  { icon: Wallet, label: 'Budget', path: '/budget' },
+  { icon: DollarSign, label: 'Bills Manager', path: '/bills' },
+  { icon: Target, label: 'Goal Buckets', path: '/goals' },
+  { icon: ReceiptText, label: 'Receipt Capture', path: '/receipts' },
+  { icon: TrendingUp, label: 'Analytics', path: '/new-analytics' },
+  { icon: User, label: 'User', path: '/user' },
 ];
 
-const Layout = React.memo(function Layout({ children, currentPageName }) {
-  const location = useLocation();
-  const navigate = useNavigate();
-  const [isLoggingOut, setIsLoggingOut] = React.useState(false);
-  const [isSearchOpen, setIsSearchOpen] = React.useState(false);
-  const [searchQuery, setSearchQuery] = React.useState("");
-  const [isSidebarMinimized, setIsSidebarMinimized] = React.useState(false);
+function MenuItemsList({ menuItems, location, navigate }) {
+  const { isOpen } = useSidebar();
   
-  // Get auth context - must be called at top level
-  let authContext = null;
-  try {
-    authContext = useAuth();
-  } catch (error) {
-    console.error('❌ Error accessing AuthContext:', error);
-  }
-  
-  // Safely destructure auth context with fallbacks
-  const { dispatch, isAuthenticated, logout } = authContext || {};
-  
-  // Memoize navigation items to prevent unnecessary re-renders
-  const memoizedNavigationItems = React.useMemo(() => {
-    return navigationItems.map((item) => ({
-      ...item,
-      isActive: location.pathname === item.url || (location.pathname === '/' && item.title === 'Dashboard')
-    }));
-  }, [location.pathname]);
+  return (
+    <>
+      {menuItems.map((item) => {
+        const Icon = item.icon;
+        const isActive = location.pathname === item.path || 
+          (item.path === '/app' && location.pathname === '/');
+        
+        return (
+          <SidebarMenuItem key={item.path}>
+            <SidebarMenuButton
+              active={isActive}
+              onClick={() => navigate(item.path)}
+              className="w-full"
+              title={item.label}
+            >
+              <Icon className="w-4 h-4 flex-shrink-0" />
+              {isOpen && <span className="truncate">{item.label}</span>}
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        );
+      })}
+    </>
+  );
+}
 
-  // Memoize logout handler
-  const handleLogout = React.useCallback(() => {
+function SidebarHeaderContent() {
+  const { isOpen, setIsOpen } = useSidebar();
+  
+  return (
+    <div className="flex items-center justify-between w-full gap-2">
+      {isOpen && (
+        <>
+          <div className="w-10 h-10 rounded-lg bg-gray-100 flex items-center justify-center flex-shrink-0">
+            <img src="/ankfin-logo.png" alt="Ankfin" className="w-6 h-6 object-contain" />
+          </div>
+          <button
+            onClick={() => setIsOpen(false)}
+            className="ml-auto flex items-center justify-center rounded-lg px-3 py-2 bg-white hover:bg-gray-50 transition-colors shadow-sm"
+            aria-label="Minimize sidebar"
+          >
+            <ChevronLeft className="w-4 h-4 text-gray-600" />
+          </button>
+        </>
+      )}
+      {!isOpen && (
+        <button
+          onClick={() => setIsOpen(true)}
+          className="w-full flex items-center justify-center rounded-lg px-3 py-2 bg-white hover:bg-gray-50 transition-colors shadow-sm"
+          aria-label="Expand sidebar"
+        >
+          <ChevronRight className="w-4 h-4 text-gray-700" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function SidebarLogoutSection({ onLogout, isLoggingOut }) {
+  const { isOpen } = useSidebar();
+  
+  return (
+    <div className={cn("border-t border-gray-200", isOpen ? "p-4" : "p-2")}>
+      <button
+        onClick={onLogout}
+        disabled={isLoggingOut}
+        className={cn(
+          "w-full flex items-center rounded-lg px-4 py-2.5 text-sm font-medium transition-colors bg-gray-100 text-gray-700 hover:bg-gray-200",
+          isOpen ? "gap-3" : "gap-0 justify-center",
+          isLoggingOut && "opacity-50 cursor-not-allowed"
+        )}
+        title={isLoggingOut ? 'Logging out...' : 'Logout'}
+      >
+        <LogOut className="w-4 h-4 flex-shrink-0" />
+        {isOpen && <span className="truncate">{isLoggingOut ? 'Logging out...' : 'Logout'}</span>}
+      </button>
+    </div>
+  );
+}
+
+export default function Layout({ children }) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { logout } = useAuth();
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  const handleLogout = async () => {
     if (!logout) {
-      console.warn('⚠️ Logout function not available');
       navigate('/');
       return;
     }
-    
     setIsLoggingOut(true);
-    console.log('🚪 User clicked logout button');
-    
-    logout().then(() => {
-      console.log('🚪 Logout function completed');
-    }).catch((error) => {
-      console.error('❌ Logout error:', error);
-    }).finally(() => {
-      console.log('🚪 Navigating to landing page...');
+    try {
+      await logout();
       navigate('/');
+    } catch (e) {
+      // ignore
+    } finally {
       setIsLoggingOut(false);
-    });
-  }, [logout, navigate]);
-
-  // Search functionality
-  const handleSearchClick = React.useCallback(() => {
-    setIsSearchOpen(!isSearchOpen);
-    if (!isSearchOpen) {
-      // Focus search input when opened
-      setTimeout(() => {
-        const searchInput = document.getElementById('search-input');
-        if (searchInput) searchInput.focus();
-      }, 100);
     }
-  }, [isSearchOpen]);
-
-  const handleSearchSubmit = React.useCallback((e) => {
-    e.preventDefault();
-    if (searchQuery.trim()) {
-      console.log('🔍 Searching for:', searchQuery);
-      // Add search functionality here - could navigate to search results page
-      // For now, just log the query
-    }
-  }, [searchQuery]);
-
-  // Dashboard enlarge functionality
-  const handleDashboardEnlarge = React.useCallback(() => {
-    setIsSidebarMinimized(!isSidebarMinimized);
-    console.log('📊 Dashboard enlarge clicked, sidebar minimized:', !isSidebarMinimized);
-  }, [isSidebarMinimized]);
+  };
 
   return (
     <SidebarProvider>
-      <style>
-        {`
-          :root {
-            --background: 248 249 250; /* Light Gray */
-            --foreground: 17 24 39; /* Dark Gray */
-            --card: 255 255 255; /* White */
-            --card-foreground: 17 24 39;
-            --primary: 79 70 229; /* Indigo */
-            --primary-foreground: 255 255 255;
-            --border: 229 231 235; /* Light Border */
-            --ring: 79 70 229;
-          }
-          
-          body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-            background-color: rgb(var(--background));
-            color: rgb(var(--foreground));
-          }
-
-          /* Custom scrollbar styling */
-          .overflow-y-auto::-webkit-scrollbar {
-            width: 6px;
-          }
-          
-          .overflow-y-auto::-webkit-scrollbar-track {
-            background: #f1f5f9;
-            border-radius: 3px;
-          }
-          
-          .overflow-y-auto::-webkit-scrollbar-thumb {
-            background: #cbd5e1;
-            border-radius: 3px;
-          }
-          
-          .overflow-y-auto::-webkit-scrollbar-thumb:hover {
-            background: #94a3b8;
-          }
-
-          /* Remove any yellow borders */
-          * {
-            border-color: transparent !important;
-          }
-          
-          .border-gray-200 {
-            border-color: #e5e7eb !important;
-          }
-          
-          .border-white\/20 {
-            border-color: rgba(255, 255, 255, 0.2) !important;
-          }
-        `}
-      </style>
-       <div className="min-h-screen flex w-full">
-     <Sidebar className={isSidebarMinimized ? "w-16" : "w-64"}>
-          <SidebarHeader className="p-3 border-b flex-shrink-0">
-            {!isSidebarMinimized ? (
-              <div className="flex items-center justify-between w-full">
-                {/* Logo */}
-                <div className="w-10 h-10 rounded-lg flex items-center justify-center shadow-md relative bg-white border border-gray-200">
-                  <img 
-                    src="/ankfin-logo.png" 
-                    alt="Ankfin Logo" 
-                    className="w-8 h-8 object-contain"
-                  />
-                  <div className="absolute -top-1 -right-1 w-3 h-3 bg-green-500 rounded-full border-2 border-white"></div>
-                </div>
-                
-                {/* Global Action Icons (search removed) */}
-                <div className="flex items-center gap-3">
-                  <button 
-                    className="p-2 hover:bg-gray-100 rounded-lg transition-colors"
-                    onClick={handleDashboardEnlarge}
-                    title="Dashboard"
-                  >
-                    <DashboardIcon className="w-4 h-4 text-gray-600" />
-                  </button>
-                </div>
-              </div>
-            ) : (
-              /* Minimized state - show compressed/expand icon */
-              <div className="flex items-center justify-center w-full">
-                <button 
-                  className="w-12 h-12 rounded-lg flex items-center justify-center shadow-md bg-white border border-gray-200 cursor-pointer hover:bg-gray-50 transition-colors"
-                  onClick={handleDashboardEnlarge}
-                  title="Click to expand sidebar"
-                >
-                  <ChevronRight className="w-6 h-6 text-gray-600 hover:text-gray-900" />
-                </button>
-              </div>
-            )}
-            
-            {/* Search UI removed */}
+      <div className="flex min-h-screen w-full" style={{ backgroundColor: 'rgba(191, 196, 216, 0.1)' }}>
+        <Sidebar>
+          <SidebarHeader>
+            <SidebarHeaderContent />
           </SidebarHeader>
-          
-                     <SidebarContent className="p-2 flex-1 overflow-y-auto max-h-[calc(100vh-120px)] flex flex-col">
-            {!isSidebarMinimized ? (
-              <SidebarGroup>
-                <SidebarGroupContent>
-                                  <SidebarMenu className="space-y-2">
-                                    {memoizedNavigationItems.map((item) => (
-                                      <SidebarMenuItem key={item.title}>
-                                        <SidebarMenuButton asChild active={item.isActive}>
-                                          <Link to={item.url} className="flex items-center gap-3 w-full">
-                                            <item.icon className="w-4 h-4 flex-shrink-0" />
-                                            <span className="font-medium text-sm">{item.title}</span>
-                                            {item.badge && (
-                                              <Badge className={`ml-auto text-xs font-medium ${
-                                                item.badge === "AI" ? "bg-yellow-400 text-yellow-900" :
-                                                item.badge === "New" ? "bg-green-500 text-white" :
-                                                "bg-red-500 text-white"
-                                              }`}>
-                                                {item.badge}
-                                              </Badge>
-                                            )}
-                                          </Link>
-                                        </SidebarMenuButton>
-                                      </SidebarMenuItem>
-                                    ))}
-                                  </SidebarMenu>
-                </SidebarGroupContent>
-              </SidebarGroup>
-            ) : (
-              /* Minimized state - only show icons with better visibility */
-              <SidebarGroup>
-                <SidebarGroupContent>
-                  <SidebarMenu className="space-y-1">
-                    {memoizedNavigationItems.map((item) => (
-                      <SidebarMenuItem key={item.title}>
-                        <SidebarMenuButton asChild active={item.isActive}>
-                          <Link 
-                            to={item.url} 
-                            className="flex items-center justify-center w-full p-3 hover:bg-gray-100 rounded-lg transition-colors" 
-                            title={item.title}
-                          >
-                            <item.icon className={`w-5 h-5 flex-shrink-0 ${item.isActive ? 'text-white' : 'text-gray-600 hover:text-gray-900'}`} />
-                          </Link>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    ))}
-                  </SidebarMenu>
-                </SidebarGroupContent>
-              </SidebarGroup>
-            )}
-
+          <SidebarContent>
+            <SidebarGroup>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  <MenuItemsList menuItems={menuItems} location={location} navigate={navigate} />
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
           </SidebarContent>
-          
-          {/* Premium and Logout section at the bottom */}
-          {!isSidebarMinimized && isAuthenticated && (
-            <div className="mt-auto p-2">
-              {/* Logout button in sidebar */}
-              <Button 
-                variant="outline" 
-                size="sm" 
-                onClick={handleLogout}
-                disabled={isLoggingOut}
-                className="w-full flex items-center gap-3 text-sm"
-              >
-                <LogOut className="w-4 h-4" />
-                {isLoggingOut ? 'Logging out...' : 'Logout'}
-              </Button>
-            </div>
-          )}
-          
-          {/* Minimized state bottom - only show logout icon */}
-          {isSidebarMinimized && isAuthenticated && (
-            <div className="mt-auto p-2">
-              <button 
-                onClick={handleLogout}
-                disabled={isLoggingOut}
-                className="w-full flex items-center justify-center p-3 hover:bg-gray-100 rounded-lg transition-colors"
-                title="Logout"
-              >
-                <LogOut className="w-5 h-5 text-gray-600 hover:text-gray-900" />
-              </button>
-            </div>
-          )}
-          
+          <SidebarLogoutSection onLogout={handleLogout} isLoggingOut={isLoggingOut} />
         </Sidebar>
-
-        <main className="flex-1 flex flex-col">
-          <div className="flex-1 overflow-auto">
-            {children}
-          </div>
+        <main className="flex-1 overflow-auto" style={{ backgroundColor: 'rgba(191, 196, 216, 0.1)' }}>
+          {children}
         </main>
       </div>
     </SidebarProvider>
   );
-});
-
-export default Layout;
+}

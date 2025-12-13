@@ -18,9 +18,11 @@ import {
   Activity,
   PieChart,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Store
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
 import { TransactionService } from '../services/api/transactionService';
 import { CashFlowService } from '../services/api/cashFlowService';
 import { useAuth } from '../services/auth/AuthContext';
@@ -44,6 +46,9 @@ export default function NewAnalytics() {
 
   // State for active tab
   const [activeTab, setActiveTab] = useState('Overview');
+  
+  // State for timeframe
+  const [timeframe, setTimeframe] = useState(30); // Default 30 days
   
   // State for collapsible sections
   const [isDataQualityExpanded, setIsDataQualityExpanded] = useState(false);
@@ -125,95 +130,297 @@ export default function NewAnalytics() {
   // Use allTransactions as the primary transaction source
   const realTransactions = allTransactions;
 
+  // Calculate top merchants and unusual spending alerts
+  const merchantsAndAlerts = React.useMemo(() => {
+    const now = new Date();
+    const daysAgo = new Date(now.getTime() - timeframe * 24 * 60 * 60 * 1000);
+
+    // Filter transactions from selected timeframe
+    const recentTx = (realTransactions || []).filter(tx => {
+      const d = new Date(tx.date || tx.createdAt || tx.transaction_date);
+      return d >= daysAgo && d <= now;
+    });
+
+    // Calculate top merchants
+    const merchantMap = new Map();
+    const categoryAverages = new Map();
+    const categoryTransactions = new Map();
+
+    recentTx.forEach(tx => {
+      const amount = Number(tx.amount) || 0;
+      const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+      const isExpense = type === 'debit' || type === 'expense' || type === 'payment' || amount > 0;
+      
+      if (isExpense && amount > 0) {
+        const absAmount = Math.abs(amount);
+        const merchant = tx.merchant_name || tx.merchant || tx.name || tx.description || 'Unknown';
+        const category = tx.category || tx.personal_finance_category?.primary || 'Other';
+        
+        // Track merchant spending
+        if (merchantMap.has(merchant)) {
+          const existing = merchantMap.get(merchant);
+          merchantMap.set(merchant, {
+            name: merchant,
+            total: existing.total + absAmount,
+            count: existing.count + 1,
+            category: category,
+            lastDate: new Date(tx.date || tx.createdAt || tx.transaction_date) > new Date(existing.lastDate) 
+              ? (tx.date || tx.createdAt || tx.transaction_date) 
+              : existing.lastDate
+          });
+        } else {
+          merchantMap.set(merchant, {
+            name: merchant,
+            total: absAmount,
+            count: 1,
+            category: category,
+            lastDate: tx.date || tx.createdAt || tx.transaction_date
+          });
+        }
+
+        // Track category transactions for average calculation
+        if (!categoryTransactions.has(category)) {
+          categoryTransactions.set(category, []);
+        }
+        categoryTransactions.get(category).push(absAmount);
+      }
+    });
+
+    // Calculate category averages
+    categoryTransactions.forEach((amounts, category) => {
+      const sum = amounts.reduce((a, b) => a + b, 0);
+      const avg = sum / amounts.length;
+      categoryAverages.set(category, avg);
+    });
+
+    // Get top merchants (sorted by total spending)
+    const topMerchants = Array.from(merchantMap.values())
+      .sort((a, b) => b.total - a.total)
+      .slice(0, 5)
+      .map(m => ({
+        name: m.name,
+        total: m.total,
+        count: m.count,
+        category: m.category,
+        lastDate: m.lastDate,
+        average: m.total / m.count
+      }));
+
+    // Calculate unusual spending alerts (transactions > 2x category average)
+    const unusualAlerts = [];
+    recentTx.forEach(tx => {
+      const amount = Number(tx.amount) || 0;
+      const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+      const isExpense = type === 'debit' || type === 'expense' || type === 'payment' || amount > 0;
+      
+      if (isExpense && amount > 0) {
+        const absAmount = Math.abs(amount);
+        const category = tx.category || tx.personal_finance_category?.primary || 'Other';
+        const merchant = tx.merchant_name || tx.merchant || tx.name || tx.description || 'Unknown';
+        const avgForCategory = categoryAverages.get(category) || 0;
+        
+        // Flag as unusual if > 2x category average and > $50
+        if (avgForCategory > 0 && absAmount > (avgForCategory * 2) && absAmount > 50) {
+          const deviation = ((absAmount - avgForCategory) / avgForCategory) * 100;
+          unusualAlerts.push({
+            merchant: merchant,
+            amount: absAmount,
+            category: category,
+            date: tx.date || tx.createdAt || tx.transaction_date,
+            average: avgForCategory,
+            deviation: deviation,
+            severity: absAmount > (avgForCategory * 3) ? 'high' : absAmount > (avgForCategory * 2.5) ? 'medium' : 'low'
+          });
+        }
+      }
+    });
+
+    // Sort alerts by deviation percentage (highest first) and limit to top 5
+    const topAlerts = unusualAlerts
+      .sort((a, b) => b.deviation - a.deviation)
+      .slice(0, 5);
+
+    return {
+      topMerchants,
+      unusualAlerts: topAlerts
+    };
+  }, [realTransactions, timeframe]);
+
   const calculateRealMetrics = React.useMemo(() => {
     const now = new Date();
-    const thirtyDaysAgo = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 29);
+    const daysAgo = new Date(now.getTime() - timeframe * 24 * 60 * 60 * 1000);
     const next30 = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30);
 
-    // Transactions (last 30 days)
+    // Transactions (selected timeframe)
     const windowTx = (realTransactions || []).filter(tx => {
       const d = new Date(tx.date || tx.createdAt || tx.transaction_date);
-      return d >= thirtyDaysAgo && d <= now;
+      return d >= daysAgo && d <= now;
     });
+    
+    // Calculate expenses by category for top category
+    const categoryMap = new Map();
     const txnExpenses = windowTx.reduce((sum, tx) => {
+      const amount = Number(tx.amount) || 0;
+      const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+      const isExpense = type === 'debit' || type === 'expense' || type === 'payment' || amount > 0;
+      if (isExpense) {
+        const absAmount = Math.abs(amount);
+        const category = tx.category || tx.personal_finance_category?.primary || 'Other';
+        categoryMap.set(category, (categoryMap.get(category) || 0) + absAmount);
+        return sum + absAmount;
+      }
+      return sum;
+    }, 0);
+    
+    const txnIncome = windowTx.reduce((sum, tx) => {
+      const amount = Number(tx.amount) || 0;
+      const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+      const category = String(tx.category || tx.personal_finance_category?.primary || '').toLowerCase();
+      const description = String(tx.description || tx.merchant || tx.name || '').toLowerCase();
+      
+      // Determine if this is income using robust logic
+      let isIncome = false;
+      
+      // Check transaction type for income indicators
+      if (type === 'income' || type === 'credit' || type === 'deposit' || type === 'refund') {
+        isIncome = true;
+      }
+      // Check category for income indicators
+      else if (category.includes('income') || category.includes('transfer_in') || category.includes('deposit')) {
+        isIncome = true;
+      }
+      // Check description for income keywords
+      else if (description.includes('deposit') || description.includes('salary') || 
+               description.includes('payroll') || description.includes('paycheck') ||
+               description.includes('income') || description.includes('refund') ||
+               description.includes('interest') || description.includes('dividend') ||
+               description.includes('transfer in') || description.includes('credit')) {
+        isIncome = true;
+      }
+      // Fallback: In Plaid, negative amounts often represent income (money coming in)
+      else if (amount < 0 && !type.includes('debit') && !type.includes('payment') && !type.includes('purchase')) {
+        isIncome = true;
+      }
+      
+      return isIncome ? sum + Math.abs(amount) : sum;
+    }, 0);
+
+    // Bills (paid/due in selected timeframe) - also track by category
+    const billsInTimeframe = (bills || []).reduce((sum, bill) => {
+      const due = new Date(bill.due_date || bill.dueDate || bill.nextDueDate || bill.date || bill.createdAt);
+      if (Number.isNaN(due.getTime())) return sum;
+      // Include bills that were due/paid within the selected timeframe
+      const inTimeframe = due >= daysAgo && due <= now;
+      if (!inTimeframe) return sum;
+      const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
+      if (amount > 0) {
+        const category = bill.category || 'Bills & Utilities';
+        categoryMap.set(category, (categoryMap.get(category) || 0) + Math.abs(amount));
+      }
+      return sum + Math.abs(amount);
+    }, 0);
+
+    // Receipts (selected timeframe) - also track by category
+    const receiptsLast30 = (receipts || []).reduce((sum, receipt) => {
+      const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
+      if (receiptDate < daysAgo || receiptDate > now) return sum;
+      const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
+      if (amount > 0) {
+        const category = receipt.category || 'Receipt Expenses';
+        categoryMap.set(category, (categoryMap.get(category) || 0) + Math.abs(amount));
+      }
+      return sum + Math.abs(amount);
+    }, 0);
+
+    const totalExpenses = billsInTimeframe + txnExpenses + receiptsLast30; // goals excluded (match CashFlow)
+    const totalIncome = txnIncome; // Income from transactions in selected timeframe
+
+    // Find top spending category
+    let topCategory = 'N/A';
+    if (categoryMap.size > 0) {
+      const sortedCategories = Array.from(categoryMap.entries()).sort((a, b) => b[1] - a[1]);
+      topCategory = sortedCategories[0][0] || 'N/A';
+    }
+
+    // Calculate Transaction Frequency - average transactions per day
+    const totalTransactionCount = windowTx.length + 
+      (bills || []).filter(bill => {
+        const due = new Date(bill.due_date || bill.dueDate || bill.nextDueDate || bill.date || bill.createdAt);
+        if (Number.isNaN(due.getTime())) return false;
+        return due >= daysAgo && due <= now;
+      }).length +
+      (receipts || []).filter(receipt => {
+        const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
+        return receiptDate >= daysAgo && receiptDate <= now;
+      }).length;
+    
+    const transactionFrequency = timeframe > 0 ? totalTransactionCount / timeframe : 0;
+
+    // Calculate Expense Trend Indicator - compare current period vs previous period
+    const previousPeriodStart = new Date(now.getTime() - (timeframe * 2) * 24 * 60 * 60 * 1000);
+    const previousPeriodEnd = daysAgo;
+    
+    // Calculate previous period expenses
+    const previousWindowTx = (realTransactions || []).filter(tx => {
+      const d = new Date(tx.date || tx.createdAt || tx.transaction_date);
+      return d >= previousPeriodStart && d < previousPeriodEnd;
+    });
+    
+    const previousTxnExpenses = previousWindowTx.reduce((sum, tx) => {
       const amount = Number(tx.amount) || 0;
       const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
       const isExpense = type === 'debit' || type === 'expense' || type === 'payment' || amount > 0;
       return isExpense ? sum + Math.abs(amount) : sum;
     }, 0);
-    const txnIncome = windowTx.reduce((sum, tx) => {
-      const amount = Number(tx.amount) || 0;
-      const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
-      const isIncome = type === 'income' || type === 'credit' || type === 'deposit' || amount < 0;
-      return isIncome ? sum + Math.abs(amount) : sum;
-    }, 0);
-
-    // Bills (upcoming next 30 days)
-    const billsNext30 = (bills || []).reduce((sum, bill) => {
+    
+    const previousBillsInTimeframe = (bills || []).reduce((sum, bill) => {
       const due = new Date(bill.due_date || bill.dueDate || bill.nextDueDate || bill.date || bill.createdAt);
       if (Number.isNaN(due.getTime())) return sum;
-      const inNext30 = due >= now && due <= next30;
-      if (!inNext30) return sum;
+      const inTimeframe = due >= previousPeriodStart && due < previousPeriodEnd;
+      if (!inTimeframe) return sum;
       const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
       return sum + Math.abs(amount);
     }, 0);
-
-    const totalExpenses = billsNext30 + txnExpenses; // goals excluded (match CashFlow)
-    const totalIncome = 0; // As requested: no income counted right now
-    const savingsRate = 0;
+    
+    const previousReceipts = (receipts || []).reduce((sum, receipt) => {
+      const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
+      if (receiptDate < previousPeriodStart || receiptDate >= previousPeriodEnd) return sum;
+      const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
+      return sum + Math.abs(amount);
+    }, 0);
+    
+    const previousTotalExpenses = previousBillsInTimeframe + previousTxnExpenses + previousReceipts;
+    
+    // Calculate trend percentage
+    let expenseTrend = 'Stable';
+    let trendPercentage = 0;
+    if (previousTotalExpenses > 0) {
+      trendPercentage = ((totalExpenses - previousTotalExpenses) / previousTotalExpenses) * 100;
+      if (trendPercentage > 5) {
+        expenseTrend = 'Increasing';
+      } else if (trendPercentage < -5) {
+        expenseTrend = 'Decreasing';
+      } else {
+        expenseTrend = 'Stable';
+      }
+    } else if (totalExpenses > 0 && previousTotalExpenses === 0) {
+      expenseTrend = 'Increasing';
+      trendPercentage = 100;
+    }
 
     return {
-      monthlyIncome: 0,
+      monthlyIncome: Math.round(totalIncome),
       monthlyExpenses: Math.round(totalExpenses),
-      savingsRate
+      topSpendingCategory: topCategory,
+      averageDailySpending: totalExpenses / timeframe,
+      transactionFrequency: transactionFrequency,
+      expenseTrend: expenseTrend,
+      expenseTrendPercentage: trendPercentage,
+      totalBalance: plaidTotalBalance || 0,
+      accountCount: plaidAccounts?.length || 0
     };
-  }, [realTransactions, bills]);
+  }, [realTransactions, bills, receipts, timeframe, plaidTotalBalance, plaidAccounts]);
 
-  // Auto-update mechanism for financial health score
-  const [autoUpdatedHealthScore, setAutoUpdatedHealthScore] = React.useState(null);
-  const [lastUpdateTime, setLastUpdateTime] = React.useState(null);
-
-  React.useEffect(() => {
-    // Automatically recalculate health score when metrics change
-    const currentTime = new Date();
-    const metrics = calculateRealMetrics;
-    
-    if (metrics.monthlyIncome > 0 || metrics.monthlyExpenses > 0 || metrics.totalBalance > 0) {
-      const healthScore = (() => {
-        const savingsRate = metrics.savingsRate;
-        const totalBalance = metrics.totalBalance;
-        const accountCount = metrics.accountCount;
-        
-        let score = 5.0; // Base score
-        
-        // Savings rate contribution (0-3 points)
-        if (savingsRate > 20) score += 3.0;
-        else if (savingsRate > 15) score += 2.5;
-        else if (savingsRate > 10) score += 2.0;
-        else if (savingsRate > 5) score += 1.0;
-        else if (savingsRate > 0) score += 0.5;
-        else score -= 1.0;
-        
-        // Account balance contribution (0-2 points)
-        if (totalBalance > 10000) score += 2.0;
-        else if (totalBalance > 5000) score += 1.5;
-        else if (totalBalance > 1000) score += 1.0;
-        else if (totalBalance > 0) score += 0.5;
-        else score -= 1.0;
-        
-        // Account diversity contribution (0-1 point)
-        if (accountCount >= 3) score += 1.0;
-        else if (accountCount >= 2) score += 0.5;
-        
-        return Math.max(0, Math.min(10, score));
-      })();
-      
-      setAutoUpdatedHealthScore(healthScore);
-      setLastUpdateTime(currentTime);
-      
-      console.log('🔄 NewAnalytics: Auto-updated health score:', healthScore, 'at', currentTime.toLocaleTimeString());
-    }
-  }, [calculateRealMetrics]);
 
   // Fetch Financial Trends
   const fetchTrends = async () => {
@@ -232,13 +439,13 @@ export default function NewAnalytics() {
   };
 
   // Fetch comprehensive spending by category including transactions, bills, goals, and receipts
-  const fetchCategorySpending = async () => {
+  const fetchCategorySpending = React.useCallback(async () => {
     try {
       console.log('🚀 Fetching category spending from backend endpoint...');
       
       const now = new Date();
-      const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-      const startDate = thirtyDaysAgo.toISOString().split('T')[0];
+      const daysAgo = new Date(now.getTime() - timeframe * 24 * 60 * 60 * 1000);
+      const startDate = daysAgo.toISOString().split('T')[0];
       const endDate = now.toISOString().split('T')[0];
 
       // Try to fetch from backend endpoint first
@@ -304,15 +511,15 @@ export default function NewAnalytics() {
       // Fallback: Compute locally if endpoint fails
       console.log('🔄 Computing category spending locally...');
       
-      // Initialize category map
+      // Initialize category map (now and daysAgo already declared above)
       const byCategory = new Map();
       let totalSpending = 0;
       let itemCount = 0;
 
-      // Process transactions (last 30 days)
+      // Process transactions (selected timeframe)
       const recentTransactions = (realTransactions || []).filter(tx => {
         const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-        return txDate >= thirtyDaysAgo;
+        return txDate >= daysAgo;
       });
 
       console.log('📊 Processing transactions:', recentTransactions.length);
@@ -350,11 +557,11 @@ export default function NewAnalytics() {
         }
       });
 
-      // Process bills (due in last 30 days)
+      // Process bills (due in selected timeframe)
       console.log('📊 Processing bills:', (bills || []).length);
       (bills || []).forEach(bill => {
         const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
-        if (dueDate >= thirtyDaysAgo && dueDate <= now) {
+        if (dueDate >= daysAgo && dueDate <= now) {
           const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
           if (amount > 0) {
             const category = bill.category || 'Bills & Utilities';
@@ -365,11 +572,11 @@ export default function NewAnalytics() {
         }
       });
 
-      // Process receipts (last 30 days)
+      // Process receipts (selected timeframe)
       console.log('📊 Processing receipts:', (receipts || []).length);
       (receipts || []).forEach(receipt => {
         const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
-        if (receiptDate >= thirtyDaysAgo) {
+        if (receiptDate >= daysAgo) {
           const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
           if (amount > 0) {
             const category = receipt.category || 'Receipt Expenses';
@@ -408,80 +615,67 @@ export default function NewAnalytics() {
       console.error('❌ Error fetching category spending:', err);
       setCategorySpending(null);
     }
-  };
+  }, [timeframe, realTransactions, bills, receipts]);
 
-  // Calculate spending patterns from real transaction data
+  // Calculate spending patterns from Plaid transaction data (last 7 days)
   const calculatePatternsData = async () => {
     try {
-      console.log('🚀 Calculating spending patterns from real transactions...');
+      console.log('🚀 Calculating spending patterns from Plaid transactions (last 7 days)...');
       
       const transactions = Array.isArray(realTransactions) ? realTransactions : [];
-      const receiptsArray = Array.isArray(receipts) ? receipts : [];
-      const billsArray = Array.isArray(bills) ? bills : [];
       
-      console.log('📊 Data sources:', {
-        transactions: transactions.length,
-        receipts: receiptsArray.length,
-        bills: billsArray.length
+      // Filter for Plaid transactions only
+      const plaidTransactions = transactions.filter(tx => {
+        return tx.source === 'plaid' || 
+               tx.item_id || 
+               tx.plaid_item_id || 
+               tx.account_id || 
+               tx.plaid_account_id ||
+               (tx.type && !tx.isReceipt && !tx.source?.includes('receipt'));
       });
       
-      // Filter for current month only
-      const now = new Date();
-      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      console.log('📊 Plaid transactions found:', plaidTransactions.length);
       
-      const currentMonthTransactions = transactions.filter(tx => {
+      const now = new Date();
+      now.setHours(23, 59, 59, 999); // End of today
+      
+      // Filter for current month (for Monthly Transactions and Average Transaction)
+      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+      startOfMonth.setHours(0, 0, 0, 0);
+      
+      const currentMonthTransactions = plaidTransactions.filter(tx => {
         const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
         return txDate >= startOfMonth && txDate <= now;
       });
       
-      const currentMonthReceipts = receiptsArray.filter(receipt => {
-        const receiptDate = new Date(receipt.uploadDate || receipt.createdAt || receipt.date);
-        return receiptDate >= startOfMonth && receiptDate <= now;
+      console.log('📊 Plaid transactions in current month:', currentMonthTransactions.length);
+      
+      // Filter for last 7 days (for Daily Spending Pattern chart)
+      const sevenDaysAgo = new Date(now);
+      sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6); // Include today, so 6 days back = 7 days total
+      sevenDaysAgo.setHours(0, 0, 0, 0); // Start of that day
+      
+      const last7DaysTransactions = plaidTransactions.filter(tx => {
+        const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+        return txDate >= sevenDaysAgo && txDate <= now;
       });
       
-      const currentMonthBills = billsArray.filter(bill => {
-        const billDate = new Date(bill.dueDate || bill.date || bill.createdAt);
-        return billDate >= startOfMonth && billDate <= now;
-      });
+      console.log('📊 Transactions in last 7 days:', last7DaysTransactions.length);
       
-      // Track which receipts are already in transactions (to avoid double counting)
-      const receiptIdsInTransactions = new Set();
-      currentMonthTransactions.forEach(tx => {
-        if (tx.receipt_id || tx.isReceipt) {
-          receiptIdsInTransactions.add(tx.receipt_id || tx.id);
+      if (last7DaysTransactions.length === 0) {
+        console.log('⚠️ No Plaid transactions in last 7 days');
+        // Create empty data for last 7 days
+        const emptyDailySpending = {};
+        const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        for (let i = 6; i >= 0; i--) {
+          const date = new Date(now);
+          date.setDate(date.getDate() - i);
+          const dayName = dayNames[date.getDay()];
+          const dateStr = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+          emptyDailySpending[dateStr] = { amount: 0, dayName };
         }
-      });
-      
-      // Count unique transactions
-      const uniqueTransactionIds = new Set(currentMonthTransactions.map(tx => tx.id || tx._id));
-      
-      // Count unique receipts that are NOT already in transactions
-      const uniqueReceiptIds = new Set();
-      currentMonthReceipts.forEach(receipt => {
-        const receiptId = receipt.id || receipt._id;
-        if (!receiptIdsInTransactions.has(receiptId)) {
-          uniqueReceiptIds.add(receiptId);
-        }
-      });
-      
-      // Count unique bills
-      const uniqueBillIds = new Set(currentMonthBills.map(bill => bill.id || bill._id));
-      
-      // Total unique monthly transactions = transactions + receipts (not in transactions) + bills
-      const totalMonthlyTransactions = uniqueTransactionIds.size + uniqueReceiptIds.size + uniqueBillIds.size;
-      
-      console.log('📊 Monthly Transaction Count (DEDUPLICATED):', {
-        transactions: uniqueTransactionIds.size,
-        receipts: uniqueReceiptIds.size,
-        bills: uniqueBillIds.size,
-        total: totalMonthlyTransactions,
-        receiptsAlreadyInTransactions: receiptIdsInTransactions.size
-      });
-      
-      if (transactions.length === 0 && receiptsArray.length === 0 && billsArray.length === 0) {
-        console.log('⚠️ No data available for patterns analysis');
         setPatternsData({
-          dailySpending: { Mon: 0, Tue: 0, Wed: 0, Thu: 0, Fri: 0, Sat: 0, Sun: 0 },
+          dailySpending: emptyDailySpending,
           peakHours: '12PM - 6PM',
           averageTransaction: 0,
           monthlyTransactions: 0
@@ -489,31 +683,54 @@ export default function NewAnalytics() {
         return;
       }
 
-      // Calculate daily spending patterns
-      const dailySpending = { Mon: 0, Tue: 0, Wed: 0, Thu: 0, Fri: 0, Sat: 0, Sun: 0 };
-      const hourlySpending = new Array(24).fill(0);
-      let totalAmount = 0;
-      let transactionCount = 0;
+      // Calculate daily spending for last 7 days
+      const dailySpendingMap = new Map();
+      const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      
+      // Initialize all 7 days with 0
+      for (let i = 6; i >= 0; i--) {
+        const date = new Date(now);
+        date.setDate(date.getDate() - i);
+        date.setHours(0, 0, 0, 0);
+        const dateKey = date.toISOString().split('T')[0]; // YYYY-MM-DD
+        const dayName = dayNames[date.getDay()];
+        const dateStr = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        dailySpendingMap.set(dateKey, { amount: 0, dayName, dateStr, date });
+      }
 
-      currentMonthTransactions.forEach(tx => {
+      // Sum up spending for each day
+      last7DaysTransactions.forEach(tx => {
+        const amount = Math.abs(Number(tx.amount) || 0);
+        if (amount <= 0) return;
+
+        const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+        txDate.setHours(0, 0, 0, 0);
+        const dateKey = txDate.toISOString().split('T')[0];
+        
+        if (dailySpendingMap.has(dateKey)) {
+          const dayData = dailySpendingMap.get(dateKey);
+          dayData.amount += amount;
+          dailySpendingMap.set(dateKey, dayData);
+        }
+      });
+
+      // Convert to object format for chart (ordered by date)
+      const dailySpending = {};
+      const sortedDates = Array.from(dailySpendingMap.keys()).sort();
+      sortedDates.forEach(dateKey => {
+        const dayData = dailySpendingMap.get(dateKey);
+        dailySpending[dayData.dateStr] = dayData.amount;
+      });
+
+      // Calculate hourly spending for peak hours (from last 7 days)
+      const hourlySpending = new Array(24).fill(0);
+      last7DaysTransactions.forEach(tx => {
         const amount = Math.abs(Number(tx.amount) || 0);
         if (amount <= 0) return;
 
         const date = new Date(tx.date || tx.createdAt || tx.transaction_date);
-        const dayOfWeek = date.getDay(); // 0 = Sunday, 1 = Monday, etc.
         const hour = date.getHours();
-
-        // Map day of week to our keys
-        const dayMap = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-        const dayKey = dayMap[dayOfWeek];
-        
-        if (dayKey) {
-          dailySpending[dayKey] += amount;
-        }
-        
         hourlySpending[hour] += amount;
-        totalAmount += amount;
-        transactionCount += 1;
       });
 
       // Find peak hours (4-hour window with highest spending)
@@ -536,14 +753,31 @@ export default function NewAnalytics() {
       };
       const peakHours = `${formatHour(peakStartHour)} - ${formatHour(peakEndHour)}`;
 
+      // Calculate Monthly Transactions count (from current month Plaid transactions)
+      const monthlyTransactionsCount = currentMonthTransactions.length;
+      
+      // Calculate Average Transaction (from current month Plaid transactions)
+      let monthlyTotalAmount = 0;
+      let monthlyTransactionCount = 0;
+      
+      currentMonthTransactions.forEach(tx => {
+        const amount = Math.abs(Number(tx.amount) || 0);
+        if (amount > 0) {
+          monthlyTotalAmount += amount;
+          monthlyTransactionCount += 1;
+        }
+      });
+      
+      const averageTransaction = monthlyTransactionCount > 0 ? monthlyTotalAmount / monthlyTransactionCount : 0;
+
       const patternsData = {
         dailySpending,
         peakHours,
-        averageTransaction: transactionCount > 0 ? totalAmount / transactionCount : 0,
-        monthlyTransactions: totalMonthlyTransactions
+        averageTransaction,
+        monthlyTransactions: monthlyTransactionsCount
       };
 
-      console.log('✅ Patterns data calculated:', patternsData);
+      console.log('✅ Patterns data calculated (last 7 days from Plaid):', patternsData);
       setPatternsData(patternsData);
     } catch (err) {
       console.error('❌ Error calculating patterns data:', err);
@@ -891,15 +1125,15 @@ export default function NewAnalytics() {
     loadData();
   }, [isAuthenticated, authLoading]);
 
-  // Update category spending, patterns, and trends when real transactions, bills, or goals change
+  // Update category spending, patterns, and trends when real transactions, bills, goals, or timeframe change
   useEffect(() => {
     if (realTransactions && realTransactions.length > 0 && isAuthenticated) {
-      console.log('🔄 Real transactions, bills, or goals updated, refreshing analytics data...');
+      console.log('🔄 Real transactions, bills, goals, or timeframe updated, refreshing analytics data...');
       fetchCategorySpending();
       calculatePatternsData();
       calculateTrendsData();
     }
-  }, [realTransactions, bills, goals, isAuthenticated]);
+  }, [realTransactions, bills, goals, isAuthenticated, timeframe]);
 
   // Subscribe to automatic data refresh (every 15 minutes or on token refresh)
   useDataRefresh(() => {
@@ -935,7 +1169,7 @@ export default function NewAnalytics() {
           transition={{ duration: 0.5, delay: 0.3 }}
           className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3"
         >
-          {/* Average Monthly Income */}
+          {/* Top Spending Category */}
           <motion.div
             className="bg-white rounded-lg shadow-xs border border-gray-200 px-5 py-4 hover:shadow-sm transition-all duration-200"
             whileHover={{ scale: 1.02 }}
@@ -943,13 +1177,13 @@ export default function NewAnalytics() {
           >
             <div className="space-y-1 text-center">
               <div className="text-xl font-semibold text-gray-900">
-                ${calculateRealMetrics.monthlyIncome.toLocaleString()}
+                {calculateRealMetrics.topSpendingCategory || 'N/A'}
               </div>
-              <div className="text-[11px] tracking-wide uppercase text-gray-500">Total Income</div>
+              <div className="text-[11px] tracking-wide uppercase text-gray-500">Top Spending Category</div>
             </div>
           </motion.div>
 
-          {/* Average Monthly Expenses */}
+          {/* Average Daily Spending */}
           <motion.div
             className="bg-white rounded-lg shadow-xs border border-gray-200 px-5 py-4 hover:shadow-sm transition-all duration-200"
             whileHover={{ scale: 1.02 }}
@@ -957,13 +1191,13 @@ export default function NewAnalytics() {
           >
             <div className="space-y-1 text-center">
               <div className="text-xl font-semibold text-gray-900">
-                ${calculateRealMetrics.monthlyExpenses.toLocaleString()}
+                ${Math.round(calculateRealMetrics.averageDailySpending).toLocaleString()}
               </div>
-              <div className="text-[11px] tracking-wide uppercase text-gray-500">Total Expenses</div>
+              <div className="text-[11px] tracking-wide uppercase text-gray-500">Average Daily Spending</div>
             </div>
           </motion.div>
 
-          {/* Savings Rate */}
+          {/* Transaction Frequency */}
           <motion.div
             className="bg-white rounded-lg shadow-xs border border-gray-200 px-5 py-4 hover:shadow-sm transition-all duration-200"
             whileHover={{ scale: 1.02 }}
@@ -971,23 +1205,38 @@ export default function NewAnalytics() {
           >
             <div className="space-y-1 text-center">
               <div className="text-xl font-semibold text-gray-900">
-                {calculateRealMetrics.savingsRate.toFixed(1)}%
+                {calculateRealMetrics.transactionFrequency.toFixed(1)}
               </div>
-              <div className="text-[11px] tracking-wide uppercase text-gray-500">Savings Rate</div>
+              <div className="text-[11px] tracking-wide uppercase text-gray-500">Transaction Frequency</div>
+              <div className="text-[10px] text-gray-400">per day</div>
             </div>
           </motion.div>
 
-          {/* Financial Health Score */}
+          {/* Expense Trend Indicator */}
           <motion.div
             className="bg-white rounded-lg shadow-xs border border-gray-200 px-5 py-4 hover:shadow-sm transition-all duration-200"
             whileHover={{ scale: 1.02 }}
             transition={{ type: "spring", stiffness: 300 }}
           >
             <div className="space-y-1 text-center">
-              <div className="text-xl font-semibold text-gray-900">
-                {autoUpdatedHealthScore !== null ? `${autoUpdatedHealthScore.toFixed(1)}/10` : '4.5/10'}
+              <div className={`text-xl font-semibold ${
+                calculateRealMetrics.expenseTrend === 'Increasing' 
+                  ? 'text-red-600' 
+                  : calculateRealMetrics.expenseTrend === 'Decreasing' 
+                    ? 'text-green-600' 
+                    : 'text-gray-900'
+              }`}>
+                {calculateRealMetrics.expenseTrend}
               </div>
-              <div className="text-[11px] tracking-wide uppercase text-gray-500">Financial Health</div>
+              <div className="text-[11px] tracking-wide uppercase text-gray-500">Expense Trend</div>
+              {calculateRealMetrics.expenseTrendPercentage !== 0 && (
+                <div className={`text-[10px] ${
+                  calculateRealMetrics.expenseTrendPercentage > 0 ? 'text-red-500' : 'text-green-500'
+                }`}>
+                  {calculateRealMetrics.expenseTrendPercentage > 0 ? '+' : ''}
+                  {calculateRealMetrics.expenseTrendPercentage.toFixed(1)}%
+                </div>
+              )}
             </div>
           </motion.div>
         </motion.div>
@@ -999,7 +1248,8 @@ export default function NewAnalytics() {
           transition={{ duration: 0.5, delay: 0.4 }}
         >
           {/* Navigation Tabs */}
-          <div className="flex space-x-1 mb-6">
+          <div className="flex items-center justify-between mb-6">
+            <div className="flex space-x-1">
             {['Overview', 'Categories', 'Patterns'].map((tab, index) => (
               <motion.button
                 key={tab}
@@ -1015,6 +1265,24 @@ export default function NewAnalytics() {
                 {tab}
               </motion.button>
             ))}
+            </div>
+            {/* Timeframe Dropdown - Only show on Categories tab */}
+            {activeTab === 'Categories' && (
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-gray-600">Timeframe:</span>
+                <Select value={String(timeframe)} onValueChange={(value) => setTimeframe(Number(value))}>
+                  <SelectTrigger className="w-[140px] h-9 text-sm border-gray-200 bg-white shadow-sm hover:bg-gray-50">
+                    <SelectValue placeholder="Select timeframe" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="7">Last 7 days</SelectItem>
+                    <SelectItem value="14">Last 14 days</SelectItem>
+                    <SelectItem value="30">Last 30 days</SelectItem>
+                    <SelectItem value="90">Last 90 days</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
           </div>
 
           {/* Tab Content */}
@@ -1057,37 +1325,65 @@ export default function NewAnalytics() {
                             return txDate >= monthDate && txDate < nextMonth;
                           });
                           
-                          // Calculate income and expenses for this month
+                          // Calculate income and expenses for this month using same robust logic as metrics
                           let monthIncome = 0;
                           let monthExpenses = 0;
                           
+                          // Calculate income from transactions
                           monthTransactions.forEach(tx => {
-                            const rawAmount = Number(tx.amount || 0) || 0;
+                            const amount = Number(tx.amount || 0) || 0;
                             const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+                            const category = String(tx.category || tx.personal_finance_category?.primary || '').toLowerCase();
+                            const description = String(tx.description || tx.merchant || tx.name || '').toLowerCase();
                             
-                            // Use same logic as metrics calculation
-                            if (type) {
-                              if (type === 'income' || type === 'credit') {
-                                monthIncome += Math.abs(rawAmount);
-                              } else if (type === 'debit' || type === 'expense' || type === 'payment') {
-                                monthExpenses += Math.abs(rawAmount);
-                              } else {
-                                // Fallback: treat positive as expense, negative as income
-                                if (rawAmount >= 0) {
-                                  monthExpenses += rawAmount;
-                                } else {
-                                  monthIncome += Math.abs(rawAmount);
-                                }
-                              }
+                            // Determine if this is income using robust logic (same as calculateRealMetrics)
+                            let isIncome = false;
+                            
+                            // Check transaction type for income indicators
+                            if (type === 'income' || type === 'credit' || type === 'deposit' || type === 'refund') {
+                              isIncome = true;
+                            }
+                            // Check category for income indicators
+                            else if (category.includes('income') || category.includes('transfer_in') || category.includes('deposit')) {
+                              isIncome = true;
+                            }
+                            // Check description for income keywords
+                            else if (description.includes('deposit') || description.includes('salary') || 
+                                     description.includes('payroll') || description.includes('paycheck') ||
+                                     description.includes('income') || description.includes('refund') ||
+                                     description.includes('interest') || description.includes('dividend') ||
+                                     description.includes('transfer in') || description.includes('credit')) {
+                              isIncome = true;
+                            }
+                            // Fallback: In Plaid, negative amounts often represent income (money coming in)
+                            else if (amount < 0 && !type.includes('debit') && !type.includes('payment') && !type.includes('purchase')) {
+                              isIncome = true;
+                            }
+                            
+                            if (isIncome) {
+                              monthIncome += Math.abs(amount);
                             } else {
-                              // No type specified, use amount sign
-                              if (rawAmount >= 0) {
-                                monthExpenses += rawAmount;
-                              } else {
-                                monthIncome += Math.abs(rawAmount);
+                              // Expenses: debit, expense, payment, or positive amounts that aren't income
+                              const isExpense = type === 'debit' || type === 'expense' || type === 'payment' || amount > 0;
+                              if (isExpense) {
+                                monthExpenses += Math.abs(amount);
                               }
                             }
                           });
+                          
+                          // Add bills for this month (bills are separate from transactions)
+                          const monthBills = (bills || []).reduce((sum, bill) => {
+                            const due = new Date(bill.due_date || bill.dueDate || bill.nextDueDate || bill.date || bill.createdAt);
+                            if (Number.isNaN(due.getTime())) return sum;
+                            const inMonth = due >= monthDate && due < nextMonth;
+                            if (!inMonth) return sum;
+                            const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
+                            return sum + Math.abs(amount);
+                          }, 0);
+                          
+                          // Note: Receipts are already included in realTransactions via allTransactions, so we don't double-count
+                          // But we need to add bills separately as they're not in transactions
+                          monthExpenses += monthBills;
                           
                           monthlyData.push({
                             month: monthName,
@@ -1498,101 +1794,139 @@ export default function NewAnalytics() {
             <Card className="bg-white shadow-sm border border-gray-200 rounded-xl overflow-hidden">
               <CardHeader>
                 <CardTitle className="text-xl font-bold text-gray-900">Category Distribution</CardTitle>
-                <p className="text-sm text-gray-600">Visual breakdown of spending categories</p>
+                        <p className="text-sm text-gray-600">Visual breakdown of spending categories - Last {timeframe} days</p>
               </CardHeader>
               <CardContent>
-                <div className="relative h-80 flex items-center justify-center">
-                  {/* Tooltip */}
-                  {categoryHover && (
-                    <div
-                      className="absolute -mt-24 bg-white text-gray-900 text-sm px-3 py-2 rounded-lg border border-gray-200 shadow-md z-10"
-                      style={{ left: categoryHover.x, top: categoryHover.y }}
-                    >
-                      <div className="font-semibold">{categoryHover.category}</div>
-                      <div className="text-xs text-gray-600">${categoryHover.amount.toLocaleString()} • {categoryHover.percentage}%</div>
-                    </div>
-                  )}
-                  {(() => {
-                    const categories = categorySpending?.categories || [];
-                    const total = categories.reduce((sum, c) => sum + (c.amount || 0), 0);
-                    if (!total || categories.length === 0) {
-                      return <div className="text-gray-500">No category data available</div>;
-                    }
+                <div className="flex flex-col items-center">
+                  {/* Chart Section */}
+                  <div className="relative h-80 flex items-center justify-center mb-6">
+                    {/* Tooltip */}
+                    {categoryHover && (
+                      <div
+                        className="absolute -mt-24 bg-white text-gray-900 text-sm px-3 py-2 rounded-lg border border-gray-200 shadow-md z-10"
+                        style={{ left: categoryHover.x, top: categoryHover.y }}
+                      >
+                        <div className="font-semibold">{categoryHover.category}</div>
+                        <div className="text-xs text-gray-600">${categoryHover.amount.toLocaleString()} • {categoryHover.percentage}%</div>
+                      </div>
+                    )}
+                    {(() => {
+                      const allCategories = categorySpending?.categories || [];
+                      const total = allCategories.reduce((sum, c) => sum + (c.amount || 0), 0);
+                      if (!total || allCategories.length === 0) {
+                        return <div className="text-gray-500">No category data available</div>;
+                      }
 
-                    // Enhanced pie chart with better colors and animations
-                    const radius = 100;
-                    const cx = 150;
-                    const cy = 150;
-                    let startAngle = 0;
-                    
-                    // Enhanced color palette for different expense types
-                    const colorMap = {
-                      'Food & Dining': '#ef4444',      // Red
-                      'Transportation': '#f97316',     // Orange
-                      'Shopping': '#eab308',           // Yellow
-                      'Entertainment': '#8b5cf6',      // Purple
-                      'Bills & Utilities': '#3b82f6',  // Blue
-                      'Healthcare': '#10b981',         // Green
-                      'Education': '#06b6d4',          // Cyan
-                      'Travel': '#f59e0b',             // Amber
-                      'Household': '#6b7280',          // Gray
-                      'Housing': '#dc2626',            // Red-600
-                      'Utilities': '#2563eb',          // Blue-600
-                      'Insurance': '#059669',          // Green-600
-                      'Communications': '#7c3aed',     // Purple-600
-                      'Debt Payments': '#dc2626',      // Red-600
-                      'Savings Goals': '#16a34a',      // Green-600
-                      'Emergency Fund': '#0d9488',     // Teal-600
-                      'Travel Goals': '#0891b2',       // Cyan-600
-                      'Home Goals': '#7c2d12',         // Orange-800
-                      'Vehicle Goals': '#374151',      // Gray-700
-                      'Education Goals': '#1e40af',    // Blue-800
-                      'Retirement Savings': '#065f46', // Green-800
-                      'Receipt Expenses': '#be123c',   // Rose-700
-                      'Transaction Expenses': '#6366f1', // Indigo-500
-                      'Groceries': '#dc2626',          // Red-600
-                      'Other': '#9ca3af'               // Gray-400
-                    };
+                      // Limit to top 10 categories for better visibility
+                      const categories = allCategories.slice(0, 10);
 
-                    const arcs = categories.map((cat, idx) => {
-                      const value = cat.amount || 0;
-                      const slice = value / total;
-                      const angle = slice * Math.PI * 2;
-                      const endAngle = startAngle + angle;
+                      // Enhanced pie chart with better colors and animations
+                      const radius = 100;
+                      const cx = 150;
+                      const cy = 150;
+                      let startAngle = 0;
                       
-                      // Calculate arc path
-                      const x1 = cx + radius * Math.cos(startAngle);
-                      const y1 = cy + radius * Math.sin(startAngle);
-                      const x2 = cx + radius * Math.cos(endAngle);
-                      const y2 = cy + radius * Math.sin(endAngle);
-                      const largeArc = angle > Math.PI ? 1 : 0;
-                      const path = `M ${cx} ${cy} L ${x1} ${y1} A ${radius} ${radius} 0 ${largeArc} 1 ${x2} ${y2} Z`;
+                      // Generate unique colors for each category using a vibrant color palette
+                      const colorPalette = [
+                        '#ef4444', '#f97316', '#eab308', '#84cc16', '#22c55e', '#10b981', '#14b8a6', '#06b6d4',
+                        '#0ea5e9', '#3b82f6', '#6366f1', '#8b5cf6', '#a855f7', '#d946ef', '#ec4899', '#f43f5e',
+                        '#f59e0b', '#f97316', '#fb923c', '#fb7185', '#f87171', '#ef4444', '#dc2626', '#b91c1c',
+                        '#7c2d12', '#92400e', '#78350f', '#713f12', '#854d0e', '#a16207', '#ca8a04', '#eab308',
+                        '#84cc16', '#65a30d', '#4d7c0f', '#365314', '#1e3a8a', '#1e40af', '#2563eb', '#3b82f6',
+                        '#60a5fa', '#93c5fd', '#dbeafe', '#7c3aed', '#6d28d9', '#5b21b6', '#4c1d95', '#3730a3',
+                        '#4338ca', '#6366f1', '#818cf8', '#a78bfa', '#c4b5fd', '#ddd6fe', '#ede9fe', '#f3e8ff',
+                        '#0d9488', '#14b8a6', '#2dd4bf', '#5eead4', '#99f6e4', '#ccfbf1', '#cffafe', '#a5f3fc',
+                        '#67e8f9', '#22d3ee', '#06b6d4', '#0891b2', '#0e7490', '#155e75', '#164e63', '#134e4a',
+                        '#065f46', '#047857', '#059669', '#10b981', '#34d399', '#6ee7b7', '#a7f3d0', '#d1fae5',
+                        '#374151', '#4b5563', '#6b7280', '#9ca3af', '#d1d5db', '#e5e7eb', '#f3f4f6', '#f9fafb'
+                      ];
                       
-                      // Calculate label position
-                      const midAngle = startAngle + angle / 2;
-                      const labelRadius = radius + 35;
-                      const labelX = cx + labelRadius * Math.cos(midAngle);
-                      const labelY = cy + labelRadius * Math.sin(midAngle);
-                      
-                      startAngle = endAngle;
-                      
-                      const color = colorMap[cat.category] || '#9ca3af';
-                      const percentage = Math.round(slice * 100);
-                      
-                      return { 
-                        path, 
-                        color, 
-                        labelX, 
-                        labelY, 
-                        label: percentage >= 5 ? `${percentage}%` : '', // Only show percentage for slices >= 5%
-                        category: cat.category,
-                        amount: value,
-                        percentage
-                      };
-                    });
+                      // Create a map to assign unique colors to each category
+                      const categoryColorMap = new Map();
+                      categories.forEach((cat, idx) => {
+                        if (!categoryColorMap.has(cat.category)) {
+                          // Use index modulo palette length to cycle through colors
+                          const colorIndex = categoryColorMap.size % colorPalette.length;
+                          categoryColorMap.set(cat.category, colorPalette[colorIndex]);
+                        }
+                      });
 
-                    return (
-                      <div className="relative">
+                      // First pass: calculate all arc data
+                      const arcData = categories.map((cat, idx) => {
+                        const value = cat.amount || 0;
+                        const slice = value / total;
+                        const angle = slice * Math.PI * 2;
+                        const endAngle = startAngle + angle;
+                        
+                        const midAngle = startAngle + angle / 2;
+                        let labelRadius = radius + (angle > Math.PI / 6 ? 45 : 40);
+                        let labelX = cx + labelRadius * Math.cos(midAngle);
+                        let labelY = cy + labelRadius * Math.sin(midAngle);
+                        const percentage = Math.round(slice * 100);
+                        
+                        startAngle = endAngle;
+                        
+                        return {
+                          cat,
+                          idx,
+                          value,
+                          slice,
+                          angle,
+                          endAngle,
+                          midAngle,
+                          labelX,
+                          labelY,
+                          labelRadius,
+                          percentage
+                        };
+                      });
+                      
+                      // Second pass: adjust label positions to avoid overlaps for small percentages
+                      const adjustedArcs = arcData.map((arc, idx) => {
+                        let { labelY, labelX, percentage } = arc;
+                        
+                        // If percentage is 1% or less and on the right side (labels stacked vertically)
+                        if (percentage <= 1 && labelX > cx) {
+                          // Check how many other small percentage labels are above this one (smaller y values)
+                          // and have similar x positions (stacked vertically on the right side)
+                          const labelsAbove = arcData.filter((a, i) => 
+                            i < idx && 
+                            a.percentage <= 1 && 
+                            Math.abs(a.labelX - labelX) < 20 && 
+                            a.labelY < labelY &&
+                            a.labelX > cx
+                          );
+                          // Shift down by 8px for the label directly above (if any)
+                          if (labelsAbove.length > 0) {
+                            labelY += 8;
+                          }
+                        }
+                        
+                        // Calculate arc path
+                        const x1 = cx + radius * Math.cos(arc.midAngle - arc.angle / 2);
+                        const y1 = cy + radius * Math.sin(arc.midAngle - arc.angle / 2);
+                        const x2 = cx + radius * Math.cos(arc.midAngle + arc.angle / 2);
+                        const y2 = cy + radius * Math.sin(arc.midAngle + arc.angle / 2);
+                        const largeArc = arc.angle > Math.PI ? 1 : 0;
+                        const path = `M ${cx} ${cy} L ${x1} ${y1} A ${radius} ${radius} 0 ${largeArc} 1 ${x2} ${y2} Z`;
+                        
+                        const color = categoryColorMap.get(arc.cat.category) || colorPalette[arc.idx % colorPalette.length];
+                        
+                        return { 
+                          path, 
+                          color, 
+                          labelX, 
+                          labelY, 
+                          label: `${percentage}%`,
+                          category: arc.cat.category,
+                          amount: arc.value,
+                          percentage
+                        };
+                      });
+                      
+                      const arcs = adjustedArcs;
+
+                      return (
                         <svg width="100%" height="100%" viewBox="0 0 300 300" className="drop-shadow-sm">
                           {/* Pie slices */}
                           {arcs.map((a, i) => (
@@ -1613,16 +1947,20 @@ export default function NewAnalytics() {
                                 }}
                                 onMouseLeave={() => { setCategoryHover(null); setHoveredCategory(null); }}
                               />
-                              {/* Labels for significant slices */}
-                              {a.label && (
+                              {/* Labels for all slices */}
+                              {a.label && a.percentage > 0 && (
                                 <text 
                                   x={a.labelX} 
                                   y={a.labelY} 
-                                  fontSize="12" 
-                                  fontWeight="600"
+                                  fontSize="11" 
+                                  fontWeight="700"
                                   textAnchor="middle" 
                                   fill={a.color}
                                   className="drop-shadow-sm"
+                                  style={{ 
+                                    filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.1))',
+                                    pointerEvents: 'none'
+                                  }}
                                 >
                                   {a.label}
                                 </text>
@@ -1639,127 +1977,205 @@ export default function NewAnalytics() {
                             ${Math.round(total).toLocaleString()}
                           </text>
                         </svg>
-                        
-                        {/* Legend for small slices */}
-                        <div className="absolute bottom-0 left-0 right-0">
-                          {arcs.filter(a => a.percentage < 5).map((a, i) => (
-                            <div key={i} className="flex items-center justify-center mb-1">
-                              <div 
-                                className="w-3 h-3 rounded-full mr-2" 
-                                style={{ backgroundColor: a.color }}
-                              ></div>
-                              <span className="text-xs text-gray-600">
-                                {a.category}: ${Math.round(a.amount).toLocaleString()} ({a.percentage}%)
-                              </span>
+                      );
+                    })()}
+                  </div>
+
+                  {/* Category Details Below Chart */}
+                  <div className="w-full space-y-2">
+                    {(() => {
+                      const categories = categorySpending?.categories || [];
+                      const total = categories.reduce((sum, c) => sum + (c.amount || 0), 0) || 1;
+                      if (categories.length === 0) return null;
+                      
+                      // Generate unique colors for each category (same logic as chart)
+                      const colorPalette = [
+                        '#ef4444', '#f97316', '#eab308', '#84cc16', '#22c55e', '#10b981', '#14b8a6', '#06b6d4',
+                        '#0ea5e9', '#3b82f6', '#6366f1', '#8b5cf6', '#a855f7', '#d946ef', '#ec4899', '#f43f5e',
+                        '#f59e0b', '#f97316', '#fb923c', '#fb7185', '#f87171', '#ef4444', '#dc2626', '#b91c1c',
+                        '#7c2d12', '#92400e', '#78350f', '#713f12', '#854d0e', '#a16207', '#ca8a04', '#eab308',
+                        '#84cc16', '#65a30d', '#4d7c0f', '#365314', '#1e3a8a', '#1e40af', '#2563eb', '#3b82f6',
+                        '#60a5fa', '#93c5fd', '#dbeafe', '#7c3aed', '#6d28d9', '#5b21b6', '#4c1d95', '#3730a3',
+                        '#4338ca', '#6366f1', '#818cf8', '#a78bfa', '#c4b5fd', '#ddd6fe', '#f3e8ff', '#0d9488',
+                        '#14b8a6', '#2dd4bf', '#5eead4', '#99f6e4', '#ccfbf1', '#cffafe', '#a5f3fc', '#67e8f9',
+                        '#22d3ee', '#06b6d4', '#0891b2', '#0e7490', '#155e75', '#164e63', '#134e4a', '#065f46',
+                        '#047857', '#059669', '#10b981', '#34d399', '#6ee7b7', '#a7f3d0', '#d1fae5', '#374151',
+                        '#4b5563', '#6b7280', '#9ca3af', '#d1d5db', '#e5e7eb', '#f3f4f6', '#f9fafb'
+                      ];
+                      
+                      // Create a map to assign unique colors to each category
+                      const categoryColorMap = new Map();
+                      categories.forEach((cat, idx) => {
+                        if (!categoryColorMap.has(cat.category)) {
+                          const colorIndex = categoryColorMap.size % colorPalette.length;
+                          categoryColorMap.set(cat.category, colorPalette[colorIndex]);
+                        }
+                      });
+
+                      return categories
+                        .slice()
+                        .sort((a, b) => (b.amount || 0) - (a.amount || 0))
+                        .map((cat, idx) => {
+                          const percentage = total > 0 ? Math.round(((cat.amount || 0) / total) * 100) : 0;
+                          const color = categoryColorMap.get(cat.category) || colorPalette[idx % colorPalette.length];
+                          
+                          return (
+                            <div
+                              key={idx}
+                              className={`flex items-center justify-between p-2.5 rounded-lg border transition-all ${
+                                hoveredCategory === cat.category
+                                  ? 'bg-indigo-50 border-indigo-200 shadow-sm'
+                                  : 'bg-gray-50 border-gray-200 hover:bg-gray-100'
+                              }`}
+                              onMouseEnter={() => setHoveredCategory(cat.category || null)}
+                              onMouseLeave={() => setHoveredCategory(null)}
+                            >
+                              <div className="flex items-center gap-3 flex-1 min-w-0">
+                                <div
+                                  className="w-3 h-3 rounded-full flex-shrink-0"
+                                  style={{ backgroundColor: color }}
+                                ></div>
+                                <span className="text-sm font-medium text-gray-900 truncate">
+                                  {cat.category || 'Other'}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-3 ml-4">
+                                <span className="text-sm font-semibold text-gray-900">
+                                  ${Number(cat.amount || 0).toFixed(2)}
+                                </span>
+                                <span className="text-xs text-gray-600 w-12 text-right">
+                                  ({percentage}%)
+                                </span>
+                              </div>
                             </div>
-                          ))}
+                          );
+                        });
+                    })()}
+                  </div>
+
                         </div>
-                      </div>
-                    );
-                  })()}
-                </div>
               </CardContent>
             </Card>
 
-            {/* Category Details List */}
+            {/* Top Merchants & Unusual Spending Alerts */}
             <Card className="bg-white shadow-sm border border-gray-200 rounded-xl overflow-hidden">
               <CardHeader>
-                <CardTitle className="text-xl font-bold text-gray-900">Category Details</CardTitle>
-                <p className="text-sm text-gray-600">Detailed spending by category</p>
+                <CardTitle className="text-xl font-bold text-gray-900">Top Merchants & Alerts</CardTitle>
+                <p className="text-sm text-gray-600">Where you spend most and unusual transactions</p>
               </CardHeader>
               <CardContent>
-                <div className="space-y-3">
-                  {(() => {
-                    const categories = (categorySpending?.categories || []).slice().sort((a, b) => (b.amount || 0) - (a.amount || 0));
-                    const total = categories.reduce((sum, c) => sum + (c.amount || 0), 0) || 1;
-                    if (categories.length === 0) return <div className="text-gray-500">No category data available</div>;
-                    // Color mapping for consistency with pie chart
-                    const colorMap = {
-                      'Food & Dining': '#ef4444',      // Red
-                      'Transportation': '#f97316',     // Orange
-                      'Shopping': '#eab308',           // Yellow
-                      'Entertainment': '#8b5cf6',      // Purple
-                      'Bills & Utilities': '#3b82f6',  // Blue
-                      'Healthcare': '#10b981',         // Green
-                      'Education': '#06b6d4',          // Cyan
-                      'Travel': '#f59e0b',             // Amber
-                      'Household': '#6b7280',          // Gray
-                      'Housing': '#dc2626',            // Red-600
-                      'Utilities': '#2563eb',          // Blue-600
-                      'Insurance': '#059669',          // Green-600
-                      'Communications': '#7c3aed',     // Purple-600
-                      'Debt Payments': '#dc2626',      // Red-600
-                      'Savings Goals': '#16a34a',      // Green-600
-                      'Emergency Fund': '#0d9488',     // Teal-600
-                      'Travel Goals': '#0891b2',       // Cyan-600
-                      'Home Goals': '#7c2d12',         // Orange-800
-                      'Vehicle Goals': '#374151',      // Gray-700
-                      'Education Goals': '#1e40af',    // Blue-800
-                      'Retirement Savings': '#065f46', // Green-800
-                      'Receipt Expenses': '#be123c',   // Rose-700
-                      'Transaction Expenses': '#6366f1', // Indigo-500
-                      'Groceries': '#dc2626',          // Red-600
-                      'Other': '#9ca3af'               // Gray-400
-                    };
+                <div className="space-y-6">
+                  {/* Top Merchants Section */}
+                        <div>
+                    <div className="flex items-center gap-2 mb-4">
+                      <Store className="w-5 h-5 text-indigo-600" />
+                      <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wide">Top Merchants</h3>
+                        </div>
+                    <div className="space-y-2">
+                      {merchantsAndAlerts.topMerchants.length > 0 ? (
+                        merchantsAndAlerts.topMerchants.map((merchant, idx) => {
+                          const date = new Date(merchant.lastDate);
+                          const formattedDate = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                          
+                          return (
+                            <motion.div
+                              key={idx}
+                              className="flex items-center justify-between p-3 rounded-lg border border-gray-200 bg-gray-50 hover:bg-indigo-50 hover:border-indigo-200 transition-all"
+                              initial={{ opacity: 0, x: -20 }}
+                              animate={{ opacity: 1, x: 0 }}
+                              transition={{ delay: idx * 0.05 }}
+                            >
+                              <div className="flex items-center gap-3 flex-1 min-w-0">
+                                <div className="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center flex-shrink-0">
+                                  <Store className="w-4 h-4 text-indigo-600" />
+                        </div>
+                                <div className="flex-1 min-w-0">
+                                  <div className="font-semibold text-gray-900 truncate">{merchant.name}</div>
+                                  <div className="text-xs text-gray-600">
+                                    {merchant.count} transaction{merchant.count !== 1 ? 's' : ''} • {merchant.category} • {formattedDate}
+                        </div>
+                      </div>
+                    </div>
+                              <div className="text-right ml-4">
+                                <div className="text-base font-bold text-gray-900">${merchant.total.toFixed(2)}</div>
+                                <div className="text-xs text-gray-600">Avg: ${merchant.average.toFixed(2)}</div>
+                              </div>
+                            </motion.div>
+                          );
+                        })
+                      ) : (
+                        <div className="text-sm text-gray-500 text-center py-4">No merchant data available</div>
+                  )}
+                </div>
+                  </div>
 
-                    return categories.map((cat, idx) => {
-                      const percentage = Math.round(((cat.amount || 0) / total) * 100);
-                      const color = colorMap[cat.category] || '#9ca3af';
+                  {/* Divider */}
+                  <div className="border-t border-gray-200"></div>
+
+                  {/* Unusual Spending Alerts Section */}
+                  <div>
+                    <div className="flex items-center gap-2 mb-4">
+                      <AlertCircle className="w-5 h-5 text-amber-600" />
+                      <h3 className="text-sm font-semibold text-gray-900 uppercase tracking-wide">Unusual Spending Alerts</h3>
+                    </div>
+                    <div className="space-y-2">
+                      {merchantsAndAlerts.unusualAlerts.length > 0 ? (
+                        merchantsAndAlerts.unusualAlerts.map((alert, idx) => {
+                          const date = new Date(alert.date);
+                          const formattedDate = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+                          const severityColor = alert.severity === 'high' ? 'bg-red-100 border-red-300 text-red-800' 
+                            : alert.severity === 'medium' ? 'bg-amber-100 border-amber-300 text-amber-800' 
+                            : 'bg-yellow-100 border-yellow-300 text-yellow-800';
                       
                       return (
                         <motion.div 
                           key={idx} 
-                          className={`flex items-center justify-between p-4 rounded-xl border transition-all ${hoveredCategory === cat.category ? 'bg-indigo-50 border-indigo-200 shadow-md' : 'bg-gradient-to-r from-gray-50 to-gray-100 border-gray-200 hover:shadow-md'}`}
-                          onMouseEnter={() => setHoveredCategory(cat.category)}
-                          onMouseLeave={() => setHoveredCategory(null)}
+                              className={`flex items-center justify-between p-3 rounded-lg border ${severityColor} transition-all`}
                           initial={{ opacity: 0, x: -20 }}
                           animate={{ opacity: 1, x: 0 }}
-                          transition={{ delay: idx * 0.1 }}
+                              transition={{ delay: idx * 0.05 }}
                         >
-                          <div className="flex items-center gap-3">
-                            <div 
-                              className="w-4 h-4 rounded-full border-2 border-white shadow-sm" 
-                              style={{ backgroundColor: color }}
-                            ></div>
-                            <div>
-                              <div className={`font-semibold ${hoveredCategory === cat.category ? 'text-indigo-700' : 'text-gray-900'}`}>{cat.category || 'Other'}</div>
-                              <div className="text-xs text-gray-600">{percentage}% of total spending</div>
+                              <div className="flex items-center gap-3 flex-1 min-w-0">
+                                <AlertTriangle className={`w-5 h-5 flex-shrink-0 ${
+                                  alert.severity === 'high' ? 'text-red-600' 
+                                  : alert.severity === 'medium' ? 'text-amber-600' 
+                                  : 'text-yellow-600'
+                                }`} />
+                                <div className="flex-1 min-w-0">
+                                  <div className="font-semibold truncate">{alert.merchant}</div>
+                                  <div className="text-xs opacity-80">
+                                    {alert.category} • {formattedDate}
                             </div>
+                                  <div className="text-xs opacity-80 mt-1">
+                                    Category avg: ${alert.average.toFixed(2)} • {Math.round(alert.deviation)}% above average
                           </div>
-                          <div className="text-right">
-                            <div className={`text-lg font-bold ${hoveredCategory === cat.category ? 'text-indigo-700' : 'text-gray-900'}`}>${Number(cat.amount || 0).toLocaleString()}</div>
-                            <div className="text-xs text-gray-600">{percentage}%</div>
+                                </div>
+                              </div>
+                              <div className="text-right ml-4">
+                                <div className="text-base font-bold">${alert.amount.toFixed(2)}</div>
+                                <div className={`text-xs font-medium ${
+                                  alert.severity === 'high' ? 'text-red-700' 
+                                  : alert.severity === 'medium' ? 'text-amber-700' 
+                                  : 'text-yellow-700'
+                                }`}>
+                                  {alert.severity === 'high' ? 'Very High' 
+                                   : alert.severity === 'medium' ? 'High' 
+                                   : 'Elevated'}
+                                </div>
                           </div>
                         </motion.div>
                       );
-                    });
-                  })()}
-                </div>
-                
-                {/* Summary Statistics */}
-                {categorySpending && (
-                  <div className="mt-6 p-4 bg-gradient-to-r from-indigo-50 to-purple-50 rounded-xl border border-indigo-200">
-                    <h4 className="font-semibold text-gray-900 mb-3">Spending Summary</h4>
-                    <div className="grid grid-cols-2 gap-4 text-sm">
-                      <div>
-                        <span className="text-gray-600">Total Spending:</span>
-                        <span className="font-semibold text-gray-900 ml-2">${categorySpending.totalSpending.toLocaleString()}</span>
-                      </div>
-                      <div>
-                        <span className="text-gray-600">Transactions:</span>
-                        <span className="font-semibold text-gray-900 ml-2">{categorySpending.summary.transactionCount}</span>
-                      </div>
-                      <div>
-                        <span className="text-gray-600">Average Transaction:</span>
-                        <span className="font-semibold text-gray-900 ml-2">${categorySpending.summary.averageTransaction.toFixed(0)}</span>
-                      </div>
-                      <div>
-                        <span className="text-gray-600">Top Category:</span>
-                        <span className="font-semibold text-gray-900 ml-2">{categorySpending.summary.topCategory || 'N/A'}</span>
-                      </div>
+                        })
+                      ) : (
+                        <div className="text-sm text-gray-500 text-center py-4">
+                          <CheckCircle className="w-8 h-8 mx-auto mb-2 text-green-500" />
+                          <div>No unusual spending detected</div>
+                          <div className="text-xs mt-1">All transactions are within normal ranges</div>
+                        </div>
+                      )}
                     </div>
                   </div>
-                )}
+                </div>
               </CardContent>
             </Card>
           </motion.div>
@@ -1777,21 +2193,21 @@ export default function NewAnalytics() {
             <Card className="bg-white shadow-sm border border-gray-200 rounded-xl overflow-hidden">
               <CardHeader>
                 <CardTitle className="text-xl font-bold text-gray-900">Daily Spending Pattern</CardTitle>
-                <p className="text-sm text-gray-600">Average spending by day of the week</p>
+                <p className="text-sm text-gray-600">Spending by day</p>
               </CardHeader>
               <CardContent className="p-6">
                 {patternsData && patternsData.dailySpending ? (
                   <div className="space-y-6">
                     {/* Chart */}
-                    <div className="h-80 flex items-end justify-between gap-4 px-4">
-                      {Object.entries(patternsData.dailySpending).map(([day, amount]) => {
+                    <div className="h-80 flex items-end justify-between gap-2 px-4">
+                      {Object.entries(patternsData.dailySpending).map(([dateStr, amount]) => {
                         const maxAmount = Math.max(...Object.values(patternsData.dailySpending));
                         const height = maxAmount > 0 ? (amount / maxAmount) * 200 : 0;
                         return (
-                          <div key={day} className="flex flex-col items-center gap-3 flex-1 min-w-0">
+                          <div key={dateStr} className="flex flex-col items-center gap-2 flex-1 min-w-0">
                             {/* Amount label above bar */}
                             <div className="text-xs font-semibold text-gray-700 text-center whitespace-nowrap">
-                              ${Math.round(amount)}
+                              ${Number(amount).toFixed(2)}
                             </div>
                             {/* Bar */}
                             <motion.div
@@ -1802,9 +2218,9 @@ export default function NewAnalytics() {
                               style={{ height: `${height}px`, minHeight: '4px' }}
                               whileHover={{ scale: 1.05 }}
                             />
-                            {/* Day label below bar */}
+                            {/* Date label below bar */}
                             <div className="text-xs text-gray-600 font-medium text-center whitespace-nowrap">
-                              {day}
+                              {dateStr}
                             </div>
                           </div>
                         );
@@ -1976,11 +2392,11 @@ export default function NewAnalytics() {
                             <div className="space-y-1.5">
                               <div className="flex justify-between items-center">
                                 <span className="text-sm text-gray-600">Avg:</span>
-                                <span className="font-semibold text-gray-900">{trendsData.income?.average ?? 0}</span>
+                                <span className="font-semibold text-gray-900">{Number(trendsData.income?.average ?? 0).toFixed(2)}</span>
                               </div>
                               <div className="flex justify-between items-center">
                                 <span className="text-sm text-gray-600">Median:</span>
-                                <span className="font-semibold text-gray-900">{trendsData.income?.median ?? 0}</span>
+                                <span className="font-semibold text-gray-900">{Number(trendsData.income?.median ?? 0).toFixed(2)}</span>
                               </div>
                               <div className="flex justify-between items-center">
                                 <span className="text-sm text-gray-600">Trend:</span>
@@ -2010,11 +2426,11 @@ export default function NewAnalytics() {
                             <div className="space-y-1.5">
                               <div className="flex justify-between items-center">
                                 <span className="text-sm text-gray-600">Avg:</span>
-                                <span className="font-semibold text-gray-900">{trendsData.expenses?.average ?? 0}</span>
+                                <span className="font-semibold text-gray-900">{Number(trendsData.expenses?.average ?? 0).toFixed(2)}</span>
                               </div>
                               <div className="flex justify-between items-center">
                                 <span className="text-sm text-gray-600">Median:</span>
-                                <span className="font-semibold text-gray-900">{trendsData.expenses?.median ?? 0}</span>
+                                <span className="font-semibold text-gray-900">{Number(trendsData.expenses?.median ?? 0).toFixed(2)}</span>
                               </div>
                               <div className="flex justify-between items-center">
                                 <span className="text-sm text-gray-600">Trend:</span>

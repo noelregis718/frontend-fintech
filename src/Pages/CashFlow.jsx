@@ -512,7 +512,11 @@ export default function CashFlow() {
       console.log('🚀 Fetching comprehensive category spending...');
       
       const now = new Date();
-      const thirtyDaysAgo = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+      
+      // Calculate timeframe based on selected timeframe (same logic as chartData)
+      const days = timeframe === '1' ? 1 : timeframe === '7' ? 7 : timeframe === '30' ? 30 : timeframe === '90' ? 90 : timeframe === '365' ? 365 : 30;
+      const timeframeStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (days - 1));
+      
       // Expand date range to include more bills - last 60 days and next 90 days
       const sixtyDaysAgo = new Date(now.getTime() - 60 * 24 * 60 * 60 * 1000);
       const ninetyDaysAhead = new Date(now.getTime() + 90 * 24 * 60 * 60 * 1000);
@@ -532,10 +536,10 @@ export default function CashFlow() {
       // Get all transactions from various sources (use existing allTransactions from component)
       // Note: allTransactions is already defined in the component scope
 
-      // Process transactions (last 30 days)
+      // Process transactions (filter by selected timeframe)
       const recentTransactions = (allTransactions || []).filter(tx => {
         const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-        return txDate >= thirtyDaysAgo;
+        return txDate >= timeframeStart && txDate <= now;
       });
 
       console.log('📊 Processing transactions:', recentTransactions.length);
@@ -707,7 +711,7 @@ export default function CashFlow() {
       console.log('📊 Processing goals:', (goals || []).length);
       (goals || []).forEach(goal => {
         const targetDate = goal.target_date ? new Date(goal.target_date) : null;
-        const isActive = !targetDate || targetDate >= thirtyDaysAgo;
+        const isActive = !targetDate || targetDate >= timeframeStart;
         
         if (isActive) {
           const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
@@ -800,7 +804,7 @@ export default function CashFlow() {
         }
         
         const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
-        if (receiptDate >= thirtyDaysAgo) {
+        if (receiptDate >= timeframeStart && receiptDate <= now) {
           const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
           if (amount > 0) {
             let category = 'Receipt Expenses';
@@ -1021,13 +1025,13 @@ export default function CashFlow() {
     }
   }, [allTransactions]);
 
-  // Recalculate category spending when transactions, bills, goals, or receipts change
+  // Recalculate category spending when transactions, bills, goals, receipts, or timeframe changes
   useEffect(() => {
     if (isAuthenticated && !authLoading && (allTransactions?.length > 0 || allBills?.length > 0 || goals?.length > 0 || receipts?.length > 0)) {
-      console.log('🔄 Recalculating category spending due to data changes...');
+      console.log('🔄 Recalculating category spending due to data or timeframe changes...');
       fetchCategorySpending();
     }
-  }, [allTransactions, allBills, goals, receipts, isAuthenticated, authLoading]);
+  }, [allTransactions, allBills, goals, receipts, timeframe, isAuthenticated, authLoading]);
 
   // Lock body scroll when scenario modal is open
   useEffect(() => {
@@ -1273,561 +1277,13 @@ export default function CashFlow() {
         // Ensure we always return something usable
         if (series.length > 0) return series;
       } catch (_e) {
-        console.warn('⚠️ CashFlow: Plaid-driven chart generation failed, falling back to existing logic');
+        console.warn('⚠️ CashFlow: Plaid-driven chart generation failed');
       }
     }
 
-    // If Plaid tx are unavailable, drive the chart directly from unified transactions list
-    if (Array.isArray(allTransactions) && allTransactions.length > 0) {
-      try {
-        const now = new Date();
-        const rangeDays = 
-          timeframe === '1' ? 1 :
-          timeframe === '7' ? 7 :
-          timeframe === '30' ? 30 :
-          timeframe === '90' ? 90 :
-          timeframe === '365' ? 365 : 30;
-
-        // Build daily keys for the selected range
-        const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (rangeDays - 1));
-        const dayKeys = [];
-        for (let i = 0; i < rangeDays; i++) {
-          const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
-          dayKeys.push(d.toISOString().slice(0, 10));
-        }
-
-        const buckets = Object.fromEntries(dayKeys.map(k => [k, { income: 0, expenses: 0, net: 0, dateObj: new Date(k) }]));
-
-        // Aggregate by transaction type/date: credits increase balance, debits decrease
-        allTransactions.forEach(tx => {
-          const d = new Date(tx.date || tx.createdAt || tx.transaction_date);
-          if (d < new Date(start) || d > now) return;
-          const key = d.toISOString().slice(0, 10);
-          if (!buckets[key]) return;
-
-          const rawAmount = Number(tx.amount || 0) || 0;
-          const type = String(tx.type || tx.transaction_type || '').toLowerCase();
-
-          // Normalize sign using type when available; default to positive=credit, negative=debit
-          let signed = rawAmount;
-          if (type) {
-            if (type === 'income' || type === 'credit') signed = Math.abs(rawAmount);
-            else if (type === 'debit' || type === 'expense' || type === 'payment') signed = -Math.abs(rawAmount);
-          }
-
-          if (signed >= 0) buckets[key].income += Math.abs(signed); else buckets[key].expenses += Math.abs(signed);
-          buckets[key].net += signed;
-        });
-
-        // Choose an ending balance; prefer Plaid when present, otherwise use summaries
-        const endingBalance = Number(
-          plaidCurrentBalance ??
-          plaidDerivedData?.totalCurrentBalance ??
-          plaidTotalBalance ??
-          financialSummary?.currentBalance ??
-          derivedData?.currentBalance ??
-          dashboardSummary?.currentBalance ??
-          0
-        );
-
-        const totalDelta = dayKeys.reduce((sum, k) => sum + (buckets[k]?.net || 0), 0);
-        let running = Math.round(endingBalance - totalDelta);
-
-        const series = dayKeys.map((k, idx) => {
-          running += buckets[k].net;
-          return {
-            date: buckets[k].dateObj.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-            day: formatDateWithOrdinal(buckets[k].dateObj),
-            balance: Math.round(running),
-            income: Math.round(buckets[k].income),
-            expenses: Math.round(buckets[k].expenses),
-            events: []
-          };
-        });
-
-        if (series.length > 0) return series;
-      } catch (_e2) {
-        console.warn('⚠️ CashFlow: allTransactions-driven chart generation failed, continuing with forecast logic');
-      }
-    }
-
-    // Calculate real financial metrics from live data - prioritize user profile data
-    const monthlyIncome = userProfile?.monthlyIncome || 
-                         financialSummary?.totalIncome || 
-                         derivedData?.monthlyIncome || 
-                         allAnalytics?.monthlyIncome || 
-                         0;
-    
-    // Helper function to calculate expenses for a specific date range
-    const calculateExpensesForPeriod = (startDate, endDate) => {
-      // ONLY count bills that are due within the period
-      const billsTotal = allBills.reduce((sum, bill) => {
-        const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
-        const isInPeriod = dueDate >= startDate && dueDate <= endDate;
-        
-        if (!isInPeriod) return sum; // Skip bills not in this period
-        
-      const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
-      return sum + amount;
-    }, 0);
-    
-      // ONLY count goals that are active during this period
-      const goalsTotal = allGoals.reduce((sum, goal) => {
-        const targetDate = goal.target_date ? new Date(goal.target_date) : null;
-        
-        // Check if goal is active during this period
-        const isActiveInPeriod = !targetDate || targetDate >= startDate;
-        
-        if (!isActiveInPeriod) return sum; // Skip inactive goals
-        
-      const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
-      return sum + contribution;
-    }, 0);
-    
-      // Only count transactions within the period
-      const transactionExpenses = allTransactions.reduce((sum, tx) => {
-      const amount = Math.abs(Number(tx.amount || 0));
-      const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-        const isInPeriod = txDate >= startDate && txDate <= endDate;
-        return isInPeriod && amount > 0 ? sum + amount : sum;
-    }, 0);
-    
-      // Receipts are now included in allTransactions from FinancialDataContext, so we don't count them separately
-      // This prevents double counting in the spending analysis
-      
-      return { billsTotal, goalsTotal, transactionExpenses, receiptsTotal: 0, total: billsTotal + goalsTotal + transactionExpenses };
-    };
-    
-    // Create date-sequenced financial events for precise forecasting
-    const createDateSequencedForecast = (daysAhead) => {
-      console.log('📊 Creating date-sequenced forecast with all data sources:', {
-        bills: allBills.length,
-        goals: allGoals.length,
-        transactions: allTransactions.length,
-        receipts: allReceipts.length,
-        monthlyIncome: monthlyIncome
-      });
-      const events = [];
-      const startDate = new Date();
-      
-      // Payday configuration - dynamically pulled from user profile
-      const paydayDates = Array.isArray(userProfile?.paydayDates) && userProfile.paydayDates.length > 0 
-        ? userProfile.paydayDates 
-        : [1, 15]; // Default to 1st and 15th if not set
-      const numPaydays = paydayDates.length;
-      const incomePerPayday = monthlyIncome / Math.max(numPaydays, 1); // Split income evenly across paydays
-      
-      console.log('💰 Dynamic Payday Configuration:', {
-        paydayDates,
-        numPaydays,
-        monthlyIncome,
-        incomePerPayday,
-        userPayFrequency: userProfile?.payFrequency
-      });
-      
-      // Collect all financial events with dates
-      for (let dayOffset = 0; dayOffset < daysAhead; dayOffset++) {
-        const targetDate = new Date(startDate.getTime() + dayOffset * 24 * 60 * 60 * 1000);
-        const dayStart = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate());
-        const dayEnd = new Date(targetDate.getFullYear(), targetDate.getMonth(), targetDate.getDate(), 23, 59, 59);
-        
-        // Check if this day is a payday
-        const currentDayOfMonth = dayStart.getDate();
-        const isPayday = paydayDates.includes(currentDayOfMonth);
-        let dayIncome = isPayday ? incomePerPayday : 0;
-        
-        let dayExpenses = 0;
-        const dayEvents = [];
-        
-        // Add income event on payday
-        if (isPayday) {
-          dayEvents.push({ 
-            type: 'income', 
-            name: 'Salary/Income', 
-            amount: incomePerPayday, 
-            date: dayStart 
-          });
-        }
-        
-        // Check bills due on this day
-        const billsForDay = allBills.filter(bill => {
-          const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
-          return dueDate >= dayStart && dueDate <= dayEnd;
-        });
-        billsForDay.forEach(bill => {
-          const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
-          dayExpenses += amount;
-          dayEvents.push({ 
-            type: 'bill', 
-            name: bill.name || 'Bill', 
-            amount, 
-            date: new Date(bill.due_date || bill.dueDate),
-            isFuture: new Date(bill.due_date || bill.dueDate) > new Date()
-          });
-        });
-        
-        // Log bills for debugging
-        if (billsForDay.length > 0) {
-          console.log('📅 Bills for', targetDate.toLocaleDateString(), ':', billsForDay.map(b => ({
-            name: b.name,
-            amount: b.amount,
-            dueDate: b.due_date || b.dueDate,
-            isFuture: new Date(b.due_date || b.dueDate) > new Date()
-          })));
-        }
-        
-        // Check goal contributions on this day (with proper timeframe calculation)
-        const goalsForDay = allGoals.filter(goal => {
-          const targetDate = goal.target_date ? new Date(goal.target_date) : null;
-          const contributionDay = goal.contribution_day || goal.contributionDay || 1;
-          const currentAmount = goal.current_amount || goal.currentAmount || 0;
-          const targetAmount = goal.target_amount || goal.targetAmount || 0;
-          const monthlyContribution = goal.monthly_contribution || goal.monthlyContribution || 0;
-          
-          // Check if goal is still active (not completed)
-          const isGoalCompleted = currentAmount >= targetAmount;
-          if (isGoalCompleted) return false;
-          
-          // Check if we're within the goal's timeframe
-          const isWithinTimeframe = !targetDate || targetDate >= dayStart;
-          if (!isWithinTimeframe) return false;
-          
-          // Check if it's the contribution day (1st of month or custom day)
-          const isContributionDay = dayStart.getDate() === contributionDay || dayStart.getDate() === 1;
-          
-          // For Plaid-derived goals, check if we should continue contributing
-          if (goal.isPlaidDerived) {
-            const monthsRemaining = goal.monthsRemaining || 0;
-            const isStillActive = monthsRemaining > 0;
-            return isContributionDay && isStillActive;
-          }
-          
-          return isContributionDay;
-        });
-        
-        goalsForDay.forEach(goal => {
-          const amount = goal.monthly_contribution || goal.monthlyContribution || 0;
-          const targetDate = goal.target_date ? new Date(goal.target_date) : null;
-          const currentAmount = goal.current_amount || goal.currentAmount || 0;
-          const targetAmount = goal.target_amount || goal.targetAmount || 0;
-          const remainingAmount = targetAmount - currentAmount;
-          
-          // Calculate remaining months until goal completion
-          const monthsRemaining = targetDate ? 
-            Math.ceil((targetDate - dayStart) / (1000 * 60 * 60 * 24 * 30.44)) : 
-            Math.ceil(remainingAmount / amount);
-          
-          dayExpenses += amount;
-          dayEvents.push({ 
-            type: 'goal', 
-            name: goal.title || goal.name || 'Goal', 
-            amount, 
-            date: dayStart,
-            targetDate: targetDate,
-            monthsRemaining: Math.max(0, monthsRemaining),
-            isActive: true
-          });
-        });
-        
-        // Log goals for debugging
-        if (goalsForDay.length > 0) {
-          console.log('📅 Goals for', targetDate.toLocaleDateString(), ':', goalsForDay.map(g => ({
-            name: g.title || g.name,
-            amount: g.monthly_contribution || g.monthlyContribution,
-            targetDate: g.target_date,
-            currentAmount: g.current_amount || g.currentAmount,
-            targetAmount: g.target_amount || g.targetAmount,
-            monthsRemaining: g.target_date ? Math.ceil((new Date(g.target_date) - dayStart) / (1000 * 60 * 60 * 24 * 30.44)) : 'N/A'
-          })));
-        }
-        
-        // Check transactions on this day (including future transactions from Plaid)
-        const transactionsForDay = allTransactions.filter(tx => {
-          const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-          return txDate >= dayStart && txDate <= dayEnd;
-        });
-        transactionsForDay.forEach(tx => {
-          const amount = Math.abs(Number(tx.amount || 0));
-          dayExpenses += amount;
-          dayEvents.push({ 
-            type: 'transaction', 
-            name: tx.merchant || tx.name || 'Transaction', 
-            amount, 
-            date: new Date(tx.date || tx.createdAt),
-            isFuture: new Date(tx.date || tx.createdAt) > new Date()
-          });
-        });
-        
-        // Log transactions for debugging
-        if (transactionsForDay.length > 0) {
-          console.log('📅 Transactions for', targetDate.toLocaleDateString(), ':', transactionsForDay.map(tx => ({
-            name: tx.merchant || tx.name,
-            amount: tx.amount,
-            date: tx.date || tx.createdAt,
-            isFuture: new Date(tx.date || tx.createdAt) > new Date()
-          })));
-        }
-        
-        // Receipts are now included in allTransactions from FinancialDataContext, so we don't process them separately
-        // This prevents double counting in the spending analysis
-        
-        events.push({
-          date: targetDate,
-          dayIncome,
-          dayExpenses,
-          netChange: dayIncome - dayExpenses,
-          events: dayEvents
-        });
-        
-        // Log first day to verify income calculation
-        if (dayOffset === 0) {
-          console.log('📅 First day forecast:', {
-            date: targetDate.toLocaleDateString(),
-            dayOfMonth: currentDayOfMonth,
-            isPayday,
-            dayIncome,
-            dayExpenses,
-            netChange: dayIncome - dayExpenses,
-            events: dayEvents.length
-          });
-        }
-      }
-      
-      return events;
-    };
-    
-    // Calculate for current month (default view)
-    const now = new Date();
-    const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-    const currentMonthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-    const currentMonthExpenses = calculateExpensesForPeriod(currentMonthStart, currentMonthEnd);
-    
-    const monthlyBillsTotal = currentMonthExpenses.billsTotal;
-    const monthlyGoalsTotal = currentMonthExpenses.goalsTotal;
-    const monthlyTransactionExpenses = currentMonthExpenses.transactionExpenses;
-    const totalMonthlyExpenses = currentMonthExpenses.total;
-    const dailyExpenses = totalMonthlyExpenses / 30;
-    
-    console.log('🔍 CashFlow: Live data metrics - Plaid:', { plaidTotalBalance, plaidCurrent: plaidCurrent });
-    console.log('🔍 CashFlow: Live data metrics - User Profile Income:', userProfile?.monthlyIncome, 'Calculated Income:', monthlyIncome, 'Bills:', monthlyBillsTotal, 'Goals:', monthlyGoalsTotal, 'Transactions:', monthlyTransactionExpenses, 'Total Expenses:', totalMonthlyExpenses);
-    
-    // Determine the number of days to show based on timeframe
-    const daysToShow = 
-      timeframe === '1' ? 1 :
-      timeframe === '7' ? 7 : 
-      timeframe === '30' ? 30 :
-      timeframe === '90' ? 90 :
-      timeframe === '365' ? 365 : 30;
-    
-    console.log('🔍 CashFlow: Timeframe:', timeframe, 'Days to show:', daysToShow);
-    
-    // If we have forecast data, use it as a base but enhance with real data
-    const balances = forecastData?.forecast || forecastData?.projected_balances || forecastData?.balances || [];
-    
-    if (Array.isArray(balances) && balances.length > 0) {
-      console.log('🔍 CashFlow: Using enhanced forecast data with real backend metrics');
-      
-      // Override forecast data with real backend calculations for accurate Y-axis values
-      const dailyIncome = monthlyIncome / 30;
-      const dailyExpenses = totalMonthlyExpenses / 30;
-      const startingBalance = effectiveStartingBalance;
-      
-      if (timeframe === '30') {
-        // Use date-sequenced forecast with actual financial events
-        const sequencedEvents = createDateSequencedForecast(30);
-        let runningBalance = startingBalance;
-        
-        return sequencedEvents.map((event, index) => {
-          runningBalance += event.netChange;
-          return {
-            date: event.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-            balance: Math.round(runningBalance),
-            day: formatDateWithOrdinal(event.date),
-            income: Math.round(event.dayIncome),
-            expenses: Math.round(event.dayExpenses),
-            events: event.events
-          };
-        });
-      }
-      
-      if (timeframe === '7') {
-        // Use date-sequenced forecast with actual financial events
-        const sequencedEvents = createDateSequencedForecast(7);
-        let runningBalance = startingBalance;
-        
-        return sequencedEvents.map((event, index) => {
-          runningBalance += event.netChange;
-          return {
-            date: event.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-            balance: Math.round(runningBalance),
-            day: formatDateWithOrdinal(event.date),
-            income: Math.round(event.dayIncome),
-            expenses: Math.round(event.dayExpenses),
-            events: event.events
-          };
-        });
-      }
-      
-      if (timeframe === '90') {
-        // Use date-sequenced forecast with actual financial events
-        const sequencedEvents = createDateSequencedForecast(90);
-        let runningBalance = startingBalance;
-        
-        return sequencedEvents.map((event, index) => {
-          runningBalance += event.netChange;
-          return {
-            date: event.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-            balance: Math.round(runningBalance),
-            day: formatDateWithOrdinal(event.date),
-            income: Math.round(event.dayIncome),
-            expenses: Math.round(event.dayExpenses),
-            events: event.events
-          };
-        });
-      }
-      
-      if (timeframe === '365') {
-        // Use date-sequenced forecast with actual financial events
-        const sequencedEvents = createDateSequencedForecast(365);
-        let runningBalance = startingBalance;
-        
-        return sequencedEvents.map((event, index) => {
-          runningBalance += event.netChange;
-          return {
-            date: event.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-            balance: Math.round(runningBalance),
-            day: formatDateWithOrdinal(event.date),
-            income: Math.round(event.dayIncome),
-            expenses: Math.round(event.dayExpenses),
-            events: event.events
-          };
-        });
-      }
-      
-      // Default for when forecast array exists but timeframe isn't one of the above
-      return balances.slice(0, daysToShow).map((item, index) => {
-        const date = item.date ? new Date(item.date) : new Date(Date.now() + (index * 24 * 60 * 60 * 1000));
-        return {
-          date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-          balance: Math.round(item.balance || item.runningBalance || item.amount || item.projected_balance || 0),
-          day: formatDateWithOrdinal(date)
-        };
-      });
-    }
-
-    else {
-    // Fallback: Generate chart data from real backend data when no forecast available
-    console.log('🔍 CashFlow: Generating fallback chart data from real backend data for timeframe:', timeframe);
-    
-    const dailyNetChange = (monthlyIncome / 30) - (totalMonthlyExpenses / 30);
-    console.log('🔍 CashFlow: Live data metrics - Income:', monthlyIncome, 'Total expenses:', totalMonthlyExpenses);
-    console.log('🔍 CashFlow: Daily net change:', dailyNetChange, 'Base balance:', baseBalance);
-    
-    // Use the effective starting balance
-    const startingBalance = effectiveStartingBalance;
-    console.log('🔍 CashFlow: Starting balance for chart:', startingBalance);
-    
-    if (timeframe === '1') {
-      // Use the same sequenced event calculation as other timeframes to ensure parity
-      const sequencedEvents = createDateSequencedForecast(1);
-      let runningBalance = startingBalance;
-      return sequencedEvents.map((event) => {
-        runningBalance += event.netChange;
-        return {
-          date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-          balance: Math.round(runningBalance),
-          day: formatDateWithOrdinal(event.date),
-          income: Math.round(event.dayIncome),
-          expenses: Math.round(event.dayExpenses),
-          events: event.events
-        };
-      });
-    }
-    
-    if (timeframe === '7') {
-      // Use date-sequenced forecast for next 7 days from today
-      const sequencedEvents = createDateSequencedForecast(7);
-      let runningBalance = startingBalance;
-      
-      return sequencedEvents.map((event, index) => {
-        runningBalance += event.netChange;
-        return {
-          date: event.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-          balance: Math.round(runningBalance),
-          day: formatDateWithOrdinal(event.date),
-          income: Math.round(event.dayIncome),
-          expenses: Math.round(event.dayExpenses),
-          events: event.events
-        };
-      });
-    }
-    
-    if (timeframe === '30') {
-      // Use date-sequenced forecast with actual financial events
-      const sequencedEvents = createDateSequencedForecast(30);
-      let runningBalance = startingBalance;
-      
-      return sequencedEvents.map((event, index) => {
-        runningBalance += event.netChange;
-        return {
-          date: event.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-          balance: Math.round(runningBalance),
-          day: (index + 1).toString(),
-          income: Math.round(event.dayIncome),
-          expenses: Math.round(event.dayExpenses),
-          events: event.events
-        };
-      });
-    }
-    
-    if (timeframe === '90') {
-      // Use date-sequenced forecast with actual financial events
-      const sequencedEvents = createDateSequencedForecast(90);
-      let runningBalance = startingBalance;
-      
-      return sequencedEvents.map((event, index) => {
-        runningBalance += event.netChange;
-        return {
-          date: event.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-          balance: Math.round(runningBalance),
-          day: (index + 1).toString(),
-          income: Math.round(event.dayIncome),
-          expenses: Math.round(event.dayExpenses),
-          events: event.events
-        };
-      });
-    }
-    
-    if (timeframe === '365') {
-      // Use date-sequenced forecast with actual financial events
-      const sequencedEvents = createDateSequencedForecast(365);
-      let runningBalance = startingBalance;
-      
-      return sequencedEvents.map((event, index) => {
-        runningBalance += event.netChange;
-        return {
-          date: event.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-          balance: Math.round(runningBalance),
-          day: (index + 1).toString(),
-          income: Math.round(event.dayIncome),
-          expenses: Math.round(event.dayExpenses),
-          events: event.events
-        };
-      });
-    }
-    
-    // Default: Generate daily data for the timeframe
-    return Array.from({ length: daysToShow }, (_, index) => {
-      const dayBalance = baseBalance + (dailyNetChange * (index + 1));
-      const date = new Date(Date.now() + (index * 24 * 60 * 60 * 1000));
-      return {
-        date: date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }),
-        balance: Math.round(dayBalance),
-        day: formatDateWithOrdinal(date)
-      };
-    });
-    }
-  }, [forecastData, timeframe, allBills, allGoals, allTransactions, allReceipts, financialSummary, derivedData, dashboardSummary, allAnalytics, userProfile]);
+    // Return empty array if no Plaid transactions available
+    return [];
+  }, [plaidTransactions, plaidCurrentBalance, plaidDerivedData, plaidTotalBalance, timeframe]);
 
   // Calculate dynamic Y-axis domain and ticks based on live data
   const yAxisConfig = React.useMemo(() => {
@@ -1947,193 +1403,44 @@ export default function CashFlow() {
 
   // Use live transactions/Plaid for tile values (timeframe-aware)
   const tileValues = React.useMemo(() => {
-    // Calculate comprehensive expenses and income from Plaid data for the selected timeframe
-    const now = new Date();
-    const days = timeframe === '1' ? 1 : timeframe === '7' ? 7 : timeframe === '30' ? 30 : timeframe === '90' ? 90 : timeframe === '365' ? 365 : 30;
-    const start = new Date(now);
-    start.setDate(start.getDate() - (days - 1));
-    start.setHours(0, 0, 0, 0);
-    const end = new Date(now);
-    end.setHours(23, 59, 59, 999);
-    
-    // Filter transactions for the selected timeframe
-    const timeframeTransactions = Array.isArray(allTransactions) ? allTransactions.filter(tx => {
-      const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-      return txDate >= start && txDate <= end;
-    }) : [];
-    
-    // Filter receipts for the selected timeframe
-    const timeframeReceipts = Array.isArray(receipts) ? receipts.filter(receipt => {
-      const receiptDate = new Date(receipt.uploadDate || receipt.createdAt || receipt.date);
-      return receiptDate >= start && receiptDate <= end;
-    }) : [];
-    
-    // Track receipts already in transactions to avoid duplicates
-    const receiptIdsInTransactions = new Set();
-    timeframeTransactions.forEach(tx => {
-      if (tx.receipt_id || tx.isReceipt) {
-        receiptIdsInTransactions.add(tx.receipt_id || tx.id);
-      }
-      // Also check if transaction description matches receipt amount/merchant
-      if (tx.description || tx.merchant || tx.name) {
-        timeframeReceipts.forEach(receipt => {
-          const txAmount = Math.abs(parseFloat(tx.amount) || 0);
-          const receiptAmount = Math.abs(parseFloat(receipt.amount) || 0);
-          // If amounts match and dates are close, likely same transaction
-          if (Math.abs(txAmount - receiptAmount) < 0.01) {
-            receiptIdsInTransactions.add(receipt.id || receipt._id);
-          }
-        });
-      }
-    });
-    
-    // Calculate income from Plaid transactions (using improved detection logic)
-    const timeframeIncome = timeframeTransactions.reduce((sum, tx) => {
-      const rawAmount = Number(tx.amount) || 0;
-      const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
-      const description = String(tx.description || tx.merchant || tx.name || '').toLowerCase();
-      
-      // Determine if this is income/deposit
-      let isIncome = false;
-      
-      // Check transaction type for income indicators
-      if (type === 'income' || type === 'credit' || type === 'deposit' || type === 'transfer' || type === 'refund') {
-        isIncome = true;
+    // Calculate from chartData to ensure EXACT match with graph
+    // The graph shows balance on Y-axis, but chartData contains daily income/expenses
+    // Sum these to get totals that match what the graph is actually using
+    if (!Array.isArray(chartData) || chartData.length === 0) {
+      return {
+        income: 0,
+        expenses: 0,
+        net: 0
+      };
       }
       
-      // Check description for income keywords
-      if (!isIncome) {
-        if (description.includes('deposit') || description.includes('salary') || 
-            description.includes('payroll') || description.includes('paycheck') ||
-            description.includes('income') || description.includes('refund') ||
-            description.includes('interest') || description.includes('dividend') ||
-            description.includes('transfer in') || description.includes('credit')) {
-          isIncome = true;
-        } else if (description.includes('purchase') || description.includes('payment') ||
-                   description.includes('bill') || description.includes('fee') ||
-                   description.includes('charge') || description.includes('withdrawal') ||
-                   description.includes('debit')) {
-          // This is expense, not income
-          isIncome = false;
-        }
-      }
-      
-      // Fallback: use amount sign (in Plaid, negative amounts are often income)
-      if (!isIncome && type === '') {
-        if (rawAmount < 0) {
-          isIncome = true;
-        }
-      }
-      
-      if (isIncome) {
-        return sum + Math.abs(rawAmount);
-      }
-      return sum;
+    // Sum up all daily income and expenses from chartData (same data source as graph)
+    const totalIncome = chartData.reduce((sum, day) => {
+      return sum + (day.income || 0);
     }, 0);
     
-    // Calculate expenses from Plaid transactions (using improved detection logic)
-    const timeframeTransactionExpenses = timeframeTransactions.reduce((sum, tx) => {
-      const rawAmount = Number(tx.amount) || 0;
-      const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
-      const description = String(tx.description || tx.merchant || tx.name || '').toLowerCase();
-      
-      // Determine if this is an expense
-      let isExpense = false;
-      
-      // Check transaction type for expense indicators
-      if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase' || type === 'withdrawal') {
-        isExpense = true;
-      }
-      
-      // Check description for expense keywords
-      if (!isExpense) {
-        if (description.includes('purchase') || description.includes('payment') ||
-            description.includes('bill') || description.includes('fee') ||
-            description.includes('charge') || description.includes('withdrawal') ||
-            description.includes('debit')) {
-          isExpense = true;
-        } else if (description.includes('deposit') || description.includes('salary') || 
-                   description.includes('payroll') || description.includes('paycheck') ||
-                   description.includes('income') || description.includes('refund') ||
-                   description.includes('interest') || description.includes('dividend') ||
-                   description.includes('transfer in') || description.includes('credit')) {
-          // This is income, not expense
-          isExpense = false;
-        }
-      }
-      
-      // Fallback: use amount sign (in Plaid, positive amounts are often expenses)
-      if (!isExpense && type === '') {
-        if (rawAmount > 0) {
-          isExpense = true;
-        }
-      }
-      
-      if (isExpense) {
-        return sum + Math.abs(rawAmount);
-      }
-      return sum;
+    const totalExpenses = chartData.reduce((sum, day) => {
+      return sum + (day.expenses || 0);
     }, 0);
     
-    // Calculate expenses from receipts (not already in transactions)
-    const timeframeReceiptExpenses = timeframeReceipts.reduce((sum, receipt) => {
-      const receiptId = receipt.id || receipt._id;
-      if (!receiptIdsInTransactions.has(receiptId)) {
-        const amount = Math.abs(parseFloat(receipt.amount) || 0);
-        return sum + amount;
-      }
-      return sum;
-    }, 0);
-    
-    // Calculate bills paid in the timeframe
-    const timeframeBillsTotal = Array.isArray(allBills) ? allBills.reduce((sum, bill) => {
-      const billDate = new Date(bill.dueDate || bill.date || bill.createdAt || bill.paidDate);
-      const billStatus = bill.status || 'pending';
-      
-      // Include bills that were paid during this timeframe
-      if (billStatus === 'paid' && bill.paidDate) {
-        const paidDate = new Date(bill.paidDate);
-        if (paidDate >= start && paidDate <= end) {
-          const amount = Math.abs(parseFloat(bill.amount) || 0);
-          return sum + amount;
-        }
-      }
-      
-      // Include bills that are due during this timeframe (for unpaid bills)
-      if (billStatus !== 'paid' && billStatus !== 'cancelled') {
-        if (billDate >= start && billDate <= end) {
-          const amount = Math.abs(parseFloat(bill.amount) || 0);
-          return sum + amount;
-        }
-      }
-      
-      return sum;
-    }, 0) : 0;
-    
-    // Total expenses = transaction expenses + receipt expenses + bills
-    const totalExpenses = timeframeTransactionExpenses + timeframeReceiptExpenses + timeframeBillsTotal;
-    
-    // Net cash flow = income - expenses
-    const netCashFlow = timeframeIncome - totalExpenses;
-    
-    console.log('✅ CashFlow: Using Plaid data for tiles (timeframe-aware):', {
-      timeframe: `${days} days`,
-      income: timeframeIncome,
-      expenses: totalExpenses,
-      net: netCashFlow,
-      breakdown: {
-        transactionExpenses: timeframeTransactionExpenses,
-        receiptExpenses: timeframeReceiptExpenses,
-        bills: timeframeBillsTotal
-      }
+    const netCashFlow = totalIncome - totalExpenses;
+
+    console.log('✅ CashFlow: Using chartData for tiles (exact match with graph):', {
+      timeframe,
+      totalIncome,
+      totalExpenses,
+      netCashFlow,
+      daysCount: chartData.length,
+      dailyIncomeAvg: totalIncome / chartData.length,
+      dailyExpensesAvg: totalExpenses / chartData.length
     });
     
     return {
-      income: Math.round(timeframeIncome),
+      income: Math.round(totalIncome),
       expenses: Math.round(totalExpenses),
       net: Math.round(netCashFlow)
     };
-  }, [allBills, allTransactions, receipts, timeframe]);
+  }, [chartData, timeframe]);
 
   // Use real Plaid balance data for tiles
   const tileBalances = React.useMemo(() => {
@@ -2429,21 +1736,6 @@ export default function CashFlow() {
               <SelectItem value="365">365 Days</SelectItem>
             </SelectContent>
           </Select>
-          <motion.div
-            whileHover={{ 
-              scale: 1.05
-            }}
-            transition={{ 
-              duration: 0.2,
-              ease: "easeInOut"
-            }}
-            className="cursor-pointer"
-          >
-            <Badge variant="secondary" className="bg-green-100 text-green-800 border-green-200 text-xs whitespace-nowrap hover:bg-green-150 hover:border-green-300 hover:text-green-900 transition-all duration-200 focus:outline-none focus:ring-0">
-              <CheckCircle className="w-3 h-3 mr-1" />
-              97% Accurate
-            </Badge>
-          </motion.div>
         </div>
       </motion.div>
 
@@ -2465,13 +1757,13 @@ export default function CashFlow() {
                      timeframe === '30' ? '30-Day' :
                      timeframe === '90' ? '90-Day' :
                      timeframe === '365' ? '365-Day' :
-                     '30-Day'} Cash Flow Forecast
+                     '30-Day'} Cash Flow Balance Forecast
                   </span>
                 </div>
               </div>
             </CardTitle>
           </CardHeader>
-          <CardContent className="ps-4.5 pe-4.5 pb-6">
+          <CardContent className="pt-2 pb-2 px-4">
             {loading ? (
               <div className="flex items-center justify-center h-80">
                 <div className="text-center">
@@ -2571,150 +1863,6 @@ export default function CashFlow() {
                 </div>
               </div>
             )}
-
-
-            {/* Enhanced Interactive Dashboard Widgets */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              {/* Income Forecast Widget */}
-              <motion.div 
-                className="group cursor-pointer bg-gradient-to-br from-green-50 to-emerald-100 rounded-lg p-3 border border-green-200 hover:shadow-md transition-all duration-300"
-                whileHover={{ y: -1 }}
-                whileTap={{ scale: 0.98 }}
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center gap-1.5">
-                    <div className="p-1 bg-green-500 rounded-lg group-hover:bg-green-600 transition-colors">
-                      <ArrowUpRight className="w-3 h-3 text-white" />
-                </div>
-                    <div>
-                      <h3 className="text-xs font-semibold text-green-800">Income</h3>
-                      <p className="text-[10px] text-green-600 leading-tight">Actual {timeframe === '1' ? 'daily' : timeframe === '7' ? 'weekly' : timeframe === '30' ? 'monthly' : timeframe === '90' ? 'quarterly' : 'yearly'} income</p>
-                    </div>
-                  </div>
-                </div>
-                
-                <div className="space-y-1">
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-lg font-bold text-green-900">
-                      ${tileValues.income.toLocaleString()}
-                    </span>
-                    <span className="text-xs text-green-600 font-medium">USD</span>
-                  </div>
-                  {plaidAccountCount > 0 && (
-                    <div className="text-[10px] text-green-700">
-                      {plaidAccountCount} account{plaidAccountCount > 1 ? 's' : ''}
-                    </div>
-                  )}
-                </div>
-              </motion.div>
-
-              {/* Expense Forecast Widget */}
-              <motion.div 
-                className="group cursor-pointer bg-gradient-to-br from-red-50 to-rose-100 rounded-lg p-3 border border-red-200 hover:shadow-md transition-all duration-300"
-                whileHover={{ y: -1 }}
-                whileTap={{ scale: 0.98 }}
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center gap-1.5">
-                    <div className="p-1 bg-red-500 rounded-lg group-hover:bg-red-600 transition-colors">
-                      <ArrowDownRight className="w-3 h-3 text-white" />
-                    </div>
-                    <div>
-                      <h3 className="text-xs font-semibold text-red-800">Expenses</h3>
-                      <p className="text-[10px] text-red-600 leading-tight">Actual {timeframe === '1' ? 'daily' : timeframe === '7' ? 'weekly' : timeframe === '30' ? 'monthly' : timeframe === '90' ? 'quarterly' : 'yearly'} spending</p>
-                    </div>
-                  </div>
-                </div>
-                
-                <div className="space-y-1">
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-lg font-bold text-red-900">
-                      ${tileValues.expenses.toLocaleString()}
-                    </span>
-                    <span className="text-xs text-red-600 font-medium">USD</span>
-                  </div>
-                  {plaidAccountCount > 0 && (
-                    <div className="text-[10px] text-red-700">
-                      {plaidAccountCount} account{plaidAccountCount > 1 ? 's' : ''}
-                    </div>
-                  )}
-                </div>
-              </motion.div>
-
-              {/* Net Change Widget */}
-              <motion.div 
-                className={`group cursor-pointer rounded-lg p-3 border hover:shadow-md transition-all duration-300 ${
-                  tileValues.net >= 0 
-                      ? 'bg-gradient-to-br from-blue-50 to-indigo-100 border-blue-200' 
-                    : 'bg-gradient-to-br from-orange-50 to-red-100 border-orange-200'
-                }`}
-                whileHover={{ y: -1 }}
-                whileTap={{ scale: 0.98 }}
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <div className="flex items-center gap-2">
-                    <div>
-                      <h3 className="text-xs font-semibold text-blue-800">Net Cash Flow</h3>
-                    </div>
-                  </div>
-                </div>
-                
-                <div className="space-y-1">
-                  <div className="flex items-baseline gap-1.5">
-                    <span className={`text-2xl font-bold ${
-                      tileValues.net >= 0 ? 'text-blue-900' : 'text-orange-900'
-                    }`}>
-                      {(tileValues.net >= 0 ? '+' : '') + '$' + Math.abs(tileValues.net).toLocaleString()}
-                    </span>
-                    <span className={`text-xs font-medium ${
-                      (() => {
-                        const monthlyIncome = financialSummary?.totalIncome || derivedData?.monthlyIncome || allAnalytics?.monthlyIncome || 0;
-                        const monthlyBillsTotal = allBills.reduce((sum, bill) => {
-                          const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
-                          return sum + amount;
-                        }, 0);
-                        const monthlyGoalsTotal = allGoals.reduce((sum, goal) => {
-                          const contribution = goal.monthly_contribution || goal.monthlyContribution || 0;
-                          return sum + contribution;
-                        }, 0);
-                        const monthlyTransactionExpenses = allTransactions.reduce((sum, tx) => {
-                          const amount = Math.abs(Number(tx.amount || 0));
-                          const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-                          const isCurrentMonth = txDate.getMonth() === new Date().getMonth() && 
-                                                txDate.getFullYear() === new Date().getFullYear();
-                          return isCurrentMonth && amount > 0 ? sum + amount : sum;
-                        }, 0);
-                        
-                        const monthlyExpenses = monthlyBillsTotal + monthlyGoalsTotal + monthlyTransactionExpenses;
-                        
-                        let timeframeIncome = 0;
-                        let timeframeExpenses = 0;
-                        
-                        if (timeframe === '1') {
-                          timeframeIncome = monthlyIncome / 30;
-                          timeframeExpenses = monthlyExpenses / 30;
-                        } else if (timeframe === '7') {
-                          timeframeIncome = (monthlyIncome / 30) * 7;
-                          timeframeExpenses = (monthlyExpenses / 30) * 7;
-                        } else if (timeframe === '30') {
-                          timeframeIncome = monthlyIncome;
-                          timeframeExpenses = monthlyExpenses;
-                        } else if (timeframe === '90') {
-                          timeframeIncome = monthlyIncome * 3;
-                          timeframeExpenses = monthlyExpenses * 3;
-                        } else if (timeframe === '365') {
-                          timeframeIncome = monthlyIncome * 12;
-                          timeframeExpenses = monthlyExpenses * 12;
-                        }
-                        
-                        const netChange = timeframeIncome - timeframeExpenses;
-                        return netChange >= 0 ? 'text-blue-600' : 'text-orange-600';
-                      })()
-                    }`}>USD</span>
-                  </div>
-                </div>
-              </motion.div>
-            </div>
           </CardContent>
         </Card>
       </motion.div>
@@ -3100,7 +2248,14 @@ export default function CashFlow() {
               <CardHeader>
                 <CardTitle className="flex items-center gap-3">
                   <PieChart className="w-6 h-6 text-indigo-600" />
-                  <span className="text-xl font-bold text-gray-800">Spending Analysis</span>
+                  <span className="text-xl font-bold text-gray-800">
+                    {timeframe === '1' ? '1-Day' :
+                     timeframe === '7' ? '7-Day' :
+                     timeframe === '30' ? '30-Day' :
+                     timeframe === '90' ? '90-Day' :
+                     timeframe === '365' ? '365-Day' :
+                     '30-Day'} Spending Analysis
+                  </span>
                 </CardTitle>
               </CardHeader>
               <CardContent className="flex items-center gap-6">

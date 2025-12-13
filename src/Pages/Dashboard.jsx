@@ -1,12 +1,18 @@
 import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 
-import HeroSection from "../components/dashboard/HeroSection";
-import AIInsights from "../components/dashboard/AIInsights";
- 
-import SmartNudges from "../components/dashboard/SmartNudges";
-import AuthTest from "../components/dashboard/AuthTest";
-import DebugDashboard from "../components/dashboard/DebugDashboard";
+// New dashboard components
+import DashboardGreeting from "../components/dashboard/DashboardGreeting";
+import SummaryBoxes from "../components/dashboard/SummaryBoxes";
+import TransactionsOverviewGraph from "../components/dashboard/TransactionsOverviewGraph";
+import Budget from "../components/dashboard/Budget";
+import RecentTransactions from "../components/dashboard/RecentTransactions";
+import SavingGoalsOverview from "../components/dashboard/SavingGoalsOverview";
+
+// Keep these for future use (calendar, split, goals) - not imported in main view
+// import AIInsights from "../components/dashboard/AIInsights";
+// import SmartNudges from "../components/dashboard/SmartNudges";
+
 import RateLimitIndicator from "../components/common/RateLimitIndicator";
 import AdvancedSearchModal from "../components/transactions/AdvancedSearchModal";
 import SearchResults from "../components/transactions/SearchResults";
@@ -19,6 +25,7 @@ import { useDataRefresh } from "../hooks/useDataRefresh";
 
 export default function Dashboard() {
   const { user, isAuthenticated, loading: authLoading } = useAuth();
+  const [timePeriod, setTimePeriod] = useState('month');
 
   console.log('🔄 Dashboard: Component rendered, isAuthenticated:', isAuthenticated, 'authLoading:', authLoading);
 
@@ -101,71 +108,92 @@ export default function Dashboard() {
     }
   };
 
+
   return (
     <PageWrapper wrapperClassName="overflow-hidden" contentClassName="space-y-6">
-      <div className="w-full space-y-3 md:space-y-4 text-[13px] leading-5 h-full flex flex-col">
-
-
-        {/* Rate Limit Indicator */}
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.05 }}
-          className="flex justify-end items-center"
-        >
-          <RateLimitIndicator showDetails={false} />
-        </motion.div>
-
-
-
-
-        
-        {/* Hero Section with real Plaid data - same pattern as Transactions */}
-        <div className="bg-white border border-gray-100 rounded-lg shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-3 md:p-4">
-          <HeroSection 
-            user={user} 
-            plaidAccounts={plaidAccounts || []}
-            plaidTotalBalance={plaidTotalBalance || 0}
-            plaidDerivedData={plaidDerivedData || {}}
-            loading={plaidLoading}
-            error={plaidError}
+      <div className="w-full space-y-6 text-[13px] leading-5 h-full flex flex-col">
+        {/* Greeting Section with Time Period Selector at right end */}
+        <div className="flex items-start justify-between w-full">
+          <DashboardGreeting 
+            user={user}
+            timePeriod={timePeriod}
+            onTimePeriodChange={setTimePeriod}
           />
+          <div className="flex items-center gap-4">
+            {/* Time Period Selector */}
+            <motion.div
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4 }}
+              className="flex items-center gap-2 bg-white border border-gray-200 rounded-lg p-1 shadow-sm"
+            >
+              {['week', 'month', 'year'].map((period) => (
+                <button
+                  key={period}
+                  onClick={() => setTimePeriod(period)}
+                  className={`px-4 py-2 rounded-md text-sm font-medium transition-all capitalize ${
+                    timePeriod === period
+                      ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-sm'
+                      : 'text-gray-700 hover:bg-gray-50'
+                  }`}
+                >
+                  {period}
+                </button>
+              ))}
+            </motion.div>
+            {/* Rate Limit Indicator */}
+            <motion.div
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.05 }}
+              className="flex justify-end items-center"
+            >
+              <RateLimitIndicator showDetails={false} />
+            </motion.div>
+          </div>
         </div>
 
+        {/* Four Summary Boxes */}
+        <SummaryBoxes
+          plaidTotalBalance={plaidTotalBalance || 0}
+          transactions={realTransactions || []}
+          plaidDerivedData={plaidDerivedData || {}}
+          timePeriod={timePeriod}
+        />
 
-        <div className="space-y-4">
-          <motion.div
-            initial={{ opacity: 0, x: -10 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.35, delay: 0.1 }}
-          >
-            <div className="grid lg:grid-cols-3 gap-2 items-stretch">
-              <div className="lg:col-span-2 flex">
-                <div className="bg-white border border-gray-100 rounded-lg shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-2.5 md:p-3 w-full flex flex-col">
-                  <AIInsights 
-                    transactions={realTransactions || []} 
-                    analytics={{
-                      totalTransactions: realTransactions?.length || 0,
-                      totalIncome: realTransactions?.filter(tx => (tx.type || '').toLowerCase().includes('income') || (tx.type || '').toLowerCase().includes('credit')).reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0) || 0,
-                      totalExpenses: realTransactions?.filter(tx => !(tx.type || '').toLowerCase().includes('income') && !(tx.type || '').toLowerCase().includes('credit')).reduce((sum, tx) => sum + (Number(tx.amount) || 0), 0) || 0
-                    }} 
-                  />
-                </div>
-              </div>
-              <div className="lg:col-span-1 flex">
-                <div className="bg-white border border-gray-100 rounded-lg shadow-[0_1px_2px_rgba(0,0,0,0.04)] p-2.5 md:p-3 w-full flex flex-col">
-                  <SmartNudges 
-                    onAdvancedSearch={() => setShowAdvancedSearch(true)} 
-                    transactions={realTransactions || []}
-                    loading={transactionsLoading}
-                    error={transactionsError}
-                  />
-                </div>
-              </div>
+        {/* Main Content Grid: Graph + Summary */}
+        <div className="grid lg:grid-cols-3 gap-6 items-stretch">
+          {/* Transactions Overview Graph - Takes 2 columns */}
+          <div className="lg:col-span-2 h-full min-h-[400px]">
+            <TransactionsOverviewGraph
+              transactions={realTransactions || []}
+              timePeriod={timePeriod}
+            />
+          </div>
+
+          {/* Budget - Takes 1 column, same height as Transactions Overview */}
+          <div className="lg:col-span-1 flex">
+            <div className="w-full">
+              <Budget
+                transactions={realTransactions || []}
+              />
             </div>
-          </motion.div>
-          
+          </div>
+        </div>
 
+        {/* Recent Transactions and Saving Goals Section - Matching sizes above */}
+        <div className="mt-6 grid lg:grid-cols-3 gap-6 items-stretch">
+          {/* Recent Transactions - Takes 2 columns, same size as Transactions Overview */}
+          <div className="lg:col-span-2 flex">
+            <RecentTransactions transactions={realTransactions || []} />
+          </div>
+
+          {/* Saving Goals - Takes 1 column, same size as Budget */}
+          <div className="lg:col-span-1 flex">
+            <div className="w-full">
+              <SavingGoalsOverview />
+            </div>
+          </div>
         </div>
       </div>
 
@@ -189,7 +217,6 @@ export default function Dashboard() {
         onSearch={handleAdvancedSearch}
         loading={searchLoading}
       />
-
     </PageWrapper>
   );
 }

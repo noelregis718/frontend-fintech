@@ -65,10 +65,9 @@ export default function LandingPage() {
         {/* Hero Section */}
         <main className="px-6 pt-12 pb-20 relative z-10 min-h-[600px]">
           <div className="max-w-4xl mx-auto text-center">
-            {/* Tag/Badge */}
+            {/* Tag/Badge - Clean Style */}
             <div className="flex justify-center mb-8">
-              <div className="inline-flex items-center space-x-2 bg-white border border-gray-300 rounded-3xl px-4 py-2">
-                <div className="w-2 h-2 bg-purple-600 rounded-full"></div>
+              <div className="inline-flex items-center px-4 py-2 bg-gray-100 rounded-full">
                 <span className="text-sm font-medium text-gray-900">Smart AI for Your Finances</span>
               </div>
             </div>
@@ -117,15 +116,14 @@ export default function LandingPage() {
             <div>
               {/* Header Stack */}
               <div className="space-y-6 mb-8">
-                {/* Financial Management Badge */}
-                <div className="inline-flex items-center gap-3 px-4 py-2 bg-white border border-gray-300 rounded-3xl">
-                  <div className="w-2 h-2 bg-purple-600 rounded"></div>
+                {/* Financial Management Badge - Clean Style */}
+                <div className="inline-flex items-center px-4 py-2 bg-gray-100 rounded-full">
                   <p className="text-sm font-medium text-gray-900">Financial Management</p>
                 </div>
 
                 {/* Main Heading */}
                 <h2 className="text-3xl md:text-4xl font-bold text-gray-900 leading-tight">
-                  Expense Tracking
+                  Smart Expense Tracking
                 </h2>
 
                 {/* Description */}
@@ -203,15 +201,14 @@ export default function LandingPage() {
             <div className="order-1 lg:order-2">
               {/* Header Stack */}
               <div className="space-y-6 mb-8">
-                {/* Synchronization Badge */}
-                <div className="inline-flex items-center gap-3 px-4 py-2 bg-white border border-gray-300 rounded-3xl">
-                  <div className="w-2 h-2 bg-purple-600 rounded"></div>
+                {/* Synchronization Badge - Clean Style */}
+                <div className="inline-flex items-center px-4 py-2 bg-gray-100 rounded-full">
                   <p className="text-sm font-medium text-gray-900">Synchronization</p>
                 </div>
 
                 {/* Main Heading */}
                 <h2 className="text-3xl md:text-4xl font-bold text-gray-900 leading-tight">
-                  Multi-Account Sync
+                  Unified Multi-Account Sync
                 </h2>
 
                 {/* Description */}
@@ -267,15 +264,14 @@ export default function LandingPage() {
             <div>
               {/* Header Stack */}
               <div className="space-y-6 mb-8">
-                {/* Budget Badge */}
-                <div className="inline-flex items-center gap-3 px-4 py-2 bg-white border border-gray-300 rounded-3xl">
-                  <div className="w-2 h-2 bg-purple-600 rounded"></div>
+                {/* Budget Badge - Clean Style */}
+                <div className="inline-flex items-center px-4 py-2 bg-gray-100 rounded-full">
                   <p className="text-sm font-medium text-gray-900">Budget</p>
                 </div>
 
                 {/* Main Heading */}
                 <h2 className="text-3xl md:text-4xl font-bold text-gray-900 leading-tight">
-                  Custom Budgets
+                  Personalized Custom Budgets
                 </h2>
 
                 {/* Description */}

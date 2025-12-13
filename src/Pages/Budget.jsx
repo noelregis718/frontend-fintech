@@ -40,6 +40,8 @@ import {
   Building2
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/card';
+import { DonutChart } from '../components/ui/donut-chart';
+import { AnimatePresence } from 'framer-motion';
 import { Button } from '../components/ui/button';
 import { Progress } from '../components/ui/progress';
 import { Badge } from '../components/ui/badge';
@@ -438,6 +440,7 @@ export default function Budget() {
   const [compareLoading, setCompareLoading] = useState(false);
   const [dropdown1Open, setDropdown1Open] = useState(false);
   const [dropdown2Open, setDropdown2Open] = useState(false);
+  const [expandedCategories, setExpandedCategories] = useState(new Set());
 
   // What-if Simulator state
   const [isSimulatorModalOpen, setIsSimulatorModalOpen] = useState(false);
@@ -472,6 +475,10 @@ export default function Budget() {
   
   // Budget Summary Modal state
   const [isSummaryModalOpen, setIsSummaryModalOpen] = useState(false);
+  const [summaryApiData, setSummaryApiData] = useState(null);
+  const [isLoadingSummaryApi, setIsLoadingSummaryApi] = useState(false);
+  const [spendingByCategoryData, setSpendingByCategoryData] = useState(null);
+  const [isLoadingSpendingByCategory, setIsLoadingSpendingByCategory] = useState(false);
   
   // New UI state for image-based design
   const [selectedAccountId, setSelectedAccountId] = useState(null);
@@ -1028,23 +1035,6 @@ export default function Budget() {
 
       const currentSpending = transactionSpending + receiptSpending + billSpending;
 
-      console.log('Total Spending Breakdown (ALL SOURCES - NO DUPLICATES):', {
-        transactions: transactionSpending,
-        receipts: receiptSpending,
-        bills: billSpending,
-        total: currentSpending,
-        txCount: currentMonthTransactions.length,
-        receiptCount: currentMonthReceipts.length,
-        billCount: currentMonthBills.length,
-        receiptsAlreadyInTransactions: receiptIdsInTransactions.size,
-        note: 'Includes ALL expenses from transactions, receipts, and bills (deduplicated)',
-        breakdown: {
-          transactionsFromPlaid: transactionSpending,
-          receiptsNotInTransactions: receiptSpending,
-          activeBills: billSpending
-        }
-      });
-
       const remainingBudget = MONTHLY_BUDGET - currentSpending;
       const percentage = MONTHLY_BUDGET > 0 ? (currentSpending / MONTHLY_BUDGET) * 100 : 0;
 
@@ -1152,15 +1142,6 @@ export default function Budget() {
       const lastWeekSpending = calculatePeriodSpending(startOfLastWeek, endOfLastWeek);
       const lastMonthSpending = calculatePeriodSpending(startOfLastMonth, endOfLastMonth);
 
-      console.log('ðŸ" Spending Trends (ALL SOURCES - Transactions + Receipts + Bills):', {
-        thisWeek: thisWeekSpending,
-        lastWeek: lastWeekSpending,
-        lastMonth: lastMonthSpending,
-        totalTransactions: Array.isArray(transactions) ? transactions.length : 0,
-        totalReceipts: Array.isArray(receipts) ? receipts.length : 0,
-        totalBills: Array.isArray(bills) ? bills.length : 0
-      });
-
       setSpendingTrends([
         { name: 'This Week', amount: thisWeekSpending },
         { name: 'Last Week', amount: lastWeekSpending },
@@ -1186,24 +1167,6 @@ export default function Budget() {
 
       // Project next month based on current trend
       const nextMonthProjection = Math.max(0, currentSpending + (currentSpending - lastMonthSpending_compare));
-
-      console.log('Monthly Insights (ALL SOURCES - Transactions + Receipts + Bills):', {
-        lastMonth: lastMonthSpending_compare,
-        thisMonth: currentSpending,
-        nextMonthProjection: nextMonthProjection,
-        spendingChange: Math.round(spendingChange) + '%',
-        changeDirection: spendingChange > 0 ? 'Increase' : spendingChange < 0 ? 'Decrease' : 'Same',
-        thisMonthBreakdown: {
-          transactions: transactionSpending,
-          receipts: receiptSpending,
-          bills: billSpending
-        },
-        counts: {
-          transactions: currentMonthTransactions.length,
-          receipts: currentMonthReceipts.length,
-          bills: currentMonthBills.length
-        }
-      });
 
       setMonthlyInsights({
         bars: [
@@ -2242,43 +2205,35 @@ export default function Budget() {
     }).format(amount);
   };
 
-  const BudgetRadialProgress = ({ value, maxValue, size = 40, strokeWidth = 4, strokeColor }) => {
-    const [animatedValue, setAnimatedValue] = useState(0);
+  const BudgetRadialProgress = ({ value, maxValue, size = 40, strokeWidth = 4, strokeColor, isDataReady = true }) => {
+    const [displayValue, setDisplayValue] = useState(0);
+    const hasStarted = useRef(false);
 
+    // Don't render anything until data is ready
+    if (!isDataReady) {
+      return null;
+    }
+
+    // Simple one-time animation - only start once
     useEffect(() => {
+      if (hasStarted.current) return;
+      
       const numericValue = Number(value) || 0;
       const numericMax = Number(maxValue) || 0;
       const target = Math.max(0, numericMax > 0 ? Math.min(numericValue, numericMax) : numericValue);
-      const duration = 420;
-      let frameId;
-      const startTime = performance.now();
+      
+      hasStarted.current = true;
+      
+      // Simple animation: set to target with CSS transition
+      setDisplayValue(target);
+    }, [isDataReady, value, maxValue]);
 
-      const animate = (timestamp) => {
-        const elapsed = timestamp - startTime;
-        const progress = Math.min(elapsed / duration, 1);
-        const easedProgress = 1 - Math.pow(1 - progress, 2);
-        const currentValue = target * easedProgress;
-        setAnimatedValue(currentValue);
-
-        if (progress < 1) {
-          frameId = requestAnimationFrame(animate);
-        }
-      };
-
-      frameId = requestAnimationFrame(animate);
-
-      return () => {
-        if (frameId) {
-          cancelAnimationFrame(frameId);
-        }
-      };
-    }, [value, maxValue]);
-
-    const safeValue = Math.max(0, Number(value) || 0);
-    const safeMax = Math.max(Number(maxValue) || 0, safeValue, 1);
+    const numericValue = Number(value) || 0;
+    const numericMax = Number(maxValue) || 0;
+    const safeMax = Math.max(numericMax, numericValue, 1);
     const radius = Math.max((size - strokeWidth) / 2, 0);
     const circumference = 2 * Math.PI * radius;
-    const fillPercentage = Math.min(animatedValue / safeMax, 1);
+    const fillPercentage = Math.min(displayValue / safeMax, 1);
     const strokeDashoffset = circumference * (1 - fillPercentage);
 
     const resolvedStrokeColor = strokeColor
@@ -2311,6 +2266,7 @@ export default function Budget() {
             strokeDashoffset={strokeDashoffset}
             strokeLinecap="round"
             transform={`rotate(-90 ${size / 2} ${size / 2})`}
+            style={{ transition: 'stroke-dashoffset 0.7s ease-out' }}
           />
         </svg>
       </div>
@@ -2387,13 +2343,22 @@ export default function Budget() {
 
       // Filter bills - include paid bills for the period
       const periodBills = Array.isArray(bills) ? bills.filter(bill => {
-        const billDate = new Date(bill.dueDate || bill.date || bill.createdAt || bill.paidDate);
+        // Try multiple possible date field names
+        const dueDateRaw = bill.dueDate || bill.due_date || bill.nextDueDate || bill.next_due_date || bill.date;
+        const paidDateRaw = bill.paidDate || bill.paid_date || bill.last_paid_date || bill.lastPaidDate;
+        const billDate = dueDateRaw ? new Date(dueDateRaw) : (bill.createdAt ? new Date(bill.createdAt) : null);
         const billStatus = bill.status || 'pending';
         
+        if (!billDate || isNaN(billDate.getTime())) {
+          return false;
+        }
+        
         // Include bills that were paid during this period
-        if (billStatus === 'paid' && bill.paidDate) {
-          const paidDate = new Date(bill.paidDate);
+        if (billStatus === 'paid' && paidDateRaw) {
+          const paidDate = new Date(paidDateRaw);
+          if (!isNaN(paidDate.getTime())) {
           return paidDate >= startDate && paidDate <= endDate;
+          }
         }
         
         // Include bills that are due during this period (for unpaid bills)
@@ -2467,24 +2432,65 @@ export default function Budget() {
         return sum;
       }, 0);
 
+      // Calculate receipt spending - count all receipts in the period (they're already filtered)
       const receiptSpending = periodReceipts.reduce((sum, receipt) => {
         const receiptId = receipt.id || receipt._id;
+        // Only exclude if this receipt is already counted in transactions
         if (!receiptIdsInTransactions.has(receiptId)) {
-          const amount = Math.abs(parseFloat(receipt.amount) || 0);
+          // Try multiple possible amount field names
+          let amount = 0;
+          if (receipt.amount !== null && receipt.amount !== undefined) {
+            if (typeof receipt.amount === 'number') {
+              amount = Math.abs(receipt.amount);
+            } else if (typeof receipt.amount === 'string' && receipt.amount.trim() !== '') {
+              amount = Math.abs(parseFloat(receipt.amount) || 0);
+            }
+          }
+          if (amount === 0 && receipt.totalAmount !== null && receipt.totalAmount !== undefined) {
+            if (typeof receipt.totalAmount === 'number') {
+              amount = Math.abs(receipt.totalAmount);
+            } else if (typeof receipt.totalAmount === 'string' && receipt.totalAmount.trim() !== '') {
+              amount = Math.abs(parseFloat(receipt.totalAmount) || 0);
+            }
+          }
+          if (amount === 0 && receipt.total !== null && receipt.total !== undefined) {
+            if (typeof receipt.total === 'number') {
+              amount = Math.abs(receipt.total);
+            } else if (typeof receipt.total === 'string' && receipt.total.trim() !== '') {
+              amount = Math.abs(parseFloat(receipt.total) || 0);
+            }
+          }
           return sum + amount;
         }
         return sum;
       }, 0);
 
-      // Calculate bill spending - only count paid bills or bills due in this period
+      // Calculate bill spending - count all bills in periodBills (they're already filtered by date/status)
       const billSpending = periodBills.reduce((sum, bill) => {
-        const billStatus = bill.status || 'pending';
-        // Only count if paid or if it's due in this period
-        if (billStatus === 'paid' || (bill.dueDate && new Date(bill.dueDate) >= startDate && new Date(bill.dueDate) <= endDate)) {
-          const amount = Math.abs(parseFloat(bill.amount) || 0);
-          return sum + amount;
+        // Try multiple possible amount field names
+        let amount = 0;
+        if (bill.amount !== null && bill.amount !== undefined) {
+          if (typeof bill.amount === 'number') {
+            amount = Math.abs(bill.amount);
+          } else if (typeof bill.amount === 'string' && bill.amount.trim() !== '') {
+            amount = Math.abs(parseFloat(bill.amount) || 0);
+          }
         }
-        return sum;
+        if (amount === 0 && bill.totalAmount !== null && bill.totalAmount !== undefined) {
+          if (typeof bill.totalAmount === 'number') {
+            amount = Math.abs(bill.totalAmount);
+          } else if (typeof bill.totalAmount === 'string' && bill.totalAmount.trim() !== '') {
+            amount = Math.abs(parseFloat(bill.totalAmount) || 0);
+          }
+        }
+        if (amount === 0 && bill.total !== null && bill.total !== undefined) {
+          if (typeof bill.total === 'number') {
+            amount = Math.abs(bill.total);
+          } else if (typeof bill.total === 'string' && bill.total.trim() !== '') {
+            amount = Math.abs(parseFloat(bill.total) || 0);
+          }
+        }
+          return sum + amount;
       }, 0);
 
       const totalSpending = txSpending + receiptSpending + billSpending;
@@ -2551,7 +2557,17 @@ export default function Budget() {
       periodReceipts.forEach(receipt => {
         const receiptId = receipt.id || receipt._id;
         if (!receiptIdsInTransactions.has(receiptId)) {
-          const amount = Math.abs(parseFloat(receipt.amount) || 0);
+          // Try multiple possible amount field names
+          let amount = 0;
+          if (typeof receipt.amount === 'number') {
+            amount = Math.abs(receipt.amount);
+          } else if (typeof receipt.amount === 'string') {
+            amount = Math.abs(parseFloat(receipt.amount) || 0);
+          } else if (receipt.totalAmount) {
+            amount = Math.abs(parseFloat(receipt.totalAmount) || 0);
+          } else if (receipt.total) {
+            amount = Math.abs(parseFloat(receipt.total) || 0);
+          }
           const category = receipt.category || receipt.vendorName || 'Receipts';
           categoryMap[category] = (categoryMap[category] || 0) + amount;
 
@@ -2563,9 +2579,19 @@ export default function Budget() {
       });
 
       periodBills.forEach(bill => {
-        const amount = parseFloat(bill.amount) || 0;
+        // Try multiple possible amount field names
+        let amount = 0;
+        if (typeof bill.amount === 'number') {
+          amount = Math.abs(bill.amount);
+        } else if (typeof bill.amount === 'string') {
+          amount = Math.abs(parseFloat(bill.amount) || 0);
+        } else if (bill.totalAmount) {
+          amount = Math.abs(parseFloat(bill.totalAmount) || 0);
+        } else if (bill.total) {
+          amount = Math.abs(parseFloat(bill.total) || 0);
+        }
         const category = bill.category || bill.name || bill.vendor || 'Bills';
-        categoryMap[category] = (categoryMap[category] || 0) + Math.abs(amount);
+        categoryMap[category] = (categoryMap[category] || 0) + amount;
 
         if (!transactionCountMap[category]) {
           transactionCountMap[category] = new Set();
@@ -2588,12 +2614,7 @@ export default function Budget() {
         transactionCount: periodTransactions.length,
         receiptCount: periodReceipts.length,
         billCount: periodBills.length,
-        categories,
-        breakdown: {
-          transactions: txSpending,
-          receipts: receiptSpending,
-          bills: billSpending
-        }
+        categories
       };
     } catch (error) {
       console.error(`❌ Error fetching period data for ${period}:`, error);
@@ -2621,13 +2642,22 @@ export default function Budget() {
 
     // Filter bills - include paid bills for the period
     const periodBills = Array.isArray(bills) ? bills.filter(bill => {
-      const billDate = new Date(bill.dueDate || bill.date || bill.createdAt || bill.paidDate);
+      // Try multiple possible date field names
+      const dueDateRaw = bill.dueDate || bill.due_date || bill.nextDueDate || bill.next_due_date || bill.date;
+      const paidDateRaw = bill.paidDate || bill.paid_date || bill.last_paid_date || bill.lastPaidDate;
+      const billDate = dueDateRaw ? new Date(dueDateRaw) : (bill.createdAt ? new Date(bill.createdAt) : null);
       const billStatus = bill.status || 'pending';
       
+      if (!billDate || isNaN(billDate.getTime())) {
+        return false;
+      }
+      
       // Include bills that were paid during this period
-      if (billStatus === 'paid' && bill.paidDate) {
-        const paidDate = new Date(bill.paidDate);
+      if (billStatus === 'paid' && paidDateRaw) {
+        const paidDate = new Date(paidDateRaw);
+        if (!isNaN(paidDate.getTime())) {
         return paidDate >= startDate && paidDate <= endDate;
+        }
       }
       
       // Include bills that are due during this period (for unpaid bills)
@@ -2701,24 +2731,65 @@ export default function Budget() {
       return sum;
     }, 0);
 
+    // Calculate receipt spending - count all receipts in the period (they're already filtered)
     const receiptSpending = periodReceipts.reduce((sum, receipt) => {
       const receiptId = receipt.id || receipt._id;
+      // Only exclude if this receipt is already counted in transactions
       if (!receiptIdsInTransactions.has(receiptId)) {
-        const amount = Math.abs(parseFloat(receipt.amount) || 0);
+        // Try multiple possible amount field names
+        let amount = 0;
+        if (receipt.amount !== null && receipt.amount !== undefined) {
+          if (typeof receipt.amount === 'number') {
+            amount = Math.abs(receipt.amount);
+          } else if (typeof receipt.amount === 'string' && receipt.amount.trim() !== '') {
+            amount = Math.abs(parseFloat(receipt.amount) || 0);
+          }
+        }
+        if (amount === 0 && receipt.totalAmount !== null && receipt.totalAmount !== undefined) {
+          if (typeof receipt.totalAmount === 'number') {
+            amount = Math.abs(receipt.totalAmount);
+          } else if (typeof receipt.totalAmount === 'string' && receipt.totalAmount.trim() !== '') {
+            amount = Math.abs(parseFloat(receipt.totalAmount) || 0);
+          }
+        }
+        if (amount === 0 && receipt.total !== null && receipt.total !== undefined) {
+          if (typeof receipt.total === 'number') {
+            amount = Math.abs(receipt.total);
+          } else if (typeof receipt.total === 'string' && receipt.total.trim() !== '') {
+            amount = Math.abs(parseFloat(receipt.total) || 0);
+          }
+        }
         return sum + amount;
       }
       return sum;
     }, 0);
 
-    // Calculate bill spending - only count paid bills or bills due in this period
+    // Calculate bill spending - count all bills in periodBills (they're already filtered by date/status)
     const billSpending = periodBills.reduce((sum, bill) => {
-      const billStatus = bill.status || 'pending';
-      // Only count if paid or if it's due in this period
-      if (billStatus === 'paid' || (bill.dueDate && new Date(bill.dueDate) >= startDate && new Date(bill.dueDate) <= endDate)) {
-        const amount = Math.abs(parseFloat(bill.amount) || 0);
-        return sum + amount;
+      // Try multiple possible amount field names
+      let amount = 0;
+      if (bill.amount !== null && bill.amount !== undefined) {
+        if (typeof bill.amount === 'number') {
+          amount = Math.abs(bill.amount);
+        } else if (typeof bill.amount === 'string' && bill.amount.trim() !== '') {
+          amount = Math.abs(parseFloat(bill.amount) || 0);
+        }
       }
-      return sum;
+      if (amount === 0 && bill.totalAmount !== null && bill.totalAmount !== undefined) {
+        if (typeof bill.totalAmount === 'number') {
+          amount = Math.abs(bill.totalAmount);
+        } else if (typeof bill.totalAmount === 'string' && bill.totalAmount.trim() !== '') {
+          amount = Math.abs(parseFloat(bill.totalAmount) || 0);
+        }
+      }
+      if (amount === 0 && bill.total !== null && bill.total !== undefined) {
+        if (typeof bill.total === 'number') {
+          amount = Math.abs(bill.total);
+        } else if (typeof bill.total === 'string' && bill.total.trim() !== '') {
+          amount = Math.abs(parseFloat(bill.total) || 0);
+        }
+      }
+        return sum + amount;
     }, 0);
 
     const totalSpending = txSpending + receiptSpending + billSpending;
@@ -2785,7 +2856,17 @@ export default function Budget() {
     periodReceipts.forEach(receipt => {
       const receiptId = receipt.id || receipt._id;
       if (!receiptIdsInTransactions.has(receiptId)) {
-        const amount = Math.abs(parseFloat(receipt.amount) || 0);
+        // Try multiple possible amount field names
+        let amount = 0;
+        if (typeof receipt.amount === 'number') {
+          amount = Math.abs(receipt.amount);
+        } else if (typeof receipt.amount === 'string') {
+          amount = Math.abs(parseFloat(receipt.amount) || 0);
+        } else if (receipt.totalAmount) {
+          amount = Math.abs(parseFloat(receipt.totalAmount) || 0);
+        } else if (receipt.total) {
+          amount = Math.abs(parseFloat(receipt.total) || 0);
+        }
         const category = receipt.category || receipt.vendorName || 'Receipts';
         categoryMap[category] = (categoryMap[category] || 0) + amount;
 
@@ -2797,9 +2878,19 @@ export default function Budget() {
     });
 
     periodBills.forEach(bill => {
-      const amount = parseFloat(bill.amount) || 0;
+      // Try multiple possible amount field names
+      let amount = 0;
+      if (typeof bill.amount === 'number') {
+        amount = Math.abs(bill.amount);
+      } else if (typeof bill.amount === 'string') {
+        amount = Math.abs(parseFloat(bill.amount) || 0);
+      } else if (bill.totalAmount) {
+        amount = Math.abs(parseFloat(bill.totalAmount) || 0);
+      } else if (bill.total) {
+        amount = Math.abs(parseFloat(bill.total) || 0);
+      }
       const category = bill.category || bill.name || bill.vendor || 'Bills';
-      categoryMap[category] = (categoryMap[category] || 0) + Math.abs(amount);
+      categoryMap[category] = (categoryMap[category] || 0) + amount;
 
       if (!transactionCountMap[category]) {
         transactionCountMap[category] = new Set();
@@ -2822,12 +2913,7 @@ export default function Budget() {
       transactionCount: periodTransactions.length,
       receiptCount: periodReceipts.length,
       billCount: periodBills.length,
-      categories,
-      breakdown: {
-        transactions: txSpending,
-        receipts: receiptSpending,
-        bills: billSpending
-      }
+      categories
     };
   };
 
@@ -2913,16 +2999,62 @@ export default function Budget() {
   }, [dropdown1Open, dropdown2Open, isCompareModalOpen]);
 
   // Circular Progress Component - Two circles with compact size
-  const CircularProgress = ({ percentage, currentAmount, totalAmount, showTotal = false, showPercentage = false, showBudgetText = false }) => {
+  const CircularProgress = ({ percentage, currentAmount, totalAmount, showTotal = false, showPercentage = false, showBudgetText = false, isDataReady = true }) => {
     const outerRadius = 40; // Outer circle radius
     const innerRadius = 30; // Inner circle radius
     const outerCircumference = 2 * Math.PI * outerRadius;
     const innerCircumference = 2 * Math.PI * innerRadius;
     const visualPercentage = Math.min(percentage, 100);
+    
+    const [animatedPercentage, setAnimatedPercentage] = useState(0);
+    const hasAnimated = useRef(false);
+    const targetPercentage = useRef(0);
 
-    // Calculate progress offsets
-    const outerOffset = outerCircumference - (visualPercentage / 100) * outerCircumference;
-    const innerOffset = innerCircumference - (visualPercentage / 100) * innerCircumference;
+    // Update target percentage without triggering animation
+    useEffect(() => {
+      targetPercentage.current = visualPercentage;
+      
+      // If already animated, just update the value directly without animation
+      if (hasAnimated.current) {
+        setAnimatedPercentage(visualPercentage);
+      }
+    }, [visualPercentage]);
+
+    // Run animation only once after data is ready (no delay)
+    useEffect(() => {
+      if (hasAnimated.current) return;
+      if (!isDataReady) return; // Wait for data to be ready
+
+      const duration = 700;
+      let frameId;
+      const startTime = performance.now();
+
+      const animate = (timestamp) => {
+        const elapsed = timestamp - startTime;
+        const progress = Math.min(elapsed / duration, 1);
+        const easedProgress = 1 - Math.pow(1 - progress, 3);
+        const currentPercentage = targetPercentage.current * easedProgress;
+        setAnimatedPercentage(currentPercentage);
+
+        if (progress < 1) {
+          frameId = requestAnimationFrame(animate);
+        } else {
+          hasAnimated.current = true;
+        }
+      };
+
+      frameId = requestAnimationFrame(animate);
+
+      return () => {
+        if (frameId) {
+          cancelAnimationFrame(frameId);
+        }
+      };
+    }, [isDataReady]); // Only depend on isDataReady
+
+    // Calculate progress offsets using animated percentage
+    const outerOffset = outerCircumference - (animatedPercentage / 100) * outerCircumference;
+    const innerOffset = innerCircumference - (animatedPercentage / 100) * innerCircumference;
 
     return (
       <div className="relative w-28 h-28 mx-auto flex flex-col items-center justify-center">
@@ -2964,7 +3096,6 @@ export default function Budget() {
             strokeDasharray={outerCircumference}
             strokeDashoffset={outerOffset}
             strokeLinecap="round"
-            className="transition-all duration-700 ease-out"
             style={{ filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.1))' }}
           />
           {/* Inner Background Circle - Light Gray */}
@@ -2987,7 +3118,6 @@ export default function Budget() {
             strokeDasharray={innerCircumference}
             strokeDashoffset={innerOffset}
             strokeLinecap="round"
-            className="transition-all duration-700 ease-out"
             style={{ filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.1))' }}
           />
         </svg>
@@ -3764,35 +3894,87 @@ export default function Budget() {
                 variant="outline"
                 className="bg-white text-black border border-purple-200 hover:bg-purple-50"
                 onClick={async () => {
+                  if (!user?.id) {
+                    toast.error('User ID not found');
+                    return;
+                  }
+                  
+                  // Open modal first
+                  setIsSummaryModalOpen(true);
+                  
+                  // Calculate date range based on budget period
+                  const now = new Date();
+                  const period = backendBudget?.period || 'monthly';
+                  let startDate, endDate;
+                  
+                  if (period === 'monthly') {
+                    startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+                    endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+                  } else if (period === 'weekly') {
+                    const dayOfWeek = now.getDay();
+                    startDate = new Date(now);
+                    startDate.setDate(now.getDate() - dayOfWeek);
+                    endDate = new Date(startDate);
+                    endDate.setDate(startDate.getDate() + 6);
+                  } else {
+                    startDate = new Date(now.getFullYear(), now.getMonth(), 1);
+                    endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+                  }
+                  
+                  const startDateStr = startDate.toISOString().split('T')[0];
+                  const endDateStr = endDate.toISOString().split('T')[0];
+                  
+                  // Fetch API summary data
+                  setIsLoadingSummaryApi(true);
+                  try {
+                    const result = await BudgetService.getBudgetSummary(user.id);
+                    if (result.success) {
+                      setSummaryApiData(result.data);
+                      console.log('✅ Budget Summary API Data:', result.data);
+                    } else {
+                      toast.error(result.error || 'Failed to fetch budget summary');
+                      setSummaryApiData(null);
+                    }
+                  } catch (error) {
+                    console.error('Error fetching budget summary:', error);
+                    toast.error('Failed to fetch budget summary');
+                    setSummaryApiData(null);
+                  } finally {
+                    setIsLoadingSummaryApi(false);
+                  }
+                  
+                  // Fetch spending by category data
+                  setIsLoadingSpendingByCategory(true);
+                  try {
+                    const spendingResult = await BudgetService.getSpendingByCategory(user.id, {
+                      startDate: startDateStr,
+                      endDate: endDateStr
+                    });
+                    if (spendingResult.success) {
+                      setSpendingByCategoryData(spendingResult.data);
+                      console.log('✅ Spending By Category API Data:', spendingResult.data);
+                    } else {
+                      toast.error(spendingResult.error || 'Failed to fetch spending by category');
+                      setSpendingByCategoryData(null);
+                    }
+                  } catch (error) {
+                    console.error('Error fetching spending by category:', error);
+                    toast.error('Failed to fetch spending by category');
+                    setSpendingByCategoryData(null);
+                  } finally {
+                    setIsLoadingSpendingByCategory(false);
+                  }
+                  
                   // Refresh summary data before opening modal
                   if (fetchSummary) {
                     await fetchSummary();
                   }
                   if (fetchSpending && backendBudget) {
-                    const now = new Date();
-                    const period = backendBudget.period || 'monthly';
-                    let startDate, endDate;
-                    
-                    if (period === 'monthly') {
-                      startDate = new Date(now.getFullYear(), now.getMonth(), 1);
-                      endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-                    } else if (period === 'weekly') {
-                      const dayOfWeek = now.getDay();
-                      startDate = new Date(now);
-                      startDate.setDate(now.getDate() - dayOfWeek);
-                      endDate = new Date(startDate);
-                      endDate.setDate(startDate.getDate() + 6);
-                    } else {
-                      startDate = new Date(now.getFullYear(), now.getMonth(), 1);
-                      endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-                    }
-                    
                     await fetchSpending({
-                      startDate: startDate.toISOString().split('T')[0],
-                      endDate: endDate.toISOString().split('T')[0]
+                      startDate: startDateStr,
+                      endDate: endDateStr
                     });
                   }
-                  setIsSummaryModalOpen(true);
                 }}
               >
                 <Download className="w-4 h-4" />
@@ -3835,64 +4017,85 @@ export default function Budget() {
             transition={{ duration: 0.35, delay: 0.05 }}
           >
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {[
-                {
-                  id: 'income',
-                  label: 'Total Income',
-                  value: incomeForOverview,
-                  icon: <TrendingUp className="w-6 h-6 text-emerald-500" />,
-                  bg: 'bg-emerald-500/10'
-                },
-                {
-                  id: 'expenses',
-                  label: 'Total Expenses',
-                  value: totalExpensesForOverview,
-                  icon: <TrendingDown className="w-6 h-6 text-red-500" />,
-                  bg: 'bg-red-500/10'
-                },
-                {
-                  id: 'allocated',
-                  label: 'Budget Allocated',
-                  value: isLoadingBudgetFromEndpoint ? null : totalAllocated,
-                  icon: <DollarSign className="w-6 h-6 text-blue-500" />,
-                  bg: 'bg-blue-500/10',
-                  isLoading: isLoadingBudgetFromEndpoint
-                },
-                {
-                  id: 'remaining',
-                  label: 'Remaining',
-                  value: remainingForOverview,
-                  icon: <Calendar className="w-6 h-6 text-purple-500" />,
-                  bg: 'bg-purple-500/10',
-                  // Show negative values (over budget) in red
-                  isNegative: remainingForOverview < 0
-                }
-              ].map((card) => {
-                const safeValue = card.value === null ? null : (Number.isFinite(card.value) ? card.value : 0);
-                        return (
-                  <Card key={card.id} className="p-6 border-border">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-sm text-muted-foreground">{card.label}</p>
-                        <h3 className={`text-2xl font-bold mt-1 ${
-                          card.isNegative ? 'text-red-600' : 'text-foreground'
-                        }`}>
-                          {card.isLoading ? (
-                            <Loader2 className="w-6 h-6 animate-spin text-blue-500" />
-                          ) : safeValue === null ? (
-                            <Loader2 className="w-6 h-6 animate-spin text-blue-500" />
-                          ) : (
-                            `$${formatCurrency(card.isNegative ? safeValue : Math.max(safeValue, 0))}`
-                          )}
-                        </h3>
+              {(() => {
+                // Get values from backend - prioritize summaryApiData, then backendSummary
+                const totalBudget = summaryApiData?.totalBudget || 
+                                  summaryApiData?.budget?.totalBudget ||
+                                  parseFloat(backendSummary?.totalBudget || backendBudget?.totalAmount || backendBudget?.amount || 0);
+                
+                const totalSpent = summaryApiData?.totalSpent || 
+                                 summaryApiData?.budget?.totalSpent ||
+                                 parseFloat(backendSummary?.totalSpent || 0);
+                
+                const remaining = summaryApiData?.remaining || 
+                                 summaryApiData?.budget?.remaining ||
+                                 parseFloat(backendSummary?.remaining || (totalBudget - totalSpent));
+                
+                const percentageUsed = summaryApiData?.percentageUsed || 
+                                      summaryApiData?.budget?.percentageUsed ||
+                                      (totalBudget > 0 ? (totalSpent / totalBudget) * 100 : 0);
+
+                return [
+                  {
+                    id: 'totalBudget',
+                    label: 'Total Budget',
+                    value: totalBudget,
+                    icon: <DollarSign className="w-6 h-6 text-blue-500" />,
+                    bg: 'bg-blue-500/10',
+                    format: 'currency'
+                  },
+                  {
+                    id: 'totalSpent',
+                    label: 'Total Spent',
+                    value: totalSpent,
+                    icon: <TrendingDown className="w-6 h-6 text-red-500" />,
+                    bg: 'bg-red-500/10',
+                    format: 'currency'
+                  },
+                  {
+                    id: 'remaining',
+                    label: 'Remaining',
+                    value: remaining,
+                    icon: <Calendar className="w-6 h-6 text-purple-500" />,
+                    bg: 'bg-purple-500/10',
+                    format: 'currency',
+                    isNegative: remaining < 0
+                  },
+                  {
+                    id: 'percentageUsed',
+                    label: 'Percentage Used',
+                    value: percentageUsed,
+                    icon: <BarChart3 className="w-6 h-6 text-orange-500" />,
+                    bg: 'bg-orange-500/10',
+                    format: 'percentage'
+                  }
+                ].map((card) => {
+                  const safeValue = card.value === null ? null : (Number.isFinite(card.value) ? card.value : 0);
+                  return (
+                    <Card key={card.id} className="p-6 border-border">
+                      <div className="flex items-center justify-between">
+                        <div>
+                          <p className="text-sm text-muted-foreground">{card.label}</p>
+                          <h3 className={`text-2xl font-bold mt-1 ${
+                            card.isNegative ? 'text-red-600' : 'text-foreground'
+                          }`}>
+                            {safeValue === null ? (
+                              <Loader2 className="w-6 h-6 animate-spin text-blue-500" />
+                            ) : card.format === 'percentage' ? (
+                              `${safeValue.toFixed(0)}%`
+                            ) : (
+                              `$${formatCurrency(Math.abs(safeValue))}`
+                            )}
+                          </h3>
                         </div>
-                      <div className={`w-12 h-12 rounded-full ${card.bg} flex items-center justify-center`}>
-                        {card.icon}
-                    </div>
-                    </div>
-                  </Card>
-                );
-              })}
+                        <div className={`w-12 h-12 rounded-full ${card.bg} flex items-center justify-center`}>
+                          {card.icon}
+                        </div>
+                      </div>
+                    </Card>
+                  );
+                });
+              })()}
                     </div>
           </motion.div>
 
@@ -3908,7 +4111,7 @@ export default function Budget() {
                   Budget Categories
                 </CardTitle>
                 <CardDescription>
-                  Top categories for the current budget cycle with live Plaid spending data.
+                  Top categories for the current budget cycle.
                 </CardDescription>
               </CardHeader>
               <CardContent className="pt-0">
@@ -3991,19 +4194,30 @@ export default function Budget() {
                                 <Trash2 className="w-4 h-4" />
                               </button>
                             </div>
-                            <BudgetRadialProgress
-                              value={category.spent}
-                              maxValue={safeAllocated}
-                              size={44}
-                              strokeWidth={5}
-                              strokeColor={category.color}
-                          />
+                            <button
+                              onClick={() => {
+                                const categoryId = category.id || category.name;
+                                setExpandedCategories(prev => {
+                                  const newSet = new Set(prev);
+                                  if (newSet.has(categoryId)) {
+                                    newSet.delete(categoryId);
+                                  } else {
+                                    newSet.add(categoryId);
+                                  }
+                                  return newSet;
+                                });
+                              }}
+                              className="p-1.5 hover:bg-gray-100 rounded-lg transition-colors text-gray-500 hover:text-gray-700"
+                              title={expandedCategories.has(category.id || category.name) ? "Collapse category" : "Expand category"}
+                            >
+                              <ChevronDown className={`w-4 h-4 transition-transform ${expandedCategories.has(category.id || category.name) ? 'rotate-180' : ''}`} />
+                            </button>
                         </div>
                         </div>
                         <Progress value={Math.min(progressValue, 100)} className="h-2" />
                         
-                        {/* Show transaction/bill names for this category */}
-                        {category.transactions && category.transactions.length > 0 && (
+                        {/* Show transaction/bill names for this category - only when expanded */}
+                        {expandedCategories.has(category.id || category.name) && category.transactions && category.transactions.length > 0 && (
                           <div className="ml-6 mt-2 space-y-1 max-h-[200px] overflow-y-auto pr-1" style={{
                             scrollbarWidth: 'thin',
                             scrollbarColor: '#d1d5db #f3f4f6'
@@ -4044,52 +4258,158 @@ export default function Budget() {
                   Spending Overview
                 </CardTitle>
                 <CardDescription>
-                  {Number.isFinite(budgetUsagePercent) ? budgetUsagePercent.toFixed(1) : '0.0'}% of your allocated
-                  budget is used this month.
+                  {(() => {
+                    // Check if data is ready
+                    const allDataLoaded = !budgetLoading && !transactionsLoading && !receiptsLoading && !billsLoading && !plaidLoading && !isLoadingSummaryApi && !isLoadingSpendingByCategory;
+                    const totalBudget = summaryApiData?.totalBudget || 
+                                      summaryApiData?.budget?.totalBudget ||
+                                      parseFloat(backendSummary?.totalBudget || backendBudget?.totalAmount || backendBudget?.amount || 0);
+                    const totalSpent = summaryApiData?.totalSpent || 
+                                     summaryApiData?.budget?.totalSpent ||
+                                     parseFloat(backendSummary?.totalSpent || 0);
+                    const hasRequiredData = (!!summaryApiData || !!backendSummary || !!backendBudget) && (totalBudget > 0 || totalSpent > 0);
+                    const isDataReady = allDataLoaded && hasRequiredData;
+                    
+                    if (!isDataReady) {
+                      return 'Loading budget data...';
+                    }
+                    
+                    // Get percentage from backend - same logic as the 4 boxes
+                    const percentageUsed = summaryApiData?.percentageUsed || 
+                                          summaryApiData?.budget?.percentageUsed ||
+                                          (totalBudget > 0 ? (totalSpent / totalBudget) * 100 : 0);
+                    return Number.isFinite(percentageUsed) ? `${percentageUsed.toFixed(1)}% of your allocated budget is used this month.` : '0.0% of your allocated budget is used this month.';
+                  })()}
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-6">
-                <div className="flex items-center justify-center pt-4">
-                  <div className="relative">
-                    <BudgetRadialProgress
-                      value={totalExpensesForOverview}
-                      maxValue={budgetGaugeMax}
-                      size={200}
-                      strokeWidth={18}
-                    />
-                    <div className="absolute inset-0 flex flex-col items-center justify-center gap-1">
-                      <span className="text-3xl font-semibold text-foreground">
-                        {Number.isFinite(budgetUsagePercent)
-                          ? Math.round(Math.min(budgetUsagePercent, 999))
-                          : 0}
-                        %
-                      </span>
-                      <span className="text-sm text-muted-foreground uppercase tracking-wide">
-                        Used
-                      </span>
+                {(() => {
+                  // Get values from backend - same logic as the 4 boxes
+                  const totalBudget = summaryApiData?.totalBudget || 
+                                    summaryApiData?.budget?.totalBudget ||
+                                    parseFloat(backendSummary?.totalBudget || backendBudget?.totalAmount || backendBudget?.amount || 0);
+                  
+                  const totalSpent = summaryApiData?.totalSpent || 
+                                   summaryApiData?.budget?.totalSpent ||
+                                   parseFloat(backendSummary?.totalSpent || 0);
+                  
+                  const remaining = summaryApiData?.remaining || 
+                                   summaryApiData?.budget?.remaining ||
+                                   parseFloat(backendSummary?.remaining || (totalBudget - totalSpent));
+                  
+                  // Calculate percentage used - can exceed 100% if over budget
+                  const percentageUsed = totalBudget > 0 ? (totalSpent / totalBudget) * 100 : 0;
+                  
+                  // For the pie chart, we want to show the visual fill percentage (capped at 100% for display)
+                  // But we'll show the actual percentage in the center if it exceeds 100%
+                  const visualPercentage = Math.min(percentageUsed, 100);
+                  
+                  // For the gauge, use totalBudget as maxValue to show proper percentage
+                  const budgetGaugeMax = totalBudget > 0 ? totalBudget : Math.max(totalSpent, 1);
+                  
+                  // Calculate the value to show in the chart (for visual, cap at 100% of budget)
+                  const chartValue = totalBudget > 0 ? Math.min(totalSpent, totalBudget) : totalSpent;
+
+                  // Wait for ALL data to be ready at once - check that loading is complete AND we have actual data
+                  const allDataLoaded = !budgetLoading && !transactionsLoading && !receiptsLoading && !billsLoading && !plaidLoading && !isLoadingSummaryApi && !isLoadingSpendingByCategory;
+                  // Ensure we have either summary data or budget data, and actual values
+                  const hasSummaryData = !!summaryApiData || !!backendSummary;
+                  const hasBudgetData = !!backendBudget || (totalBudget > 0);
+                  const hasSpendingData = totalSpent > 0 || !!backendSummary || !!summaryApiData;
+                  const hasRequiredData = (hasSummaryData || hasBudgetData) && hasSpendingData;
+                  const isDataReady = allDataLoaded && hasRequiredData;
+                  
+                  return (
+                    <>
+                      <div className="flex items-center justify-center pt-4">
+                          {isDataReady ? (
+                          <div className="flex items-center justify-center">
+                            <DonutChart
+                              data={[
+                                {
+                                  value: chartValue,
+                                  color: percentageUsed >= 100 
+                                    ? 'hsl(0 84.2% 60.2%)' // Red for over budget
+                                    : percentageUsed >= 90
+                                    ? 'hsl(47.9 95.8% 53.1%)' // Yellow for near budget
+                                    : 'hsl(142.1 76.2% 36.3%)', // Green for under budget
+                                  label: 'Budget Used'
+                                },
+                                ...(percentageUsed < 100 ? [{
+                                  value: Math.max(0, totalBudget - chartValue),
+                                  color: 'hsl(0 0% 90%)', // Light gray for remaining
+                                  label: 'Remaining'
+                                }] : [])
+                              ]}
+                              totalValue={budgetGaugeMax}
+                              size={250}
+                              strokeWidth={22}
+                              animationDuration={1.2}
+                              animationDelayPerSegment={0.05}
+                              highlightOnHover={true}
+                              centerContent={
+                                <AnimatePresence mode="wait">
+                                  <motion.div
+                                    key={`${percentageUsed}-budget-used`}
+                                    initial={{ opacity: 0, scale: 0.9 }}
+                                    animate={{ opacity: 1, scale: 1 }}
+                                    exit={{ opacity: 0, scale: 0.9 }}
+                                    transition={{ duration: 0.2, ease: "circOut" }}
+                                    className="flex flex-col items-center justify-center text-center"
+                                  >
+                                    <p className="text-muted-foreground text-sm font-medium truncate max-w-[150px]">
+                                      Budget Used
+                                    </p>
+                                    <p className={`text-4xl font-bold ${percentageUsed > 100 ? 'text-red-600' : 'text-foreground'}`}>
+                                  {Number.isFinite(percentageUsed)
+                                    ? Math.round(percentageUsed)
+                                    : 0}
+                                    </p>
+                                    <p className="text-lg font-medium text-muted-foreground">
+                                      %
+                                    </p>
+                                  </motion.div>
+                                </AnimatePresence>
+                              }
+                            />
+                              </div>
+                          ) : (
+                          <div className="flex items-center justify-center" style={{ width: '250px', height: '250px' }}>
+                              <Loader2 className="w-8 h-8 animate-spin text-gray-400" />
+                            </div>
+                          )}
+                      </div>
+                      <div className="space-y-2">
+                        {isDataReady ? (
+                          <>
+                            <div className="flex items-center justify-between text-sm">
+                              <span className="text-muted-foreground">Total Budget</span>
+                              <span className="font-semibold text-foreground">
+                                ${formatCurrency(Math.abs(totalBudget))}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between text-sm">
+                              <span className="text-muted-foreground">Spent</span>
+                              <span className="font-semibold text-foreground">
+                                ${formatCurrency(Math.abs(totalSpent))}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between text-sm">
+                              <span className="text-muted-foreground">Remaining</span>
+                              <span className={`font-semibold ${remaining < 0 ? 'text-red-600' : 'text-foreground'}`}>
+                                ${formatCurrency(Math.abs(remaining))}
+                              </span>
+                            </div>
+                          </>
+                        ) : (
+                          <div className="flex items-center justify-center py-4">
+                            <p className="text-gray-500 text-sm">Loading spending data...</p>
                           </div>
-                    </div>
-                  </div>
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Total Budget</span>
-                    <span className="font-semibold text-foreground">
-                      ${formatCurrency(Math.max(totalAllocated, 0))}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Spent</span>
-                    <span className="font-semibold text-foreground">
-                      ${formatCurrency(Math.max(totalExpensesForOverview, 0))}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">Remaining</span>
-                    <span className="font-semibold text-foreground">
-                      ${formatCurrency(Math.max(remainingForOverview, 0))}
-                    </span>
-                  </div>
-                </div>
+                        )}
+                      </div>
+                    </>
+                  );
+                })()}
               </CardContent>
             </Card>
           </motion.div>
@@ -4669,37 +4989,6 @@ export default function Budget() {
                               {formatCurrency(compareData.period1.totalSpending)}
                             </div>
                           </div>
-                          <div className="grid grid-cols-3 gap-2 text-xs">
-                            <div>
-                              <div className="text-gray-500">Transactions</div>
-                              <div className="font-semibold text-gray-900">{compareData.period1.transactionCount}</div>
-                            </div>
-                            <div>
-                              <div className="text-gray-500">Receipts</div>
-                              <div className="font-semibold text-gray-900">{compareData.period1.receiptCount}</div>
-                            </div>
-                            <div>
-                              <div className="text-gray-500">Bills</div>
-                              <div className="font-semibold text-gray-900">{compareData.period1.billCount}</div>
-                            </div>
-                          </div>
-                          <div className="pt-2 border-t border-gray-200">
-                            <div className="text-xs text-gray-500 mb-2">Breakdown</div>
-                            <div className="space-y-1 text-xs">
-                              <div className="flex justify-between">
-                                <span className="text-gray-600">Transactions</span>
-                                <span className="font-medium">{formatCurrency(compareData.period1.breakdown.transactions)}</span>
-                              </div>
-                              <div className="flex justify-between">
-                                <span className="text-gray-600">Receipts</span>
-                                <span className="font-medium">{formatCurrency(compareData.period1.breakdown.receipts)}</span>
-                              </div>
-                              <div className="flex justify-between">
-                                <span className="text-gray-600">Bills</span>
-                                <span className="font-medium">{formatCurrency(compareData.period1.breakdown.bills)}</span>
-                              </div>
-                            </div>
-                          </div>
                         </CardContent>
                       </Card>
 
@@ -4715,37 +5004,6 @@ export default function Budget() {
                             <div className="text-sm text-gray-600 mb-1">Total Spending</div>
                             <div className="text-2xl font-bold text-gray-900">
                               {formatCurrency(compareData.period2.totalSpending)}
-                            </div>
-                          </div>
-                          <div className="grid grid-cols-3 gap-2 text-xs">
-                            <div>
-                              <div className="text-gray-500">Transactions</div>
-                              <div className="font-semibold text-gray-900">{compareData.period2.transactionCount}</div>
-                            </div>
-                            <div>
-                              <div className="text-gray-500">Receipts</div>
-                              <div className="font-semibold text-gray-900">{compareData.period2.receiptCount}</div>
-                            </div>
-                            <div>
-                              <div className="text-gray-500">Bills</div>
-                              <div className="font-semibold text-gray-900">{compareData.period2.billCount}</div>
-                            </div>
-                          </div>
-                          <div className="pt-2 border-t border-gray-200">
-                            <div className="text-xs text-gray-500 mb-2">Breakdown</div>
-                            <div className="space-y-1 text-xs">
-                              <div className="flex justify-between">
-                                <span className="text-gray-600">Transactions</span>
-                                <span className="font-medium">{formatCurrency(compareData.period2.breakdown.transactions)}</span>
-                              </div>
-                              <div className="flex justify-between">
-                                <span className="text-gray-600">Receipts</span>
-                                <span className="font-medium">{formatCurrency(compareData.period2.breakdown.receipts)}</span>
-                              </div>
-                              <div className="flex justify-between">
-                                <span className="text-gray-600">Bills</span>
-                                <span className="font-medium">{formatCurrency(compareData.period2.breakdown.bills)}</span>
-                              </div>
                             </div>
                           </div>
                         </CardContent>
@@ -5597,6 +5855,375 @@ export default function Budget() {
 
               {/* Modal Content */}
               <div className="flex-1 overflow-y-auto p-6">
+                {/* Display API Summary Data */}
+                {isLoadingSummaryApi ? (
+                  <div className="flex items-center justify-center py-12 mb-6">
+                    <Loader2 className="w-8 h-8 animate-spin text-purple-600" />
+                    <span className="ml-3 text-gray-600">Loading budget summary from API...</span>
+                  </div>
+                ) : summaryApiData ? (
+                  <div className="space-y-6 mb-6">
+                    {/* Display all summary data */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {Object.entries(summaryApiData).map(([key, value]) => {
+                        // Skip nested objects/arrays for now, display them separately
+                        if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+                          return null;
+                        }
+                        if (Array.isArray(value)) {
+                          return null;
+                        }
+                        
+                        // Skip unwanted fields
+                        const lowerKey = key.toLowerCase();
+                        if (lowerKey === 'hasbudget' || lowerKey === 'has_budget' || 
+                            lowerKey === 'budgetid' || lowerKey === 'budget_id' ||
+                            lowerKey === 'isoverbudget' || lowerKey === 'is_over_budget') {
+                          return null;
+                        }
+                        
+                        const formattedKey = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase()).trim();
+                        let formattedValue;
+                        
+                        // Format dates to show only date part (no time)
+                        // Check if value is an ISO date string (contains 'T' and looks like a date)
+                        if (typeof value === 'string' && (key.toLowerCase().includes('date') || key.toLowerCase().includes('start') || key.toLowerCase().includes('end') || value.includes('T') && value.match(/^\d{4}-\d{2}-\d{2}T/))) {
+                          try {
+                            // Handle ISO date strings like "2025-11-30T00:00:00.000Z"
+                            if (value.includes('T')) {
+                              formattedValue = value.split('T')[0];
+                            } else {
+                              const date = new Date(value);
+                              if (!isNaN(date.getTime())) {
+                                formattedValue = date.toISOString().split('T')[0];
+                              } else {
+                                formattedValue = value;
+                              }
+                            }
+                          } catch {
+                            formattedValue = value.split('T')[0] || value;
+                          }
+                        } else if (typeof value === 'number') {
+                          formattedValue = (key.toLowerCase().includes('amount') || key.toLowerCase().includes('budget') || key.toLowerCase().includes('spent') || key.toLowerCase().includes('remaining') || key.toLowerCase().includes('total'))
+                            ? `$${value.toFixed(2)}`
+                            : value.toString();
+                        } else {
+                          formattedValue = String(value);
+                        }
+                        
+                        return (
+                          <div key={key} className="p-3 bg-gray-50 rounded-lg border border-gray-200">
+                            <div className="text-xs font-medium text-gray-500 mb-1">{formattedKey}</div>
+                            <div className="text-sm font-semibold text-gray-900">{formattedValue}</div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Display nested objects */}
+                    {Object.entries(summaryApiData).map(([key, value]) => {
+                      if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+                        const formattedKey = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase()).trim();
+                        return (
+                          <div key={key} className="border border-gray-200 rounded-lg p-4">
+                            <h4 className="text-sm font-semibold text-gray-900 mb-3">{formattedKey}</h4>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                              {Object.entries(value).map(([subKey, subValue]) => {
+                                const formattedSubKey = subKey.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase()).trim();
+                                const formattedSubValue = typeof subValue === 'number'
+                                  ? (subKey.toLowerCase().includes('amount') || subKey.toLowerCase().includes('budget') || subKey.toLowerCase().includes('spent') || subKey.toLowerCase().includes('remaining') || subKey.toLowerCase().includes('total'))
+                                    ? `$${subValue.toFixed(2)}`
+                                    : subValue.toString()
+                                  : String(subValue);
+                                
+                                return (
+                                  <div key={subKey} className="p-2 bg-white rounded border border-gray-100">
+                                    <div className="text-xs font-medium text-gray-500 mb-1">{formattedSubKey}</div>
+                                    <div className="text-sm font-semibold text-gray-900">{formattedSubValue}</div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      }
+                      return null;
+                    })}
+
+                    {/* Display arrays */}
+                    {Object.entries(summaryApiData).map(([key, value]) => {
+                      if (Array.isArray(value) && value.length > 0) {
+                        const formattedKey = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase()).trim();
+                        return (
+                          <div key={key} className="border border-gray-200 rounded-lg p-4">
+                            <h4 className="text-sm font-semibold text-gray-900 mb-3">{formattedKey}</h4>
+                            <div className="space-y-2">
+                              {value.map((item, index) => (
+                                <div key={index} className="p-3 bg-white rounded border border-gray-100">
+                                  {typeof item === 'object' && item !== null ? (
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                      {Object.entries(item).map(([itemKey, itemValue]) => {
+                                        // Skip unwanted fields in categories
+                                        const lowerItemKey = itemKey.toLowerCase();
+                                        if (lowerItemKey === 'id' || lowerItemKey === 'categoryid' || lowerItemKey === 'category_id' ||
+                                            lowerItemKey === 'icon' || lowerItemKey === 'categorytype' || lowerItemKey === 'category_type' ||
+                                            lowerItemKey === 'color') {
+                                          return null;
+                                        }
+                                        
+                                        const formattedItemKey = itemKey.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase()).trim();
+                                        let formattedItemValue;
+                                        
+                                        // Format dates
+                                        if (itemKey.toLowerCase().includes('date') && typeof itemValue === 'string') {
+                                          try {
+                                            const date = new Date(itemValue);
+                                            if (!isNaN(date.getTime())) {
+                                              formattedItemValue = date.toISOString().split('T')[0];
+                                            } else {
+                                              formattedItemValue = itemValue.split('T')[0] || itemValue;
+                                            }
+                                          } catch {
+                                            formattedItemValue = itemValue.split('T')[0] || itemValue;
+                                          }
+                                        } else if (typeof itemValue === 'number') {
+                                          formattedItemValue = (itemKey.toLowerCase().includes('amount') || itemKey.toLowerCase().includes('budget') || itemKey.toLowerCase().includes('spent') || itemKey.toLowerCase().includes('remaining') || itemKey.toLowerCase().includes('total'))
+                                            ? `$${itemValue.toFixed(2)}`
+                                            : itemValue.toString();
+                                        } else {
+                                          formattedItemValue = String(itemValue);
+                                        }
+                                        
+                                        return (
+                                          <div key={itemKey} className="text-xs">
+                                            <span className="font-medium text-gray-500">{formattedItemKey}:</span>{' '}
+                                            <span className="font-semibold text-gray-900">{formattedItemValue}</span>
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  ) : (
+                                    <div className="text-sm text-gray-900">{String(item)}</div>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      }
+                      return null;
+                    })}
+                  </div>
+                ) : null}
+                
+                {/* Display Spending By Category Data */}
+                {isLoadingSpendingByCategory ? (
+                  <div className="flex items-center justify-center py-12 mb-6">
+                    <Loader2 className="w-8 h-8 animate-spin text-purple-600" />
+                    <span className="ml-3 text-gray-600">Loading spending by category...</span>
+                  </div>
+                ) : spendingByCategoryData ? (
+                  <div className="space-y-6 mb-6">
+                    <h3 className="text-lg font-semibold text-gray-900 border-b border-gray-200 pb-2 flex items-center gap-2">
+                      <ShoppingBag className="w-5 h-5 text-purple-600" />
+                      Spending Breakdown by Category
+                    </h3>
+                    
+                    {/* Display spending by category data */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                      {Object.entries(spendingByCategoryData).map(([key, value]) => {
+                        // Skip nested objects/arrays for now, display them separately
+                        if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+                          return null;
+                        }
+                        if (Array.isArray(value)) {
+                          return null;
+                        }
+                        
+                        const formattedKey = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase()).trim();
+                        let formattedValue;
+                        
+                        // Format dates to show only date part (no time)
+                        // Check if value is an ISO date string (contains 'T' and looks like a date)
+                        if (typeof value === 'string' && (key.toLowerCase().includes('date') || key.toLowerCase().includes('start') || key.toLowerCase().includes('end') || (value.includes('T') && value.match(/^\d{4}-\d{2}-\d{2}T/)))) {
+                          try {
+                            // Handle ISO date strings like "2025-11-30T00:00:00.000Z"
+                            if (value.includes('T')) {
+                              formattedValue = value.split('T')[0];
+                            } else {
+                              const date = new Date(value);
+                              if (!isNaN(date.getTime())) {
+                                formattedValue = date.toISOString().split('T')[0];
+                              } else {
+                                formattedValue = value;
+                              }
+                            }
+                          } catch {
+                            formattedValue = value.split('T')[0] || value;
+                          }
+                        } else if (typeof value === 'number') {
+                          // Format percentages to 2 decimal places
+                          if (key.toLowerCase().includes('percentage') || key.toLowerCase().includes('percent')) {
+                            formattedValue = `${value.toFixed(2)}%`;
+                          } else if (key.toLowerCase().includes('amount') || key.toLowerCase().includes('budget') || key.toLowerCase().includes('spent') || key.toLowerCase().includes('remaining') || key.toLowerCase().includes('total')) {
+                            formattedValue = `$${value.toFixed(2)}`;
+                          } else {
+                            formattedValue = value.toString();
+                          }
+                        } else {
+                          formattedValue = String(value);
+                        }
+                        
+                        return (
+                          <div key={key} className="p-3 bg-gray-50 rounded-lg border border-gray-200">
+                            <div className="text-xs font-medium text-gray-500 mb-1">{formattedKey}</div>
+                            <div className="text-sm font-semibold text-gray-900">{formattedValue}</div>
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    {/* Display nested objects */}
+                    {Object.entries(spendingByCategoryData).map(([key, value]) => {
+                      if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
+                        const formattedKey = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase()).trim();
+                        return (
+                          <div key={key} className="border border-gray-200 rounded-lg p-4">
+                            <h4 className="text-sm font-semibold text-gray-900 mb-3">{formattedKey}</h4>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                              {Object.entries(value).map(([subKey, subValue]) => {
+                                // Skip sub category fields
+                                const lowerSubKey = subKey.toLowerCase();
+                                if (lowerSubKey === 'subcategory' || lowerSubKey === 'sub_category' || lowerSubKey.includes('subcategory')) {
+                                  return null;
+                                }
+                                
+                                const formattedSubKey = subKey.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase()).trim();
+                                let formattedSubValue;
+                                
+                                // Format dates
+                                if (subKey.toLowerCase().includes('date') && typeof subValue === 'string') {
+                                  try {
+                                    // Handle ISO date strings like "2025-11-30T00:00:00.000Z"
+                                    if (subValue.includes('T')) {
+                                      formattedSubValue = subValue.split('T')[0];
+                                    } else {
+                                      const date = new Date(subValue);
+                                      if (!isNaN(date.getTime())) {
+                                        formattedSubValue = date.toISOString().split('T')[0];
+                                      } else {
+                                        formattedSubValue = subValue;
+                                      }
+                                    }
+                                  } catch {
+                                    formattedSubValue = subValue.split('T')[0] || subValue;
+                                  }
+                                } else if (typeof subValue === 'number') {
+                                  // Format percentages to 2 decimal places
+                                  if (subKey.toLowerCase().includes('percentage') || subKey.toLowerCase().includes('percent')) {
+                                    formattedSubValue = `${subValue.toFixed(2)}%`;
+                                  } else if (subKey.toLowerCase().includes('amount') || subKey.toLowerCase().includes('budget') || subKey.toLowerCase().includes('spent') || subKey.toLowerCase().includes('remaining') || subKey.toLowerCase().includes('total')) {
+                                    formattedSubValue = `$${subValue.toFixed(2)}`;
+                                  } else {
+                                    formattedSubValue = subValue.toString();
+                                  }
+                                } else if (typeof subValue === 'object' && subValue !== null) {
+                                  // Skip objects (like subcategories) to avoid showing [object Object]
+                                  return null;
+                                } else {
+                                  formattedSubValue = String(subValue);
+                                }
+                                
+                                return (
+                                  <div key={subKey} className="p-2 bg-white rounded border border-gray-100">
+                                    <div className="text-xs font-medium text-gray-500 mb-1">{formattedSubKey}</div>
+                                    <div className="text-sm font-semibold text-gray-900">{formattedSubValue}</div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      }
+                      return null;
+                    })}
+
+                    {/* Display categories array */}
+                    {spendingByCategoryData.categories && Array.isArray(spendingByCategoryData.categories) && spendingByCategoryData.categories.length > 0 && (
+                      <div className="border border-gray-200 rounded-lg p-4">
+                        <h4 className="text-sm font-semibold text-gray-900 mb-3">Categories</h4>
+                        <div className="space-y-2">
+                          {spendingByCategoryData.categories.map((category, index) => (
+                            <div key={index} className="p-3 bg-white rounded border border-gray-100">
+                              {typeof category === 'object' && category !== null ? (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                  {Object.entries(category).map(([itemKey, itemValue]) => {
+                                    // Skip sub category fields and subcategories object
+                                    const lowerItemKey = itemKey.toLowerCase();
+                                    if (lowerItemKey === 'subcategory' || lowerItemKey === 'sub_category' || lowerItemKey.includes('subcategory') || lowerItemKey === 'subcategories') {
+                                      return null;
+                                    }
+                                    // Skip if value is an object (like subcategories array/object)
+                                    if (typeof itemValue === 'object' && itemValue !== null && !Array.isArray(itemValue)) {
+                                      return null;
+                                    }
+                                    
+                                    const formattedItemKey = itemKey.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase()).trim();
+                                    let formattedItemValue;
+                                    
+                                    // Format dates
+                                    if (itemKey.toLowerCase().includes('date') && typeof itemValue === 'string') {
+                                      try {
+                                        // Handle ISO date strings like "2025-11-30T00:00:00.000Z"
+                                        if (itemValue.includes('T')) {
+                                          formattedItemValue = itemValue.split('T')[0];
+                                        } else {
+                                          const date = new Date(itemValue);
+                                          if (!isNaN(date.getTime())) {
+                                            formattedItemValue = date.toISOString().split('T')[0];
+                                          } else {
+                                            formattedItemValue = itemValue;
+                                          }
+                                        }
+                                      } catch {
+                                        formattedItemValue = itemValue.split('T')[0] || itemValue;
+                                      }
+                                    } else if (typeof itemValue === 'number') {
+                                      // Format percentages to 2 decimal places
+                                      if (itemKey.toLowerCase().includes('percentage') || itemKey.toLowerCase().includes('percent')) {
+                                        formattedItemValue = `${itemValue.toFixed(2)}%`;
+                                      } else if (itemKey.toLowerCase().includes('amount') || itemKey.toLowerCase().includes('budget') || itemKey.toLowerCase().includes('spent') || itemKey.toLowerCase().includes('remaining') || itemKey.toLowerCase().includes('total')) {
+                                        formattedItemValue = `$${itemValue.toFixed(2)}`;
+                                      } else {
+                                        formattedItemValue = itemValue.toString();
+                                      }
+                                    } else if (typeof itemValue === 'object' && itemValue !== null) {
+                                      // Skip objects (like subcategories) to avoid showing [object Object]
+                                      return null;
+                                    } else {
+                                      formattedItemValue = String(itemValue);
+                                    }
+                                    
+                                    return (
+                                      <div key={itemKey} className="text-xs">
+                                        <span className="font-medium text-gray-500">{formattedItemKey}:</span>{' '}
+                                        <span className="font-semibold text-gray-900">{formattedItemValue}</span>
+                                      </div>
+                                    );
+                                  })}
+                                </div>
+                              ) : (
+                                <div className="text-sm text-gray-900">{String(category)}</div>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                ) : null}
+                
+                {/* Original Summary Content */}
                 {backendSummary ? (
                   <div className="space-y-6">
                     {/* Budget Overview */}
@@ -5675,231 +6302,7 @@ export default function Budget() {
                       </div>
                     )}
 
-                    {/* Budget Period Dates */}
-                    {(backendSummary.startDate || backendSummary.endDate) && (
-                      <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
-                        <div className="text-sm font-medium text-gray-700 mb-2">Budget Period</div>
-                        <div className="grid grid-cols-2 gap-4 text-sm">
-                          <div>
-                            <div className="text-gray-600">Start Date</div>
-                            <div className="font-semibold text-gray-900">
-                              {backendSummary.startDate
-                                ? new Date(backendSummary.startDate).toLocaleDateString('en-US', {
-                                    year: 'numeric',
-                                    month: 'long',
-                                    day: 'numeric'
-                                  })
-                                : 'N/A'}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="text-gray-600">End Date</div>
-                            <div className="font-semibold text-gray-900">
-                              {backendSummary.endDate
-                                ? new Date(backendSummary.endDate).toLocaleDateString('en-US', {
-                                    year: 'numeric',
-                                    month: 'long',
-                                    day: 'numeric'
-                                  })
-                                : 'N/A'}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    )}
 
-                    {/* Spending by Category - from GET /api/budgets/{userId}/spending-by-category */}
-                    {backendSpending?.categories && backendSpending.categories.length > 0 ? (
-                      <div>
-                        <div className="flex items-center justify-between mb-4">
-                          <h3 className="text-lg font-semibold text-gray-900">Spending by Category</h3>
-                          {backendSpending.totalSpent !== undefined && (
-                            <div className="text-right">
-                              <div className="text-xs text-gray-600 mb-1">Total Spent This Period</div>
-                              <div className="text-xl font-bold text-purple-700">
-                                {formatCurrency(parseFloat(backendSpending.totalSpent || 0))}
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                        <div className="space-y-3">
-                          {backendSpending.categories.map((category, index) => {
-                            const spent = parseFloat(category.spentAmount || category.spent || 0);
-                            const budget = parseFloat(category.budgetAmount || category.budget || 0);
-                            const remaining = budget - spent;
-                            const percentageUsed = budget > 0 ? (spent / budget) * 100 : 0;
-                            const categoryColor = category.color || '#8B5CF6';
-                            
-                            // Find matching category from backendCategories to get icon/color
-                            const matchingCategory = backendCategories?.find(
-                              cat => cat.id === category.id || 
-                              cat.id === category.categoryId ||
-                              cat.name === (category.name || category.categoryName)
-                            );
-                            const displayColor = matchingCategory?.color || category.color || categoryColor;
-                            const displayIcon = matchingCategory?.icon || category.icon;
-                            
-                            return (
-                              <motion.div
-                                key={category.id || category.categoryId || index}
-                                initial={{ opacity: 0, y: 8 }}
-                                animate={{ opacity: 1, y: 0 }}
-                                transition={{ delay: index * 0.05 }}
-                                className="bg-white rounded-lg p-4 border-2 border-gray-200 hover:border-purple-300 transition-all"
-                              >
-                                <div className="flex items-center justify-between mb-3">
-                                  <div className="flex items-center gap-3">
-                                    <span
-                                      className="inline-flex w-3 h-3 rounded-full flex-shrink-0"
-                                      style={{ backgroundColor: displayColor }}
-                                    />
-                                    <div>
-                                      <span className="font-semibold text-gray-900">
-                                        {category.name || category.categoryName || `Category ${index + 1}`}
-                                      </span>
-                                      {category.transactionCount !== undefined && (
-                                        <div className="text-xs text-gray-500 mt-0.5">
-                                          {category.transactionCount} {category.transactionCount === 1 ? 'transaction' : 'transactions'}
-                                        </div>
-                                      )}
-                                    </div>
-                                  </div>
-                                  <div className="text-right">
-                                    <div className="text-sm font-medium text-gray-700">
-                                      {percentageUsed.toFixed(1)}% used
-                                    </div>
-                                  </div>
-                                </div>
-                                <div className="grid grid-cols-3 gap-4 text-sm mb-3">
-                                  <div>
-                                    <div className="text-xs text-gray-600 mb-1">Budget</div>
-                                    <div className="font-semibold text-gray-900">
-                                      {formatCurrency(budget)}
-                                    </div>
-                                  </div>
-                                  <div>
-                                    <div className="text-xs text-gray-600 mb-1">Spent</div>
-                                    <div className="font-semibold text-gray-900">
-                                      {formatCurrency(spent)}
-                                    </div>
-                                  </div>
-                                  <div>
-                                    <div className="text-xs text-gray-600 mb-1">Remaining</div>
-                                    <div className={`font-semibold ${
-                                      remaining < 0 ? 'text-red-600' : 'text-green-600'
-                                    }`}>
-                                      {formatCurrency(remaining)}
-                                    </div>
-                                  </div>
-                                </div>
-                                <div className="w-full bg-gray-200 rounded-full h-2.5">
-                                  <div
-                                    className="h-2.5 rounded-full transition-all"
-                                    style={{ 
-                                      width: `${Math.min(percentageUsed, 100)}%`,
-                                      backgroundColor: percentageUsed >= 100 
-                                        ? '#ef4444' 
-                                        : percentageUsed >= 80 
-                                        ? '#eab308' 
-                                        : displayColor
-                                    }}
-                                  />
-                                </div>
-                              </motion.div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    ) : backendSummary?.categories && backendSummary.categories.length > 0 ? (
-                      <div>
-                        <h3 className="text-lg font-semibold text-gray-900 mb-4">Category Breakdown</h3>
-                        <div className="space-y-3">
-                          {backendSummary.categories.map((category, index) => (
-                            <div key={index} className="bg-gray-50 rounded-lg p-4 border border-gray-200">
-                              <div className="flex items-center justify-between mb-2">
-                                <span className="font-semibold text-gray-900">{category.name || `Category ${index + 1}`}</span>
-                                <span className="text-sm font-medium text-gray-700">
-                                  {category.percentageUsed?.toFixed(1) || 0}% used
-                                </span>
-                              </div>
-                              <div className="grid grid-cols-3 gap-4 text-sm mb-2">
-                                <div>
-                                  <div className="text-gray-600">Budget</div>
-                                  <div className="font-semibold text-gray-900">
-                                    {formatCurrency(parseFloat(category.budgetAmount || category.budget || 0))}
-                                  </div>
-                                </div>
-                                <div>
-                                  <div className="text-gray-600">Spent</div>
-                                  <div className="font-semibold text-gray-900">
-                                    {formatCurrency(parseFloat(category.spent || category.spentAmount || 0))}
-                                  </div>
-                                </div>
-                                <div>
-                                  <div className="text-gray-600">Remaining</div>
-                                  <div className={`font-semibold ${
-                                    (parseFloat(category.remaining || 0)) < 0 ? 'text-red-600' : 'text-green-600'
-                                  }`}>
-                                    {formatCurrency(parseFloat(category.remaining || 0))}
-                                  </div>
-                                </div>
-                              </div>
-                              <div className="w-full bg-gray-200 rounded-full h-2">
-                                <div
-                                  className={`h-2 rounded-full transition-all ${
-                                    (category.percentageUsed || 0) >= 100
-                                      ? 'bg-red-500'
-                                      : (category.percentageUsed || 0) >= 80
-                                      ? 'bg-yellow-500'
-                                      : 'bg-purple-500'
-                                  }`}
-                                  style={{ width: `${Math.min(category.percentageUsed || 0, 100)}%` }}
-                                />
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="text-center py-8 bg-gray-50 rounded-lg border border-gray-200">
-                        <DollarSign className="h-12 w-12 text-gray-400 mx-auto mb-3" />
-                        <p className="text-sm text-gray-600">No spending data available</p>
-                        <p className="text-xs text-gray-500 mt-1">Add categories to track spending by category</p>
-                      </div>
-                    )}
-                    
-                    {/* Spending Period Dates from spending-by-category endpoint */}
-                    {backendSpending?.periodStart || backendSpending?.periodEnd ? (
-                      <div className="bg-blue-50 rounded-lg p-4 border border-blue-200">
-                        <div className="text-sm font-medium text-gray-700 mb-2">Spending Period</div>
-                        <div className="grid grid-cols-2 gap-4 text-sm">
-                          <div>
-                            <div className="text-gray-600">Period Start</div>
-                            <div className="font-semibold text-gray-900">
-                              {backendSpending.periodStart
-                                ? new Date(backendSpending.periodStart).toLocaleDateString('en-US', {
-                                    year: 'numeric',
-                                    month: 'long',
-                                    day: 'numeric'
-                                  })
-                                : 'N/A'}
-                            </div>
-                          </div>
-                          <div>
-                            <div className="text-gray-600">Period End</div>
-                            <div className="font-semibold text-gray-900">
-                              {backendSpending.periodEnd
-                                ? new Date(backendSpending.periodEnd).toLocaleDateString('en-US', {
-                                    year: 'numeric',
-                                    month: 'long',
-                                    day: 'numeric'
-                                  })
-                                : 'N/A'}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    ) : null}
                   </div>
                 ) : (
                   <div className="flex flex-col items-center justify-center py-12">

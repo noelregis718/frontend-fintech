@@ -11,8 +11,10 @@ export class BillService {
 		const cleanParams = {};
 		Object.keys(safeParams).forEach(key => {
 			const value = safeParams[key];
+			// Only include non-empty values
 			if (value !== undefined && value !== null && value !== '') {
-				cleanParams[key] = value;
+				// Convert to string for URLSearchParams
+				cleanParams[key] = String(value);
 			}
 		});
 
@@ -27,11 +29,17 @@ export class BillService {
 		console.log('🚀 BillService.getBills - Params:', cleanParams);
 		console.log('🚀 BillService.getBills - Fetching bills...');
 
-		// Use the manually constructed URL without any config object
-		const response = await apiClient.get(url);
-
-		console.log('✅ BillService.getBills - Success:', response.data);
-		return response;
+		try {
+			// Use the manually constructed URL without any config object
+			const response = await apiClient.get(url);
+			console.log('✅ BillService.getBills - Success:', response.data);
+			return response;
+		} catch (error) {
+			console.error('❌ BillService.getBills - Error:', error);
+			console.error('❌ BillService.getBills - Error response:', error.response?.data);
+			console.error('❌ BillService.getBills - Request URL:', url);
+			throw error;
+		}
 	}
 
 	static async getBillById(id) {

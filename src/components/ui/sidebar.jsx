@@ -21,33 +21,43 @@ const useSidebar = () => {
   return context;
 };
 
-const Sidebar = React.forwardRef(({ className, children, ...props }, ref) => (
-  <aside
-    ref={ref}
-    className={cn(
-      // Merged with dashboard - no borders, same background as main content
-              "flex flex-col w-64 min-h-screen bg-[#f2ebfa] px-3 py-5",
-      className
-    )}
-    {...props}
-  >
-    <div className="flex flex-col flex-1">
-      {children}
-    </div>
-  </aside>
-));
+const Sidebar = React.forwardRef(({ className, children, ...props }, ref) => {
+  const { isOpen } = useSidebar();
+  
+  return (
+    <aside
+      ref={ref}
+      className={cn(
+        // Transparent background with specified color and opacity
+        "flex flex-col min-h-screen transition-all duration-300",
+        isOpen ? "w-64 px-3 py-5" : "w-16 px-2 py-5",
+        className
+      )}
+      style={{ backgroundColor: 'rgba(191, 196, 216, 0.1)' }}
+      {...props}
+    >
+      <div className="flex flex-col flex-1">
+        {children}
+      </div>
+    </aside>
+  );
+});
 Sidebar.displayName = "Sidebar";
 
-const SidebarHeader = React.forwardRef(({ className, children, ...props }, ref) => (
-  <div
-    ref={ref}
-  // More breathing room; align with clean, airy header - no border for merged look
-  className={cn("flex h-16 items-center px-5", className)}
-    {...props}
-  >
-    {children}
-  </div>
-));
+const SidebarHeader = React.forwardRef(({ className, children, ...props }, ref) => {
+  const { isOpen } = useSidebar();
+  
+  return (
+    <div
+      ref={ref}
+      // More breathing room; align with clean, airy header - no border for merged look
+      className={cn("flex items-center", isOpen ? "h-16 px-5 mb-4" : "h-auto px-2 py-2 mb-2", className)}
+      {...props}
+    >
+      {children}
+    </div>
+  );
+});
 SidebarHeader.displayName = "SidebarHeader";
 
 const SidebarContent = React.forwardRef(({ className, children, ...props }, ref) => (
@@ -75,7 +85,7 @@ SidebarGroup.displayName = "SidebarGroup";
 const SidebarGroupContent = React.forwardRef(({ className, children, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("flex flex-col gap-1", className)}
+    className={cn("flex flex-col gap-2", className)}
     {...props}
   >
     {children}
@@ -86,7 +96,7 @@ SidebarGroupContent.displayName = "SidebarGroupContent";
 const SidebarMenu = React.forwardRef(({ className, children, ...props }, ref) => (
   <nav
     ref={ref}
-    className={cn("flex flex-col gap-1", className)}
+    className={cn("flex flex-col gap-2", className)}
     {...props}
   >
     {children}
@@ -97,7 +107,7 @@ SidebarMenu.displayName = "SidebarMenu";
 const SidebarMenuItem = React.forwardRef(({ className, children, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("flex flex-col gap-1", className)}
+    className={cn("flex flex-col", className)}
     {...props}
   >
     {children}
@@ -106,15 +116,19 @@ const SidebarMenuItem = React.forwardRef(({ className, children, ...props }, ref
 SidebarMenuItem.displayName = "SidebarMenuItem";
 
 const SidebarMenuButton = React.forwardRef(({ className, children, asChild = false, active = false, ...props }, ref) => {
+  const { isOpen } = useSidebar();
+  
   // neutral base and a distinct active style to mirror the purple selected state in the screenshot
   const baseClasses = cn(
-    "flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm font-medium transition-colors text-gray-700 hover:bg-gray-50 hover:text-gray-900 focus:outline-none",
+    "flex items-center rounded-lg py-2.5 text-sm font-medium transition-colors text-gray-700 hover:bg-gray-50 hover:text-gray-900 focus:outline-none",
+    isOpen ? "gap-3 px-4" : "gap-0 px-2 justify-center w-full",
     className
   );
 
   const activeClasses = cn(
-    // light, subtle active background; keep text readable and calm
-    "flex items-center gap-3 rounded-lg px-4 py-2.5 text-sm font-semibold bg-[rgba(109,40,217,0.08)] text-gray-900 border border-[rgba(109,40,217,0.15)]",
+    // light purple background for active state (matches image)
+    "flex items-center rounded-lg py-2.5 text-sm font-medium bg-purple-100 text-gray-900",
+    isOpen ? "gap-3 px-4" : "gap-0 px-2 justify-center w-full",
     className
   );
 

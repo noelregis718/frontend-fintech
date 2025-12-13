@@ -708,114 +708,85 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
                     >
                         <motion.div
                             animate={{ 
-                                // subtle bounce + squash
-                                y: -16 * Math.min(1, (isSpeaking ? 0.5 : isListening ? 0.25 : 0) + uiLevel),
-                                scaleX: 1 + 0.06 * Math.min(1, (isSpeaking || isListening ? 0.35 : 0) + uiLevel),
-                                scaleY: 1 - 0.06 * Math.min(1, (isSpeaking || isListening ? 0.35 : 0) + uiLevel)
+                                scale: isSpeaking 
+                                    ? [1, 1.1, 1] 
+                                    : isListening 
+                                        ? 1 + (0.15 * Math.min(1, uiLevel))
+                                        : 1,
+                                opacity: isConnected ? 1 : 0.6
                             }}
-                            transition={{ type: 'spring', stiffness: 320, damping: 16 }}
-                            className="relative"
+                            transition={{ 
+                                type: 'spring', 
+                                stiffness: 320, 
+                                damping: 16,
+                                scale: isSpeaking 
+                                    ? { duration: 1.5, repeat: Infinity, ease: "easeInOut" }
+                                    : { duration: 0.3 }
+                            }}
+                            className="relative flex items-center justify-center"
                             aria-hidden
                         >
-                            <svg width="200" height="200" viewBox="0 0 140 140" xmlns="http://www.w3.org/2000/svg">
-                                    <defs>
-                                    <linearGradient id="ankSlate" x1="0" y1="0" x2="1" y2="1">
-                                        <stop offset="0%" stopColor="#e5e7eb" />
-                                        <stop offset="100%" stopColor="#cbd5e1" />
-                                        </linearGradient>
-                                    </defs>
-
-                                {/* Body: smart card device (fintech theme) */}
-                                <rect x="30" y="28" rx="14" ry="14" width="80" height="64" fill="#ffffff" stroke="#e5e7eb" />
-                                {/* Screen */}
-                                <rect x="36" y="34" rx="8" ry="8" width="68" height="34" fill="url(#ankSlate)" stroke="#d1d5db" />
-
-                                {/* Eyes on screen with blinking */}
-                                <g>
-                                    {/* whites */}
-                                    <motion.ellipse cx={56 + eyeState.dx} cy={51 + eyeState.dy} rx="5.5" ry="5.5"
-                                        fill="#ffffff"
-                                        animate={(isSpeaking || isListening) ? { ry: [5.5, 1.2, 5.5] } : { ry: [5.5, 5.3, 5.5] }}
-                                        transition={(isSpeaking || isListening) ? { duration: 1.2, repeat: Infinity, repeatDelay: 1.2 } : { duration: 4.0, repeat: Infinity, repeatDelay: 2.8 }}
-                                    />
-                                    <motion.ellipse cx={84 + eyeState.dx} cy={51 + eyeState.dy} rx="5.5" ry="5.5"
-                                        fill="#ffffff"
-                                        animate={(isSpeaking || isListening) ? { ry: [5.5, 1.2, 5.5] } : { ry: [5.5, 5.3, 5.5] }}
-                                        transition={(isSpeaking || isListening) ? { duration: 1.2, repeat: Infinity, repeatDelay: 1.2, delay: 0.1 } : { duration: 4.0, repeat: Infinity, repeatDelay: 2.8, delay: 0.2 }}
-                                    />
-                                    {/* pupils */}
-                                    <motion.circle cx={56 + eyeState.dx} cy={51 + eyeState.dy} r="2.2" fill="#111827"
-                                        animate={isSpeaking ? { y: [-0.6, 0.6, -0.6] } : {}}
-                                        transition={{ duration: 1.2, repeat: Infinity }}
-                                    />
-                                    <motion.circle cx={84 + eyeState.dx} cy={51 + eyeState.dy} r="2.2" fill="#111827"
-                                        animate={isSpeaking ? { y: [0.6, -0.6, 0.6] } : {}}
-                                        transition={{ duration: 1.2, repeat: Infinity }}
-                                    />
-                                    {/* eyelids overlay */}
-                                    <motion.rect x="50" y="45" width="12" rx="6" fill="url(#ankSlate)"
-                                        animate={(isSpeaking || isListening) ? { height: [0, 11, 0] } : { height: [0, 0, 11, 0] }}
-                                        transition={(isSpeaking || isListening) ? { duration: 0.18, repeat: Infinity, repeatDelay: 1.4 } : { duration: 3.6, repeat: Infinity, delay: 1.2 }}
-                                    />
-                                    <motion.rect x="78" y="45" width="12" rx="6" fill="url(#ankSlate)"
-                                        animate={(isSpeaking || isListening) ? { height: [0, 11, 0] } : { height: [0, 0, 11, 0] }}
-                                        transition={(isSpeaking || isListening) ? { duration: 0.2, repeat: Infinity, repeatDelay: 1.4, delay: 0.06 } : { duration: 3.6, repeat: Infinity, delay: 2.0 }}
-                                    />
-                                </g>
-
-                                {/* Mouth: smile idle; murmurs while assistant speaks or when user talks */}
-                                {(isSpeaking || isListening) ? (
-                                    (() => {
-                                        const width = 16;
-                                        const centerX = 70;
-                                        const x = centerX - width / 2;
-                                        const centerY = 64; // centered in middle where line was
-                                        const targetH = isListening ? (4 + 14 * Math.min(1, uiLevel)) : undefined;
-                                        const baseAnim = isListening
-                                            ? { height: targetH, y: centerY - (targetH / 2) }
-                                            : { height: [4, 10, 5, 9, 4], y: [centerY - 2, centerY - 4.5, centerY - 2, centerY - 3.5, centerY - 2] };
-                                        return (
-                                            <g>
-                                                <motion.rect
-                                                    x={x}
-                                                    width={width}
-                                                    rx="3" ry="3"
-                                                    fill="#374151"
-                                                    animate={baseAnim}
-                                                />
-                                                {/* inner gloss when mouth open */}
-                                                {((isListening ? targetH : 8) > 7) && (
-                                                    <motion.rect
-                                                        x={x + 2}
-                                                        width={width - 4}
-                                                        rx="2" ry="2"
-                                                        fill="#f9fafb"
-                                                        animate={isListening
-                                                            ? { y: centerY - (targetH / 2) + 2, height: Math.max(2, targetH / 3) }
-                                                            : { y: [centerY - (9 / 2) + 2, centerY - (10 / 2) + 2, centerY - (5 / 2) + 2, centerY - (9 / 2) + 2, centerY - (4 / 2) + 2], height: [3, 4, 2, 3, 2] }
-                                                        }
-                                                    />
-                                                )}
-                                            </g>
-                                        );
-                                    })()
-                                ) : (
-                                    <path d="M61 64c3 5 13 5 16 0" stroke="#374151" strokeWidth="2" fill="none" strokeLinecap="round" />
-                                )}
-
-                                {/* Side badges removed per design refinement */}
-
-                                {/* Analytics line removed per design refinement */}
-
-                                {/* Feet */}
-                                <g>
-                                    <rect x="48" y="94" width="16" height="10" rx="4" fill="#e5e7eb" />
-                                    <rect x="76" y="94" width="16" height="10" rx="4" fill="#e5e7eb" />
-                                </g>
-
-                                {/* Shadow */}
-                                <ellipse cx="70" cy="114" rx="30" ry="4" fill="#e5e7eb" />
-                            </svg>
+                            {/* Purple Gradient Circle (Sciphi) */}
+                            <motion.div
+                                className="relative w-48 h-48 rounded-full"
+                                style={{
+                                    background: isSpeaking
+                                        ? 'radial-gradient(circle at 30% 30%, rgba(168, 85, 247, 0.9), rgba(139, 92, 246, 0.7), rgba(124, 58, 237, 0.5))'
+                                        : isListening
+                                            ? 'radial-gradient(circle at 30% 30%, rgba(168, 85, 247, 0.8), rgba(139, 92, 246, 0.6), rgba(124, 58, 237, 0.4))'
+                                            : 'radial-gradient(circle at 30% 30%, rgba(168, 85, 247, 0.6), rgba(139, 92, 246, 0.4), rgba(124, 58, 237, 0.3))',
+                                    filter: 'blur(1px)',
+                                    boxShadow: isSpeaking || isListening
+                                        ? '0 0 40px rgba(168, 85, 247, 0.5), 0 0 80px rgba(139, 92, 246, 0.3)'
+                                        : '0 0 20px rgba(168, 85, 247, 0.3)'
+                                }}
+                                animate={{
+                                    scale: isSpeaking 
+                                        ? [1, 1.05, 1] 
+                                        : isListening 
+                                            ? 1 + (0.08 * Math.min(1, uiLevel))
+                                            : 1
+                                }}
+                                transition={{
+                                    duration: isSpeaking ? 1.5 : 0.3,
+                                    repeat: isSpeaking ? Infinity : 0,
+                                    ease: "easeInOut"
+                                }}
+                            />
+                            
+                            {/* Inner glow effect */}
+                            <motion.div
+                                className="absolute inset-0 rounded-full"
+                                style={{
+                                    background: 'radial-gradient(circle at 40% 40%, rgba(255, 255, 255, 0.3), transparent 70%)',
+                                    mixBlendMode: 'overlay'
+                                }}
+                                animate={{
+                                    opacity: isSpeaking || isListening ? [0.5, 0.8, 0.5] : 0.3
+                                }}
+                                transition={{
+                                    duration: 2,
+                                    repeat: isSpeaking || isListening ? Infinity : 0,
+                                    ease: "easeInOut"
+                                }}
+                            />
+                            
+                            {/* Outer ring pulse when active */}
+                            {(isSpeaking || isListening) && (
+                                <motion.div
+                                    className="absolute inset-0 rounded-full border-2 border-purple-400"
+                                    initial={{ scale: 1, opacity: 0.6 }}
+                                    animate={{ 
+                                        scale: [1, 1.3, 1],
+                                        opacity: [0.6, 0, 0.6]
+                                    }}
+                                    transition={{
+                                        duration: 2,
+                                        repeat: Infinity,
+                                        ease: "easeOut"
+                                    }}
+                                />
+                            )}
                         </motion.div>
 
                         {/* Status Text */}

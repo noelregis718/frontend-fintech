@@ -275,6 +275,11 @@ export default function User() {
   const [shouldOpenPlaid, setShouldOpenPlaid] = useState(false);
   const plaidLinkRef = useRef(null);
   
+  // New panel/modal state for redesigned layout
+  const [openPanel, setOpenPanel] = useState('userDetails'); // 'userDetails', 'kyc', 'bank', 'activity', 'security', 'account'
+  const [openUserDetailsModal, setOpenUserDetailsModal] = useState(false);
+  const [userDetailsStep, setUserDetailsStep] = useState(null); // Track which field is being edited
+  
   // Auto-trigger PlaidLink when user confirms
   useEffect(() => {
     if (shouldOpenPlaid) {
@@ -2052,14 +2057,66 @@ export default function User() {
         {/* Page header */}
         <div className="mb-4">
           <div className="flex items-center justify-between">
-            <div>
-              <h1 className="text-2xl font-bold text-gray-900">
-                {profileData.firstName || profileData.lastName 
-                  ? `${profileData.firstName || ''} ${profileData.lastName || ''}`.trim()
-                  : 'User Profile'
-                }
-              </h1>
-              <p className="text-sm text-gray-600">Profile, subscription, and account settings</p>
+            <div className="flex items-center gap-4">
+              {/* Avatar/Profile Picture */}
+              <div className="relative">
+                {(avatarImage || profileImage) ? (
+                  <div className="w-16 h-16 bg-gradient-to-r from-purple-600 to-purple-800 rounded-full flex items-center justify-center overflow-hidden ring-2 ring-white shadow-lg cursor-pointer" onClick={handleCameraClick}>
+                    <img 
+                      src={avatarImage || profileImage} 
+                      alt="User Avatar" 
+                      className="w-full h-full object-cover rounded-full"
+                      style={{ imageRendering: 'high-quality' }}
+                      onError={() => {
+                        console.warn('⚠️ Profile image failed to load, falling back to UserAvatar');
+                        setAvatarImage(null);
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <div className="w-16 h-16 bg-gradient-to-r from-purple-600 to-purple-800 rounded-full flex items-center justify-center cursor-pointer" onClick={handleCameraClick}>
+                    <UserIcon className="w-8 h-8 text-white" />
+                  </div>
+                )}
+                
+                {/* Camera button for upload/replace */}
+                <button 
+                  onClick={handleCameraClick}
+                  className="absolute -bottom-1 -right-1 w-6 h-6 bg-gradient-to-r from-purple-600 to-purple-800 rounded-lg border border-purple-200 flex items-center justify-center shadow-sm hover:shadow-md transition-all hover:from-purple-700 hover:to-purple-900 hover:scale-105"
+                  title={(avatarImage || profileImage) ? "Replace profile picture" : "Upload profile picture"}
+                >
+                  <Camera className="w-3 h-3 text-white" />
+                </button>
+                
+                {/* Remove button (only show when image is uploaded) */}
+                {(avatarImage || profileImage) && (
+                  <button 
+                    onClick={handleRemoveImage}
+                    className="absolute -top-1 -right-1 w-5 h-5 bg-gradient-to-r from-red-500 to-red-600 rounded-full flex items-center justify-center shadow-sm hover:shadow-md transition-all hover:from-red-600 hover:to-red-700 hover:scale-105"
+                    title="Remove profile picture"
+                  >
+                    <span className="text-white text-xs font-bold">×</span>
+                  </button>
+                )}
+                
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleImageUpload}
+                  className="hidden"
+                />
+              </div>
+              
+              <div>
+                <h1 className="text-2xl font-bold text-gray-900">
+                  {profileData.firstName || profileData.lastName 
+                    ? `${profileData.firstName || ''} ${profileData.lastName || ''}`.trim()
+                    : 'User Profile'
+                  }
+                </h1>
+                <p className="text-sm text-gray-600">Profile, subscription, and account settings</p>
+              </div>
             </div>
             
             {/* Action Buttons */}
@@ -2081,79 +2138,1519 @@ export default function User() {
           </div>
         </div>
 
-        {/* User Information Section */}
-        <div className="bg-white rounded-2xl p-6 mb-4 shadow-sm border border-gray-100">
-          <div className="flex items-start gap-4">
-            {/* Avatar */}
-            <div className="relative">
-                {(avatarImage || profileImage) ? (
-                <div className="w-20 h-20 bg-gradient-to-r from-purple-600 to-purple-800 rounded-full flex items-center justify-center overflow-hidden ring-2 ring-white shadow-lg">
-                  <img 
-                    src={avatarImage || profileImage} 
-                    alt="User Avatar" 
-                    className="w-full h-full object-cover rounded-full"
-                    style={{ imageRendering: 'high-quality' }}
-                    onError={() => {
-                      console.warn('⚠️ Profile image failed to load, falling back to UserAvatar');
-                      setAvatarImage(null);
-                    }}
-                  />
-                </div>
-                ) : (
-                <UserAvatar key={avatarUpdateKey} size="2xl" refreshTrigger={avatarUpdateKey} />
-                )}
+        {/* Unified Settings Box: Options on Left, Content on Right */}
+        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden min-h-[600px]">
+          <div className="flex h-full">
+            {/* Left Column: Options List */}
+            <div className={`${openPanel ? 'w-1/3 border-r border-gray-200' : 'w-full'} p-6 transition-all duration-300`}>
+              <h2 className="text-lg font-bold text-gray-900 mb-4">Settings</h2>
               
-                             {/* Camera button for upload/replace */}
-               <button 
-                 onClick={handleCameraClick}
-                 className="absolute -bottom-1 -right-1 w-7 h-7 bg-gradient-to-r from-purple-600 to-purple-800 rounded-lg border border-purple-200 flex items-center justify-center shadow-sm hover:shadow-md transition-all hover:from-purple-700 hover:to-purple-900 hover:scale-105"
-                 title={(avatarImage || profileImage) ? "Replace profile picture" : "Upload profile picture"}
-               >
-                 <Camera className="w-3.5 h-3.5 text-white" />
-               </button>
-               
-               {/* Remove button (only show when image is uploaded) */}
-               {(avatarImage || profileImage) && (
-                 <button 
-                   onClick={handleRemoveImage}
-                   className="absolute -top-1 -right-1 w-5 h-5 bg-gradient-to-r from-red-500 to-red-600 rounded-full flex items-center justify-center shadow-sm hover:shadow-md transition-all hover:from-red-600 hover:to-red-700 hover:scale-105"
-                   title="Remove profile picture"
-                 >
-                   <span className="text-white text-xs font-bold">×</span>
-                 </button>
-               )}
-              
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleImageUpload}
-                className="hidden"
-              />
-            </div>
-            
-            {/* User Details */}
-            <div className="flex-1">
-              <h2 className="text-xl font-bold text-gray-900 mb-1">
-                {profileData.firstName || profileData.lastName 
-                  ? `${profileData.firstName || ''} ${profileData.lastName || ''}`.trim()
-                  : 'User'
-                }
-              </h2>
-              <p className="text-gray-600 mb-2">{profileData.email || ''}</p>
+              <div className="space-y-1">
+              {/* User Details Option */}
               <button
-                type="button"
-                className="inline-flex items-center gap-2 bg-green-100 text-green-800 px-2 py-1 rounded-full text-xs font-medium transition transform hover:-translate-y-0.5 hover:shadow-md hover:bg-green-200 focus:outline-none focus:ring-2 focus:ring-green-300/60"
-                aria-label="Account status active"
+                onClick={() => setOpenPanel('userDetails')}
+                className={`w-full flex items-center justify-between p-4 rounded-lg transition-colors group ${
+                  openPanel === 'userDetails' ? 'bg-purple-50 border border-purple-200' : 'hover:bg-gray-50'
+                }`}
               >
-                <div className="w-1.5 h-1.5 bg-green-500 rounded-full"></div>
-                Active
+                <div className="flex items-center gap-3">
+                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
+                    openPanel === 'userDetails' ? 'bg-purple-600' : 'bg-purple-100'
+                  }`}>
+                    <UserIcon className={`w-5 h-5 ${openPanel === 'userDetails' ? 'text-white' : 'text-purple-600'}`} />
+                  </div>
+                  <div className="text-left">
+                    <div className={`font-semibold ${openPanel === 'userDetails' ? 'text-purple-900' : 'text-gray-900'}`}>User Details</div>
+                    <div className="text-sm text-gray-500">Manage your personal information</div>
+                  </div>
+                </div>
+                <svg className="w-5 h-5 text-gray-400 group-hover:text-gray-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+
+              {/* Unit KYC Details Option */}
+              <button
+                onClick={() => setOpenPanel('kyc')}
+                className={`w-full flex items-center justify-between p-4 rounded-lg transition-colors group ${
+                  openPanel === 'kyc' ? 'bg-blue-50 border border-blue-200' : 'hover:bg-gray-50'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
+                    openPanel === 'kyc' ? 'bg-blue-600' : 'bg-blue-100'
+                  }`}>
+                    <Shield className={`w-5 h-5 ${openPanel === 'kyc' ? 'text-white' : 'text-blue-600'}`} />
+                  </div>
+                  <div className="text-left">
+                    <div className={`font-semibold ${openPanel === 'kyc' ? 'text-blue-900' : 'text-gray-900'}`}>Unit KYC Details</div>
+                    <div className="text-sm text-gray-500">Verification and compliance</div>
+                  </div>
+                </div>
+                <svg className="w-5 h-5 text-gray-400 group-hover:text-gray-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+
+              {/* Bank Connections Option */}
+              <button
+                onClick={() => setOpenPanel('bank')}
+                className={`w-full flex items-center justify-between p-4 rounded-lg transition-colors group ${
+                  openPanel === 'bank' ? 'bg-green-50 border border-green-200' : 'hover:bg-gray-50'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
+                    openPanel === 'bank' ? 'bg-green-600' : 'bg-green-100'
+                  }`}>
+                    <CreditCard className={`w-5 h-5 ${openPanel === 'bank' ? 'text-white' : 'text-green-600'}`} />
+                  </div>
+                  <div className="text-left">
+                    <div className={`font-semibold ${openPanel === 'bank' ? 'text-green-900' : 'text-gray-900'}`}>Bank Connections</div>
+                    <div className="text-sm text-gray-500">Manage connected accounts</div>
+                  </div>
+                </div>
+                <svg className="w-5 h-5 text-gray-400 group-hover:text-gray-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+
+              {/* Recent Activity Option */}
+              <button
+                onClick={() => setOpenPanel('activity')}
+                className={`w-full flex items-center justify-between p-4 rounded-lg transition-colors group ${
+                  openPanel === 'activity' ? 'bg-orange-50 border border-orange-200' : 'hover:bg-gray-50'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
+                    openPanel === 'activity' ? 'bg-orange-600' : 'bg-orange-100'
+                  }`}>
+                    <Clock className={`w-5 h-5 ${openPanel === 'activity' ? 'text-white' : 'text-orange-600'}`} />
+                  </div>
+                  <div className="text-left">
+                    <div className={`font-semibold ${openPanel === 'activity' ? 'text-orange-900' : 'text-gray-900'}`}>Recent Activity</div>
+                    <div className="text-sm text-gray-500">View your account activity</div>
+                  </div>
+                </div>
+                <svg className="w-5 h-5 text-gray-400 group-hover:text-gray-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+
+              {/* Security Option */}
+              <button
+                onClick={() => setOpenPanel('security')}
+                className={`w-full flex items-center justify-between p-4 rounded-lg transition-colors group ${
+                  openPanel === 'security' ? 'bg-red-50 border border-red-200' : 'hover:bg-gray-50'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
+                    openPanel === 'security' ? 'bg-red-600' : 'bg-red-100'
+                  }`}>
+                    <Shield className={`w-5 h-5 ${openPanel === 'security' ? 'text-white' : 'text-red-600'}`} />
+                  </div>
+                  <div className="text-left">
+                    <div className={`font-semibold ${openPanel === 'security' ? 'text-red-900' : 'text-gray-900'}`}>Security</div>
+                    <div className="text-sm text-gray-500">Password, 2FA, and account security</div>
+                  </div>
+                </div>
+                <svg className="w-5 h-5 text-gray-400 group-hover:text-gray-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                </svg>
+              </button>
+
+              {/* Account Option */}
+              <button
+                onClick={() => setOpenPanel('account')}
+                className={`w-full flex items-center justify-between p-4 rounded-lg transition-colors group ${
+                  openPanel === 'account' ? 'bg-gray-100 border border-gray-300' : 'hover:bg-gray-50'
+                }`}
+              >
+                <div className="flex items-center gap-3">
+                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
+                    openPanel === 'account' ? 'bg-gray-700' : 'bg-gray-100'
+                  }`}>
+                    <Settings className={`w-5 h-5 ${openPanel === 'account' ? 'text-white' : 'text-gray-600'}`} />
+                  </div>
+                  <div className="text-left">
+                    <div className={`font-semibold ${openPanel === 'account' ? 'text-gray-900' : 'text-gray-900'}`}>Account</div>
+                    <div className="text-sm text-gray-500">Manage session and sign out</div>
+                  </div>
+                </div>
+                <svg className="w-5 h-5 text-gray-400 group-hover:text-gray-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                </svg>
               </button>
             </div>
+            </div>
+
+            {/* Right Column: Content Panel */}
+            {openPanel && (
+              <>
+                {/* Divider/Slash */}
+                <div className="w-px bg-gray-200"></div>
+                <div className="flex-1 h-full flex flex-col">
+                  <div className="border-b border-gray-200 p-6 flex items-center justify-between">
+                  <h2 className="text-xl font-bold text-gray-900">
+                    {openPanel === 'userDetails' && 'User Details'}
+                    {openPanel === 'kyc' && 'Unit KYC Details'}
+                    {openPanel === 'bank' && 'Bank Connections'}
+                    {openPanel === 'activity' && 'Recent Activity'}
+                    {openPanel === 'security' && 'Security'}
+                    {openPanel === 'account' && 'Account'}
+                  </h2>
+                  {openPanel === 'bank' && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setIsInstitutionSearchOpen(true)}
+                      className="flex items-center gap-2 text-blue-600 border-blue-200 hover:bg-blue-50"
+                    >
+                      <Search className="w-4 h-4" />
+                      Search Banks
+                    </Button>
+                  )}
+                  {openPanel === 'activity' && (
+                    <button 
+                      onClick={handleOpenActivityModal}
+                      className="bg-gradient-to-r from-purple-600 to-purple-800 text-white px-4 py-2 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md font-medium text-sm"
+                    >
+                      View All
+                    </button>
+                  )}
+                  {openPanel === 'userDetails' && (
+                    <div>
+                      {!isEditingProfile ? (
+                        <button
+                          onClick={handleProfileEdit}
+                          className="flex items-center gap-2 text-purple-600 hover:text-purple-700 transition-colors"
+                        >
+                          <Edit className="w-4 h-4" />
+                          Edit Details
+                        </button>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={handleProfileSave}
+                            disabled={isSavingProfile}
+                            className="flex items-center gap-2 bg-purple-600 text-white px-3 py-1.5 rounded-lg hover:bg-purple-700 disabled:opacity-50 transition-colors"
+                          >
+                            {isSavingProfile ? (
+                              <Loader2 className="w-4 h-4 animate-spin" />
+                            ) : (
+                              <Save className="w-4 h-4" />
+                            )}
+                            {isSavingProfile ? 'Saving...' : 'Save'}
+                          </button>
+                          <button
+                            onClick={() => {
+                              setProfileData(originalProfileData);
+                              setIsEditingProfile(false);
+                            }}
+                            className="flex items-center gap-2 text-gray-600 hover:text-gray-700 transition-colors"
+                          >
+                            <X className="w-4 h-4" />
+                            Cancel
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+                <div className="flex-1 overflow-y-auto p-6">
+                  {openPanel === 'userDetails' && (
+                    <div className="space-y-6">
+
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {/* Financial Information */}
+                        <div className="space-y-4">
+                          <h3 className="text-sm font-semibold text-gray-700 border-b border-gray-200 pb-2">Financial Information</h3>
+                          
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">Pay Frequency</label>
+                            {isEditingProfile ? (
+                              <div className="relative">
+                                <button
+                                  type="button"
+                                  onClick={() => setPayFrequencyOpen(!payFrequencyOpen)}
+                                  className="relative flex h-10 w-full items-center justify-between rounded-md border border-gray-300 bg-white px-3 pr-8 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                >
+                                  <span className="text-gray-900">
+                                    {profileData.payFrequency === 'bi-weekly' ? 'Bi-Weekly (1st & 15th)' : 
+                                     profileData.payFrequency === 'weekly' ? 'Weekly' :
+                                     profileData.payFrequency === 'monthly' ? 'Monthly' :
+                                     profileData.payFrequency === 'bi-monthly' ? 'Bi-Monthly' : 'Bi-Weekly (1st & 15th)'}
+                                  </span>
+                                  <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-gray-500">
+                                    <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
+                                      <path d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.24a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.08z"/>
+                                    </svg>
+                                  </span>
+                                </button>
+
+                                <div className={`absolute top-full left-0 right-0 mt-1 z-50 rounded-lg border border-gray-200 bg-white/95 backdrop-blur-sm shadow-lg ring-1 ring-black/5 ${payFrequencyOpen ? 'block' : 'hidden'}`}>
+                                  <div className="p-2">
+                                    {[
+                                      { value: 'weekly', label: 'Weekly' },
+                                      { value: 'bi-weekly', label: 'Bi-Weekly (1st & 15th)' },
+                                      { value: 'monthly', label: 'Monthly' },
+                                      { value: 'bi-monthly', label: 'Bi-Monthly' }
+                                    ].map((option) => (
+                                      <button
+                                        key={option.value}
+                                        type="button"
+                                        onClick={() => {
+                                          setProfileData(prev => ({ ...prev, payFrequency: option.value }));
+                                          setPayFrequencyOpen(false);
+                                        }}
+                                        className="w-full h-8 rounded text-sm hover:bg-gray-100 text-left px-3 text-gray-700"
+                                      >
+                                        {option.label}
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                              </div>
+                            ) : (
+                              <p className="text-gray-900 capitalize">
+                                {profileData.payFrequency === 'bi-weekly' ? 'Bi-Weekly (1st & 15th)' : profileData.payFrequency || 'Bi-weekly'}
+                              </p>
+                            )}
+                          </div>
+
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Payday Dates</label>
+                            {isEditingProfile ? (
+                              <input
+                                type="text"
+                                value={Array.isArray(profileData.paydayDates) ? profileData.paydayDates.join(', ') : '1, 15'}
+                                onChange={(e) => {
+                                  const dates = e.target.value.split(',').map(d => parseInt(d.trim())).filter(d => !isNaN(d) && d >= 1 && d <= 31);
+                                  setProfileData(prev => ({ ...prev, paydayDates: dates }));
+                                }}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                placeholder="e.g., 1, 15"
+                              />
+                            ) : (
+                              <p className="text-gray-900">
+                                {Array.isArray(profileData.paydayDates) && profileData.paydayDates.length > 0 
+                                  ? profileData.paydayDates.map(d => `${d}${d === 1 ? 'st' : d === 2 ? 'nd' : d === 3 ? 'rd' : 'th'}`).join(', ') 
+                                  : '1st, 15th'}
+                              </p>
+                            )}
+                          </div>
+
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Savings Target</label>
+                            {isEditingProfile ? (
+                              <input
+                                type="number"
+                                value={profileData.savingsTarget}
+                                onChange={(e) => setProfileData(prev => ({ ...prev, savingsTarget: e.target.value }))}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                placeholder="Enter savings target"
+                              />
+                            ) : (
+                              <p className="text-gray-900">{profileData.savingsTarget ? `$${profileData.savingsTarget}` : 'Not set'}</p>
+                            )}
+                          </div>
+
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-2">Risk Tolerance</label>
+                            {isEditingProfile ? (
+                              <div className="relative">
+                                <button
+                                  type="button"
+                                  onClick={() => setRiskToleranceOpen(!riskToleranceOpen)}
+                                  className="relative flex h-10 w-full items-center justify-between rounded-md border border-gray-300 bg-white px-3 pr-8 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                >
+                                  <span className="text-gray-900">
+                                    {profileData.riskTolerance === 'low' ? 'Conservative' : 
+                                     profileData.riskTolerance === 'medium' ? 'Moderate' : 
+                                     profileData.riskTolerance === 'high' ? 'Aggressive' : 
+                                     profileData.riskTolerance === 'aggressive' ? 'Aggressive' :
+                                     profileData.riskTolerance === 'conservative' ? 'Conservative' :
+                                     profileData.riskTolerance === 'moderate' ? 'Moderate' : 'Conservative'}
+                                  </span>
+                                  <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-gray-500">
+                                    <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
+                                      <path d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.24a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.08z"/>
+                                    </svg>
+                                  </span>
+                                </button>
+
+                                <div className={`absolute top-full left-0 right-0 mt-1 z-50 rounded-lg border border-gray-200 bg-white/95 backdrop-blur-sm shadow-lg ring-1 ring-black/5 ${riskToleranceOpen ? 'block' : 'hidden'}`}>
+                                  <div className="p-2">
+                                    {[
+                                      { value: 'low', label: 'Conservative' },
+                                      { value: 'medium', label: 'Moderate' },
+                                      { value: 'high', label: 'Aggressive' }
+                                    ].map((option) => (
+                                      <button
+                                        key={option.value}
+                                        type="button"
+                                        onClick={() => {
+                                          setProfileData(prev => ({ ...prev, riskTolerance: option.value }));
+                                          setRiskToleranceOpen(false);
+                                        }}
+                                        className="w-full h-8 rounded text-sm hover:bg-gray-100 text-left px-3 text-gray-700"
+                                      >
+                                        {option.label}
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                              </div>
+                            ) : (
+                              <p className="text-gray-900">
+                                {profileData.riskTolerance === 'low' ? 'Conservative' : 
+                                 profileData.riskTolerance === 'medium' ? 'Moderate' : 
+                                 profileData.riskTolerance === 'high' ? 'Aggressive' : 
+                                 profileData.riskTolerance === 'aggressive' ? 'Aggressive' :
+                                 profileData.riskTolerance === 'conservative' ? 'Conservative' :
+                                 profileData.riskTolerance === 'moderate' ? 'Moderate' : 'Not set'}
+                              </p>
+                            )}
+                          </div>
+
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Financial Goals</label>
+                            {isEditingProfile ? (
+                              <div className="space-y-2">
+                                {[
+                                  { value: 'vacation', label: 'Vacation' },
+                                  { value: 'house', label: 'House' },
+                                  { value: 'retirement', label: 'Retirement' },
+                                  { value: 'education', label: 'Education' },
+                                  { value: 'emergency', label: 'Emergency Fund' },
+                                  { value: 'investment', label: 'Investment' },
+                                  { value: 'debt_payoff', label: 'Debt Payoff' },
+                                  { value: 'emergency_fund', label: 'Emergency Fund' }
+                                ].map(({ value, label }) => (
+                                  <label key={value} className="flex items-center gap-2">
+                                    <input
+                                      type="checkbox"
+                                      checked={profileData.financialGoals.includes(value)}
+                                      onChange={(e) => {
+                                        if (e.target.checked) {
+                                          setProfileData(prev => ({ 
+                                            ...prev, 
+                                            financialGoals: [...prev.financialGoals, value] 
+                                          }));
+                                        } else {
+                                          setProfileData(prev => ({ 
+                                            ...prev, 
+                                            financialGoals: prev.financialGoals.filter(g => g !== value) 
+                                          }));
+                                        }
+                                      }}
+                                      className="rounded border-gray-300 text-purple-600 focus:ring-purple-500"
+                                    />
+                                    <span className="text-sm text-gray-700">{label}</span>
+                                  </label>
+                                ))}
+                              </div>
+                            ) : (
+                              <p className="text-gray-900">
+                                {profileData.financialGoals && profileData.financialGoals.length > 0 
+                                  ? profileData.financialGoals.map(goal => {
+                                      // Map JSON values to readable text
+                                      const goalMap = {
+                                        'vacation': 'Vacation',
+                                        'house': 'House',
+                                        'retirement': 'Retirement',
+                                        'education': 'Education',
+                                        'emergency': 'Emergency Fund',
+                                        'investment': 'Investment',
+                                        'debt_payoff': 'Debt Payoff',
+                                        'emergency_fund': 'Emergency Fund'
+                                      };
+                                      
+                                      // If not in map, format it: replace underscores with spaces and capitalize
+                                      if (goalMap[goal]) {
+                                        return goalMap[goal];
+                                      }
+                                      
+                                      // Fallback: format the goal name
+                                      return goal
+                                        .split('_')
+                                        .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+                                        .join(' ');
+                                    }).join(', ')
+                                  : 'No goals set'
+                                }
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Personal Information */}
+                        <div className="space-y-4">
+                          <h3 className="text-sm font-semibold text-gray-700 border-b border-gray-200 pb-2">Personal Information</h3>
+                          
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">First Name</label>
+                            {isEditingProfile ? (
+                              <input
+                                type="text"
+                                value={profileData.firstName}
+                                onChange={(e) => setProfileData(prev => ({ ...prev, firstName: e.target.value }))}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                placeholder="Enter first name"
+                              />
+                            ) : (
+                              <p className="text-gray-900">{profileData.firstName || 'Not set'}</p>
+                            )}
+                          </div>
+
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Last Name</label>
+                            {isEditingProfile ? (
+                              <input
+                                type="text"
+                                value={profileData.lastName}
+                                onChange={(e) => setProfileData(prev => ({ ...prev, lastName: e.target.value }))}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                placeholder="Enter last name"
+                              />
+                            ) : (
+                              <p className="text-gray-900">{profileData.lastName || 'Not set'}</p>
+                            )}
+                          </div>
+
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                            <p className="text-gray-900">{profileData.email || user?.email || 'Not set'}</p>
+                          </div>
+
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
+                            {isEditingProfile ? (
+                              <input
+                                type="tel"
+                                value={profileData.phone}
+                                onChange={(e) => setProfileData(prev => ({ ...prev, phone: e.target.value }))}
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                placeholder="Enter phone number"
+                              />
+                            ) : (
+                              <p className="text-gray-900">{profileData.phone || 'Not set'}</p>
+                            )}
+                          </div>
+
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Date of Birth</label>
+                            {isEditingProfile ? (
+                              <DatePicker
+                                value={profileData.dateOfBirth}
+                                onChange={(val) => setProfileData(prev => ({ ...prev, dateOfBirth: val }))}
+                                placeholder="Select date of birth"
+                                className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                              />
+                            ) : (
+                              <p className="text-gray-900">
+                                {(() => {
+                                  const dob = profileData.dateOfBirth;
+                                  if (!dob || dob === '' || dob.trim() === '') {
+                                    return 'Not set';
+                                  }
+                                  try {
+                                    let date;
+                                    if (typeof dob === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dob)) {
+                                      const [year, month, day] = dob.split('-').map(Number);
+                                      date = new Date(year, month - 1, day);
+                                    } else {
+                                      date = new Date(dob);
+                                    }
+                                    if (date && !isNaN(date.getTime())) {
+                                      return date.toLocaleDateString('en-US', { 
+                                        year: 'numeric', 
+                                        month: 'long', 
+                                        day: 'numeric' 
+                                      });
+                                    }
+                                  } catch (e) {
+                                    return dob;
+                                  }
+                                  return dob;
+                                })()}
+                              </p>
+                            )}
+                          </div>
+
+                          <div>
+                            <label className="block text-sm font-medium text-gray-700 mb-1">Address</label>
+                            {isEditingProfile ? (
+                              <div className="space-y-2">
+                                <input
+                                  type="text"
+                                  value={profileData.address.street}
+                                  onChange={(e) => setProfileData(prev => ({ 
+                                    ...prev, 
+                                    address: { ...prev.address, street: e.target.value } 
+                                  }))}
+                                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                  placeholder="Street address"
+                                />
+                                <div className="grid grid-cols-2 gap-2">
+                                  <input
+                                    type="text"
+                                    value={profileData.address.city}
+                                    onChange={(e) => setProfileData(prev => ({ 
+                                      ...prev, 
+                                      address: { ...prev.address, city: e.target.value } 
+                                    }))}
+                                    className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                    placeholder="City"
+                                  />
+                                  <ModernDropdown
+                                    value={profileData.address.state}
+                                    onChange={(value) => setProfileData(prev => ({ 
+                                      ...prev, 
+                                      address: { ...prev.address, state: value } 
+                                    }))}
+                                    options={stateOptions}
+                                    placeholder="Select state"
+                                    triggerClassName="w-full"
+                                  />
+                                </div>
+                                <div className="grid grid-cols-2 gap-2">
+                                  <input
+                                    type="text"
+                                    value={profileData.address.zipCode}
+                                    onChange={(e) => {
+                                      let value = e.target.value.replace(/[^\d-]/g, '');
+                                      const parts = value.split('-');
+                                      if (parts.length > 2) {
+                                        value = parts[0] + '-' + parts.slice(1).join('');
+                                      }
+                                      if (parts.length === 2) {
+                                        value = parts[0].substring(0, 5) + '-' + parts[1].substring(0, 4);
+                                      } else if (value.length > 5 && !value.includes('-')) {
+                                        value = value.substring(0, 5) + '-' + value.substring(5, 9);
+                                      }
+                                      setProfileData(prev => ({ 
+                                        ...prev, 
+                                        address: { ...prev.address, zipCode: value } 
+                                      }));
+                                    }}
+                                    className="px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                    placeholder="07040 or 07040-9998"
+                                    maxLength="10"
+                                    pattern="[0-9]{5}(-[0-9]{4})?"
+                                  />
+                                  <input
+                                    type="text"
+                                    value={profileData.address.country || 'US'}
+                                    className="px-3 py-2 border border-gray-300 rounded-lg bg-gray-50 focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                                    placeholder="US"
+                                    readOnly
+                                  />
+                                </div>
+                                <p className="text-xs text-yellow-700 bg-yellow-50 border border-yellow-200 rounded-md px-3 py-2">
+                                  Unit-powered features are limited to US residents. Your address must be located in the United States.
+                                </p>
+                              </div>
+                            ) : (
+                              <p className="text-gray-900">
+                                {profileData.address && (profileData.address.street || profileData.address.city || profileData.address.state) 
+                                  ? [profileData.address.street, profileData.address.city, profileData.address.state, profileData.address.zipCode, profileData.address.country]
+                                      .filter(Boolean).join(', ')
+                                  : 'Not set'
+                                }
+                              </p>
+                            )}
+                          </div>
+
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  {openPanel === 'kyc' && (
+                    <div className="space-y-6">
+                      {!isAuthenticated ? (
+                        <div className="text-center py-6">
+                          <p className="text-gray-600">Please log in to view KYC details</p>
+                        </div>
+                      ) : (
+                        <>
+                          {(!kycStatus?.isComplete) && (
+                            <div className="mb-4">
+                              <Button
+                                size="sm"
+                                onClick={handleOpenKycForm}
+                                className="bg-gradient-to-r from-purple-600 to-purple-800 text-white hover:from-purple-700 hover:to-purple-900"
+                              >
+                                Complete KYC
+                              </Button>
+                            </div>
+                          )}
+
+                          {!kycStatus && !kycStatusLoading && (
+                            <div className="p-4 bg-purple-50 border border-purple-100 rounded-lg mb-6 text-sm text-purple-700">
+                              Provide the required details to start your Unit KYC verification.
+                            </div>
+                          )}
+
+                          {(user?.unitKYC || user?.ssn || user?.occupation || user?.annualIncome || user?.sourceOfIncome) && (
+                            <div className="space-y-4 mb-6">
+                              <h3 className="text-sm font-semibold text-gray-700 border-b border-gray-200 pb-2">KYC Information</h3>
+                              
+                              {user?.occupation && (
+                                <div>
+                                  <label className="block text-sm font-medium text-gray-700 mb-1">Occupation</label>
+                                  <p className="text-gray-900">{user.occupation.replace(/([A-Z])/g, ' $1').trim()}</p>
+                                </div>
+                              )}
+
+                              {user?.annualIncome && (
+                                <div>
+                                  <label className="block text-sm font-medium text-gray-700 mb-1">Annual Income</label>
+                                  <p className="text-gray-900">{user.annualIncome.replace(/([A-Z])/g, ' $1').trim()}</p>
+                                </div>
+                              )}
+
+                              {user?.sourceOfIncome && (
+                                <div>
+                                  <label className="block text-sm font-medium text-gray-700 mb-1">Source of Income</label>
+                                  <p className="text-gray-900">{user.sourceOfIncome.replace(/([A-Z])/g, ' $1').trim()}</p>
+                                </div>
+                              )}
+
+                              {user?.ssn && (
+                                <div>
+                                  <label className="block text-sm font-medium text-gray-700 mb-1">SSN</label>
+                                  <p className="text-gray-900">•••-••-{user.ssn.slice(-4)}</p>
+                                </div>
+                              )}
+
+                              {user?.passport && (
+                                <div>
+                                  <label className="block text-sm font-medium text-gray-700 mb-1">Passport</label>
+                                  <p className="text-gray-900">•••••••{user.passport.slice(-4)}</p>
+                                </div>
+                              )}
+
+                              {user?.unitKYC?.address && (
+                                <div>
+                                  <label className="block text-sm font-medium text-gray-700 mb-1">KYC Address</label>
+                                  <p className="text-gray-900">
+                                    {[
+                                      user.unitKYC.address.street,
+                                      user.unitKYC.address.city,
+                                      user.unitKYC.address.state,
+                                      user.unitKYC.address.postalCode,
+                                      user.unitKYC.address.country
+                                    ].filter(Boolean).join(', ')}
+                                  </p>
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {kycStatus && (
+                            <div className="space-y-6">
+                              <h3 className="text-sm font-semibold text-gray-700 border-b border-gray-200 pb-2">KYC Status</h3>
+                              
+                              <div className="space-y-4">
+                                {/* KYC Completion Status */}
+                                <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                                  <div>
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                                    <p className={`text-sm font-semibold ${kycStatus.isComplete ? 'text-green-600' : 'text-yellow-600'}`}>
+                                      {kycStatus.isComplete ? '✓ Complete' : '⚠ Incomplete'}
+                                    </p>
+                                  </div>
+                                  {kycStatus.kycCompleted && kycStatus.completedAt && (
+                                    <div className="text-right">
+                                      <p className="text-xs text-gray-500">Completed</p>
+                                      <p className="text-xs text-gray-600">
+                                        {new Date(kycStatus.completedAt).toLocaleDateString()}
+                                      </p>
+                                    </div>
+                                  )}
+                                </div>
+
+                                {/* Unit Customer Status */}
+                                {kycStatus.hasUnitCustomer !== undefined && (
+                                  <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                                    <label className="block text-sm font-medium text-gray-700 mb-1">Unit Customer</label>
+                                    <p className="text-gray-900">
+                                      {kycStatus.hasUnitCustomer ? (
+                                        <span className="text-green-600 font-semibold">✓ Linked</span>
+                                      ) : (
+                                        <span className="text-gray-500">Not linked</span>
+                                      )}
+                                    </p>
+                                    {kycStatus.unitCustomerId && (
+                                      <p className="text-xs text-gray-600 mt-1 font-mono">ID: {kycStatus.unitCustomerId}</p>
+                                    )}
+                                    {kycStatus.unitCustomer && typeof kycStatus.unitCustomer === 'object' && (
+                                      <div className="mt-2 space-y-1 text-xs text-gray-700">
+                                        {kycStatus.unitCustomer.type && (
+                                          <p>Type: <span className="font-medium">{kycStatus.unitCustomer.type}</span></p>
+                                        )}
+                                        {kycStatus.unitCustomer.status && (
+                                          <p>Status: <span className="font-medium">{kycStatus.unitCustomer.status}</span></p>
+                                        )}
+                                        {kycStatus.unitCustomer.createdAt && (
+                                          <p>Created: <span className="font-medium">{new Date(kycStatus.unitCustomer.createdAt).toLocaleDateString()}</span></p>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+
+                                {/* Unit Account Information */}
+                                {(kycStatus.unitAccount || kycStatus.unitAccounts || kycStatus.hasUnitAccount) && (
+                                  <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-lg">
+                                    <div className="flex items-center justify-between mb-3">
+                                      <h4 className="text-sm font-semibold text-emerald-900">Unit Bank Account</h4>
+                                    </div>
+                                    {Array.isArray(kycStatus.unitAccounts) && kycStatus.unitAccounts.length > 0 ? (
+                                      <div className="space-y-3">
+                                        {kycStatus.unitAccounts.map((account, idx) => (
+                                          <div key={idx} className="bg-white p-3 rounded-lg border border-emerald-200">
+                                            {account.id && (
+                                              <p className="text-xs text-gray-600 mb-1">Account ID: <span className="font-mono font-medium">{account.id}</span></p>
+                                            )}
+                                            {account.accountNumber && (
+                                              <p className="text-xs text-gray-600 mb-1">Account Number: <span className="font-mono font-medium">{account.accountNumber}</span></p>
+                                            )}
+                                            {account.routingNumber && (
+                                              <p className="text-xs text-gray-600 mb-1">Routing Number: <span className="font-mono font-medium">{account.routingNumber}</span></p>
+                                            )}
+                                            {account.balance !== undefined && (
+                                              <p className="text-sm text-gray-900 font-semibold">Balance: ${(account.balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</p>
+                                            )}
+                                            {account.availableBalance !== undefined && (
+                                              <p className="text-xs text-gray-600">Available: ${(account.availableBalance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</p>
+                                            )}
+                                            {account.status && (
+                                              <p className="text-xs text-gray-600 mt-1">Status: <span className="font-medium capitalize">{account.status}</span></p>
+                                            )}
+                                            {account.type && (
+                                              <p className="text-xs text-gray-600">Type: <span className="font-medium capitalize">{account.type}</span></p>
+                                            )}
+                                          </div>
+                                        ))}
+                                      </div>
+                                    ) : kycStatus.unitAccount ? (
+                                      <div className="bg-white p-3 rounded-lg border border-emerald-200">
+                                        {kycStatus.unitAccount.id && (
+                                          <p className="text-xs text-gray-600 mb-1">Account ID: <span className="font-mono font-medium">{kycStatus.unitAccount.id}</span></p>
+                                        )}
+                                        {kycStatus.unitAccount.accountNumber && (
+                                          <p className="text-xs text-gray-600 mb-1">Account Number: <span className="font-mono font-medium">{kycStatus.unitAccount.accountNumber}</span></p>
+                                        )}
+                                        {kycStatus.unitAccount.routingNumber && (
+                                          <p className="text-xs text-gray-600 mb-1">Routing Number: <span className="font-mono font-medium">{kycStatus.unitAccount.routingNumber}</span></p>
+                                        )}
+                                        {kycStatus.unitAccount.balance !== undefined && (
+                                          <p className="text-sm text-gray-900 font-semibold">Balance: ${(kycStatus.unitAccount.balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</p>
+                                        )}
+                                        {kycStatus.unitAccount.availableBalance !== undefined && (
+                                          <p className="text-xs text-gray-600">Available: ${(kycStatus.unitAccount.availableBalance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</p>
+                                        )}
+                                        {kycStatus.unitAccount.status && (
+                                          <p className="text-xs text-gray-600 mt-1">Status: <span className="font-medium capitalize">{kycStatus.unitAccount.status}</span></p>
+                                        )}
+                                        {kycStatus.unitAccount.type && (
+                                          <p className="text-xs text-gray-600">Type: <span className="font-medium capitalize">{kycStatus.unitAccount.type}</span></p>
+                                        )}
+                                      </div>
+                                    ) : kycStatus.hasUnitAccount && (
+                                      <div className="bg-white p-3 rounded-lg border border-emerald-200">
+                                        {kycStatus.unitAccountId && (
+                                          <p className="text-xs text-gray-600 mb-1">Account ID: <span className="font-mono font-medium">{kycStatus.unitAccountId}</span></p>
+                                        )}
+                                        {kycStatus.unitBalance !== undefined && (
+                                          <p className="text-sm text-gray-900 font-semibold">Balance: ${(kycStatus.unitBalance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</p>
+                                        )}
+                                        {kycStatus.unitAvailable !== undefined && (
+                                          <p className="text-xs text-gray-600">Available: ${(kycStatus.unitAvailable || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</p>
+                                        )}
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+
+                                {/* Profile Verification Details */}
+                                {kycStatus.profile && (
+                                  <div className="p-3 bg-gray-50 border border-gray-200 rounded-lg">
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">Profile Verification</label>
+                                    <div className="grid grid-cols-2 gap-2">
+                                      {kycStatus.profile.hasDateOfBirth !== undefined && (
+                                        <div className="flex items-center gap-2 text-sm">
+                                          {kycStatus.profile.hasDateOfBirth ? (
+                                            <CheckCircle className="w-4 h-4 text-green-600" />
+                                          ) : (
+                                            <X className="w-4 h-4 text-red-500" />
+                                          )}
+                                          <span className={kycStatus.profile.hasDateOfBirth ? 'text-gray-900' : 'text-gray-500'}>
+                                            Date of Birth
+                                          </span>
+                                        </div>
+                                      )}
+                                      {kycStatus.profile.hasPhone !== undefined && (
+                                        <div className="flex items-center gap-2 text-sm">
+                                          {kycStatus.profile.hasPhone ? (
+                                            <CheckCircle className="w-4 h-4 text-green-600" />
+                                          ) : (
+                                            <X className="w-4 h-4 text-red-500" />
+                                          )}
+                                          <span className={kycStatus.profile.hasPhone ? 'text-gray-900' : 'text-gray-500'}>
+                                            Phone
+                                          </span>
+                                        </div>
+                                      )}
+                                      {kycStatus.profile.hasSSN !== undefined && (
+                                        <div className="flex items-center gap-2 text-sm">
+                                          {kycStatus.profile.hasSSN ? (
+                                            <CheckCircle className="w-4 h-4 text-green-600" />
+                                          ) : (
+                                            <X className="w-4 h-4 text-red-500" />
+                                          )}
+                                          <span className={kycStatus.profile.hasSSN ? 'text-gray-900' : 'text-gray-500'}>
+                                            SSN {kycStatus.profile.ssnMasked && `(${kycStatus.profile.ssnMasked})`}
+                                          </span>
+                                        </div>
+                                      )}
+                                      {kycStatus.profile.hasPassport !== undefined && (
+                                        <div className="flex items-center gap-2 text-sm">
+                                          {kycStatus.profile.hasPassport ? (
+                                            <CheckCircle className="w-4 h-4 text-green-600" />
+                                          ) : (
+                                            <X className="w-4 h-4 text-red-500" />
+                                          )}
+                                          <span className={kycStatus.profile.hasPassport ? 'text-gray-900' : 'text-gray-500'}>
+                                            Passport
+                                          </span>
+                                        </div>
+                                      )}
+                                      {kycStatus.profile.hasOccupation !== undefined && (
+                                        <div className="flex items-center gap-2 text-sm">
+                                          {kycStatus.profile.hasOccupation ? (
+                                            <CheckCircle className="w-4 h-4 text-green-600" />
+                                          ) : (
+                                            <X className="w-4 h-4 text-red-500" />
+                                          )}
+                                          <span className={kycStatus.profile.hasOccupation ? 'text-gray-900' : 'text-gray-500'}>
+                                            Occupation
+                                          </span>
+                                        </div>
+                                      )}
+                                      {kycStatus.profile.hasAnnualIncome !== undefined && (
+                                        <div className="flex items-center gap-2 text-sm">
+                                          {kycStatus.profile.hasAnnualIncome ? (
+                                            <CheckCircle className="w-4 h-4 text-green-600" />
+                                          ) : (
+                                            <X className="w-4 h-4 text-red-500" />
+                                          )}
+                                          <span className={kycStatus.profile.hasAnnualIncome ? 'text-gray-900' : 'text-gray-500'}>
+                                            Annual Income
+                                          </span>
+                                        </div>
+                                      )}
+                                      {kycStatus.profile.hasSourceOfIncome !== undefined && (
+                                        <div className="flex items-center gap-2 text-sm">
+                                          {kycStatus.profile.hasSourceOfIncome ? (
+                                            <CheckCircle className="w-4 h-4 text-green-600" />
+                                          ) : (
+                                            <X className="w-4 h-4 text-red-500" />
+                                          )}
+                                          <span className={kycStatus.profile.hasSourceOfIncome ? 'text-gray-900' : 'text-gray-500'}>
+                                            Source of Income
+                                          </span>
+                                        </div>
+                                      )}
+                                      {kycStatus.profile.hasAddress !== undefined && (
+                                        <div className="flex items-center gap-2 text-sm">
+                                          {kycStatus.profile.hasAddress ? (
+                                            <CheckCircle className="w-4 h-4 text-green-600" />
+                                          ) : (
+                                            <X className="w-4 h-4 text-red-500" />
+                                          )}
+                                          <span className={kycStatus.profile.hasAddress ? 'text-gray-900' : 'text-gray-500'}>
+                                            Address
+                                          </span>
+                                        </div>
+                                      )}
+                                    </div>
+                                  </div>
+                                )}
+
+                                {/* Missing Fields */}
+                                {kycStatus.missingFields && kycStatus.missingFields.length > 0 && (
+                                  <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">Missing Fields</label>
+                                    <div className="flex flex-wrap gap-2">
+                                      {kycStatus.missingFields.map((field, index) => (
+                                        <span key={index} className="px-2 py-1 bg-yellow-100 text-yellow-800 text-xs rounded">
+                                          {getFieldLabel(field)}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  </div>
+                                )}
+
+                                {/* Additional Unit Details */}
+                                {kycStatus.unitCustomer && typeof kycStatus.unitCustomer === 'object' && Object.keys(kycStatus.unitCustomer).length > 0 && (
+                                  <div className="p-3 bg-purple-50 border border-purple-200 rounded-lg">
+                                    <label className="block text-sm font-medium text-gray-700 mb-2">Unit Customer Details</label>
+                                    <div className="space-y-1 text-xs text-gray-700">
+                                      {Object.entries(kycStatus.unitCustomer).map(([key, value]) => {
+                                        if (key === 'id' || key === 'unitCustomerId') return null; // Already shown above
+                                        if (value === null || value === undefined) return null;
+                                        return (
+                                          <div key={key} className="flex justify-between">
+                                            <span className="font-medium capitalize">{key.replace(/([A-Z])/g, ' $1').trim()}:</span>
+                                            <span className="text-gray-900">
+                                              {typeof value === 'boolean' ? (value ? 'Yes' : 'No') :
+                                               typeof value === 'object' ? JSON.stringify(value) :
+                                               String(value)}
+                                            </span>
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                          )}
+
+                          {kycStatusLoading && (
+                            <div className="text-center py-6">
+                              <Loader2 className="w-6 h-6 animate-spin text-gray-400 mx-auto" />
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  )}
+                  {openPanel === 'bank' && (
+                    <div className="space-y-6">
+                      <p className="text-gray-600 mb-4">Connect your bank account securely via Plaid.</p>
+                      <div className="space-y-4">
+                        <Button
+                          onClick={() => setShowBankConnectionModal(true)}
+                          className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-semibold"
+                        >
+                          <CreditCard className="w-5 h-5 mr-2" />
+                          Connect Bank Account
+                        </Button>
+
+                        {shouldOpenPlaid && (
+                          <div ref={plaidLinkRef} style={{ display: 'none' }}>
+                            <PlaidLink 
+                              onSuccess={async (...args) => {
+                                await handlePlaidSuccess(...args);
+                                setShouldOpenPlaid(false);
+                                try { await refetchUserPlaid(); } catch {}
+                                try { await refetchUserTransactions(); } catch {}
+                                try { await refetchAllFinancialData(); } catch {}
+                              }} 
+                              onError={(error) => {
+                                handlePlaidError(error);
+                                setShouldOpenPlaid(false);
+                              }}
+                            />
+                          </div>
+                        )}
+
+                        {/* Connected Accounts Summary */}
+                        <div className="mt-4">
+                          <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg mb-4">
+                            <div className="text-sm text-gray-600">
+                              {userPlaidLoading ? 'Loading accounts…' : `${userPlaidAccounts?.length || 0} bank account${(userPlaidAccounts?.length||0) !== 1 ? 's' : ''} connected`}
+                            </div>
+                            <div className="text-sm font-semibold text-gray-900">
+                              Total Balance: ${ (userPlaidTotal || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }) }
+                            </div>
+                          </div>
+
+                          {userPlaidError && (
+                            <div className="mt-2 p-3 bg-red-50 border border-red-200 rounded-lg">
+                              <div className="text-sm text-red-600">Failed to load accounts: {userPlaidError}</div>
+                            </div>
+                          )}
+
+                          {userPlaidAccounts && userPlaidAccounts.length > 0 ? (
+                            <div className="space-y-3">
+                              {userPlaidAccounts.map((account, idx) => (
+                                <div key={account.account_id || account.id || idx} className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow">
+                                  <div className="flex items-start justify-between">
+                                    <div className="flex-1 min-w-0">
+                                      <div className="flex items-center gap-3 mb-2">
+                                        <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+                                          <Building2 className="w-5 h-5 text-blue-600" />
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                          <div className="font-semibold text-gray-900 truncate">
+                                            {account.institution_name || account.institution?.name || 'Bank'}
+                                          </div>
+                                          <div className="text-sm text-gray-600 truncate">
+                                            {account.name || account.account_name || 'Account'}
+                                          </div>
+                                        </div>
+                                      </div>
+                                      
+                                      <div className="grid grid-cols-2 gap-4 mt-3">
+                                        <div>
+                                          <div className="text-xs text-gray-500 uppercase tracking-wide">Account Type</div>
+                                          <div className="text-sm font-medium text-gray-900 capitalize">
+                                            {account.type || 'Unknown'} {account.subtype ? `• ${account.subtype}` : ''}
+                                          </div>
+                                        </div>
+                                        <div>
+                                          <div className="text-xs text-gray-500 uppercase tracking-wide">Account Number</div>
+                                          <div className="text-sm font-medium text-gray-900">
+                                            {(() => {
+                                              const isNumeric = (str) => str && /^\d+$/.test(str.toString());
+                                              const extractLastFourDigits = (str) => {
+                                                if (!str) return null;
+                                                const digits = str.toString().match(/\d/g);
+                                                if (digits && digits.length >= 4) {
+                                                  return digits.slice(-4).join('');
+                                                }
+                                                return null;
+                                              };
+                                              let lastFour = null;
+                                              if (account.mask && isNumeric(account.mask)) {
+                                                lastFour = account.mask.toString().slice(-4);
+                                              } else if (account.account_number) {
+                                                lastFour = extractLastFourDigits(account.account_number.toString());
+                                              } else if (account.account_id) {
+                                                lastFour = extractLastFourDigits(account.account_id.toString());
+                                              }
+                                              if (lastFour) {
+                                                return `**** ${lastFour}`;
+                                              }
+                                              return '**** 0000';
+                                            })()}
+                                          </div>
+                                        </div>
+                                      </div>
+
+                                      <div className="grid grid-cols-2 gap-4 mt-3">
+                                        <div>
+                                          <div className="text-xs text-gray-500 uppercase tracking-wide">Current Balance</div>
+                                          <div className="text-lg font-bold text-gray-900">
+                                            ${(account.balances?.current || account.current_balance || account.balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                          </div>
+                                        </div>
+                                        <div>
+                                          <div className="text-xs text-gray-500 uppercase tracking-wide">Available Balance</div>
+                                          <div className="text-lg font-bold text-green-600">
+                                            ${(account.balances?.available || account.available_balance || account.balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
+                                          </div>
+                                        </div>
+                                      </div>
+
+                                      {account.is_active !== undefined && (
+                                        <div className="mt-3">
+                                          <div className="text-xs text-gray-500 uppercase tracking-wide">Status</div>
+                                          <div className="flex items-center gap-2">
+                                            <div className={`w-2 h-2 rounded-full ${account.is_active ? 'bg-green-500' : 'bg-red-500'}`}></div>
+                                            <span className="text-sm font-medium text-gray-900">
+                                              {account.is_active ? 'Active' : 'Inactive'}
+                                            </span>
+                                          </div>
+                                        </div>
+                                      )}
+                                    </div>
+
+                                    <div className="ml-4 flex flex-col gap-2">
+                                      <button
+                                        onClick={async () => {
+                                          if (!window.confirm(`Are you sure you want to disconnect ${account.institution_name || account.institution?.name || 'this bank account'}?`)) return;
+                                          try {
+                                            let plaidItemId = account.item_id || null;
+                                            if (!plaidItemId) {
+                                              const itemsRes = await PlaidService.getItems();
+                                              let items = [];
+                                              const raw = itemsRes?.data;
+                                              if (Array.isArray(raw)) items = raw;
+                                              else if (Array.isArray(raw?.items)) items = raw.items;
+                                              else if (Array.isArray(raw?.data)) items = raw.data;
+                                              else if (Array.isArray(itemsRes?.items)) items = itemsRes.items;
+                                              else items = [];
+
+                                              const instName = account.institution_name || account.institution?.name || '';
+                                              let match = Array.isArray(items) ? items.find(it => (it.institution_name || it.name || it.institution?.name) === instName) : null;
+                                              if (!match && Array.isArray(items)) {
+                                                const targetAccountId = account.account_id || account.id || '';
+                                                match = items.find(it => Array.isArray(it.accounts) && it.accounts.some(a => (a.account_id || a.id) === targetAccountId));
+                                              }
+                                              plaidItemId = match?.item_id || match?.id || null;
+                                            }
+                                            
+                                            if (!plaidItemId) {
+                                              return toast.error('Missing Plaid item id for this connection. Please refresh and try again.');
+                                            }
+
+                                            const res = await PlaidService.removeItem(plaidItemId);
+                                            if (res.success) {
+                                              toast.success('Bank account disconnected successfully');
+                                              try { await refetchUserPlaid(); } catch {}
+                                              try { window.dispatchEvent(new CustomEvent('ankfin:transactions:refresh')); } catch {}
+                                            } else {
+                                              toast.error(res.error || 'Failed to disconnect account');
+                                            }
+                                          } catch (e) {
+                                            toast.error(e?.response?.data?.message || e?.message || 'Failed to disconnect account');
+                                          }
+                                        }}
+                                        className="px-3 py-2 text-xs font-medium rounded-lg bg-red-50 text-red-600 hover:bg-red-100 border border-red-200 transition-colors"
+                                      >
+                                        Disconnect
+                                      </button>
+                                    </div>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          ) : !userPlaidLoading ? (
+                            <div className="mt-4 p-6 text-center bg-gray-50 rounded-xl border-2 border-dashed border-gray-300">
+                              <Building2 className="w-12 h-12 text-gray-400 mx-auto mb-3" />
+                              <div className="text-sm text-gray-500">No bank accounts connected yet</div>
+                              <div className="text-xs text-gray-400 mt-1">Connect your first bank account to get started</div>
+                            </div>
+                          ) : (
+                            <div className="text-center py-6">
+                              <Loader2 className="w-6 h-6 animate-spin text-gray-400 mx-auto" />
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  {openPanel === 'activity' && (
+                    <div className="space-y-6">
+                      <div className="space-y-4">
+                        {(() => {
+                          const dynamicActivity = generateRecentActivity();
+                          return dynamicActivity.length === 0 ? (
+                            <div className="text-center py-6">
+                              <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                                <Clock className="w-6 h-6 text-gray-400" />
+                              </div>
+                              <h3 className="text-base font-semibold text-gray-900 mb-1">No recent activity</h3>
+                              <p className="text-sm text-gray-500">Your recent actions will appear here</p>
+                            </div>
+                          ) : (
+                            dynamicActivity.map((activity) => {
+                              const IconComponent = activity.icon;
+                              const bgColor = activity.color === 'purple' ? 'bg-gradient-to-r from-purple-600 to-purple-800' : 
+                                             activity.color === 'blue' ? 'bg-blue-500' : 
+                                             activity.color === 'green' ? 'bg-green-500' : 'bg-gray-500';
+                              
+                              return (
+                                <div key={activity.id} className="flex items-center gap-3">
+                                  <div className={`w-8 h-8 ${bgColor} rounded-full flex items-center justify-center`}>
+                                    <IconComponent className="w-4 h-4 text-white" />
+                                  </div>
+                                  <div className="flex-1">
+                                    <div className="font-semibold text-gray-900 text-sm">{activity.title}</div>
+                                    <div className="text-xs text-gray-500">{activity.description}</div>
+                                  </div>
+                                  <div className="text-xs text-gray-500">{activity.timestamp}</div>
+                                </div>
+                              );
+                            })
+                          );
+                        })()}
+                      </div>
+                    </div>
+                  )}
+                  {openPanel === 'security' && (
+                    <div className="space-y-6">
+                      <div className="space-y-3">
+                        {/* Last Login Card */}
+                        <div className="bg-purple-50 border border-purple-200 rounded-xl p-3">
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <div className="font-semibold text-gray-900 text-sm">Last Login</div>
+                              <div className="text-xs text-gray-600 mt-1">
+                                {user?.lastLogin ? new Date(user.lastLogin).toLocaleDateString('en-US', {
+                                  year: 'numeric',
+                                  month: 'numeric',
+                                  day: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit'
+                                }) : user?.last_login ? new Date(user.last_login).toLocaleDateString('en-US', {
+                                  year: 'numeric',
+                                  month: 'numeric',
+                                  day: 'numeric',
+                                  hour: '2-digit',
+                                  minute: '2-digit'
+                                }) : 'Just now'}
+                              </div>
+                            </div>
+                            <Calendar className="w-5 h-5 text-purple-600" />
+                          </div>
+                        </div>
+
+                        {/* Password Reset Card */}
+                        <div className="bg-blue-50 border border-blue-200 rounded-xl p-3">
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <div className="font-semibold text-gray-900 text-sm">Password</div>
+                              <div className="text-xs text-gray-600 mt-1">
+                                {user?.passwordChangedAt ? 
+                                  `Last changed ${new Date(user.passwordChangedAt).toLocaleDateString('en-US', {
+                                    year: 'numeric',
+                                    month: 'long',
+                                    day: 'numeric'
+                                  })}` : 
+                                  user?.password_changed_at ? 
+                                    `Last changed ${new Date(user.password_changed_at).toLocaleDateString('en-US', {
+                                      year: 'numeric',
+                                      month: 'long',
+                                      day: 'numeric'
+                                    })}` :
+                                    'Password set during registration'
+                                }
+                              </div>
+                            </div>
+                            <button 
+                              onClick={() => setIsPasswordResetOpen(true)}
+                              className="px-3 py-1.5 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md text-xs font-medium"
+                            >
+                              Change Password
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Two-Factor Authentication */}
+                        <div className="bg-gray-100 rounded-xl p-3">
+                          <div className="flex items-center gap-3">
+                            <div className="w-7 h-7 bg-purple-600 rounded-full flex items-center justify-center">
+                              <Shield className="w-3.5 h-3.5 text-white" />
+                            </div>
+                            <div className="flex-1">
+                              <div className="font-semibold text-gray-900 text-sm">Two-Factor Authentication</div>
+                              <div className="text-xs text-gray-500">Add an extra layer of security to your account</div>
+                            </div>
+                            <button
+                              onClick={handleToggle2FA}
+                              disabled={twoFactorLoading}
+                              className={`relative inline-flex h-6 w-11 items-center rounded-full overflow-hidden transition-colors cursor-pointer ${
+                                twoFactorEnabled ? 'bg-blue-600' : 'bg-gray-300'
+                              } ${twoFactorLoading ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                              aria-label="Toggle Two-Factor Authentication"
+                            >
+                              {twoFactorLoading ? (
+                                <Loader2 className="w-4 h-4 text-white animate-spin absolute left-1/2 top-1/2 transform -translate-x-1/2 -translate-y-1/2" />
+                              ) : (
+                                <span
+                                  className={`inline-block h-6 w-6 transform rounded-full bg-white transition-transform ${
+                                    twoFactorEnabled ? 'translate-x-[20px]' : 'translate-x-0'
+                                  }`}
+                                />
+                              )}
+                            </button>
+                          </div>
+                        </div>
+
+                        {/* Delete Account Card */}
+                        <div className="bg-red-50 border border-red-200 rounded-xl p-3">
+                          <div className="flex items-center justify-between">
+                            <div>
+                              <div className="font-semibold text-gray-900 text-sm">Delete Account</div>
+                              <div className="text-xs text-gray-600 mt-1">
+                                Permanently delete your account and all associated data
+                              </div>
+                            </div>
+                            <button 
+                              onClick={() => setIsDeleteAccountOpen(true)}
+                              className="px-3 py-1.5 bg-gradient-to-r from-red-600 to-red-800 text-white rounded-lg hover:from-red-700 hover:to-red-900 transition-all shadow-sm hover:shadow-md text-xs font-medium"
+                            >
+                              Delete Account
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  {openPanel === 'account' && (
+                    <div className="space-y-6">
+                      {/* Subscription Details */}
+                      <div className="bg-white rounded-xl p-6 border border-gray-200">
+                        <div className="mb-4">
+                          <h3 className="text-base font-bold text-gray-900 mb-1">Subscription</h3>
+                          <p className="text-xs text-gray-500">Manage your subscription plan</p>
+                        </div>
+                        
+                        <div className="bg-gradient-to-r from-purple-50 to-indigo-50 rounded-xl p-4 mb-4 border border-purple-100">
+                          <div className="flex items-center justify-between mb-3">
+                            <div>
+                              <div className="text-xs text-gray-500 mb-1">Current Plan</div>
+                              <div className="text-xl font-bold text-gray-900 capitalize">
+                                {(user?.subscriptionTier || user?.subscription_tier || 'Free').charAt(0).toUpperCase() + (user?.subscriptionTier || user?.subscription_tier || 'Free').slice(1)}
+                              </div>
+                            </div>
+                            <div className="text-right">
+                              <div className="text-xs text-gray-500 mb-1">Status</div>
+                              <div className={`text-sm font-semibold ${
+                                (user?.subscriptionTier || user?.subscription_tier) === 'free' || !(user?.subscriptionTier || user?.subscription_tier)
+                                  ? 'text-gray-600' 
+                                  : 'text-green-600'
+                              }`}>
+                                {(user?.subscriptionTier || user?.subscription_tier) === 'free' || !(user?.subscriptionTier || user?.subscription_tier)
+                                  ? 'Active' 
+                                  : 'Active'}
+                              </div>
+                            </div>
+                          </div>
+                          
+                          {(user?.subscriptionExpiresAt || user?.subscription_expires_at) && (
+                            <div className="mt-3 pt-3 border-t border-purple-200">
+                              <div className="text-xs text-gray-500 mb-1">Expires</div>
+                              <div className="text-sm font-medium text-gray-900">
+                                {new Date(user.subscriptionExpiresAt || user.subscription_expires_at).toLocaleDateString('en-US', { 
+                                  year: 'numeric', 
+                                  month: 'long', 
+                                  day: 'numeric' 
+                                })}
+                              </div>
+                            </div>
+                          )}
+                          
+                          {!(user?.subscriptionTier || user?.subscription_tier) || (user?.subscriptionTier || user?.subscription_tier) === 'free' ? (
+                            <div className="mt-3 pt-3 border-t border-purple-200">
+                              <div className="text-xs text-gray-500 mb-1">Expires</div>
+                              <div className="text-sm font-medium text-gray-900">Never</div>
+                            </div>
+                          ) : null}
+                        </div>
+                        
+                        {(user?.subscriptionId || user?.subscription_id) && (
+                          <div className="mb-4 p-3 bg-gray-50 rounded-lg border border-gray-200">
+                            <div className="text-xs text-gray-500 mb-1">Subscription ID</div>
+                            <div className="text-sm font-mono text-gray-900">{user.subscriptionId || user.subscription_id}</div>
+                          </div>
+                        )}
+                        
+                        {(user?.stripeCustomerId || user?.stripe_customer_id) && (
+                          <div className="mb-4 p-3 bg-gray-50 rounded-lg border border-gray-200">
+                            <div className="text-xs text-gray-500 mb-1">Stripe Customer ID</div>
+                            <div className="text-sm font-mono text-gray-900">{user.stripeCustomerId || user.stripe_customer_id}</div>
+                          </div>
+                        )}
+                        
+                        {((user?.subscriptionTier || user?.subscription_tier) === 'free' || !(user?.subscriptionTier || user?.subscription_tier)) && (
+                          <>
+                            <p className="text-sm text-gray-600 mb-4">
+                              Upgrade to unlock AI autopilot, unlimited buckets, and premium features.
+                            </p>
+                            <button 
+                              onClick={() => window.location.href = '/pricing'}
+                              className="w-full bg-gradient-to-r from-purple-600 to-purple-800 text-white font-semibold py-2.5 px-6 rounded-xl hover:from-purple-700 hover:to-purple-900 transition-all shadow-lg hover:shadow-xl text-sm"
+                            >
+                              Upgrade Plan
+                            </button>
+                          </>
+                        )}
+                        
+                        {user?.subscriptionTier && user.subscriptionTier !== 'free' && user.subscriptionTier !== 'Free' && (
+                          <div className="space-y-3">
+                            <button 
+                              onClick={() => window.location.href = '/pricing'}
+                              className="w-full bg-gray-100 text-gray-700 font-semibold py-2.5 px-6 rounded-xl hover:bg-gray-200 transition-all text-sm"
+                            >
+                              Manage Subscription
+                            </button>
+                            <p className="text-xs text-gray-500 text-center">
+                              Visit the pricing page to manage or cancel your subscription
+                            </p>
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Account Actions */}
+                      <div className="bg-white rounded-xl p-6 border border-gray-200">
+                        <div className="mb-4">
+                          <h3 className="text-base font-bold text-gray-900 mb-1">Account Actions</h3>
+                          <p className="text-xs text-gray-500">Manage your session and account</p>
+                        </div>
+                        <button
+                          onClick={handleLogout}
+                          disabled={isLoggingOut}
+                          className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-gradient-to-r from-red-600 to-red-700 text-white rounded-xl hover:from-red-700 hover:to-red-800 transition-all shadow-sm hover:shadow-md text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          <LogOut className="w-4 h-4" />
+                          {isLoggingOut ? 'Logging out...' : 'Logout'}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
 
-        {/* User Details Section */}
+        {/* User Details Center Modal */}
+        {openUserDetailsModal && createPortal(
+          <AnimatePresence>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
+              onClick={() => setOpenUserDetailsModal(false)}
+            >
+              <motion.div
+                initial={{ scale: 0.95, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                exit={{ scale: 0.95, opacity: 0 }}
+                className="bg-white rounded-2xl w-full max-w-4xl max-h-[90vh] overflow-hidden shadow-2xl flex"
+                onClick={(e) => e.stopPropagation()}
+              >
+                {/* Main Content Area */}
+                <div className="flex-1 p-6 overflow-y-auto">
+                  <div className="flex items-center justify-between mb-6">
+                    <h2 className="text-2xl font-bold text-gray-900">User Details</h2>
+                    <button
+                      onClick={() => setOpenUserDetailsModal(false)}
+                      className="text-gray-400 hover:text-gray-600 transition-colors"
+                    >
+                      <X className="w-6 h-6" />
+                    </button>
+                  </div>
+                  
+                  {/* User Details content will be added here - showing sequentially beside main content */}
+                  <div className="space-y-6">
+                    {/* This will show the user details form */}
+                    <p className="text-gray-600">User details editing will appear here with sequential options beside it</p>
+                  </div>
+                </div>
+                
+                {/* Sequential Update Options Sidebar */}
+                {userDetailsStep && (
+                  <motion.div
+                    initial={{ x: 100, opacity: 0 }}
+                    animate={{ x: 0, opacity: 1 }}
+                    className="w-80 border-l border-gray-200 bg-gray-50 p-6 overflow-y-auto"
+                  >
+                    <h3 className="text-lg font-semibold text-gray-900 mb-4">Update Options</h3>
+                    {/* Sequential update options will appear here */}
+                  </motion.div>
+                )}
+              </motion.div>
+            </motion.div>
+          </AnimatePresence>,
+          document.body
+        )}
+
+        {/* OLD SECTIONS - These will be moved to side panels */}
+        {/* User Details Section - TO BE MOVED TO MODAL */}
+        {false && (
         <div className="bg-white rounded-2xl p-6 mb-4 shadow-sm border border-gray-100">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-bold text-gray-900">User Details</h2>
@@ -2364,34 +3861,66 @@ export default function User() {
                 <label className="block text-sm font-medium text-gray-700 mb-1">Financial Goals</label>
                 {isEditingProfile ? (
                   <div className="space-y-2">
-                    {['vacation', 'house', 'retirement', 'education', 'emergency'].map(goal => (
-                      <label key={goal} className="flex items-center gap-2">
+                    {[
+                      { value: 'vacation', label: 'Vacation' },
+                      { value: 'house', label: 'House' },
+                      { value: 'retirement', label: 'Retirement' },
+                      { value: 'education', label: 'Education' },
+                      { value: 'emergency', label: 'Emergency Fund' },
+                      { value: 'investment', label: 'Investment' },
+                      { value: 'debt_payoff', label: 'Debt Payoff' },
+                      { value: 'emergency_fund', label: 'Emergency Fund' }
+                    ].map(({ value, label }) => (
+                      <label key={value} className="flex items-center gap-2">
                         <input
                           type="checkbox"
-                          checked={profileData.financialGoals.includes(goal)}
+                          checked={profileData.financialGoals.includes(value)}
                           onChange={(e) => {
                             if (e.target.checked) {
                               setProfileData(prev => ({ 
                                 ...prev, 
-                                financialGoals: [...prev.financialGoals, goal] 
+                                financialGoals: [...prev.financialGoals, value] 
                               }));
                             } else {
                               setProfileData(prev => ({ 
                                 ...prev, 
-                                financialGoals: prev.financialGoals.filter(g => g !== goal) 
+                                financialGoals: prev.financialGoals.filter(g => g !== value) 
                               }));
                             }
                           }}
                           className="rounded border-gray-300 text-purple-600 focus:ring-purple-500"
                         />
-                        <span className="text-sm text-gray-700 capitalize">{goal}</span>
+                        <span className="text-sm text-gray-700">{label}</span>
                       </label>
                     ))}
                   </div>
                 ) : (
                   <p className="text-gray-900">
                     {profileData.financialGoals && profileData.financialGoals.length > 0 
-                      ? profileData.financialGoals.map(goal => goal.charAt(0).toUpperCase() + goal.slice(1)).join(', ')
+                      ? profileData.financialGoals.map(goal => {
+                          // Map JSON values to readable text
+                          const goalMap = {
+                            'vacation': 'Vacation',
+                            'house': 'House',
+                            'retirement': 'Retirement',
+                            'education': 'Education',
+                            'emergency': 'Emergency Fund',
+                            'investment': 'Investment',
+                            'debt_payoff': 'Debt Payoff',
+                            'emergency_fund': 'Emergency Fund'
+                          };
+                          
+                          // If not in map, format it: replace underscores with spaces and capitalize
+                          if (goalMap[goal]) {
+                            return goalMap[goal];
+                          }
+                          
+                          // Fallback: format the goal name
+                          return goal
+                            .split('_')
+                            .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
+                            .join(' ');
+                        }).join(', ')
                       : 'No goals set'
                     }
                   </p>
@@ -2628,9 +4157,13 @@ export default function User() {
             </div>
           </div>
         </div>
+        )}
 
-        {/* Unit KYC Details Section - Separate Card */}
-        {isAuthenticated && (
+        {/* OLD SECTIONS REMOVED - All functionality moved to settings panel */}
+        {false && (
+          <>
+          {/* Unit KYC Details Section - Separate Card */}
+          {isAuthenticated && (
           <div className="bg-white rounded-2xl p-6 mb-4 shadow-sm border border-gray-100">
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-lg font-bold text-gray-900">Unit KYC Details</h2>
@@ -2752,22 +4285,112 @@ export default function User() {
 
                   {/* Unit Customer Status */}
                   {kycStatus.hasUnitCustomer !== undefined && (
-                    <div>
+                    <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
                       <label className="block text-sm font-medium text-gray-700 mb-1">Unit Customer</label>
                       <p className="text-gray-900">
                         {kycStatus.hasUnitCustomer ? (
-                          <span className="text-green-600">✓ Linked (ID: {kycStatus.unitCustomerId || 'N/A'})</span>
+                          <span className="text-green-600 font-semibold">✓ Linked</span>
                         ) : (
                           <span className="text-gray-500">Not linked</span>
                         )}
                       </p>
+                      {kycStatus.unitCustomerId && (
+                        <p className="text-xs text-gray-600 mt-1 font-mono">ID: {kycStatus.unitCustomerId}</p>
+                      )}
+                      {kycStatus.unitCustomer && typeof kycStatus.unitCustomer === 'object' && (
+                        <div className="mt-2 space-y-1 text-xs text-gray-700">
+                          {kycStatus.unitCustomer.type && (
+                            <p>Type: <span className="font-medium">{kycStatus.unitCustomer.type}</span></p>
+                          )}
+                          {kycStatus.unitCustomer.status && (
+                            <p>Status: <span className="font-medium">{kycStatus.unitCustomer.status}</span></p>
+                          )}
+                          {kycStatus.unitCustomer.createdAt && (
+                            <p>Created: <span className="font-medium">{new Date(kycStatus.unitCustomer.createdAt).toLocaleDateString()}</span></p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Unit Account Information */}
+                  {(kycStatus.unitAccount || kycStatus.unitAccounts || kycStatus.hasUnitAccount) && (
+                    <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-lg">
+                      <div className="flex items-center justify-between mb-3">
+                        <h4 className="text-sm font-semibold text-emerald-900">Unit Bank Account</h4>
+                      </div>
+                      {Array.isArray(kycStatus.unitAccounts) && kycStatus.unitAccounts.length > 0 ? (
+                        <div className="space-y-3">
+                          {kycStatus.unitAccounts.map((account, idx) => (
+                            <div key={idx} className="bg-white p-3 rounded-lg border border-emerald-200">
+                              {account.id && (
+                                <p className="text-xs text-gray-600 mb-1">Account ID: <span className="font-mono font-medium">{account.id}</span></p>
+                              )}
+                              {account.accountNumber && (
+                                <p className="text-xs text-gray-600 mb-1">Account Number: <span className="font-mono font-medium">{account.accountNumber}</span></p>
+                              )}
+                              {account.routingNumber && (
+                                <p className="text-xs text-gray-600 mb-1">Routing Number: <span className="font-mono font-medium">{account.routingNumber}</span></p>
+                              )}
+                              {account.balance !== undefined && (
+                                <p className="text-sm text-gray-900 font-semibold">Balance: ${(account.balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</p>
+                              )}
+                              {account.availableBalance !== undefined && (
+                                <p className="text-xs text-gray-600">Available: ${(account.availableBalance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</p>
+                              )}
+                              {account.status && (
+                                <p className="text-xs text-gray-600 mt-1">Status: <span className="font-medium capitalize">{account.status}</span></p>
+                              )}
+                              {account.type && (
+                                <p className="text-xs text-gray-600">Type: <span className="font-medium capitalize">{account.type}</span></p>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      ) : kycStatus.unitAccount ? (
+                        <div className="bg-white p-3 rounded-lg border border-emerald-200">
+                          {kycStatus.unitAccount.id && (
+                            <p className="text-xs text-gray-600 mb-1">Account ID: <span className="font-mono font-medium">{kycStatus.unitAccount.id}</span></p>
+                          )}
+                          {kycStatus.unitAccount.accountNumber && (
+                            <p className="text-xs text-gray-600 mb-1">Account Number: <span className="font-mono font-medium">{kycStatus.unitAccount.accountNumber}</span></p>
+                          )}
+                          {kycStatus.unitAccount.routingNumber && (
+                            <p className="text-xs text-gray-600 mb-1">Routing Number: <span className="font-mono font-medium">{kycStatus.unitAccount.routingNumber}</span></p>
+                          )}
+                          {kycStatus.unitAccount.balance !== undefined && (
+                            <p className="text-sm text-gray-900 font-semibold">Balance: ${(kycStatus.unitAccount.balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</p>
+                          )}
+                          {kycStatus.unitAccount.availableBalance !== undefined && (
+                            <p className="text-xs text-gray-600">Available: ${(kycStatus.unitAccount.availableBalance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</p>
+                          )}
+                          {kycStatus.unitAccount.status && (
+                            <p className="text-xs text-gray-600 mt-1">Status: <span className="font-medium capitalize">{kycStatus.unitAccount.status}</span></p>
+                          )}
+                          {kycStatus.unitAccount.type && (
+                            <p className="text-xs text-gray-600">Type: <span className="font-medium capitalize">{kycStatus.unitAccount.type}</span></p>
+                          )}
+                        </div>
+                      ) : kycStatus.hasUnitAccount && (
+                        <div className="bg-white p-3 rounded-lg border border-emerald-200">
+                          {kycStatus.unitAccountId && (
+                            <p className="text-xs text-gray-600 mb-1">Account ID: <span className="font-mono font-medium">{kycStatus.unitAccountId}</span></p>
+                          )}
+                          {kycStatus.unitBalance !== undefined && (
+                            <p className="text-sm text-gray-900 font-semibold">Balance: ${(kycStatus.unitBalance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</p>
+                          )}
+                          {kycStatus.unitAvailable !== undefined && (
+                            <p className="text-xs text-gray-600">Available: ${(kycStatus.unitAvailable || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}</p>
+                          )}
+                        </div>
+                      )}
                     </div>
                   )}
 
                   {/* Missing Fields */}
                   {kycStatus.missingFields && kycStatus.missingFields.length > 0 && (
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 mb-1">Missing Fields</label>
+                    <div className="p-3 bg-yellow-50 border border-yellow-200 rounded-lg">
+                      <label className="block text-sm font-medium text-gray-700 mb-2">Missing Fields</label>
                       <div className="flex flex-wrap gap-2">
                         {kycStatus.missingFields.map((field, index) => (
                           <span key={index} className="px-2 py-1 bg-yellow-100 text-yellow-800 text-xs rounded">
@@ -2780,7 +4403,7 @@ export default function User() {
 
                   {/* Profile Details */}
                   {kycStatus.profile && (
-                    <div>
+                    <div className="p-3 bg-gray-50 border border-gray-200 rounded-lg">
                       <label className="block text-sm font-medium text-gray-700 mb-2">Profile Verification</label>
                       <div className="grid grid-cols-2 gap-2">
                         {kycStatus.profile.hasDateOfBirth !== undefined && (
@@ -2867,6 +4490,41 @@ export default function User() {
                             </span>
                           </div>
                         )}
+                        {kycStatus.profile.hasAddress !== undefined && (
+                          <div className="flex items-center gap-2 text-sm">
+                            {kycStatus.profile.hasAddress ? (
+                              <CheckCircle className="w-4 h-4 text-green-600" />
+                            ) : (
+                              <X className="w-4 h-4 text-red-500" />
+                            )}
+                            <span className={kycStatus.profile.hasAddress ? 'text-gray-900' : 'text-gray-500'}>
+                              Address
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Additional Unit Customer Details */}
+                  {kycStatus.unitCustomer && typeof kycStatus.unitCustomer === 'object' && Object.keys(kycStatus.unitCustomer).length > 0 && (
+                    <div className="p-3 bg-purple-50 border border-purple-200 rounded-lg">
+                      <label className="block text-sm font-medium text-gray-700 mb-2">Unit Customer Details</label>
+                      <div className="space-y-1 text-xs text-gray-700">
+                        {Object.entries(kycStatus.unitCustomer).map(([key, value]) => {
+                          if (key === 'id' || key === 'unitCustomerId' || key === 'type' || key === 'status' || key === 'createdAt') return null; // Already shown above
+                          if (value === null || value === undefined) return null;
+                          return (
+                            <div key={key} className="flex justify-between">
+                              <span className="font-medium capitalize">{key.replace(/([A-Z])/g, ' $1').trim()}:</span>
+                              <span className="text-gray-900">
+                                {typeof value === 'boolean' ? (value ? 'Yes' : 'No') :
+                                 typeof value === 'object' ? JSON.stringify(value) :
+                                 String(value)}
+                              </span>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   )}
@@ -3573,6 +5231,10 @@ export default function User() {
           </div>
         </div>
 
+          </>
+        )}
+        {false && (
+          <>
         {/* Subscription Section */}
         <div className="bg-white rounded-2xl p-6 mb-4 shadow-sm border border-gray-100">
           <div className="mb-4">
@@ -3601,6 +5263,10 @@ export default function User() {
           </button>
         </div>
 
+          </>
+        )}
+        {false && (
+          <>
         {/* Security Section */}
         <div className="bg-white rounded-2xl p-6 mb-4 shadow-sm border border-gray-100">
           <div className="flex items-center justify-between mb-4">
@@ -4282,6 +5948,8 @@ export default function User() {
             </motion.div>
           </div>,
           document.body
+        )}
+          </>
         )}
 
         {/* Institution Search Modal */}
