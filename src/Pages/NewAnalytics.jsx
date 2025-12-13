@@ -34,6 +34,12 @@ import { useReceipts } from '../hooks/useReceipts';
 import { useDataRefresh } from '../hooks/useDataRefresh';
 import { toast } from 'react-hot-toast';
 import PageWrapper from '../components/layout/PageWrapper';
+import {
+  getTransactionAmountAbs,
+  isCreditTransaction,
+  isDebitTransaction,
+  isTransferTransaction
+} from '../utils/transactionClassification';
 
 export default function NewAnalytics() {
   // State for data
@@ -149,7 +155,7 @@ export default function NewAnalytics() {
     recentTx.forEach(tx => {
       const amount = Number(tx.amount) || 0;
       const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
-      const isExpense = type === 'debit' || type === 'expense' || type === 'payment' || amount > 0;
+      const isExpense = type === 'debit' || type === 'payment';
       
       if (isExpense && amount > 0) {
         const absAmount = Math.abs(amount);
@@ -211,7 +217,7 @@ export default function NewAnalytics() {
     recentTx.forEach(tx => {
       const amount = Number(tx.amount) || 0;
       const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
-      const isExpense = type === 'debit' || type === 'expense' || type === 'payment' || amount > 0;
+      const isExpense = type === 'debit' || type === 'payment';
       
       if (isExpense && amount > 0) {
         const absAmount = Math.abs(amount);
@@ -260,11 +266,9 @@ export default function NewAnalytics() {
     // Calculate expenses by category for top category
     const categoryMap = new Map();
     const txnExpenses = windowTx.reduce((sum, tx) => {
-      const amount = Number(tx.amount) || 0;
-      const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
-      const isExpense = type === 'debit' || type === 'expense' || type === 'payment' || amount > 0;
-      if (isExpense) {
-        const absAmount = Math.abs(amount);
+      if (isTransferTransaction(tx)) return sum;
+      if (isDebitTransaction(tx)) {
+        const absAmount = getTransactionAmountAbs(tx);
         const category = tx.category || tx.personal_finance_category?.primary || 'Other';
         categoryMap.set(category, (categoryMap.get(category) || 0) + absAmount);
         return sum + absAmount;
@@ -273,36 +277,9 @@ export default function NewAnalytics() {
     }, 0);
     
     const txnIncome = windowTx.reduce((sum, tx) => {
-      const amount = Number(tx.amount) || 0;
-      const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
-      const category = String(tx.category || tx.personal_finance_category?.primary || '').toLowerCase();
-      const description = String(tx.description || tx.merchant || tx.name || '').toLowerCase();
-      
-      // Determine if this is income using robust logic
-      let isIncome = false;
-      
-      // Check transaction type for income indicators
-      if (type === 'income' || type === 'credit' || type === 'deposit' || type === 'refund') {
-        isIncome = true;
-      }
-      // Check category for income indicators
-      else if (category.includes('income') || category.includes('transfer_in') || category.includes('deposit')) {
-        isIncome = true;
-      }
-      // Check description for income keywords
-      else if (description.includes('deposit') || description.includes('salary') || 
-               description.includes('payroll') || description.includes('paycheck') ||
-               description.includes('income') || description.includes('refund') ||
-               description.includes('interest') || description.includes('dividend') ||
-               description.includes('transfer in') || description.includes('credit')) {
-        isIncome = true;
-      }
-      // Fallback: In Plaid, negative amounts often represent income (money coming in)
-      else if (amount < 0 && !type.includes('debit') && !type.includes('payment') && !type.includes('purchase')) {
-        isIncome = true;
-      }
-      
-      return isIncome ? sum + Math.abs(amount) : sum;
+      if (isTransferTransaction(tx)) return sum;
+      if (!isCreditTransaction(tx)) return sum;
+      return sum + getTransactionAmountAbs(tx);
     }, 0);
 
     // Bills (paid/due in selected timeframe) - also track by category
@@ -369,7 +346,7 @@ export default function NewAnalytics() {
     const previousTxnExpenses = previousWindowTx.reduce((sum, tx) => {
       const amount = Number(tx.amount) || 0;
       const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
-      const isExpense = type === 'debit' || type === 'expense' || type === 'payment' || amount > 0;
+      const isExpense = type === 'debit' || type === 'payment';
       return isExpense ? sum + Math.abs(amount) : sum;
     }, 0);
     
@@ -533,10 +510,10 @@ export default function NewAnalytics() {
         let amount = 0;
         
         if (type) {
-          if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase') {
+          if (type === 'debit' || type === 'payment' || type === 'purchase') {
             isExpense = true;
             amount = Math.abs(rawAmount);
-          } else if (!type.includes('income') && !type.includes('credit') && !type.includes('deposit')) {
+          } else if (!type.includes('credit') && !type.includes('deposit')) {
             if (rawAmount >= 0) {
               isExpense = true;
               amount = rawAmount;
@@ -833,10 +810,8 @@ export default function NewAnalytics() {
 
       // Process transactions
       recentTransactions.forEach(tx => {
-        const rawAmount = Number(tx.amount || 0) || 0;
         const date = new Date(tx.date || tx.createdAt || tx.transaction_date);
         const dateKey = date.toISOString().split('T')[0];
-        const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
         
         // Initialize if not exists
         if (!dailyData.has(dateKey)) {
@@ -845,38 +820,15 @@ export default function NewAnalytics() {
           dailyIncome.set(dateKey, 0);
         }
         
-        // Use robust transaction categorization logic
-        let isIncome = false;
-        let isExpense = false;
-        
-        if (type) {
-          if (type === 'income' || type === 'credit' || type === 'deposit') {
-            isIncome = true;
-          } else if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase') {
-            isExpense = true;
-          } else {
-            // Fallback: use amount sign for unknown types
-            if (rawAmount < 0) {
-              isIncome = true; // Negative amount in Plaid often means money coming in
-            } else if (rawAmount > 0) {
-              isExpense = true; // Positive amount often means money going out
-            }
-          }
-        } else {
-          // No type specified, use amount sign
-          if (rawAmount < 0) {
-            isIncome = true;
-          } else if (rawAmount > 0) {
-            isExpense = true;
-          }
-        }
-        
-        if (isIncome) {
-          const incomeAmount = Math.abs(rawAmount);
+        if (isTransferTransaction(tx)) return;
+
+        const absAmount = getTransactionAmountAbs(tx);
+        if (isCreditTransaction(tx)) {
+          const incomeAmount = absAmount;
           dailyIncome.set(dateKey, dailyIncome.get(dateKey) + incomeAmount);
           dailyData.set(dateKey, dailyData.get(dateKey) + incomeAmount);
-        } else if (isExpense) {
-          const expenseAmount = Math.abs(rawAmount);
+        } else if (isDebitTransaction(tx)) {
+          const expenseAmount = absAmount;
           dailyExpenses.set(dateKey, dailyExpenses.get(dateKey) + expenseAmount);
           dailyData.set(dateKey, dailyData.get(dateKey) - expenseAmount);
         }
@@ -961,9 +913,9 @@ export default function NewAnalytics() {
         let isExpense = false;
         
         if (type) {
-          if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase') {
+          if (type === 'debit' || type === 'payment' || type === 'purchase') {
             isExpense = true;
-          } else if (!type.includes('income') && !type.includes('credit') && !type.includes('deposit')) {
+          } else if (!type.includes('credit') && !type.includes('deposit')) {
             if (rawAmount >= 0) {
               isExpense = true;
             }
@@ -1329,45 +1281,13 @@ export default function NewAnalytics() {
                           let monthIncome = 0;
                           let monthExpenses = 0;
                           
-                          // Calculate income from transactions
                           monthTransactions.forEach(tx => {
-                            const amount = Number(tx.amount || 0) || 0;
-                            const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
-                            const category = String(tx.category || tx.personal_finance_category?.primary || '').toLowerCase();
-                            const description = String(tx.description || tx.merchant || tx.name || '').toLowerCase();
-                            
-                            // Determine if this is income using robust logic (same as calculateRealMetrics)
-                            let isIncome = false;
-                            
-                            // Check transaction type for income indicators
-                            if (type === 'income' || type === 'credit' || type === 'deposit' || type === 'refund') {
-                              isIncome = true;
-                            }
-                            // Check category for income indicators
-                            else if (category.includes('income') || category.includes('transfer_in') || category.includes('deposit')) {
-                              isIncome = true;
-                            }
-                            // Check description for income keywords
-                            else if (description.includes('deposit') || description.includes('salary') || 
-                                     description.includes('payroll') || description.includes('paycheck') ||
-                                     description.includes('income') || description.includes('refund') ||
-                                     description.includes('interest') || description.includes('dividend') ||
-                                     description.includes('transfer in') || description.includes('credit')) {
-                              isIncome = true;
-                            }
-                            // Fallback: In Plaid, negative amounts often represent income (money coming in)
-                            else if (amount < 0 && !type.includes('debit') && !type.includes('payment') && !type.includes('purchase')) {
-                              isIncome = true;
-                            }
-                            
-                            if (isIncome) {
-                              monthIncome += Math.abs(amount);
-                            } else {
-                              // Expenses: debit, expense, payment, or positive amounts that aren't income
-                              const isExpense = type === 'debit' || type === 'expense' || type === 'payment' || amount > 0;
-                              if (isExpense) {
-                                monthExpenses += Math.abs(amount);
-                              }
+                            if (isTransferTransaction(tx)) return;
+                            const absAmount = getTransactionAmountAbs(tx);
+                            if (isCreditTransaction(tx)) {
+                              monthIncome += absAmount;
+                            } else if (isDebitTransaction(tx)) {
+                              monthExpenses += absAmount;
                             }
                           });
                           
@@ -1605,20 +1525,12 @@ export default function NewAnalytics() {
                             
                             // Process transactions - ONLY count expenses (same as Budget page)
                             monthTransactions.forEach(tx => {
-                              const rawAmount = parseFloat(tx.amount) || 0;
-                              const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
-                              
-                              if (type === 'income' || type === 'credit' || type === 'deposit') {
-                                monthIncome += Math.abs(rawAmount);
-                              } else if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase') {
-                                monthExpenses += Math.abs(rawAmount);
-                              } else {
-                                // Default logic: negative amounts are income, positive are expenses
-                                if (rawAmount < 0) {
-                                  monthIncome += Math.abs(rawAmount);
-                                } else if (rawAmount > 0) {
-                                  monthExpenses += rawAmount;
-                                }
+                              if (isTransferTransaction(tx)) return;
+                              const absAmount = getTransactionAmountAbs(tx);
+                              if (isCreditTransaction(tx)) {
+                                monthIncome += absAmount;
+                              } else if (isDebitTransaction(tx)) {
+                                monthExpenses += absAmount;
                               }
                             });
                             
@@ -1695,30 +1607,16 @@ export default function NewAnalytics() {
                           
                           // Calculate expenses from transactions (same as Budget page logic)
                           const monthTransactionExpenses = monthTransactions.reduce((sum, tx) => {
-                            const amount = parseFloat(tx.amount) || 0;
-                            const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
-                            
-                            if (type === 'income' || type === 'credit' || type === 'deposit') {
-                              return sum; // Don't count income as expense
-                            } else if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase') {
-                              return sum + Math.abs(amount);
-                            } else {
-                              // Default: positive amounts are expenses
-                              return amount > 0 ? sum + amount : sum;
-                            }
+                            if (isTransferTransaction(tx)) return sum;
+                            if (!isDebitTransaction(tx)) return sum;
+                            return sum + getTransactionAmountAbs(tx);
                           }, 0);
                           
                           // Calculate income from transactions
                           const monthTransactionIncome = monthTransactions.reduce((sum, tx) => {
-                            const amount = parseFloat(tx.amount) || 0;
-                            const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
-                            
-                            if (type === 'income' || type === 'credit' || type === 'deposit') {
-                              return sum + Math.abs(amount);
-                            } else if (amount < 0) {
-                              return sum + Math.abs(amount);
-                            }
-                            return sum;
+                            if (isTransferTransaction(tx)) return sum;
+                            if (!isCreditTransaction(tx)) return sum;
+                            return sum + getTransactionAmountAbs(tx);
                           }, 0);
                           
                           // Calculate bill expenses (same as Budget page)

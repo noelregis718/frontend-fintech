@@ -220,7 +220,7 @@ const CalendarPopup = React.memo(function CalendarPopup({
       const start = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
       const end = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0, 23, 59, 59);
       const monthPlaid = plaidMonthTransactions.filter(tx => {
-        const d = new Date(tx.date || tx.createdAt || tx.transaction_date);
+        const d = new Date(tx.date || tx.createdAt);
         return d >= start && d <= end;
       });
       transactions = [...transactions, ...monthPlaid];
@@ -251,8 +251,8 @@ const CalendarPopup = React.memo(function CalendarPopup({
     
     // Remove duplicates based on id
     const unique = transactions.filter((tx, index, self) => {
-      const key = tx.id || `${tx.date || tx.createdAt || tx.transaction_date}-${tx.amount}-${tx.description || tx.merchant || ''}`;
-      return index === self.findIndex(t => (t.id || `${t.date || t.createdAt || t.transaction_date}-${t.amount}-${t.description || t.merchant || ''}`) === key);
+      const key = tx.id || `${tx.date || tx.createdAt}-${tx.amount}-${tx.description || tx.merchant || ''}`;
+      return index === self.findIndex(t => (t.id || `${t.date || t.createdAt}-${t.amount}-${t.description || t.merchant || ''}`) === key);
     });
     
     console.log('🔍 CalendarPopup: Final allTransactions array:', unique.length, 'transactions');
@@ -440,7 +440,7 @@ const CalendarPopup = React.memo(function CalendarPopup({
     
     // Bills due exactly on this day
       allBills.forEach(bill => {
-        const due = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
+        const due = new Date(bill.dueDate || bill.nextDueDate);
         if (due >= dayStart && due <= dayEnd) {
           const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
           events.push({ kind: 'bill', label: bill.name || 'Bill', amount: amount, color: 'red' });
@@ -462,7 +462,7 @@ const CalendarPopup = React.memo(function CalendarPopup({
     // Transactions on this day (credit = green, debit/expense = red)
     // Always show transactions for the viewed month, regardless of past/current/future
       const txs = allTransactions.filter(tx => {
-        const t = new Date(tx.date || tx.createdAt || tx.transaction_date);
+        const t = new Date(tx.date || tx.createdAt);
         return t >= dayStart && t <= dayEnd;
       });
       txs.forEach(tx => {
@@ -567,7 +567,7 @@ const CalendarPopup = React.memo(function CalendarPopup({
           const monthStart = new Date(currentDate.getFullYear(), currentDate.getMonth(), 1);
           const monthEnd = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0, 23, 59, 59);
           bills = bills.filter(bill => {
-            const due = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
+            const due = new Date(bill.dueDate || bill.nextDueDate);
             return due >= monthStart && due <= monthEnd;
           });
           
@@ -597,7 +597,7 @@ const CalendarPopup = React.memo(function CalendarPopup({
       
         // Count bills due in this month
     const billsCount = allBills.filter(bill => {
-          const due = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
+          const due = new Date(bill.dueDate || bill.nextDueDate);
           return due >= monthStart && due <= monthEnd;
         }).length;
         
@@ -610,7 +610,7 @@ const CalendarPopup = React.memo(function CalendarPopup({
         
     // Count transactions in this month (always show for all months)
         const monthTransactions = allTransactions.filter(tx => {
-          const t = new Date(tx.date || tx.createdAt || tx.transaction_date);
+          const t = new Date(tx.date || tx.createdAt);
           return t >= monthStart && t <= monthEnd;
         });
     const transactionsCount = monthTransactions.length;
@@ -697,17 +697,17 @@ const CalendarPopup = React.memo(function CalendarPopup({
     const dayEnd = new Date(year, month, selectedDay, 23, 59, 59);
 
     const billsForDay = allBills.filter(bill => {
-      const due = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
+      const due = new Date(bill.dueDate || bill.nextDueDate);
       return due >= dayStart && due <= dayEnd;
     });
     const goalsForDay = allGoals.filter(goal => {
-      const contributionDay = goal.contribution_day || goal.contributionDay || 1;
-      const targetDate = goal.target_date ? new Date(goal.target_date) : null;
+      const contributionDay = goal.contributionDay || 1;
+      const targetDate = goal.targetDate ? new Date(goal.targetDate) : null;
       const isActive = !targetDate || targetDate >= dayStart;
       return isActive && contributionDay === selectedDay;
     });
     const transactionsForDay = allTransactions.filter(tx => {
-      const d = new Date(tx.date || tx.createdAt || tx.transaction_date);
+      const d = new Date(tx.date || tx.createdAt);
       return d >= dayStart && d <= dayEnd;
     });
     const receiptsForDay = (contextReceipts || []).filter(r => {
@@ -883,7 +883,7 @@ const CalendarPopup = React.memo(function CalendarPopup({
                               
                             // Always include all transactions for the viewed month
                             const monthTransactions = allTransactions.filter(tx => {
-                                  const t = new Date(tx.date || tx.createdAt || tx.transaction_date);
+                                  const t = new Date(tx.date || tx.createdAt);
                                   return t >= monthStart && t <= monthEnd;
                                 });
                             
@@ -1191,7 +1191,7 @@ const CalendarPopup = React.memo(function CalendarPopup({
                                                   {accountName && ` • ${accountName}`}
                                                 </div>
                                                 <div className="text-xs text-gray-500 mt-1">
-                                                  {new Date(tx.date || tx.createdAt || tx.transaction_date).toLocaleTimeString('en-US', {
+                                                  {new Date(tx.date || tx.createdAt).toLocaleTimeString('en-US', {
                                                     hour: '2-digit',
                                                     minute: '2-digit'
                                                   })}
@@ -1628,7 +1628,7 @@ const CalendarPopup = React.memo(function CalendarPopup({
                                                   {accountName && ` • ${accountName}`}
                                                 </div>
                                                 <div className="text-xs text-gray-500 mt-1">
-                                                  {new Date(tx.date || tx.createdAt || tx.transaction_date).toLocaleTimeString('en-US', {
+                                                  {new Date(tx.date || tx.createdAt).toLocaleTimeString('en-US', {
                                                     hour: '2-digit',
                                                     minute: '2-digit'
                                                   })}

@@ -315,9 +315,9 @@ export default function ConnectedAccountsList({
                     <div className="flex-1">
                       <div className="flex items-center gap-2 mb-1">
                         <h4 className="font-semibold text-gray-900">
-                          {account.institution_name || account.institution?.name || account.name || 'Unknown Bank'}
+                          {account.institutionName || account.institution?.name || account.name || 'Unknown Bank'}
                         </h4>
-                        <Badge className={getAccountStatusColor(account.status || account.item_status)}>
+                        <Badge className={getAccountStatusColor(account.status || account.itemStatus)}>
                           {account.status || account.item_status || 'Unknown'}
                         </Badge>
                       </div>
@@ -334,16 +334,16 @@ export default function ConnectedAccountsList({
                           <div key={index} className="flex items-center justify-between p-2 bg-white rounded-lg border">
                             <div className="flex items-center gap-3">
                               <div>
-                                <p className="font-medium text-gray-900">{acc.name || acc.official_name || acc.account_name || 'Account'}</p>
+                                <p className="font-medium text-gray-900">{acc.name || acc.officialName || acc.accountName || 'Account'}</p>
                                 <div className="flex items-center gap-2 text-xs text-gray-500">
-                                  <Badge className={getAccountTypeColor(acc.type || acc.account_type)}>
+                                  <Badge className={getAccountTypeColor(acc.type || acc.accountType)}>
                                     {acc.type || acc.account_type || acc.subtype || 'Unknown'}
                                   </Badge>
                                   {acc.mask && (
                                     <span>****{acc.mask}</span>
                                   )}
-                                  {acc.account_number && !acc.mask && (
-                                    <span>****{acc.account_number.slice(-4)}</span>
+                                  {acc.accountNumber && !acc.mask && (
+                                    <span>****{acc.accountNumber.slice(-4)}</span>
                                   )}
                                 </div>
                               </div>
@@ -382,7 +382,7 @@ export default function ConnectedAccountsList({
                     </Button>
                     
                     <Button
-                      onClick={() => removeAccount(account.id, account.institution_name)}
+                      onClick={() => removeAccount(account.id, account.institutionName)}
                       variant="outline"
                       size="sm"
                       className="text-red-600 hover:text-red-700 hover:bg-red-50"

@@ -3,6 +3,11 @@ import { motion } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { TrendingDown, Calendar } from 'lucide-react';
 import { format, startOfWeek, endOfWeek, eachDayOfInterval, isSameDay, subWeeks } from 'date-fns';
+import {
+  getTransactionAmountAbs,
+  isDebitTransaction,
+  isTransferTransaction
+} from '../../utils/transactionClassification';
 
 export default function ExpenseMeter({ transactions = [] }) {
   const [weekType, setWeekType] = useState('thisWeek'); // 'thisWeek' or 'lastWeek'
@@ -24,7 +29,7 @@ export default function ExpenseMeter({ transactions = [] }) {
       
       const dayTransactions = (transactions || []).filter(tx => {
         // Try multiple date fields from Plaid response
-        const dateStr = tx.date || tx.createdAt || tx.transaction_date || tx.posted_at || tx.created_at;
+        const dateStr = tx.date || tx.createdAt;
         if (!dateStr) return false;
         
         const txDate = new Date(dateStr);
@@ -37,21 +42,14 @@ export default function ExpenseMeter({ transactions = [] }) {
         if (txDateOnly.getTime() !== dayDateOnly.getTime()) return false;
         
         // Only count expenses (not income)
-        const amount = Number(tx.amount || 0);
-        const type = (tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
-        
-        // Determine if it's an expense
-        const isExpense = 
-          type.includes('expense') || 
-          type.includes('debit') || 
-          type.includes('payment') ||
-          (!type.includes('income') && !type.includes('credit') && amount > 0);
-        
-        return isExpense;
+        if (isTransferTransaction(tx)) return false;
+        const merchantName = String(tx.merchantName || tx.name || '').toLowerCase();
+        const isReceipt = Boolean(tx.isReceipt) || merchantName.includes('receipt');
+        return isReceipt || isDebitTransaction(tx);
       });
 
       const totalExpense = dayTransactions.reduce((sum, tx) => {
-        return sum + Math.abs(Number(tx.amount || 0));
+        return sum + getTransactionAmountAbs(tx);
       }, 0);
 
       return {

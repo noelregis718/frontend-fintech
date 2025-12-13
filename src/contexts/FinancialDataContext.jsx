@@ -57,7 +57,7 @@ const annotateTransactions = (transactions = [], itemId = null, item = null) => 
   return transactions.map((tx, index) => {
     const amount = typeof tx.amount === 'string' ? Number(tx.amount) : Number(tx.amount ?? 0);
     const derivedId =
-      tx.transaction_id ||
+      tx.transactionId ||
       tx.transactionId ||
       tx.id ||
       tx._id ||
@@ -66,7 +66,7 @@ const annotateTransactions = (transactions = [], itemId = null, item = null) => 
     return {
       ...tx,
       id: tx.id || derivedId,
-      transaction_id: tx.transaction_id || tx.transactionId || derivedId,
+      transactionId: tx.transactionId || derivedId,
       amount: Number.isFinite(amount) ? amount : 0,
       item_id: tx.item_id || tx.itemId || itemId || null,
       source: tx.source || 'plaid',
@@ -144,8 +144,8 @@ const fetchPlaidTransactions = async () => {
 
     // Sort by date (newest first)
     const allTransactions = transactions.sort((a, b) => {
-      const dateA = new Date(a.date || a.createdAt || a.transaction_date || 0);
-      const dateB = new Date(b.date || b.createdAt || b.transaction_date || 0);
+      const dateA = new Date(a.date || a.createdAt || 0);
+      const dateB = new Date(b.date || b.createdAt || 0);
       return dateB - dateA;
     });
 

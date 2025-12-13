@@ -3,6 +3,11 @@ import { motion } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { FileText, Download } from 'lucide-react';
 import { format } from 'date-fns';
+import {
+  getTransactionAmountAbs,
+  isDebitTransaction,
+  isTransferTransaction
+} from '../../utils/transactionClassification';
 
 export default function TransactionSummary({ transactions = [] }) {
   // Calculate summary statistics
@@ -20,23 +25,18 @@ export default function TransactionSummary({ transactions = [] }) {
 
     // Filter for spending transactions (expenses only)
     const expenses = transactions.filter(tx => {
-      const amount = Math.abs(Number(tx.amount || 0));
-      const type = (tx.type || tx.transaction_type || '').toLowerCase();
-      
-      // Determine if it's an expense
-      const isExpense = 
-        type.includes('expense') || 
-        type.includes('debit') || 
-        type.includes('payment') ||
-        (!type.includes('income') && !type.includes('credit') && amount > 0);
-      
-      return isExpense && amount > 0;
+      if (isTransferTransaction(tx)) return false;
+      const merchantName = String(tx.merchantName || tx.name || '').toLowerCase();
+      const isReceipt = Boolean(tx.isReceipt) || merchantName.includes('receipt');
+      const isExpense = isReceipt || isDebitTransaction(tx);
+      const amountAbs = getTransactionAmountAbs(tx);
+      return isExpense && amountAbs > 0;
     });
 
     const totalTransactions = expenses.length;
     
     // Calculate amounts
-    const amounts = expenses.map(tx => Math.abs(Number(tx.amount || 0)));
+    const amounts = expenses.map(tx => getTransactionAmountAbs(tx));
     const totalSpending = amounts.reduce((sum, amount) => sum + amount, 0);
     const largestTransaction = amounts.length > 0 ? Math.max(...amounts) : 0;
     const averageTransaction = totalTransactions > 0 ? totalSpending / totalTransactions : 0;
@@ -44,7 +44,7 @@ export default function TransactionSummary({ transactions = [] }) {
     // Get transaction dates
     const dates = expenses
       .map(tx => {
-        const dateStr = tx.date || tx.createdAt || tx.transaction_date || tx.posted_at || tx.created_at;
+        const dateStr = tx.date || tx.createdAt;
         if (!dateStr) return null;
         const date = new Date(dateStr);
         return isNaN(date.getTime()) ? null : date;
@@ -77,8 +77,8 @@ export default function TransactionSummary({ transactions = [] }) {
     const csvRows = [headers.join(',')];
 
     transactions.forEach(tx => {
-      const date = tx.date || tx.createdAt || tx.transaction_date || '';
-      const merchant = (tx.merchant_name || tx.name || 'Unknown').replace(/,/g, ';');
+      const date = tx.date || tx.createdAt || '';
+      const merchant = (tx.merchantName || tx.name || 'Unknown').replace(/,/g, ';');
       const amount = Math.abs(Number(tx.amount || 0)).toFixed(2);
       const category = (tx.category?.[0] || tx.personal_finance_category?.primary || 'Uncategorized').replace(/,/g, ';');
       const account = (tx.account_id || '').replace(/,/g, ';');

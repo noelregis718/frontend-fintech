@@ -15,7 +15,7 @@ export default function DashboardGreeting({
 
   const getUserName = () => {
     const fullName = user?.fullName || user?.full_name || '';
-    const firstName = user?.firstName || user?.first_name || '';
+    const firstName = user?.firstName || '';
     
     if (firstName) return firstName;
     if (fullName) return fullName.split(' ')[0];

@@ -547,7 +547,7 @@ export default function User() {
         }
 
         // Handle phone - check both camelCase and snake_case
-        const phone = profile.phone || profile.phone_number || '';
+        const phone = profile.phone || '';
 
         // Map address properly - check both camelCase and snake_case field names
         let address = {

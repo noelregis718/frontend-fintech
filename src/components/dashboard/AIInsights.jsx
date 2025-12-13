@@ -1,4 +1,10 @@
 import React from 'react';
+import {
+  getTransactionAmountAbs,
+  isCreditTransaction,
+  isDebitTransaction,
+  isTransferTransaction
+} from '../../utils/transactionClassification';
 import { createPortal } from 'react-dom';
 import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { Button } from "../ui/button";
@@ -360,14 +366,13 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
       return txDate >= threeMonthsAgo;
     });
     
-    // Sum income transactions (positive amounts or type includes 'income'/'credit')
+    // Sum income transactions based on backend semantics (direction via type, not sign)
     const incomeTransactions = recentTransactions.filter(tx => {
-      const amount = Number(tx.amount) || 0;
-      const type = (tx.type || '').toLowerCase();
-      return amount > 0 && (type.includes('income') || type.includes('credit') || type.includes('deposit'));
+      if (isTransferTransaction(tx)) return false;
+      return isCreditTransaction(tx);
     });
     
-    const totalIncome = incomeTransactions.reduce((sum, tx) => sum + Math.abs(Number(tx.amount) || 0), 0);
+    const totalIncome = incomeTransactions.reduce((sum, tx) => sum + getTransactionAmountAbs(tx), 0);
     const monthlyIncome = totalIncome / 3; // Average over 3 months
     
     return monthlyIncome > 0 ? monthlyIncome : 0;
@@ -502,13 +507,12 @@ export default function AIInsights({ transactions = [], analytics = {} }) {
       (allTransactions || []).forEach((t) => {
         const txDate = new Date(t.date || t.createdAt);
         if (txDate < thirtyDaysAgo) return;
-        const amt = Number(t.amount) || 0;
-        const typeStr = String(t.type || t.transaction_type || '').toLowerCase();
-        const isDebitFlag = typeStr.includes('debit') || typeStr.includes('expense');
-        const isIncomeFlag = typeStr.includes('income') || typeStr.includes('credit') || typeStr.includes('deposit');
-        const isExpense = (amt < 0) || (isDebitFlag && !isIncomeFlag) || (!isIncomeFlag && amt > 0);
+        if (isTransferTransaction(t)) return;
+        const merchantName = String(t.merchantName || t.name || '').toLowerCase();
+        const isReceipt = Boolean(t.isReceipt) || merchantName.includes('receipt');
+        const isExpense = isReceipt || isDebitTransaction(t);
         if (!isExpense) return;
-        totalSpent += Math.abs(amt);
+        totalSpent += getTransactionAmountAbs(t);
       });
 
       if (totalSpent > 0) {

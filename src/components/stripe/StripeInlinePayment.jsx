@@ -175,7 +175,7 @@ function StripeInlinePaymentContent({
             <span className="text-gray-600">Due Date:</span>
             <span className="font-medium">
               {(() => {
-                const dueDateValue = bill.nextDueDate || bill.next_due_date || bill.dueDate || bill.due_date;
+                const dueDateValue = bill.nextDueDate || bill.dueDate;
                 if (dueDateValue) {
                   try {
                     const date = new Date(dueDateValue);

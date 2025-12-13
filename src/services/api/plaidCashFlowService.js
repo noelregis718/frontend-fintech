@@ -59,7 +59,7 @@ export class PlaidCashFlowService {
         ...t,
         amount: Number(t.amount || 0),
         // ensure we always have a usable date
-        date: t.date || t.transaction_date || t.createdAt || t.created_at || t.posted_at || null,
+        date: t.date || t.createdAt || null,
         type: t.type || t.transaction_type || t.tx_type || ''
       }));
       const accounts = balancesResponse.data.accounts || [];

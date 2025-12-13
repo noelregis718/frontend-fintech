@@ -513,7 +513,7 @@ export function StripePaymentModal({
 								</div>
 								<div className="flex justify-between">
 									<span className="text-gray-600">Due Date:</span>
-									<span className="font-medium">{bill.due_date || bill.dueDate}</span>
+									<span className="font-medium">{bill.dueDate}</span>
 								</div>
 							</div>
 						</CardContent>

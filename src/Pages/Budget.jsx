@@ -59,6 +59,12 @@ import { toast } from 'react-hot-toast';
 import { InsightsService } from '../services/api/insightsService';
 import { TransactionService } from '../services/api/transactionService';
 import { BudgetService } from '../services/api/budgetService';
+import {
+  getTransactionAmountAbs,
+  isCreditTransaction,
+  isDebitTransaction,
+  isTransferTransaction
+} from '../utils/transactionClassification';
 
 // Helper function for currency formatting (without dollar sign)
 const formatCurrencyHelper = (amount) => {
@@ -509,11 +515,9 @@ export default function Budget() {
     }) : [];
 
     const transactionExpenses = currentMonthTransactions.reduce((sum, tx) => {
-      const amount = parseFloat(tx.amount) || 0;
-      if (tx.type === 'expense' || amount < 0) {
-        return sum + Math.abs(amount);
-      }
-      return sum;
+      if (isTransferTransaction(tx)) return sum;
+      if (!isDebitTransaction(tx)) return sum;
+      return sum + getTransactionAmountAbs(tx);
     }, 0);
 
     // Calculate current month expenses from receipts (not already in transactions)
@@ -868,22 +872,16 @@ export default function Budget() {
       return txDate >= startOfMonth && txDate <= now;
     }) : [];
 
-    // Calculate income (positive amounts or type === 'income')
     const income = currentMonthTransactions.reduce((sum, tx) => {
-      const amount = parseFloat(tx.amount) || 0;
-      if (tx.type === 'income' || (amount > 0 && tx.type !== 'expense')) {
-        return sum + Math.abs(amount);
-      }
-      return sum;
+      if (isTransferTransaction(tx)) return sum;
+      if (!isCreditTransaction(tx)) return sum;
+      return sum + getTransactionAmountAbs(tx);
     }, 0);
 
-    // Calculate spending (negative amounts or type === 'expense')
     const spending = currentMonthTransactions.reduce((sum, tx) => {
-      const amount = parseFloat(tx.amount) || 0;
-      if (tx.type === 'expense' || amount < 0) {
-        return sum + Math.abs(amount);
-      }
-      return sum;
+      if (isTransferTransaction(tx)) return sum;
+      if (!isDebitTransaction(tx)) return sum;
+      return sum + getTransactionAmountAbs(tx);
     }, 0);
 
     setMonthlyIncome(income);
@@ -896,7 +894,7 @@ export default function Budget() {
       const processedAccounts = plaidAccounts.map((account, index) => {
         // Get transactions for this account
         const accountTransactions = transactions.filter(tx => 
-          tx.account_id === account.account_id || tx.accountId === account.account_id
+          tx.account_id === account.accountId || tx.accountId === account.accountId
         );
         
         const now = new Date();
@@ -907,25 +905,25 @@ export default function Budget() {
         });
 
         const received = currentMonthTx.reduce((sum, tx) => {
-          const amount = parseFloat(tx.amount) || 0;
-          if (tx.type === 'income' || amount > 0) return sum + Math.abs(amount);
-          return sum;
+          if (isTransferTransaction(tx)) return sum;
+          if (!isCreditTransaction(tx)) return sum;
+          return sum + getTransactionAmountAbs(tx);
         }, 0);
 
         const spent = currentMonthTx.reduce((sum, tx) => {
-          const amount = parseFloat(tx.amount) || 0;
-          if (tx.type === 'expense' || amount < 0) return sum + Math.abs(amount);
-          return sum;
+          if (isTransferTransaction(tx)) return sum;
+          if (!isDebitTransaction(tx)) return sum;
+          return sum + getTransactionAmountAbs(tx);
         }, 0);
 
         // Get last 4 digits of account
-        const mask = account.mask || account.account_id?.slice(-4) || '0000';
+        const mask = account.mask || account.accountId?.slice(-4) || '0000';
         
         return {
-          id: account.account_id || account.id || `account_${index}`,
-          name: account.name || account.official_name || 'Account',
+          id: account.accountId || account.id || `account_${index}`,
+          name: account.name || account.officialName || 'Account',
           mask: mask,
-          institution: account.institution_name || account.institution?.name || 'Bank',
+          institution: account.institutionName || account.institution?.name || 'Bank',
           balance: account.balances?.current || account.balance || 0,
           received,
           spent,
@@ -991,12 +989,9 @@ export default function Budget() {
 
       // Calculate spending from transactions (already includes receipts from FinancialDataContext)
       const transactionSpending = currentMonthTransactions.reduce((sum, tx) => {
-        const amount = parseFloat(tx.amount) || 0;
-        // Count expenses (negative amounts or type === 'expense')
-        if (tx.type === 'expense' || amount < 0) {
-          return sum + Math.abs(amount);
-        }
-        return sum;
+        if (isTransferTransaction(tx)) return sum;
+        if (!isDebitTransaction(tx)) return sum;
+        return sum + getTransactionAmountAbs(tx);
       }, 0);
 
       // Track receipts that are NOT in transactions (for accurate counting)
@@ -1116,8 +1111,9 @@ export default function Budget() {
         });
 
         const txSpending = periodTransactions.reduce((sum, tx) => {
-          const amount = Math.abs(parseFloat(tx.amount) || 0);
-          return tx.type === 'expense' || amount < 0 ? sum + amount : sum;
+          if (isTransferTransaction(tx)) return sum;
+          if (!isDebitTransaction(tx)) return sum;
+          return sum + getTransactionAmountAbs(tx);
         }, 0);
 
         // Only count receipts NOT already in transactions
@@ -1186,11 +1182,11 @@ export default function Budget() {
 
       // Add transactions to category map (includes receipts that were merged)
       currentMonthTransactions.forEach(tx => {
-        const amount = parseFloat(tx.amount) || 0;
-        // Count expenses (negative amounts or type === 'expense')
-        if (tx.type === 'expense' || amount < 0) {
+        if (isTransferTransaction(tx)) return;
+        if (isDebitTransaction(tx)) {
+          const absAmount = getTransactionAmountAbs(tx);
           const category = tx.category || tx.subcategory || 'Other';
-          categoryMap[category] = (categoryMap[category] || 0) + Math.abs(amount);
+          categoryMap[category] = (categoryMap[category] || 0) + absAmount;
 
           // Count unique transactions per category
           if (!transactionCountMap[category]) {
@@ -1487,8 +1483,9 @@ export default function Budget() {
     // Group by merchant/vendor
     const merchantMap = {};
     recentTransactions.forEach(tx => {
-      const amount = Math.abs(parseFloat(tx.amount) || 0);
-      if (tx.type === 'expense' || amount < 0) {
+      if (isTransferTransaction(tx)) return;
+      if (isDebitTransaction(tx)) {
+        const amount = getTransactionAmountAbs(tx);
         const merchant = tx.merchant || tx.description || 'Other';
         const merchantKey = merchant.toLowerCase();
 
@@ -1994,11 +1991,9 @@ export default function Budget() {
 
       // Calculate transaction spending
       const transactionSpending = currentMonthTransactions.reduce((sum, tx) => {
-        const amount = parseFloat(tx.amount) || 0;
-        if (tx.type === 'expense' || amount < 0) {
-          return sum + Math.abs(amount);
-        }
-        return sum;
+        if (isTransferTransaction(tx)) return sum;
+        if (!isDebitTransaction(tx)) return sum;
+        return sum + getTransactionAmountAbs(tx);
       }, 0);
 
       // Calculate receipt spending (not already in transactions)
@@ -2391,14 +2386,14 @@ export default function Budget() {
       // Calculate spending from Plaid transactions (using improved expense detection)
       const txSpending = periodTransactions.reduce((sum, tx) => {
         const rawAmount = Number(tx.amount) || 0;
-        const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+        const type = String(tx.type || '').toLowerCase();
         const description = String(tx.description || tx.merchant || tx.name || '').toLowerCase();
         
         // Determine if this is an expense
         let isExpense = false;
         
         // Check transaction type for expense indicators
-        if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase' || type === 'withdrawal') {
+        if (type === 'debit' || type === 'payment' || type === 'purchase' || type === 'withdrawal') {
           isExpense = true;
         }
         
@@ -2501,13 +2496,13 @@ export default function Budget() {
 
       periodTransactions.forEach(tx => {
         const rawAmount = Number(tx.amount) || 0;
-        const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+        const type = String(tx.type || '').toLowerCase();
         const description = String(tx.description || tx.merchant || tx.name || '').toLowerCase();
         
         // Determine if this is an expense (same logic as above)
         let isExpense = false;
         
-        if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase' || type === 'withdrawal') {
+        if (type === 'debit' || type === 'payment' || type === 'purchase' || type === 'withdrawal') {
           isExpense = true;
         }
         
@@ -2690,14 +2685,14 @@ export default function Budget() {
     // Calculate spending from Plaid transactions (using improved expense detection)
     const txSpending = periodTransactions.reduce((sum, tx) => {
       const rawAmount = Number(tx.amount) || 0;
-      const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+      const type = String(tx.type || '').toLowerCase();
       const description = String(tx.description || tx.merchant || tx.name || '').toLowerCase();
       
       // Determine if this is an expense
       let isExpense = false;
       
       // Check transaction type for expense indicators
-      if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase' || type === 'withdrawal') {
+      if (type === 'debit' || type === 'payment' || type === 'purchase' || type === 'withdrawal') {
         isExpense = true;
       }
       
@@ -2800,13 +2795,13 @@ export default function Budget() {
 
     periodTransactions.forEach(tx => {
       const rawAmount = Number(tx.amount) || 0;
-      const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+      const type = String(tx.type || '').toLowerCase();
       const description = String(tx.description || tx.merchant || tx.name || '').toLowerCase();
       
       // Determine if this is an expense (same logic as above)
       let isExpense = false;
       
-      if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase' || type === 'withdrawal') {
+      if (type === 'debit' || type === 'payment' || type === 'purchase' || type === 'withdrawal') {
         isExpense = true;
       }
       
@@ -3197,7 +3192,8 @@ export default function Budget() {
       const categoryTotals = {};
 
       monthTransactions.forEach(tx => {
-        const amount = parseFloat(tx.amount) || 0;
+        if (isTransferTransaction(tx)) return;
+        const absAmount = getTransactionAmountAbs(tx);
         // Handle category - can be array or string
         let categoryKey = 'Other';
         if (tx.category) {
@@ -3212,12 +3208,11 @@ export default function Budget() {
           categoryKey = tx.merchant_category;
         }
 
-        if (tx.type === 'expense' || amount < 0) {
-          const absAmount = Math.abs(amount);
+        if (isDebitTransaction(tx)) {
           monthExpenses += absAmount;
           categoryTotals[categoryKey] = (categoryTotals[categoryKey] || 0) + absAmount;
-        } else if (tx.type === 'income' || amount > 0) {
-          monthIncome += amount;
+        } else if (isCreditTransaction(tx)) {
+          monthIncome += absAmount;
         }
       });
 
@@ -3259,54 +3254,13 @@ export default function Budget() {
         return;
       }
       if (txDate >= startDate && txDate <= endDate) {
-        const rawAmount = Number(tx.amount) || 0;
-        const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
-        const description = String(tx.description || tx.merchant || tx.name || '').toLowerCase();
-        
-        // Determine if this is income/deposit
-        let isIncome = false;
-        let isExpense = false;
-        
-        // Check transaction type for income indicators
-        if (type === 'income' || type === 'credit' || type === 'deposit' || type === 'transfer' || type === 'refund') {
-          isIncome = true;
-        } else if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase' || type === 'withdrawal') {
-          isExpense = true;
-        }
-        
-        // Check description for income keywords
-        if (!isIncome && !isExpense) {
-          if (description.includes('deposit') || description.includes('salary') || 
-              description.includes('payroll') || description.includes('paycheck') ||
-              description.includes('income') || description.includes('refund') ||
-              description.includes('interest') || description.includes('dividend') ||
-              description.includes('transfer in') || description.includes('credit')) {
-            isIncome = true;
-          } else if (description.includes('purchase') || description.includes('payment') ||
-                     description.includes('bill') || description.includes('fee') ||
-                     description.includes('charge') || description.includes('withdrawal') ||
-                     description.includes('debit')) {
-            isExpense = true;
-          }
-        }
-        
-        // Fallback: use amount sign (in Plaid, positive amounts are often expenses, negative are income)
-        // But we'll be more careful - if type is explicitly set, trust it
-        if (!isIncome && !isExpense) {
-          // For Plaid data, if no type is specified, positive amounts are typically expenses
-          // and negative amounts might be income (money coming in)
-          if (rawAmount < 0) {
-            isIncome = true;
-          } else if (rawAmount > 0 && type === '') {
-            // If no type and positive, likely expense
-            isExpense = true;
-          }
-        }
-        
-        if (isIncome) {
-          incomeTotal += Math.abs(rawAmount);
-        } else if (isExpense) {
-          expenseTotal += Math.abs(rawAmount);
+        if (isTransferTransaction(tx)) return;
+
+        const absAmount = getTransactionAmountAbs(tx);
+        if (isCreditTransaction(tx)) {
+          incomeTotal += absAmount;
+        } else if (isDebitTransaction(tx)) {
+          expenseTotal += absAmount;
         }
       }
     });
@@ -3523,13 +3477,11 @@ export default function Budget() {
     
     // Add expenses from Plaid transactions
     currentMonthTransactions.forEach(tx => {
-      const amount = typeof tx.amount === 'string' ? parseFloat(tx.amount) : (tx.amount || 0);
-      const type = String(tx.type || tx.transaction_type || '').toLowerCase();
-      // Count as expense if it's a debit/expense or negative amount
-      const isExpense = (type === 'debit' || type === 'expense' || type === 'payment' || type === 'withdrawal') || amount < 0;
-      
-      if (isExpense && amount !== 0) {
-        const absAmount = Math.abs(amount);
+      if (isTransferTransaction(tx)) return;
+      if (!isDebitTransaction(tx)) return;
+
+      const absAmount = getTransactionAmountAbs(tx);
+      if (absAmount !== 0) {
         
         // Get category name - same logic as compare modal
         let categoryName = 'Other';
@@ -4455,8 +4407,8 @@ export default function Budget() {
                 </div>
               <div>
                 <div className="text-sm text-gray-600">Amount</div>
-                <div className={`text-lg font-bold ${selectedTransaction.type === 'income' ? 'text-green-600' : 'text-red-600'}`}>
-                  {selectedTransaction.type === 'income' ? '+' : '-'}${formatCurrency(Math.abs(selectedTransaction.amount || 0))}
+                <div className={`text-lg font-bold ${selectedTransaction.type === 'credit' ? 'text-green-600' : 'text-red-600'}`}>
+                  {selectedTransaction.type === 'credit' ? '+' : '-'}${formatCurrency(Math.abs(selectedTransaction.amount || 0))}
                   </div>
               </div>
               <div>

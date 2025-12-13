@@ -37,7 +37,7 @@ export function useReceipts(initialParams = {}, isAuthenticated = false) {
 		
 		try {
 			const payload = JSON.parse(atob(token.split('.')[1]));
-			return payload.userId || payload.user_id || payload.sub || null;
+			return payload.userId || payload.sub || null;
 		} catch (error) {
 			console.warn('⚠️ Failed to extract user ID from token:', error);
 			return null;

@@ -22,11 +22,11 @@ export class BalanceService {
 			items.forEach(item => {
 				if (item.accounts && Array.isArray(item.accounts)) {
 					// Add institution info from parent item to each account
-					const institutionName = item.institutionName || item.institution_name || item.name || 'Bank';
+					const institutionName = item.institutionName || item.name || 'Bank';
 					item.accounts.forEach(account => {
 						rawAccounts.push({
 							...account,
-							institution_name: account.institution_name || institutionName
+							institutionName: account.institutionName || institutionName
 						});
 					});
 				}
@@ -39,13 +39,13 @@ export class BalanceService {
 				console.warn('⚠️ BalanceService.getBalanceSummary: No accounts found in items, creating from items data');
 				// Create a basic account entry from the items data
 				rawAccounts = items.map((item, index) => ({
-					account_id: item.item_id || item.id || `item_${index}`,
-					name: item.institution_name || item.name || 'Bank Account',
+					accountId: item.itemId || item.id || `item_${index}`,
+					name: item.institutionName || item.name || 'Bank Account',
 					type: 'depository',
 					subtype: 'checking',
 					balances: {
 						current: item.balance || 0,
-						available: item.available_balance || item.balance || 0
+						available: item.availableBalance || item.balance || 0
 					}
 				}));
 			}
@@ -54,20 +54,20 @@ export class BalanceService {
 			const processedAccounts = [];
 			
 			(rawAccounts || []).forEach((account, index) => {
-				const currentBalance = (account.balances?.current ?? account.current_balance ?? account.balance ?? account.current ?? 0) || 0;
-				const availableBalance = (account.balances?.available ?? account.available_balance ?? account.available ?? currentBalance) || currentBalance;
+				const currentBalance = (account.balances?.current ?? account.currentBalance ?? account.balance ?? account.current ?? 0) || 0;
+				const availableBalance = (account.balances?.available ?? account.availableBalance ?? account.available ?? currentBalance) || currentBalance;
 				processedAccounts.push({
-					account_id: account.account_id || account.id,
-					account_name: account.name || account.official_name || account.account_name || `Account ${index + 1}`,
-					name: account.name || account.official_name || account.account_name || `Account ${index + 1}`,
+					accountId: account.accountId || account.id,
+					accountName: account.name || account.officialName || account.accountName || `Account ${index + 1}`,
+					name: account.name || account.officialName || account.accountName || `Account ${index + 1}`,
 					mask: account.mask || null,
 					balance: currentBalance,
-					current_balance: currentBalance,
-					available_balance: availableBalance,
-					institution_name: account.institution_name || account.bank_name || 'Bank',
-					account_type: account.type || account.account_type,
-					type: account.type || account.account_type,
-					subtype: account.subtype || account.account_subtype,
+					currentBalance: currentBalance,
+					availableBalance: availableBalance,
+					institutionName: account.institutionName || account.bankName || 'Bank',
+					accountType: account.type || account.accountType,
+					type: account.type || account.accountType,
+					subtype: account.subtype || account.accountSubtype,
 					balances: account.balances || {
 						current: currentBalance,
 						available: availableBalance

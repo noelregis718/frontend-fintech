@@ -3,6 +3,11 @@ import { motion } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { useBudget } from '../../hooks/useBudget';
 import { useAuth } from '../../services/auth/AuthContext';
+import {
+  getTransactionAmountAbs,
+  isDebitTransaction,
+  isTransferTransaction
+} from '../../utils/transactionClassification';
 
 export default function Budget({ transactions = [] }) {
   const { user } = useAuth();
@@ -25,28 +30,18 @@ export default function Budget({ transactions = [] }) {
 
     // Filter current month transactions
     const currentMonthTransactions = transactions.filter(tx => {
-      const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+      const txDate = new Date(tx.date || tx.createdAt);
       return txDate >= startOfMonth && txDate <= endOfMonth;
     });
 
     // Calculate total spending (expenses only)
     const totalSpending = currentMonthTransactions.reduce((sum, tx) => {
-      const amount = Math.abs(Number(tx.amount || 0));
-      const type = (tx.type || tx.transaction_type || '').toLowerCase();
-      
-      // Only count expenses (debits)
-      const isExpense = 
-        amount < 0 ||
-        type.includes('debit') ||
-        type.includes('payment') ||
-        type.includes('purchase') ||
-        type.includes('withdrawal') ||
-        (!type.includes('credit') && !type.includes('deposit') && !type.includes('income'));
-
-      if (isExpense && amount > 0) {
-        return sum + amount;
-      }
-      return sum;
+      if (isTransferTransaction(tx)) return sum;
+      const merchantName = String(tx.merchantName || tx.name || '').toLowerCase();
+      const isReceipt = Boolean(tx.isReceipt) || merchantName.includes('receipt');
+      const isExpense = isReceipt || isDebitTransaction(tx);
+      const amountAbs = getTransactionAmountAbs(tx);
+      return isExpense && amountAbs > 0 ? sum + amountAbs : sum;
     }, 0);
 
     return totalSpending;

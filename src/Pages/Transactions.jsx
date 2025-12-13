@@ -323,17 +323,17 @@ export default function TransactionsPage() {
                             </Badge>
                           </TableCell>
                           <TableCell>
-                            {(tx.institution_name || tx.account_name) ? (
+                            {(tx.institutionName || tx.accountName) ? (
                               <div className="flex flex-col gap-0.5">
-                                {tx.institution_name && (
+                                {tx.institutionName && (
                                   <div className="flex items-center gap-1.5 text-xs text-gray-700">
                                     <Building2 className="w-3 h-3 text-gray-500" />
-                                    <span className="font-medium">{tx.institution_name}</span>
+                                    <span className="font-medium">{tx.institutionName}</span>
                                   </div>
                                 )}
-                                {tx.account_name && (
+                                {tx.accountName && (
                                   <div className="text-xs text-gray-500 ml-4">
-                                    {tx.account_name}
+                                    {tx.accountName}
                                   </div>
                                 )}
                               </div>
@@ -341,8 +341,8 @@ export default function TransactionsPage() {
                               <span className="text-xs text-gray-400">—</span>
                             )}
                           </TableCell>
-                          <TableCell className={`text-right font-semibold ${(tx.type === 'income' || tx.type === 'credit') ? 'text-green-600' : 'text-gray-800'}`}>
-                            {(tx.type === 'income' || tx.type === 'credit') ? '+' : '-'}${typeof tx.amount === 'number' ? tx.amount.toFixed(2) : parseFloat(tx.amount || 0).toFixed(2)}
+                          <TableCell className={`text-right font-semibold ${(tx.type === 'credit') ? 'text-green-600' : 'text-gray-800'}`}>
+                            {(tx.type === 'credit') ? '+' : '-'}${typeof tx.amount === 'number' ? tx.amount.toFixed(2) : parseFloat(tx.amount || 0).toFixed(2)}
                           </TableCell>
                           <TableCell className="text-center">
                             <Checkbox

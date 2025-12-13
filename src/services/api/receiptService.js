@@ -68,7 +68,7 @@ export class ReceiptService {
 			const token = localStorage.getItem('ankfin_token') || sessionStorage.getItem('ankfin_token');
 			if (token) {
 				const payload = JSON.parse(atob(token.split('.')[1]));
-				userId = payload.userId || payload.user_id || payload.sub;
+				userId = payload.userId || payload.sub;
 			}
 		} catch (error) {
 			console.log('⚠️ Could not extract userId from token for upload:', error.message);

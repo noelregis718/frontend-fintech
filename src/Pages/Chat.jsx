@@ -34,6 +34,11 @@ import VoiceAgent from "../components/chat/VoiceAgent";
 import VoiceChatButton from "../components/ui/VoiceChatButton";
 import PlusButton from "../components/ui/PlusButton";
 import PageWrapper from "../components/layout/PageWrapper";
+import {
+  getTransactionAmountAbs,
+  isCreditTransaction,
+  isDebitTransaction
+} from "../utils/transactionClassification";
 
 export default function Chat() {
   // Auth for enabling hooks
@@ -1232,7 +1237,7 @@ export default function Chat() {
           id: b.id,
           name: b.name || b.vendor || 'Bill',
           amount: typeof b.amount === 'string' ? parseFloat(b.amount) : (b.amount || 0),
-          dueDate: b.due_date || b.dueDate || b.nextDueDate,
+          dueDate: b.dueDate || b.nextDueDate,
           status: b.status || b.payment_status || null,
           isPaid: b.is_paid ?? b.paid ?? false,
           frequency: b.frequency || b.recurring_interval || null,
@@ -1258,10 +1263,10 @@ export default function Chat() {
       const thisMonthBills = normalizedBills.filter(b => b.due >= monthStart && b.due <= monthEnd);
 
       const recentTx = (Array.isArray(liveTransactions) ? liveTransactions : [])
-        .filter(t => new Date(t.date || t.createdAt || t.transaction_date) >= startOfWeek)
-        .sort((a, b) => new Date(b.date || b.createdAt || b.transaction_date) - new Date(a.date || a.createdAt || a.transaction_date))
+        .filter(t => new Date(t.date || t.createdAt) >= startOfWeek)
+        .sort((a, b) => new Date(b.date || b.createdAt) - new Date(a.date || a.createdAt))
         .slice(0, 15)
-        .map(t => ({ id: t.id, amount: Number(t.amount || 0), category: t.category || t.category_name || t.subcategory || 'Other', date: t.date || t.createdAt || t.transaction_date, name: t.merchant || t.name || t.description || 'Transaction' }));
+        .map(t => ({ id: t.id, amount: Number(t.amount || 0), category: t.category || t.subcategory || 'Other', date: t.date || t.createdAt, name: t.merchant || t.name || t.description || 'Transaction' }));
 
       const goalsSnapshot = (Array.isArray(liveGoals) ? liveGoals : []).slice(0, 8).map(g => ({
         id: g.id,
@@ -1288,8 +1293,8 @@ export default function Chat() {
 
       // Build Plaid accounts summary for AI context (same pattern as User page)
       const plaidAccountsSummary = (Array.isArray(chatPlaidAccounts) ? chatPlaidAccounts : []).map(acc => ({
-        name: acc.account_name || acc.name || 'Account',
-        institution: acc.institution_name || acc.institution || 'Bank',
+        name: acc.accountName || acc.name || 'Account',
+        institution: acc.institutionName || acc.institution || 'Bank',
         type: acc.type || acc.subtype || 'account',
         currentBalance: acc.current_balance || acc.balance || 0,
         availableBalance: acc.available_balance || acc.balance || 0,
@@ -1430,8 +1435,8 @@ export default function Chat() {
         transactions: {
           recent: recentTx,
           weeklyTotal: recentTx.length,
-          weeklySpent: recentTx.filter(t => t.amount < 0).reduce((s, t) => s + Math.abs(t.amount), 0),
-          weeklyIncome: recentTx.filter(t => t.amount > 0).reduce((s, t) => s + t.amount, 0),
+          weeklySpent: recentTx.filter(isDebitTransaction).reduce((s, t) => s + getTransactionAmountAbs(t), 0),
+          weeklyIncome: recentTx.filter(isCreditTransaction).reduce((s, t) => s + getTransactionAmountAbs(t), 0),
           allTransactionsCount: liveTransactions.length
         },
         receipts: {

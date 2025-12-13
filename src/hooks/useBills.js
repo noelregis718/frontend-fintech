@@ -36,24 +36,24 @@ export function useBills(initialParams = {}, isAuthenticated = false) {
 		console.log('🔄 transformBill - Processing bill:', bill.id, 'Status from API:', bill.status);
 		const transformedBill = {
 			id: bill.id,
-			userId: bill.userId || bill.user_id,
+			userId: bill.userId,
 			name: bill.name,
 			vendor: bill.vendor || bill.merchant,
-			vendorLogoUrl: bill.vendorLogoUrl || bill.vendor_logo_url || null,
-			amount: typeof bill.amount === 'string' ? parseFloat(bill.amount) : bill.amount,
-			due_date: bill.dueDate || bill.due_date,
-			category: bill.category || 'utilities',
-			frequency: bill.frequency || bill.recurringFrequency || 'monthly',
-			autopay_enabled: bill.autopayEnabled ?? bill.autopay_enabled ?? false,
-			status: bill.status || 'pending',
-			last_paid_date: bill.lastPaidDate || bill.last_paid_date || null,
-			lastPaidAmount: bill.lastPaidAmount || bill.last_paid_amount || null,
-			notificationDaysBefore: bill.notificationDaysBefore || bill.notification_days_before || null,
-			lateFeeAmount: bill.lateFeeAmount || bill.late_fee_amount || null,
-			notes: bill.notes || null,
-			createdAt: bill.createdAt || bill.created_at,
-			updatedAt: bill.updatedAt || bill.updated_at,
-			nextDueDate: bill.nextDueDate || bill.next_due_date || bill.dueDate || bill.due_date
+		vendorLogoUrl: bill.vendorLogoUrl,
+		amount: typeof bill.amount === 'string' ? parseFloat(bill.amount) : bill.amount,
+		dueDate: bill.dueDate,
+		category: bill.category || 'utilities',
+		frequency: bill.frequency || bill.recurringFrequency || 'monthly',
+		autopayEnabled: bill.autopayEnabled ?? false,
+		status: bill.status || 'pending',
+		lastPaidDate: bill.lastPaidDate || null,
+		lastPaidAmount: bill.lastPaidAmount || null,
+		notificationDaysBefore: bill.notificationDaysBefore || null,
+		lateFeeAmount: bill.lateFeeAmount || null,
+		notes: bill.notes || null,
+		createdAt: bill.createdAt,
+		updatedAt: bill.updatedAt,
+		nextDueDate: bill.nextDueDate || bill.dueDate
 		};
 		console.log('✅ transformBill - Transformed bill:', transformedBill.id, 'Final status:', transformedBill.status);
 		return transformedBill;

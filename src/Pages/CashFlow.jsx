@@ -45,6 +45,12 @@ import { useReceipts } from "../hooks/useReceipts";
 import { usePlaidCashFlow } from "../hooks/usePlaidCashFlow";
 import { BillService } from "../services/api/billService";
 import userService from "../services/api/userService";
+import {
+  getSignedTransactionAmount,
+  getTransactionAmountAbs,
+  isDebitTransaction,
+  isTransferTransaction
+} from "../utils/transactionClassification";
 
 export default function CashFlow() {
   const [timeframe, setTimeframe] = useState('30');
@@ -239,21 +245,16 @@ export default function CashFlow() {
     hasData: !!dashboardTransactions
   });
 
-  // Convert timeframe to API parameters matching the CashFlowForecast schema
+  // Convert timeframe to API parameters matching the backend expectations
   const apiParams = {
-    forecastPeriod: 
+    period: 
       timeframe === '1' ? 'daily' :
       timeframe === '7' ? 'weekly' :
       timeframe === '30' ? 'monthly' :
       timeframe === '90' ? 'quarterly' :
       timeframe === '365' ? 'yearly' :
       'monthly',
-    forecastDate: new Date().toISOString().split('T')[0],
-    includeIncomePrediction: true,
-    includeExpensePrediction: true,
-    includeSavingsPrediction: true,
-    includeRunwayDays: true,
-    format: 'json'
+    scenarios: 'base,optimistic,pessimistic'
   };
 
   // Combine and normalize all data sources (same pattern as Split Engine)
@@ -564,31 +565,11 @@ export default function CashFlow() {
       });
 
       recentTransactions.forEach(tx => {
-        const rawAmount = Number(tx.amount || 0) || 0;
-        const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
-        
-        // Only process expenses
-        let isExpense = false;
-        let amount = 0;
-        
-        if (type) {
-          if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase') {
-            isExpense = true;
-            amount = Math.abs(rawAmount);
-          } else if (!type.includes('income') && !type.includes('credit') && !type.includes('deposit')) {
-            if (rawAmount >= 0) {
-              isExpense = true;
-              amount = rawAmount;
-            }
-          }
-        } else {
-          if (rawAmount >= 0) {
-            isExpense = true;
-            amount = rawAmount;
-          }
-        }
-        
-        if (isExpense && amount > 0) {
+        if (isTransferTransaction(tx)) return;
+        if (!isDebitTransaction(tx)) return;
+
+        const amount = getTransactionAmountAbs(tx);
+        if (amount > 0) {
           let category = 'Transaction Expenses';
           
           // Try to categorize based on transaction data
@@ -637,7 +618,7 @@ export default function CashFlow() {
         
         if (amount > 0) {
           billsProcessed++;
-          const dueDateStr = bill.due_date || bill.dueDate || bill.nextDueDate || bill.createdAt || bill.created_at;
+          const dueDateStr = bill.dueDate || bill.nextDueDate || bill.createdAt;
           let dueDate = new Date();
           
           if (dueDateStr) {
@@ -755,30 +736,11 @@ export default function CashFlow() {
       
       // Track transaction details (exclude receipts already counted)
       recentTransactions.forEach(tx => {
-        const rawAmount = Number(tx.amount || 0) || 0;
-        const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
-        
-        let isExpense = false;
-        let amount = 0;
-        
-        if (type) {
-          if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase') {
-            isExpense = true;
-            amount = Math.abs(rawAmount);
-          } else if (!type.includes('income') && !type.includes('credit') && !type.includes('deposit')) {
-            if (rawAmount >= 0) {
-              isExpense = true;
-              amount = rawAmount;
-            }
-          }
-        } else {
-          if (rawAmount >= 0) {
-            isExpense = true;
-            amount = rawAmount;
-          }
-        }
-        
-        if (isExpense && amount > 0) {
+        if (isTransferTransaction(tx)) return;
+        if (!isDebitTransaction(tx)) return;
+
+        const amount = getTransactionAmountAbs(tx);
+        if (amount > 0) {
           // Only track if not a receipt (receipts are tracked separately)
           if (!tx.receipt_id && !tx.isReceipt && !receiptIdsInTransactions.has(tx.id)) {
             sourceBreakdown.transactions.amount += amount;
@@ -1240,20 +1202,11 @@ export default function CashFlow() {
           const key = d.toISOString().slice(0, 10);
           if (!buckets[key]) return;
 
-          const rawAmount = Number(tx.amount || 0) || 0;
-          const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
+          if (isTransferTransaction(tx)) return;
+          const signed = getSignedTransactionAmount(tx);
 
-          // In Plaid, expenses are often positive amounts; use type to determine sign
-          let signed = rawAmount;
-          if (type) {
-            if (type === 'income' || type === 'credit') signed = Math.abs(rawAmount);
-            else if (type === 'debit' || type === 'expense' || type === 'payment') signed = -Math.abs(rawAmount);
-          } else {
-            // Fallback: treat positive as expense (negative net), negative as income
-            signed = rawAmount >= 0 ? -Math.abs(rawAmount) : Math.abs(rawAmount);
-          }
-
-          if (signed >= 0) buckets[key].income += Math.abs(signed); else buckets[key].expenses += Math.abs(signed);
+          if (signed >= 0) buckets[key].income += Math.abs(signed);
+          else buckets[key].expenses += Math.abs(signed);
           buckets[key].net += signed;
         });
 
@@ -1315,11 +1268,13 @@ export default function CashFlow() {
     }, 0);
     
     const monthlyTransactionExpenses = allTransactions.reduce((sum, tx) => {
-      const amount = Math.abs(Number(tx.amount || 0));
       const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
       const isCurrentMonth = txDate.getMonth() === new Date().getMonth() && 
                             txDate.getFullYear() === new Date().getFullYear();
-      return isCurrentMonth && amount > 0 ? sum + amount : sum;
+      if (!isCurrentMonth) return sum;
+      if (isTransferTransaction(tx)) return sum;
+      if (!isDebitTransaction(tx)) return sum;
+      return sum + getTransactionAmountAbs(tx);
     }, 0);
     
     const totalMonthlyExpenses = monthlyBillsTotal + monthlyGoalsTotal + monthlyTransactionExpenses;
@@ -1501,14 +1456,14 @@ export default function CashFlow() {
     ];
     // De-duplicate by id/name+date to avoid double counting
     const uniqueBills = mergedBills.filter((bill, idx, arr) => {
-      const key = `${bill.id || bill._id || bill.name}-${bill.due_date || bill.dueDate || bill.nextDueDate}`;
-      return idx === arr.findIndex(b => `${b.id || b._id || b.name}-${b.due_date || b.dueDate || b.nextDueDate}` === key);
+      const key = `${bill.id || bill._id || bill.name}-${bill.dueDate || bill.nextDueDate}`;
+      return idx === arr.findIndex(b => `${b.id || b._id || b.name}-${b.dueDate || b.nextDueDate}` === key);
     });
 
     // Bills: upcoming NEXT 30 days only
     const thirtyDaysAhead = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 30);
     const timeframeBillsTotal = uniqueBills.reduce((sum, bill) => {
-      const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
+      const dueDate = new Date(bill.dueDate || bill.nextDueDate);
       const isInPeriod = dueDate >= now && dueDate <= thirtyDaysAhead;
       if (!isInPeriod) return sum;
       const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
@@ -1529,10 +1484,12 @@ export default function CashFlow() {
     }, 0);
 
     const transactionExpenses = allTransactions.reduce((sum, tx) => {
-      const amount = Math.abs(Number(tx.amount || 0));
       const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
       const isInTimeframe = txDate >= timeframeStart && txDate <= timeframeEnd;
-      return isInTimeframe && amount > 0 ? sum + amount : sum;
+      if (!isInTimeframe) return sum;
+      if (isTransferTransaction(tx)) return sum;
+      if (!isDebitTransaction(tx)) return sum;
+      return sum + getTransactionAmountAbs(tx);
     }, 0);
 
     // Don't count receipts separately since they're already included in allTransactions from FinancialDataContext

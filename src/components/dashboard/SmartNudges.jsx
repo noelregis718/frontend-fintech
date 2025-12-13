@@ -658,7 +658,7 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
       const now = new Date();
       const cutoffTime = now.getTime() - popupDaysFilter * 24 * 60 * 60 * 1000;
       filtered = filtered.filter(tx => {
-        const rawDate = tx.date || tx.createdAt || tx.transaction_date;
+        const rawDate = tx.date || tx.createdAt;
         if (!rawDate) return false;
         const d = new Date(rawDate);
         if (Number.isNaN(d.getTime())) return false;

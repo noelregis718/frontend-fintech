@@ -15,15 +15,15 @@ export default function RecentTransactions({ transactions }) {
   const [timeframe, setTimeframe] = useState('month');
   const { plaidAccounts } = useFinancialDataContext();
 
-  // Create account lookup map to match transaction account_id with institution_name
+  // Create account lookup map to match transaction accountId with institutionName
   const accountLookupMap = useMemo(() => {
     const map = new Map();
     (plaidAccounts || []).forEach((account) => {
-      const accountId = account.account_id || account.id;
+      const accountId = account.accountId || account.id;
       if (accountId) {
         map.set(accountId, {
-          institution_name: account.institution_name || account.institutionName || account.name || null,
-          account_name: account.name || account.account_name || account.official_name || null
+          institutionName: account.institutionName || account.name || null,
+          accountName: account.name || account.officialName || null
         });
       }
     });
@@ -88,7 +88,7 @@ export default function RecentTransactions({ transactions }) {
     }
     
     return transactions.filter(tx => {
-      const txDate = new Date(tx?.date || tx?.createdAt || tx?.transaction_date);
+      const txDate = new Date(tx?.date || tx?.createdAt);
       return txDate >= startDate && txDate <= now;
     });
   }, [transactions, timeframe]);
@@ -181,7 +181,7 @@ export default function RecentTransactions({ transactions }) {
             </TableHeader>
             <TableBody>
               {recentTransactions.map((transaction, index) => {
-                const txDate = new Date(transaction?.date || transaction?.createdAt || transaction?.transaction_date);
+                const txDate = new Date(transaction?.date || transaction?.createdAt);
                 const isValidDate = !isNaN(txDate.getTime());
                 const dateStr = isValidDate ? format(txDate, "dd MMM, yyyy") : '-';
                 const timeStr = isValidDate ? format(txDate, "hh:mm a") : '-';

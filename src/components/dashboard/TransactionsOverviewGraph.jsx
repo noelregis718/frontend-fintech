@@ -3,6 +3,12 @@ import { motion } from 'framer-motion';
 import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid } from 'recharts';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { format, parse } from 'date-fns';
+import {
+  getTransactionAmountAbs,
+  isCreditTransaction,
+  isDebitTransaction,
+  isTransferTransaction
+} from '../../utils/transactionClassification';
 
 export default function TransactionsOverviewGraph({ 
   transactions = [], 
@@ -24,54 +30,23 @@ export default function TransactionsOverviewGraph({
       const monthEnd = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0);
       
       const monthTransactions = (transactions || []).filter(tx => {
-        const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+        const txDate = new Date(tx.date || tx.createdAt);
         return txDate >= monthStart && txDate <= monthEnd;
       });
 
       // Calculate Earnings: Sum all credited amounts
       const earnings = monthTransactions.reduce((sum, tx) => {
-        const amount = Number(tx.amount || 0);
-        const type = (tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
-        const category = (tx.category?.[0] || tx.personal_finance_category?.primary || '').toLowerCase();
-        
-        // Identify credits: positive amounts, credit types, or specific categories
-        const isCredit = 
-          amount > 0 || 
-          type.includes('credit') || 
-          type.includes('deposit') ||
-          type.includes('income') ||
-          category.includes('income') ||
-          category.includes('transfer_in');
-        
-        return isCredit ? sum + Math.abs(amount) : sum;
+        if (isTransferTransaction(tx)) return sum;
+        return isCreditTransaction(tx) ? sum + getTransactionAmountAbs(tx) : sum;
       }, 0);
 
       // Calculate Spending: Sum all debited amounts (including receipts)
       const spending = monthTransactions.reduce((sum, tx) => {
-        const amount = Number(tx.amount || 0);
-        const type = (tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
-        const category = (tx.category?.[0] || tx.personal_finance_category?.primary || '').toLowerCase();
-        const merchantName = (tx.merchant_name || tx.name || '').toLowerCase();
-        
-        // Identify debits: negative amounts, debit types, payment types, or receipt transactions
-        const isDebit = 
-          amount < 0 ||
-          type.includes('debit') ||
-          type.includes('payment') ||
-          type.includes('purchase') ||
-          type.includes('withdrawal') ||
-          category.includes('expense') ||
-          category.includes('payment') ||
-          category.includes('purchase') ||
-          merchantName.includes('receipt') ||
-          // Exclude credits and income
-          (!type.includes('credit') && 
-           !type.includes('deposit') && 
-           !type.includes('income') &&
-           !category.includes('income') &&
-           !category.includes('transfer_in'));
-        
-        return isDebit ? sum + Math.abs(amount) : sum;
+        if (isTransferTransaction(tx)) return sum;
+        const merchantName = String(tx.merchantName || tx.name || '').toLowerCase();
+        const isReceipt = Boolean(tx.isReceipt) || merchantName.includes('receipt');
+        const isDebit = isReceipt || isDebitTransaction(tx);
+        return isDebit ? sum + getTransactionAmountAbs(tx) : sum;
       }, 0);
 
       const saving = earnings - spending;

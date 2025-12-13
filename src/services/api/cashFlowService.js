@@ -11,29 +11,10 @@ export class CashFlowService {
 		// Build proper parameters based on the backend API expectations
 		const queryParams = {
 			// Core forecast parameters matching backend expectations
-			period: safeParams.forecastPeriod || safeParams.period || 'monthly',
+			period: safeParams.period || 'monthly',
 			
 			// Scenarios parameter - default to all three scenarios if not specified
-			scenarios: safeParams.scenarios || 'base,optimistic,pessimistic',
-			
-			// Additional parameters that might be used by backend
-			...(safeParams.forecastDate && { forecastDate: safeParams.forecastDate }),
-			...(safeParams.confidenceLevel && { confidenceLevel: safeParams.confidenceLevel }),
-			...(safeParams.modelVersion && { modelVersion: safeParams.modelVersion }),
-			...(safeParams.runwayDays && { runwayDays: safeParams.runwayDays }),
-			
-			// Date range parameters
-			...(safeParams.startDate && { startDate: safeParams.startDate }),
-			...(safeParams.endDate && { endDate: safeParams.endDate }),
-			
-			// Include predictions (these might be used by backend for filtering)
-			...(safeParams.includeIncomePrediction && { includeIncomePrediction: safeParams.includeIncomePrediction }),
-			...(safeParams.includeExpensePrediction && { includeExpensePrediction: safeParams.includeExpensePrediction }),
-			...(safeParams.includeSavingsPrediction && { includeSavingsPrediction: safeParams.includeSavingsPrediction }),
-			...(safeParams.includeRunwayDays && { includeRunwayDays: safeParams.includeRunwayDays }),
-			
-			// Response format
-			format: 'json'
+			scenarios: safeParams.scenarios || 'base,optimistic,pessimistic'
 		};
 
 		// Build query string
@@ -57,7 +38,7 @@ export class CashFlowService {
 				id: backendData.userId || '',
 				userId: backendData.userId || '',
 				forecastDate: backendData.generatedAt || new Date().toISOString(),
-				forecastPeriod: backendData.period || 'monthly',
+				period: backendData.period || 'monthly',
 				predictedBalance: backendData.currentBalance || 0,
 				confidenceLevel: backendData.metadata?.dataQuality || 'medium',
 				incomePrediction: this.extractIncomePrediction(backendData),
@@ -107,7 +88,7 @@ export class CashFlowService {
 				id: '',
 				userId: '',
 				forecastDate: new Date().toISOString(),
-				forecastPeriod: safeParams.forecastPeriod || safeParams.period || 'monthly',
+				period: safeParams.period || 'monthly',
 				predictedBalance: 0,
 				confidenceLevel: 'low',
 				incomePrediction: 0,
@@ -126,9 +107,9 @@ export class CashFlowService {
 					totalIncome: 0,
 					totalExpenses: 0,
 					netCashFlow: 0,
-					period: safeParams.forecastPeriod || safeParams.period || 'monthly'
+					period: safeParams.period || 'monthly'
 				},
-				period: safeParams.forecastPeriod || safeParams.period || 'monthly',
+				period: safeParams.period || 'monthly',
 				generatedAt: new Date().toISOString(),
 				
 				// Include empty backend data
