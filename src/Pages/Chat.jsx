@@ -104,7 +104,6 @@ export default function Chat() {
   const [initializingCredits, setInitializingCredits] = useState(false);
   const [initializeCreditsError, setInitializeCreditsError] = useState(null);
   const [bonusAmount, setBonusAmount] = useState('');
-  const [showConversationExhausted, setShowConversationExhausted] = useState(false);
   const [bonusReason, setBonusReason] = useState('');
   const [bonusSubmitting, setBonusSubmitting] = useState(false);
   const [bonusError, setBonusError] = useState(null);
@@ -595,9 +594,6 @@ export default function Chat() {
   const handleNewChat = async () => {
     console.log('🆕 User clicked New Chat button - creating new conversation');
     
-    // Reset conversation exhausted state
-    setShowConversationExhausted(false);
-    
     // Save current conversation if it has messages
     if (selectedConversation && messages.length > 0) {
       const currentConvo = {
@@ -649,37 +645,17 @@ export default function Chat() {
         
         console.log('✅ New conversation created:', newConvo.id);
       } else {
-        // Fallback: create with timestamp ID
-        const newConvo = {
-          id: `conv-${Date.now()}`,
-          title: `New Chat - ${new Date().toLocaleDateString()}`,
-          messages: [],
-          messageCount: 0,
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString()
-        };
-        
-        setCurrentChatId(newConvo.id);
-        setSelectedConversation(newConvo);
-        setConversations(prev => [newConvo, ...prev]);
-        
-        console.log('⚠️ Using fallback conversation ID:', newConvo.id);
+        // Clear state but don't create fake ID - let backend create on first message
+        console.log('⚠️ Backend will create conversation ID on first message');
+        setCurrentChatId(null);
+        setSelectedConversation(null);
       }
     } catch (err) {
       console.error('❌ Failed to create conversation:', err);
-      // Fallback
-      const newConvo = {
-        id: `conv-${Date.now()}`,
-        title: `New Chat - ${new Date().toLocaleDateString()}`,
-        messages: [],
-        messageCount: 0,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString()
-      };
-      
-      setCurrentChatId(newConvo.id);
-      setSelectedConversation(newConvo);
-      setConversations(prev => [newConvo, ...prev]);
+      // Clear state but don't create fake ID - let backend create on first message
+      console.log('⚠️ Backend will create conversation ID on first message');
+      setCurrentChatId(null);
+      setSelectedConversation(null);
     }
     
     // Refresh conversations list to ensure we have the latest from backend
@@ -1486,9 +1462,11 @@ export default function Chat() {
         processedPlaidAccountsSummary: plaidAccountsSummary,
         contextPlaidAccounts: contextSnapshot.plaidAccounts
       });
-      
-      // Reset conversation exhausted state when sending a new message
-      setShowConversationExhausted(false);
+      // Check if we need to create a new conversation after 10 message exchanges
+      // 10 exchanges = 20 messages total (10 user + 10 AI)
+      const currentMessageCount = messages.length;
+      const MAX_MESSAGES = 20;
+      const shouldCreateNewConversation = currentMessageCount >= MAX_MESSAGES;
       
       // CRITICAL: Always use existing conversation unless user explicitly started a new chat
       // Priority: selectedConversation > currentChatId > most recent conversation > create new
@@ -1504,12 +1482,94 @@ export default function Chat() {
         console.log('📌 Using most recent conversation:', conversationIdToUse);
       }
       
-      if (!conversationIdToUse) {
-        // No conversation yet - let backend create one on first message
-        console.log('⚠️ No conversation found - backend will create one');
-      } else {
-        console.log('✅ REUSING existing conversationId:', conversationIdToUse);
-      }
+      console.log('🔍 Conversation check:', {
+        currentMessages: currentMessageCount,
+        maxMessages: MAX_MESSAGES,
+        shouldCreateNew: shouldCreateNewConversation,
+        currentConvoId: conversationIdToUse,
+        hasSelectedConvo: !!selectedConversation,
+        hasCurrentChatId: !!currentChatId,
+        conversationsCount: conversations.length
+      });
+      
+      // If we've reached 10 exchanges (20 messages), create a new conversation
+      if (shouldCreateNewConversation && conversationIdToUse) {
+        console.log('🔄 REACHED 10 EXCHANGES - Creating new conversation...');
+        console.log('📊 Current conversation has:', currentMessageCount, 'messages');
+        
+        // Save current conversation before creating new one
+        if (selectedConversation && messages.length > 0) {
+          const savedConvo = {
+            ...selectedConversation,
+            messages: [...messages],
+            messageCount: messages.length,
+            lastMessage: messages[messages.length - 1],
+            updatedAt: new Date().toISOString(),
+            isComplete: true
+          };
+          
+          setConversations(prev => {
+            const existingIndex = prev.findIndex(c => c.id === selectedConversation.id);
+            if (existingIndex >= 0) {
+              const updated = [...prev];
+              updated[existingIndex] = savedConvo;
+              return updated;
+            } else {
+              return [savedConvo, ...prev];
+            }
+          });
+          
+          console.log('💾 Saved completed conversation:', selectedConversation.id, 'with', messages.length, 'messages');
+        }
+        
+        // Create new conversation with NEW ID
+        try {
+          const newConvoRes = await ChatService.createConversation({
+            title: `Chat - ${new Date().toLocaleDateString()}`,
+            messages: [],
+            messageCount: 0
+          });
+          
+          if (newConvoRes?.data?.id) {
+            conversationIdToUse = newConvoRes.data.id;
+            const newConvo = {
+              id: conversationIdToUse,
+              title: newConvoRes.data.title || `Chat - ${new Date().toLocaleDateString()}`,
+              messages: [],
+              messageCount: 0,
+              createdAt: new Date().toISOString(),
+              updatedAt: new Date().toISOString()
+            };
+            
+            setCurrentChatId(conversationIdToUse);
+            setSelectedConversation(newConvo);
+            setMessages([]);
+            setConversations(prev => [newConvo, ...prev]);
+            
+            console.log('✅ NEW CONVERSATION CREATED:', conversationIdToUse);
+          } else {
+            // Backend will create on first message
+            console.log('⚠️ Backend will create conversation ID on first message');
+            conversationIdToUse = null;
+            setCurrentChatId(null);
+            setSelectedConversation(null);
+            setMessages([]);
+          }
+        } catch (err) {
+          console.error('❌ Failed to create new conversation:', err);
+          // Backend will create on first message
+          console.log('⚠️ Backend will create conversation ID on first message');
+          conversationIdToUse = null;
+          setCurrentChatId(null);
+          setSelectedConversation(null);
+          setMessages([]);
+        }
+        } else if (!conversationIdToUse) {
+          // No conversation yet - let backend create one on first message
+          console.log('⚠️ No conversation found - backend will create one');
+        } else {
+          console.log('✅ REUSING existing conversationId:', conversationIdToUse, 'Messages:', currentMessageCount, '/ 20');
+        }
       
       console.log('📤 Sending message with conversationId:', conversationIdToUse);
       console.log('📤 Current state:', { 
@@ -1566,56 +1626,18 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
       });
       console.log("✅ Chat API response:", response?.data);
 
-      // Check if response indicates failure
-      if (!response || !response.success) {
-        const errorMessage = response?.message || 'Unknown error';
-        
-        // Check if error is CONVERSATION_EXHAUSTED
-        if (errorMessage.includes('CONVERSATION_EXHAUSTED') || errorMessage.includes('conversation exhausted')) {
-          console.log('⚠️ Conversation exhausted - showing new chat prompt');
-          setShowConversationExhausted(true);
-          
-          // Create error message to show user
-          const exhaustedMessage = {
-            id: Date.now().toString(),
-            userId: '',
-            conversationId: conversationIdToUse || '',
-            message: 'This conversation has reached its limit. Please start a new chat to continue.',
-            sender: 'ai',
-            messageType: 'text',
-            metadata: null,
-            aiModel: null,
-            processingTime: null,
-            feedbackRating: null,
-            isSensitive: false,
-            parentMessageId: null,
-            createdAt: new Date().toISOString()
-          };
-          setMessages(prev => [...prev, exhaustedMessage]);
-          setIsLoading(false);
-          return;
-        }
-        
-        // For other errors, throw to be caught by catch block
-        throw new Error(errorMessage);
-      }
-
-      // Check if response has data before accessing it
-      if (!response?.data) {
-        console.error('❌ No data in response:', response);
-        throw new Error('Invalid response from server');
-      }
-
-      // Prefer the backend-provided conversation id when present.
-      // This prevents the UI from pinning to a stale/empty id and accidentally starting new conversations.
-      const responseConversationId = response.data.conversationId;
-      const canonicalConversationId = responseConversationId || conversationIdToUse || selectedConversation?.id || '';
+      // ALWAYS use the backend-provided conversation id when present.
+      // This ensures we use real UUIDs from the database, not fake local IDs.
+      const responseConversationId = response?.data?.conversationId;
+      const canonicalConversationId = responseConversationId || conversationIdToUse || '';
 
       if (responseConversationId && conversationIdToUse && responseConversationId !== conversationIdToUse) {
-        console.warn('⚠️ Backend returned a different conversationId than requested; switching to backend id for continuity.', {
-          requested: conversationIdToUse,
-          returned: responseConversationId
-        });
+        console.log('✅ Backend returned conversationId; using it for continuity:', responseConversationId);
+        // Update local state to use backend's ID
+        setCurrentChatId(responseConversationId);
+      } else if (responseConversationId && !conversationIdToUse) {
+        console.log('✅ Backend created new conversationId:', responseConversationId);
+        setCurrentChatId(responseConversationId);
       }
 
       // Use the response data directly (already transformed by service)
@@ -1652,6 +1674,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
       console.log('📥 ConversationId we sent:', conversationIdToUse);
       console.log('📥 Final conversationId:', finalConversationId);
       console.log('📥 Total messages in this conversation:', currentMessages.length);
+      console.log('📥 Will create new conversation after:', 20 - currentMessages.length, 'more messages');
       console.log('📋 All messages have conversationId:', currentMessages.every(m => m.conversationId === finalConversationId));
       
       if (finalConversationId) {
@@ -1663,7 +1686,8 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
           messageCount: currentMessages.length,
           lastMessage: aiMessage,
           createdAt: selectedConversation?.createdAt || new Date().toISOString(),
-          updatedAt: new Date().toISOString()
+          updatedAt: new Date().toISOString(),
+          isComplete: currentMessages.length >= 20 // Mark complete after 10 exchanges
         };
         
         // CRITICAL: Persist the same conversationId for next message
@@ -1671,7 +1695,9 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
         setCurrentChatId(finalConversationId);
         
         console.log('✅ UPDATED CONVERSATION:', finalConversationId);
-        console.log('   - Total messages:', currentMessages.length);
+        console.log('   - Total messages:', currentMessages.length, '/ 20');
+        console.log('   - Messages until new conversation:', 20 - currentMessages.length);
+        console.log('   - Is complete:', currentMessages.length >= 20);
         console.log('   - All messages saved together:', currentMessages.length);
         
         // CRITICAL: ONLY update existing conversation in the list, DON'T add duplicates
@@ -1694,6 +1720,10 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
           }
         });
         
+        // Log next action
+        if (currentMessages.length === 20) {
+          console.log('🎉 CONVERSATION COMPLETE! Next message will start a new conversation.');
+        }
       } else {
         console.error('❌ No conversationId available after message send!');
       }
@@ -1834,53 +1864,23 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
     } catch (error) {
       console.error("❌ Error sending message:", error);
 
-      // Check if error is CONVERSATION_EXHAUSTED
-      const errorMessage = error?.message || error?.response?.data?.message || error?.response?.data?.error || '';
-      const isConversationExhausted = 
-        errorMessage.includes('CONVERSATION_EXHAUSTED') || 
-        errorMessage.includes('conversation exhausted') ||
-        errorMessage.includes('CONVERSATION_EXHAUSTED');
-
-      if (isConversationExhausted) {
-        console.log('⚠️ Conversation exhausted detected in catch block - showing new chat prompt');
-        setShowConversationExhausted(true);
-        
-        // Create error message to show user
-        const exhaustedMessage = {
-          id: Date.now().toString(),
-          userId: '',
-          conversationId: selectedConversation?.id || currentChatId || '',
-          message: 'This conversation has reached its limit. Please start a new chat to continue.',
-          sender: 'ai',
-          messageType: 'text',
-          metadata: null,
-          aiModel: null,
-          processingTime: null,
-          feedbackRating: null,
-          isSensitive: false,
-          parentMessageId: null,
-          createdAt: new Date().toISOString()
-        };
-        setMessages(prev => [...prev, exhaustedMessage]);
-      } else {
-        // Create generic error response using ChatMessage schema
-        const errorResponse = {
-          id: Date.now().toString(),
-          userId: '',
-          conversationId: selectedConversation?.id || currentChatId || '',
-          message: 'I apologize, but I\'m having trouble connecting right now. Please try again in a moment.',
-          sender: 'ai',
-          messageType: 'text',
-          metadata: null,
-          aiModel: null,
-          processingTime: null,
-          feedbackRating: null,
-          isSensitive: false,
-          parentMessageId: null,
-          createdAt: new Date().toISOString()
-        };
-        setMessages(prev => [...prev, errorResponse]);
-      }
+      // Create error response using ChatMessage schema
+      const errorResponse = {
+        id: Date.now().toString(),
+        userId: '',
+        conversationId: '',
+        message: 'I apologize, but I\'m having trouble connecting right now. Please try again in a moment.',
+        sender: 'ai',
+        messageType: 'text',
+        metadata: null,
+        aiModel: null,
+        processingTime: null,
+        feedbackRating: null,
+        isSensitive: false,
+        parentMessageId: null,
+        createdAt: new Date().toISOString()
+      };
+      setMessages(prev => [...prev, errorResponse]);
     }
 
     setIsLoading(false);
@@ -2145,39 +2145,8 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                   <div ref={messagesEndRef} />
                 </div>
 
-                {/* Conversation Exhausted Message */}
-                {showConversationExhausted && (
-                  <div className="px-6 pb-4">
-                    <motion.div
-                      initial={{ opacity: 0, y: 10 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="bg-amber-50 border border-amber-200 rounded-lg p-4 flex items-center justify-between"
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-amber-100 flex items-center justify-center">
-                          <MessageCircle className="w-5 h-5 text-amber-600" />
-                        </div>
-                        <div>
-                          <p className="text-sm font-semibold text-amber-900">
-                            Chat content has been exhausted
-                          </p>
-                          <p className="text-xs text-amber-700 mt-1">
-                            Please start a new chat to continue the conversation.
-                          </p>
-                        </div>
-                      </div>
-                      <Button
-                        onClick={handleNewChat}
-                        className="bg-indigo-600 hover:bg-indigo-700 text-white"
-                      >
-                        Start New Chat
-                      </Button>
-                    </motion.div>
-                  </div>
-                )}
-
                 {/* Quick Questions */}
-                {messages.length <= 1 && !isLoading && !showConversationExhausted && (
+                {messages.length <= 1 && !isLoading && (
                   <div className="px-6 pb-4 border-t pt-4">
                     <p className="text-sm text-gray-600 mb-3">Quick questions to get started:</p>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
@@ -2203,7 +2172,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                       value={inputMessage}
                       onChange={(e) => setInputMessage(e.target.value)}
                       placeholder="Ask about your finances, budgets, or goals..."
-                      className={`flex-1 bg-transparent border-0 focus-visible:ring-0 focus-visible:ring-offset-0 ${isLoading || showConversationExhausted ? 'opacity-50 cursor-not-allowed' : ''
+                      className={`flex-1 bg-transparent border-0 focus-visible:ring-0 focus-visible:ring-offset-0 ${isLoading ? 'opacity-50 cursor-not-allowed' : ''
                         }`}
                       onKeyPress={(e) => {
                         if (e.key === 'Enter' && !e.shiftKey) {
@@ -2212,7 +2181,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                           handleSendMessage();
                         }
                       }}
-                      disabled={isLoading || showConversationExhausted}
+                      disabled={isLoading}
                     />
                     {/* Voice input button with stop control for both listening and speaking */}
                     <Button
@@ -2259,8 +2228,8 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                         console.log('Send button clicked, input:', inputMessage);
                         handleSendMessage();
                       }}
-                      disabled={!inputMessage.trim() || isLoading || showConversationExhausted}
-                      className={`rounded-md transition-all duration-200 ${isLoading || showConversationExhausted
+                      disabled={!inputMessage.trim() || isLoading}
+                      className={`rounded-md transition-all duration-200 ${isLoading
                           ? 'bg-gray-400 cursor-not-allowed'
                           : 'bg-indigo-600 hover:bg-indigo-700'
                         } text-white`}
@@ -2335,7 +2304,11 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                             <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">
                               Current conversation usage
                             </p>
-                            {!selectedConversation?.id && (
+                            {selectedConversation?.id ? (
+                              <p className="text-xs text-indigo-800">
+                                Conversation ID: {selectedConversation.id}
+                              </p>
+                            ) : (
                               <p className="text-xs text-indigo-800">
                                 No conversation selected. Open a conversation to see per-chat usage.
                               </p>
