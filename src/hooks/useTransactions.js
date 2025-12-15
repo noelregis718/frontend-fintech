@@ -85,8 +85,12 @@ export function useTransactions(initialParams = {}) {
 		let transactionsArray = [];
 
 		if (data) {
+			// Backend standard shape: { success: true, data: { transactions: [...], pagination: {...} } }
+			if (data.data && Array.isArray(data.data.transactions)) {
+				transactionsArray = data.data.transactions;
+			}
 			// If data is already an array
-			if (Array.isArray(data)) {
+			else if (Array.isArray(data)) {
 				transactionsArray = data;
 			}
 			// If data has a data property that's an array
@@ -114,7 +118,7 @@ export function useTransactions(initialParams = {}) {
 
 	return {
 		transactions: transformedTransactions,
-		pagination: data?.pagination || {},
+		pagination: data?.data?.pagination || data?.pagination || {},
 		loading,
 		error,
 		params,

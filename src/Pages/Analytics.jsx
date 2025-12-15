@@ -94,7 +94,7 @@ export default function Analytics() {
       console.log('🔄 Analytics - Fetching analytics data:', { period, groupBy });
       const res = await AnalyticsService.spending({ period: period });
       console.log('✅ Analytics - Received response:', res);
-      setData(res?.data || null);
+      setData(res?.data?.data || null);
     } catch (err) {
       console.error('❌ Analytics Error:', err);
       setError(err);

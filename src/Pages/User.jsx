@@ -3135,31 +3135,20 @@ export default function User() {
                     <div className="space-y-6">
                       <p className="text-gray-600 mb-4">Connect your bank account securely via Plaid.</p>
                       <div className="space-y-4">
-                        <Button
-                          onClick={() => setShowBankConnectionModal(true)}
-                          className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-semibold"
-                        >
-                          <CreditCard className="w-5 h-5 mr-2" />
-                          Connect Bank Account
-                        </Button>
-
-                        {shouldOpenPlaid && (
-                          <div ref={plaidLinkRef} style={{ display: 'none' }}>
-                            <PlaidLink 
-                              onSuccess={async (...args) => {
-                                await handlePlaidSuccess(...args);
-                                setShouldOpenPlaid(false);
-                                try { await refetchUserPlaid(); } catch {}
-                                try { await refetchUserTransactions(); } catch {}
-                                try { await refetchAllFinancialData(); } catch {}
-                              }} 
-                              onError={(error) => {
-                                handlePlaidError(error);
-                                setShouldOpenPlaid(false);
-                              }}
-                            />
-                          </div>
-                        )}
+                        {/* Direct PlaidLink button - no modal confirmation needed */}
+                        <PlaidLink 
+                          buttonText="Connect Bank Account"
+                          className="w-full"
+                          onSuccess={async (...args) => {
+                            await handlePlaidSuccess(...args);
+                            try { await refetchUserPlaid(); } catch {}
+                            try { await refetchUserTransactions(); } catch {}
+                            try { await refetchAllFinancialData(); } catch {}
+                          }} 
+                          onError={(error) => {
+                            handlePlaidError(error);
+                          }}
+                        />
 
                         {/* Connected Accounts Summary */}
                         <div className="mt-4">

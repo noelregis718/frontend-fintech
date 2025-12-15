@@ -4,6 +4,7 @@ import { BalanceService } from '../services/api/balanceService';
 import { PlaidService } from '../services/api/plaidService';
 import { TransactionService } from '../services/api/transactionService';
 import { ReceiptService } from '../services/api/receiptService';
+import { toLocalYMD } from '../utils/dateParams';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 const TRANSACTION_KEY_CANDIDATES = ['transaction_id', 'transactionId', 'amount', 'merchant', 'name', 'date', 'account_id', 'accountId'];
@@ -107,9 +108,14 @@ const fetchPlaidBalance = async () => {
 const fetchPlaidItems = async () => {
   try {
     const response = await PlaidService.getItems();
+    console.log('🔍 fetchPlaidItems: Raw response:', response);
     if (response?.success && response.data) {
-      const payload = response.data.data || response.data || [];
-      return Array.isArray(payload) ? payload : payload.items || [];
+      // PlaidService wraps response: { success, data: backendResponse }
+      // Backend returns: { success, data: plaidItems, total }
+      // So items are at: response.data.data (the backend's data property)
+      const payload = response.data.data || response.data.items || response.data || [];
+      console.log('🔍 fetchPlaidItems: Extracted payload:', payload, 'Is array:', Array.isArray(payload));
+      return Array.isArray(payload) ? payload : (payload.items || []);
     }
     return [];
   } catch (error) {
@@ -121,29 +127,53 @@ const fetchPlaidTransactions = async () => {
   try {
     console.log('🔄 FinancialDataContext: Fetching transactions from /api/transactions');
 
-    // Fetch transactions from the unified /api/transactions endpoint
-    // This endpoint returns all transactions (Plaid-synced + manual + receipts) from the database
-    const response = await TransactionService.getTransactions({ limit: 500 });
+    // Pull 12 months to support Dashboard time-period toggles.
+    const now = new Date();
+    const start = new Date(now);
+    start.setMonth(start.getMonth() - 12);
 
-    if (!response || !response.data) {
-      console.warn('⚠️ FinancialDataContext: No transaction data received');
-      return [];
+    const startDate = toLocalYMD(start);
+    const endDate = toLocalYMD(now);
+
+    const limit = 500;
+    let offset = 0;
+    let all = [];
+
+    // Page through results in case the user has >limit transactions.
+    // Backend returns: { success, data: { transactions, pagination } }
+    while (true) {
+      const response = await TransactionService.getTransactions({
+        startDate,
+        endDate,
+        limit,
+        offset
+      });
+
+      if (!response || !response.data) {
+        console.warn('⚠️ FinancialDataContext: No transaction data received');
+        break;
+      }
+
+      const payload = response?.data?.data ?? response?.data ?? response;
+      const batch = Array.isArray(payload?.transactions) ? payload.transactions : extractTransactionsFromPayload(payload);
+
+      all = all.concat(batch);
+
+      const pagination = payload?.pagination;
+      if (pagination && typeof pagination.hasMore === 'boolean') {
+        if (!pagination.hasMore) break;
+        offset = pagination.nextOffset ?? offset + limit;
+        continue;
+      }
+
+      if (!Array.isArray(batch) || batch.length < limit) break;
+      offset += limit;
     }
 
-    // Extract transactions from response
-    let transactions = [];
-    if (Array.isArray(response.data)) {
-      transactions = response.data;
-    } else if (response.data.data && Array.isArray(response.data.data)) {
-      transactions = response.data.data;
-    } else if (response.data.transactions && Array.isArray(response.data.transactions)) {
-      transactions = response.data.transactions;
-    }
-
-    console.log('✅ FinancialDataContext: Fetched transactions:', transactions.length);
+    console.log('✅ FinancialDataContext: Fetched transactions:', all.length);
 
     // Sort by date (newest first)
-    const allTransactions = transactions.sort((a, b) => {
+    const allTransactions = all.sort((a, b) => {
       const dateA = new Date(a.date || a.createdAt || 0);
       const dateB = new Date(b.date || b.createdAt || 0);
       return dateB - dateA;

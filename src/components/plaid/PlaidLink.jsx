@@ -145,6 +145,13 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 			const response = await PlaidService.createLinkToken(payload);
 
 			console.log('🔍 Full response from PlaidService:', response);
+			console.log('🔍 Response structure:', {
+				success: response.success,
+				hasData: !!response.data,
+				dataKeys: response.data ? Object.keys(response.data) : [],
+				linkToken: response.data?.link_token,
+				fullData: JSON.stringify(response.data)
+			});
 
 			if (response.success) {
 				// Extract link_token from Plaid API response - try multiple possible fields
@@ -155,6 +162,7 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 					response.data;
 
 				console.log('🔍 Extracted token:', token ? `${token.substring(0, 20)}...` : 'No token found');
+				console.log('🔍 Token type:', typeof token);
 
 				if (token) {
 					console.log('✅ Link token created successfully');

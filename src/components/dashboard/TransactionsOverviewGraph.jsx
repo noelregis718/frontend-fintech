@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
 import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid } from 'recharts';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
-import { format, parse } from 'date-fns';
+import { format } from 'date-fns';
 import {
   getTransactionAmountAbs,
   isCreditTransaction,
@@ -16,32 +16,30 @@ export default function TransactionsOverviewGraph({
 }) {
   const [activeTab, setActiveTab] = useState('all');
 
-  // Generate monthly chart data
+  const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
+  const addDays = (date, days) => {
+    const next = new Date(date);
+    next.setDate(next.getDate() + days);
+    return next;
+  };
+
+  // Generate chart data based on timePeriod
   const chartData = useMemo(() => {
-    const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
     const now = new Date();
-    const currentYear = now.getFullYear();
-    
-    // Get data for the last 12 months
-    const data = [];
-    for (let i = 11; i >= 0; i--) {
-      const monthDate = new Date(currentYear, now.getMonth() - i, 1);
-      const monthStart = new Date(monthDate.getFullYear(), monthDate.getMonth(), 1);
-      const monthEnd = new Date(monthDate.getFullYear(), monthDate.getMonth() + 1, 0);
-      
-      const monthTransactions = (transactions || []).filter(tx => {
+    const txList = transactions || [];
+
+    const buildPoint = (rangeStart, rangeEndExclusive, label) => {
+      const bucketTransactions = txList.filter(tx => {
         const txDate = new Date(tx.date || tx.createdAt);
-        return txDate >= monthStart && txDate <= monthEnd;
+        return txDate >= rangeStart && txDate < rangeEndExclusive;
       });
 
-      // Calculate Earnings: Sum all credited amounts
-      const earnings = monthTransactions.reduce((sum, tx) => {
+      const earnings = bucketTransactions.reduce((sum, tx) => {
         if (isTransferTransaction(tx)) return sum;
         return isCreditTransaction(tx) ? sum + getTransactionAmountAbs(tx) : sum;
       }, 0);
 
-      // Calculate Spending: Sum all debited amounts (including receipts)
-      const spending = monthTransactions.reduce((sum, tx) => {
+      const spending = bucketTransactions.reduce((sum, tx) => {
         if (isTransferTransaction(tx)) return sum;
         const merchantName = String(tx.merchantName || tx.name || '').toLowerCase();
         const isReceipt = Boolean(tx.isReceipt) || merchantName.includes('receipt');
@@ -51,13 +49,39 @@ export default function TransactionsOverviewGraph({
 
       const saving = earnings - spending;
 
-      data.push({
-        month: months[monthDate.getMonth()],
-        monthIndex: monthDate.getMonth(),
+      return {
+        label,
+        periodStart: rangeStart.toISOString(),
         earnings: earnings || 0,
         spending: spending || 0,
         saving: saving > 0 ? saving : 0
-      });
+      };
+    };
+
+    if (timePeriod === 'week') {
+      const data = [];
+      for (let i = 6; i >= 0; i--) {
+        const day = startOfDay(addDays(now, -i));
+        data.push(buildPoint(day, addDays(day, 1), format(day, 'EEE')));
+      }
+      return data;
+    }
+
+    if (timePeriod === 'month') {
+      const data = [];
+      for (let i = 29; i >= 0; i--) {
+        const day = startOfDay(addDays(now, -i));
+        data.push(buildPoint(day, addDays(day, 1), format(day, 'MMM d')));
+      }
+      return data;
+    }
+    
+    // Default: year => last 12 months (monthly buckets)
+    const data = [];
+    for (let i = 11; i >= 0; i--) {
+      const monthStart = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const monthEndExclusive = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
+      data.push(buildPoint(monthStart, monthEndExclusive, format(monthStart, 'MMM')));
     }
 
     return data;
@@ -94,31 +118,22 @@ export default function TransactionsOverviewGraph({
   // Custom Tooltip Component
   const CustomTooltip = ({ active, payload, label }) => {
     if (active && payload && payload.length) {
-      // Get the month data to find monthIndex
-      const monthData = chartData.find(d => d.month === label);
-      const now = new Date();
-      const currentYear = now.getFullYear();
-      
-      // Get month and year
-      let monthYear = `${label} ${currentYear}`;
-      if (monthData && monthData.monthIndex !== undefined) {
-        try {
-          const monthDate = new Date(currentYear, monthData.monthIndex, 1);
-          monthYear = format(monthDate, 'MMMM yyyy');
-        } catch (e) {
-          monthYear = `${label} ${currentYear}`;
-        }
+      const point = payload?.[0]?.payload;
+      const pointDate = point?.periodStart ? new Date(point.periodStart) : null;
+
+      let title = label;
+      if (pointDate && !Number.isNaN(pointDate.getTime())) {
+        title = timePeriod === 'year' ? format(pointDate, 'MMMM yyyy') : format(pointDate, 'MMM d, yyyy');
       }
 
-      // Get values from payload - use actual data from chartData if available
-      const earningsValue = monthData?.earnings || payload.find(p => p.dataKey === 'earnings')?.value || 0;
-      const spendingValue = monthData?.spending || payload.find(p => p.dataKey === 'spending')?.value || 0;
-      const savingValue = monthData?.saving || payload.find(p => p.dataKey === 'saving')?.value || 0;
+      const earningsValue = payload.find(p => p.dataKey === 'earnings')?.value || 0;
+      const spendingValue = payload.find(p => p.dataKey === 'spending')?.value || 0;
+      const savingValue = payload.find(p => p.dataKey === 'saving')?.value || 0;
 
       return (
         <div className="bg-gray-800 rounded-lg shadow-lg p-4 border border-gray-700">
           <div className="text-white font-semibold text-sm mb-3">
-            {monthYear}
+            {title}
           </div>
           <div className="space-y-2">
             <div className="flex items-center gap-2">
@@ -262,7 +277,7 @@ export default function TransactionsOverviewGraph({
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                 <XAxis 
-                  dataKey="month" 
+                  dataKey="label" 
                   tick={{ fontSize: 12, fill: '#6b7280' }}
                   axisLine={{ stroke: '#e5e7eb' }}
                 />

@@ -1,32 +1,45 @@
 import apiClient from './apiClient';
 import { transformToBackend } from '../../utils/fieldMapping';
+import { normalizeDateParam } from '../../utils/dateParams';
 
 class Transformers {
 	static normalizeTransactionsQuery(params = {}) {
 		const normalized = {};
+		const safe = params && typeof params === 'object' ? params : {};
 
-		if (params.limit != null) normalized.limit = String(params.limit);
-		if (params.page != null) normalized.page = String(params.page);
-		if (params.offset != null) normalized.offset = String(params.offset);
+		const limit = safe.limit != null ? Number(safe.limit) : undefined;
+		const page = safe.page != null ? Number(safe.page) : undefined;
+		const offset = safe.offset != null ? Number(safe.offset) : undefined;
 
-		if (params.sortBy) normalized.sort_by = params.sortBy;
-		if (params.sortOrder) normalized.sort_order = params.sortOrder;
+		if (limit != null && !Number.isNaN(limit)) normalized.limit = String(limit);
+		if (offset != null && !Number.isNaN(offset)) normalized.offset = String(offset);
+		// Back-compat: some UI uses page-based pagination.
+		if ((normalized.offset == null || normalized.offset === '') && page != null && !Number.isNaN(page) && limit != null && !Number.isNaN(limit)) {
+			normalized.offset = String(Math.max(0, (page - 1) * limit));
+		}
 
-		const start = params.start_date || params.startDate;
-		const end = params.end_date || params.endDate;
+		const sortBy = safe.sortBy || safe.sort_by;
+		const sortOrder = safe.sortOrder || safe.sort_order;
+		if (sortBy) normalized.sortBy = String(sortBy);
+		if (sortOrder) normalized.sortOrder = String(sortOrder);
 
-		if (start) normalized.start_date = start;
-		if (end) normalized.end_date = end;
+		const startRaw = safe.startDate ?? safe.start_date;
+		const endRaw = safe.endDate ?? safe.end_date;
+		const startDate = normalizeDateParam(startRaw);
+		const endDate = normalizeDateParam(endRaw);
+		if (startDate) normalized.startDate = startDate;
+		if (endDate) normalized.endDate = endDate;
 
-		if (params.accountId) normalized.account_id = params.accountId;
-		if (params.account_id) normalized.account_id = params.account_id;
-		if (params.itemId) normalized.item_id = params.itemId;
-		if (params.item_id) normalized.item_id = params.item_id;
-		if (params.type) normalized.type = params.type;
-		if (params.category) normalized.category = params.category;
+		if (safe.type) normalized.type = String(safe.type);
+		if (safe.category) normalized.category = String(safe.category);
+		if (safe.search) normalized.search = String(safe.search);
 
-		if (params.filters && typeof params.filters === 'object') {
-			Object.assign(normalized, params.filters);
+		// These are not documented in Swagger for list(), but keep them if backend supports them.
+		if (safe.accountId) normalized.accountId = String(safe.accountId);
+		if (safe.itemId) normalized.itemId = String(safe.itemId);
+
+		if (safe.filters && typeof safe.filters === 'object') {
+			Object.assign(normalized, safe.filters);
 		}
 
 		return normalized;

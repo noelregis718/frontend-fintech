@@ -14,8 +14,15 @@ export class BalanceService {
 			console.log('🔄 BalanceService.getBalanceSummary: Fetching Plaid items...');
 			// Use only the working getItems endpoint that returns all needed data
 			const itemsResp = await PlaidService.getItems();
-			const items = itemsResp?.data?.items || itemsResp?.data?.data || itemsResp?.data || [];
-			console.log('✅ BalanceService.getBalanceSummary: Items response:', { items, itemsResp });
+			// PlaidService wraps response: { success, data: backendResponse }
+			// Backend returns: { success, data: plaidItems, total }
+			// So items are at: itemsResp.data.data (the backend's data property)
+			const items = itemsResp?.data?.data || itemsResp?.data?.items || itemsResp?.data || [];
+			console.log('✅ BalanceService.getBalanceSummary: Items response:', { 
+				rawResponse: itemsResp, 
+				extractedItems: items,
+				itemCount: Array.isArray(items) ? items.length : 0 
+			});
 			
 			// Extract accounts from items response directly (avoid additional API calls)
 			let rawAccounts = [];
