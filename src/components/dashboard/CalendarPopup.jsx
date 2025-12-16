@@ -468,12 +468,9 @@ const CalendarPopup = React.memo(function CalendarPopup({
       txs.forEach(tx => {
         const raw = Number(tx.amount || 0) || 0;
         const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
-        // Normalize sign by type; fallback to sign of amount
-        let signed = raw;
-        if (type === 'credit' || type === 'income' || type === 'deposit') signed = Math.abs(raw);
-        else if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'withdrawal') signed = -Math.abs(raw);
-        const isCredit = signed >= 0;
-        events.push({ kind: 'transaction', label: tx.description || tx.merchant || 'Transaction', amount: Math.abs(signed), color: isCredit ? 'green' : 'red', direction: isCredit ? 'in' : 'out' });
+        // Credit = income, Debit/Transfer = expense
+        const isCredit = type === 'credit' || type === 'income' || type === 'deposit' || type === 'refund';
+        events.push({ kind: 'transaction', label: tx.description || tx.merchant || 'Transaction', amount: Math.abs(raw), color: isCredit ? 'green' : 'red', direction: isCredit ? 'in' : 'out' });
       });
 
     // Receipts captured on this day (from FinancialDataContext)
@@ -638,53 +635,9 @@ const CalendarPopup = React.memo(function CalendarPopup({
 
   // Helper to determine if a transaction is income (matches CashFlow detection)
   const isIncomeTransaction = (tx) => {
-    const raw = Number(tx.amount || 0) || 0;
     const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
-    const description = String(tx.description || tx.merchant || tx.name || '').toLowerCase();
-
-    // Strong income signals from type
-    if (type === 'income' || type === 'credit' || type === 'deposit' || type === 'refund') {
-      return true;
-    }
-    // Strong expense signals from type
-    if (type === 'debit' || type === 'expense' || type === 'payment' || type === 'purchase' || type === 'withdrawal') {
-      return false;
-    }
-
-    // Look for income keywords
-    if (
-      description.includes('deposit') ||
-      description.includes('salary') ||
-      description.includes('payroll') ||
-      description.includes('paycheck') ||
-      description.includes('income') ||
-      description.includes('refund') ||
-      description.includes('interest') ||
-      description.includes('dividend') ||
-      description.includes('transfer in') ||
-      description.includes('credit')
-    ) {
-      return true;
-    }
-
-    // Look for expense keywords
-    if (
-      description.includes('purchase') ||
-      description.includes('payment') ||
-      description.includes('bill') ||
-      description.includes('fee') ||
-      description.includes('charge') ||
-      description.includes('withdrawal') ||
-      description.includes('debit')
-    ) {
-      return false;
-    }
-
-    // Fallback: Plaid often represents income as negative amounts
-    if (raw < 0) return true;
-
-    // Default to expense if uncertain
-    return false;
+    // Credit = income, everything else (debit/transfer) = expense
+    return type === 'credit' || type === 'income' || type === 'deposit' || type === 'refund';
   };
 
   // Helper to fetch full, typed details for the selected day (for modal)

@@ -9,6 +9,13 @@ import {
   isDebitTransaction,
   isTransferTransaction
 } from '../../utils/transactionClassification';
+import {
+  getDateRangeForPeriod,
+  getWeekStart,
+  getMonthStart,
+  startOfDay,
+  addDays
+} from '../../utils/dateRanges';
 
 export default function TransactionsOverviewGraph({ 
   transactions = [], 
@@ -16,14 +23,10 @@ export default function TransactionsOverviewGraph({
 }) {
   const [activeTab, setActiveTab] = useState('all');
 
-  const startOfDay = (date) => new Date(date.getFullYear(), date.getMonth(), date.getDate());
-  const addDays = (date, days) => {
-    const next = new Date(date);
-    next.setDate(next.getDate() + days);
-    return next;
-  };
-
   // Generate chart data based on timePeriod
+  // week = current week (Sunday to today)
+  // month = current calendar month (1st to today)
+  // year = rolling 365 days (monthly buckets)
   const chartData = useMemo(() => {
     const now = new Date();
     const txList = transactions || [];
@@ -59,24 +62,36 @@ export default function TransactionsOverviewGraph({
     };
 
     if (timePeriod === 'week') {
+      // Current week: Sunday to today (ongoing week)
+      const weekStart = getWeekStart(now);
+      const dayOfWeek = now.getDay(); // 0 = Sunday, 6 = Saturday
       const data = [];
-      for (let i = 6; i >= 0; i--) {
-        const day = startOfDay(addDays(now, -i));
-        data.push(buildPoint(day, addDays(day, 1), format(day, 'EEE')));
+      
+      // Show each day from Sunday to today
+      for (let i = 0; i <= dayOfWeek; i++) {
+        const day = startOfDay(addDays(weekStart, i));
+        const nextDay = addDays(day, 1);
+        data.push(buildPoint(day, nextDay, format(day, 'EEE')));
       }
       return data;
     }
 
     if (timePeriod === 'month') {
+      // Current month: 1st to today
+      const monthStart = getMonthStart(now);
+      const currentDay = now.getDate();
       const data = [];
-      for (let i = 29; i >= 0; i--) {
-        const day = startOfDay(addDays(now, -i));
-        data.push(buildPoint(day, addDays(day, 1), format(day, 'MMM d')));
+      
+      // Show each day from 1st to today
+      for (let i = 0; i < currentDay; i++) {
+        const day = startOfDay(addDays(monthStart, i));
+        const nextDay = addDays(day, 1);
+        data.push(buildPoint(day, nextDay, format(day, 'MMM d')));
       }
       return data;
     }
     
-    // Default: year => last 12 months (monthly buckets)
+    // Year: Rolling 365 days from today (monthly buckets for readability)
     const data = [];
     for (let i = 11; i >= 0; i--) {
       const monthStart = new Date(now.getFullYear(), now.getMonth() - i, 1);

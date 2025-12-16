@@ -1,10 +1,11 @@
 import { TransactionService } from './transactionService';
 import { BalanceService } from './balanceService';
+import { getDateRangeForPeriod, formatDateYMD } from '../../utils/dateRanges';
 
 export class PlaidCashFlowService {
   /**
    * Get real Plaid-based cash flow data for a specific timeframe
-   * @param {string} timeframe - '1', '7', '30', '90', '365'
+   * @param {string} timeframe - 'week', 'month', 'year', 'last30', '1', '7', '30', '90', '365'
    * @returns {Promise<Object>} Real cash flow data from Plaid
    */
   static async getPlaidCashFlowData(timeframe = '30') {
@@ -120,84 +121,24 @@ export class PlaidCashFlowService {
     const income = [];
     const expenses = [];
     
-    // Plaid categories that typically indicate income
-    const incomeCategories = [
-      'Payroll', 'Salary', 'Deposit', 'Transfer', 'Interest', 'Dividend',
-      'Refund', 'Reward', 'Cashback', 'Investment', 'Income'
-    ];
-    
-    // Plaid categories that typically indicate expenses
-    const expenseCategories = [
-      'Food and Drink', 'Shops', 'Transportation', 'Entertainment', 'Recreation',
-      'Service', 'Healthcare', 'Travel', 'Gas Stations', 'Groceries', 'Restaurants',
-      'Bills and Utilities', 'Rent', 'Mortgage', 'Insurance', 'Taxes'
-    ];
-    
     transactions.forEach(transaction => {
       const amount = Math.abs(Number(transaction.amount || 0));
-      const category = transaction.category || transaction.subcategory || '';
-      const description = (transaction.description || transaction.merchant || '').toLowerCase();
-      const type = transaction.type || '';
+      const type = (transaction.type || '').toLowerCase();
       
-      // Determine if this is income or expense
-      let isIncome = false;
-      let isExpense = false;
+      // Simple classification based on type field only
+      // Credit = income, everything else (debit/transfer) = expense
+      const isIncome = type === 'credit' || type === 'income' || type === 'deposit' || type === 'refund';
       
-      // Check transaction type first
-      if (type === 'credit' || type === 'deposit') {
-        isIncome = true;
-      } else if (type === 'debit' || type === 'withdrawal') {
-        isExpense = true;
-      }
-      
-      // Check amount sign (positive usually means money coming in)
-      if (Number(transaction.amount) > 0) {
-        isIncome = true;
-      } else if (Number(transaction.amount) < 0) {
-        isExpense = true;
-      }
-      
-      // Check categories
-      if (incomeCategories.some(cat => category.includes(cat) || description.includes(cat.toLowerCase()))) {
-        isIncome = true;
-      } else if (expenseCategories.some(cat => category.includes(cat) || description.includes(cat.toLowerCase()))) {
-        isExpense = true;
-      }
-      
-      // Check for common income keywords
-      if (description.includes('salary') || description.includes('payroll') || 
-          description.includes('deposit') || description.includes('refund') ||
-          description.includes('interest') || description.includes('dividend')) {
-        isIncome = true;
-      }
-      
-      // Check for common expense keywords
-      if (description.includes('purchase') || description.includes('payment') ||
-          description.includes('bill') || description.includes('fee') ||
-          description.includes('charge') || description.includes('withdrawal')) {
-        isExpense = true;
-      }
-      
-      // Default to expense if amount is negative and no clear income indicator
-      if (!isIncome && !isExpense) {
-        if (Number(transaction.amount) < 0) {
-          isExpense = true;
-        } else {
-          isIncome = true;
-        }
-      }
-      
-      // Add to appropriate category
       if (isIncome) {
         income.push({
           ...transaction,
-          amount: Math.abs(amount), // Ensure positive for income
+          amount: amount,
           category: 'Income'
         });
-      } else if (isExpense) {
+      } else {
         expenses.push({
           ...transaction,
-          amount: Math.abs(amount), // Ensure positive for expenses
+          amount: amount,
           category: 'Expense'
         });
       }
@@ -213,47 +154,28 @@ export class PlaidCashFlowService {
   }
   
   /**
-   * Get date range for the specified timeframe
-   * @param {string} timeframe - '1', '7', '30', '90', '365'
+   * Get date range for the specified timeframe using shared dateRanges utility.
+   * Supports both calendar-based periods and rolling day counts.
+   * 
+   * Calendar-based periods:
+   * - 'week' / 'thisWeek': Current week Sunday to today
+   * - 'month' / 'thisMonth': Current calendar month (1st to today)
+   * - 'year' / 'thisYear': Rolling 365 days from today
+   * - 'last30' / 'last30Days': Rolling 30 days from today
+   * 
+   * Rolling day counts (legacy):
+   * - '1': Last 24 hours
+   * - '7': Last 7 days
+   * - '30': Last 30 days
+   * - '90': Last 90 days
+   * - '365': Last 365 days
+   * 
+   * @param {string} timeframe - Period identifier
    * @returns {Object} Start and end dates
    */
   static getDateRange(timeframe) {
-    const now = new Date();
-    let startDate = new Date();
-    let endDate = new Date();
-    
-    switch (timeframe) {
-      case '1':
-        // Last 24 hours
-        startDate = new Date(now.getTime() - 24 * 60 * 60 * 1000);
-        endDate = now;
-        break;
-      case '7':
-        // Last 7 days
-        startDate = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
-        endDate = now;
-        break;
-      case '30':
-        // Last 30 days
-        startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-        endDate = now;
-        break;
-      case '90':
-        // Last 90 days
-        startDate = new Date(now.getTime() - 90 * 24 * 60 * 60 * 1000);
-        endDate = now;
-        break;
-      case '365':
-        // Last 365 days
-        startDate = new Date(now.getTime() - 365 * 24 * 60 * 60 * 1000);
-        endDate = now;
-        break;
-      default:
-        // Default to last 30 days
-        startDate = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
-        endDate = now;
-    }
-    
+    // Use shared dateRanges utility for consistent date handling
+    const { startDate, endDate } = getDateRangeForPeriod(timeframe);
     return { startDate, endDate };
   }
   

@@ -8,6 +8,11 @@ import {
   isDebitTransaction,
   isTransferTransaction
 } from '../../utils/transactionClassification';
+import {
+  getDateRangeForPeriod,
+  getPreviousPeriodRange,
+  getComparisonLabel
+} from '../../utils/dateRanges';
 
 export default function SummaryBoxes({ 
   plaidTotalBalance = 0, 
@@ -18,34 +23,12 @@ export default function SummaryBoxes({
   // Calculate totals based on time period
   const financialData = useMemo(() => {
     const now = new Date();
-    let startDate, endDate;
     
-    if (timePeriod === 'week') {
-      const weekStart = new Date(now);
-      weekStart.setDate(now.getDate() - now.getDay());
-      weekStart.setHours(0, 0, 0, 0);
-      startDate = weekStart;
-      endDate = new Date(now);
-      endDate.setHours(23, 59, 59, 999);
-    } else if (timePeriod === 'month') {
-      startDate = new Date(now.getFullYear(), now.getMonth(), 1);
-      startDate.setHours(0, 0, 0, 0);
-      endDate = new Date(now);
-      endDate.setHours(23, 59, 59, 999);
-    } else if (timePeriod === 'year') {
-      const twelveMonthsAgo = new Date(now);
-      twelveMonthsAgo.setMonth(now.getMonth() - 11);
-      twelveMonthsAgo.setDate(1);
-      twelveMonthsAgo.setHours(0, 0, 0, 0);
-      startDate = twelveMonthsAgo;
-      endDate = new Date(now);
-      endDate.setHours(23, 59, 59, 999);
-    } else {
-      startDate = new Date(now.getFullYear(), now.getMonth(), 1);
-      startDate.setHours(0, 0, 0, 0);
-      endDate = new Date(now);
-      endDate.setHours(23, 59, 59, 999);
-    }
+    // Use shared date range utilities for consistent date handling
+    // week = current week (Sunday to today)
+    // month = current calendar month (1st to today)  
+    // year = rolling 365 days from today
+    const { startDate, endDate } = getDateRangeForPeriod(timePeriod, now);
 
     const filteredTransactions = (transactions || []).filter(tx => {
       const txDate = new Date(tx.date || tx.createdAt);
@@ -80,83 +63,8 @@ export default function SummaryBoxes({
     // Balance at the start of current period = current balance - net change in current period
     const balanceAtStartOfCurrentPeriod = currentBalance - currentNetChange;
     
-    // Calculate previous period dates based on timeframe - same date range from previous period
-    let prevStartDate, prevEndDate;
-    if (timePeriod === 'week') {
-      // Previous week - same days of week from last week
-      const currentWeekStart = new Date(now);
-      currentWeekStart.setDate(now.getDate() - now.getDay()); // Sunday = 0, Monday = 1, etc.
-      currentWeekStart.setHours(0, 0, 0, 0);
-      
-      // Previous week start (7 days before current week start)
-      prevStartDate = new Date(currentWeekStart);
-      prevStartDate.setDate(currentWeekStart.getDate() - 7);
-      prevStartDate.setHours(0, 0, 0, 0);
-      
-      // Previous week end (6 days after previous week start)
-      prevEndDate = new Date(prevStartDate);
-      prevEndDate.setDate(prevStartDate.getDate() + 6);
-      prevEndDate.setHours(23, 59, 59, 999);
-    } else if (timePeriod === 'month') {
-      // Previous month - compare same date range (1st to today's day in previous month)
-      const currentMonth = now.getMonth();
-      const currentYear = now.getFullYear();
-      const currentDay = now.getDate(); // Day of month (e.g., 15th)
-      
-      // Calculate previous month
-      const prevMonth = currentMonth === 0 ? 11 : currentMonth - 1;
-      const prevYear = currentMonth === 0 ? currentYear - 1 : currentYear;
-      
-      // Get last day of previous month
-      const lastDayOfPrevMonth = new Date(prevYear, prevMonth + 1, 0).getDate();
-      
-      // Use same day of month in previous month, capped at last day of that month
-      // For example: if today is Jan 15, compare with Dec 1-15
-      // If today is Jan 31 and previous month has 30 days, compare with Dec 1-30
-      const prevDay = Math.min(currentDay, lastDayOfPrevMonth);
-      
-      prevStartDate = new Date(prevYear, prevMonth, 1);
-      prevStartDate.setHours(0, 0, 0, 0);
-      
-      // End date: same day of month in previous month (e.g., 15th of previous month)
-      prevEndDate = new Date(prevYear, prevMonth, prevDay);
-      prevEndDate.setHours(23, 59, 59, 999);
-    } else if (timePeriod === 'year') {
-      // Previous year - compare same date range (Jan 1 to today's date in previous year)
-      const currentYear = now.getFullYear();
-      const currentMonth = now.getMonth();
-      const currentDay = now.getDate();
-      
-      const prevYear = currentYear - 1;
-      
-      // Handle leap year edge case (Feb 29)
-      let prevDay = currentDay;
-      if (currentMonth === 1 && currentDay === 29) {
-        // Check if previous year was a leap year
-        const isPrevYearLeap = new Date(prevYear, 1, 29).getDate() === 29;
-        prevDay = isPrevYearLeap ? 29 : 28;
-      } else if (currentMonth === 1 && currentDay === 28) {
-        // Check if previous year was a leap year and current year is not
-        const isPrevYearLeap = new Date(prevYear, 1, 29).getDate() === 29;
-        const isCurrentYearLeap = new Date(currentYear, 1, 29).getDate() === 29;
-        if (!isCurrentYearLeap && isPrevYearLeap) {
-          prevDay = 29; // Previous year had Feb 29, use it
-        }
-      }
-      
-      prevStartDate = new Date(prevYear, 0, 1);
-      prevStartDate.setHours(0, 0, 0, 0);
-      
-      // End date: same month and day from previous year (e.g., if today is Jan 15, 2024, compare with Jan 1-15, 2023)
-      prevEndDate = new Date(prevYear, currentMonth, prevDay);
-      prevEndDate.setHours(23, 59, 59, 999);
-    } else {
-      // Default to previous month
-      prevStartDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-      prevStartDate.setHours(0, 0, 0, 0);
-      prevEndDate = new Date(now.getFullYear(), now.getMonth(), 0);
-      prevEndDate.setHours(23, 59, 59, 999);
-    }
+    // Get previous period dates using shared utility
+    const { startDate: prevStartDate, endDate: prevEndDate } = getPreviousPeriodRange(timePeriod, now);
 
     // Calculate previous period transactions
     const prevFilteredTransactions = (transactions || []).filter(tx => {
@@ -184,7 +92,6 @@ export default function SummaryBoxes({
     
     // Calculate percentage change: ((current period start balance - previous period start balance) / previous period start balance) * 100
     let balanceChange = 0;
-    let balanceChangeLabel = '';
     
     if (balanceAtStartOfPreviousPeriod !== 0 && Math.abs(balanceAtStartOfPreviousPeriod) > 0.01) {
       balanceChange = ((balanceAtStartOfCurrentPeriod - balanceAtStartOfPreviousPeriod) / Math.abs(balanceAtStartOfPreviousPeriod)) * 100;
@@ -192,16 +99,8 @@ export default function SummaryBoxes({
       balanceChange = balanceAtStartOfCurrentPeriod > 0 ? 100 : -100;
     }
     
-    // Set timeframe label
-    if (timePeriod === 'week') {
-      balanceChangeLabel = 'vs last 7 days';
-    } else if (timePeriod === 'month') {
-      balanceChangeLabel = 'vs last 30 days';
-    } else if (timePeriod === 'year') {
-      balanceChangeLabel = 'vs last year';
-    } else {
-      balanceChangeLabel = 'vs last period';
-    }
+    // Use shared utility for comparison label
+    const balanceChangeLabel = getComparisonLabel(timePeriod);
 
     // Calculate Finance Score (0-100)
     let financeScore = 50; // Base score
@@ -371,9 +270,9 @@ export default function SummaryBoxes({
                   {formatCurrency(financialData.expenses)}
                 </p>
                 <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${
-                  financialData.expenseChange >= 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                  financialData.expenseChange <= 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
                 }`}>
-                  {financialData.expenseChange >= 0 ? '+' : '-'}{Math.abs(financialData.expenseChange).toFixed(2)}%
+                  {financialData.expenseChange >= 0 ? '+' : ''}{financialData.expenseChange.toFixed(2)}%
                 </span>
               </div>
             </div>

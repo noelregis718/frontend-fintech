@@ -20,34 +20,30 @@ export function getTransactionAmountNumber(tx) {
   return Number(raw) || 0;
 }
 
+/**
+ * Determines if a transaction is a credit (income/money coming in).
+ * 
+ * Classification is based ONLY on the `type` field from backend.
+ * - credit = income (money in)
+ * - debit = expense (money out)
+ * - transfer = treated as expense (money out) unless type says otherwise
+ * 
+ * No amount-based classification - backend sets the type correctly.
+ */
 export function isCreditTransaction(tx) {
   const type = normalizeTransactionType(tx);
 
-  if (type === 'credit' || type === 'deposit' || type === 'income' || type === 'refund') return true;
-  if (type === 'debit' || type === 'payment' || type === 'purchase' || type === 'withdrawal' || type === 'expense') return false;
-  if (type === 'transfer') return false;
-
-  const amount = getTransactionAmountNumber(tx);
-  if (amount < 0) return true;
-
-  const description = String(tx?.description ?? tx?.merchant ?? tx?.name ?? '')
-    .trim()
-    .toLowerCase();
-
-  if (
-    description.includes('deposit') ||
-    description.includes('salary') ||
-    description.includes('payroll') ||
-    description.includes('paycheck') ||
-    description.includes('income') ||
-    description.includes('refund') ||
-    description.includes('interest') ||
-    description.includes('dividend') ||
-    description.includes('transfer in')
-  ) {
+  // Credit types = income
+  if (type === 'credit' || type === 'deposit' || type === 'income' || type === 'refund') {
     return true;
   }
 
+  // Debit types = expense (not income)
+  if (type === 'debit' || type === 'payment' || type === 'purchase' || type === 'withdrawal' || type === 'expense' || type === 'transfer') {
+    return false;
+  }
+
+  // Default: not income (treat as expense)
   return false;
 }
 
@@ -56,33 +52,25 @@ export function isTransferTransaction(tx) {
   return type === 'transfer';
 }
 
+/**
+ * Determines if a transaction is a debit (expense/money going out).
+ * 
+ * Transfers ARE expenses (money leaving the account).
+ */
 export function isDebitTransaction(tx) {
   const type = normalizeTransactionType(tx);
 
-  if (type === 'debit' || type === 'payment' || type === 'purchase' || type === 'withdrawal' || type === 'expense') return true;
-  if (type === 'credit' || type === 'deposit' || type === 'income' || type === 'refund') return false;
-  if (type === 'transfer') return false;
-
-  const amount = getTransactionAmountNumber(tx);
-  if (amount < 0) return false;
-
-  const description = String(tx?.description ?? tx?.merchant ?? tx?.name ?? '')
-    .trim()
-    .toLowerCase();
-
-  if (
-    description.includes('purchase') ||
-    description.includes('payment') ||
-    description.includes('bill') ||
-    description.includes('fee') ||
-    description.includes('charge') ||
-    description.includes('withdrawal') ||
-    description.includes('debit')
-  ) {
+  // Debit types = expense (including transfers)
+  if (type === 'debit' || type === 'payment' || type === 'purchase' || type === 'withdrawal' || type === 'expense' || type === 'transfer') {
     return true;
   }
 
-  // If we don't know, default to debit/expense (safer for spending views)
+  // Credit types = income (not expense)
+  if (type === 'credit' || type === 'deposit' || type === 'income' || type === 'refund') {
+    return false;
+  }
+
+  // Default: treat as expense
   return true;
 }
 
@@ -92,8 +80,8 @@ export function getTransactionAmountAbs(tx) {
 
 export function getSignedTransactionAmount(tx) {
   const abs = getTransactionAmountAbs(tx);
-  if (isTransferTransaction(tx)) return 0;
+  // Credits are positive (income), debits are negative (expense)
   if (isCreditTransaction(tx)) return abs;
   if (isDebitTransaction(tx)) return -abs;
-  return getTransactionAmountNumber(tx);
+  return -abs; // Default to expense
 }

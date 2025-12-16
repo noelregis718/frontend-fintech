@@ -351,11 +351,11 @@ export default function SmartNudges({ onAdvancedSearch, transactions: passedTran
         const totals = (Array.isArray(list) ? list : []).reduce((acc, t) => {
           const amt = Number(t.amount) || 0;
           const type = (t.type || '').toLowerCase();
-          // For transactions in this context, treat all as expenses unless explicitly marked as income
-          if (type === 'income' || type === 'credit') {
+          // Credit = income, everything else (debit/transfer) = expense
+          if (type === 'credit' || type === 'income' || type === 'deposit' || type === 'refund') {
             acc.totalIncome += amt;
           } else {
-            // Default all other transactions to expenses
+            // Debit, transfer, and unknown = expense
             acc.totalExpenses += amt;
           }
           acc.totalTransactions += 1;

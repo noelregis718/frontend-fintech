@@ -10,6 +10,7 @@ import { createPageUrl } from "@/utils";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
 import { useFinancialDataContext } from "@/contexts/FinancialDataContext";
+import { isCreditTransaction, getTransactionAmountAbs } from "@/utils/transactionClassification";
 
 export default function RecentTransactions({ transactions }) {
   const [timeframe, setTimeframe] = useState('month');
@@ -66,7 +67,7 @@ export default function RecentTransactions({ transactions }) {
            'Bank Account';
   };
 
-  // Filter transactions based on selected timeframe
+  // Filter transactions based on selected timeframe using consistent date ranges
   const filteredTransactions = useMemo(() => {
     if (!transactions || transactions.length === 0) return [];
     
@@ -74,14 +75,19 @@ export default function RecentTransactions({ transactions }) {
     let startDate;
     
     if (timeframe === 'week') {
+      // Current week: Sunday to today (ongoing week)
+      const dayOfWeek = now.getDay(); // 0 = Sunday, 6 = Saturday
       startDate = new Date(now);
-      startDate.setDate(now.getDate() - 7);
+      startDate.setDate(now.getDate() - dayOfWeek);
       startDate.setHours(0, 0, 0, 0);
     } else if (timeframe === 'month') {
+      // Current calendar month: 1st to today
       startDate = new Date(now.getFullYear(), now.getMonth(), 1);
       startDate.setHours(0, 0, 0, 0);
     } else if (timeframe === 'year') {
-      startDate = new Date(now.getFullYear(), 0, 1);
+      // Rolling 365 days from today
+      startDate = new Date(now);
+      startDate.setDate(now.getDate() - 364); // 365 days including today
       startDate.setHours(0, 0, 0, 0);
     } else {
       return transactions;
@@ -90,6 +96,11 @@ export default function RecentTransactions({ transactions }) {
     return transactions.filter(tx => {
       const txDate = new Date(tx?.date || tx?.createdAt);
       return txDate >= startDate && txDate <= now;
+    }).sort((a, b) => {
+      // Sort by date descending (most recent first)
+      const dateA = new Date(a?.date || a?.createdAt);
+      const dateB = new Date(b?.date || b?.createdAt);
+      return dateB - dateA;
     });
   }, [transactions, timeframe]);
 
@@ -185,10 +196,8 @@ export default function RecentTransactions({ transactions }) {
                 const isValidDate = !isNaN(txDate.getTime());
                 const dateStr = isValidDate ? format(txDate, "dd MMM, yyyy") : '-';
                 const timeStr = isValidDate ? format(txDate, "hh:mm a") : '-';
-                const amount = Math.abs(Number(transaction?.amount || 0));
-                const isIncome = (transaction?.type || '').toLowerCase().includes('income') || 
-                                (transaction?.type || '').toLowerCase().includes('credit') ||
-                                Number(transaction?.amount || 0) > 0;
+                const amount = getTransactionAmountAbs(transaction);
+                const isIncome = isCreditTransaction(transaction);
 
                 return (
                   <motion.tr
@@ -207,8 +216,8 @@ export default function RecentTransactions({ transactions }) {
                     <TableCell className="text-gray-600 text-sm">
                       {dateStr}
                     </TableCell>
-                    <TableCell className="font-semibold text-gray-900">
-                      ${amount.toFixed(2)}
+                    <TableCell className={`font-semibold ${isIncome ? 'text-green-600' : 'text-gray-900'}`}>
+                      {isIncome ? '+' : '-'}${amount.toFixed(2)}
                     </TableCell>
                     <TableCell>
                       {getStatusBadge(transaction)}
