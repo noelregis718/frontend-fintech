@@ -321,9 +321,52 @@ export const FinancialDataProvider = ({ children }) => {
 
     const combined = [...plaidTransactions, ...receiptTransactions];
 
-    const unique = combined
-      .filter((tx, index, self) => index === self.findIndex(t => t.id === tx.id))
-      .sort((a, b) => new Date(b.date || b.createdAt) - new Date(a.date || a.createdAt));
+    // Deduplication based on UNIQUE fields from backend schema:
+    // 1. plaidTransactionId - unique for Plaid transactions (@@unique constraint in Prisma)
+    // 2. id - unique UUID for every transaction
+    // Do NOT use composite key (amount+date+description) as it incorrectly removes 
+    // legitimate duplicate transactions (e.g., two ATM withdrawals of same amount on same day)
+    const seen = new Set();
+    const unique = combined.filter((tx) => {
+      // For Plaid transactions: use plaidTransactionId as primary key
+      // Backend ensures each plaidTransactionId is unique via upsert
+      if (tx.plaidTransactionId) {
+        if (seen.has(`plaid:${tx.plaidTransactionId}`)) {
+          console.log('🔄 Duplicate found by plaidTransactionId:', tx.description || tx.name, 'id:', tx.plaidTransactionId);
+          return false;
+        }
+        seen.add(`plaid:${tx.plaidTransactionId}`);
+        return true;
+      }
+      
+      // For receipts/manual transactions: use id as primary key
+      if (tx.id) {
+        if (seen.has(`id:${tx.id}`)) {
+          console.log('🔄 Duplicate found by id:', tx.description || tx.name, 'id:', tx.id);
+          return false;
+        }
+        seen.add(`id:${tx.id}`);
+        return true;
+      }
+      
+      // Fallback: if no unique ID exists, include the transaction
+      return true;
+    }).sort((a, b) => new Date(b.date || b.createdAt) - new Date(a.date || a.createdAt));
+
+    console.log('🔍 Transaction deduplication:', {
+      total: combined.length,
+      unique: unique.length,
+      duplicatesRemoved: combined.length - unique.length,
+      // Log first 5 transactions to see their unique IDs
+      sampleTransactions: unique.slice(0, 5).map(tx => ({
+        id: tx.id,
+        plaidTransactionId: tx.plaidTransactionId,
+        plaidItemId: tx.plaidItemId,
+        description: tx.description || tx.name,
+        amount: tx.amount,
+        date: tx.date
+      }))
+    });
 
     return unique;
   }, [plaidTransactionsQuery.data, receiptsQuery.data]);

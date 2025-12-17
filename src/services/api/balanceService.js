@@ -18,12 +18,12 @@ export class BalanceService {
 			// Backend returns: { success, data: plaidItems, total }
 			// So items are at: itemsResp.data.data (the backend's data property)
 			const items = itemsResp?.data?.data || itemsResp?.data?.items || itemsResp?.data || [];
-			console.log('✅ BalanceService.getBalanceSummary: Items response:', { 
-				rawResponse: itemsResp, 
+			console.log('✅ BalanceService.getBalanceSummary: Items response:', {
+				rawResponse: itemsResp,
 				extractedItems: items,
-				itemCount: Array.isArray(items) ? items.length : 0 
+				itemCount: Array.isArray(items) ? items.length : 0
 			});
-			
+
 			// Extract accounts from items response directly (avoid additional API calls)
 			let rawAccounts = [];
 			items.forEach(item => {
@@ -38,9 +38,9 @@ export class BalanceService {
 					});
 				}
 			});
-			
+
 			console.log('🔍 BalanceService.getBalanceSummary: Raw accounts:', { rawAccounts, count: rawAccounts.length });
-			
+
 			// If no accounts in items, create a simple account from the items data
 			if (!rawAccounts || rawAccounts.length === 0) {
 				console.warn('⚠️ BalanceService.getBalanceSummary: No accounts found in items, creating from items data');
@@ -59,7 +59,7 @@ export class BalanceService {
 			let totalBalance = 0;
 			let totalAvailableBalance = 0;
 			const processedAccounts = [];
-			
+
 			(rawAccounts || []).forEach((account, index) => {
 				const currentBalance = (account.balances?.current ?? account.currentBalance ?? account.balance ?? account.current ?? 0) || 0;
 				const availableBalance = (account.balances?.available ?? account.availableBalance ?? account.available ?? currentBalance) || currentBalance;
@@ -83,11 +83,13 @@ export class BalanceService {
 				totalBalance += currentBalance;
 				totalAvailableBalance += availableBalance;
 			});
-			
+
+			// Use available balance as the primary balance (what's actually available to spend)
 			const summary = {
 				accounts: processedAccounts,
-				totalBalance,
+				totalBalance: totalAvailableBalance, // Use available balance as primary
 				totalAvailableBalance,
+				totalCurrentBalance: totalBalance, // Keep current balance for reference
 				accountCount: processedAccounts.length,
 				derivedData: {
 					totalCurrentBalance: totalBalance,
