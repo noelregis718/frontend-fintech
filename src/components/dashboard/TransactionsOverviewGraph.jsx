@@ -105,7 +105,8 @@ export default function TransactionsOverviewGraph({
   // Calculate total based on active tab
   const total = useMemo(() => {
     if (activeTab === 'all') {
-      return chartData.reduce((sum, d) => sum + d.earnings + d.spending + d.saving, 0);
+      // Sum of earnings + spending (don't include saving as it's already earnings - spending)
+      return chartData.reduce((sum, d) => sum + d.earnings + d.spending, 0);
     } else if (activeTab === 'earnings') {
       return chartData.reduce((sum, d) => sum + d.earnings, 0);
     } else if (activeTab === 'spending') {
