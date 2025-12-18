@@ -5,17 +5,19 @@ import { TransactionService } from '../services/api/transactionService';
 export function useTransactions(initialParams = {}) {
 	const [params, setParams] = useState({ page: 1, limit: 20, ...initialParams });
 
+	// Fetch all transactions from /api/transactions endpoint
+	// This endpoint already includes Plaid-synced transactions from the database
 	const { data, loading, error, execute } = useApi(
 		async () => {
-			console.log('🔄 useTransactions - Fetching transactions with params:', params);
+			console.log('🔄 useTransactions - Fetching transactions from /api/transactions with params:', params);
 			const response = await TransactionService.getTransactions(params);
-			console.log('✅ useTransactions - Received response:', response);
+			console.log('✅ useTransactions - Received response from /api/transactions:', response);
 			return response;
 		},
 		[params],
-		{ 
-			immediate: true, 
-			cacheKey: `transactions:${JSON.stringify(params)}`, 
+		{
+			immediate: true,
+			cacheKey: `transactions:${JSON.stringify(params)}`,
 			cacheTtlMs: 30_000
 		}
 	);
@@ -71,14 +73,24 @@ export function useTransactions(initialParams = {}) {
 		await execute();
 	}, [execute]);
 
+	const splitTransaction = useCallback(async (id, splitData) => {
+		console.log('🔄 useTransactions - Splitting transaction:', id, splitData);
+		await TransactionService.splitTransaction(id, splitData);
+		await execute();
+	}, [execute]);
+
 	// Transform all transactions - handle different response structures safely
 	const transformedTransactions = React.useMemo(() => {
 		// Handle different possible response structures
 		let transactionsArray = [];
-		
+
 		if (data) {
+			// Backend standard shape: { success: true, data: { transactions: [...], pagination: {...} } }
+			if (data.data && Array.isArray(data.data.transactions)) {
+				transactionsArray = data.data.transactions;
+			}
 			// If data is already an array
-			if (Array.isArray(data)) {
+			else if (Array.isArray(data)) {
 				transactionsArray = data;
 			}
 			// If data has a data property that's an array
@@ -94,19 +106,19 @@ export function useTransactions(initialParams = {}) {
 				transactionsArray = data.results;
 			}
 		}
-		
+
 		// Ensure we have an array before mapping
 		if (!Array.isArray(transactionsArray)) {
 			console.warn('⚠️ useTransactions: Expected array but got:', typeof transactionsArray, transactionsArray);
 			transactionsArray = [];
 		}
-		
+
 		return transactionsArray.map(transformTransaction);
 	}, [data, transformTransaction]);
 
 	return {
 		transactions: transformedTransactions,
-		pagination: data?.pagination || {},
+		pagination: data?.data?.pagination || data?.pagination || {},
 		loading,
 		error,
 		params,
@@ -115,8 +127,8 @@ export function useTransactions(initialParams = {}) {
 		createTransaction,
 		updateTransaction,
 		deleteTransaction,
+		splitTransaction,
 		refetch: execute,
 	};
 }
-
 

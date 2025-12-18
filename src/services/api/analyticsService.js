@@ -1,6 +1,11 @@
 import apiClient from './apiClient';
 
 export class AnalyticsService {
+	// Spending Analytics (alias for backwards compatibility)
+	static async spending(params = {}) {
+		return this.getSpendingAnalytics(params);
+	}
+
 	// Spending Analytics
 	static async getSpendingAnalytics(params = { period: 'monthly' }) {
 		const query = new URLSearchParams({

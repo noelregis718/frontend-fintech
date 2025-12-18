@@ -1,6 +1,9 @@
 import { useState, useEffect } from 'react';
 import { useAuth } from '../services/auth/AuthContext';
-import dashboardService from '../services/api/dashboardService';
+import { useFinancialDataContext } from '../contexts/FinancialDataContext';
+import { useBills } from './useBills';
+import { useGoals } from './useGoals';
+import { useTransactions } from './useTransactions';
 
 export const useDashboardData = () => {
   // Safely get auth context with error handling
@@ -15,169 +18,101 @@ export const useDashboardData = () => {
   // Safely destructure auth context with fallbacks
   const { isAuthenticated, loading } = authContext || {};
   
-  // Dashboard data state
-  const [financialSummary, setFinancialSummary] = useState({
-    currentBalance: 0,
-    monthlyIncome: 0,
-    monthlyExpenses: 0,
-    monthlySavings: 0,
-    weeklyGrowth: 0,
-    runwayDays: 0
-  });
-  const [transactions, setTransactions] = useState([]);
-  const [analytics, setAnalytics] = useState({});
+  // Only fetch Plaid data - remove all other backend integrations
+  // const { bills: allBills, loading: billsLoading } = useBills({}, isAuthenticated);
+  // const { goals: allGoals, loading: goalsLoading } = useGoals({}, isAuthenticated);
+  // const { transactions: allTransactions, loading: transactionsLoading } = useTransactions({ limit: 100 }, isAuthenticated);
+  // const { financialSummary: financialData, loading: financialLoading } = useFinancialData({ isAuthenticated: isAuthenticated && !loading });
   
-  // Loading and error states
-  const [isLoadingSummary, setIsLoadingSummary] = useState(false);
-  const [isLoadingTransactions, setIsLoadingTransactions] = useState(false);
-  const [isLoadingAnalytics, setIsLoadingAnalytics] = useState(false);
-  const [summaryError, setSummaryError] = useState(null);
-  const [transactionsError, setTransactionsError] = useState(null);
-  const [analyticsError, setAnalyticsError] = useState(null);
+  // Use centralized financial data instead of separate hooks
+  const { 
+    plaidAccounts, 
+    plaidTotalBalance, 
+    plaidDerivedData,
+    plaidLoading, 
+    plaidError,
+    refetchPlaid: refetchPlaidData 
+  } = useFinancialDataContext();
+  
+  // Remove all backend data states - only use Plaid data
+  // const [userProfile, setUserProfile] = useState(null);
+  // const [profileLoading, setProfileLoading] = useState(false);
+  // const [runwayData, setRunwayData] = useState(null);
+  // const [runwayLoading, setRunwayLoading] = useState(false);
+  // const [financialSummary, setFinancialSummary] = useState({...});
+  // const [transactions, setTransactions] = useState([]);
+  // const [analytics, setAnalytics] = useState({});
+  // const [isLoadingSummary, setIsLoadingSummary] = useState(false);
+  // const [isLoadingTransactions, setIsLoadingTransactions] = useState(false);
+  // const [isLoadingAnalytics, setIsLoadingAnalytics] = useState(false);
+  // const [summaryError, setSummaryError] = useState(null);
+  // const [transactionsError, setTransactionsError] = useState(null);
+  // const [analyticsError, setAnalyticsError] = useState(null);
 
-  // Load financial summary data from API
-  const loadFinancialSummary = async () => {
-    if (!isAuthenticated) return;
-    
-    setIsLoadingSummary(true);
-    setSummaryError(null);
-    try {
-      console.log('🔍 Loading financial summary from API...');
-      const response = await dashboardService.getFinancialSummary();
-      
-      if (response.success && response.data) {
-        const summary = response.data;
-        console.log('✅ Financial summary loaded successfully:', summary);
-        
-        setFinancialSummary({
-          currentBalance: summary.currentBalance || 0,
-          monthlyIncome: summary.monthlyIncome || 0,
-          monthlyExpenses: summary.monthlyExpenses || 0,
-          monthlySavings: summary.monthlySavings || 0,
-          weeklyGrowth: summary.weeklyGrowth || 0,
-          runwayDays: summary.runwayDays || 0
-        });
-      } else {
-        console.warn('⚠️ Failed to load financial summary:', response.error);
-        setSummaryError(response.error || 'Failed to load financial summary');
-      }
-    } catch (error) {
-      console.error('❌ Error loading financial summary:', error);
-      setSummaryError(error.message || 'Failed to load financial summary');
-    } finally {
-      setIsLoadingSummary(false);
-    }
-  };
+  // Remove all backend data loading functions - only use Plaid data
+  // const loadUserProfile = async () => { ... };
+  // const loadRunwayData = async () => { ... };
 
-  // Load transactions data from API
-  const loadTransactions = async () => {
-    if (!isAuthenticated) return;
-    
-    setIsLoadingTransactions(true);
-    setTransactionsError(null);
-    try {
-      console.log('🔍 Loading transactions from API...');
-      const response = await dashboardService.getTransactions();
-      
-      if (response.success && response.data) {
-        const transactionsData = response.data;
-        console.log('✅ Transactions loaded successfully:', transactionsData);
-        
-        setTransactions(Array.isArray(transactionsData) ? transactionsData : []);
-      } else {
-        console.warn('⚠️ Failed to load transactions:', response.error);
-        setTransactionsError(response.error || 'Failed to load transactions');
-        setTransactions([]);
-      }
-    } catch (error) {
-      console.error('❌ Error loading transactions:', error);
-      setTransactionsError(error.message || 'Failed to load transactions');
-      setTransactions([]);
-    } finally {
-      setIsLoadingTransactions(false);
-    }
-  };
+  // Remove all backend calculations - only use Plaid data
+  // const calculateFinancialSummary = () => { ... };
 
-  // Load analytics data from API
-  const loadAnalytics = async () => {
-    if (!isAuthenticated) return;
-    
-    setIsLoadingAnalytics(true);
-    setAnalyticsError(null);
-    try {
-      console.log('🔍 Loading analytics from API...');
-      const response = await dashboardService.getAnalytics();
-      
-      if (response.success && response.data) {
-        const analyticsData = response.data;
-        console.log('✅ Analytics loaded successfully:', analyticsData);
-        
-        setAnalytics(analyticsData || {});
-      } else {
-        console.warn('⚠️ Failed to load analytics:', response.error);
-        setAnalyticsError(response.error || 'Failed to load analytics');
-        setAnalytics({});
-      }
-    } catch (error) {
-      console.error('❌ Error loading analytics:', error);
-      setAnalyticsError(error.message || 'Failed to load analytics');
-      setAnalytics({});
-    } finally {
-      setIsLoadingAnalytics(false);
-    }
-  };
+  // Remove all backend API loading functions - only use Plaid data
+  // const loadFinancialSummary = async () => { ... };
+  // const loadTransactions = async () => { ... };
+  // const loadAnalytics = async () => { ... };
 
 
-  // Load all dashboard data when component mounts and user is authenticated
-  useEffect(() => {
-    if (isAuthenticated && !loading) {
-      console.log('🔍 User is authenticated, loading dashboard data...');
-      loadFinancialSummary();
-      loadTransactions();
-      loadAnalytics();
-    }
-  }, [isAuthenticated, loading]);
+  // Remove all backend data loading effects - only use Plaid data
+  // useEffect(() => { loadUserProfile(); }, [isAuthenticated, loading]);
+  // useEffect(() => { loadFinancialSummary(); loadTransactions(); loadAnalytics(); }, [isAuthenticated, loading]);
+  // useEffect(() => { calculateFinancialSummary(); }, [userProfile, allBills, allGoals, allTransactions, financialData]);
 
-  // Manual refresh function
+  // Manual refresh function - only refresh Plaid data
   const refreshData = () => {
     if (isAuthenticated && !loading) {
-      console.log('🔄 Manually refreshing dashboard data...');
-      loadFinancialSummary();
-      loadTransactions();
-      loadAnalytics();
+      refetchPlaidData();
     }
   };
 
-  // Combined loading state
-  const isLoading = isLoadingSummary || isLoadingTransactions || isLoadingAnalytics;
+  // Only show loading when Plaid data is loading AND we have no data yet
+  const isLoading = plaidLoading && (!plaidAccounts || plaidAccounts.length === 0) && plaidTotalBalance === 0;
   
-  // Combined error state
-  const hasError = summaryError || transactionsError || analyticsError;
-  const errorMessage = summaryError || transactionsError || analyticsError;
+  // Only show Plaid errors
+  const hasError = plaidError;
+  const errorMessage = plaidError;
 
   return {
-    // Data
-    financialSummary,
-    transactions,
-    analytics,
+    // Only Plaid data - remove all backend data
+    financialSummary: null, // Remove backend financial summary
+    transactions: [], // Remove backend transactions
+    analytics: {}, // Remove backend analytics
+    billsCount: 0, // Remove backend bills count
     
-    // Loading states
+    // Plaid data only - with safe defaults
+    plaidAccounts: plaidAccounts || [],
+    plaidTotalBalance: plaidTotalBalance || 0,
+    plaidDerivedData: plaidDerivedData || {
+      totalCurrentBalance: 0,
+      totalAvailableBalance: 0,
+      accountCount: 0,
+      itemCount: 0,
+      isDataFresh: false,
+      lastUpdated: null,
+      accountsByType: {},
+      spendingBalance: 0
+    },
+    
+    // Loading states - only Plaid
     isLoading,
-    isLoadingSummary,
-    isLoadingTransactions,
-    isLoadingAnalytics,
+    plaidLoading,
     
-    // Error states
+    // Error states - only Plaid
     hasError,
     errorMessage,
-    summaryError,
-    transactionsError,
-    analyticsError,
+    plaidError,
     
-    // Actions
+    // Actions - only Plaid
     refreshData,
-    loadFinancialSummary,
-    loadTransactions,
-    loadAnalytics
+    refetchPlaidData
   };
 };

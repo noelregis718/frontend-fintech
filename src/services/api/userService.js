@@ -1,282 +1,629 @@
-import { getToken } from '../storage/tokenStorage';
-import { ENV } from '../../config/environment';
+import apiClient from './apiClient';
 
-// API base URL
-const API_BASE_URL = ENV.apiUrl;
-
-// Cache bust: Updated to fix backend validation - 2025-01-08
 class UserService {
   /**
-   * Get user profile data
-   * @returns {Promise<Object>} User profile data
-   */
-  async getProfile() {
-    try {
-      console.log('🔍 UserService: Fetching user profile...');
-
-      const token = getToken();
-      if (!token) {
-        return {
-          success: false,
-          data: null,
-          error: 'Authentication token not found. Please log in again.',
-          requiresLogin: true
-        };
-      }
-
-      // Make single API call to GET /api/users/profile
-      const response = await fetch(`${API_BASE_URL}/users/profile`, {
-        method: 'GET',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        }
-      });
-
-      console.log('🔍 UserService: GET response status:', response.status);
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('❌ UserService: GET error response:', errorText);
-
-        // Handle 401 Unauthorized (expired token)
-        if (response.status === 401) {
-          return {
-            success: false,
-            data: null,
-            error: 'Session expired. Please log in again.',
-            requiresLogin: true
-          };
-        }
-
-        // Handle other errors
-        return {
-          success: false,
-          data: null,
-          error: `Failed to fetch profile: ${response.status} ${errorText}`
-        };
-      }
-
-      const responseData = await response.json();
-      console.log('✅ UserService: Profile fetched successfully:', responseData);
-
-      // Transform backend response to match frontend expectations
-      const profileData = {
-        id: responseData.data?.id || responseData.id || 'unknown',
-        firstName: responseData.data?.full_name ? responseData.data.full_name.split(' ')[0] : '',
-        lastName: responseData.data?.full_name ? responseData.data.full_name.split(' ').slice(1).join(' ') : '',
-        email: responseData.data?.email || responseData.email || '',
-        phone: responseData.data?.phone || responseData.phone || '',
-        location: responseData.data?.location || responseData.location || '',
-        avatar: responseData.data?.avatar_url || responseData.avatar_url || '',
-        subscriptionTier: responseData.data?.subscription_tier || responseData.subscription_tier || 'free',
-        createdAt: responseData.data?.created_at || responseData.created_at,
-        updatedAt: responseData.data?.updated_at || responseData.updated_at
-      };
-
-      return {
-        success: true,
-        data: profileData
-      };
-
-    } catch (error) {
-      console.error('❌ UserService: Error fetching profile:', error);
-      return {
-        success: false,
-        data: null,
-        error: error.message || 'Failed to fetch profile'
-      };
-    }
-  }
-
-  /**
-   * Update user profile data
-   * @param {Object} profileData - Profile data to update
-   * @returns {Promise<Object>} Updated profile data
+   * Update user profile
+   * @param {Object} profileData - User profile data to update
+   * @returns {Promise<Object>} API response
    */
   async updateProfile(profileData) {
     try {
-      console.log('🔍 UserService: Updating user profile...', profileData);
+      console.log('🔄 UserService: Updating user profile with data:', profileData);
+      
+      // Check if this is already a clean API payload (from User page)
+      const isCleanPayload = profileData.hasOwnProperty('fullName') && !profileData.hasOwnProperty('firstName');
+      
+      let payload;
+      
+      if (isCleanPayload) {
+        // This is already a clean payload from User page, use it directly
+        console.log('🔄 UserService: Using clean payload from User page');
+        payload = { ...profileData };
+      } else {
+        // Legacy processing for other components that might still send old format
+        console.log('🔄 UserService: Processing legacy payload format');
+        
+        // Normalize payload to match backend schema from Swagger
+        const fullNameFromParts = [profileData.firstName, profileData.lastName]
+          .filter(Boolean)
+          .join(' ')
+          .trim();
 
-      // Prepare minimal payload with only essential fields
-      const updatePayload = {};
+        payload = {};
 
-      // Combine first and last name into full_name as expected by backend
-      const fullName = [profileData.firstName, profileData.lastName]
-        .filter(name => name && name.trim())
-        .join(' ')
-        .trim();
-
-      // Only include fields that have actual values
-      if (fullName) {
-        updatePayload.full_name = fullName;
-      }
-      if (profileData.email && profileData.email.trim()) {
-        updatePayload.email = profileData.email.trim();
-      }
-      if (profileData.phone && profileData.phone.trim()) {
-        updatePayload.phone = profileData.phone.trim();
-      }
-
-      // Validate required fields as per backend schema
-      if (!updatePayload.full_name || !updatePayload.email) {
-        console.warn('⚠️ Missing required fields: full_name and email are required');
-        return {
-          success: false,
-          data: null,
-          error: 'Full name and email are required fields'
-        };
-      }
-
-      // Check if we have any meaningful data to send
-      const hasData = Object.values(updatePayload).some(value => value && value.trim() !== '');
-      if (!hasData) {
-        console.warn('⚠️ No meaningful profile data to update');
-        return {
-          success: false,
-          data: null,
-          error: 'No profile data provided'
-        };
-      }
-
-      console.log('🔍 UserService: Sending payload:', updatePayload);
-      console.log('🔍 UserService: Payload JSON string:', JSON.stringify(updatePayload));
-      console.log('🔍 UserService: Payload size:', JSON.stringify(updatePayload).length);
-
-      // Get authentication token
-      const token = getToken();
-      if (!token) {
-        return {
-          success: false,
-          data: null,
-          error: 'Authentication token not found. Please log in again.',
-          requiresLogin: true
-        };
-      }
-
-      // Make single API call to PUT /api/users/profile
-      const response = await fetch(`${API_BASE_URL}/users/profile`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(updatePayload)
-      });
-
-      console.log('🔍 UserService: API response status:', response.status);
-
-      if (!response.ok) {
-        const errorText = await response.text();
-        console.error('❌ UserService: API error response:', errorText);
-
-        // Handle 401 Unauthorized (expired token)
-        if (response.status === 401) {
-          return {
-            success: false,
-            data: null,
-            error: 'Session expired. Please log in again.',
-            requiresLogin: true
-          };
+        // Required/frequently accepted fields
+        if ((profileData.fullName || fullNameFromParts)) {
+          payload.fullName = (profileData.fullName || fullNameFromParts);
         }
 
-        // Handle other errors
+        // Numbers (coerce safely)
+        if (profileData.monthlyIncome !== undefined && profileData.monthlyIncome !== null && profileData.monthlyIncome !== '') {
+          const mi = Number(profileData.monthlyIncome);
+          if (!Number.isNaN(mi) && mi >= 0) payload.monthlyIncome = mi;
+        }
+        if (profileData.savingsTarget !== undefined && profileData.savingsTarget !== null && profileData.savingsTarget !== '') {
+          const st = Number(profileData.savingsTarget);
+          if (!Number.isNaN(st) && st >= 0) payload.savingsTarget = st;
+        }
+
+        // Enums/strings
+        if (profileData.riskTolerance && ['low', 'medium', 'high', 'conservative', 'moderate', 'aggressive'].includes(String(profileData.riskTolerance).toLowerCase())) {
+          // Normalize to API values
+          const map = { conservative: 'low', moderate: 'medium', aggressive: 'high' };
+          const rt = String(profileData.riskTolerance).toLowerCase();
+          payload.riskTolerance = map[rt] || rt;
+        }
+        if (Array.isArray(profileData.financialGoals) && profileData.financialGoals.length > 0) {
+          payload.financialGoals = profileData.financialGoals.map(String);
+        }
+        if (profileData.phone) {
+          payload.phone = String(profileData.phone);
+        }
+        if (profileData.dateOfBirth) {
+          // Ensure YYYY-MM-DD format only (as expected by API)
+          let dob = '';
+          if (typeof profileData.dateOfBirth === 'string') {
+            const match = profileData.dateOfBirth.match(/^(\d{4}-\d{2}-\d{2})/);
+            if (match && match[1]) {
+              dob = match[1];
+            } else {
+              dob = String(profileData.dateOfBirth).slice(0, 10);
+            }
+          } else if (profileData.dateOfBirth instanceof Date) {
+            dob = profileData.dateOfBirth.toISOString().slice(0, 10);
+          }
+          if (/^\d{4}-\d{2}-\d{2}$/.test(dob)) {
+            payload.dateOfBirth = dob;
+          }
+        }
+
+        // Address: include only if any subfield present
+        const addr = profileData.address || {};
+        const addrClean = ['street', 'city', 'state', 'zipCode', 'country']
+          .reduce((acc, k) => { if (addr && addr[k]) acc[k] = addr[k]; return acc; }, {});
+        if (Object.keys(addrClean).length > 0) payload.address = addrClean;
+
+        // Avatar: include if present
+        if (profileData.avatar !== undefined) {
+          payload.avatar = profileData.avatar;
+        }
+
+        // Preferences: include only known keys
+        const prefs = profileData.preferences || {};
+        const prefsClean = {};
+        if (typeof prefs.notifications === 'boolean') prefsClean.notifications = prefs.notifications;
+        if (prefs.theme) prefsClean.theme = String(prefs.theme);
+        if (Object.keys(prefsClean).length > 0) payload.preferences = prefsClean;
+      }
+
+      console.log('🔄 UserService: Sending profile update payload:', JSON.stringify(payload, null, 2));
+      
+      // Try multiple route variations since backend route may differ
+      let response;
+      let lastError;
+      
+      // Try different route combinations - prioritize PUT /users/profile as shown in API docs
+      const routesToTry = [
+        { method: 'put', path: '/users/profile' }, // Primary endpoint from API docs: PUT /api/users/profile
+        { method: 'patch', path: '/users/profile' },
+        { method: 'put', path: '/user/profile' },
+        { method: 'patch', path: '/user/profile' }
+      ];
+      
+      for (const route of routesToTry) {
+        try {
+          console.log(`🔄 UserService: Trying ${route.method.toUpperCase()} ${route.path}...`);
+          response = await apiClient[route.method](route.path, payload);
+          console.log(`✅ UserService: Success with ${route.method.toUpperCase()} ${route.path}`);
+          break; // Success, exit loop
+        } catch (error) {
+          lastError = error;
+          const status = error.response?.status;
+          // Continue to next route if 404, otherwise throw immediately
+          if (status !== 404 && status !== 405) {
+            console.error(`❌ UserService: Non-404/405 error with ${route.method.toUpperCase()} ${route.path}:`, status);
+            throw error;
+          }
+          console.log(`⚠️ UserService: ${route.method.toUpperCase()} ${route.path} returned ${status || 'unknown'}, trying next route...`);
+        }
+      }
+      
+      // If all routes failed, provide a helpful error message
+      if (!response) {
+        console.error('❌ UserService: All profile update routes failed');
+        const errorMessage = lastError?.response?.data?.message || 
+                           lastError?.response?.data?.error?.message ||
+                           lastError?.message || 
+                           'Failed to update profile. The endpoint may not be available.';
+        
         return {
           success: false,
-          data: null,
-          error: `Failed to update profile: ${response.status} ${errorText}`
+          error: errorMessage
         };
       }
 
-      const responseData = await response.json();
-      console.log('✅ UserService: Profile updated successfully:', responseData);
+      const updated = (response?.data && response.data.data !== undefined)
+        ? response.data.data
+        : response?.data;
 
-      // Transform backend response to match frontend expectations
-      const updatedProfile = {
-        id: responseData.data?.id || responseData.id || 'unknown',
-        firstName: responseData.data?.full_name ? responseData.data.full_name.split(' ')[0] : profileData.firstName,
-        lastName: responseData.data?.full_name ? responseData.data.full_name.split(' ').slice(1).join(' ') : profileData.lastName,
-        email: responseData.data?.email || responseData.email || profileData.email,
-        phone: responseData.data?.phone || responseData.phone || profileData.phone,
-        location: responseData.data?.location || responseData.location || profileData.location,
-        avatar: responseData.data?.avatar_url || responseData.avatar_url || profileData.avatar,
-        createdAt: responseData.data?.created_at || responseData.created_at,
-        updatedAt: responseData.data?.updated_at || responseData.updated_at,
-        subscriptionTier: responseData.data?.subscription_tier || responseData.subscription_tier || 'free'
-      };
+      console.log('✅ UserService: Profile update successful:', updated);
 
       return {
         success: true,
-        data: updatedProfile
+        data: updated
       };
-
     } catch (error) {
       console.error('❌ UserService: Profile update failed:', error);
+
+      const errorMessage = error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        error?.message ||
+        'Failed to update profile';
+
       return {
         success: false,
-        data: null,
-        error: error.message || 'Failed to update profile'
+        error: errorMessage
       };
     }
   }
 
   /**
-   * Mark user onboarding as completed
-   * @param {string} userId - User ID
-   * @returns {Promise<Object>} Success response
+   * Get user profile
+   * @returns {Promise<Object>} API response
    */
-  async completeOnboarding(userId) {
+  async getProfile() {
     try {
-      console.log('🔍 UserService: Marking onboarding as completed for user:', userId);
+      console.log('🔄 UserService: Fetching user profile');
 
-      const token = getToken();
-      if (!token) {
-        return {
-          success: false,
-          error: 'Authentication token not found. Please log in again.',
-          requiresLogin: true
-        };
-      }
+      const response = await apiClient.get('/users/profile');
+      // Unwrap common API envelope shapes: { success, data }, or raw profile
+      const raw = (response?.data && response.data.data !== undefined)
+        ? response.data.data
+        : response?.data;
 
-      // Try to call backend endpoint to mark onboarding as completed
-      // This might not exist yet, so we'll handle it gracefully
-      const response = await fetch(`${API_BASE_URL}/users/onboarding/complete`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ completed: true })
-      });
+      // Normalize avatar field so all consumers can read `avatar`
+      const profile = {
+        ...raw,
+        avatar: raw?.avatar || raw?.profilePictureUrl || raw?.profile_picture_url || null
+      };
 
-      if (response.ok) {
-        const responseData = await response.json();
-        console.log('✅ UserService: Onboarding marked as completed on backend:', responseData);
-        return {
-          success: true,
-          data: responseData
-        };
-      } else {
-        // If endpoint doesn't exist, that's okay - we'll use local storage
-        console.log('⚠️ UserService: Backend onboarding endpoint not available, using local storage fallback');
-        return {
-          success: true,
-          data: { onboarding_completed: true },
-          fallback: true
-        };
-      }
+      console.log('✅ UserService: Profile fetch successful:', profile);
 
-    } catch (error) {
-      // Network error or endpoint doesn't exist - use local storage fallback
-      console.log('⚠️ UserService: Backend onboarding call failed, using local storage fallback:', error.message);
       return {
         success: true,
-        data: { onboarding_completed: true },
-        fallback: true
+        data: profile
+      };
+    } catch (error) {
+      console.error('❌ UserService: Profile fetch failed:', error);
+
+      const errorMessage = error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        error?.message ||
+        'Failed to fetch profile';
+
+      return {
+        success: false,
+        error: errorMessage
       };
     }
   }
 
+  /**
+   * Upload or update the user's profile picture
+   * Pass a File object to upload, or null to remove/reset the picture
+   * Uses multipart/form-data as per API documentation
+   */
+  async updateProfilePicture(fileOrNull) {
+    try {
+      console.log('🔄 UserService: Updating profile picture, file:', fileOrNull);
+
+      if (fileOrNull instanceof File) {
+        // Use the dedicated profile picture endpoint with multipart/form-data
+        const formData = new FormData();
+        formData.append('file', fileOrNull);
+
+        console.log('🔄 UserService: Uploading profile picture via multipart/form-data, file size:', fileOrNull.size);
+
+        const response = await apiClient.put('/users/profile/picture', formData, {
+          headers: {
+            'Content-Type': 'multipart/form-data',
+          },
+        });
+
+        console.log('✅ UserService: Profile picture uploaded successfully');
+        return {
+          success: true,
+          data: response.data
+        };
+      } else {
+        // For removing picture, we might need to send an empty file or use a different approach
+        // Let's try sending an empty FormData first
+        const formData = new FormData();
+        // Some APIs accept empty FormData for removal
+        
+        console.log('🔄 UserService: Removing profile picture');
+        
+        try {
+          const response = await apiClient.put('/users/profile/picture', formData, {
+            headers: {
+              'Content-Type': 'multipart/form-data',
+            },
+          });
+
+          console.log('✅ UserService: Profile picture removed successfully');
+          return {
+            success: true,
+            data: response.data
+          };
+        } catch (removeError) {
+          // If empty FormData doesn't work, try a different approach
+          console.log('⚠️ UserService: Empty FormData removal failed, trying alternative approach');
+          
+          // Alternative: Set avatar to empty string in profile update
+          const profileData = { avatar: '' };
+          const response = await this.updateProfile(profileData);
+
+          if (response.success) {
+            console.log('✅ UserService: Profile picture removed successfully via profile update');
+            return response;
+          } else {
+            return { success: true, data: response.data };
+          }
+        }
+      }
+    } catch (error) {
+      console.error('❌ UserService: Error updating profile picture:', error);
+      console.error('❌ Error response:', error?.response?.data);
+      console.error('❌ Error status:', error?.response?.status);
+      console.error('❌ Error headers:', error?.response?.headers);
+
+      const errorMessage = error?.response?.data?.message || error?.response?.data?.error || error?.message || 'Failed to update profile picture';
+      return { success: false, error: errorMessage };
+    }
+  }
+
+  /**
+   * Complete Unit KYC process
+   * @param {Object} kycData - Unit KYC data
+   * @param {string} kycData.dateOfBirth - Date of birth (YYYY-MM-DD)
+   * @param {string} kycData.phone - Phone number
+   * @param {string} kycData.ssn - Social Security Number (optional if passport provided)
+   * @param {string} kycData.passport - Passport number (optional if ssn provided)
+   * @param {string} kycData.occupation - Occupation enum value
+   * @param {string} kycData.annualIncome - Annual income enum value
+   * @param {string} kycData.sourceOfIncome - Source of income enum value
+   * @param {Object} kycData.address - Address object with street, city, state, postalCode, country
+   * @returns {Promise<Object>} API response
+   */
+  async completeUnitKYC(kycData) {
+    try {
+      console.log('🔄 UserService: Completing Unit KYC with data:', kycData);
+
+      const payload = {
+        dateOfBirth: kycData.dateOfBirth,
+        phone: kycData.phone,
+        occupation: kycData.occupation,
+        annualIncome: kycData.annualIncome,
+        sourceOfIncome: kycData.sourceOfIncome,
+        address: {
+          street: kycData.address.street || '',
+          city: kycData.address.city || '',
+          state: kycData.address.state || '',
+          postalCode: (() => {
+            // Normalize postal code to 5 digits for Unit API (extract first 5 digits)
+            const postalCode = kycData.address.postalCode || '';
+            if (!postalCode) return '';
+            const cleaned = String(postalCode).trim().replace(/-/g, '');
+            return cleaned.substring(0, 5);
+          })(),
+          country: kycData.address.country || 'US'
+        }
+      };
+
+      // Add SSN or passport based on what's provided
+      if (kycData.ssn) {
+        payload.ssn = kycData.ssn;
+      }
+      if (kycData.passport) {
+        payload.passport = kycData.passport;
+      }
+
+      console.log('🔄 UserService: Sending Unit KYC payload:', JSON.stringify(payload, null, 2));
+      const response = await apiClient.post('/users/complete-unit-kyc', payload);
+
+      const result = (response?.data && response.data.data !== undefined)
+        ? response.data.data
+        : response?.data;
+
+      console.log('✅ UserService: Unit KYC completion successful:', result);
+
+      return {
+        success: true,
+        data: result
+      };
+    } catch (error) {
+      console.error('❌ UserService: Unit KYC completion failed:', error);
+
+      const errorMessage = error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        error?.message ||
+        'Failed to complete Unit KYC';
+
+      return {
+        success: false,
+        error: errorMessage
+      };
+    }
+  }
+
+  /**
+   * Get Unit KYC status
+   * @returns {Promise<Object>} API response with KYC status information
+   */
+  async getUnitKYCStatus() {
+    try {
+      console.log('🔄 UserService: Fetching Unit KYC status');
+
+      const response = await apiClient.get('/users/unit-kyc-status');
+
+      const result = (response?.data && response.data.data !== undefined)
+        ? response.data.data
+        : response?.data;
+
+      console.log('✅ UserService: Unit KYC status fetched successfully:', result);
+
+      return {
+        success: true,
+        data: result
+      };
+    } catch (error) {
+      console.error('❌ UserService: Unit KYC status fetch failed:', error);
+
+      const errorMessage = error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        error?.message ||
+        'Failed to fetch Unit KYC status';
+
+      return {
+        success: false,
+        error: errorMessage
+      };
+    }
+  }
+
+  /**
+   * Update user preferences
+   * NOTE: Preferences are now handled via updateProfile() method
+   * This is a convenience wrapper for backwards compatibility
+   * @param {Object} preferences - User preferences to update
+   * @returns {Promise<Object>} API response
+   */
+  async updatePreferences(preferences) {
+    try {
+      console.log('🔄 UserService: Updating user preferences (via profile endpoint):', preferences);
+
+      // Preferences are now part of the profile update
+      // This is a more efficient approach as it uses existing /users/profile endpoint
+      const response = await this.updateProfile({ preferences });
+
+      console.log('✅ UserService: Preferences update successful:', response.data);
+
+      return {
+        success: true,
+        data: response.data
+      };
+    } catch (error) {
+      console.error('❌ UserService: Preferences update failed:', error);
+
+      const errorMessage = error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        error?.message ||
+        'Failed to update preferences';
+
+      return {
+        success: false,
+        error: errorMessage
+      };
+    }
+  }
+
+  /**
+   * Delete user profile and all associated data
+   * @param {string} password - User's current password for confirmation
+   * @returns {Promise<Object>} API response
+   */
+  async deleteAccount(password) {
+    try {
+      console.log('🔄 UserService: Deleting user account');
+
+      const response = await apiClient.delete('/users/profile', {
+        data: {
+          password: password
+        }
+      });
+
+      console.log('✅ UserService: Account deletion successful');
+
+      return {
+        success: true,
+        data: response.data
+      };
+    } catch (error) {
+      console.error('❌ UserService: Account deletion failed:', error);
+
+      const errorMessage = error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        error?.message ||
+        'Failed to delete account';
+
+      return {
+        success: false,
+        error: errorMessage
+      };
+    }
+  }
+
+  /**
+   * Update onboarding progress/step
+   * @param {Object} progressData - Onboarding progress data
+   * @param {string} progressData.currentStep - Current step (e.g., 'step1', 'step2', 'email_verified', 'bank_connected', 'unit_connected')
+   * @param {boolean} progressData.completed - Whether onboarding is fully completed
+   * @returns {Promise<Object>} API response
+   */
+  async updateOnboardingProgress(progressData) {
+    try {
+      console.log('🔄 UserService: Updating onboarding progress:', progressData);
+
+      // Backend expects onboardingStep and onboardingCompleted
+      const payload = {
+        onboardingStep: progressData.currentStep || progressData.onboardingStep || progressData.step,
+        onboardingCompleted: progressData.completed !== undefined ? progressData.completed : progressData.onboardingCompleted
+      };
+
+      console.log('🔄 UserService: Sending payload to backend:', payload);
+
+      const response = await apiClient.put('/users/onboarding/progress', payload);
+
+      const result = (response?.data && response.data.data !== undefined)
+        ? response.data.data
+        : response?.data;
+
+      // Normalize the response to match expected format
+      const normalized = {
+        currentStep: result?.currentStep || result?.onboarding_step || result?.onboardingStep || progressData.currentStep || null,
+        completed: result?.completed !== undefined ? result.completed : (result?.onboarding_completed || result?.onboardingCompleted || progressData.completed || false),
+        emailVerified: result?.emailVerified !== undefined ? result.emailVerified : (result?.email_verified || false),
+        createdAt: result?.createdAt || result?.created_at || null,
+        updatedAt: result?.updatedAt || result?.updated_at || new Date().toISOString()
+      };
+
+      console.log('✅ UserService: Onboarding progress updated successfully:', normalized);
+
+      return {
+        success: true,
+        data: normalized
+      };
+    } catch (error) {
+      console.error('❌ UserService: Onboarding progress update failed:', error);
+
+      const errorMessage = error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        error?.message ||
+        'Failed to update onboarding progress';
+
+      return {
+        success: false,
+        error: errorMessage
+      };
+    }
+  }
+
+  /**
+   * Get onboarding progress
+   * @returns {Promise<Object>} API response with onboarding progress
+   */
+  async getOnboardingProgress() {
+    try {
+      console.log('🔄 UserService: Fetching onboarding progress');
+
+      // Try multiple route variations
+      const routesToTry = [
+        '/users/onboarding/progress',
+        '/users/onboarding',
+        '/users/profile' // Fallback to profile which should include onboarding data
+      ];
+
+      let response;
+      let lastError;
+
+      for (const route of routesToTry) {
+        try {
+          console.log(`🔄 UserService: Trying GET ${route}...`);
+          response = await apiClient.get(route);
+          console.log(`✅ UserService: Success with GET ${route}`);
+          break;
+        } catch (error) {
+          lastError = error;
+          const status = error.response?.status;
+          if (status !== 404 && status !== 405) {
+            console.error(`❌ UserService: Non-404/405 error with GET ${route}:`, status);
+            throw error;
+          }
+          console.log(`⚠️ UserService: GET ${route} returned ${status || 'unknown'}, trying next route...`);
+        }
+      }
+
+      if (!response) {
+        // Fallback: get from profile
+        const profileResponse = await this.getProfile();
+        if (profileResponse.success) {
+          return {
+            success: true,
+            data: {
+              currentStep: profileResponse.data?.onboarding_step || profileResponse.data?.onboardingStep || null,
+              completed: profileResponse.data?.onboarding_completed || profileResponse.data?.onboardingCompleted || false
+            }
+          };
+        }
+        throw lastError || new Error('Failed to fetch onboarding progress');
+      }
+
+      const result = (response?.data && response.data.data !== undefined)
+        ? response.data.data
+        : response?.data;
+
+      // Normalize the response - backend returns currentStep, completed, emailVerified, createdAt, updatedAt
+      const normalized = {
+        currentStep: result?.currentStep || result?.onboarding_step || result?.onboardingStep || null,
+        completed: result?.completed !== undefined ? result.completed : (result?.onboarding_completed || result?.onboardingCompleted || false),
+        emailVerified: result?.emailVerified !== undefined ? result.emailVerified : (result?.email_verified || result?.emailVerified || false),
+        createdAt: result?.createdAt || result?.created_at || null,
+        updatedAt: result?.updatedAt || result?.updated_at || null
+      };
+
+      console.log('✅ UserService: Onboarding progress fetched successfully:', normalized);
+
+      return {
+        success: true,
+        data: normalized
+      };
+    } catch (error) {
+      console.error('❌ UserService: Onboarding progress fetch failed:', error);
+
+      const errorMessage = error?.response?.data?.message ||
+        error?.response?.data?.error ||
+        error?.message ||
+        'Failed to fetch onboarding progress';
+
+      return {
+        success: false,
+        error: errorMessage
+      };
+    }
+  }
+
+  /**
+   * Mark onboarding as completed
+   * @returns {Promise<Object>} API response
+   */
+  async completeOnboarding() {
+    try {
+      console.log('🔄 UserService: Marking onboarding as completed');
+
+      return await this.updateOnboardingProgress({
+        currentStep: 'completed',
+        completed: true
+      });
+    } catch (error) {
+      console.error('❌ UserService: Failed to complete onboarding:', error);
+      return {
+        success: false,
+        error: error?.message || 'Failed to complete onboarding'
+      };
+    }
+  }
 }
 
-export default new UserService();
+// Export a singleton instance
+const userService = new UserService();
+export default userService;

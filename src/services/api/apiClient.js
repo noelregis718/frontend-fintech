@@ -1,7 +1,10 @@
 import axios from 'axios';
-import { getToken, getRefreshToken, setToken, setRefreshToken, removeToken, removeRefreshToken, clearAllTokens } from '../storage/tokenStorage';
+import { getToken, clearAllTokens } from '../storage/tokenStorage';
 import { ENV } from '../../config/environment';
 import { API_CONFIG } from '../../config/api';
+import tokenRefreshService from '../auth/tokenRefreshService';
+
+axios.defaults.withCredentials = true;
 
 // Use backend API via nginx proxy
 const API_BASE_URL = ENV.apiUrl || 'https://ankfin.com/api/';
@@ -59,7 +62,8 @@ const throttleRequest = async (config) => {
 	// Use the original axios instance with the same baseURL as apiClient
 	return axios({
 		...config,
-		baseURL: API_BASE_URL
+		baseURL: API_BASE_URL,
+		withCredentials: true
 	});
 };
 
@@ -85,14 +89,53 @@ const retryWithBackoff = async (config, attempt = 0) => {
 const apiClient = axios.create({
 	baseURL: API_BASE_URL, // Use environment-based API URL
 	timeout: 30000, // Increased timeout for real backend API
+	withCredentials: true,
 	headers: {
 		'Content-Type': 'application/json'
 	}
 });
 
+// In-flight request de-duplication to prevent duplicate concurrent calls
+// Keyed by method + url + body payload (stringified)
+const inFlightRequests = new Map();
+
+const originalRequest = apiClient.request.bind(apiClient);
+apiClient.request = function dedupedRequest(config) {
+  // Build a stable key for the request
+  const method = (config.method || 'get').toLowerCase();
+  const url = `${config.baseURL || API_BASE_URL}${config.url}`;
+  const data = config.data ? (typeof config.data === 'string' ? config.data : JSON.stringify(config.data)) : '';
+  const params = config.params ? JSON.stringify(config.params) : '';
+  const key = `${method}:${url}:${data}:${params}`;
+
+  if (inFlightRequests.has(key)) {
+    console.log('🧊 De-duplicated in-flight request:', key);
+    return inFlightRequests.get(key);
+  }
+
+  const promise = originalRequest(config)
+    .finally(() => {
+      inFlightRequests.delete(key);
+    });
+
+  inFlightRequests.set(key, promise);
+  return promise;
+};
+
 // Simple request interceptor
 apiClient.interceptors.request.use(
 	(config) => {
+		config.withCredentials = true;
+
+		if (!config.headers) {
+			config.headers = {};
+		}
+
+		if (config.skipAuthRefresh) {
+			console.log(`🔄 Refresh token request detected for ${config.url} - skipping auth header injection`);
+			return config;
+		}
+
 		const token = getToken();
 
 		// Enhanced debug authentication
@@ -172,6 +215,11 @@ apiClient.interceptors.response.use(
 			headers: error.response?.headers
 		});
 
+		if (error.config?.skipAuthRefresh) {
+			console.warn('⚠️ Refresh token request failed, skipping automatic retry to prevent loop.');
+			return Promise.reject(error);
+		}
+
 		// Handle 429 Rate Limit errors
 		if (error.response?.status === 429) {
 			const retryAfter = error.response.headers['retry-after'];
@@ -192,9 +240,10 @@ apiClient.interceptors.response.use(
 			// Don't retry 400 errors, just pass them through
 		}
 
-		// Handle 401 Unauthorized errors with proper queue pattern
+		// Handle 401 Unauthorized errors - use tokenRefreshService for coordination
 		if (error.response?.status === 401 && !error.config.__isRetryRequest) {
-			console.log('🔐 Unauthorized, attempting token refresh...');
+			console.log('🔐 Unauthorized (401), attempting token refresh via service...');
+			console.log('🔄 Request endpoint:', error.config?.url);
 
 			// If already refreshing, queue this request
 			if (isRefreshing) {
@@ -204,69 +253,71 @@ apiClient.interceptors.response.use(
 			}
 
 			isRefreshing = true;
-			const refreshToken = getRefreshToken();
 
-			if (refreshToken) {
-				try {
-					const response = await apiClient.post('/auth/refresh', { refresh_token: refreshToken });
-					// Handle different response structures (supports nested tokens)
-					const root = response?.data?.data || response?.data || {};
-					const tokensNode = root.tokens || root.token || {};
-					const access_token =
-						root.access_token ||
-						root.token ||
-						tokensNode.access_token ||
-						tokensNode.token || null;
-					const refresh_token =
-						root.refresh_token ||
-						root.refreshToken ||
-						tokensNode.refresh_token ||
-						tokensNode.refreshToken ||
-						refreshToken;
-
-					if (!access_token) {
-						throw new Error('No access token in refresh response');
-					}
-
-					setToken(access_token);
-					if (refresh_token !== refreshToken) {
-						setRefreshToken(refresh_token);
-					}
-
-					// Resolve all queued requests with retried responses
-					pendingRequests.forEach(({ resolve, reject, config: queuedConfig }) => {
-						queuedConfig.__isRetryRequest = true;
-						queuedConfig.headers.Authorization = `Bearer ${access_token}`;
-						apiClient(queuedConfig).then(resolve).catch(reject);
-					});
-					pendingRequests = [];
-
-					// Retry the original request
-					error.config.__isRetryRequest = true;
-					error.config.headers.Authorization = `Bearer ${access_token}`;
-					return apiClient(error.config);
-				} catch (refreshError) {
-					console.error('❌ Token refresh failed:', refreshError);
-
-					// Reject all queued requests
-					pendingRequests.forEach(({ reject }) => reject(refreshError));
-					pendingRequests = [];
-
-					clearAllTokens();
-
-					// Redirect to sign-in tab
-					if (typeof window !== 'undefined') {
-						window.location.href = '/signup?tab=signin';
-					}
-				} finally {
-					isRefreshing = false;
+			try {
+				// Use tokenRefreshService to perform refresh (it handles all the logic)
+				const refreshResult = await tokenRefreshService.performTokenRefresh();
+				
+				if (!refreshResult || !refreshResult.access_token) {
+					throw new Error('Token refresh failed - no new access token');
 				}
-			} else {
-				isRefreshing = false;
-				// No refresh token available, redirect to sign-in tab
+
+				const newAccessToken = refreshResult.access_token;
+				
+				console.log('✅ Token refresh successful via service - retrying original request');
+				
+				// Resolve all queued requests with new token
+				pendingRequests.forEach(({ resolve, reject, config: queuedConfig }) => {
+					queuedConfig.__isRetryRequest = true;
+					if (!queuedConfig.headers) {
+						queuedConfig.headers = {};
+					}
+					queuedConfig.headers.Authorization = `Bearer ${newAccessToken}`;
+					apiClient(queuedConfig).then(resolve).catch(reject);
+				});
+				pendingRequests = [];
+
+				// Retry the original request with new token
+				error.config.__isRetryRequest = true;
+				if (!error.config.headers) {
+					error.config.headers = {};
+				}
+				error.config.headers.Authorization = `Bearer ${newAccessToken}`;
+				return apiClient(error.config);
+				
+			} catch (refreshError) {
+				console.error('❌ Token refresh failed in interceptor:', refreshError);
+
+				// Reject all queued requests
+				pendingRequests.forEach(({ reject }) => reject(refreshError));
+				pendingRequests = [];
+
+				// Clear tokens and redirect (tokenRefreshService already handles this, but ensure it happens)
+				clearAllTokens();
+				
 				if (typeof window !== 'undefined') {
 					window.location.href = '/signup?tab=signin';
 				}
+			} finally {
+				isRefreshing = false;
+			}
+		}
+
+		if (error.response) {
+			const status = error.response.status;
+			const possibleMessage = [
+				error.response?.data?.code,
+				error.response?.data?.error,
+				error.response?.data?.message
+			].find(value => typeof value === 'string');
+
+			if ([401, 403].includes(status) && possibleMessage && possibleMessage.toLowerCase().includes('revok')) {
+				console.warn('🚪 Token revocation detected. Clearing credentials and redirecting to login.');
+				clearAllTokens();
+				if (typeof window !== 'undefined') {
+					window.location.href = '/signup?tab=signin';
+				}
+				return Promise.reject(error);
 			}
 		}
 

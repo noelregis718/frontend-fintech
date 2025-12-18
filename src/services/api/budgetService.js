@@ -1,0 +1,458 @@
+import apiClient from './apiClient';
+
+/**
+ * Budget Service
+ * Handles all budget management API calls
+ */
+export class BudgetService {
+    /**
+     * Get user's current budget
+     * @param {string} userId - User ID
+     * @returns {Promise<Object>} Budget data with categories
+     */
+    static async getBudget(userId) {
+        console.log('🚀 BudgetService.getBudget - Fetching budget for user:', userId);
+
+        try {
+            const response = await apiClient.get(`/budgets/${userId}`);
+
+            console.log('✅ BudgetService.getBudget - Success:', response.data);
+
+            // Handle nested response structure: { success: true, data: {...} }
+            let budgetData = response.data;
+            if (response.data && response.data.success && response.data.data) {
+                budgetData = response.data.data;
+            }
+
+            // Normalize field names for backward compatibility
+            // Map totalAmount to amount if totalAmount exists
+            if (budgetData && budgetData.totalAmount !== undefined && !budgetData.amount) {
+                budgetData.amount = parseFloat(budgetData.totalAmount) || 0;
+            }
+
+            return {
+                success: true,
+                data: budgetData,
+                message: 'Budget retrieved successfully'
+            };
+        } catch (error) {
+            console.error('❌ BudgetService.getBudget - Error:', error.response?.data || error.message);
+
+            return {
+                success: false,
+                data: null,
+                error: error.response?.data?.error || error.message || 'Failed to fetch budget'
+            };
+        }
+    }
+
+    /**
+     * Create or update budget
+     * @param {Object} budgetData - Budget configuration
+     * @param {number} budgetData.amount - Total budget amount
+     * @param {string} budgetData.period - Budget period (monthly, weekly, yearly)
+     * @param {Date} budgetData.startDate - Budget start date
+     * @param {Date} budgetData.endDate - Budget end date
+     * @param {Array} budgetData.categories - Initial categories (optional)
+     * @returns {Promise<Object>} Created/updated budget
+     */
+    static async createOrUpdateBudget(budgetData) {
+        console.log('🚀 BudgetService.createOrUpdateBudget - Creating/updating budget:', budgetData);
+
+        try {
+            // Format dates to ISO string if they are Date objects
+            const formattedData = {
+                amount: budgetData.amount,
+                period: budgetData.period || 'monthly',
+                startDate: budgetData.startDate instanceof Date 
+                    ? budgetData.startDate.toISOString().split('T')[0]
+                    : budgetData.startDate,
+                endDate: budgetData.endDate instanceof Date
+                    ? budgetData.endDate.toISOString().split('T')[0]
+                    : budgetData.endDate,
+                autoRollover: budgetData.autoRollover !== undefined ? budgetData.autoRollover : true,
+                notes: budgetData.notes || null
+            };
+
+            const response = await apiClient.post('/budgets', formattedData);
+
+            console.log('✅ BudgetService.createOrUpdateBudget - Success:', response.data);
+
+            // Handle nested response structure: { success: true, data: {...}, message: "..." }
+            let budgetResponseData = response.data;
+            if (response.data && response.data.success && response.data.data) {
+                budgetResponseData = response.data.data;
+            }
+
+            // Normalize field names for backward compatibility
+            // Map totalAmount to amount if totalAmount exists
+            if (budgetResponseData && budgetResponseData.totalAmount !== undefined && !budgetResponseData.amount) {
+                budgetResponseData.amount = parseFloat(budgetResponseData.totalAmount) || 0;
+            }
+
+            return {
+                success: true,
+                data: budgetResponseData,
+                message: response.data?.message || 'Budget saved successfully'
+            };
+        } catch (error) {
+            console.error('❌ BudgetService.createOrUpdateBudget - Error:', error.response?.data || error.message);
+
+            return {
+                success: false,
+                data: null,
+                error: error.response?.data?.error || error.message || 'Failed to save budget'
+            };
+        }
+    }
+
+    /**
+     * Update existing budget
+     * @param {string} budgetId - Budget ID
+     * @param {Object} updates - Fields to update (amount, autoRollover, notes, isActive)
+     * @returns {Promise<Object>} Updated budget
+     */
+    static async updateBudget(budgetId, updates) {
+        console.log('🚀 BudgetService.updateBudget - Updating budget:', { budgetId, updates });
+
+        try {
+            // Format update data - only include fields that can be updated
+            const formattedUpdates = {};
+            if (updates.amount !== undefined) {
+                formattedUpdates.amount = updates.amount;
+            }
+            if (updates.autoRollover !== undefined) {
+                formattedUpdates.autoRollover = updates.autoRollover;
+            }
+            if (updates.notes !== undefined) {
+                formattedUpdates.notes = updates.notes;
+            }
+            if (updates.isActive !== undefined) {
+                formattedUpdates.isActive = updates.isActive;
+            }
+
+            const response = await apiClient.put(`/budgets/${budgetId}`, formattedUpdates);
+
+            console.log('✅ BudgetService.updateBudget - Success:', response.data);
+
+            // Handle nested response structure: { success: true, data: {...}, message: "..." }
+            let budgetResponseData = response.data;
+            if (response.data && response.data.success && response.data.data) {
+                budgetResponseData = response.data.data;
+            }
+
+            // Normalize field names for backward compatibility
+            // Map totalAmount to amount if totalAmount exists
+            if (budgetResponseData && budgetResponseData.totalAmount !== undefined && !budgetResponseData.amount) {
+                budgetResponseData.amount = parseFloat(budgetResponseData.totalAmount) || 0;
+            }
+
+            return {
+                success: true,
+                data: budgetResponseData,
+                message: response.data?.message || 'Budget updated successfully'
+            };
+        } catch (error) {
+            console.error('❌ BudgetService.updateBudget - Error:', error.response?.data || error.message);
+
+            return {
+                success: false,
+                data: null,
+                error: error.response?.data?.error || error.message || 'Failed to update budget'
+            };
+        }
+    }
+
+    /**
+     * Delete budget
+     * @param {string} budgetId - Budget ID
+     * @returns {Promise<Object>} Deletion result
+     */
+    static async deleteBudget(budgetId) {
+        console.log('🚀 BudgetService.deleteBudget - Deleting budget:', budgetId);
+
+        try {
+            const response = await apiClient.delete(`/budgets/${budgetId}`);
+
+            console.log('✅ BudgetService.deleteBudget - Success:', response.data);
+
+            // Handle nested response structure: { success: true, message: "..." }
+            const responseData = response.data;
+            const message = responseData?.message || 'Budget deleted successfully';
+
+            return {
+                success: true,
+                data: responseData,
+                message: message
+            };
+        } catch (error) {
+            console.error('❌ BudgetService.deleteBudget - Error:', error.response?.data || error.message);
+
+            return {
+                success: false,
+                data: null,
+                error: error.response?.data?.error || error.message || 'Failed to delete budget'
+            };
+        }
+    }
+
+    /**
+     * Get budget categories
+     * @param {string} userId - User ID
+     * @returns {Promise<Object>} List of categories
+     */
+    static async getCategories(userId) {
+        console.log('🚀 BudgetService.getCategories - Fetching categories for user:', userId);
+
+        try {
+            const response = await apiClient.get(`/budgets/${userId}/categories`);
+
+            console.log('✅ BudgetService.getCategories - Success:', response.data);
+
+            // Handle nested response structure: { success: true, data: [] }
+            let categoriesData = response.data;
+            if (response.data && response.data.success && response.data.data !== undefined) {
+                categoriesData = response.data.data;
+            }
+
+            return {
+                success: true,
+                data: Array.isArray(categoriesData) ? categoriesData : [],
+                message: 'Categories retrieved successfully'
+            };
+        } catch (error) {
+            console.error('❌ BudgetService.getCategories - Error:', error.response?.data || error.message);
+
+            return {
+                success: false,
+                data: null,
+                error: error.response?.data?.error || error.message || 'Failed to fetch categories'
+            };
+        }
+    }
+
+    /**
+     * Add category to budget
+     * @param {string} userId - User ID
+     * @param {Object} categoryData - Category details
+     * @param {string} categoryData.name - Category name
+     * @param {number} categoryData.budget - Category budget amount
+     * @param {string} categoryData.categoryType - Type (smart/discretionary)
+     * @param {string} categoryData.icon - Icon name
+     * @param {string} categoryData.color - Color code
+     * @param {string} categoryData.transactionCategory - Transaction category mapping
+     * @returns {Promise<Object>} Created category
+     */
+    static async addCategory(userId, categoryData) {
+        console.log('🚀 BudgetService.addCategory - Adding category:', { userId, categoryData });
+
+        try {
+            const response = await apiClient.post(`/budgets/${userId}/categories`, categoryData);
+
+            console.log('✅ BudgetService.addCategory - Success:', response.data);
+
+            // Handle nested response structure: { success: true, data: {...}, message: "..." }
+            let categoryResponseData = response.data;
+            if (response.data && response.data.success && response.data.data) {
+                categoryResponseData = response.data.data;
+            }
+
+            return {
+                success: true,
+                data: categoryResponseData,
+                message: response.data?.message || 'Category added successfully'
+            };
+        } catch (error) {
+            console.error('❌ BudgetService.addCategory - Error:', error.response?.data || error.message);
+
+            return {
+                success: false,
+                data: null,
+                error: error.response?.data?.error || error.message || 'Failed to add category'
+            };
+        }
+    }
+
+    /**
+     * Update category
+     * @param {string} categoryId - Category ID
+     * @param {Object} updates - Fields to update (name, budget, icon, color, transactionCategory, isActive, order)
+     * @returns {Promise<Object>} Updated category
+     */
+    static async updateCategory(categoryId, updates) {
+        console.log('🚀 BudgetService.updateCategory - Updating category:', { categoryId, updates });
+
+        try {
+            // Format the update data according to the API structure
+            const formattedUpdates = {};
+            if (updates.name !== undefined) { formattedUpdates.name = updates.name; }
+            if (updates.budget !== undefined) { formattedUpdates.budget = parseFloat(updates.budget) || 0; }
+            if (updates.icon !== undefined) { formattedUpdates.icon = updates.icon; }
+            if (updates.color !== undefined) { formattedUpdates.color = updates.color; }
+            if (updates.transactionCategory !== undefined) { formattedUpdates.transactionCategory = updates.transactionCategory; }
+            if (updates.isActive !== undefined) { formattedUpdates.isActive = updates.isActive; }
+            if (updates.order !== undefined) { formattedUpdates.order = updates.order; }
+
+            const response = await apiClient.put(`/budgets/categories/${categoryId}`, formattedUpdates);
+
+            console.log('✅ BudgetService.updateCategory - Success:', response.data);
+
+            // Handle nested response structure: { success: true, data: {...}, message: "..." }
+            let categoryResponseData = response.data;
+            if (response.data && response.data.success && response.data.data) {
+                categoryResponseData = response.data.data;
+            }
+
+            return {
+                success: true,
+                data: categoryResponseData,
+                message: response.data?.message || 'Category updated successfully'
+            };
+        } catch (error) {
+            console.error('❌ BudgetService.updateCategory - Error:', error.response?.data || error.message);
+
+            return {
+                success: false,
+                data: null,
+                error: error.response?.data?.error || error.message || 'Failed to update category'
+            };
+        }
+    }
+
+    /**
+     * Delete category
+     * @param {string} categoryId - Category ID (UUID string)
+     * @returns {Promise<Object>} Deletion result
+     */
+    static async deleteCategory(categoryId) {
+        // Ensure categoryId is a string and valid UUID format
+        const id = String(categoryId).trim();
+        
+        if (!id || id === 'undefined' || id === 'null') {
+            console.error('❌ BudgetService.deleteCategory - Invalid category ID:', categoryId);
+            return {
+                success: false,
+                data: null,
+                error: 'Invalid category ID'
+            };
+        }
+
+        console.log('🚀 BudgetService.deleteCategory - Deleting category:', id);
+
+        try {
+            const response = await apiClient.delete(`/budgets/categories/${id}`);
+
+            console.log('✅ BudgetService.deleteCategory - Success:', response.data);
+
+            // Handle nested response structure: { success: true, message: "..." }
+            const responseData = response.data;
+            const message = responseData?.message || 'Category deleted successfully';
+
+            return {
+                success: true,
+                data: responseData,
+                message: message
+            };
+        } catch (error) {
+            console.error('❌ BudgetService.deleteCategory - Error:', error.response?.data || error.message);
+
+            return {
+                success: false,
+                data: null,
+                error: error.response?.data?.error || error.message || 'Failed to delete category'
+            };
+        }
+    }
+
+    /**
+     * Get budget summary with analytics
+     * @param {string} userId - User ID
+     * @returns {Promise<Object>} Budget summary with spending analytics
+     */
+    static async getBudgetSummary(userId) {
+        console.log('🚀 BudgetService.getBudgetSummary - Fetching summary for user:', userId);
+
+        try {
+            const response = await apiClient.get(`/budgets/${userId}/summary`);
+
+            console.log('✅ BudgetService.getBudgetSummary - Success:', response.data);
+
+            // Handle nested response structure: { success: true, data: {...} }
+            let summaryData = response.data;
+            if (response.data && response.data.success && response.data.data) {
+                summaryData = response.data.data;
+            }
+
+            return {
+                success: true,
+                data: summaryData,
+                message: 'Budget summary retrieved successfully'
+            };
+        } catch (error) {
+            console.error('❌ BudgetService.getBudgetSummary - Error:', error.response?.data || error.message);
+
+            return {
+                success: false,
+                data: null,
+                error: error.response?.data?.error || error.message || 'Failed to fetch budget summary'
+            };
+        }
+    }
+
+    /**
+     * Get spending breakdown by category
+     * @param {string} userId - User ID
+     * @param {Object} options - Query options
+     * @param {Date|string} options.startDate - Start date for analysis (ISO string or Date)
+     * @param {Date|string} options.endDate - End date for analysis (ISO string or Date)
+     * @returns {Promise<Object>} Category spending breakdown
+     */
+    static async getSpendingByCategory(userId, options = {}) {
+        console.log('🚀 BudgetService.getSpendingByCategory - Fetching spending:', { userId, options });
+
+        try {
+            const params = new URLSearchParams();
+            
+            // Format dates to ISO string (YYYY-MM-DD) if they are Date objects
+            if (options.startDate) {
+                const startDate = options.startDate instanceof Date
+                    ? options.startDate.toISOString().split('T')[0]
+                    : options.startDate;
+                params.append('startDate', startDate);
+            }
+            if (options.endDate) {
+                const endDate = options.endDate instanceof Date
+                    ? options.endDate.toISOString().split('T')[0]
+                    : options.endDate;
+                params.append('endDate', endDate);
+            }
+
+            const queryString = params.toString() ? `?${params.toString()}` : '';
+            const response = await apiClient.get(`/budgets/${userId}/spending-by-category${queryString}`);
+
+            console.log('✅ BudgetService.getSpendingByCategory - Success:', response.data);
+
+            // Handle nested response structure: { success: true, data: {...} }
+            let spendingData = response.data;
+            if (response.data && response.data.success && response.data.data) {
+                spendingData = response.data.data;
+            }
+
+            return {
+                success: true,
+                data: spendingData,
+                message: 'Spending breakdown retrieved successfully'
+            };
+        } catch (error) {
+            console.error('❌ BudgetService.getSpendingByCategory - Error:', error.response?.data || error.message);
+
+            return {
+                success: false,
+                data: null,
+                error: error.response?.data?.error || error.message || 'Failed to fetch spending breakdown'
+            };
+        }
+    }
+}
+
+export default BudgetService;

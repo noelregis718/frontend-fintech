@@ -6,6 +6,19 @@ const SelectContext = React.createContext(null);
 const Select = React.forwardRef(({ className, children, value, onValueChange }, ref) => {
   const [open, setOpen] = useState(false);
   const [selectedLabel, setSelectedLabel] = useState("");
+  const internalRef = React.useRef(null);
+
+  const setRefs = React.useCallback(
+    (node) => {
+      internalRef.current = node;
+      if (typeof ref === "function") {
+        ref(node);
+      } else if (ref) {
+        ref.current = node;
+      }
+    },
+    [ref]
+  );
 
   const handleSelect = (newValue, label) => {
     if (onValueChange) onValueChange(newValue);
@@ -18,8 +31,26 @@ const Select = React.forwardRef(({ className, children, value, onValueChange }, 
     [value, open, selectedLabel]
   );
 
+  useEffect(() => {
+    if (!open) return;
+
+    const handlePointerDown = (event) => {
+      if (internalRef.current && !internalRef.current.contains(event.target)) {
+        setOpen(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handlePointerDown);
+    document.addEventListener("touchstart", handlePointerDown);
+
+    return () => {
+      document.removeEventListener("mousedown", handlePointerDown);
+      document.removeEventListener("touchstart", handlePointerDown);
+    };
+  }, [open]);
+
   return (
-    <div ref={ref} className={cn("relative w-full", className)}>
+    <div ref={setRefs} className={cn("relative w-full", className)}>
       <SelectContext.Provider value={ctx}>{children}</SelectContext.Provider>
     </div>
   );
@@ -34,12 +65,15 @@ const SelectTrigger = React.forwardRef(({ className, children, ...props }, ref) 
       ref={ref}
       onClick={() => setOpen && setOpen(!open)}
       className={cn(
-        "flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-0 focus:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-50",
+        "relative flex h-10 w-full items-center justify-between rounded-md border border-input bg-background px-3 pr-8 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus:outline-none focus:ring-0 focus:ring-offset-0 disabled:cursor-not-allowed disabled:opacity-50",
         className
       )}
       {...props}
     >
       {children}
+      <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-gray-500">
+        <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor"><path d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.24a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.08z"/></svg>
+      </span>
     </button>
   );
 });
@@ -61,7 +95,7 @@ const SelectContent = React.forwardRef(({ className, children, ...props }, ref) 
     <div
       ref={ref}
       className={cn(
-        "absolute top-full left-0 right-0 mt-1 z-50 w-full overflow-hidden rounded-md border bg-white text-gray-900 shadow-md",
+        "absolute top-full left-0 right-0 mt-1 z-50 w-full overflow-hidden rounded-lg border border-gray-200 bg-white/95 backdrop-blur-sm text-gray-900 shadow-lg ring-1 ring-black/5",
         open ? "block" : "hidden",
         className
       )}
@@ -91,8 +125,8 @@ const SelectItem = React.forwardRef(({ className, children, value, ...props }, r
       aria-selected={isSelected}
       onClick={() => ctx.onSelect && ctx.onSelect(value, labelText)}
       className={cn(
-        "relative flex w-full cursor-pointer select-none items-center rounded-sm py-2 pl-8 pr-2 text-sm outline-none hover:bg-gray-100 focus:bg-gray-100 focus:text-gray-900",
-        isSelected ? "bg-gray-100" : "",
+        "relative flex w-full cursor-pointer select-none items-center rounded-md py-2 pl-9 pr-3 text-sm outline-none hover:bg-gray-50 focus:bg-gray-50 focus:text-gray-900 transition-colors",
+        isSelected ? "bg-gray-50" : "",
         className
       )}
       {...props}

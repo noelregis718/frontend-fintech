@@ -3,6 +3,7 @@ import { Input } from '../../components/ui/input';
 import { Button } from '../../components/ui/button';
 import { Label } from '../../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../components/ui/select';
+import DatePicker from '../../components/ui/datePicker';
 import { TransactionService } from '../../services/api/transactionService';
 import { transactionCreateSchema } from '../../validation/transactionSchema';
 import toast from 'react-hot-toast';
@@ -53,18 +54,18 @@ export default function TransactionForm({ onCreated }) {
 					<Label>Category</Label>
 					<Input value={form.category} onChange={(e) => setForm(f => ({...f, category: e.target.value}))} required />
 				</div>
-				<div className="space-y-2">
-					<Label>Type</Label>
-					<Select value={form.type} onValueChange={(v) => setForm(f => ({...f, type: v}))}>
-						<SelectTrigger><SelectValue /></SelectTrigger>
-						<SelectContent>
-							{['income','expense','transfer'].map(t => (<SelectItem key={t} value={t}>{t}</SelectItem>))}
-						</SelectContent>
-					</Select>
-				</div>
+                <div className="space-y-2">
+                    <Label>Type</Label>
+                    <Select value={form.type} onValueChange={(v) => setForm(f => ({...f, type: v}))}>
+                        <SelectTrigger className="h-10 rounded-md border-gray-300"><SelectValue placeholder="Type" /></SelectTrigger>
+                        <SelectContent>
+                            {['income','expense','transfer'].map(t => (<SelectItem key={t} value={t}>{t}</SelectItem>))}
+                        </SelectContent>
+                    </Select>
+                </div>
 				<div className="space-y-2">
 					<Label>Date</Label>
-					<Input type="date" value={form.date} onChange={(e) => setForm(f => ({...f, date: e.target.value}))} required />
+                    <DatePicker value={form.date} onChange={(val)=> setForm(f => ({...f, date: val}))} />
 				</div>
 			</div>
 			<Button type="submit" disabled={loading}>{loading ? 'Saving…' : 'Save Transaction'}</Button>

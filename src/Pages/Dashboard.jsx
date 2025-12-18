@@ -1,90 +1,222 @@
 import React, { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 
-import HeroSection from "../components/dashboard/HeroSection";
-import AIInsights from "../components/dashboard/AIInsights";
- 
-import SmartNudges from "../components/dashboard/SmartNudges";
-import AuthTest from "../components/dashboard/AuthTest";
-import DebugDashboard from "../components/dashboard/DebugDashboard";
+// New dashboard components
+import DashboardGreeting from "../components/dashboard/DashboardGreeting";
+import SummaryBoxes from "../components/dashboard/SummaryBoxes";
+import TransactionsOverviewGraph from "../components/dashboard/TransactionsOverviewGraph";
+import Budget from "../components/dashboard/Budget";
+import RecentTransactions from "../components/dashboard/RecentTransactions";
+import SavingGoalsOverview from "../components/dashboard/SavingGoalsOverview";
+
+// Keep these for future use (calendar, split, goals) - not imported in main view
+// import AIInsights from "../components/dashboard/AIInsights";
+// import SmartNudges from "../components/dashboard/SmartNudges";
+
 import RateLimitIndicator from "../components/common/RateLimitIndicator";
+import AdvancedSearchModal from "../components/transactions/AdvancedSearchModal";
+import SearchResults from "../components/transactions/SearchResults";
+import { useAdvancedSearch } from "../hooks/useAdvancedSearch";
+import PageWrapper from "../components/layout/PageWrapper";
 
 import { useAuth } from "../services/auth/AuthContext";
-import { useDashboardData } from "../hooks/useDashboardData";
+import { useFinancialDataContext } from "../contexts/FinancialDataContext";
+import { useDataRefresh } from "../hooks/useDataRefresh";
 
 export default function Dashboard() {
   const { user, isAuthenticated, loading: authLoading } = useAuth();
+  const [timePeriod, setTimePeriod] = useState('month');
 
   console.log('🔄 Dashboard: Component rendered, isAuthenticated:', isAuthenticated, 'authLoading:', authLoading);
 
-  // Simple dashboard data hook - following User page pattern
-  const { 
-    financialSummary,
-    transactions,
-    analytics,
-    isLoading: dashboardLoading, 
-    hasError: dashboardError,
-    errorMessage,
-    refreshData
-  } = useDashboardData();
+  // Use centralized financial data context
+  const {
+    plaidAccounts,
+    plaidTotalBalance,
+    plaidDerivedData,
+    plaidLoading,
+    plaidError,
+    plaidItems,
+    plaidItemsLoading,
+    plaidItemsError,
+    transactions: realTransactions,
+    transactionsLoading,
+    transactionsError,
+    refetchPlaid,
+    refetchPlaidItems,
+    refetchTransactions,
+    refetchAll
+  } = useFinancialDataContext();
 
-  console.log('🔄 Dashboard: Dashboard data state:', {
-    financialSummary: !!financialSummary,
-    transactions: transactions?.length || 0,
-    analytics: !!analytics,
-    loading: dashboardLoading,
-    error: dashboardError
+  console.log('🔄 Dashboard: Financial data from context:', {
+    accounts: plaidAccounts?.length || 0,
+    totalBalance: plaidTotalBalance || 0,
+    transactionsCount: realTransactions?.length || 0,
+    plaidLoading,
+    transactionsLoading,
+    plaidError,
+    transactionsError
   });
 
-  const isLoading = authLoading || dashboardLoading;
+  const isLoading = authLoading || plaidLoading || transactionsLoading;
+
+  // Subscribe to automatic data refresh (every 15 minutes or on token refresh)
+  useDataRefresh(() => {
+    if (isAuthenticated) {
+      console.log('🔄 Dashboard: Auto-refreshing financial data...');
+      refetchAll && refetchAll().catch(error => {
+        console.error('❌ Dashboard: Error during auto-refresh:', error);
+      });
+    }
+  }, [isAuthenticated, refetchAll]);
+
+  // Advanced search state
+  const [showAdvancedSearch, setShowAdvancedSearch] = useState(false);
+  const [showSearchResults, setShowSearchResults] = useState(false);
+  const { 
+    searchResults, 
+    searchLoading, 
+    searchError, 
+    performSearch, 
+    clearResults, 
+    loadMore 
+  } = useAdvancedSearch();
+
+  // Advanced search handlers
+  const handleAdvancedSearch = async (searchCriteria) => {
+    try {
+      await performSearch(searchCriteria);
+      setShowAdvancedSearch(false);
+      setShowSearchResults(true);
+    } catch (error) {
+      console.error('Advanced search failed:', error);
+    }
+  };
+
+  const handleCloseAdvancedSearch = () => {
+    setShowAdvancedSearch(false);
+  };
+
+  const handleClearSearch = () => {
+    clearResults();
+    setShowSearchResults(false);
+  };
+
+  const handleLoadMore = async () => {
+    if (searchResults?.searchParams) {
+      await loadMore(searchResults.searchParams);
+    }
+  };
+
 
   return (
-    <div className="min-h-screen p-4 space-y-4 bg-slate-50">
-      <div className="max-w-7xl mx-auto space-y-6">
+    <PageWrapper wrapperClassName="overflow-hidden" contentClassName="space-y-6">
+      <div className="w-full space-y-6 text-[13px] leading-5 h-full flex flex-col">
+        {/* Greeting Section with Time Period Selector at right end */}
+        <div className="flex items-start justify-between w-full">
+          <DashboardGreeting 
+            user={user}
+            timePeriod={timePeriod}
+            onTimePeriodChange={setTimePeriod}
+          />
+          <div className="flex items-center gap-4">
+            {/* Time Period Selector */}
+            <motion.div
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4 }}
+              className="flex items-center gap-2 bg-white border border-gray-200 rounded-lg p-1 shadow-sm"
+            >
+              {['week', 'month', 'year'].map((period) => (
+                <button
+                  key={period}
+                  onClick={() => setTimePeriod(period)}
+                  className={`px-4 py-2 rounded-md text-sm font-medium transition-all capitalize ${
+                    timePeriod === period
+                      ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white shadow-sm'
+                      : 'text-gray-700 hover:bg-gray-50'
+                  }`}
+                >
+                  {period}
+                </button>
+              ))}
+            </motion.div>
+            {/* Rate Limit Indicator */}
+            <motion.div
+              initial={{ opacity: 0, y: -20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5, delay: 0.05 }}
+              className="flex justify-end items-center"
+            >
+              <RateLimitIndicator showDetails={false} />
+            </motion.div>
+          </div>
+        </div>
 
-
-        {/* Rate Limit Indicator */}
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.05 }}
-          className="flex justify-end"
-        >
-          <RateLimitIndicator showDetails={false} />
-        </motion.div>
-
-
-
-
-        
-        {/* Hero Section with real financial data */}
-        <HeroSection 
-          user={user} 
-          financialSummary={financialSummary}
-          loading={dashboardLoading}
-          error={dashboardError}
+        {/* Four Summary Boxes */}
+        <SummaryBoxes
+          plaidTotalBalance={plaidTotalBalance || 0}
+          transactions={realTransactions || []}
+          plaidDerivedData={plaidDerivedData || {}}
+          timePeriod={timePeriod}
         />
 
+        {/* Main Content Grid: Graph + Summary */}
+        <div className="grid lg:grid-cols-3 gap-6 items-stretch">
+          {/* Transactions Overview Graph - Takes 2 columns */}
+          <div className="lg:col-span-2 h-full min-h-[400px]">
+            <TransactionsOverviewGraph
+              transactions={realTransactions || []}
+              timePeriod={timePeriod}
+            />
+          </div>
 
-        <div className="space-y-4">
-          <motion.div
-            initial={{ opacity: 0, x: -20 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ duration: 0.5, delay: 0.2 }}
-          >
-            <div className="grid lg:grid-cols-3 gap-3">
-              <div className="lg:col-span-2">
-                <AIInsights transactions={transactions} analytics={analytics} />
-              </div>
-              <div className="lg:col-span-1">
-                <SmartNudges />
-              </div>
+          {/* Budget - Takes 1 column, same height as Transactions Overview */}
+          <div className="lg:col-span-1 flex">
+            <div className="w-full">
+              <Budget
+                transactions={realTransactions || []}
+              />
             </div>
-          </motion.div>
+          </div>
+        </div>
 
-          
+        {/* Recent Transactions and Saving Goals Section - Matching sizes above */}
+        <div className="mt-6 grid lg:grid-cols-3 gap-6 items-stretch">
+          {/* Recent Transactions - Takes 2 columns, same size as Transactions Overview */}
+          <div className="lg:col-span-2 flex">
+            <RecentTransactions transactions={realTransactions || []} />
+          </div>
+
+          {/* Saving Goals - Takes 1 column, same size as Budget */}
+          <div className="lg:col-span-1 flex">
+            <div className="w-full">
+              <SavingGoalsOverview />
+            </div>
+          </div>
         </div>
       </div>
-    </div>
+
+      {/* Search Results */}
+      {showSearchResults && (
+        <div className="mt-2">
+          <SearchResults
+            searchResults={searchResults}
+            loading={searchLoading}
+            error={searchError}
+            onLoadMore={handleLoadMore}
+            hasMore={searchResults?.pagination?.hasMore}
+          />
+        </div>
+      )}
+
+      {/* Advanced Search Modal */}
+      <AdvancedSearchModal
+        isOpen={showAdvancedSearch}
+        onClose={handleCloseAdvancedSearch}
+        onSearch={handleAdvancedSearch}
+        loading={searchLoading}
+      />
+    </PageWrapper>
   );
 }

@@ -1,59 +1,155 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { CreditCard, CheckCircle, Lock, Loader2 } from 'lucide-react';
-import { PlaidService } from '../../services/api/plaidService';
+import { CreditCard, CheckCircle, Lock } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import PlaidLink from '../../components/plaid/PlaidLink';
+import { useAuth } from '../../services/auth/AuthContext';
+import { hasCompletedOnboarding, getOnboardingRedirectRoute } from '../../services/storage/onboardingStorage';
+import { trackOnboardingProgress } from '../../utils/onboardingProgress';
+import userService from '../../services/api/userService';
+import { getProgressPercentage } from '../../utils/onboardingHelpers';
+import { PlaidService } from '../../services/api/plaidService';
 
 export default function OnboardingStep3() {
   const navigate = useNavigate();
-  const [isConnecting, setIsConnecting] = useState(false);
+  const { isAuthenticated, user } = useAuth();
+  const [loading, setLoading] = useState(true);
   const [isConnected, setIsConnected] = useState(false);
 
-  const handleConnectAccount = async () => {
-    setIsConnecting(true);
-    
-    try {
-      console.log('🚀 Starting Plaid account connection...');
+  // Check for existing bank connections
+  useEffect(() => {
+    const checkExistingConnections = async () => {
+      if (!isAuthenticated || !user) return;
       
-      // Step 1: Create link token using documented endpoint
-      const linkTokenResponse = await PlaidService.createLinkToken({
-        userId: 'current_user', // This should be replaced with actual user ID
-        clientName: 'AnkFin',
-        products: ['transactions', 'accounts', 'auth'],
-        countryCodes: ['US'],
-        language: 'en'
-      });
-      
-      console.log('✅ Link token created:', linkTokenResponse.data);
-      
-      if (linkTokenResponse.data?.link_token) {
-        // In a real implementation, you would use Plaid Link here
-        // For now, we'll simulate the connection process
-        toast.success('Link token created successfully!');
+      try {
+        const response = await PlaidService.getItems();
+        if (response.success && response.data) {
+          // Check if there are any connected items
+          let items = [];
+          if (Array.isArray(response.data)) {
+            items = response.data;
+          } else if (response.data.items && Array.isArray(response.data.items)) {
+            items = response.data.items;
+          } else if (response.data.data && Array.isArray(response.data.data)) {
+            items = response.data.data;
+          }
+          
+          if (items && items.length > 0) {
+            setIsConnected(true);
+          }
+        }
+      } catch (error) {
+        console.error('❌ Failed to check existing connections:', error);
+      }
+    };
+
+    checkExistingConnections();
+  }, [isAuthenticated, user]);
+
+  // Fetch onboarding progress and redirect if needed
+  useEffect(() => {
+    const checkProgress = async () => {
+      if (!isAuthenticated || !user) {
+        navigate('/signup?tab=signup');
+        return;
+      }
+
+      try {
+        const progressResponse = await userService.getOnboardingProgress();
         
-        // Simulate successful connection
-        setTimeout(() => {
-          setIsConnected(true);
-          setIsConnecting(false);
-          toast.success('Account connected successfully!');
-        }, 2000);
-      } else {
-        throw new Error('No link token received');
+        if (progressResponse.success && progressResponse.data) {
+          const { currentStep: step, completed } = progressResponse.data;
+
+          if (completed || progressResponse.data?.completed === true) {
+            navigate('/app');
+            return;
+          }
+
+          // If user is on a different step, redirect them
+          // Allow both step3 and bank_connected to stay on step3 page
+          if (step && step !== 'step3' && step !== 'bank_connected') {
+            const redirectRoute = getOnboardingRedirectRoute(user, progressResponse.data);
+            if (redirectRoute !== '/onboarding/step-3') {
+              navigate(redirectRoute);
+              return;
+            }
+          }
+          
+          // If user has already connected bank and moved past step3, redirect to next step
+          if (step === 'bank_connected' || (step && ['step4', 'step5', 'step6', 'step7'].includes(step))) {
+            const redirectRoute = getOnboardingRedirectRoute(user, progressResponse.data);
+            if (redirectRoute !== '/onboarding/step-3') {
+              navigate(redirectRoute);
+              return;
+            }
+          }
+        }
+      } catch (error) {
+        console.error('❌ Failed to fetch onboarding progress:', error);
+        const completed = hasCompletedOnboarding(user);
+        if (completed) {
+          navigate('/app');
+          return;
+        }
+      } finally {
+        setLoading(false);
       }
-      
-    } catch (error) {
-      console.error('❌ Error connecting account:', error);
-      setIsConnecting(false);
-      
-      if (error.response?.status === 500) {
-        toast.error('Server error. Please try again later.');
-      } else if (error.response?.status === 401) {
-        toast.error('Authentication required. Please log in again.');
-      } else {
-        toast.error('Failed to connect account. Please try again.');
-      }
+    };
+
+    checkProgress();
+  }, [isAuthenticated, user, navigate]);
+
+  // Success handler for PlaidLink component
+  const handlePlaidSuccess = async (data, metadata) => {
+    console.log('✅ Plaid connection successful:', data, metadata);
+    setIsConnected(true);
+    toast.success(`Successfully connected ${metadata?.institution?.name || 'bank account'}! You can now continue to the next step.`);
+    
+    // Track bank connection progress - update to step4 since bank is now connected
+    if (user) {
+      await trackOnboardingProgress('step4', user, false);
     }
   };
+
+  // Error handler for PlaidLink component
+  const handlePlaidError = (error) => {
+    console.error('❌ Plaid connection error:', error);
+    setIsConnected(false);
+    toast.error(`Failed to connect account: ${error?.message || error || 'Unknown error'}`);
+  };
+
+  // Exit handler for PlaidLink component
+  const handlePlaidExit = (error, metadata) => {
+    console.log('🚪 Plaid link exited:', error, metadata);
+    if (error) {
+      toast.error('Account connection was cancelled or failed');
+    }
+  };
+
+  // Handle continue button click - requires bank connection
+  const handleContinue = async () => {
+    if (!isConnected) {
+      toast.error('Please connect your bank account to continue.');
+      return;
+    }
+    
+    // Track step4 progress
+    if (user) {
+      await trackOnboardingProgress('step4', user, false);
+    }
+    navigate('/onboarding/step-4');
+  };
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-white flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading...</p>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-white">
       <div className="max-w-6xl mx-auto px-6 pt-8 pb-24">
@@ -68,7 +164,7 @@ export default function OnboardingStep3() {
 
         {/* Progress Bar */}
         <div className="h-2 w-full rounded-full bg-purple-200 overflow-hidden mb-6">
-          <div className="h-full bg-purple-600" style={{width: '45%'}} />
+          <div className="h-full bg-purple-600 transition-all duration-300" style={{width: '42.9%'}} />
         </div>
 
         {/* Card Container */}
@@ -116,20 +212,13 @@ export default function OnboardingStep3() {
                     Account Connected Successfully
                   </div>
                 ) : (
-                  <button 
-                    onClick={handleConnectAccount}
-                    disabled={isConnecting}
-                    className="w-full bg-gradient-to-r from-purple-600 to-purple-800 text-white py-3 px-6 rounded-lg font-semibold hover:from-purple-700 hover:to-purple-900 transition-all shadow-lg hover:shadow-xl disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
-                  >
-                    {isConnecting ? (
-                      <>
-                        <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                        Connecting...
-                      </>
-                    ) : (
-                      'Connect Account'
-                    )}
-                  </button>
+                  <PlaidLink
+                    onSuccess={handlePlaidSuccess}
+                    onError={handlePlaidError}
+                    onExit={handlePlaidExit}
+                    className="w-full bg-gradient-to-r from-purple-600 to-purple-800 text-white py-3 px-6 rounded-lg font-semibold hover:from-purple-700 hover:to-purple-900 transition-all shadow-lg hover:shadow-xl"
+                    buttonText="Connect Account"
+                  />
                 )}
               </div>
             </div>
@@ -141,12 +230,20 @@ export default function OnboardingStep3() {
           <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
             <div className="flex items-center gap-4">
               <button onClick={() => navigate('/onboarding/step-2')} className="text-sm text-gray-500 hover:text-gray-700">Back</button>
-              <button onClick={() => navigate('/app')} className="text-sm text-gray-500 hover:text-gray-700">Skip Setup</button>
             </div>
-            <button onClick={() => navigate('/onboarding/step-4')} className="inline-flex items-center justify-center px-5 py-2 rounded-lg bg-gradient-to-r from-purple-600 to-purple-800 text-white text-sm font-semibold hover:from-purple-700 hover:to-purple-900 transition-all">
+            <button 
+              onClick={handleContinue} 
+              disabled={!isConnected}
+              className="inline-flex items-center justify-center px-5 py-2 rounded-lg bg-gradient-to-r from-purple-600 to-purple-800 text-white text-sm font-semibold hover:from-purple-700 hover:to-purple-900 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+            >
               Continue<span className="ml-2">→</span>
             </button>
           </div>
+          {!isConnected && (
+            <div className="max-w-6xl mx-auto px-6 pb-3 text-xs text-red-500">
+              Please connect your bank account to continue.
+            </div>
+          )}
         </div>
       </div>
     </div>

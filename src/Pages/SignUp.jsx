@@ -7,14 +7,17 @@ import {
   Globe, 
   Eye,
   EyeOff,
-  CheckCircle
+  CheckCircle,
+  Loader2
 } from 'lucide-react';
 import { AuthService } from '../services/api/authService';
 import { useAuth } from '../services/auth/AuthContext';
 import { setToken as persistToken, setRefreshToken } from '../services/storage/tokenStorage';
+import { setStoredUser } from '../services/storage/userStorage';
 import tokenRefreshService from '../services/auth/tokenRefreshService';
 import { extractTokensFromResponse } from '../utils/tokenUtils';
-import { hasCompletedOnboarding } from '../services/storage/onboardingStorage';
+import { hasCompletedOnboarding, getOnboardingRedirectRoute } from '../services/storage/onboardingStorage';
+import userService from '../services/api/userService';
 import toast from 'react-hot-toast';
 
 export default function SignUp() {
@@ -23,6 +26,8 @@ export default function SignUp() {
   const { dispatch } = useAuth();
   const [activeTab, setActiveTab] = useState('signin'); // 'signup' or 'signin' - Default to Sign In tab for demo
   const [loading, setLoading] = useState(false);
+  const [forgotPasswordLoading, setForgotPasswordLoading] = useState(false);
+  const [resendVerificationLoading, setResendVerificationLoading] = useState(false);
   
   // Check if user came from sign in button or signup button
   useEffect(() => {
@@ -51,6 +56,50 @@ export default function SignUp() {
     }));
   };
 
+  const handleForgotPassword = async () => {
+    const email = formData.email?.trim();
+    if (!email) {
+      toast.error('Enter your email first');
+      return;
+    }
+
+    setForgotPasswordLoading(true);
+    try {
+      const response = await AuthService.forgotPassword({ email });
+      const message = response?.data?.message || 'If an account with that email exists, a reset link has been sent.';
+      toast.success(message);
+      setTimeout(() => {
+        toast.success('Please check your email for the reset link');
+      }, 2000);
+    } catch (e) {
+      toast.error(e?.response?.data?.message || 'Failed to request password reset');
+    } finally {
+      setForgotPasswordLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    const email = formData.email?.trim();
+    if (!email) {
+      toast.error('Enter your email first');
+      return;
+    }
+
+    setResendVerificationLoading(true);
+    try {
+      const response = await AuthService.resendVerification({ email });
+      const message = response?.data?.message || 'Verification email sent';
+      toast.success(message);
+      setTimeout(() => {
+        toast.success('Check your inbox for the verification link');
+      }, 2000);
+    } catch (e) {
+      toast.error(e?.response?.data?.message || 'Failed to resend verification email');
+    } finally {
+      setResendVerificationLoading(false);
+    }
+  };
+
   const validatePassword = (password) => {
     const minLength = password.length >= 8;
     const hasLower = /[a-z]/.test(password);
@@ -64,7 +113,6 @@ export default function SignUp() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-    
             try {
           console.log('🔍 SignUp Component - Starting authentication:', {
             activeTab,
@@ -113,8 +161,16 @@ export default function SignUp() {
           }
           tokenRefreshService.resetTimer();
           dispatch({ type: 'LOGIN_SUCCESS', payload: { user, token } });
+          if (user) {
+            setStoredUser(user);
+          }
           
           toast.success('Account created successfully! Welcome to AnkFin!');
+          
+          // Show email verification message
+          setTimeout(() => {
+            toast.success('Please check your email to verify your account');
+          }, 2000);
           
           // New users ALWAYS go through onboarding flow
           console.log('🆕 New user signup - directing to onboarding');
@@ -139,6 +195,18 @@ export default function SignUp() {
             const response = await AuthService.login(loginData);
             console.log('🔍 AuthService.login response:', response);
         
+        // Check if 2FA is required
+        const responseData = response?.data?.data || response?.data;
+        const requires2FA = responseData?.requires2FA || responseData?.requires_2fa || responseData?.sessionToken;
+        const sessionTokenFromResponse = responseData?.sessionToken || responseData?.session_token;
+        
+        if (requires2FA && sessionTokenFromResponse) {
+          // Navigate to OTP verification page with session token
+          setLoading(false);
+          navigate(`/verify-otp?sessionToken=${encodeURIComponent(sessionTokenFromResponse)}`);
+          return;
+        }
+        
         // Extract token and user data from response
         const { accessToken: token, refreshToken, user } = extractTokensFromResponse(response);
         
@@ -160,17 +228,63 @@ export default function SignUp() {
           }
           tokenRefreshService.resetTimer();
           dispatch({ type: 'LOGIN_SUCCESS', payload: { user, token } });
+          if (user) {
+            setStoredUser(user);
+          }
           
           toast.success('Login successful!');
           
-          // Always route returning users to dashboard; onboarding reserved for brand-new signups
-          console.log('👋 Login success - routing to dashboard');
-          navigate('/app');
+          // Check onboarding progress and redirect accordingly
+          try {
+            // Fetch onboarding progress from backend
+            const progressResponse = await userService.getOnboardingProgress();
+            
+            console.log('🔄 Onboarding progress check:', {
+              currentStep: progressResponse.data?.currentStep,
+              completed: progressResponse.data?.completed,
+              emailVerified: progressResponse.data?.emailVerified
+            });
+            
+            // If onboarding is completed, always go to dashboard
+            if (progressResponse.data?.completed === true) {
+              console.log('✅ Onboarding completed - redirecting to dashboard');
+              navigate('/app');
+              return;
+            }
+            
+            // Otherwise, determine the correct route based on progress
+            const redirectRoute = getOnboardingRedirectRoute(user, progressResponse.data);
+            
+            console.log('🔄 Redirecting to:', redirectRoute);
+            navigate(redirectRoute);
+          } catch (error) {
+            console.error('❌ Failed to check onboarding progress:', error);
+            // Fallback: check if onboarding is completed
+            if (hasCompletedOnboarding(user) || user?.onboardingCompleted || user?.onboarding_completed) {
+              console.log('✅ Onboarding completed (fallback) - redirecting to dashboard');
+              navigate('/app');
+            } else {
+              console.log('🔄 No onboarding data - redirecting to step 1');
+              navigate('/onboarding/step-1');
+            }
+          }
         } else {
           throw new Error('No token received from server');
         }
       }
             } catch (error) {
+          // Check if error indicates 2FA is required
+          const errorData = error?.response?.data;
+          const requires2FA = errorData?.requires2FA || errorData?.requires_2fa;
+          const sessionTokenFromError = errorData?.sessionToken || errorData?.session_token;
+          
+          if (requires2FA && sessionTokenFromError) {
+            // Navigate to OTP verification page with session token
+            setLoading(false);
+            navigate(`/verify-otp?sessionToken=${encodeURIComponent(sessionTokenFromError)}`);
+            return;
+          }
+          
           console.error('❌ Authentication error:', error);
           console.error('❌ Error details:', {
             message: error.message,
@@ -179,12 +293,38 @@ export default function SignUp() {
             data: error.response?.data,
             config: error.config
           });
-          const errorMessage = error?.response?.data?.message || error?.message || 'Authentication failed';
-          toast.error(errorMessage);
+          
+          const backendMessage =
+            error.response?.data?.error?.message ||
+            error.response?.data?.message ||
+            error.message;
+          
+          // Handle specific error cases for login
+          if (activeTab === 'signin') {
+            const status = error.response?.status;
+            let messageToShow = backendMessage;
+
+            if (!messageToShow) {
+              if (status === 401) {
+                messageToShow = 'Invalid email or password. Please check your credentials.';
+              } else if (status === 404) {
+                messageToShow = 'No account found with this email address.';
+              } else {
+                messageToShow = error?.message || 'Login failed. Please try again.';
+              }
+            }
+
+            toast.error(messageToShow);
+          } else {
+            // For signup errors, use toast
+            const errorMessage = backendMessage || 'Authentication failed';
+            toast.error(errorMessage);
+          }
     } finally {
       setLoading(false);
     }
   };
+
 
   return (
     <div className="min-h-screen bg-white">
@@ -385,6 +525,18 @@ export default function SignUp() {
                       {loading ? 'Creating Account...' : 'Create Account & Start'}
                     </button>
 
+                    {/* Resend Verification */}
+                    <div className="text-center">
+                      <button
+                        type="button"
+                        onClick={handleResendVerification}
+                        className="text-sm text-purple-700 hover:text-purple-800 font-medium"
+                        disabled={loading || resendVerificationLoading}
+                      >
+                        {resendVerificationLoading ? 'Resending verification…' : 'Resend verification email'}
+                      </button>
+                    </div>
+
                     {/* Legal Disclaimer */}
                     <p className="text-xs text-gray-600 text-center">
                       By continuing, you agree to our{' '}
@@ -416,7 +568,7 @@ export default function SignUp() {
                         name="email"
                         value={formData.email}
                         onChange={handleInputChange}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm"
+                    className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm border-gray-300"
                         required
                       />
                     </div>
@@ -433,7 +585,7 @@ export default function SignUp() {
                           value={formData.password}
                           onChange={handleInputChange}
                           placeholder="Enter your password"
-                          className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm"
+                    className="w-full px-3 py-2 pr-10 border rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm border-gray-300"
                           required
                         />
                         <button
@@ -457,23 +609,9 @@ export default function SignUp() {
                     <div className="text-right mt-2">
                       <button
                         type="button"
-                        onClick={async () => {
-                          const email = formData.email?.trim();
-                          if (!email) {
-                            toast.error('Enter your email first');
-                            return;
-                          }
-                          try {
-                            setLoading(true);
-                            await AuthService.forgotPassword({ email });
-                            toast.success('Password reset email sent (if account exists).');
-                          } catch (e) {
-                            toast.error(e?.response?.data?.message || 'Failed to request password reset');
-                          } finally {
-                            setLoading(false);
-                          }
-                        }}
+                        onClick={handleForgotPassword}
                         className="text-sm text-purple-700 hover:text-purple-800 font-medium"
+                        disabled={loading || forgotPasswordLoading || resendVerificationLoading}
                       >
                         Forgot password?
                       </button>
@@ -485,6 +623,7 @@ export default function SignUp() {
           </div>
         </div>
       </div>
+
     </div>
   );
 }

@@ -93,11 +93,14 @@ class DashboardService {
       // If cash-flow endpoint didn't return balance, use profile data or defaults
       if (currentBalance <= 0) {
         // Extract available financial data from profile
-        const monthlyIncome = profileData.financial_profile?.monthly_income || 
-                             profileData.monthlyIncome || 
+        // Support both camelCase (new) and snake_case (legacy) field names
+        const monthlyIncome = profileData.monthlyIncome || 
+                             profileData.financial_profile?.monthlyIncome ||
+                             profileData.financial_profile?.monthly_income || 
                              5000; // Use reasonable default if null
   
         const savingsTarget = profileData.savingsTarget || 
+                             profileData.financial_profile?.savingsTarget ||
                              profileData.financial_profile?.savings_target ||
                              2500; // Use reasonable default if null
   
@@ -110,12 +113,15 @@ class DashboardService {
       }
       
       // Extract monthly income and expenses from profile or use defaults
-      const monthlyIncome = profileData.financial_profile?.monthly_income || 
-                           profileData.monthlyIncome || 
+      // Support both camelCase (new) and snake_case (legacy) field names
+      const monthlyIncome = profileData.monthlyIncome || 
+                           profileData.financial_profile?.monthlyIncome ||
+                           profileData.financial_profile?.monthly_income || 
                            5000; // Use reasonable default if null
       
-      const monthlyExpenses = profileData.financial_profile?.monthly_expenses || 
-                             profileData.monthlyExpenses || 
+      const monthlyExpenses = profileData.monthlyExpenses ||
+                             profileData.financial_profile?.monthlyExpenses ||
+                             profileData.financial_profile?.monthly_expenses || 
                              (monthlyIncome * 0.65); // 65% of income as expenses
                              
       const monthlySavings = monthlyIncome - monthlyExpenses;

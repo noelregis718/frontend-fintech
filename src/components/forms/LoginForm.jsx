@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Input } from '../../components/ui/input';
 import { Button } from '../../components/ui/button';
 import { Label } from '../../components/ui/label';
@@ -10,6 +11,7 @@ import toast from 'react-hot-toast';
 import { loginSchema } from '../../validation/authSchema';
 
 export default function LoginForm({ onSuccess }) {
+	const navigate = useNavigate();
 	const [email, setEmail] = useState('');
 	const [password, setPassword] = useState('');
 	const [loading, setLoading] = useState(false);
@@ -28,6 +30,18 @@ export default function LoginForm({ onSuccess }) {
 			const res = await AuthService.login({ email, password });
 			// Debug log the full response to help diagnose mismatched shapes
 			console.debug('[Login] server response', res);
+			
+			// Check if 2FA is required (response might have sessionToken or requires2FA flag)
+			const responseData = res?.data?.data || res?.data;
+			const requires2FA = responseData?.requires2FA || responseData?.requires_2fa || responseData?.sessionToken;
+			const sessionTokenFromResponse = responseData?.sessionToken || responseData?.session_token;
+			
+			if (requires2FA && sessionTokenFromResponse) {
+				// Navigate to OTP verification page with session token
+				setLoading(false);
+				navigate(`/verify-otp?sessionToken=${encodeURIComponent(sessionTokenFromResponse)}`);
+				return;
+			}
 			
 			// Extract tokens using standardized utility
 			const { accessToken: token, refreshToken: refresh, user } = extractTokensFromResponse(res);
@@ -56,13 +70,16 @@ export default function LoginForm({ onSuccess }) {
 			tokenRefreshService.resetTimer();
 			
 			toast.success('Signed in');
-			onSuccess?.(payload);
+			onSuccess?.({ user, token });
 		} catch (e) {
-			toast.error(e?.response?.data?.message || e?.message || 'Sign in failed');
+			const backendMessage = e?.response?.data?.error?.message || e?.response?.data?.message || e?.message || 'Sign in failed';
+			setError(backendMessage);
+			toast.error(backendMessage);
 		} finally {
 			setLoading(false);
 		}
 	};
+
 
 	return (
 		<form onSubmit={handleSubmit} className="space-y-4">

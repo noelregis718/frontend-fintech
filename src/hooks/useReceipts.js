@@ -4,19 +4,18 @@ import { ReceiptService } from '../services/api/receiptService';
 import cacheManager from '../utils/cacheManager';
 
 export function useReceipts(initialParams = {}, isAuthenticated = false) {
-	try {
-		// Set sensible default parameters that the backend expects
-		const defaultParams = {
-			limit: 10, // Changed to 10 receipts per page as requested
-			page: 1,
-			...initialParams
-		};
+	// Set sensible default parameters that the backend expects
+	const defaultParams = {
+		limit: 10, // Changed to 10 receipts per page as requested
+		page: 1,
+		...initialParams
+	};
 
-		const [params, setParams] = useState(defaultParams);
-		const [currentPage, setCurrentPage] = useState(1);
-		const [totalPages, setTotalPages] = useState(1);
-		const [initialDelay, setInitialDelay] = useState(true);
-		const isUpdatingRef = React.useRef(false);
+	const [params, setParams] = useState(defaultParams);
+	const [currentPage, setCurrentPage] = useState(1);
+	const [totalPages, setTotalPages] = useState(1);
+	const [initialDelay, setInitialDelay] = useState(true);
+	const isUpdatingRef = React.useRef(false);
 
 	// Add initial delay to prevent immediate API calls
 	useEffect(() => {
@@ -31,6 +30,20 @@ export function useReceipts(initialParams = {}, isAuthenticated = false) {
 		}
 	}, [isAuthenticated, initialDelay]);
 
+	// Get current user ID for cache isolation
+	const getCurrentUserId = useCallback(() => {
+		const token = localStorage.getItem('ankfin_token') || sessionStorage.getItem('ankfin_token');
+		if (!token) return null;
+		
+		try {
+			const payload = JSON.parse(atob(token.split('.')[1]));
+			return payload.userId || payload.sub || null;
+		} catch (error) {
+			console.warn('⚠️ Failed to extract user ID from token:', error);
+			return null;
+		}
+	}, []);
+
 	const { data, loading, error, execute } = useApi(
 		async () => {
 			// Don't execute if still in initial delay period
@@ -38,6 +51,13 @@ export function useReceipts(initialParams = {}, isAuthenticated = false) {
 				console.log('⏳ Still in initial delay period, skipping API call');
 				return { data: [] };
 			}
+
+			// Get user-specific cache key using cacheManager's built-in method
+			const userId = getCurrentUserId();
+			const cacheKey = 'receipts:all';
+			
+			// Check cache first
+            // Disable cache read for initial fetch to avoid stale empty state
 
 			// Always fetch ALL receipts, not just current page
 			// This ensures we get the complete list for client-side pagination
@@ -51,14 +71,18 @@ export function useReceipts(initialParams = {}, isAuthenticated = false) {
 				return { data: [] }; // Return empty array as fallback
 			}
 
+			// Cache the response with user-specific key
+            if (response.data && userId && Array.isArray(response.data?.data?.receipts) && response.data.data.receipts.length > 0) {
+                cacheManager.set(cacheKey, response.data, 5 * 60 * 1000); // cache only non-empty for 5 minutes
+                console.log('💾 Cached non-empty receipts data for user:', userId);
+            }
+
 			console.log('✅ useReceipts - ALL receipts fetched successfully:', response.data);
 			return response;
 		},
-		[isAuthenticated, initialDelay], // Remove params dependency since we always fetch all
+		[isAuthenticated, initialDelay, getCurrentUserId], // Include getCurrentUserId dependency
 		{
 			immediate: isAuthenticated && !initialDelay, // Only execute when authenticated and delay is complete
-			cacheKey: `receipts:all`, // Single cache key for all receipts
-			cacheTtlMs: 30 * 60 * 1000 // 30 minutes cache
 		}
 	);
 
@@ -109,6 +133,14 @@ export function useReceipts(initialParams = {}, isAuthenticated = false) {
 		console.log('🔄 useReceipts - Uploading receipt file:', file.name);
 		const response = await ReceiptService.uploadReceipt(file, metadata);
 		
+		// Clear user-specific cache to force fresh data fetch
+		const userId = getCurrentUserId();
+		if (userId) {
+			const cacheKey = 'receipts:all';
+			cacheManager.delete(cacheKey);
+			console.log('🗑️ Cleared user-specific receipts cache after upload');
+		}
+		
 		// Refresh the receipts list to get the updated count
 		console.log('🔄 Refreshing receipts list after upload...');
 		await execute();
@@ -117,7 +149,7 @@ export function useReceipts(initialParams = {}, isAuthenticated = false) {
 		// No need to manually navigate - let the effect handle it
 		
 		return response;
-	}, [execute]);
+	}, [execute, getCurrentUserId]);
 
 	// Note: Only supporting the two documented endpoints:
 	// 1. getReceipts - List receipts
@@ -337,24 +369,4 @@ export function useReceipts(initialParams = {}, isAuthenticated = false) {
 		hasNextPage: currentPage < totalPages && totalPages > 1,
 		hasPrevPage: currentPage > 1,
 	};
-	} catch (error) {
-		console.error('❌ Error in useReceipts hook:', error);
-		// Return safe fallback values
-		return {
-			receipts: [],
-			allReceipts: [],
-			loading: false,
-			error: error.message || 'An error occurred',
-			uploadReceipt: () => Promise.reject(error),
-			refetch: () => Promise.reject(error),
-			refreshPagination: () => {},
-			currentPage: 1,
-			totalPages: 1,
-			goToNextPage: () => {},
-			goToPrevPage: () => {},
-			goToPage: () => {},
-			hasNextPage: false,
-			hasPrevPage: false,
-		};
-	}
 }

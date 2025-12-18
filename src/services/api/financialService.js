@@ -1,108 +1,244 @@
 import { getToken } from '../storage/tokenStorage';
 import { ENV } from '../../config/environment';
 
-// API base URL
-const API_BASE_URL = ENV.apiUrl;
+// API base URL - ensure trailing slash
+const API_BASE_URL = ENV.apiUrl.endsWith('/') ? ENV.apiUrl : `${ENV.apiUrl}/`;
+
 
 // Request cache and rate limiting
 const requestCache = new Map();
 const requestQueue = new Map();
-const RATE_LIMIT_DELAY = 1000; // 1 second between requests
-const CACHE_DURATION = 30000; // 30 seconds cache
+const activeRequests = new Map(); // Track active requests for deduplication
+const circuitBreaker = new Map(); // Circuit breaker for failing endpoints
+const requestStats = new Map(); // Track request statistics
+const RATE_LIMIT_DELAY = 500; // Reduced to 500ms between requests
+const CACHE_DURATION = 300000; // Increased to 5 minutes cache
+const REQUEST_TIMEOUT = 60000; // Increased to 60 seconds timeout
+const QUEUE_TIMEOUT = 90000; // Increased to 90 seconds queue timeout
+const MAX_CONCURRENT_REQUESTS = 2; // Reduced to 2 concurrent requests
+const CIRCUIT_BREAKER_THRESHOLD = 3; // Circuit breaker after 3 failures
+const CIRCUIT_BREAKER_TIMEOUT = 300000; // 5 minutes circuit breaker timeout
 
 class FinancialService {
-  // Rate limiting helper
-  static async rateLimitedRequest(url, options) {
+  // Enhanced rate limiting with deduplication, circuit breaker, and smart caching
+  static async rateLimitedRequest(url, options, signal = null) {
     const cacheKey = `${url}_${JSON.stringify(options)}`;
     const now = Date.now();
-    
-    // Check cache first
+
+    // Check circuit breaker first
+    if (this.isCircuitBreakerOpen(url)) {
+      console.log('🔴 FinancialService: Circuit breaker open for', url, '- using cached data');
+      const cached = requestCache.get(cacheKey);
+      if (cached) {
+        return cached.response.clone();
+      }
+      throw new Error(`Circuit breaker open for ${url}`);
+    }
+
+    // Check cache first (extended duration)
     if (requestCache.has(cacheKey)) {
       const cached = requestCache.get(cacheKey);
       if (now - cached.timestamp < CACHE_DURATION) {
         console.log('🔄 FinancialService: Using cached response for', url);
-        // Clone the cached response to avoid "body stream already read" error
         return cached.response.clone();
       }
     }
-    
-    // Check if request is already in progress
-    if (requestQueue.has(cacheKey)) {
-      console.log('🔄 FinancialService: Request already in progress, waiting...', url);
-      const existingPromise = requestQueue.get(cacheKey);
-      
-      // Add timeout to prevent infinite waiting
+
+    // Check if request is already in progress (deduplication)
+    if (activeRequests.has(cacheKey)) {
+      console.log('🔄 FinancialService: Request already in progress, deduplicating...', url);
+      const existingPromise = activeRequests.get(cacheKey);
+
+      // Wait for existing request with extended timeout
       const timeoutPromise = new Promise((_, reject) => {
         setTimeout(() => {
-          console.warn('⚠️ FinancialService: Request queue timeout, making new request for', url);
-          requestQueue.delete(cacheKey);
-          reject(new Error('Request queue timeout'));
-        }, 15000); // 15 second timeout for queue
+          console.warn('⚠️ FinancialService: Request deduplication timeout for', url);
+          reject(new Error('Request deduplication timeout'));
+        }, QUEUE_TIMEOUT);
       });
-      
+
       return Promise.race([existingPromise, timeoutPromise]);
     }
-    
-    // Create new request promise
-    const requestPromise = this.makeRequest(url, options);
-    requestQueue.set(cacheKey, requestPromise);
-    
+
+    // Check concurrent request limit
+    if (activeRequests.size >= MAX_CONCURRENT_REQUESTS) {
+      console.log('🔄 FinancialService: Max concurrent requests reached, queuing...', url);
+      await new Promise(resolve => setTimeout(resolve, RATE_LIMIT_DELAY * 3));
+    }
+
+    // Create new request promise with cancellation support
+    const requestPromise = this.makeRequest(url, options, signal);
+    activeRequests.set(cacheKey, requestPromise);
+
     try {
       const response = await requestPromise;
-      
-      // Cache successful responses by cloning them
+
+      // Update request statistics
+      this.updateRequestStats(url, true);
+
+      // Cache successful responses
       if (response.ok) {
         requestCache.set(cacheKey, {
-          response: response.clone(), // Clone for caching
+          response: response.clone(),
           timestamp: now
         });
       }
-      
+
       return response;
+    } catch (error) {
+      // Update request statistics
+      this.updateRequestStats(url, false);
+
+      // Check if circuit breaker should be opened
+      if (this.shouldOpenCircuitBreaker(url)) {
+        this.openCircuitBreaker(url);
+      }
+
+      console.error('❌ FinancialService: Request failed for', url, error.message);
+      throw error;
     } finally {
-      // Clean up queue
-      requestQueue.delete(cacheKey);
+      // Clean up active requests
+      activeRequests.delete(cacheKey);
     }
   }
-  
-  // Make actual HTTP request with delay and timeout
-  static async makeRequest(url, options) {
+
+  // Make actual HTTP request with enhanced timeout and cancellation
+  static async makeRequest(url, options, signal = null) {
     // Add delay to prevent rate limiting
     await new Promise(resolve => setTimeout(resolve, RATE_LIMIT_DELAY));
-    
-    // Add timeout to prevent hanging requests
+
+    // Create abort controller for timeout
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
-    
+    const timeoutId = setTimeout(() => {
+      console.warn('⚠️ FinancialService: Request timeout for', url);
+      controller.abort();
+    }, REQUEST_TIMEOUT);
+
+    // Combine signals if provided
+    const combinedSignal = signal ? this.combineSignals([signal, controller.signal]) : controller.signal;
+
     try {
       const response = await fetch(url, {
         ...options,
-        signal: controller.signal
+        signal: combinedSignal
       });
       clearTimeout(timeoutId);
       return response;
     } catch (error) {
       clearTimeout(timeoutId);
       if (error.name === 'AbortError') {
-        console.warn('⚠️ FinancialService: Request timeout for', url);
-        throw new Error('Request timeout');
+        console.warn('⚠️ FinancialService: Request aborted for', url);
+        throw new Error('Request aborted');
       }
       throw error;
     }
   }
-  
+
+  // Helper to combine multiple abort signals
+  static combineSignals(signals) {
+    const controller = new AbortController();
+
+    signals.forEach(signal => {
+      if (signal.aborted) {
+        controller.abort();
+      } else {
+        signal.addEventListener('abort', () => controller.abort());
+      }
+    });
+
+    return controller.signal;
+  }
+
+  // Circuit breaker methods
+  static isCircuitBreakerOpen(url) {
+    const breaker = circuitBreaker.get(url);
+    if (!breaker) return false;
+
+    const now = Date.now();
+    if (now - breaker.lastFailure > CIRCUIT_BREAKER_TIMEOUT) {
+      // Circuit breaker timeout expired, reset it
+      circuitBreaker.delete(url);
+      return false;
+    }
+
+    return breaker.isOpen;
+  }
+
+  static shouldOpenCircuitBreaker(url) {
+    const stats = requestStats.get(url);
+    if (!stats) return false;
+
+    // Open circuit breaker if failure rate is high
+    const failureRate = stats.failures / (stats.successes + stats.failures);
+    return stats.failures >= CIRCUIT_BREAKER_THRESHOLD && failureRate > 0.5;
+  }
+
+  static openCircuitBreaker(url) {
+    console.log('🔴 FinancialService: Opening circuit breaker for', url);
+    circuitBreaker.set(url, {
+      isOpen: true,
+      lastFailure: Date.now(),
+      failureCount: 0
+    });
+  }
+
+  static updateRequestStats(url, success) {
+    const stats = requestStats.get(url) || { successes: 0, failures: 0 };
+
+    if (success) {
+      stats.successes++;
+    } else {
+      stats.failures++;
+    }
+
+    requestStats.set(url, stats);
+  }
+
   // Clear cache method
   static clearCache() {
     requestCache.clear();
     requestQueue.clear();
-    console.log('🔄 FinancialService: Cache cleared');
+    activeRequests.clear();
+    circuitBreaker.clear();
+    requestStats.clear();
+    console.log('🔄 FinancialService: Cache, active requests, and circuit breakers cleared');
   }
-  
+
   // Force clear stuck requests
   static clearStuckRequests() {
     console.log('🔄 FinancialService: Clearing stuck requests...');
     requestQueue.clear();
+    activeRequests.clear();
+    circuitBreaker.clear();
     console.log('✅ FinancialService: Stuck requests cleared');
+  }
+
+  // Cancel all active requests
+  static cancelAllRequests() {
+    console.log('🔄 FinancialService: Cancelling all active requests...');
+    activeRequests.forEach((promise, key) => {
+      console.log('🔄 FinancialService: Cancelling request for', key);
+    });
+    activeRequests.clear();
+    console.log('✅ FinancialService: All active requests cancelled');
+  }
+
+  // Reset circuit breaker for specific URL
+  static resetCircuitBreaker(url) {
+    circuitBreaker.delete(url);
+    requestStats.delete(url);
+    console.log('🔄 FinancialService: Circuit breaker reset for', url);
+  }
+
+  // Get request statistics
+  static getRequestStats() {
+    return {
+      activeRequests: activeRequests.size,
+      cachedRequests: requestCache.size,
+      queuedRequests: requestQueue.size,
+      circuitBreakers: circuitBreaker.size,
+      requestStats: Object.fromEntries(requestStats)
+    };
   }
   /**
    * Get financial summary data for dashboard
@@ -114,7 +250,7 @@ class FinancialService {
 
       const token = getToken();
       console.log('🔍 FinancialService: Token status:', token ? 'Found' : 'Not found');
-      
+
       if (!token) {
         console.log('❌ FinancialService: No token found, returning error');
         return {
@@ -141,7 +277,12 @@ class FinancialService {
       if (profileResponse.ok) {
         try {
           const profileData = await profileResponse.json();
-          monthlyIncome = profileData.data?.financial_profile?.monthly_income || 0;
+          // Support both camelCase (new) and snake_case (legacy) field names
+          const profile = profileData.data || profileData;
+          monthlyIncome = profile.monthlyIncome ||
+            profile.financial_profile?.monthlyIncome ||
+            profile.financial_profile?.monthly_income ||
+            0;
           console.log('✅ FinancialService: Profile fetched, monthly income:', monthlyIncome);
         } catch (jsonError) {
           console.error('❌ FinancialService: Error parsing profile JSON:', jsonError);
@@ -167,7 +308,7 @@ class FinancialService {
         try {
           const transactionsData = await transactionsResponse.json();
           console.log('🔍 FinancialService: Transactions response structure:', Object.keys(transactionsData));
-          
+
           // Handle different response structures
           if (Array.isArray(transactionsData)) {
             transactions = transactionsData;
@@ -210,11 +351,11 @@ class FinancialService {
       });
 
       const totalIncome = currentMonthTransactions
-        .filter(txn => txn.type === 'income')
+        .filter(txn => txn.type === 'income' || txn.type === 'credit')
         .reduce((sum, txn) => sum + (txn.amount || 0), 0);
 
       const totalExpenses = currentMonthTransactions
-        .filter(txn => txn.type === 'expense')
+        .filter(txn => txn.type === 'expense' || txn.type === 'debit')
         .reduce((sum, txn) => sum + (txn.amount || 0), 0);
 
       // Calculate current balance (use monthly income as base if no transactions)
@@ -232,11 +373,11 @@ class FinancialService {
       });
 
       const previousMonthIncome = previousMonthTransactions
-        .filter(txn => txn.type === 'income')
+        .filter(txn => txn.type === 'income' || txn.type === 'credit')
         .reduce((sum, txn) => sum + (txn.amount || 0), 0);
 
       const previousMonthExpenses = previousMonthTransactions
-        .filter(txn => txn.type === 'expense')
+        .filter(txn => txn.type === 'expense' || txn.type === 'debit')
         .reduce((sum, txn) => sum + (txn.amount || 0), 0);
 
       // Calculate percentage changes
@@ -564,7 +705,7 @@ class FinancialService {
       }
 
       // Try to fetch Plaid accounts (with rate limiting)
-      const response = await FinancialService.rateLimitedRequest(`${API_BASE_URL}plaid/accounts`, {
+      const response = await FinancialService.rateLimitedRequest(`${API_BASE_URL}plaid/items`, {
         method: 'GET',
         headers: {
           'Content-Type': 'application/json',
@@ -575,10 +716,13 @@ class FinancialService {
       if (response.ok) {
         try {
           const accountsData = await response.json();
-          console.log('✅ FinancialService: Account balances fetched successfully:', accountsData);
+          const accounts = Array.isArray(accountsData?.data)
+            ? accountsData.data.flatMap((item) => item.accounts || [])
+            : [];
+          console.log('✅ FinancialService: Account balances fetched successfully:', accounts);
           return {
             success: true,
-            data: accountsData.data
+            data: accounts
           };
         } catch (jsonError) {
           console.error('❌ FinancialService: Error parsing account balances JSON:', jsonError);

@@ -4,6 +4,7 @@ import { Button } from '../components/ui/button';
 import { Badge } from '../components/ui/badge';
 import { PlaidService } from '../services/api/plaidService';
 import { CheckCircle, AlertCircle, Building2, CreditCard, Loader2 } from 'lucide-react';
+import PageWrapper from '../components/layout/PageWrapper';
 import { toast } from 'react-hot-toast';
 
 export default function PlaidAccounts() {
@@ -78,8 +79,7 @@ export default function PlaidAccounts() {
   }, [accounts, loading, error]);
 
   return (
-    <div className="min-h-screen p-6 bg-slate-50">
-      <div className="max-w-4xl mx-auto space-y-6">
+    <PageWrapper contentClassName="space-y-6">
         {/* Header */}
         <div className="flex items-end justify-between gap-4 w-full">
           <div>
@@ -184,16 +184,6 @@ export default function PlaidAccounts() {
                   <p className="text-gray-500">Loading accounts...</p>
                 </div>
               </div>
-            ) : error ? (
-              <div className="flex items-center justify-center py-12">
-                <div className="text-center">
-                  <AlertCircle className="w-12 h-12 text-red-500 mx-auto mb-4" />
-                  <p className="text-gray-600 mb-4">Failed to load accounts</p>
-                  <Button onClick={loadAccounts} variant="outline">
-                    Retry
-                  </Button>
-                </div>
-              </div>
             ) : accounts.length === 0 ? (
               <div className="flex items-center justify-center py-12">
                 <div className="text-center">
@@ -247,8 +237,7 @@ export default function PlaidAccounts() {
             )}
           </CardContent>
         </Card>
-      </div>
-    </div>
+    </PageWrapper>
   );
 }
 

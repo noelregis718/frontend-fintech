@@ -97,7 +97,7 @@ export default function SmartSavingsBuckets() {
   };
 
   return (
-    <div className="p-6 bg-slate-50 min-h-screen">
+    <div className="p-6 bg-[#f2ebfa] min-h-screen">
       {/* Header Section */}
       <div className="flex justify-between items-start mb-8">
         <div>
@@ -105,7 +105,7 @@ export default function SmartSavingsBuckets() {
             Goals Buckets
           </h1>
           <p className="text-gray-600 text-lg">
-            User, track and manage your financial goal buckets.
+            {(user?.firstName || user?.fullName?.split(' ')[0] || user?.email?.split('@')[0] || 'User')}, track and manage your financial goal buckets.
           </p>
         </div>
         <div className="flex items-center gap-3">

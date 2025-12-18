@@ -24,6 +24,11 @@
     --input: 226 232 240;
     --ring: 79 70 229;
     --radius: 0.5rem;
+    --chart-1: 59 130 246;
+    --chart-2: 139 92 246;
+    --chart-3: 236 72 153;
+    --chart-4: 34 197 94;
+    --chart-5: 249 115 22;
   }
 }
 
@@ -41,5 +46,36 @@
     background-color: rgb(var(--background));
     color: rgb(var(--foreground));
     font-family: 'Inter', -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
+    margin: 0; /* Remove default browser margin to avoid white strips around overlays */
+  }
+}
+
+/* Range Slider Styles */
+@layer components {
+  input[type="range"].slider {
+    -webkit-appearance: none;
+    appearance: none;
+  }
+  
+  input[type="range"].slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 20px;
+    height: 20px;
+    background: white;
+    border: 2px solid #9333ea;
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  }
+  
+  input[type="range"].slider::-moz-range-thumb {
+    width: 20px;
+    height: 20px;
+    background: white;
+    border: 2px solid #9333ea;
+    border-radius: 50%;
+    cursor: pointer;
+    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
   }
 }

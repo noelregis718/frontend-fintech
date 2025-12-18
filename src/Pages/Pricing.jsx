@@ -15,8 +15,11 @@ import {
   Star,
   Crown,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Minus
 } from 'lucide-react';
+import { Navbar1 } from '../components/ui/navbar-1';
+import Footer7 from '../components/ui/footer-7';
 
 export default function Pricing() {
   const navigate = useNavigate();
@@ -64,64 +67,39 @@ export default function Pricing() {
 
   return (
     <div className="min-h-screen bg-white">
-      {/* Header / Navigation Bar */}
-      <header className="px-6 py-4 border-b border-gray-100">
-        <div className="max-w-7xl mx-auto flex justify-between items-center">
-          {/* Left Side - Logo and Brand */}
-          <div className="flex items-center space-x-3">
-            <button 
-              onClick={() => navigate('/')}
-              className="flex items-center space-x-3 hover:opacity-80 transition-opacity"
-            >
-              <img src="/ankfin-logo.png" alt="Ankfin" className="w-12 h-12 object-contain" />
-               <div>
-                 <h1 className="text-2xl font-bold" style={{color: '#5E4184'}}>Ankfin</h1>
-                 <p className="text-sm text-gray-500 text-left">AI CFO</p>
-               </div>
-            </button>
-          </div>
-
-          {/* Right Side - Navigation Links and Buttons */}
-          <div className="flex items-center space-x-8">
-            <nav className="flex items-center space-x-6">
-              <button 
-                onClick={() => navigate('/features')}
-                className="text-gray-700 hover:text-gray-900 transition-colors"
-              >
-                Features
-              </button>
-              <span className="text-purple-600 font-semibold">Pricing</span>
-              <button 
-                onClick={() => navigate('/contact')}
-                className="text-gray-700 hover:text-gray-900 transition-colors"
-              >
-                Contact
-              </button>
-            </nav>
-            <div className="flex items-center space-x-4">
-              <button 
-                onClick={() => navigate('/signup?tab=signin')}
-                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
-              >
-                Sign In
-              </button>
-              <button 
-                onClick={() => navigate('/signup?tab=signup')}
-                className="px-6 py-2 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-lg font-semibold hover:from-purple-700 hover:to-purple-900 transition-all flex items-center space-x-2"
-              >
-                <span>Get Started</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
+      {/* Combined Navbar and Hero Section with Continuous Aurora Background */}
+      <div className="relative">
+        {/* Aurora Background */}
+        <div className="absolute inset-0 overflow-hidden pointer-events-none">
+          <div
+            className={`
+            [--white-gradient:repeating-linear-gradient(100deg,var(--white)_0%,var(--white)_7%,var(--transparent)_10%,var(--transparent)_12%,var(--white)_16%)]
+            [--aurora:repeating-linear-gradient(100deg,var(--purple-600)_10%,var(--purple-400)_15%,var(--purple-500)_20%,var(--purple-300)_25%,var(--purple-600)_30%)]
+            [background-image:var(--white-gradient),var(--aurora)]
+            [background-size:300%,_200%]
+            [background-position:50%_50%,50%_50%]
+            filter blur-[10px] invert
+            after:content-[""] after:absolute after:inset-0 after:[background-image:var(--white-gradient),var(--aurora)] 
+            after:[background-size:200%,_100%] 
+            after:animate-aurora after:[background-attachment:fixed] after:mix-blend-difference
+            pointer-events-none
+            absolute -inset-[10px] opacity-50 will-change-transform
+            [mask-image:radial-gradient(ellipse_at_100%_0%,black_10%,var(--transparent)_70%)]
+            h-full w-full min-h-[700px]
+            `}
+          ></div>
         </div>
-      </header>
+        
+        {/* Header / Navigation Bar */}
+        <div className="relative z-10">
+          <Navbar1 />
+        </div>
 
-      {/* Hero Section */}
-      <main className="px-12 md:px-24 py-16">
-        <div className="max-w-6xl mx-auto">
+        {/* Hero Section */}
+        <main className="px-6 md:px-10 lg:px-12 pt-16 pb-8 relative z-10">
+        <div className="max-w-7xl mx-auto">
           {/* Top Banner */}
-          <div className="text-center mb-6">
+          <div className="text-center mb-6 lg:mx-12">
             <div className="inline-flex items-center space-x-2 bg-purple-50 text-purple-700 px-5 py-2.5 rounded-full mb-8 transition-all duration-300 hover:bg-purple-100 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer">
               <Zap className="w-5 h-5" />
               <span className="font-medium">14-day free trial on all paid plans</span>
@@ -129,7 +107,7 @@ export default function Pricing() {
           </div>
 
           {/* Main Headline */}
-          <div className="text-center mb-10">
+          <div className="text-center mb-10 lg:mx-12">
             <h1 className="text-4xl md:text-5xl font-bold mb-5">
               <span className="text-gray-900">Choose your Financial</span>
               <br />
@@ -141,7 +119,7 @@ export default function Pricing() {
           </div>
 
           {/* Billing Toggle */}
-          <div className="flex justify-center items-center space-x-4 mb-12">
+          <div className="flex justify-center items-center space-x-4 mb-12 lg:mx-12">
             <span className={`text-base ${billingPeriod === 'monthly' ? 'text-gray-900' : 'text-gray-500'}`}>
               Monthly
             </span>
@@ -170,7 +148,7 @@ export default function Pricing() {
           </div>
 
           {/* Pricing Cards */}
-          <div className="grid md:grid-cols-3 gap-6 mb-16">
+          <div className="grid md:grid-cols-3 gap-6 mb-16 lg:mx-12">
             {/* Free Plan */}
             <div className="bg-white rounded-2xl p-6 shadow-lg border border-gray-200">
               <div className="text-center mb-6">
@@ -271,7 +249,7 @@ export default function Pricing() {
                 </div>
                 <button 
                   onClick={() => navigate('/signup')}
-                  className="w-full px-5 py-2.5 bg-purple-600 text-white rounded-xl font-semibold hover:bg-purple-700 transition-colors"
+                  className="w-full px-5 py-2.5 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-xl font-semibold hover:from-purple-700 hover:to-purple-900 transition-all"
                 >
                   Start Pro Trial
                 </button>
@@ -404,7 +382,7 @@ export default function Pricing() {
           </div>
 
           {/* Feature Comparison Table */}
-          <div className="mb-20">
+          <div className="mb-20 lg:mx-12">
             <div className="text-center mb-8">
               <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-3">Compare All Features</h2>
               <p className="text-base md:text-lg text-gray-600">See exactly what's included in each plan.</p>
@@ -548,54 +526,74 @@ export default function Pricing() {
           </div>
 
           {/* FAQ Section */}
-          <div className="mb-16 px-2 md:px-4">
-            <div className="text-center mb-8">
-              <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-3">
-                Frequently Asked Questions
-              </h2>
-            </div>
-
-            <div className="grid md:grid-cols-2 gap-4">
-              {/* FAQ Item 1 */}
-              <div className="bg-white rounded-xl p-5 shadow-lg border border-gray-200 hover:shadow-xl hover:border-purple-200 transition-all duration-300 cursor-pointer">
-                <h3 className="font-bold text-gray-900 text-base mb-2">Is there a free trial?</h3>
-                <p className="text-gray-600 leading-relaxed text-sm md:text-base">Yes! All paid plans come with a 14-day free trial.</p>
-              </div>
-
-              {/* FAQ Item 2 */}
-              <div className="bg-white rounded-xl p-5 shadow-lg border border-gray-200 hover:shadow-xl hover:border-purple-200 transition-all duration-300 cursor-pointer">
-                <h3 className="font-bold text-gray-900 text-base mb-2">Can I change plans anytime?</h3>
-                <p className="text-gray-600 leading-relaxed text-sm md:text-base">Absolutely. You can upgrade, downgrade, or cancel your plan at any time from your account settings.</p>
-              </div>
-
-              {/* FAQ Item 3 */}
-              <div className="bg-white rounded-xl p-5 shadow-lg border border-gray-200 hover:shadow-xl hover:border-purple-200 transition-all duration-300 cursor-pointer">
-                <h3 className="font-bold text-gray-900 text-base mb-2">Is my financial data secure?</h3>
-                <p className="text-gray-600 leading-relaxed text-sm md:text-base">Your security is our top priority. We use bank-level 256-bit encryption.</p>
-              </div>
-
-              {/* FAQ Item 4 */}
-              <div className="bg-white rounded-xl p-5 shadow-lg border border-gray-200 hover:shadow-xl hover:border-purple-200 transition-all duration-300 cursor-pointer">
-                <h3 className="font-bold text-gray-900 text-base mb-2">Do you store my bank credentials?</h3>
-                <p className="text-gray-600 leading-relaxed text-sm md:text-base">No, we never store your bank login details. We use secure, read-only connections through trusted partners like Plaid.</p>
-              </div>
-
-              {/* FAQ Item 5 */}
-              <div className="bg-white rounded-xl p-5 shadow-lg border border-gray-200 hover:shadow-xl hover:border-purple-200 transition-all duration-300 cursor-pointer">
-                <h3 className="font-bold text-gray-900 text-base mb-2">What payment methods do you accept?</h3>
-                <p className="text-gray-600 leading-relaxed text-sm md:text-base">We accept all major credit cards, debit cards, and PayPal. All payments are processed securely.</p>
-              </div>
-
-              {/* FAQ Item 6 */}
-              <div className="bg-white rounded-xl p-5 shadow-lg border border-gray-200 hover:shadow-xl hover:border-purple-200 transition-all duration-300 cursor-pointer">
-                <h3 className="font-bold text-gray-900 text-base mb-2">Can I get a refund?</h3>
-                <p className="text-gray-600 leading-relaxed text-sm md:text-base">Yes, we offer a 30-day money-back guarantee if you're not completely satisfied with Ankfin.</p>
+          <section className="mb-16">
+            <div className="max-w-7xl mx-auto lg:mx-12">
+              <div className="flex flex-col lg:flex-row gap-12 lg:gap-20">
+                {/* Left Content Block */}
+                <div className="flex-1">
+                  <div className="mb-8">
+                    <h2 className="text-4xl md:text-5xl lg:text-6xl font-bold text-gray-900 mb-4">
+                      Frequently asked questions
+                    </h2>
+                    <p className="text-lg md:text-xl lg:text-2xl text-gray-600 leading-relaxed mb-6">
+                      Find quick answers to common questions about using Ankfin, security, transfers, savings, and more.
+                    </p>
+                    {/* Have More Questions Button */}
+                    <button
+                      onClick={() => navigate('/contact')}
+                      className="inline-flex items-center justify-center px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-full font-medium hover:from-purple-700 hover:to-purple-900 transition-all shadow-lg hover:shadow-xl"
+                    >
+                      <span>Have More Questions</span>
+                      <ArrowRight className="ml-2 w-5 h-5" />
+                    </button>
+                  </div>
                 </div>
+
+                {/* Right Accordion Block */}
+                <div className="flex-1 space-y-4">
+                  {faqs.map((faq, index) => {
+                    const isExpanded = expandedFaq === index;
+                    return (
+                      <div
+                        key={index}
+                        className="border border-gray-200 rounded-lg overflow-hidden bg-white"
+                      >
+                        <button
+                          onClick={() => toggleFaq(index)}
+                          className="w-full px-4 py-4 flex items-center justify-between text-left hover:bg-gray-50 transition-colors"
+                        >
+                          <h3 className="text-base md:text-lg font-semibold text-gray-900 pr-4">
+                            {faq.question}
+                          </h3>
+                          <div className="flex-shrink-0 relative w-6 h-6">
+                            <Minus
+                              className={`absolute inset-0 w-6 h-6 text-gray-600 transition-all ${
+                                isExpanded ? 'opacity-100 rotate-0' : 'opacity-100 -rotate-90'
+                              }`}
+                            />
+                          </div>
+                        </button>
+                        <div
+                          className={`overflow-hidden transition-all duration-300 ${
+                            isExpanded ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'
+                          }`}
+                        >
+                          <div className="px-4 pb-4">
+                            <p className="text-sm md:text-base text-gray-600 leading-relaxed">
+                              {faq.answer}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
             </div>
-          </div>
+          </section>
 
           {/* CTA Section */}
-          <div className="bg-gradient-to-r from-purple-600 to-pink-600 rounded-2xl p-8 text-center mb-2">
+          <div className="bg-gradient-to-r from-purple-600 to-pink-600 rounded-2xl p-8 text-center mb-0 lg:mx-12">
             <h2 className="text-3xl md:text-4xl font-bold text-white mb-5">
               Ready to Take Control of Your Finances?
             </h2>
@@ -624,71 +622,10 @@ export default function Pricing() {
           </div>
         </div>
       </main>
+      </div>
 
       {/* Footer */}
-      <footer className="bg-white border-t border-gray-100">
-        {/* Main Footer Content */}
-        <div className="px-6 py-12">
-          <div className="max-w-7xl mx-auto">
-            <div className="flex flex-col lg:flex-row justify-between items-start space-y-8 lg:space-y-0">
-              {/* Left Side - Brand Information */}
-              <div className="flex items-center space-x-3">
-                <img src="/ankfin-logo.png" alt="Ankfin" className="w-16 h-16 object-contain" />
-                <div>
-                  <button 
-                    onClick={() => navigate('/')}
-                    className="text-xl font-bold hover:opacity-80 transition-opacity cursor-pointer"
-                    style={{color: '#5E4184'}}
-                  >
-                    Ankfin
-                  </button>
-                  <p className="text-gray-500 text-sm">AI-powered Financial Operating System</p>
-                </div>
-              </div>
-
-              {/* Right Side - Navigation Columns */}
-              <div className="flex w-full">
-                {/* Product Column */}
-                <div className="flex-1">
-                  <h4 className="font-bold text-gray-900 mb-3 text-sm">Product</h4>
-                  <ul className="space-y-1">
-                    <li><button onClick={() => goto('/features')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Features</button></li>
-                    <li><button onClick={() => goto('/pricing')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Pricing</button></li>
-                  </ul>
-                </div>
-
-                {/* Company Column */}
-                <div className="flex-1">
-                  <h4 className="font-bold text-gray-900 mb-3 text-sm">Company</h4>
-                  <ul className="space-y-1">
-                    <li><button onClick={() => navigate('/about')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">About</button></li>
-                    <li><button onClick={() => navigate('/contact')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Contact</button></li>
-                  </ul>
-                </div>
-
-                {/* Legal Column */}
-                <div className="flex-1">
-                  <h4 className="font-bold text-gray-900 mb-3 text-sm">Legal</h4>
-                  <ul className="space-y-1">
-                    <li><button onClick={() => navigate('/privacy')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Privacy</button></li>
-                    <li><button onClick={() => navigate('/terms')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Terms</button></li>
-                    <li><button onClick={() => navigate('/security')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Security</button></li>
-                  </ul>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Copyright Section */}
-        <div className="border-t border-gray-200 px-6 py-6">
-          <div className="max-w-7xl mx-auto text-center">
-            <p className="text-sm text-gray-500">
-              © 2025 AnkFin. All rights reserved.
-            </p>
-          </div>
-        </div>
-      </footer>
+      <Footer7 />
     </div>
   );
 }

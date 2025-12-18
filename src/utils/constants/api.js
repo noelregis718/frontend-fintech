@@ -17,6 +17,11 @@ export const API_ENDPOINTS = {
 	bills: {
 		list: '/bills',
 		create: '/bills',
+		summary: '/bills/summary',
+		upcoming: '/bills/upcoming',
+		analytics: '/bills/analytics',
+		detect: '/bills/ai-detect',
+		autopay: '/bills/autopay/process',
 	},
 	receipts: {
 		list: '/api/receipts',      // Updated to match backend design

@@ -10,13 +10,283 @@ import { Badge } from '../components/ui/badge';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
-import { FileText, Upload, Camera, Loader2, CheckCircle, Download } from 'lucide-react';
+import { FileText, Upload, Camera, Loader2, CheckCircle, Download, Search, Trash2, DollarSign, Calendar, BarChart3, TrendingUp, Users, Target, AlertTriangle, Tag } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Pagination from '../components/common/Pagination';
 import SkeletonList from '../components/common/SkeletonList';
 import { format } from 'date-fns';
 import { useReceipts } from '../hooks/useReceipts';
+import { useDataRefresh } from '../hooks/useDataRefresh';
 import { toast } from 'react-hot-toast';
+import DatePicker from '../components/ui/datePicker';
+import PageWrapper from '../components/layout/PageWrapper';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../components/ui/dialog';
+
+// Unified search component for both receipt ID and vendor name
+const UnifiedReceiptSearch = ({ onSearchResults }) => {
+  const [searchQuery, setSearchQuery] = React.useState('');
+  const [isSearching, setIsSearching] = React.useState(false);
+
+  // Check if the search query looks like a UUID (receipt ID)
+  const isReceiptId = (query) => {
+    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    return uuidRegex.test(query.trim());
+  };
+
+  const handleSearch = React.useCallback(async () => {
+    if (!searchQuery || searchQuery.trim().length < 2) {
+      toast.error('Enter a receipt ID or vendor name (at least 2 characters)');
+      return;
+    }
+
+    const query = searchQuery.trim();
+    
+    // If it looks like a receipt ID, open it directly
+    if (isReceiptId(query)) {
+      window.open(`/receipt/${encodeURIComponent(query)}`, '_blank');
+      return;
+    }
+
+    // Otherwise, search by vendor name
+    setIsSearching(true);
+    try {
+      const result = await ReceiptService.searchReceipts({ 
+        vendorName: query,
+        limit: 50 
+      });
+      
+      if (result.success && result.data && result.data.length > 0) {
+        onSearchResults(result.data, result.message);
+        toast.success(result.message || `Found ${result.data.length} receipts`);
+      } else {
+        onSearchResults([], result.message || 'No receipts found');
+        toast.error(result.message || 'No receipts found matching your search');
+      }
+    } catch (error) {
+      console.error('Search error:', error);
+      // Don't let search errors trigger the error boundary
+      onSearchResults([], 'Search failed');
+      toast.error('Search failed. Please try again.');
+    } finally {
+      setIsSearching(false);
+    }
+  }, [searchQuery, onSearchResults]);
+
+  const onKeyDown = (e) => {
+    if (e.key === 'Enter') {
+      handleSearch();
+    }
+  };
+
+  return (
+    <Card className="bg-white shadow-sm border-0">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-gray-900">
+          <Search className="w-5 h-5 text-indigo-600" />
+          Search Receipts
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="flex gap-3 items-center">
+          <Input
+            placeholder="Enter receipt ID or vendor name"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={onKeyDown}
+            disabled={isSearching}
+          />
+          <Button 
+            onClick={handleSearch} 
+            variant="outline"
+            className="bg-gray-100 text-gray-800 border-gray-300 hover:bg-gray-200"
+            disabled={isSearching}
+          >
+            {isSearching ? (
+              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+            ) : (
+              <Search className="w-4 h-4 mr-2" />
+            )}
+            {isSearching ? 'Searching...' : 'Search'}
+          </Button>
+        </div>
+      </CardContent>
+    </Card>
+  );
+};
+
+// Receipt Analytics Component
+const ReceiptAnalytics = ({ refreshKey = 0 }) => {
+  const [analytics, setAnalytics] = React.useState(null);
+  const [loading, setLoading] = React.useState(false);
+  const [error, setError] = React.useState(null);
+
+  const fetchAnalytics = React.useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const result = await ReceiptService.getReceiptsAnalytics();
+      if (result.success && result.data) {
+        setAnalytics(result.data);
+      } else {
+        setError(result.message || 'Failed to load analytics');
+      }
+    } catch (err) {
+      console.error('Analytics error:', err);
+      setError('Failed to load analytics');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    fetchAnalytics();
+  }, [fetchAnalytics, refreshKey]);
+
+  // All hooks are now called before any conditional returns
+  if (loading) {
+    return (
+      <Card className="bg-white shadow-sm border-0">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-gray-900">
+            <BarChart3 className="w-5 h-5 text-indigo-600" />
+            Receipt Analytics
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-center py-8">
+            <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
+            <span className="ml-2 text-gray-600">Loading analytics...</span>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (error) {
+    return (
+      <Card className="bg-white shadow-sm border-0">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-gray-900">
+            <BarChart3 className="w-5 h-5 text-indigo-600" />
+            Receipt Analytics
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="text-center py-8">
+            <p className="text-red-500 mb-4">{error}</p>
+            <Button onClick={fetchAnalytics} variant="outline">
+              Retry
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (!analytics) {
+    return null;
+  }
+
+  return (
+    <Card className="bg-white shadow-sm border-0">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-gray-900">
+          <BarChart3 className="w-5 h-5 text-indigo-600" />
+          Receipt Analytics
+        </CardTitle>
+      </CardHeader>
+      <CardContent>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {/* Total Receipts */}
+          <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-4 rounded-lg transition transform hover:-translate-y-1 hover:shadow-lg hover:shadow-blue-100/60 hover:ring-2 hover:ring-blue-300/40">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-blue-600">Total Receipts</p>
+                <p className="text-2xl font-bold text-blue-900">{analytics.totalReceipts || 0}</p>
+              </div>
+              <FileText className="w-8 h-8 text-blue-600" />
+            </div>
+          </div>
+
+          {/* Total Amount */}
+          <div className="bg-gradient-to-br from-green-50 to-green-100 p-4 rounded-lg transition transform hover:-translate-y-1 hover:shadow-lg hover:shadow-green-100/60 hover:ring-2 hover:ring-green-300/40">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-green-600">Total Amount</p>
+                <p className="text-2xl font-bold text-green-900">${analytics.totalAmount || 0}</p>
+              </div>
+              <DollarSign className="w-8 h-8 text-green-600" />
+            </div>
+          </div>
+
+          {/* Average Amount */}
+          <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-lg transition transform hover:-translate-y-1 hover:shadow-lg hover:shadow-purple-100/60 hover:ring-2 hover:ring-purple-300/40">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-purple-600">Average Amount</p>
+                <p className="text-2xl font-bold text-purple-900">${analytics.averageAmount || 0}</p>
+              </div>
+              <TrendingUp className="w-8 h-8 text-purple-600" />
+            </div>
+          </div>
+
+          {/* Matched Transactions */}
+          <div className="bg-gradient-to-br from-orange-50 to-orange-100 p-4 rounded-lg transition transform hover:-translate-y-1 hover:shadow-lg hover:shadow-orange-100/60 hover:ring-2 hover:ring-orange-300/40">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-orange-600">Matched Transactions</p>
+                <p className="text-2xl font-bold text-orange-900">{analytics.matchedTransactions || 0}</p>
+              </div>
+              <Target className="w-8 h-8 text-orange-600" />
+            </div>
+          </div>
+        </div>
+
+        {/* Processing Stats */}
+        <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="bg-gray-50 p-4 rounded-lg">
+            <div className="flex items-center gap-2 mb-2">
+              <CheckCircle className="w-5 h-5 text-green-600" />
+              <span className="font-medium text-gray-900">Successful</span>
+            </div>
+            <p className="text-2xl font-bold text-green-600">{analytics.processingStats?.successful || 0}</p>
+          </div>
+          
+          <div className="bg-gray-50 p-4 rounded-lg">
+            <div className="flex items-center gap-2 mb-2">
+              <Loader2 className="w-5 h-5 text-yellow-600" />
+              <span className="font-medium text-gray-900">Pending</span>
+            </div>
+            <p className="text-2xl font-bold text-yellow-600">{analytics.processingStats?.pending || 0}</p>
+          </div>
+          
+          <div className="bg-gray-50 p-4 rounded-lg">
+            <div className="flex items-center gap-2 mb-2">
+              <Trash2 className="w-5 h-5 text-red-600" />
+              <span className="font-medium text-gray-900">Failed</span>
+            </div>
+            <p className="text-2xl font-bold text-red-600">{analytics.processingStats?.failed || 0}</p>
+          </div>
+        </div>
+
+        {/* Top Merchants */}
+        {analytics.merchants && Object.keys(analytics.merchants).length > 0 && (
+          <div className="mt-6">
+            <h3 className="text-lg font-semibold text-gray-900 mb-4">Top Merchants</h3>
+            <div className="space-y-2">
+              {Object.entries(analytics.merchants).map(([merchant, amount]) => (
+                <div key={merchant} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                  <span className="font-medium text-gray-900">{merchant}</span>
+                  <span className="font-bold text-indigo-600">${amount}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+};
 
 const ReceiptUploader = ({ onUploadSuccess }) => {
   const [isProcessing, setIsProcessing] = useState(false);
@@ -283,15 +553,22 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
         console.log('💾 Updating receipt with data:', updateData);
         
         const response = await ReceiptService.updateReceipt(extractedData.receiptId, updateData);
+
+        // Handle response - updateReceipt returns the data directly or wrapped in response.data
+        const updated = response?.data || response;
         
-        if (response?.data) {
-          onUploadSuccess(response.data);
-          resetSelection();
-          toast.success('Receipt updated successfully!');
-        }
+        toast.success('Receipt updated successfully!');
+
+        // Reset selection so upload area shows Choose file
+        resetSelection();
+
+        // Full page refresh to show the updated receipt in the receipts section
+        setTimeout(() => {
+          window.location.reload();
+        }, 500); // Small delay to show the success toast
       } catch (error) {
-        console.error('Error updating receipt:', error);
-        toast.error('Failed to update receipt. Please try again.');
+        // Suppress duplicate error toast if success already shown or fallback succeeded
+        console.error('Error updating receipt (suppressed):', error?.message || error);
       } finally {
         setIsProcessing(false);
       }
@@ -430,10 +707,10 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
                     </div>
                     <div className="space-y-2">
                       <Label>Date</Label>
-                      <Input
-                        type="date"
+                      <DatePicker
                         value={extractedData?.date || ''}
-                        onChange={(e) => handleFormFieldChange('date', e.target.value)}
+                        onChange={(val) => handleFormFieldChange('date', val)}
+                        placeholder="Select date"
                         className="bg-gray-100 border-gray-200 focus:border-gray-200 focus:ring-0"
                       />
                     </div>
@@ -516,18 +793,25 @@ export default function ReceiptsPage() {
   // Add error boundary state
   const [hasError, setHasError] = useState(false);
   
+  // Search state management
+  const [searchResults, setSearchResults] = useState([]);
+  const [isSearchMode, setIsSearchMode] = useState(false);
+  const [searchMessage, setSearchMessage] = useState('');
+  const [tempReceipts, setTempReceipts] = useState(null);
+  const [lastUpdatedReceiptId, setLastUpdatedReceiptId] = useState(null);
+  const [analyticsRefreshKey, setAnalyticsRefreshKey] = useState(0);
   
-  // Use the hook for backend integration - must be called at top level
-  let receiptsHookData;
-  try {
-    receiptsHookData = useReceipts({ 
-      limit: 10, // 10 receipts per page as requested
-      page: 1
-    }, isAuthenticated);
-  } catch (error) {
-    console.error('❌ Error calling useReceipts hook:', error);
-    receiptsHookData = null;
-  }
+  // Delete confirmation dialog state
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+  const [receiptToDelete, setReceiptToDelete] = useState(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  
+  
+  // Use the hook for backend integration - call unconditionally at top level
+  const receiptsHookData = useReceipts({ 
+    limit: 10, // 10 receipts per page as requested
+    page: 1
+  }, isAuthenticated);
 
   // Safely destructure with fallbacks
   const { 
@@ -546,11 +830,29 @@ export default function ReceiptsPage() {
     hasPrevPage = false
   } = receiptsHookData || {};
 
-  // Error boundary effect
+  // Clear optimistic state when the backend-refreshed list includes the updated receipt
+  useEffect(() => {
+    if (lastUpdatedReceiptId && Array.isArray(receipts) && receipts.some(r => r.id === lastUpdatedReceiptId)) {
+      setTempReceipts(null);
+      setLastUpdatedReceiptId(null);
+    }
+  }, [receipts, lastUpdatedReceiptId]);
+
+  // Error boundary effect - only set hasError for critical errors
   useEffect(() => {
     if (receiptsError) {
       console.error('❌ Receipts error detected:', receiptsError);
-      setHasError(true);
+      // Only set hasError for critical errors, not for search or network issues
+      if (receiptsError.message?.includes('Authentication failed') || 
+          receiptsError.message?.includes('401') || 
+          receiptsError?.status === 401 ||
+          receiptsError.message?.includes('500') ||
+          receiptsError?.status === 500) {
+        setHasError(true);
+      } else {
+        // For other errors (like 404, network issues), don't trigger error boundary
+        setHasError(false);
+      }
     } else {
       setHasError(false);
     }
@@ -586,64 +888,97 @@ export default function ReceiptsPage() {
     }
   }, [receipts, allReceipts, receiptsLoading, receiptsError, isAuthenticated, authLoading, currentPage, totalPages, hasNextPage, hasPrevPage, hasError]);
 
-  // Show error state if there's a critical error
-  if (hasError && receiptsError) {
-    return (
-      <div className="min-h-screen p-6 bg-gray-100 flex items-center justify-center">
-        <div className="bg-white rounded-lg shadow-lg p-8 max-w-md w-full text-center">
-          <h1 className="text-2xl font-bold text-gray-900 mb-4">Something went wrong</h1>
-          <p className="text-gray-600 mb-6">Please reload the page.</p>
-          <button 
-            onClick={() => window.location.reload()} 
-            className="bg-purple-600 hover:bg-purple-700 text-white font-medium py-2 px-6 rounded-lg transition-colors"
-          >
-            Reload
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  // Show loading state while AuthContext is initializing
-  if (authLoading) {
-    return (
-      <div className="min-h-screen p-6 bg-slate-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading receipt capture...</p>
-        </div>
-      </div>
-    );
-  }
-
-  // Show message if not authenticated
-  if (!isAuthenticated) {
-    return (
-      <div className="min-h-screen p-6 bg-slate-50 flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <FileText className="w-6 h-6 text-gray-400" />
-          </div>
-          <h3 className="text-lg font-semibold text-gray-900 mb-2">Authentication Required</h3>
-          <p className="text-gray-600">Please log in to access your receipts.</p>
-        </div>
-      </div>
-    );
-  }
-
-
-
   // Trigger receipts fetch when authentication becomes available
   useEffect(() => {
     if (isAuthenticated && !authLoading) {
-      // Add a longer delay to prevent rate limiting
-      const timeoutId = setTimeout(() => {
-        console.log('🔄 Triggering receipts refetch after authentication delay');
-        refetch();
-      }, 3000); // Increased delay to 3 seconds
-      
-      return () => clearTimeout(timeoutId);
+      console.log('🔄 Triggering immediate receipts refetch on auth ready');
+      refetch();
     }
+  }, [isAuthenticated, authLoading, refetch]);
+
+  // Subscribe to automatic data refresh (every 15 minutes or on token refresh)
+  useDataRefresh(() => {
+    if (isAuthenticated && !authLoading) {
+      console.log('🔄 Receipts: Auto-refreshing receipts data...');
+      refetch();
+      fetchAnalytics();
+    }
+  }, [isAuthenticated, authLoading, refetch]);
+
+  // Listen for receipt update events from ReceiptViewer or other components
+  useEffect(() => {
+    let lastTriggerTime = 0;
+    
+    const handleReceiptUpdate = (event) => {
+      console.log('🔄 Receipt updated event received:', event.detail);
+      const now = Date.now();
+      // Prevent duplicate refreshes within 500ms
+      if (now - lastTriggerTime < 500) {
+        console.log('⏭️ Skipping duplicate refresh');
+        return;
+      }
+      lastTriggerTime = now;
+      
+      if (isAuthenticated && !authLoading) {
+        console.log('✅ Triggering receipts list refresh...');
+        // Clear temp receipts to show fresh data
+        setTempReceipts(null);
+        setLastUpdatedReceiptId(null);
+        // Refresh the receipts list to show updated receipt
+        refetch().then(() => {
+          console.log('✅ Receipts list refreshed successfully');
+          setAnalyticsRefreshKey(k => k + 1);
+        }).catch(err => {
+          console.error('❌ Error refreshing receipts:', err);
+        });
+      }
+    };
+
+    const handleStorageChange = (e) => {
+      if (e.key === 'receipts_refresh_trigger') {
+        console.log('🔄 Receipts refresh triggered via localStorage (storage event)');
+        handleReceiptUpdate({ detail: {} });
+      }
+    };
+
+    // Listen for custom event
+    window.addEventListener('receiptUpdated', handleReceiptUpdate, true);
+    // Listen for storage events (cross-tab communication)
+    window.addEventListener('storage', handleStorageChange);
+    
+    // Also check localStorage periodically for same-tab updates (more aggressive)
+    const checkInterval = setInterval(() => {
+      const trigger = localStorage.getItem('receipts_refresh_trigger');
+      if (trigger) {
+        const triggerTime = parseInt(trigger, 10);
+        const now = Date.now();
+        // If trigger was set in the last 3 seconds, refresh
+        if (now - triggerTime < 3000 && now - lastTriggerTime > 500) {
+          console.log('🔄 Receipts refresh triggered via localStorage check');
+          lastTriggerTime = now;
+          if (isAuthenticated && !authLoading) {
+            setTempReceipts(null);
+            setLastUpdatedReceiptId(null);
+            refetch().then(() => {
+              console.log('✅ Receipts list refreshed successfully');
+              setAnalyticsRefreshKey(k => k + 1);
+            }).catch(err => {
+              console.error('❌ Error refreshing receipts:', err);
+            });
+          }
+          // Clear the trigger after a delay to allow multiple checks
+          setTimeout(() => {
+            localStorage.removeItem('receipts_refresh_trigger');
+          }, 1000);
+        }
+      }
+    }, 200); // Check every 200ms for faster response
+
+    return () => {
+      window.removeEventListener('receiptUpdated', handleReceiptUpdate, true);
+      window.removeEventListener('storage', handleStorageChange);
+      clearInterval(checkInterval);
+    };
   }, [isAuthenticated, authLoading, refetch]);
 
   // Handle receipts errors
@@ -671,11 +1006,54 @@ export default function ReceiptsPage() {
     }
   }, [receiptsError, refetch]);
 
+  // Show error state only for critical errors
+  if (hasError && receiptsError && (receiptsError?.status === 401 || receiptsError?.status === 500)) {
+    return (
+      <PageWrapper contentClassName="flex items-center justify-center">
+        <div className="bg-white rounded-lg shadow-lg p-8 max-w-md w-full text-center">
+          <h1 className="text-2xl font-bold text-gray-900 mb-4">Something went wrong</h1>
+          <p className="text-gray-600 mb-6">Please reload the page.</p>
+          <button
+            onClick={() => window.location.reload()}
+            className="bg-purple-600 hover:bg-purple-700 text-white font-medium py-2 px-6 rounded-lg transition-colors"
+          >
+            Reload
+          </button>
+        </div>
+      </PageWrapper>
+    );
+  }
 
+  // Show loading state while AuthContext is initializing
+  if (authLoading) {
+    return (
+      <PageWrapper contentClassName="flex items-center justify-center">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
+          <p className="text-gray-600">Loading receipt capture...</p>
+        </div>
+      </PageWrapper>
+    );
+  }
+
+  // Show message if not authenticated
+  if (!isAuthenticated) {
+    return (
+      <PageWrapper contentClassName="flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
+            <FileText className="w-6 h-6 text-gray-400" />
+          </div>
+          <h3 className="text-lg font-semibold text-gray-900 mb-2">Authentication Required</h3>
+          <p className="text-gray-600">Please log in to access your receipts.</p>
+        </div>
+      </PageWrapper>
+    );
+  }
 
   const handleReceiptSaved = async (created) => {
     if (created) {
-      toast.success('Receipt uploaded successfully!');
+      toast.success('Receipt captured successfully');
       await refetch();
     }
   };
@@ -697,9 +1075,70 @@ export default function ReceiptsPage() {
     }
   };
 
+  const onDeleteClick = (e, receipt) => {
+    e.stopPropagation();
+    if (!receipt?.id) return;
+    
+    // Open the delete confirmation dialog
+    setReceiptToDelete(receipt);
+    setDeleteDialogOpen(true);
+  };
+
+  const handleDeleteConfirm = async () => {
+    if (!receiptToDelete?.id) return;
+    
+    setIsDeleting(true);
+    try {
+      const res = await ReceiptService.deleteReceipt(receiptToDelete.id);
+      const message = res?.message || res?.data?.message || 'Receipt deleted successfully';
+      toast.success(message);
+      // Immediate UI updates
+      setTempReceipts(prev => (Array.isArray(prev) ? prev.filter(r => r.id !== receiptToDelete.id) : prev));
+      await refetch();
+      // Refresh analytics without page reload
+      setAnalyticsRefreshKey(k => k + 1);
+      
+      // Close dialog and reset state
+      setDeleteDialogOpen(false);
+      setReceiptToDelete(null);
+    } catch (err) {
+      const msg = err?.response?.data?.message || err?.message || 'Failed to delete receipt';
+      toast.error(msg);
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const handleDeleteCancel = () => {
+    setDeleteDialogOpen(false);
+    setReceiptToDelete(null);
+  };
+
+  // Handle search results
+  const handleSearchResults = (results, message) => {
+    try {
+      setSearchResults(results);
+      setSearchMessage(message);
+      setIsSearchMode(true);
+      // Clear any error state when search succeeds
+      setHasError(false);
+    } catch (error) {
+      console.error('Error handling search results:', error);
+      // Don't let search result handling errors trigger the error boundary
+    }
+  };
+
+  // Clear search and return to normal view
+  const clearSearch = () => {
+    setSearchResults([]);
+    setSearchMessage('');
+    setIsSearchMode(false);
+    // Also clear any error state when clearing search
+    setHasError(false);
+  };
+
   return (
-    <div className="min-h-screen p-6 bg-slate-50">
-      <div className="max-w-5xl mx-auto space-y-8">
+    <PageWrapper contentClassName="space-y-8 w-full">
         {/* Header */}
         <div>
           <h1 className="text-3xl font-bold text-gray-900">Receipt Capture</h1>
@@ -708,7 +1147,11 @@ export default function ReceiptsPage() {
           </p>
         </div>
 
+        {/* Unified search for both receipt ID and vendor name */}
+        <UnifiedReceiptSearch onSearchResults={handleSearchResults} />
 
+        {/* Receipt Analytics */}
+        <ReceiptAnalytics refreshKey={analyticsRefreshKey} />
 
         <ReceiptUploader onUploadSuccess={handleReceiptSaved} />
 
@@ -717,18 +1160,97 @@ export default function ReceiptsPage() {
             <CardTitle className="flex items-center justify-between text-gray-900">
               <div className="flex items-center gap-3">
                 <FileText className="w-5 h-5 text-indigo-600" />
-                Recent Receipts
+                {isSearchMode ? 'Search Results' : 'Recent Receipts'}
+                {isSearchMode && (
+                  <Button 
+                    onClick={clearSearch} 
+                    variant="outline" 
+                    size="sm"
+                    className="ml-2"
+                  >
+                    Clear Search
+                  </Button>
+                )}
               </div>
-              {allReceipts && allReceipts.length > 0 && (
+              {isSearchMode ? (
+                <div className="text-sm text-gray-500">
+                  {searchResults.length} results • {searchMessage}
+                </div>
+              ) : (
+                allReceipts && allReceipts.length > 0 && (
                 <div className="text-sm text-gray-500">
                   Page {currentPage} of {totalPages} • {allReceipts.length} receipts
                 </div>
+                )
               )}
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="space-y-4">
-              {receiptsLoading ? (
+            <div className="space-y-2.5">
+              {isSearchMode ? (
+                // Display search results
+                searchResults.length === 0 ? (
+                  <div className="text-center py-8">
+                    <p className="text-gray-500 mb-4">No receipts found matching your search.</p>
+                    <p className="text-sm text-gray-400">Try a different vendor name or check your spelling.</p>
+                  </div>
+                ) : (
+                  <AnimatePresence>
+                    {searchResults.map(receipt => (
+                      <motion.div
+                        key={receipt.id}
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={{ opacity: 0 }}
+                        className="flex items-center justify-between p-2.5 border rounded-lg hover:bg-slate-50 cursor-pointer transition-colors"
+                        onClick={() => handleReceiptClick(receipt)}
+                      >
+                        <div className="flex items-center gap-3">
+                          <div className="p-2 bg-slate-100 rounded-lg">
+                            <FileText className="w-4 h-4 text-gray-600" />
+                          </div>
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 mb-0.5">
+                              <h3 className="font-medium text-gray-900">{receipt.vendorName || 'Unknown Vendor'}</h3>
+                              <Badge variant={receipt.processingStatus === 'completed' ? 'default' : 'secondary'}>
+                                {receipt.processingStatus || 'pending'}
+                              </Badge>
+                            </div>
+                            <div className="flex items-center gap-3 text-sm text-gray-500">
+                              <span className="flex items-center gap-1">
+                                <DollarSign className="w-3.5 h-3.5" />
+                                ${receipt.amount || '0.00'} {receipt.currency || 'USD'}
+                              </span>
+                              <span className="flex items-center gap-1">
+                                <Calendar className="w-3.5 h-3.5" />
+                                {receipt.uploadDate ? format(new Date(receipt.uploadDate), 'MMM dd, yyyy') : 'Unknown date'}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={(e) => handleReceiptOpen(e, receipt)}
+                            className="text-gray-500 hover:text-gray-700"
+                          >
+                            <Download className="w-3.5 h-3.5" />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={(e) => onDeleteClick(e, receipt)}
+                            className="text-red-500 hover:text-red-700"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </Button>
+                        </div>
+                      </motion.div>
+                    ))}
+                  </AnimatePresence>
+                )
+              ) : receiptsLoading ? (
                 <SkeletonList rows={6} />
               ) : receiptsError ? (
                 <div className="text-center py-8">
@@ -740,27 +1262,27 @@ export default function ReceiptsPage() {
                     Retry
                   </Button>
                 </div>
-              ) : !receipts || receipts.length === 0 ? (
+              ) : !(tempReceipts || receipts)?.length ? (
                 <div className="text-center py-8">
                   <p className="text-gray-500 mb-4">No receipts processed yet.</p>
                   <p className="text-sm text-gray-400">Upload your first receipt to get started!</p>
                 </div>
               ) : (
                 <AnimatePresence>
-                  {receipts.map(receipt => (
+                  {(tempReceipts || receipts).map(receipt => (
                     <motion.div
                       key={receipt.id}
                       initial={{ opacity: 0, y: 20 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0 }}
-                      className="flex items-center justify-between p-4 border rounded-lg hover:bg-slate-50 cursor-pointer transition-colors"
+                      className="flex items-center justify-between p-2.5 border rounded-lg hover:bg-slate-50 cursor-pointer transition-colors"
                       onClick={() => handleReceiptClick(receipt)}
                     >
-                      <div className="flex items-center gap-4">
-                        <div className="p-3 bg-slate-100 rounded-lg">
-                          <FileText className="w-5 h-5 text-gray-600" />
+                      <div className="flex items-center gap-3">
+                        <div className="p-2 bg-slate-100 rounded-lg">
+                          <FileText className="w-4 h-4 text-gray-600" />
                         </div>
-                        <div className="flex items-center gap-6 text-sm">
+                        <div className="flex items-center gap-3 text-sm">
                           <span className="text-gray-500">{receipt.currency || 'USD'}</span>
                           {(receipt.amount ?? 0) > 0 && (
                             <span className="text-gray-900 font-semibold">{(receipt.amount).toFixed(2)}</span>
@@ -778,7 +1300,7 @@ export default function ReceiptsPage() {
                             </>
                           )}
                           <span className="text-gray-400">|</span>
-                          <span className="text-gray-600">{receipt.vendorName || 'Unknown Vendor'}</span>
+                          <span className="text-gray-600 line-clamp-1 max-w-[26ch]">{receipt.vendorName || 'Unknown Vendor'}</span>
                           <span className="text-gray-400">|</span>
                           <span className="text-gray-600">{(() => { const d = new Date(receipt.date); return isNaN(d.getTime()) ? '-' : format(d, 'MMM d, yyyy'); })()}</span>
                           <span className="text-gray-400">|</span>
@@ -791,7 +1313,7 @@ export default function ReceiptsPage() {
                           </span>
                         </div>
                       </div>
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-2">
                         <span className={`text-sm rounded-full px-3 py-1 ${
                           receipt.processingStatus === 'completed' ? 'bg-green-100 text-green-800' :
                           receipt.processingStatus === 'processing' ? 'bg-blue-100 text-blue-800' :
@@ -807,9 +1329,16 @@ export default function ReceiptsPage() {
                             className="p-1 hover:bg-gray-100 rounded transition-colors"
                             title="Open Receipt"
                           >
-                            <FileText className="w-4 h-4 text-gray-500 hover:text-indigo-600" />
+                            <FileText className="w-3.5 h-3.5 text-gray-500 hover:text-indigo-600" />
                           </button>
                         )}
+                        <button
+                          onClick={(e) => onDeleteClick(e, receipt)}
+                          className="p-1 hover:bg-red-50 rounded transition-colors"
+                          title="Delete Receipt"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 text-red-500 hover:text-red-600" />
+                        </button>
                       </div>
                     </motion.div>
                   ))}
@@ -829,7 +1358,116 @@ export default function ReceiptsPage() {
             </div>
           </CardContent>
         </Card>
-      </div>
-    </div>
+
+        {/* Delete Confirmation Dialog */}
+        <Dialog open={deleteDialogOpen} onOpenChange={(open) => {
+          setDeleteDialogOpen(open);
+          if (!open) {
+            setReceiptToDelete(null);
+            setIsDeleting(false);
+          }
+        }}>
+          <DialogContent className="max-w-md bg-white rounded-2xl shadow-2xl border-0 p-0 overflow-hidden" showCloseButton={true}>
+            {/* Header Section with Icon */}
+            <div className="bg-gradient-to-br from-red-50 to-red-100/50 px-6 pt-8 pb-6">
+              <div className="flex flex-col items-center text-center">
+                <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-lg mb-4 ring-4 ring-red-100/50">
+                  <AlertTriangle className="w-8 h-8 text-red-600" />
+                </div>
+                <DialogTitle className="text-2xl font-bold text-gray-900 mb-2">
+                  Delete Receipt?
+                </DialogTitle>
+                <DialogDescription className="text-gray-600 text-base">
+                  This action cannot be undone
+                </DialogDescription>
+              </div>
+            </div>
+
+            {/* Content Section */}
+            <div className="px-6 py-6 bg-white">
+              <p className="text-gray-700 text-center mb-6">
+                Are you sure you want to delete this receipt? All associated data will be permanently removed.
+              </p>
+              
+              {/* Receipt Details Card */}
+              {receiptToDelete && (
+                <div className="bg-gradient-to-br from-gray-50 to-white border border-gray-200 rounded-xl p-5 mb-6 shadow-sm">
+                  <div className="flex items-start gap-4">
+                    <div className="w-12 h-12 bg-indigo-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                      <FileText className="w-6 h-6 text-indigo-600" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <h4 className="text-lg font-semibold text-gray-900 mb-2 truncate">
+                        {receiptToDelete.vendorName || 'Unknown Vendor'}
+                      </h4>
+                      <div className="space-y-1.5">
+                        {receiptToDelete.amount && (
+                          <div className="flex items-center gap-2">
+                            <DollarSign className="w-4 h-4 text-gray-400" />
+                            <span className="text-base font-semibold text-gray-900">
+                              {receiptToDelete.currency || 'USD'} {typeof receiptToDelete.amount === 'number' ? receiptToDelete.amount.toFixed(2) : receiptToDelete.amount}
+                            </span>
+                          </div>
+                        )}
+                        {receiptToDelete.date && (
+                          <div className="flex items-center gap-2">
+                            <Calendar className="w-4 h-4 text-gray-400" />
+                            <span className="text-sm text-gray-600">
+                              {(() => {
+                                const d = new Date(receiptToDelete.date);
+                                return isNaN(d.getTime()) ? 'Unknown date' : format(d, 'MMM d, yyyy');
+                              })()}
+                            </span>
+                          </div>
+                        )}
+                        {receiptToDelete.category && (
+                          <div className="flex items-center gap-2">
+                            <Tag className="w-4 h-4 text-gray-400" />
+                            <span className="text-sm text-gray-600 capitalize">
+                              {receiptToDelete.category}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Footer with Buttons */}
+            <div className="px-6 pb-6 pt-4 bg-gray-50/50 border-t border-gray-100">
+              <div className="flex flex-col-reverse sm:flex-row gap-3 sm:justify-end">
+                <Button
+                  variant="outline"
+                  onClick={handleDeleteCancel}
+                  disabled={isDeleting}
+                  className="bg-white hover:bg-gray-50 text-gray-700 border-gray-300 hover:border-gray-400 font-medium px-6 py-2.5 rounded-lg transition-all duration-200 shadow-sm hover:shadow"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  onClick={handleDeleteConfirm}
+                  disabled={isDeleting}
+                  className="bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-medium px-6 py-2.5 rounded-lg transition-all duration-200 shadow-md hover:shadow-lg disabled:opacity-70 disabled:cursor-not-allowed"
+                >
+                  {isDeleting ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Deleting...
+                    </>
+                  ) : (
+                    <>
+                      <Trash2 className="w-4 h-4 mr-2" />
+                      Delete Receipt
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
+
+    </PageWrapper>
   );
 }

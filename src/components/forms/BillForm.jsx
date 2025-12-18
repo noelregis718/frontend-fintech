@@ -5,9 +5,21 @@ import { Label } from '../../components/ui/label';
 import { BillService } from '../../services/api/billService';
 import { billCreateSchema } from '../../validation/billSchema';
 import toast from 'react-hot-toast';
+import DatePicker from '../ui/datePicker';
 
 export default function BillForm({ onCreated }) {
-	const [form, setForm] = useState({ name: '', vendor: '', amount: '', due_date: '', category: 'utilities', frequency: 'monthly' });
+	const [form, setForm] = useState({ 
+		name: '', 
+		vendor: '', 
+		amount: '', 
+		dueDate: '', 
+		category: 'utilities', 
+		frequency: 'monthly',
+		isRecurring: true,
+		autopayEnabled: false,
+		notificationDaysBefore: 3,
+		lateFeeAmount: 0
+	});
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState('');
 
@@ -16,7 +28,9 @@ export default function BillForm({ onCreated }) {
 		setError('');
 		const parsed = billCreateSchema.safeParse({
 			...form,
-			amount: parseFloat(form.amount || '0')
+			amount: parseFloat(form.amount || '0'),
+			notificationDaysBefore: parseInt(form.notificationDaysBefore || 3),
+			lateFeeAmount: parseFloat(form.lateFeeAmount || 0)
 		});
 		if (!parsed.success) {
 			setError(parsed.error.errors?.[0]?.message || 'Please check the form');
@@ -27,7 +41,18 @@ export default function BillForm({ onCreated }) {
 			await BillService.createBill(parsed.data);
 			toast.success('Bill added');
 			onCreated?.();
-			setForm({ name: '', vendor: '', amount: '', due_date: '', category: 'utilities', frequency: 'monthly' });
+			setForm({ 
+				name: '', 
+				vendor: '', 
+				amount: '', 
+				dueDate: '', 
+				category: 'utilities', 
+				frequency: 'monthly',
+				isRecurring: true,
+				autopayEnabled: false,
+				notificationDaysBefore: 3,
+				lateFeeAmount: 0
+			});
 		} catch (e) {
 			toast.error(e?.response?.data?.message || 'Failed to add bill');
 		} finally { setLoading(false); }
@@ -51,7 +76,7 @@ export default function BillForm({ onCreated }) {
 				</div>
 				<div className="space-y-2">
 					<Label>Due Date</Label>
-					<Input type="date" value={form.due_date} onChange={(e) => setForm(f => ({...f, due_date: e.target.value}))} required />
+					<DatePicker value={form.due_date} onChange={(val) => setForm(f => ({...f, due_date: val}))} placeholder="Select due date" />
 				</div>
 				<div className="space-y-2">
 					<Label>Category</Label>

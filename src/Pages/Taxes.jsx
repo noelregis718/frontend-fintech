@@ -7,6 +7,7 @@ import { ShieldCheck, Download, DollarSign, FileText } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { format } from 'date-fns';
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip } from 'recharts';
+import PageWrapper from '../components/layout/PageWrapper';
 
 export default function TaxesPage() {
   const [deductibleTx, setDeductibleTx] = useState([]);
@@ -35,8 +36,7 @@ export default function TaxesPage() {
   }, []);
 
   return (
-    <div className="min-h-screen p-6 bg-slate-50">
-      <div className="max-w-6xl mx-auto space-y-8">
+    <PageWrapper contentClassName="space-y-8">
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>
           <div className="flex items-center gap-3 mb-2">
             <ShieldCheck className="w-8 h-8 text-indigo-600" />
@@ -104,7 +104,6 @@ export default function TaxesPage() {
           </CardContent>
         </Card>
 
-      </div>
-    </div>
+    </PageWrapper>
   );
 }

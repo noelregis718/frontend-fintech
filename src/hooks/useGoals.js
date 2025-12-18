@@ -11,6 +11,19 @@ export function useGoals(initialParams = {}, isAuthenticated = false) {
 			console.log('🔄 useGoals - Fetching goals with params:', params);
 			const response = await SavingsGoalService.getGoals(params);
 			console.log('✅ useGoals - Received response:', response);
+			
+			// Handle new response format with filters
+			if (response.data && response.data.success) {
+				return {
+					...response,
+					data: {
+						goals: response.data.data || [],
+						total: response.data.total || 0,
+						filters: response.data.filters || {}
+					}
+				};
+			}
+			
 			return response;
 		},
 		[params, isAuthenticated],
@@ -35,6 +48,17 @@ export function useGoals(initialParams = {}, isAuthenticated = false) {
 			target_date: goal.targetDate || goal.target_date,
 			category: goal.category || 'other',
 			priority: goal.priority || 'medium',
+			// Add new fields from API response
+			autoContribute: goal.autoContribute || false,
+			contributionSource: goal.contributionSource || 'checking',
+			progressPercentage: goal.progressPercentage || 0,
+			remainingAmount: goal.remainingAmount || 0,
+			isAchieved: goal.isAchieved || false,
+			estimatedCompletionDate: goal.estimatedCompletionDate,
+			daysUntilTargetDate: goal.daysUntilTargetDate,
+			isOnTrack: goal.isOnTrack || false,
+			milestoneProgress: goal.milestoneProgress || {},
+			contributionHistory: goal.contributionHistory || 0,
 			// Add any missing fields with defaults
 			is_active: goal.isActive !== undefined ? goal.isActive : (goal.is_active !== undefined ? goal.is_active : true),
 			created_at: goal.createdAt || goal.created_at,
@@ -46,14 +70,16 @@ export function useGoals(initialParams = {}, isAuthenticated = false) {
 		console.log('🔄 useGoals - Creating goal:', goalData);
 		// Transform frontend data to backend format
 		const backendData = {
-			name: goalData.title,
+			title: goalData.title,
 			description: goalData.description,
 			targetAmount: parseFloat(goalData.target_amount),
 			currentAmount: parseFloat(goalData.current_amount || 0),
 			targetDate: goalData.target_date,
 			category: goalData.category,
 			priority: goalData.priority,
-			monthlyContribution: parseFloat(goalData.monthly_contribution)
+			monthlyContribution: parseFloat(goalData.monthly_contribution),
+			autoContribute: goalData.autoContribute || false,
+			contributionSource: goalData.contributionSource || 'checking'
 		};
 		await SavingsGoalService.createGoal(backendData);
 		await execute();
@@ -67,8 +93,9 @@ export function useGoals(initialParams = {}, isAuthenticated = false) {
 
 	const deleteGoal = useCallback(async (id) => {
 		console.log('🔄 useGoals - Deleting goal:', id);
-		await SavingsGoalService.deleteGoal(id);
+		const response = await SavingsGoalService.deleteGoal(id);
 		await execute();
+		return response;
 	}, [execute]);
 
 	const contributeToGoal = useCallback(async (id, amount) => {
@@ -83,8 +110,12 @@ export function useGoals(initialParams = {}, isAuthenticated = false) {
 		let goalsArray = [];
 		
 		if (data) {
+			// Handle new response format with filters (prioritize this)
+			if (data.data && data.data.goals && Array.isArray(data.data.goals)) {
+				goalsArray = data.data.goals;
+			}
 			// If data is already an array
-			if (Array.isArray(data)) {
+			else if (Array.isArray(data)) {
 				goalsArray = data;
 			}
 			// If data has a data property that's an array
@@ -110,11 +141,62 @@ export function useGoals(initialParams = {}, isAuthenticated = false) {
 		return goalsArray.map(transformGoal);
 	}, [data, transformGoal]);
 
+	// Helper functions to access new response data
+	const totalCount = React.useMemo(() => {
+		if (data && data.data && typeof data.data.total === 'number') {
+			return data.data.total;
+		}
+		return transformedGoals.length;
+	}, [data, transformedGoals.length]);
+
+	const appliedFilters = React.useMemo(() => {
+		if (data && data.data && data.data.filters) {
+			return data.data.filters;
+		}
+		return {};
+	}, [data]);
+
+	// Helper functions for setting specific filters
+	const setFilter = useCallback((filterName, value) => {
+		setParams(prev => ({
+			...prev,
+			[filterName]: value
+		}));
+	}, []);
+
+	const clearFilters = useCallback(() => {
+		setParams({});
+	}, []);
+
+	const setActiveFilter = useCallback((isActive) => {
+		setFilter('isActive', isActive);
+	}, [setFilter]);
+
+	const setCategoryFilter = useCallback((category) => {
+		setFilter('category', category);
+	}, [setFilter]);
+
+	const setPriorityFilter = useCallback((priority) => {
+		setFilter('priority', priority);
+	}, [setFilter]);
+
+	const setAchievedFilter = useCallback((achieved) => {
+		setFilter('achieved', achieved);
+	}, [setFilter]);
+
 	return {
 		goals: transformedGoals,
+		totalCount,
+		appliedFilters,
 		loading,
 		error,
 		setParams,
+		setFilter,
+		clearFilters,
+		setActiveFilter,
+		setCategoryFilter,
+		setPriorityFilter,
+		setAchievedFilter,
 		createGoal,
 		updateGoal,
 		deleteGoal,

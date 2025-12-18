@@ -35,9 +35,16 @@ export class AuthService {
 	// Token Management
 	static async refreshToken(token) {
 		console.log('🚀 AuthService.refreshToken - Calling real backend');
+		console.log('🔍 Refresh token being sent:', token ? `${token.substring(0, 20)}...` : 'null (cookie-based flow)');
 		try {
-			const response = await apiClient.post('/auth/refresh', { refresh_token: token });
+			const payload = token ? { refreshToken: token } : {};
+			const response = await apiClient.post('/auth/refresh', payload, {
+				skipAuthRefresh: true,
+				withCredentials: true
+			});
 			console.log('✅ AuthService.refreshToken - Response:', response.data);
+			console.log('🔄 New access token received:', response.data?.data?.tokens?.access_token ? `${response.data.data.tokens.access_token.substring(0, 20)}...` : 'null');
+			console.log('🔄 New refresh token received:', response.data?.data?.tokens?.refresh_token ? `${response.data.data.tokens.refresh_token.substring(0, 20)}...` : 'null');
 			return response;
 		} catch (error) {
 			console.error('❌ AuthService.refreshToken - Error:', error.response?.data || error.message);
@@ -66,6 +73,18 @@ export class AuthService {
 			return response;
 		} catch (error) {
 			console.error('❌ AuthService.resetPassword - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	static async requestPasswordChangeVerification(payload) {
+		console.log('🚀 AuthService.requestPasswordChangeVerification - Calling real backend:', payload);
+		try {
+			const response = await apiClient.post('/auth/request-password-change-verification', payload);
+			console.log('✅ AuthService.requestPasswordChangeVerification - Response:', response.data);
+			return response;
+		} catch (error) {
+			console.error('❌ AuthService.requestPasswordChangeVerification - Error:', error.response?.data || error.message);
 			throw error;
 		}
 	}
@@ -113,6 +132,74 @@ export class AuthService {
 		const response = await apiClient.get('/auth/me');
 		console.log('✅ AuthService.getCurrentUser - Response:', response.data);
 		return response;
+	}
+
+	// Two-Factor Authentication
+	static async get2FAStatus() {
+		console.log('🚀 AuthService.get2FAStatus - Calling real backend');
+		try {
+			const response = await apiClient.get('/auth/2fa/status');
+			console.log('✅ AuthService.get2FAStatus - Response:', response.data);
+			return response;
+		} catch (error) {
+			console.error('❌ AuthService.get2FAStatus - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	static async enable2FA() {
+		console.log('🚀 AuthService.enable2FA - Calling real backend');
+		try {
+			const response = await apiClient.post('/auth/2fa/enable');
+			console.log('✅ AuthService.enable2FA - Response:', response.data);
+			return response;
+		} catch (error) {
+			console.error('❌ AuthService.enable2FA - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	static async disable2FA(password) {
+		console.log('🚀 AuthService.disable2FA - Calling real backend');
+		try {
+			const response = await apiClient.post('/auth/2fa/disable', {
+				password: password
+			});
+			console.log('✅ AuthService.disable2FA - Response:', response.data);
+			return response;
+		} catch (error) {
+			console.error('❌ AuthService.disable2FA - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	static async verify2FA(code, sessionToken) {
+		console.log('🚀 AuthService.verify2FA - Calling real backend');
+		try {
+			const response = await apiClient.post('/auth/2fa/verify', {
+				code: code,
+				sessionToken: sessionToken
+			});
+			console.log('✅ AuthService.verify2FA - Response:', response.data);
+			return response;
+		} catch (error) {
+			console.error('❌ AuthService.verify2FA - Error:', error.response?.data || error.message);
+			throw error;
+		}
+	}
+
+	static async resend2FA(sessionToken) {
+		console.log('🚀 AuthService.resend2FA - Calling real backend');
+		try {
+			const response = await apiClient.post('/auth/2fa/resend', {
+				sessionToken: sessionToken
+			});
+			console.log('✅ AuthService.resend2FA - Response:', response.data);
+			return response;
+		} catch (error) {
+			console.error('❌ AuthService.resend2FA - Error:', error.response?.data || error.message);
+			throw error;
+		}
 	}
 }
 

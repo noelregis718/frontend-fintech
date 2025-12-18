@@ -1,10 +1,11 @@
 import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
+import PageWrapper from '../components/layout/PageWrapper';
 
 export default function Upgrade() {
 	return (
-		<div className="min-h-screen flex items-center justify-center p-6 bg-slate-100">
+		<PageWrapper contentClassName="flex items-center justify-center">
 			<Card className="max-w-lg w-full border border-gray-200 bg-white shadow-sm">
 				<CardHeader>
 					<CardTitle className="text-gray-900">Upgrade Required</CardTitle>
@@ -17,7 +18,7 @@ export default function Upgrade() {
 					</a>
 				</CardContent>
 			</Card>
-		</div>
+		</PageWrapper>
 	);
 }
 

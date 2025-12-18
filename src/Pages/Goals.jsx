@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { SavingsGoalService } from "../services/api/savingsGoalService";
 import { goalSchema } from "../validation/goalSchema";
 import FormError from "../components/common/FormError";
@@ -10,6 +11,7 @@ import { Textarea } from "../components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../components/ui/select";
 import { Progress } from "../components/ui/progress";
 import { Badge } from "../components/ui/badge";
+import DatePicker from "../components/ui/datePicker";
 import {
   Target,
   Plus,
@@ -31,7 +33,8 @@ import {
   Lock,
   Unlock,
   ArrowUp,
-  ArrowDown
+  ArrowDown,
+  Clock
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { format } from "date-fns";
@@ -39,7 +42,13 @@ import Pagination from "../components/common/Pagination";
 import SkeletonList from "../components/common/SkeletonList";
 import { useGoals } from "../hooks/useGoals";
 import { useAuth } from "../services/auth/AuthContext";
+import { useDataRefresh } from "../hooks/useDataRefresh";
+import PageWrapper from "../components/layout/PageWrapper";
 import { toast } from "react-hot-toast";
+import GoalDetailModal from "../components/dashboard/GoalDetailModal";
+import ProgressHistoryModal from "../components/dashboard/ProgressHistoryModal";
+import AISuggestionsWidget from "../components/dashboard/AISuggestionsWidget";
+import { useNavigate } from "react-router-dom";
 
 export default function Goals() {
   const [showForm, setShowForm] = useState(false);
@@ -49,6 +58,9 @@ export default function Goals() {
   const [isWithdrawLocked, setIsWithdrawLocked] = useState(true);
   const [showCategoryDropdownForm, setShowCategoryDropdownForm] = useState(false);
   const [showPriorityDropdownForm, setShowPriorityDropdownForm] = useState(false);
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [analyticsData, setAnalyticsData] = useState(null);
+  const [accessError, setAccessError] = useState(null);
   const [formData, setFormData] = useState({
     title: "",
     description: "",
@@ -64,15 +76,60 @@ export default function Goals() {
     { value: "emergency", label: "Emergency Fund", color: "bg-red-100 text-red-800", icon: AlertTriangle, iconColor: "text-red-500" },
     { value: "general", label: "General Savings", color: "bg-yellow-100 text-yellow-800", icon: DollarSign, iconColor: "text-yellow-600" },
     { value: "vacation", label: "Vacation", color: "bg-blue-100 text-blue-800", icon: Plane, iconColor: "text-blue-500" },
-    { value: "house", label: "House Down Payment", color: "bg-green-100 text-green-800", icon: Home, iconColor: "text-green-600" },
+    { value: "house", label: "Home Down Payment", color: "bg-green-100 text-green-800", icon: Home, iconColor: "text-green-600" },
     { value: "car", label: "Car Purchase", color: "bg-orange-100 text-orange-800", icon: Car, iconColor: "text-orange-500" },
     { value: "education", label: "Education", color: "bg-purple-100 text-purple-800", icon: GraduationCap, iconColor: "text-purple-500" },
     { value: "retirement", label: "Retirement", color: "bg-pink-100 text-pink-800", icon: Umbrella, iconColor: "text-pink-500" },
     { value: "other", label: "Other", color: "bg-gray-100 text-gray-800", icon: DollarSign, iconColor: "text-gray-500" }
   ];
 
+  // Resolve category info robustly, including aliases and title heuristics
+  const resolveCategoryInfo = (goal) => {
+    if (!goal) return categories.find(c => c.value === 'other');
+    let value = (goal.category || '').toString().toLowerCase();
+    const aliasMap = {
+      home: 'house',
+      mortgage: 'house',
+      'home-loan': 'house',
+      'home_loan': 'house',
+      homeloan: 'house',
+      'home-down-payment': 'house',
+      'home_down_payment': 'house',
+      homedownpayment: 'house',
+      'house-down-payment': 'house',
+      'house_down_payment': 'house',
+      downpayment: 'house',
+    };
+    if (aliasMap[value]) value = aliasMap[value];
+    let info = categories.find(c => c.value === value);
+    if (!info) {
+      const title = (goal.title || '').toLowerCase();
+      if (title.includes('home') || title.includes('house') || title.includes('mortgage') || title.includes('down payment')) {
+        info = categories.find(c => c.value === 'house');
+      } else if (title.includes('vacation') || title.includes('travel')) {
+        info = categories.find(c => c.value === 'vacation');
+      } else if (title.includes('emergency')) {
+        info = categories.find(c => c.value === 'emergency');
+      } else if (title.includes('education') || title.includes('college') || title.includes('tuition')) {
+        info = categories.find(c => c.value === 'education');
+      } else if (title.includes('car') || title.includes('auto')) {
+        info = categories.find(c => c.value === 'car');
+      }
+    }
+    if (!info) {
+      // Fallback: create a generic label from category or title
+      const genericLabel = (goal.category || goal.title || 'Goal')
+        .toString()
+        .replace(/[-_]+/g, ' ')
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+      info = { label: genericLabel, color: 'bg-gray-100 text-gray-800' };
+    }
+    return info;
+  };
+
   // Get authentication state
   const { user, isAuthenticated, loading: authLoading } = useAuth();
+  const navigate = useNavigate();
 
   // Use the hook instead of Redux
   const { 
@@ -85,6 +142,30 @@ export default function Goals() {
     contributeToGoal,
     refetch 
   } = useGoals({ is_active: true }, isAuthenticated);
+  const goalList = Array.isArray(goals) ? goals : [];
+
+  // Fetch analytics data
+  const fetchAnalytics = async () => {
+    try {
+      const response = await SavingsGoalService.getSavingsAnalytics();
+      if (response.data?.success) {
+        setAnalyticsData(response.data.data);
+        setAccessError(null);
+      }
+    } catch (error) {
+      console.error('Error fetching analytics:', error);
+      const status = error?.response?.status || error?.status;
+      if (status === 403) {
+        const message =
+          error?.response?.data?.message ||
+          error?.message ||
+          'Bank account setup incomplete. Please contact support.';
+        setAccessError(message);
+      } else {
+        toast.error('Failed to load goal analytics. Please try again later.');
+      }
+    }
+  };
 
   // Trigger goals fetch when authentication becomes available
   useEffect(() => {
@@ -92,17 +173,48 @@ export default function Goals() {
       // Add a delay to prevent rate limiting
       const timeoutId = setTimeout(() => {
         refetch();
+        fetchAnalytics();
       }, 2000);
       
       return () => clearTimeout(timeoutId);
     }
   }, [isAuthenticated, authLoading, refetch]);
 
+  // Subscribe to automatic data refresh (every 15 minutes or on token refresh)
+  useDataRefresh(() => {
+    if (isAuthenticated && !authLoading) {
+      console.log('🔄 Goals: Auto-refreshing goals data...');
+      refetch();
+      fetchAnalytics();
+    }
+  }, [isAuthenticated, authLoading, refetch]);
+
+  // Lock body scroll when modal is open
+  useEffect(() => {
+    if (showForm) {
+      document.body.style.overflow = 'hidden';
+    } else {
+      document.body.style.overflow = 'unset';
+    }
+    
+    // Cleanup on unmount
+    return () => {
+      document.body.style.overflow = 'unset';
+    };
+  }, [showForm]);
+
   // Handle goals errors
   useEffect(() => {
     if (error) {
       console.error('🔍 Goals Error Details:', error);
       
+      if (error.status === 403) {
+        setAccessError(error.message || 'Bank account setup incomplete. Please contact support.');
+        return;
+      }
+
+      setAccessError(null);
+
       // Check for different types of errors
       if (error.message?.includes('Authentication failed') || error.message?.includes('401') || error?.response?.status === 401) {
         toast.error('Authentication expired. Please refresh the page or log in again.');
@@ -137,12 +249,97 @@ export default function Goals() {
       if (editingGoal) {
         await updateGoal(editingGoal.id, goalData);
         toast.success('Goal updated successfully!');
+        resetForm();
+        fetchAnalytics();
       } else {
-        await createGoal(goalData);
-        toast.success('Goal created successfully!');
-      }
+        // Create the goal and get the response
+        const createResponse = await SavingsGoalService.createGoal({
+          title: goalData.title,
+          description: goalData.description,
+          targetAmount: parseFloat(goalData.target_amount),
+          currentAmount: parseFloat(goalData.current_amount || 0),
+          targetDate: goalData.target_date,
+          category: goalData.category,
+          priority: goalData.priority,
+          monthlyContribution: parseFloat(goalData.monthly_contribution),
+          autoContribute: goalData.autoContribute || false,
+          contributionSource: goalData.contributionSource || 'checking'
+        });
 
-      resetForm();
+        // Extract goal ID from response
+        let goalId = null;
+        if (createResponse?.data?.success && createResponse?.data?.data) {
+          goalId = createResponse.data.data.id || createResponse.data.data._id;
+        } else if (createResponse?.data?.goal) {
+          goalId = createResponse.data.goal.id || createResponse.data.goal._id;
+        } else if (createResponse?.data?.id) {
+          goalId = createResponse.data.id;
+        }
+
+        if (goalId) {
+          // Automatically create unit account for the new goal
+          try {
+            await SavingsGoalService.createUnitAccount(goalId);
+            // Small delay to ensure unit account is fully processed
+            await new Promise(resolve => setTimeout(resolve, 300));
+            toast.success('Goal created successfully! Unit account created.');
+          } catch (unitError) {
+            console.error('Failed to create unit account:', unitError);
+            // Still show success for goal creation, but warn about unit account
+            toast.success('Goal created successfully!');
+            toast.error('Unit account creation failed. You can create it manually from the goal details.');
+          }
+        } else {
+          toast.success('Goal created successfully!');
+          console.warn('Could not extract goal ID from response:', createResponse);
+        }
+
+        // Refresh the goals list to get the updated data
+        await refetch();
+        
+        // Wait a moment for the state to update, then find and open the goal
+        setTimeout(() => {
+          // Try to get goal data from response first
+          let newlyCreatedGoal = null;
+          
+          if (createResponse?.data?.success && createResponse?.data?.data) {
+            newlyCreatedGoal = createResponse.data.data;
+          } else if (createResponse?.data?.goal) {
+            newlyCreatedGoal = createResponse.data.goal;
+          }
+          
+          // If not in response, find it in the refreshed list
+          if (!newlyCreatedGoal && goalId) {
+            const currentGoalList = Array.isArray(goals) ? goals : [];
+            newlyCreatedGoal = currentGoalList.find(g => 
+              (g.id === goalId || g._id === goalId) ||
+              (g.title === goalData.title && Math.abs(g.target_amount - parseFloat(goalData.target_amount)) < 0.01)
+            );
+          }
+          
+          if (newlyCreatedGoal) {
+            // Open the modal with the newly created goal
+            setSelectedGoal(newlyCreatedGoal);
+            setIsGoalModalOpen(true);
+          } else if (goalId) {
+            // If we have the ID but couldn't find the goal, try fetching it directly
+            SavingsGoalService.getGoalById(goalId)
+              .then(response => {
+                const goal = response?.data?.success ? response.data.data : response?.data;
+                if (goal) {
+                  setSelectedGoal(goal);
+                  setIsGoalModalOpen(true);
+                }
+              })
+              .catch(err => {
+                console.error('Failed to fetch newly created goal:', err);
+              });
+          }
+        }, 500);
+
+        resetForm();
+        fetchAnalytics();
+      }
     } catch (error) {
       console.error("Error saving goal:", error);
       setFormError('Failed to save goal. Please try again.');
@@ -181,8 +378,19 @@ export default function Goals() {
 
   const handleDelete = async (goalId) => {
     try {
-      await deleteGoal(goalId);
-      toast.success('Goal deleted successfully!');
+      const response = await deleteGoal(goalId);
+      
+      // Show success message from API response or default message
+      const successMessage = response?.message || 'Goal deleted successfully!';
+      toast.success(successMessage);
+      
+      // Log the deleted goal details if available
+      if (response?.data?.goal) {
+        console.log('✅ Goal deleted:', response.data.goal);
+      }
+      
+      // Refresh analytics data
+      fetchAnalytics();
     } catch (error) {
       console.error("Error deleting goal:", error);
       toast.error('Failed to delete goal. Please try again.');
@@ -190,6 +398,7 @@ export default function Goals() {
   };
 
   const openGoalModal = (goal) => {
+    console.log('🔄 Opening goal modal for:', goal);
     setSelectedGoal(goal);
     setIsWithdrawLocked(true);
     setIsGoalModalOpen(true);
@@ -213,72 +422,104 @@ export default function Goals() {
   // Show loading state while AuthContext initializes
   if (authLoading) {
     return (
-      <div className="min-h-screen p-6 bg-slate-50">
-        <div className="max-w-7xl mx-auto space-y-8">
-          <div className="flex items-center justify-center h-64">
-            <div className="text-center">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-              <p className="text-gray-600">Loading...</p>
-            </div>
+      <PageWrapper contentClassName="space-y-8">
+        <div className="flex items-center justify-center h-64">
+          <div className="text-center">
+            <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
+            <p className="text-gray-600">Loading...</p>
           </div>
         </div>
-      </div>
+      </PageWrapper>
     );
   }
 
   // Show message if not authenticated
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen p-6 bg-slate-50">
-        <div className="max-w-7xl mx-auto space-y-8">
-          <div className="flex items-center justify-center h-64">
-            <div className="text-center">
-              <Target className="h-16 w-16 text-gray-400 mx-auto mb-4" />
-              <h2 className="text-2xl font-bold text-gray-900 mb-2">Please Sign In</h2>
-              <p className="text-gray-600">You need to be signed in to view your savings goals.</p>
-            </div>
+      <PageWrapper contentClassName="space-y-8">
+        <div className="flex items-center justify-center h-64">
+          <div className="text-center">
+            <Target className="h-16 w-16 text-gray-400 mx-auto mb-4" />
+            <h2 className="text-2xl font-bold text-gray-900 mb-2">Please Sign In</h2>
+            <p className="text-gray-600">You need to be signed in to view your savings goals.</p>
           </div>
         </div>
-      </div>
+      </PageWrapper>
     );
   }
 
   // Show error state
-  if (error) {
+  if (error && error.status !== 403) {
     return (
-      <div className="min-h-screen p-6 bg-slate-50">
-        <div className="max-w-7xl mx-auto space-y-8">
-          <div className="flex flex-col items-center justify-center h-64 text-center">
-            <div className="text-red-500 mb-4">
-              <Target className="w-12 h-12" />
-            </div>
-            <h2 className="text-2xl font-bold text-gray-900 mb-2">Unable to Load Goals</h2>
-            <p className="text-gray-600 mb-4">Failed to connect to the goals API.</p>
-            <Button onClick={refetch} variant="outline">
-              Retry Connection
-            </Button>
+      <PageWrapper contentClassName="space-y-8">
+        <div className="flex flex-col items-center justify-center h-64 text-center">
+          <div className="text-red-500 mb-4">
+            <Target className="w-12 h-12" />
           </div>
+          <h2 className="text-2xl font-bold text-gray-900 mb-2">Unable to Load Goals</h2>
+          <p className="text-gray-600 mb-4">Failed to connect to the goals API.</p>
+          <Button onClick={refetch} variant="outline">
+            Retry Connection
+          </Button>
         </div>
-      </div>
+      </PageWrapper>
     );
   }
 
   return (
-    <div className="min-h-screen p-6 bg-slate-50">
-      <div className="max-w-7xl mx-auto space-y-8">
+    <PageWrapper contentClassName="space-y-8">
         <div className="flex items-end justify-between gap-4 w-full">
           <div>
             <h1 className="text-3xl font-bold text-gray-900">Goals Buckets</h1>
-            <p className="text-gray-600 mt-1">User, track and manage your financial goal buckets.</p>
+            <p className="text-gray-600 mt-1">
+              {user?.firstName || user?.fullName?.split(' ')[0] || user?.email?.split('@')[0] || 'User'}, track and manage your financial goal buckets.
+            </p>
           </div>
-          <Button 
-            onClick={() => setShowForm(true)}
-            className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white"
-          >
-            <Plus className="w-4 h-4 mr-2" />
-            Add Goal
-          </Button>
+          <div className="flex gap-3">
+            <Button 
+              onClick={() => setShowHistoryModal(true)}
+              variant="outline"
+              className="bg-white text-gray-800 border-gray-300 hover:bg-gray-50"
+            >
+              <Clock className="w-4 h-4 mr-2" />
+              Progress History
+            </Button>
+            <Button 
+              onClick={() => setShowForm(true)}
+              className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white"
+              disabled={Boolean(accessError)}
+              title={accessError || undefined}
+            >
+              <Plus className="w-4 h-4 mr-2" />
+              Add Goal
+            </Button>
+          </div>
         </div>
+
+        {accessError && (
+          <div className="flex flex-col gap-3 rounded-2xl border border-yellow-200 bg-yellow-50 p-4 md:flex-row md:items-center md:justify-between">
+            <div className="flex items-start gap-3">
+              <AlertTriangle className="mt-1 h-5 w-5 text-yellow-600" />
+              <div>
+                <p className="text-sm font-semibold text-yellow-800">Unit account required for savings goals</p>
+                <p className="text-sm text-yellow-700">
+                  Complete your Unit account setup so we can enable goal funding. {accessError && (
+                    <span className="block text-xs text-yellow-800/80 mt-1">{accessError}</span>
+                  )}
+                </p>
+              </div>
+            </div>
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                onClick={() => navigate('/user')}
+                className="border-yellow-300 text-yellow-800 hover:bg-yellow-100"
+              >
+                Review Unit Account Setup
+              </Button>
+            </div>
+          </div>
+        )}
 
         {/* Summary Cards (mirroring Smart Savings Buckets) */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -299,8 +540,12 @@ export default function Goals() {
               <div className="flex justify-between items-start">
                 <div>
                   <p className="text-sm text-gray-600 mb-1">Total Saved</p>
-                  <p className="text-2xl font-bold text-gray-900">$0</p>
-                  <p className="text-sm text-gray-500 mt-1">0 active goals</p>
+                  <p className="text-2xl font-bold text-gray-900">
+                    ${analyticsData?.totalCurrentAmount?.toLocaleString() || 0}
+                  </p>
+                  <p className="text-sm text-gray-500 mt-1">
+                    {analyticsData?.activeGoals || 0} active goals
+                  </p>
                 </div>
                 <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
                   <Wallet className="w-5 h-5 text-green-600" />
@@ -326,8 +571,12 @@ export default function Goals() {
               <div className="flex justify-between items-start">
                 <div>
                   <p className="text-sm text-gray-600 mb-1">Total Target</p>
-                  <p className="text-2xl font-bold text-gray-900">$0</p>
-                  <p className="text-sm text-gray-500 mt-1">0% complete</p>
+                  <p className="text-2xl font-bold text-gray-900">
+                    ${analyticsData?.totalTargetAmount?.toLocaleString() || 0}
+                  </p>
+                  <p className="text-sm text-gray-500 mt-1">
+                    {analyticsData?.averageProgress ? Number(analyticsData.averageProgress).toFixed(2) : 0}% complete
+                  </p>
                 </div>
                 <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
                   <Target className="w-5 h-5 text-purple-600" />
@@ -353,7 +602,9 @@ export default function Goals() {
               <div className="flex justify-between items-start">
                 <div>
                   <p className="text-sm text-gray-600 mb-1">Monthly Auto-Save</p>
-                  <p className="text-2xl font-bold text-gray-900">$0</p>
+                  <p className="text-2xl font-bold text-gray-900">
+                    ${analyticsData?.totalMonthlyContributions?.toLocaleString() || 0}
+                  </p>
                   <p className="text-sm text-gray-500 mt-1">AI optimized</p>
                 </div>
                 <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
@@ -368,24 +619,36 @@ export default function Goals() {
         {/* Goals Grid */}
         {loading ? (
           <SkeletonList rows={6} />
-        ) : goals.length === 0 ? (
+        ) : goalList.length === 0 ? (
           <Card className="bg-white shadow-sm border-0">
             <CardContent className="text-center py-12">
               <Target className="w-12 h-12 text-gray-400 mx-auto mb-4" />
               <h3 className="text-lg font-medium text-gray-900 mb-2">No goals found</h3>
               <p className="text-gray-500 mb-4">Get started by creating your first savings goal.</p>
-              <Button onClick={() => setShowForm(true)} className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white">
-                <Plus className="w-4 h-4 mr-2" />
-                Create Your First Goal
-              </Button>
+              <div className="space-y-2">
+                <Button
+                  onClick={() => setShowForm(true)}
+                  className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white"
+                  disabled={Boolean(accessError)}
+                  title={accessError || undefined}
+                >
+                  <Plus className="w-4 h-4 mr-2" />
+                  Create Your First Goal
+                </Button>
+                {accessError && (
+                  <p className="text-sm text-yellow-700">
+                    Complete your account setup to start creating savings goals.
+                  </p>
+                )}
+              </div>
             </CardContent>
           </Card>
         ) : (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {goals.map((goal) => {
+            {goalList.map((goal) => {
               const progress = (goal.current_amount / goal.target_amount) * 100;
               const daysRemaining = Math.ceil((new Date(goal.target_date) - new Date()) / (1000 * 60 * 60 * 24));
-              const categoryInfo = categories.find(cat => cat.value === goal.category);
+              const categoryInfo = resolveCategoryInfo(goal);
 
               return (
                 <motion.div
@@ -395,12 +658,14 @@ export default function Goals() {
                   className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow cursor-pointer"
                   onClick={() => openGoalModal(goal)}
                 >
-                  <div className="flex items-start justify-between mb-4">
-                    <div>
+                  <div className="flex items-start justify-between mb-4 gap-3">
+                    <div className="min-w-0">
                       <h3 className="font-semibold text-gray-900">{goal.title}</h3>
                       <p className="text-sm text-gray-500">{goal.description}</p>
                     </div>
-                    <Badge className={categoryInfo?.color}>
+                    <Badge className={`${categoryInfo?.color} whitespace-nowrap flex-shrink-0 px-3 max-w-[140px] overflow-hidden text-ellipsis`}
+                      title={categoryInfo?.label}
+                    >
                       {categoryInfo?.label}
                     </Badge>
                   </div>
@@ -414,7 +679,7 @@ export default function Goals() {
                     </div>
                     <Progress value={progress} className="h-2" />
                     <div className="text-xs text-gray-500 text-center">
-                      {progress.toFixed(1)}% complete
+                      {progress.toFixed(2)}% complete
                     </div>
                     
                     <div className="flex items-center justify-between">
@@ -467,19 +732,21 @@ export default function Goals() {
         )}
 
         {/* Add/Edit Goal Form */}
-        <AnimatePresence>
-          {showForm && (
+        {showForm && createPortal(
+          <AnimatePresence>
             <motion.div
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              className="fixed inset-0 z-[9999] flex items-center justify-center p-0"
+              className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
+              onClick={resetForm}
             >
               <motion.div
                 initial={{ scale: 0.95, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.95, opacity: 0 }}
                 className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl p-6"
+                onClick={(e) => e.stopPropagation()}
               >
                 <h2 className="text-xl font-semibold mb-4">
                   {editingGoal ? 'Edit Goal' : 'Add New Goal'}
@@ -547,12 +814,11 @@ export default function Goals() {
                   </div>
                   <div>
                     <Label htmlFor="target_date">Target Date</Label>
-                    <Input
-                      id="target_date"
-                      type="date"
+                    <DatePicker
                       value={formData.target_date}
-                      onChange={(e) => setFormData({ ...formData, target_date: e.target.value })}
-                      required
+                      onChange={(val) => setFormData({ ...formData, target_date: val })}
+                      placeholder="Select target date"
+                      triggerClassName="w-full"
                     />
                   </div>
                   <div>
@@ -567,16 +833,6 @@ export default function Goals() {
                       required
                     />
                   </div>
-                  <div className="col-span-1">
-                    <Label htmlFor="description">Description</Label>
-                    <Textarea
-                      id="description"
-                      value={formData.description}
-                      onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                      placeholder="Save for unexpected expenses"
-                    />
-                  </div>
-
                   <div className="relative">
                     <Label>Priority</Label>
                     <button
@@ -612,6 +868,21 @@ export default function Goals() {
                     )}
                   </div>
                   
+                  <div className="col-span-1">
+                    <Label htmlFor="description">Description</Label>
+                    <Textarea
+                      id="description"
+                      value={formData.description}
+                      onChange={(e) => {
+                        const next = (e.target.value || '').slice(0, 20);
+                        setFormData({ ...formData, description: next });
+                      }}
+                      placeholder="Save for unexpected expenses"
+                      maxLength={20}
+                    />
+                    <div className="text-xs text-gray-500 mt-1">{(formData.description || '').length}/20</div>
+                  </div>
+                  
                   {formError && <FormError message={formError} />}
                   
                   <div className="flex gap-3 pt-4 col-span-1 md:col-span-2 justify-end">
@@ -630,17 +901,34 @@ export default function Goals() {
                 </form>
               </motion.div>
             </motion.div>
-          )}
-        </AnimatePresence>
-      </div>
-      {/* Goal Detail Modal (Smart Buckets-style) */}
+          </AnimatePresence>,
+          document.body
+        )}
+      {/* Goal Detail Modal */}
+      {console.log('🔄 Rendering GoalDetailModal with:', { 
+        goal: selectedGoal, 
+        isOpen: isGoalModalOpen
+      })}
+      <GoalDetailModal 
+        goal={selectedGoal} 
+        isOpen={isGoalModalOpen} 
+        onClose={closeGoalModal} 
+      />
+      
+      {/* Progress History Modal */}
+      <ProgressHistoryModal 
+        isOpen={showHistoryModal} 
+        onClose={() => setShowHistoryModal(false)} 
+      />
+      
+      {/* Legacy Goal Detail Modal (Smart Buckets-style) - Keep for fallback */}
       <AnimatePresence>
-        {isGoalModalOpen && selectedGoal && (
+        {false && isGoalModalOpen && selectedGoal && (
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center p-4 z-50"
+            className="fixed inset-0 bg-black/60 flex items-center justify-center p-4 z-50"
           >
             <motion.div
               initial={{ scale: 0.95, opacity: 0 }}
@@ -659,8 +947,8 @@ export default function Goals() {
                   })()}
                   <div>
                     <h3 className="text-lg font-bold text-gray-900">{selectedGoal.title}</h3>
-                    <span className="inline-block rounded-full bg-red-100 text-red-700 border border-red-200 text-xs px-2 py-1 transition-transform hover:scale-105">
-                      {categories.find(c => c.value === selectedGoal.category)?.label || 'Goal'}
+                      <span className="inline-block rounded-full bg-red-100 text-red-700 border border-red-200 text-xs px-2 py-1 transition-transform hover:scale-105">
+                      {resolveCategoryInfo(selectedGoal)?.label || 'Goal'}
                     </span>
                   </div>
                 </div>
@@ -676,7 +964,7 @@ export default function Goals() {
                   <div className="bg-blue-500 h-2 rounded-full" style={{ width: `${Math.min(100, (selectedGoal.current_amount / selectedGoal.target_amount) * 100 || 0)}%` }}></div>
                 </div>
                 <span className="text-sm text-gray-600">
-                  {`${Math.min(100, (selectedGoal.current_amount / selectedGoal.target_amount) * 100 || 0).toFixed(0)}%`}
+                  {`${Math.min(100, (selectedGoal.current_amount / selectedGoal.target_amount) * 100 || 0).toFixed(2)}%`}
                 </span>
               </div>
 
@@ -738,6 +1026,9 @@ export default function Goals() {
           </motion.div>
         )}
       </AnimatePresence>
-    </div>
+
+      {/* AI Suggestions Widget */}
+      <AISuggestionsWidget onGoalCreated={fetchAnalytics} />
+    </PageWrapper>
   );
 }

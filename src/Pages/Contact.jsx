@@ -2,18 +2,17 @@ import React, { useState, useRef, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { 
   ArrowRight, 
-  Mail, 
-  Phone, 
-  MessageCircle, 
   MapPin, 
   Clock, 
   Shield,
   Twitter,
   Linkedin,
   Github,
-  HelpCircle,
-  ChevronDown
+  ChevronDown,
+  Mail
 } from 'lucide-react';
+import { Navbar1 } from '../components/ui/navbar-1';
+import Footer7 from '../components/ui/footer-7';
 
 export default function Contact() {
   const navigate = useNavigate();
@@ -63,114 +62,57 @@ export default function Contact() {
 
   return (
     <div className="min-h-screen bg-white">
-      {/* Header / Navigation Bar */}
-      <header className="px-6 py-4 border-b border-gray-100">
-        <div className="max-w-7xl mx-auto flex justify-between items-center">
-          {/* Left Side - Logo and Brand */}
-          <div className="flex items-center space-x-3">
-            <button 
-              onClick={() => navigate('/')}
-              className="flex items-center space-x-3 hover:opacity-80 transition-opacity"
-            >
-              <img src="/ankfin-logo.png" alt="Ankfin" className="w-12 h-12 object-contain" />
-               <div>
-                 <h1 className="text-2xl font-bold" style={{color: '#5E4184'}}>Ankfin</h1>
-                 <p className="text-sm text-gray-500 text-left">AI CFO</p>
-               </div>
-            </button>
-          </div>
-
-          {/* Right Side - Navigation Links and Buttons */}
-          <div className="flex items-center space-x-8">
-            <nav className="flex items-center space-x-6">
-              <button 
-                onClick={() => navigate('/features')}
-                className="text-gray-700 hover:text-gray-900 transition-colors"
-              >
-                Features
-              </button>
-              <button 
-                onClick={() => navigate('/pricing')}
-                className="text-gray-700 hover:text-gray-900 transition-colors"
-              >
-                Pricing
-              </button>
-              <span className="text-purple-600 font-semibold">Contact</span>
-            </nav>
-            <div className="flex items-center space-x-4">
-              <button 
-                onClick={() => navigate('/signup?tab=signin')}
-                className="px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
-              >
-                Sign In
-              </button>
-              <button 
-                onClick={() => navigate('/signup?tab=signup')}
-                className="px-6 py-2 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-lg font-semibold hover:from-purple-700 hover:to-purple-900 transition-all flex items-center space-x-2"
-              >
-                <span>Get Started</span>
-                <ArrowRight className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
+      {/* Combined Navbar and Hero Section with Continuous Aurora Background */}
+      <div className="relative">
+        {/* Aurora Background */}
+        <div className="absolute inset-0 overflow-hidden pointer-events-none">
+          <div
+            className={`
+            [--white-gradient:repeating-linear-gradient(100deg,var(--white)_0%,var(--white)_7%,var(--transparent)_10%,var(--transparent)_12%,var(--white)_16%)]
+            [--aurora:repeating-linear-gradient(100deg,var(--purple-600)_10%,var(--purple-400)_15%,var(--purple-500)_20%,var(--purple-300)_25%,var(--purple-600)_30%)]
+            [background-image:var(--white-gradient),var(--aurora)]
+            [background-size:300%,_200%]
+            [background-position:50%_50%,50%_50%]
+            filter blur-[10px] invert
+            after:content-[""] after:absolute after:inset-0 after:[background-image:var(--white-gradient),var(--aurora)] 
+            after:[background-size:200%,_100%] 
+            after:animate-aurora after:[background-attachment:fixed] after:mix-blend-difference
+            pointer-events-none
+            absolute -inset-[10px] opacity-50 will-change-transform
+            [mask-image:radial-gradient(ellipse_at_100%_0%,black_10%,var(--transparent)_70%)]
+            h-full w-full min-h-[700px]
+            `}
+          ></div>
         </div>
-      </header>
+        
+        {/* Header / Navigation Bar */}
+        <div className="relative z-10">
+          <Navbar1 />
+        </div>
 
-      {/* Main Content */}
-      <main className="px-8 md:px-16 py-12">
-        <div className="max-w-6xl mx-auto">
+        {/* Main Content */}
+        <main className="px-6 md:px-10 lg:px-12 py-12 relative z-10">
+        <div className="max-w-7xl mx-auto">
           {/* Hero Section */}
-          <div className="text-center mb-12">
-            {/* Help Button */}
-            <div className="mb-6">
-              <button className="inline-flex items-center space-x-2 bg-purple-100 text-purple-700 px-4 py-2 rounded-full text-sm font-medium border border-purple-200 hover:bg-purple-200 transition-colors">
-                <HelpCircle className="w-4 h-4" />
-                <span>We're here to help</span>
-              </button>
-            </div>
-            
-            <h1 className="text-3xl md:text-4xl font-bold mb-5">
-              <span className="text-gray-900">Get in Touch with </span>
-              <span className="text-purple-600">Our Team</span>
+          <div className="text-center mb-12 lg:mx-12">
+            <h1 className="text-3xl md:text-4xl lg:text-5xl font-bold mb-6">
+              <span className="text-gray-900">Let's talk about your</span>
+              <br />
+              <span className="text-purple-600">financial journey</span>
             </h1>
-            <p className="text-base md:text-lg text-gray-600 max-w-2xl mx-auto">
-              Have questions about Ankfin? Need help getting started? Our team of financial technology experts is here to help you succeed.
+            <p className="text-base md:text-lg text-gray-600 max-w-2xl mx-auto leading-relaxed">
+              We're here to answer your questions, guide your steps, and help<br />
+              you take control of your money with confidence.
             </p>
           </div>
 
-          {/* Contact Options Cards */}
-          <div className="grid md:grid-cols-2 gap-6 mb-16">
-            {/* Email Support Card */}
-            <div className="bg-white rounded-2xl p-6 shadow-lg border border-gray-200 hover:shadow-xl hover:border-purple-200 transition-all duration-300 cursor-pointer text-center">
-              <div className="w-12 h-12 bg-blue-600 rounded-xl flex items-center justify-center mx-auto mb-4">
-                <Mail className="w-6 h-6 text-white" />
-              </div>
-              <h3 className="text-xl font-bold text-gray-900 mb-1">Email Support</h3>
-              <p className="text-gray-600 mb-3 text-sm">Get help from our support team</p>
-              <div className="text-base font-bold text-gray-900 mb-1">ventureai2025@gmail.com</div>
-              <div className="text-xs text-gray-500">24/7 response</div>
-            </div>
-
-
-            {/* Live Chat Card */}
-            <div className="bg-white rounded-2xl p-6 shadow-lg border border-gray-200 text-center">
-              <div className="w-12 h-12 bg-purple-600 rounded-xl flex items-center justify-center mx-auto mb-4">
-                <MessageCircle className="w-6 h-6 text-white" />
-              </div>
-              <h3 className="text-xl font-bold text-gray-900 mb-1">Live Chat</h3>
-              <p className="text-gray-600 mb-3 text-sm">Instant help when you need it</p>
-              <div className="text-base font-bold text-gray-900 mb-1">Available in app</div>
-              <div className="text-xs text-gray-500">Response in 2 minutes</div>
-            </div>
-          </div>
-
           {/* Two Column Layout */}
-          <div className="grid lg:grid-cols-2 gap-12">
+          <div className="grid lg:grid-cols-2 gap-12 lg:mx-12">
             {/* Left Column - Contact Form */}
             <div>
               <h2 className="text-2xl font-bold text-gray-900 mb-3">Send us a Message</h2>
               <p className="text-gray-600 mb-8">
-                Fill out the form and we'll get back to you within 24 hours. For urgent matters, please use our live chat.
+                Fill out the form and we'll get back to you within 24 hours.
               </p>
 
               <form onSubmit={handleSubmit} className="space-y-5 overflow-visible">
@@ -322,29 +264,43 @@ export default function Contact() {
 
             {/* Right Column - Locations and Business Hours */}
             <div className="space-y-8">
-              {/* Our Locations Section (no outer container) */}
-              <div>
-                <h3 className="text-xl font-bold text-gray-900 mb-6">Our Locations</h3>
-                
-                <div className="space-y-6">
-
-                  {/* New York */}
-                  <div className="rounded-2xl border border-gray-200 bg-white p-4 md:p-5 flex items-start space-x-4 hover:shadow-md transition-shadow">
-                    <div className="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center flex-shrink-0">
-                      <MapPin className="w-5 h-5 text-purple-600" />
+              {/* Our Locations and Email Section */}
+              <div className="grid grid-cols-2 gap-4">
+                {/* Our Locations - Half Size */}
+                <div className="bg-white rounded-2xl p-4 md:p-5 shadow-lg border border-gray-200 transition-all duration-300 hover:shadow-xl hover:border-purple-200 hover:-translate-y-0.5">
+                  <div className="flex items-center space-x-3 mb-4">
+                    <div className="w-8 h-8 bg-purple-100 rounded-full flex items-center justify-center">
+                      <MapPin className="w-4 h-4 text-purple-600" />
                     </div>
-                    <div className="flex-1">
-                      <div className="flex items-center space-x-3 mb-2">
-                        <h4 className="font-bold text-gray-900">New York</h4>
-                        <span className="bg-gray-200 text-gray-600 px-2.5 py-0.5 rounded-full text-xs font-medium">East Coast Office</span>
-                      </div>
-                      <div className="space-y-1">
-                        <p className="text-gray-600">456 Broadway, Floor 12</p>
-                        <p className="text-gray-600">New York, NY 10016</p>
+                    <h3 className="text-lg font-bold text-gray-900">Our Locations</h3>
+                  </div>
+                  
+                  <div className="space-y-3">
+                    {/* New York */}
+                    <div className="flex items-start space-x-3">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center space-x-2 mb-1.5 flex-wrap">
+                          <h4 className="font-bold text-gray-900 text-sm">New York</h4>
+                          <span className="bg-gray-200 text-gray-600 px-2 py-0.5 rounded-full text-xs font-medium">East Coast Office</span>
+                        </div>
+                        <p className="text-xs text-gray-600 leading-relaxed">456 Broadway, Floor 12, New York, NY 10016</p>
                       </div>
                     </div>
                   </div>
+                </div>
 
+                {/* Email Section - Half Size */}
+                <div className="bg-white rounded-2xl p-4 md:p-5 shadow-lg border border-gray-200 transition-all duration-300 hover:shadow-xl hover:border-purple-200 hover:-translate-y-0.5">
+                  <div className="flex items-center space-x-3 mb-4">
+                    <div className="w-8 h-8 bg-purple-100 rounded-full flex items-center justify-center">
+                      <Mail className="w-4 h-4 text-purple-600" />
+                    </div>
+                    <h3 className="text-lg font-bold text-gray-900">Email</h3>
+                  </div>
+                  <div>
+                    <p className="text-xs text-gray-600 mb-1.5">Reach out at</p>
+                    <p className="text-sm font-semibold text-gray-900">ventureai2025@gmail.com</p>
+                  </div>
                 </div>
               </div>
 
@@ -427,78 +383,17 @@ export default function Contact() {
                   <h3 className="text-xl font-bold text-gray-900">Security Notice</h3>
                 </div>
                 <p className="text-gray-700 leading-relaxed mt-3">
-                  We take your privacy seriously. All communications are encrypted and we never share your personal information with third parties. For security-related inquiries, please use our secure contact form above.
+                  We take your privacy seriously. All communications are encrypted and we never share your personal information with third parties. For security-related inquiries, please use our secure contact form.
                 </p>
               </div>
             </div>
           </div>
         </div>
       </main>
+      </div>
 
       {/* Footer */}
-      <footer className="bg-white border-t border-gray-100">
-        {/* Main Footer Content */}
-        <div className="px-6 py-12">
-          <div className="max-w-7xl mx-auto">
-            <div className="flex flex-col lg:flex-row justify-between items-start space-y-8 lg:space-y-0">
-              {/* Left Side - Brand Information */}
-              <div className="flex items-center space-x-3">
-                <img src="/ankfin-logo.png" alt="Ankfin" className="w-16 h-16 object-contain" />
-                <div>
-                  <button 
-                    onClick={() => navigate('/')}
-                    className="text-xl font-bold hover:opacity-80 transition-opacity cursor-pointer"
-                    style={{color: '#5E4184'}}
-                  >
-                    Ankfin
-                  </button>
-                  <p className="text-gray-500 text-sm">AI-powered Financial Operating System</p>
-                </div>
-              </div>
-
-              {/* Right Side - Navigation Columns */}
-              <div className="flex w-full">
-                {/* Product Column */}
-                <div className="flex-1">
-                  <h4 className="font-bold text-gray-900 mb-3 text-sm">Product</h4>
-                  <ul className="space-y-1">
-                    <li><button onClick={() => navigate('/features')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Features</button></li>
-                    <li><button onClick={() => navigate('/pricing')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Pricing</button></li>
-                  </ul>
-                </div>
-
-                {/* Company Column */}
-                <div className="flex-1">
-                  <h4 className="font-bold text-gray-900 mb-3 text-sm">Company</h4>
-                  <ul className="space-y-1">
-                    <li><button onClick={() => navigate('/about')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">About</button></li>
-                    <li><button onClick={() => navigate('/contact')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Contact</button></li>
-                  </ul>
-                </div>
-
-                {/* Legal Column */}
-                <div className="flex-1">
-                  <h4 className="font-bold text-gray-900 mb-3 text-sm">Legal</h4>
-                  <ul className="space-y-1">
-                    <li><button onClick={() => navigate('/privacy')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Privacy</button></li>
-                    <li><button onClick={() => navigate('/terms')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Terms</button></li>
-                    <li><button onClick={() => navigate('/security')} className="text-gray-500 hover:text-gray-700 transition-colors text-sm">Security</button></li>
-                  </ul>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Copyright Section */}
-        <div className="border-t border-gray-200 px-6 py-6">
-          <div className="max-w-7xl mx-auto text-center">
-            <p className="text-sm text-gray-500">
-              © 2025 AnkFin. All rights reserved.
-            </p>
-          </div>
-        </div>
-      </footer>
+      <Footer7 />
     </div>
   );
 }
