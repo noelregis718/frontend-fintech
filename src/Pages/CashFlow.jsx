@@ -52,6 +52,250 @@ import {
   isTransferTransaction
 } from "../utils/transactionClassification";
 
+// Candlestick Chart Component
+const CandlestickChart = ({ data, yAxisConfig, height = 320 }) => {
+  const canvasRef = React.useRef(null);
+  const containerRef = React.useRef(null);
+  const [hoveredIndex, setHoveredIndex] = React.useState(null);
+  const [tooltipPos, setTooltipPos] = React.useState({ x: 0, y: 0 });
+
+  // Transform data to OHLC format
+  const candlestickData = React.useMemo(() => {
+    if (!data || data.length === 0) return [];
+    
+    return data.map((item, index) => {
+      const prevBalance = index > 0 ? data[index - 1].balance : item.balance;
+      const currentBalance = item.balance;
+      
+      // For daily view, Open = previous balance, Close = current balance
+      // High and Low are the same as balance for simplicity (or could be min/max if we had intraday data)
+      const open = prevBalance;
+      const close = currentBalance;
+      const high = Math.max(open, close);
+      const low = Math.min(open, close);
+      
+      return {
+        ...item,
+        open,
+        high,
+        low,
+        close,
+        isBullish: close >= open
+      };
+    });
+  }, [data]);
+
+  // Draw candlestick chart
+  const drawChart = React.useCallback(() => {
+    if (!canvasRef.current || !candlestickData.length) return;
+
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    // Set canvas size
+    const container = containerRef.current;
+    if (container) {
+      const rect = container.getBoundingClientRect();
+      canvas.width = rect.width;
+      canvas.height = height;
+    }
+
+    const width = canvas.width;
+    const height_ = canvas.height;
+    const padding = { top: 20, right: 50, bottom: 40, left: 90 };
+    const chartWidth = width - padding.left - padding.right;
+    const chartHeight = height_ - padding.top - padding.bottom;
+
+    // Clear canvas
+    ctx.clearRect(0, 0, width, height_);
+
+    // Get price range
+    const minPrice = yAxisConfig.domain[0];
+    const maxPrice = yAxisConfig.domain[1];
+    const priceRange = maxPrice - minPrice;
+
+    // Draw background grid
+    ctx.strokeStyle = 'rgba(0, 0, 0, 0.1)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([4, 8]);
+
+    // Horizontal grid lines
+    yAxisConfig.ticks.forEach((tick) => {
+      const y = padding.top + chartHeight - ((tick - minPrice) / priceRange) * chartHeight;
+      ctx.beginPath();
+      ctx.moveTo(padding.left, y);
+      ctx.lineTo(width - padding.right, y);
+      ctx.stroke();
+    });
+
+    ctx.setLineDash([]);
+
+    // Draw Y-axis labels
+    ctx.fillStyle = '#6b7280';
+    ctx.font = '11px system-ui';
+    ctx.textAlign = 'right';
+    yAxisConfig.ticks.forEach((tick) => {
+      const y = padding.top + chartHeight - ((tick - minPrice) / priceRange) * chartHeight;
+      ctx.fillText(`$${tick.toFixed(0)}`, padding.left - 10, y + 4);
+    });
+
+    // Draw X-axis labels
+    ctx.textAlign = 'center';
+    const labelInterval = Math.max(1, Math.floor(candlestickData.length / 8));
+    candlestickData.forEach((item, index) => {
+      if (index % labelInterval === 0 || index === candlestickData.length - 1) {
+        const x = padding.left + (index / (candlestickData.length - 1)) * chartWidth;
+        ctx.fillText(item.day || '', x, height_ - padding.bottom / 2);
+      }
+    });
+
+    // Draw candlesticks
+    // Make candles even slimmer so they don't overlap and look clean
+    const candleWidth = (chartWidth / candlestickData.length) * 0.22;
+    const spacing = (chartWidth / candlestickData.length) * 0.78;
+
+    candlestickData.forEach((item, index) => {
+      const x = padding.left + (index / (candlestickData.length - 1)) * chartWidth - candleWidth / 2;
+
+      // Calculate Y positions
+      const openY = padding.top + chartHeight - ((item.open - minPrice) / priceRange) * chartHeight;
+      const closeY = padding.top + chartHeight - ((item.close - minPrice) / priceRange) * chartHeight;
+      const highY = padding.top + chartHeight - ((item.high - minPrice) / priceRange) * chartHeight;
+      const lowY = padding.top + chartHeight - ((item.low - minPrice) / priceRange) * chartHeight;
+
+      const isBullish = item.isBullish;
+      const color = isBullish ? 'rgba(34, 197, 94, 0.8)' : 'rgba(239, 68, 68, 0.8)';
+      const fillColor = isBullish ? 'rgba(34, 197, 94, 0.3)' : 'rgba(239, 68, 68, 0.3)';
+
+      // Draw wick
+      ctx.beginPath();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+      ctx.moveTo(x + candleWidth / 2, highY);
+      ctx.lineTo(x + candleWidth / 2, lowY);
+      ctx.stroke();
+
+      // Draw candle body
+      const bodyTop = Math.min(openY, closeY);
+      const bodyBottom = Math.max(openY, closeY);
+      const bodyHeight = Math.max(2, bodyBottom - bodyTop);
+
+      ctx.fillStyle = fillColor;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.5;
+
+      // Add glow effect
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 4;
+      ctx.fillRect(x, bodyTop, candleWidth, bodyHeight);
+      ctx.strokeRect(x, bodyTop, candleWidth, bodyHeight);
+      ctx.shadowBlur = 0;
+    });
+  }, [candlestickData, yAxisConfig, height]);
+
+  React.useEffect(() => {
+    drawChart();
+  }, [drawChart]);
+
+  // Handle window resize
+  React.useEffect(() => {
+    const handleResize = () => {
+      drawChart();
+    };
+
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, [drawChart]);
+
+  // Handle mouse move for tooltip
+  const handleMouseMove = (e) => {
+    if (!containerRef.current || !candlestickData.length) return;
+
+    const rect = containerRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    const padding = { left: 90, right: 50, top: 20, bottom: 40 };
+    const chartWidth = rect.width - padding.left - padding.right;
+    const chartHeight = rect.height - padding.top - padding.bottom;
+
+    // Only react when cursor is inside the chart area
+    const inX = x >= padding.left && x <= rect.width - padding.right;
+    const inY = y >= padding.top && y <= rect.height - padding.bottom;
+
+    if (inX && inY) {
+      const index = Math.min(
+        Math.floor(((x - padding.left) / chartWidth) * candlestickData.length),
+        candlestickData.length - 1
+      );
+      setHoveredIndex(index);
+
+      // Position tooltip using the cursor position; final transform will place it
+      // fully above and to the left of the cursor
+      setTooltipPos({ x, y });
+    } else {
+      setHoveredIndex(null);
+    }
+  };
+
+  const handleMouseLeave = () => {
+    setHoveredIndex(null);
+  };
+
+  return (
+    <div 
+      ref={containerRef}
+      className="relative w-full mb-6"
+      style={{ height: `${height}px` }}
+      onMouseMove={handleMouseMove}
+      onMouseLeave={handleMouseLeave}
+    >
+      <canvas
+        ref={canvasRef}
+        className="w-full h-full"
+        style={{ display: 'block' }}
+      />
+      
+      {/* Tooltip */}
+      {hoveredIndex !== null && candlestickData[hoveredIndex] && (
+        <div
+          className="absolute z-10 rounded-lg border bg-popover p-3 shadow-sm shadow-black/5 min-w-[150px] pointer-events-none"
+          style={{
+            left: `${tooltipPos.x}px`,
+            top: `${tooltipPos.y}px`,
+            // Shift fully to the left of the cursor and slightly above
+            transform: 'translate(-100%, -100%)',
+          }}
+        >
+          <div className="text-xs font-medium text-muted-foreground tracking-wide mb-2.5">
+            Day {candlestickData[hoveredIndex].day}
+          </div>
+          <div className="space-y-2 text-xs">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Open:</span>
+              <span className="font-semibold">${candlestickData[hoveredIndex].open.toLocaleString()}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">High:</span>
+              <span className="font-semibold text-green-600">${candlestickData[hoveredIndex].high.toLocaleString()}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Low:</span>
+              <span className="font-semibold text-red-600">${candlestickData[hoveredIndex].low.toLocaleString()}</span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Close:</span>
+              <span className={`font-semibold ${candlestickData[hoveredIndex].isBullish ? 'text-green-600' : 'text-red-600'}`}>
+                ${candlestickData[hoveredIndex].close.toLocaleString()}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
 export default function CashFlow() {
   const [timeframe, setTimeframe] = useState('30');
   const [scenarioAmount, setScenarioAmount] = useState('');
@@ -1730,87 +1974,11 @@ export default function CashFlow() {
               </div>
             ) : chartData && chartData.length > 0 ? (
               <>
-                <ChartContainer
-                  config={{
-                    balance: {
-                      label: 'Cash Flow Balance',
-                      color: 'rgb(59, 130, 246)',
-                    },
-                  }}
-                  className="h-80 w-full mb-6 [&_.recharts-curve.recharts-tooltip-cursor]:stroke-initial"
-                >
-                  <LineChart
-                    data={chartData}
-                    margin={{
-                      top: 5,
-                      right: 5,
-                      left: 5,
-                      bottom: 5,
-                    }}
-                  >
-                    <CartesianGrid
-                      strokeDasharray="4 8"
-                      stroke="rgb(var(--input))"
-                      strokeOpacity={1}
-                      horizontal={true}
-                      vertical={false}
-                    />
-                    <XAxis
-                      dataKey="day"
-                      axisLine={false}
-                      tickLine={false}
-                      tick={{ fontSize: 11, fill: 'rgb(var(--muted-foreground))' }}
-                      tickMargin={10}
-                      tickFormatter={(value) => {
-                        // Return the ordinal date directly (e.g., "30th", "31st", "5th")
-                        return value || '';
-                      }}
-                    />
-                    <YAxis
-                      axisLine={false}
-                      tickLine={false}
-                      tick={{ fontSize: 11, fill: 'rgb(var(--muted-foreground))' }}
-                      tickFormatter={(value) => `$${value.toFixed(0)}`}
-                      domain={yAxisConfig.domain}
-                      ticks={yAxisConfig.ticks}
-                      tickMargin={10}
-                    />
-                    <ChartTooltip
-                      content={({ active, payload, label }) => {
-                        if (active && payload && payload.length) {
-                          return (
-                            <div className="rounded-lg border bg-popover p-3 shadow-sm shadow-black/5 min-w-[150px]">
-                              <div className="text-xs font-medium text-muted-foreground tracking-wide mb-2.5">
-                                Day {label}
-                              </div>
-                              <div className="space-y-2">
-                                {payload.map((entry, index) => (
-                                  <div key={index} className="flex items-center gap-2 text-xs">
-                                    <div className="size-3.5 border-4 rounded-full bg-background" style={{ borderColor: entry.color }}></div>
-                                    <span className="text-muted-foreground">Balance:</span>
-                                    <span className="font-semibold text-popover-foreground">
-                                      ${typeof entry.value === 'number' ? entry.value.toLocaleString() : entry.value}
-                                    </span>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          );
-                        }
-                        return null;
-                      }}
-                      cursor={{ strokeDasharray: '3 3', stroke: 'rgb(var(--input))' }}
-                    />
-                    <Line
-                      dataKey="balance"
-                      type="monotone"
-                      stroke="rgb(59, 130, 246)"
-                      strokeWidth={2}
-                      dot={false}
-                      activeDot={{ r: 4, fill: 'rgb(59, 130, 246)' }}
-                    />
-                  </LineChart>
-                </ChartContainer>
+                <CandlestickChart
+                  data={chartData}
+                  yAxisConfig={yAxisConfig}
+                  height={320}
+                />
               </>
               ) : (
               <div className="flex items-center justify-center h-80">

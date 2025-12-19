@@ -29,8 +29,8 @@ const Bills = React.lazy(() => import('./Pages/Bills'));
 const Goals = React.lazy(() => import('./Pages/Goals'));
 const Analytics = React.lazy(() => import('./Pages/Analytics'));
 const NewAnalytics = React.lazy(() => import('./Pages/NewAnalytics'));
-const CashFlow = React.lazy(() => import('./Pages/CashFlow'));
-const Budget = React.lazy(() => import('./Pages/Budget'));
+// const Budget = React.lazy(() => import('./Pages/Budget')); // Replaced with BudgetDashboard
+const BudgetDashboard = React.lazy(() => import('./Pages/BudgetDashboard'));
 const Chat = React.lazy(() => import('./Pages/Chat'));
 const PlaidAccounts = React.lazy(() => import('./Pages/PlaidAccounts'));
 const Receipts = React.lazy(() => import('./Pages/Receipts'));
@@ -81,6 +81,7 @@ function App() {
           <Route path="/new-analytics/*" element={<AppLayout />} />
           <Route path="/cash-flow/*" element={<AppLayout />} />
           <Route path="/budget/*" element={<AppLayout />} />
+          <Route path="/budget-dashboard/*" element={<AppLayout />} />
           <Route path="/chat/*" element={<AppLayout />} />
           <Route path="/plaid-accounts/*" element={<AppLayout />} />
           <Route path="/receipts/*" element={<AppLayout />} />

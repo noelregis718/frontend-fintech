@@ -146,23 +146,23 @@ export default function RecentTransactions({ transactions }) {
       <CardContent className="flex-1 overflow-hidden flex flex-col min-h-0">
         <style dangerouslySetInnerHTML={{__html: `
           .recent-transactions-scroll::-webkit-scrollbar {
-            width: 12px;
-            height: 12px;
+            width: 10px;
+            height: 10px;
           }
           .recent-transactions-scroll::-webkit-scrollbar-track {
-            background: #f9fafb;
-            border-radius: 10px;
-            border: 1px solid #e5e7eb;
+            background: transparent;
+            border-radius: 9999px;
+            border: none;
           }
           .recent-transactions-scroll::-webkit-scrollbar-thumb {
             background: linear-gradient(180deg, #9ca3af 0%, #6b7280 100%);
-            border-radius: 10px;
-            border: 2px solid #f9fafb;
+            border-radius: 9999px;
+            border: 2px solid #ffffff;
             transition: all 0.3s ease;
           }
           .recent-transactions-scroll::-webkit-scrollbar-thumb:hover {
             background: linear-gradient(180deg, #6b7280 0%, #4b5563 100%);
-            border: 2px solid #f3f4f6;
+            border: 2px solid #e5e7eb;
             box-shadow: 0 2px 4px rgba(107, 114, 128, 0.3);
           }
           .recent-transactions-scroll::-webkit-scrollbar-thumb:active {
@@ -173,11 +173,14 @@ export default function RecentTransactions({ transactions }) {
           }
         `}} />
         <div 
-          className="recent-transactions-scroll overflow-x-auto overflow-y-auto flex-1 min-h-0"
+          className="recent-transactions-scroll overflow-x-hidden overflow-y-auto flex-1 min-h-0 w-full"
           style={{
             maxHeight: '230px',
             scrollbarWidth: 'thin',
-            scrollbarColor: '#9ca3af #f9fafb'
+            scrollbarColor: '#9ca3af transparent',
+            // Let the scrollbar sit in the right padding so content width stays constant
+            marginRight: '-12px',
+            paddingRight: '12px'
           }}
         >
           <Table>

@@ -81,33 +81,68 @@ export default function Budget({ transactions = [] }) {
 
   const progressColor = getProgressColor();
 
-  // Semi-circle SVG path calculation
-  // Semi-circle goes from left to right on top
-  const radius = 80;
-  const centerX = 100;
-  const centerY = 100;
+  // Calculate spending per budget category and get top 3
+  const topCategories = useMemo(() => {
+    if (!categories || categories.length === 0 || !transactions || transactions.length === 0) {
+      return [];
+    }
+
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+
+    // Filter current month transactions
+    const currentMonthTransactions = transactions.filter(tx => {
+      const txDate = new Date(tx.date || tx.createdAt);
+      return txDate >= startOfMonth && txDate <= endOfMonth;
+    });
+
+    // Calculate spending per category
+    const categorySpending = categories.map(cat => {
+      const categoryName = cat.name || cat.category || '';
+      const budgetAmount = parseFloat(cat.budgetAmount || cat.budget || cat.allocated || 0);
+      const transactionCategory = cat.transactionCategory || categoryName;
+
+      // Match transactions to this category
+      let spentAmount = 0;
+      currentMonthTransactions.forEach(tx => {
+        if (isTransferTransaction(tx)) return;
+        if (!isDebitTransaction(tx)) return;
+
+        const txCategory = (tx.category || tx.subcategory || tx.merchant_category || '').toLowerCase();
+        const txDescription = (tx.description || tx.name || '').toLowerCase();
+        const matchCategory = transactionCategory.toLowerCase();
+
+        // Check if transaction matches this budget category
+        const matches = 
+          txCategory.includes(matchCategory) ||
+          matchCategory.includes(txCategory) ||
+          txDescription.includes(matchCategory) ||
+          (cat.name && txCategory === cat.name.toLowerCase());
+
+        if (matches) {
+          const amountAbs = getTransactionAmountAbs(tx);
+          spentAmount += amountAbs;
+        }
+      });
+
+      return {
+        name: categoryName,
+        budget: budgetAmount,
+        spent: spentAmount
+      };
+    });
+
+    // Sort by budget amount (descending) and get top 3
+    return categorySpending
+      .filter(cat => cat.budget > 0) // Only include categories with budget
+      .sort((a, b) => b.budget - a.budget)
+      .slice(0, 3);
+  }, [categories, transactions]);
+
+  // Semi-circle SVG path (fixed path so progress always follows the same arc)
   const strokeWidth = 14;
-  
-  // Start point (left side)
-  const startX = 20;
-  const startY = 100;
-  
-  // Calculate end point based on percentage
-  // Arc angle goes from 180° (left) to 0° (right)
-  const startAngle = 180;
-  const percentageAngle = (percentage / 100) * 180;
-  const endAngle = startAngle - percentageAngle;
-  
-  // Convert to radians
-  const endAngleRad = (endAngle * Math.PI) / 180;
-  
-  // Calculate end point
-  const endX = centerX + radius * Math.cos(endAngleRad);
-  const endY = centerY + radius * Math.sin(endAngleRad);
-  
-  // For semi-circle arc, large arc flag is 0 (since it's less than 180°)
-  // Sweep flag: 1 for clockwise (from 180° to smaller angles going up)
-  const pathData = `M ${startX} ${startY} A ${radius} ${radius} 0 0 1 ${endX} ${endY}`;
+  const backgroundPath = 'M 20 100 A 80 80 0 0 1 180 100';
 
   // Loading state
   if (budgetLoading) {
@@ -168,6 +203,14 @@ export default function Budget({ transactions = [] }) {
     }).format(amount);
   };
 
+  // Get current month and year
+  const getCurrentMonthYear = () => {
+    const now = new Date();
+    const month = now.toLocaleString('en-US', { month: 'long' });
+    const year = now.getFullYear();
+    return `${month} ${year}`;
+  };
+
   return (
     <motion.div
       initial={{ opacity: 0, x: 20 }}
@@ -177,9 +220,14 @@ export default function Budget({ transactions = [] }) {
     >
       <Card className="border border-gray-200 shadow-sm h-full flex flex-col">
         <CardHeader className="pb-3 pt-4 px-4 flex-shrink-0">
-          <CardTitle className="text-lg font-semibold text-gray-900">
-            Budget
-          </CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-lg font-semibold text-gray-900">
+              Budget
+            </CardTitle>
+            <span className="text-xs font-medium text-gray-500">
+              {getCurrentMonthYear()}
+            </span>
+          </div>
         </CardHeader>
         
         <CardContent className="pt-2 pb-4 px-4 flex-1 flex flex-col items-center justify-center gap-3">
@@ -190,32 +238,51 @@ export default function Budget({ transactions = [] }) {
                 width="200"
                 height="120"
                 viewBox="0 0 200 120"
-                style={{ transform: 'translateY(-35px)' }}
               >
                 {/* Background semi-circle (full arc from left to right) */}
                 <path
-                  d="M 20 100 A 80 80 0 0 1 180 100"
+                  d={backgroundPath}
                   fill="none"
                   stroke="#E5E7EB"
                   strokeWidth={strokeWidth}
                   strokeLinecap="round"
                 />
-                {/* Progress semi-circle */}
+                {/* Progress semi-circle - same path, revealed by stroke dash */}
                 {percentage > 0 && (
                   <motion.path
-                    d={pathData}
+                    d={backgroundPath}
                     fill="none"
                     stroke={progressColor}
                     strokeWidth={strokeWidth}
                     strokeLinecap="round"
-                    initial={{ pathLength: 0 }}
-                    animate={{ pathLength: 1 }}
-                    transition={{ duration: 1, ease: "easeOut" }}
+                    pathLength="100"
+                    strokeDasharray="100"
+                    strokeDashoffset={100 - percentage}
                   />
                 )}
+                {/* Start value (left end) */}
+                <text
+                  x="20"
+                  y="118"
+                  textAnchor="middle"
+                  className="text-xs font-medium fill-gray-500"
+                  style={{ fontSize: '10px' }}
+                >
+                  0
+                </text>
+                {/* End value (right end) */}
+                <text
+                  x="180"
+                  y="118"
+                  textAnchor="middle"
+                  className="text-xs font-medium fill-gray-500"
+                  style={{ fontSize: '10px' }}
+                >
+                  100
+                </text>
               </svg>
-              {/* Center text in the middle of semi-circle (centered vertically in the arc) */}
-              <div className="absolute inset-0 flex items-center justify-center" style={{ transform: 'translateY(-15px)' }}>
+              {/* Center text in the middle of semi-circle */}
+              <div className="absolute inset-0 flex items-center justify-center">
                 <div className="text-center">
                   <div className="text-2xl font-bold" style={{ color: progressColor }}>
                     {percentage.toFixed(0)}%
@@ -238,14 +305,16 @@ export default function Budget({ transactions = [] }) {
             {/* Spent */}
             <div className="flex items-center justify-between">
               <span className="text-xs font-medium text-gray-600">Spent</span>
-              <span className="text-sm font-bold" style={{ color: progressColor }}>
-                {formatCurrency(spent)}
+              <div className="flex items-center gap-1">
+                <span className="text-sm font-bold" style={{ color: progressColor }}>
+                  {formatCurrency(spent)}
+                </span>
                 {overBudget && (
-                  <span className="text-xs text-red-600 ml-1">
+                  <span className="text-xs font-medium" style={{ color: '#EF4444' }}>
                     (Over by {formatCurrency(spent - totalBudget)})
                   </span>
                 )}
-              </span>
+              </div>
             </div>
 
             {/* Left to Spend */}
@@ -256,40 +325,35 @@ export default function Budget({ transactions = [] }) {
               </span>
             </div>
 
-            {/* Budget Review */}
-            <div className="pt-3 mt-2 border-t border-gray-200">
-              <div className="mb-2">
-                <span className="text-xs font-semibold text-gray-700 uppercase">Monthly Budget Review</span>
+            {/* Top 3 Budget Categories */}
+            {topCategories.length > 0 && (
+              <div className="pt-2.5 mt-2 border-t border-gray-200 space-y-2">
+                {topCategories.map((category, index) => {
+                  const categoryPercentage = category.budget > 0 
+                    ? Math.min((category.spent / category.budget) * 100, 100) 
+                    : 0;
+                  const categoryColor = categoryPercentage >= 100 
+                    ? '#EF4444' 
+                    : categoryPercentage >= 80 
+                    ? '#F59E0B' 
+                    : '#6B7280';
+
+                  return (
+                    <div key={index} className="flex items-center justify-between">
+                      <span className="text-xs font-medium text-gray-600">{category.name}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-gray-500">
+                          {formatCurrency(category.budget)}
+                        </span>
+                        <span className="text-xs font-semibold" style={{ color: categoryColor }}>
+                          {formatCurrency(category.spent)}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
-              <div className="text-xs leading-relaxed">
-                {overBudget ? (
-                  <p className="text-red-600 font-medium">
-                    ⚠️ You've exceeded your monthly budget by {formatCurrency(spent - totalBudget)}. 
-                    Review your spending and consider adjusting categories or reducing expenses to get back on track.
-                  </p>
-                ) : percentage >= 90 ? (
-                  <p className="text-amber-600 font-medium">
-                    ⚡ You've used {percentage.toFixed(0)}% of your monthly budget. Be mindful of your spending 
-                    for the rest of the month to stay within your limit.
-                  </p>
-                ) : percentage >= 80 ? (
-                  <p className="text-amber-600 font-medium">
-                    💡 You've spent {percentage.toFixed(0)}% of your monthly budget. You still have 
-                    {formatCurrency(remaining)} remaining. Monitor your expenses carefully.
-                  </p>
-                ) : percentage >= 50 ? (
-                  <p className="text-green-600 font-medium">
-                    ✓ Good progress! You've used {percentage.toFixed(0)}% of your monthly budget with 
-                    {formatCurrency(remaining)} left to spend. Keep tracking your expenses.
-                  </p>
-                ) : (
-                  <p className="text-green-600 font-medium">
-                    ✅ Great job! You're only {percentage.toFixed(0)}% through your monthly budget. 
-                    You have {formatCurrency(remaining)} remaining to spend this month.
-                  </p>
-                )}
-              </div>
-            </div>
+            )}
           </div>
         </CardContent>
       </Card>

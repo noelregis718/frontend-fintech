@@ -40,7 +40,7 @@ const menuItems = [
   { icon: DollarSign, label: 'Bills Manager', path: '/bills' },
   { icon: Target, label: 'Goal Buckets', path: '/goals' },
   { icon: ReceiptText, label: 'Receipt Capture', path: '/receipts' },
-  { icon: TrendingUp, label: 'Analytics', path: '/new-analytics' },
+  { icon: TrendingUp, label: 'Analytics', path: '/analytics' },
   { icon: User, label: 'User', path: '/user' },
 ];
 

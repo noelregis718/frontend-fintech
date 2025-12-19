@@ -7,10 +7,11 @@ const Dashboard = React.lazy(() => import('./Pages/Dashboard'));
 const Transactions = React.lazy(() => import('./Pages/Transactions'));
 const Bills = React.lazy(() => import('./Pages/Bills'));
 const Goals = React.lazy(() => import('./Pages/Goals'));
-const Analytics = React.lazy(() => import('./Pages/Analytics'));
 const NewAnalytics = React.lazy(() => import('./Pages/NewAnalytics'));
-const CashFlow = React.lazy(() => import('./Pages/CashFlow'));
-const Budget = React.lazy(() => import('./Pages/Budget'));
+const AnalyticsV2 = React.lazy(() => import('./Pages/AnalyticsV2'));
+const NewCashFlow = React.lazy(() => import('./Pages/NewCashFlow'));
+// const Budget = React.lazy(() => import('./Pages/Budget')); // Replaced with BudgetDashboard
+const BudgetDashboard = React.lazy(() => import('./Pages/BudgetDashboard'));
 const Chat = React.lazy(() => import('./Pages/Chat'));
 const PlaidAccounts = React.lazy(() => import('./Pages/PlaidAccounts'));
 const Receipts = React.lazy(() => import('./Pages/Receipts'));
@@ -31,13 +32,15 @@ const getComponentForPath = (pathname) => {
     case '/goals':
       return <Goals />;
     case '/analytics':
-      return <Analytics />;
+      return <AnalyticsV2 />;
     case '/new-analytics':
       return <NewAnalytics />;
     case '/cash-flow':
-      return <CashFlow />;
+      return <NewCashFlow />;
     case '/budget':
-      return <Budget />;
+      return <BudgetDashboard />;
+    case '/budget-dashboard':
+      return <BudgetDashboard />;
     case '/chat':
       return <Chat />;
     
