@@ -11,6 +11,7 @@ import { useFinancialDataContext } from '../contexts/FinancialDataContext';
 import { useBudget } from '../hooks/useBudget';
 import { BudgetService } from '../services/api/budgetService';
 import { BudgetAdjustmentModal } from '../components/budget/BudgetAdjustmentModal';
+import BudgetTopRow from '../components/budget/BudgetTopRow';
 import PageWrapper from '../components/layout/PageWrapper';
 import { toast } from 'react-hot-toast';
 import {
@@ -27,7 +28,8 @@ import {
   Globe, 
   Car, 
   TrendingUp,
-  Edit
+  Edit,
+  MoreVertical
 } from 'lucide-react';
 
 export default function BudgetDashboard() {
@@ -896,9 +898,10 @@ export default function BudgetDashboard() {
   return (
     <PageWrapper>
       <div className="space-y-6 p-6">
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Budget Details - Top Left */}
-          <Card className="border border-gray-200 shadow-sm bg-gradient-to-br from-blue-50 to-blue-100">
+        <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+          {/* Budget Details - Top Left (2 columns) */}
+          <div className="lg:col-span-2 h-full">
+            <Card className="border border-gray-200 shadow-sm bg-white h-full flex flex-col">
             <CardHeader className="pb-3 pt-4 px-4">
               {/* Header with back arrow, title, and date - Centered */}
               <div className="flex items-center justify-center gap-3 mb-4 relative">
@@ -936,315 +939,218 @@ export default function BudgetDashboard() {
               </div>
             </CardHeader>
             
-            <CardContent className="pt-1 pb-4 px-4">
-              <div className="flex items-center gap-4 mt-2">
-                {/* Pie Chart - Left Side (compact) */}
-                {pieChartData.length > 0 && (() => {
-                  const BASE_RADIUS = 20;
-                  const SIZE_INCREMENT = 8;
-                  const sortedData = [...pieChartData].filter(d => d.visitors > 0).sort((a, b) => a.visitors - b.visitors);
-                  const total = sortedData.reduce((sum, d) => sum + d.visitors, 0);
-
-                  if (total === 0 || sortedData.length === 0) {
-                    return (
-                      <div className="flex-shrink-0 flex items-center justify-center" style={{ width: '120px', height: '80px' }}>
-                        <div className="text-center">
-                          <div className="text-lg font-bold text-white">
-                            {formatCurrency(periodSpending)} spent
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  }
-
-                  return (
-                    <div className="flex-shrink-0">
-                      <PieChartContainer
-                        config={pieChartConfig}
-                        className="aspect-square w-[120px] [&_.recharts-text]:fill-white [&_.recharts-label]:fill-white"
-                      >
-                        <PieChart>
-                          <PieChartTooltip
-                            content={<PieChartTooltipContent nameKey="visitors" hideLabel />}
-                          />
-                          {sortedData.map((entry, index) => {
-                            const startAngle = total > 0 
-                              ? (sortedData.slice(0, index).reduce((sum, d) => sum + d.visitors, 0) / total) * 360
-                              : 0;
-                            const endAngle = total > 0
-                              ? (sortedData.slice(0, index + 1).reduce((sum, d) => sum + d.visitors, 0) / total) * 360
-                              : 0;
-
-                            return (
-                              <Pie
-                                key={`pie-${entry.category}-${index}`}
-                                data={[entry]}
-                                innerRadius={BASE_RADIUS}
-                                outerRadius={BASE_RADIUS + index * SIZE_INCREMENT}
-                                dataKey="visitors"
-                                cornerRadius={4}
-                                startAngle={startAngle}
-                                endAngle={endAngle}
-                              >
-                                <Cell key={`cell-${index}`} fill={entry.fill} />
-                                <LabelList
-                                  dataKey="visitors"
-                                  stroke="none"
-                                  fontSize={10}
-                                  fontWeight={600}
-                                  fill="white"
-                                  formatter={(value) => {
-                                    if (value > 0) {
-                                      return value.toString();
-                                    }
-                                    return '';
-                                  }}
-                                />
-                              </Pie>
-                            );
-                          })}
-                        </PieChart>
-                      </PieChartContainer>
-                    </div>
-                  );
-                })()}
-
-                {/* Budget Summary - Right Side */}
-                <div className="flex-1 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm text-gray-700">Recommended budget</span>
-                    <div className="flex items-center gap-1">
-                      <span className="text-sm font-semibold text-gray-900">
-                        {formatCurrency(totalBudget)}
-                      </span>
-                      <Edit 
-                        className="w-3 h-3 text-gray-500 cursor-pointer hover:text-gray-700 transition-colors" 
-                        onClick={() => setShowBudgetModal(true)}
+            <CardContent className="pt-4 pb-4 px-4 flex-grow flex flex-col">
+              <div className="flex items-center gap-8 mb-6">
+                {/* Left Side: Circular Progress - Always Display */}
+                <div className="flex-shrink-0 flex items-center justify-center" style={{ width: '180px', height: '180px' }}>
+                  <div className="relative w-full h-full flex items-center justify-center">
+                    <svg className="w-full h-full" viewBox="0 0 180 180">
+                      {/* Background circle */}
+                      <circle
+                        cx="90"
+                        cy="90"
+                        r="70"
+                        fill="none"
+                        stroke="#E5E7EB"
+                        strokeWidth="14"
                       />
+                      {/* Progress circle - filled based on percentage */}
+                      <circle
+                        cx="90"
+                        cy="90"
+                        r="70"
+                        fill="none"
+                        stroke="#3B82F6"
+                        strokeWidth="14"
+                        strokeDasharray={`${(percentage / 100) * 2 * Math.PI * 70} ${2 * Math.PI * 70}`}
+                        strokeLinecap="round"
+                        transform="rotate(-90 90 90)"
+                      />
+                    </svg>
+                    {/* Center Content */}
+                    <div className="absolute inset-0 flex flex-col items-center justify-center">
+                      <div className="text-2xl font-bold text-blue-600">
+                        {formatCurrency(periodSpending)}
+                      </div>
+                      <div className="text-xs text-gray-600">spent</div>
                     </div>
                   </div>
+                </div>
+
+                {/* Right Side: Budget Summary */}
+                <div className="flex-1 space-y-6">
+                  {/* Recommended Budget - Value on top, label below */}
                   <div className="flex items-center justify-between">
-                    <span className="text-sm text-gray-700">Spent</span>
-                    <span className="text-sm font-semibold text-gray-900">
-                      {formatCurrency(periodSpending)} ({percentage.toFixed(0)}%)
-                    </span>
+                    <div className="text-center flex-1">
+                      <div className="text-3xl font-bold text-blue-600">
+                        {formatCurrency(totalBudget)}
+                      </div>
+                      <div className="text-xs text-gray-600 mt-1">Recommended budget</div>
+                    </div>
+                    <Edit 
+                      className="w-4 h-4 text-gray-500 cursor-pointer hover:text-gray-700 transition-colors ml-2" 
+                      onClick={() => setShowBudgetModal(true)}
+                    />
+                  </div>
+
+                  {/* Spent - Value on top, label below */}
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-gray-900">
+                      {formatCurrency(periodSpending)} <span className="text-sm text-gray-500">({percentage.toFixed(0)}%)</span>
+                    </div>
+                    <div className="text-xs text-gray-600 mt-1">Spent</div>
                   </div>
                 </div>
               </div>
 
-              {/* Category Cards Grid */}
-              <div className="mt-6">
-                <div className="grid grid-cols-2 gap-3">
-                  {topCategoryCards.map((category, index) => {
-                    const categoryPercentage = category.budget > 0 
-                      ? Math.min((category.spent / category.budget) * 100, 100) 
-                      : 0;
-                    const isOverBudget = category.spent > category.budget;
-                    // Show over 100% if over budget
-                    const displayPercentage = isOverBudget 
-                      ? Math.min((category.spent / category.budget) * 100, 120) 
-                      : categoryPercentage;
-                    const progressBarColor = isOverBudget 
-                      ? (index === 1 ? '#F97316' : '#3B82F6') // Orange for coffee if over, blue for others
-                      : '#3B82F6'; // Blue for normal
-                    
-                    return (
-                      <div
-                        key={index}
-                        className="bg-white rounded-lg p-3 border border-white/50 shadow-sm relative"
-                      >
-                        {/* Percentage - Top Right (Spending percentage for time period) */}
-                        <div className="flex items-center justify-end mb-2">
-                          <span className="text-xs font-semibold text-gray-900">
-                            {category.budget > 0 ? category.percentage.toFixed(0) : 0}%
-                          </span>
-                        </div>
-                        
-                        {/* Category Name - Centered */}
-                        <div className="text-xs font-semibold text-gray-700 mb-1 text-center">
-                          {category.name}
-                        </div>
-                        
-                        {/* Spending Amount */}
-                        <div className="text-xs text-gray-600 mb-2 text-center">
-                          <span className="text-sm font-bold text-gray-900">
-                            {formatCurrency(category.spent)}
-                          </span>
-                          {' '}of {formatCurrency(category.budget)}
-                        </div>
-                        
-                        {/* Progress Bar */}
-                        <div className="w-full h-1 bg-gray-200 rounded-full overflow-hidden mt-1 relative">
-                          <div
-                            className="h-full rounded-full transition-all duration-300"
-                            style={{
-                              width: `${Math.min(displayPercentage, 100)}%`,
-                              backgroundColor: progressBarColor
-                            }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+              {/* Empty Space for User-Created Categories */}
+              <div className="flex-grow" />
             </CardContent>
           </Card>
+          </div>
 
-          {/* Line Graph - Top Right */}
-          <Card className="border border-gray-200 shadow-sm">
-            <CardHeader className="pb-3 pt-4 px-4">
-              <CardTitle className="text-lg font-semibold text-gray-900">
-                Spending Over {timePeriod === 'day' ? 'Day' : timePeriod === 'week' ? 'Week' : timePeriod === 'month' ? 'Month' : timePeriod === 'year' ? 'Year' : 'All Time'}
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="pt-2 pb-4 px-4">
-              <ChartContainer
-                config={{
-                  spending: {
-                    label: "Spending",
-                    color: "#3B82F6",
-                  },
-                }}
-                className="h-[300px] w-full [&_.recharts-cartesian-axis]:overflow-visible [&_.recharts-wrapper]:overflow-visible"
-              >
-                <LineChart
-                  accessibilityLayer
-                  data={lineGraphData}
-                  margin={{
-                    left: 4,
-                    right: 4,
-                    top: 4,
-                    bottom: 4,
-                  }}
-                >
-                  <CartesianGrid vertical={false} strokeDasharray="3 3" stroke="#E5E7EB" />
-                  <XAxis
-                    dataKey="day"
-                    tickLine={false}
-                    axisLine={false}
-                    tickMargin={8}
-                    stroke="#6B7280"
-                    style={{ fontSize: '12px' }}
-                    interval="preserveStartEnd"
-                  />
-                  <YAxis
-                    domain={yAxisDomain}
-                    ticks={yAxisTicks}
-                    tickLine={false}
-                    axisLine={false}
-                    tickMargin={8}
-                    stroke="#6B7280"
-                    style={{ fontSize: '12px' }}
-                    tickFormatter={(value) => `$${value}`}
-                    allowDecimals={false}
-                    width={50}
-                  />
-                  <ChartTooltip
-                    cursor={false}
-                    content={<ChartTooltipContent hideLabel formatter={(value) => formatCurrency(value)} />}
-                  />
-                  <Line
-                    dataKey="spending"
-                    type="bump"
-                    stroke="var(--color-spending, #3B82F6)"
-                    dot={false}
-                    strokeWidth={2}
-                    filter="url(#spending-line-glow)"
-                  />
-                  <defs>
-                    <filter
-                      id="spending-line-glow"
-                      x="-20%"
-                      y="-20%"
-                      width="140%"
-                      height="140%"
-                    >
-                      <feGaussianBlur stdDeviation="10" result="blur" />
-                      <feComposite in="SourceGraphic" in2="blur" operator="over" />
-                    </filter>
-                  </defs>
-                </LineChart>
-              </ChartContainer>
-            </CardContent>
-          </Card>
+          {/* Budget Top Row - Top Right (2 columns) */}
+          <div className="lg:col-span-2">
+            <BudgetTopRow 
+              userProfile={null}
+              backendBudget={budget}
+              backendSummary={null}
+              summaryApiData={null}
+              transactions={transactions}
+              bills={null}
+            />
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Spending Distribution - Bottom Left */}
-          <Card className="border border-gray-200 shadow-sm">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Habit Loop Cards - Bottom Left */}
+          <Card className="bg-white border border-gray-200 shadow-sm lg:col-span-1">
             <CardHeader className="pb-3 pt-4 px-4">
               <CardTitle className="text-lg font-semibold text-gray-900">
-                Spending Distribution
+                Habit Loop Cards
               </CardTitle>
             </CardHeader>
-            <CardContent className="pt-2 pb-4 px-4">
-              <div className="flex items-center justify-center">
-                <DonutChart
-                  data={donutChartData}
-                  size={250}
-                  strokeWidth={30}
-                  centerContent={
-                    <div className="text-center">
-                      <div className="text-2xl font-bold text-gray-900">
-                        {formatCurrency(totalDonutValue)}
-                      </div>
-                      <div className="text-xs text-gray-500 mt-1">
-                        Budget Spent
-                      </div>
+            <CardContent className="pt-2 pb-4 px-4 space-y-4">
+              {/* Habit Card 1 */}
+              <div className="bg-white rounded-lg p-4 border border-gray-200">
+                <h3 className="text-sm font-bold text-gray-900 uppercase tracking-wide mb-2">
+                  Late Nights &gt; Delivery &gt; $51.2mo
+                </h3>
+                <p className="text-xs text-gray-600">Impact: ~7 Days to Exit</p>
+              </div>
+
+              {/* Behavior Stability Scores */}
+              <div className="border-t border-gray-200 pt-4">
+                <h3 className="text-sm font-semibold text-gray-900 mb-3">Behavior Stability Scores</h3>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-gray-600">Income Reliability</span>
+                    <div className="flex items-center gap-1">
+                      <div className="w-2 h-2 rounded-full bg-blue-500"></div>
+                      <span className="text-xs text-gray-900">Stable</span>
                     </div>
-                  }
-                />
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-gray-600">Spend Volatility</span>
+                    <div className="flex items-center gap-1">
+                      <div className="w-2 h-2 rounded-full bg-orange-500"></div>
+                      <span className="text-xs text-gray-900">High</span>
+                    </div>
+                  </div>
+                </div>
               </div>
             </CardContent>
           </Card>
 
-          {/* Latest Expenses - Bottom Right */}
-          <Card className="border border-gray-200 shadow-sm">
-            <CardHeader className="pb-3 pt-4 px-4">
+          {/* All Budgets - Bottom Right */}
+          <Card className="border border-gray-200 shadow-sm lg:col-span-2">
+            <CardHeader className="pb-3 pt-4 px-4 flex flex-row items-center justify-between space-y-0">
               <CardTitle className="text-lg font-semibold text-gray-900">
-                Latest Expenses
+                All Budgets
               </CardTitle>
+              <button className="flex items-center gap-1 bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm font-medium px-3 py-1.5 rounded-md transition-colors">
+                <span>+</span> create budget
+              </button>
             </CardHeader>
+            <div className="px-4 pb-2">
+              <p className="text-sm text-gray-600 font-medium">Current</p>
+            </div>
             <CardContent className="pt-2 pb-4 px-4">
-              <div className="overflow-x-auto">
-                <div 
-                  className="overflow-y-auto max-h-[300px] [&::-webkit-scrollbar]:w-2 [&::-webkit-scrollbar-track]:bg-gray-100 [&::-webkit-scrollbar-thumb]:bg-gray-300 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:hover:bg-gray-400"
-                  style={{
-                    scrollbarWidth: 'thin',
-                    scrollbarColor: '#CBD5E1 #F1F5F9'
-                  }}
-                >
-                  <table className="w-full">
-                    <thead className="sticky top-0 bg-white z-10">
-                      <tr className="border-b border-gray-200">
-                        <th className="text-left text-xs font-semibold text-gray-600 py-2 px-2">Date</th>
-                        <th className="text-left text-xs font-semibold text-gray-600 py-2 px-2">Budget</th>
-                        <th className="text-left text-xs font-semibold text-gray-600 py-2 px-2">Description</th>
-                        <th className="text-right text-xs font-semibold text-gray-600 py-2 px-2">Amount</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {latestExpenses.length > 0 ? (
-                        latestExpenses.map((expense, index) => (
-                          <tr key={index} className="border-b border-gray-100 last:border-0">
-                            <td className="text-xs text-gray-600 py-2 px-2">{expense.date}</td>
-                            <td className="text-xs text-gray-600 py-2 px-2">{expense.category}</td>
-                            <td className="text-sm text-gray-900 py-2 px-2">{expense.description}</td>
-                            <td className="text-sm font-semibold text-gray-900 py-2 px-2 text-right">
-                              {formatCurrency(expense.amount)}
-                            </td>
-                          </tr>
-                        ))
-                      ) : (
-                        <tr>
-                          <td colSpan="4" className="text-center text-gray-500 py-8">
-                            No expenses found
-                          </td>
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                {/* Budget Item 1 */}
+                <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 relative flex flex-col">
+                  <button className="absolute top-3 right-3 text-gray-400 hover:text-gray-600">
+                    <MoreVertical className="w-4 h-4" />
+                  </button>
+                  <p className="text-sm font-semibold text-gray-900 mb-4 text-left pr-6">Workshop 1</p>
+                  <div className="relative w-20 h-20 mx-auto mb-3 flex-shrink-0">
+                    <svg className="w-full h-full" viewBox="0 0 100 100">
+                      <circle cx="50" cy="50" r="45" fill="none" stroke="#E5E7EB" strokeWidth="8" />
+                      <circle cx="50" cy="50" r="45" fill="none" stroke="#06B6D4" strokeWidth="8" strokeDasharray="259.2 282.7" transform="rotate(-90 50 50)" strokeLinecap="round" />
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center">
+                      <span className="text-sm font-bold text-blue-600">$51.89</span>
+                      <span className="text-[10px] text-gray-500">of $60.00</span>
+                    </div>
+                  </div>
+                  <p className="text-[10px] text-gray-500 text-center mt-auto">Event | JUNE 22</p>
+                </div>
+
+                {/* Budget Item 2 */}
+                <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 relative flex flex-col">
+                  <button className="absolute top-3 right-3 text-gray-400 hover:text-gray-600">
+                    <MoreVertical className="w-4 h-4" />
+                  </button>
+                  <p className="text-sm font-semibold text-gray-900 mb-4 text-left pr-6">Alumni Banquet</p>
+                  <div className="relative w-20 h-20 mx-auto mb-3 flex-shrink-0">
+                    <svg className="w-full h-full" viewBox="0 0 100 100">
+                      <circle cx="50" cy="50" r="45" fill="none" stroke="#E5E7EB" strokeWidth="8" />
+                      <circle cx="50" cy="50" r="45" fill="none" stroke="#06B6D4" strokeWidth="8" strokeDasharray="199.8 282.7" transform="rotate(-90 50 50)" strokeLinecap="round" />
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center">
+                      <span className="text-sm font-bold text-blue-600">$190.72</span>
+                      <span className="text-[10px] text-gray-500">of $300.00</span>
+                    </div>
+                  </div>
+                  <p className="text-[10px] text-gray-500 text-center mt-auto">Event | JUNE 22</p>
+                </div>
+
+                {/* Budget Item 3 */}
+                <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 relative flex flex-col">
+                  <button className="absolute top-3 right-3 text-gray-400 hover:text-gray-600">
+                    <MoreVertical className="w-4 h-4" />
+                  </button>
+                  <p className="text-sm font-semibold text-gray-900 mb-4 text-left pr-6">Moes S.Night</p>
+                  <div className="relative w-20 h-20 mx-auto mb-3 flex-shrink-0">
+                    <svg className="w-full h-full" viewBox="0 0 100 100">
+                      <circle cx="50" cy="50" r="45" fill="none" stroke="#E5E7EB" strokeWidth="8" />
+                      <circle cx="50" cy="50" r="45" fill="none" stroke="#06B6D4" strokeWidth="8" strokeDasharray="43.4 282.7" transform="rotate(-90 50 50)" strokeLinecap="round" />
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center">
+                      <span className="text-sm font-bold text-blue-600">$5.52</span>
+                      <span className="text-[10px] text-gray-500">of $40.00</span>
+                    </div>
+                  </div>
+                  <p className="text-[10px] text-gray-500 text-center mt-auto">Event | JUNE 22</p>
+                </div>
+
+                {/* Budget Item 4 */}
+                <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 relative flex flex-col">
+                  <button className="absolute top-3 right-3 text-gray-400 hover:text-gray-600">
+                    <MoreVertical className="w-4 h-4" />
+                  </button>
+                  <p className="text-sm font-semibold text-gray-900 mb-4 text-left pr-6">Meeting 7/31</p>
+                  <div className="relative w-20 h-20 mx-auto mb-3 flex-shrink-0">
+                    <svg className="w-full h-full" viewBox="0 0 100 100">
+                      <circle cx="50" cy="50" r="45" fill="none" stroke="#E5E7EB" strokeWidth="8" />
+                      <circle cx="50" cy="50" r="45" fill="none" stroke="#06B6D4" strokeWidth="8" strokeDasharray="110.9 282.7" transform="rotate(-90 50 50)" strokeLinecap="round" />
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center">
+                      <span className="text-sm font-bold text-blue-600">$8.72</span>
+                      <span className="text-[10px] text-gray-500">of $25.00</span>
+                    </div>
+                  </div>
+                  <p className="text-[10px] text-gray-500 text-center mt-auto">Event | JUNE 22</p>
                 </div>
               </div>
             </CardContent>

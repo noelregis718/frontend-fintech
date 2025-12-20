@@ -54,6 +54,7 @@ import { useDataRefresh } from '../hooks/useDataRefresh';
 import PageWrapper from '../components/layout/PageWrapper';
 import AIScenarioPlanningBox from '../components/ai/AIScenarioPlanningBox';
 import BudgetAdjustmentModal from '../components/budget/BudgetAdjustmentModal';
+import BudgetTopRow from '../components/budget/BudgetTopRow';
 import { createPortal } from 'react-dom';
 import { toast } from 'react-hot-toast';
 import { InsightsService } from '../services/api/insightsService';
@@ -3968,87 +3969,14 @@ export default function Budget() {
                     animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35, delay: 0.05 }}
           >
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              {(() => {
-                // Get values from backend - prioritize summaryApiData, then backendSummary
-                const totalBudget = summaryApiData?.totalBudget || 
-                                  summaryApiData?.budget?.totalBudget ||
-                                  parseFloat(backendSummary?.totalBudget || backendBudget?.totalAmount || backendBudget?.amount || 0);
-                
-                const totalSpent = summaryApiData?.totalSpent || 
-                                 summaryApiData?.budget?.totalSpent ||
-                                 parseFloat(backendSummary?.totalSpent || 0);
-                
-                const remaining = summaryApiData?.remaining || 
-                                 summaryApiData?.budget?.remaining ||
-                                 parseFloat(backendSummary?.remaining || (totalBudget - totalSpent));
-                
-                const percentageUsed = summaryApiData?.percentageUsed || 
-                                      summaryApiData?.budget?.percentageUsed ||
-                                      (totalBudget > 0 ? (totalSpent / totalBudget) * 100 : 0);
-
-                return [
-                  {
-                    id: 'totalBudget',
-                    label: 'Total Budget',
-                    value: totalBudget,
-                    icon: <DollarSign className="w-6 h-6 text-blue-500" />,
-                    bg: 'bg-blue-500/10',
-                    format: 'currency'
-                  },
-                  {
-                    id: 'totalSpent',
-                    label: 'Total Spent',
-                    value: totalSpent,
-                    icon: <TrendingDown className="w-6 h-6 text-red-500" />,
-                    bg: 'bg-red-500/10',
-                    format: 'currency'
-                  },
-                  {
-                    id: 'remaining',
-                    label: 'Remaining',
-                    value: remaining,
-                    icon: <Calendar className="w-6 h-6 text-purple-500" />,
-                    bg: 'bg-purple-500/10',
-                    format: 'currency',
-                    isNegative: remaining < 0
-                  },
-                  {
-                    id: 'percentageUsed',
-                    label: 'Percentage Used',
-                    value: percentageUsed,
-                    icon: <BarChart3 className="w-6 h-6 text-orange-500" />,
-                    bg: 'bg-orange-500/10',
-                    format: 'percentage'
-                  }
-                ].map((card) => {
-                  const safeValue = card.value === null ? null : (Number.isFinite(card.value) ? card.value : 0);
-                  return (
-                    <Card key={card.id} className="p-6 border-border">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <p className="text-sm text-muted-foreground">{card.label}</p>
-                          <h3 className={`text-2xl font-bold mt-1 ${
-                            card.isNegative ? 'text-red-600' : 'text-foreground'
-                          }`}>
-                            {safeValue === null ? (
-                              <Loader2 className="w-6 h-6 animate-spin text-blue-500" />
-                            ) : card.format === 'percentage' ? (
-                              `${safeValue.toFixed(0)}%`
-                            ) : (
-                              `$${formatCurrency(Math.abs(safeValue))}`
-                            )}
-                          </h3>
-                        </div>
-                        <div className={`w-12 h-12 rounded-full ${card.bg} flex items-center justify-center`}>
-                          {card.icon}
-                        </div>
-                      </div>
-                    </Card>
-                  );
-                });
-              })()}
-                    </div>
+            <BudgetTopRow 
+              userProfile={userProfile}
+              backendBudget={backendBudget}
+              backendSummary={backendSummary}
+              summaryApiData={summaryApiData}
+              transactions={transactions}
+              bills={bills}
+            />
           </motion.div>
 
           <motion.div

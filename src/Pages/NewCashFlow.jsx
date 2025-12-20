@@ -7,9 +7,12 @@ import { useGoals } from "../hooks/useGoals";
 import { useTransactions } from "../hooks/useTransactions";
 import { useBills } from "../hooks/useBills";
 import { motion } from "framer-motion";
-import { Loader2, AlertCircle, TrendingUp, ArrowUpRight, ArrowDownRight } from "lucide-react";
+import { Loader2, AlertCircle, TrendingUp, ArrowUpRight, ArrowDownRight, Clock, CheckCircle2, XCircle } from "lucide-react";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip } from "recharts";
-import InlineCalendar from "../components/dashboard/InlineCalendar";
+import BasicDatePicker from "../components/ui/calendar-1";
+import { AnimatedRadialChart } from "../components/ui/animated-radial-chart";
+import { getTransactionAmountAbs, isDebitTransaction, isTransferTransaction } from "../utils/transactionClassification";
+import { format } from "date-fns";
 
 // Helper to format currency safely
 const formatCurrency = (value) => {
@@ -289,7 +292,123 @@ const GoalsAndSavings = ({ goals, transactions }) => {
   );
 };
 
-const DynogressAndImpact = ({ forecastData }) => {
+const CategoryBreakdown = ({ transactions = [] }) => {
+  // Calculate category spending from transactions (last 30 days)
+  const categoryData = useMemo(() => {
+    if (!transactions || transactions.length === 0) return { totalExpenses: 0, maxExpenses: 0, recentTransactions: [] };
+
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    
+    const recentTx = transactions.filter(tx => {
+      const txDate = new Date(tx.date || tx.createdAt);
+      return txDate >= thirtyDaysAgo && !isTransferTransaction(tx) && isDebitTransaction(tx);
+    });
+
+    // Calculate total expenses
+    const totalExpenses = recentTx.reduce((sum, tx) => {
+      return sum + getTransactionAmountAbs(tx);
+    }, 0);
+
+    // Calculate max value for speedometer (use 1.2x of total for better visualization, or minimum 1000)
+    const maxExpenses = Math.max(totalExpenses * 1.2, 1000);
+
+    // Get recent transactions with status
+    const recentTransactions = recentTx
+      .sort((a, b) => new Date(b.date || b.createdAt) - new Date(a.date || a.createdAt))
+      .slice(0, 3)
+      .map(tx => ({
+        date: tx.date || tx.createdAt,
+        amount: getTransactionAmountAbs(tx),
+        description: tx.description || tx.merchantName || tx.name || 'Transaction',
+        status: tx.status || (tx.pending ? 'pending' : 'confirmed')
+      }));
+
+    return { totalExpenses, maxExpenses, recentTransactions };
+  }, [transactions]);
+
+  const getStatusInfo = (status) => {
+    const normalized = (status || '').toLowerCase();
+    if (normalized === 'pending') {
+      return { label: 'Pending', color: 'bg-orange-100 text-orange-700', icon: Clock, iconColor: 'text-orange-500' };
+    }
+    if (normalized === 'confirmed' || normalized === 'posted' || normalized === 'cleared') {
+      return { label: 'Confirmed', color: 'bg-green-100 text-green-700', icon: CheckCircle2, iconColor: 'text-green-500' };
+    }
+    if (normalized === 'rejected' || normalized === 'declined' || normalized === 'failed') {
+      return { label: 'Rejected', color: 'bg-red-100 text-red-700', icon: XCircle, iconColor: 'text-red-500' };
+    }
+    return { label: 'Confirmed', color: 'bg-green-100 text-green-700', icon: CheckCircle2, iconColor: 'text-green-500' };
+  };
+
+  return (
+    <Card className="bg-white/90 border-purple-100 shadow-sm rounded-[24px]">
+      <CardHeader className="pb-3 px-6 pt-6">
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-base font-bold text-slate-800">
+            Category Breakdown
+          </CardTitle>
+          <span className="text-xs text-slate-500 font-medium">Last 30</span>
+        </div>
+      </CardHeader>
+      <CardContent className="px-6 pb-6 space-y-6">
+        {/* Total Expenses */}
+        <div>
+          <div className="text-xs text-slate-500 font-medium mb-1">Total Expenses</div>
+          <div className="text-2xl font-bold text-slate-800">
+            {formatCurrency(categoryData.totalExpenses)}
+          </div>
+        </div>
+
+        {/* Animated Radial Chart (Speedometer) */}
+        {categoryData.totalExpenses > 0 ? (
+          <div className="flex flex-col items-center">
+            <AnimatedRadialChart
+              value={Math.min((categoryData.totalExpenses / categoryData.maxExpenses) * 100, 100)}
+              size={220}
+              strokeWidth={24}
+              showLabels={true}
+              duration={1.5}
+            />
+          </div>
+        ) : (
+          <div className="flex items-center justify-center h-48 text-sm text-slate-400">
+            No transaction data available
+          </div>
+        )}
+
+        {/* Recent Transactions */}
+        {categoryData.recentTransactions.length > 0 && (
+          <div className="space-y-3 pt-4 border-t border-slate-200">
+            {categoryData.recentTransactions.map((tx, index) => {
+              const statusInfo = getStatusInfo(tx.status);
+              const StatusIcon = statusInfo.icon;
+              const monthYear = format(new Date(tx.date), "MMM, yyyy");
+              
+              return (
+                <div key={index} className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <StatusIcon className={`w-4 h-4 ${statusInfo.iconColor}`} />
+                    <div>
+                      <div className="text-xs font-medium text-slate-800">
+                        {monthYear} ({formatCurrency(tx.amount)})
+                      </div>
+                    </div>
+                  </div>
+                  <span className={`inline-flex items-center px-2 py-1 rounded-full text-[10px] font-medium ${statusInfo.color}`}>
+                    {statusInfo.label}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+};
+
+const DynogressAndImpact = ({ forecastData, transactions = [] }) => {
   const baseForecast = forecastData?.forecasts?.base || {};
   const summary = baseForecast.summary || forecastData?.summary || {};
   const runway = baseForecast.runway || {};
@@ -298,7 +417,9 @@ const DynogressAndImpact = ({ forecastData }) => {
   const finalBalance = Number(summary.finalBalance ?? forecastData?.predictedBalance ?? 0);
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <CategoryBreakdown transactions={transactions} />
+
       <Card className="bg-white/90 border-purple-100 shadow-sm rounded-[24px]">
         <CardHeader className="pb-3 px-6 pt-6">
           <CardTitle className="flex items-center justify-between text-base font-bold text-slate-800">
@@ -335,17 +456,7 @@ const DynogressAndImpact = ({ forecastData }) => {
         </CardContent>
       </Card>
 
-      <Card className="bg-white/90 border-purple-100 shadow-sm rounded-[24px] overflow-hidden">
-        <CardHeader className="pb-3 px-6 pt-6">
-          <CardTitle className="text-sm font-bold text-slate-800">
-            So What Impact
-          </CardTitle>
-          <div className="text-[10px] text-slate-500 font-medium uppercase tracking-widest">Daily Breakdown</div>
-        </CardHeader>
-        <CardContent className="px-4 pb-4">
-          <InlineCalendar />
-        </CardContent>
-      </Card>
+      <BasicDatePicker forecastData={forecastData} />
     </div>
   );
 };
@@ -450,7 +561,7 @@ export default function NewCashFlow() {
             </Card>
           </div>
 
-          <DynogressAndImpact forecastData={forecastData} />
+          <DynogressAndImpact forecastData={forecastData} transactions={transactions} />
         </div>
       )}
     </PageWrapper>

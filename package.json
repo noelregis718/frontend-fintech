@@ -18,6 +18,7 @@
     "test-postman": "node test-postman-connection.js"
   },
   "dependencies": {
+    "@ark-ui/react": "^5.30.0",
     "@radix-ui/react-dialog": "^1.1.15",
     "@radix-ui/react-scroll-area": "^1.2.10",
     "@radix-ui/react-slot": "^1.2.4",
@@ -31,6 +32,7 @@
     "d3": "^7.9.0",
     "d3-delaunay": "^6.0.4",
     "date-fns": "^4.1.0",
+    "dotenv": "^17.2.3",
     "framer-motion": "^12.23.12",
     "lodash-es": "^4.17.21",
     "lucide-react": "^0.379.0",
