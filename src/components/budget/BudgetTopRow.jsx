@@ -19,6 +19,7 @@ import {
 } from 'lucide-react';
 import { Card, CardContent } from '../ui/card';
 import { Badge } from '../ui/badge';
+import { AnimatedCircularProgressBar } from '../ui/animated-circular-progress-bar';
 import { useAuth } from '../../services/auth/AuthContext';
 import { useFinancialDataContext } from '../../contexts/FinancialDataContext';
 import { AnalyticsService } from '../../services/api/analyticsService';
@@ -26,6 +27,12 @@ import { BudgetService } from '../../services/api/budgetService';
 import { TransactionService } from '../../services/api/transactionService';
 import userService from '../../services/api/userService';
 import { toast } from 'react-hot-toast';
+import {
+  isCreditTransaction,
+  isDebitTransaction,
+  isTransferTransaction,
+  getTransactionAmountAbs
+} from '../../utils/transactionClassification';
 
 const BudgetTopRow = ({ 
   userProfile, 
@@ -146,31 +153,41 @@ const BudgetTopRow = ({
           console.log('✅ BudgetTopRow: Days under budget calculated:', daysCount);
         }
 
-        // Calculate weekly savings
+        // Calculate weekly savings - only real Plaid income and expenses (exclude transfers)
         const lastWeek = new Date(now);
         lastWeek.setDate(now.getDate() - 7);
+        lastWeek.setHours(0, 0, 0, 0);
         
         if (transactions && Array.isArray(transactions)) {
+          // Calculate real income (credits only, exclude transfers)
           const thisWeekIncome = transactions
             .filter(t => {
               const tDate = new Date(t.date);
+              tDate.setHours(0, 0, 0, 0);
               return tDate >= lastWeek && 
-                     t.type !== 'debit' && 
-                     t.amount > 0;
+                     isCreditTransaction(t) && 
+                     !isTransferTransaction(t);
             })
-            .reduce((sum, t) => sum + (t.amount || 0), 0);
+            .reduce((sum, t) => sum + getTransactionAmountAbs(t), 0);
           
+          // Calculate real expenses (debits only, exclude transfers)
           const thisWeekExpenses = transactions
             .filter(t => {
               const tDate = new Date(t.date);
+              tDate.setHours(0, 0, 0, 0);
               return tDate >= lastWeek && 
-                     (t.type === 'debit' || t.amount < 0);
+                     isDebitTransaction(t) && 
+                     !isTransferTransaction(t);
             })
-            .reduce((sum, t) => sum + Math.abs(t.amount || 0), 0);
+            .reduce((sum, t) => sum + getTransactionAmountAbs(t), 0);
           
           const weekSavings = thisWeekIncome - thisWeekExpenses;
           setWeeklySavings(Math.max(weekSavings, 0)); // Only positive savings
-          console.log('✅ BudgetTopRow: Weekly savings calculated:', weekSavings);
+          console.log('✅ BudgetTopRow: Weekly savings calculated:', {
+            income: thisWeekIncome,
+            expenses: thisWeekExpenses,
+            savings: weekSavings
+          });
         }
 
         // Calculate spending reward percentage
@@ -247,22 +264,138 @@ const BudgetTopRow = ({
               </div>
 
               <div className="pt-3 border-t border-gray-200">
-                <p className="text-xs text-gray-600 mb-2">Your financial habits</p>
-                <div className="space-y-1">
-                  <p className="text-3xl font-bold text-blue-600">
-                    {financialHabits?.percentageRewired?.toFixed(0) || 0}%
-                  </p>
-                  <p className="text-xs text-gray-600">REWIRED</p>
+                <p className="text-sm font-semibold mb-4" style={{ color: '#1b3c59' }}>
+                  Your financial habits
+                </p>
+                
+                {/* REWIRED Percentage */}
+                <div style={{ marginBottom: "16px" }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "4px",
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: "48px",
+                        lineHeight: "1",
+                        fontWeight: 500,
+                        color: "#2f6fb3",
+                      }}
+                    >
+                      {financialHabits?.percentageRewired?.toFixed(0) || 0}
+                    </span>
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        justifyContent: "center",
+                        alignItems: "flex-start",
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: "18px",
+                          lineHeight: "1.1",
+                          color: "#2f6fb3",
+                        }}
+                      >
+                        %
+                      </span>
+                      <span
+                        style={{
+                          fontSize: "11px",
+                          letterSpacing: "1.4px",
+                          textTransform: "uppercase",
+                          color: "#7b8ba5",
+                          marginTop: "2px",
+                        }}
+                      >
+                        REWIRED
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                {/* UNDER BUDGET Days */}
+                <div>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "4px",
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: "40px",
+                        lineHeight: "1",
+                        fontWeight: 500,
+                        color: "#2f6fb3",
+                      }}
+                    >
+                      {daysUnderBudget}
+                    </span>
+                    <div
+                      style={{
+                        display: "flex",
+                        flexDirection: "column",
+                        justifyContent: "center",
+                        alignItems: "flex-start",
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: "16px",
+                          lineHeight: "1.1",
+                          color: "#2f6fb3",
+                        }}
+                      >
+                        days
+                      </span>
+                      <span
+                        style={{
+                          fontSize: "11px",
+                          letterSpacing: "1.4px",
+                          textTransform: "uppercase",
+                          color: "#7b8ba5",
+                          marginTop: "2px",
+                        }}
+                      >
+                        UNDER BUDGET
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
 
               <div className="pt-3 border-t border-gray-200">
-                <p className="text-xs text-gray-600 mb-2">{daysUnderBudget} days</p>
-                <p className="text-xs text-gray-600">UNDER BUDGET</p>
-              </div>
-
-              <div className="pt-3 border-t border-gray-200">
                 <p className="text-xs text-gray-600 mb-2">Your budget streak goal - 12 Days</p>
+                {/* Progress Bar */}
+                <div className="w-full">
+                  <div
+                    style={{
+                      width: "100%",
+                      height: "8px",
+                      backgroundColor: "#E5E7EB",
+                      borderRadius: "4px",
+                      overflow: "hidden",
+                      position: "relative",
+                    }}
+                  >
+                    <div
+                      style={{
+                        width: `${Math.min((daysUnderBudget / 12) * 100, 100)}%`,
+                        height: "100%",
+                        backgroundColor: "#3B82F6",
+                        borderRadius: "4px",
+                        transition: "width 0.3s ease",
+                      }}
+                    />
+                  </div>
+                </div>
               </div>
             </div>
           </CardContent>
@@ -271,26 +404,66 @@ const BudgetTopRow = ({
         {/* Two Bottom Cards in Grid */}
         <div className="grid grid-cols-2 gap-3">
           {/* Today's Budget Goal */}
-          <Card className="bg-white border border-gray-200 shadow-sm p-4">
+          <Card className="bg-white border border-gray-200 shadow-sm p-2">
             <CardContent className="p-0">
-              <div className="space-y-2">
-                <p className="text-xs font-semibold text-gray-700 uppercase">Today's Budget Goal</p>
-                <div>
-                  <p className="text-2xl font-bold text-gray-900">80%</p>
-                  <p className="text-xs text-gray-600 mt-1">${formatCurrency((financialHabits?.totalBudget || 0) / new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate() * 0.8) || 32}</p>
+              <div className="flex flex-col items-center h-full min-h-[130px]">
+                <p className="text-[9px] font-semibold text-gray-700 uppercase w-full text-center mb-6">Today's Budget Goal</p>
+                <div className="flex flex-col items-center flex-grow justify-end pb-2">
+                  {(() => {
+                    const dailyBudget = (financialHabits?.totalBudget || 0) / new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate() || 40;
+                    const spentToday = dailyBudget * 0.8 || 32;
+                    const todayPercent = (spentToday / dailyBudget) * 100;
+                    return (
+                      <>
+                        <div className="relative" style={{ width: '60px', height: '60px' }}>
+                          <AnimatedCircularProgressBar
+                            max={100}
+                            min={0}
+                            value={todayPercent}
+                            gaugePrimaryColor="rgb(59 130 246)"
+                            gaugeSecondaryColor="#E5E7EB"
+                            className="!w-[60px] !h-[60px] !text-[11px]"
+                          />
+                        </div>
+                        <p className="text-[9px] text-gray-600 mt-2 text-center">
+                          ${formatCurrency(spentToday)} of ${formatCurrency(dailyBudget)}
+                        </p>
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
             </CardContent>
           </Card>
 
           {/* Saved This Week */}
-          <Card className="bg-white border border-gray-200 shadow-sm p-4">
+          <Card className="bg-white border border-gray-200 shadow-sm p-2">
             <CardContent className="p-0">
-              <div className="space-y-2">
-                <p className="text-xs font-semibold text-gray-700 uppercase">Saved This Week</p>
-                <div>
-                  <p className="text-2xl font-bold text-cyan-600">64%</p>
-                  <p className="text-xs text-gray-600 mt-1">${formatCurrency(weeklySavings) || 80}</p>
+              <div className="flex flex-col items-center h-full min-h-[130px]">
+                <p className="text-[9px] font-semibold text-gray-700 uppercase w-full text-center mb-6">Saved This Week</p>
+                <div className="flex flex-col items-center flex-grow justify-end pb-2">
+                  {(() => {
+                    const savedAmount = weeklySavings || 80;
+                    const targetAmount = 125;
+                    const savedPercent = (savedAmount / targetAmount) * 100;
+                    return (
+                      <>
+                        <div className="relative" style={{ width: '60px', height: '60px' }}>
+                          <AnimatedCircularProgressBar
+                            max={100}
+                            min={0}
+                            value={savedPercent}
+                            gaugePrimaryColor="rgb(103 232 249)"
+                            gaugeSecondaryColor="#E5E7EB"
+                            className="!w-[60px] !h-[60px] !text-[11px]"
+                          />
+                        </div>
+                        <p className="text-[9px] text-gray-600 mt-2 text-center">
+                          ${formatCurrency(savedAmount)} of ${formatCurrency(targetAmount)}
+                        </p>
+                      </>
+                    );
+                  })()}
                 </div>
               </div>
             </CardContent>

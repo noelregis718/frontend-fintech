@@ -2,7 +2,10 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { DonutChart } from '../components/ui/donut-chart';
-import { LineChart, Line, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid } from 'recharts';
+import { LineChart, Line, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid, Legend } from 'recharts';
+import { CircularProgressbarWithChildren } from 'react-circular-progressbar';
+import 'react-circular-progressbar/dist/styles.css';
+import { AnimatedCircularProgressBar } from '../components/ui/animated-circular-progress-bar';
 import { PieChart, Pie, Cell, LabelList } from 'recharts';
 import { ChartContainer as PieChartContainer, ChartTooltip as PieChartTooltip, ChartTooltipContent as PieChartTooltipContent } from '../components/ui/pie-chart';
 import { ChartContainer, ChartTooltip, ChartTooltipContent } from '../components/ui/line-chart';
@@ -20,6 +23,7 @@ import {
   isTransferTransaction
 } from '../utils/transactionClassification';
 import { format } from 'date-fns';
+import { createPortal } from 'react-dom';
 import { 
   ArrowLeft, 
   Calendar, 
@@ -29,7 +33,9 @@ import {
   Car, 
   TrendingUp,
   Edit,
-  MoreVertical
+  MoreVertical,
+  Activity,
+  X
 } from 'lucide-react';
 
 export default function BudgetDashboard() {
@@ -41,6 +47,7 @@ export default function BudgetDashboard() {
   const [categorySpending, setCategorySpending] = useState([]);
   const [loadingSpending, setLoadingSpending] = useState(false);
   const [showBudgetModal, setShowBudgetModal] = useState(false);
+  const [showGraphModal, setShowGraphModal] = useState(false);
 
   // Fetch budget on mount
   useEffect(() => {
@@ -717,6 +724,103 @@ export default function BudgetDashboard() {
 
   const totalDonutValue = donutChartData.reduce((sum, item) => sum + item.value, 0);
 
+  // Category progress bars data for monthly budget - small circles
+  const categoryProgressBars = useMemo(() => {
+    if (!categories || categories.length === 0) return [];
+
+    const { start, end } = getDateRange;
+    
+    // Calculate spending per category (even if no transactions, show 0%)
+    const categorySpendingMap = new Map();
+    
+    if (transactions && transactions.length > 0) {
+      // Filter transactions by date range and budget categories
+      const filteredTransactions = transactions.filter(tx => {
+        const txDate = new Date(tx.date || tx.createdAt);
+        const inDateRange = txDate >= start && txDate <= end;
+        
+        if (!inDateRange) return false;
+        if (isTransferTransaction(tx)) return false;
+        if (!isDebitTransaction(tx)) return false;
+        
+        // Check if transaction matches budget category
+        if (budgetCategoryNames.length === 0) return false;
+        const txCategory = (tx.category || tx.merchantCategory || 'Uncategorized').toLowerCase().trim();
+        if (!txCategory || txCategory === 'uncategorized') return false;
+        
+        return budgetCategoryNames.some(budgetCat => {
+          const normalizedBudgetCat = budgetCat.toLowerCase().trim();
+          if (txCategory === normalizedBudgetCat) return true;
+          if (txCategory.includes(normalizedBudgetCat) || normalizedBudgetCat.includes(txCategory)) return true;
+          return false;
+        });
+      });
+
+      filteredTransactions.forEach(tx => {
+        const merchantName = String(tx.merchantName || tx.name || '').toLowerCase();
+        const isReceipt = Boolean(tx.isReceipt) || merchantName.includes('receipt');
+        const isExpense = isReceipt || isDebitTransaction(tx);
+        if (!isExpense) return;
+        
+        const amountAbs = getTransactionAmountAbs(tx);
+        if (amountAbs <= 0) return;
+        
+        const txCategory = (tx.category || 'Uncategorized').toLowerCase();
+        const currentSpent = categorySpendingMap.get(txCategory) || 0;
+        categorySpendingMap.set(txCategory, currentSpent + amountAbs);
+      });
+    }
+
+    // Map categories to progress bar data
+    const categoryColors = {
+      'housing': '#F59E0B', // Yellow
+      'health': '#EF4444', // Red
+      'groceries': '#3B82F6', // Blue
+      'entertainment': '#1F2937', // Dark grey
+      'other': '#06B6D4', // Cyan
+      'food': '#3B82F6',
+      'dining': '#3B82F6',
+      'coffee': '#8B5CF6',
+      'travel': '#10B981',
+      'taxi': '#3B82F6',
+      'transport': '#3B82F6',
+    };
+
+    const progressData = [];
+    
+    categories.forEach((cat) => {
+      const categoryName = (cat.name || cat.category || 'Uncategorized').toLowerCase();
+      const budgetAmount = parseFloat(cat.budgetAmount || cat.budget || cat.allocated || 0);
+      
+      if (budgetAmount > 0) {
+        const spentAmount = categorySpendingMap.get(categoryName) || 0;
+        const percentage = budgetAmount > 0 ? Math.min((spentAmount / budgetAmount) * 100, 100) : 0;
+        
+        // Get color based on category name
+        let color = '#6366F1'; // Default purple
+        for (const [key, value] of Object.entries(categoryColors)) {
+          if (categoryName.includes(key)) {
+            color = value;
+            break;
+          }
+        }
+        
+        progressData.push({
+          name: cat.name || cat.category || 'Uncategorized',
+          percentage: Math.round(percentage),
+          spent: spentAmount,
+          budget: budgetAmount,
+          color: color
+        });
+      }
+    });
+
+    // Sort by budget amount (or spending if available) and take top 5
+    return progressData
+      .sort((a, b) => (b.budget || 0) - (a.budget || 0))
+      .slice(0, 5);
+  }, [transactions, categories, getDateRange, budgetCategoryNames]);
+
   // Pie chart data for Budget Details
   const pieChartData = useMemo(() => {
     const colorMap = {
@@ -880,21 +984,6 @@ export default function BudgetDashboard() {
       });
   }, [transactions, categories, timePeriod]);
 
-  // Radial progress calculation
-  const radius = 80;
-  const centerX = 100;
-  const centerY = 100;
-  const strokeWidth = 14;
-  const startX = 20;
-  const startY = 100;
-  const startAngle = 180;
-  const percentageAngle = (percentage / 100) * 180;
-  const endAngle = startAngle - percentageAngle;
-  const endAngleRad = (endAngle * Math.PI) / 180;
-  const endX = centerX + radius * Math.cos(endAngleRad);
-  const endY = centerY + radius * Math.sin(endAngleRad);
-  const pathData = `M ${startX} ${startY} A ${radius} ${radius} 0 0 1 ${endX} ${endY}`;
-
   return (
     <PageWrapper>
       <div className="space-y-6 p-6">
@@ -928,14 +1017,21 @@ export default function BudgetDashboard() {
                       onClick={() => setTimePeriod(period)}
                       className={`px-3 py-1.5 rounded-md text-xs font-medium transition-all capitalize ${
                         timePeriod === period
-                          ? 'bg-white text-blue-600 shadow-sm'
-                          : 'bg-transparent text-gray-600 hover:bg-white/50'
+                          ? 'bg-gray-300 text-gray-900 shadow-sm'
+                          : 'bg-transparent text-gray-600 hover:bg-gray-100'
                       }`}
                     >
                       {period}
                     </button>
                   ))}
                 </div>
+                <button
+                  onClick={() => setShowGraphModal(true)}
+                  className="p-1.5 rounded-md text-gray-600 hover:bg-white/50 hover:text-blue-600 transition-all"
+                  title="View Budget Graph"
+                >
+                  <Activity className="w-4 h-4" />
+                </button>
               </div>
             </CardHeader>
             
@@ -943,38 +1039,31 @@ export default function BudgetDashboard() {
               <div className="flex items-center gap-8 mb-6">
                 {/* Left Side: Circular Progress - Always Display */}
                 <div className="flex-shrink-0 flex items-center justify-center" style={{ width: '180px', height: '180px' }}>
-                  <div className="relative w-full h-full flex items-center justify-center">
-                    <svg className="w-full h-full" viewBox="0 0 180 180">
-                      {/* Background circle */}
-                      <circle
-                        cx="90"
-                        cy="90"
-                        r="70"
-                        fill="none"
-                        stroke="#E5E7EB"
-                        strokeWidth="14"
-                      />
-                      {/* Progress circle - filled based on percentage */}
-                      <circle
-                        cx="90"
-                        cy="90"
-                        r="70"
-                        fill="none"
-                        stroke="#3B82F6"
-                        strokeWidth="14"
-                        strokeDasharray={`${(percentage / 100) * 2 * Math.PI * 70} ${2 * Math.PI * 70}`}
-                        strokeLinecap="round"
-                        transform="rotate(-90 90 90)"
-                      />
-                    </svg>
+                  <CircularProgressbarWithChildren
+                    value={percentage}
+                    styles={{
+                      root: {},
+                      path: {
+                        stroke: `#3B82F6`,
+                        strokeLinecap: 'round',
+                        transition: 'stroke-dashoffset 0.5s ease 0s',
+                      },
+                      trail: {
+                        stroke: '#E5E7EB',
+                      },
+                      text: {
+                        display: 'none',
+                      },
+                    }}
+                  >
                     {/* Center Content */}
-                    <div className="absolute inset-0 flex flex-col items-center justify-center">
+                    <div className="flex flex-col items-center justify-center">
                       <div className="text-2xl font-bold text-blue-600">
                         {formatCurrency(periodSpending)}
                       </div>
                       <div className="text-xs text-gray-600">spent</div>
                     </div>
-                  </div>
+                  </CircularProgressbarWithChildren>
                 </div>
 
                 {/* Right Side: Budget Summary */}
@@ -1003,8 +1092,35 @@ export default function BudgetDashboard() {
                 </div>
               </div>
 
-              {/* Empty Space for User-Created Categories */}
-              <div className="flex-grow" />
+              {/* Category Progress Bars */}
+              <div className="mt-4 pt-4 border-t border-gray-200">
+                {categoryProgressBars.length > 0 ? (
+                  <div className="grid grid-cols-5 gap-1.5">
+                    {categoryProgressBars.map((category, index) => (
+                      <div key={index} className="flex flex-col items-center">
+                        <div className="relative" style={{ width: '48px', height: '48px' }}>
+                          <AnimatedCircularProgressBar
+                            max={100}
+                            min={0}
+                            value={category.percentage}
+                            gaugePrimaryColor={category.color}
+                            gaugeSecondaryColor="#E5E7EB"
+                            className="!w-12 !h-12 !text-[10px]"
+                          />
+                        </div>
+                        <p className="text-[9px] font-medium text-gray-700 mt-1 text-center leading-tight max-w-[48px]">
+                          {category.name}
+                        </p>
+                        <p className="text-[8px] text-gray-500 mt-0.5">{category.percentage}%</p>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="text-center py-2">
+                    <p className="text-xs text-gray-500">No budget categories configured</p>
+                  </div>
+                )}
+              </div>
             </CardContent>
           </Card>
           </div>
@@ -1167,6 +1283,153 @@ export default function BudgetDashboard() {
         onDeleteBudget={handleDeleteBudget}
         budgetId={budget?.id || null}
       />
+
+      {/* Budget Graph Modal */}
+      {showGraphModal && typeof document !== 'undefined' && createPortal(
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
+          onClick={() => setShowGraphModal(false)}
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 20 }}
+            className="bg-white rounded-2xl shadow-2xl max-w-4xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-gray-200"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Modal Header */}
+            <div className="bg-white border-b border-gray-200 p-6">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-blue-50 rounded-lg flex items-center justify-center">
+                    <Activity className="w-5 h-5 text-blue-600" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-bold text-gray-900">Budget Changes Over Time</h2>
+                    <p className="text-sm text-gray-500 capitalize">
+                      {timePeriod === 'day' ? 'Hourly' : timePeriod === 'week' ? 'Daily' : timePeriod === 'month' ? 'Weekly' : timePeriod === 'year' ? 'Monthly' : 'Yearly'} View
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setShowGraphModal(false)}
+                  className="p-2 text-gray-400 hover:text-gray-600 hover:bg-gray-100 rounded-lg transition-colors"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
+
+            {/* Modal Content */}
+            <div className="p-6 flex-1 overflow-y-auto bg-gray-50">
+              {lineGraphData && lineGraphData.length > 0 ? (
+                <div className="space-y-4">
+                  {/* Graph */}
+                  <Card className="bg-white border border-gray-200 shadow-sm">
+                    <CardContent className="pt-6">
+                      <ResponsiveContainer width="100%" height={400}>
+                        <LineChart data={lineGraphData.map(d => ({ ...d, budget: totalBudget }))} margin={{ top: 5, right: 30, left: 20, bottom: 5 }}>
+                          <CartesianGrid strokeDasharray="3 3" stroke="#E5E7EB" />
+                          <XAxis 
+                            dataKey="day" 
+                            stroke="#6B7280"
+                            style={{ fontSize: '12px' }}
+                          />
+                          <YAxis 
+                            stroke="#6B7280"
+                            style={{ fontSize: '12px' }}
+                            domain={yAxisDomain}
+                            ticks={yAxisTicks}
+                            tickFormatter={(value) => `$${value}`}
+                          />
+                          <Tooltip
+                            contentStyle={{
+                              backgroundColor: 'white',
+                              border: '1px solid #E5E7EB',
+                              borderRadius: '8px',
+                              padding: '8px 12px'
+                            }}
+                            formatter={(value, name) => {
+                              if (name === 'budget') {
+                                return [`$${value.toFixed(2)}`, 'Budget'];
+                              }
+                              return [`$${value.toFixed(2)}`, 'Spending'];
+                            }}
+                            labelStyle={{ color: '#374151', fontWeight: '600' }}
+                          />
+                          <Legend 
+                            wrapperStyle={{ paddingTop: '20px' }}
+                            iconType="line"
+                          />
+                          <Line
+                            type="monotone"
+                            dataKey="spending"
+                            stroke="#3B82F6"
+                            strokeWidth={3}
+                            dot={{ fill: '#3B82F6', r: 4 }}
+                            activeDot={{ r: 6 }}
+                            name="Spending"
+                          />
+                          {/* Budget Reference Line */}
+                          {totalBudget > 0 && (
+                            <Line
+                              type="monotone"
+                              dataKey="budget"
+                              stroke="#EF4444"
+                              strokeWidth={2}
+                              strokeDasharray="5 5"
+                              dot={false}
+                              name="Budget"
+                            />
+                          )}
+                        </LineChart>
+                      </ResponsiveContainer>
+                    </CardContent>
+                  </Card>
+
+                  {/* Summary Stats */}
+                  <div className="grid grid-cols-3 gap-4">
+                    <Card className="bg-white border border-gray-200 shadow-sm">
+                      <CardContent className="pt-4 pb-4 px-4">
+                        <div className="text-sm text-gray-600 mb-1">Total Spending</div>
+                        <div className="text-2xl font-bold text-gray-900">
+                          {formatCurrency(periodSpending)}
+                        </div>
+                      </CardContent>
+                    </Card>
+                    <Card className="bg-white border border-gray-200 shadow-sm">
+                      <CardContent className="pt-4 pb-4 px-4">
+                        <div className="text-sm text-gray-600 mb-1">Budget</div>
+                        <div className="text-2xl font-bold text-blue-600">
+                          {formatCurrency(totalBudget)}
+                        </div>
+                      </CardContent>
+                    </Card>
+                    <Card className="bg-white border border-gray-200 shadow-sm">
+                      <CardContent className="pt-4 pb-4 px-4">
+                        <div className="text-sm text-gray-600 mb-1">Remaining</div>
+                        <div className={`text-2xl font-bold ${(totalBudget - periodSpending) >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                          {formatCurrency(totalBudget - periodSpending)}
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center py-12">
+                  <Activity className="w-16 h-16 text-gray-300 mb-4" />
+                  <p className="text-gray-500 text-lg font-medium">No data available</p>
+                  <p className="text-gray-400 text-sm mt-2">No spending data for the selected time period</p>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        </motion.div>,
+        document.body
+      )}
     </PageWrapper>
   );
 }

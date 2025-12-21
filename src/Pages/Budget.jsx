@@ -42,6 +42,8 @@ import {
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../components/ui/card';
 import { DonutChart } from '../components/ui/donut-chart';
 import { AnimatePresence } from 'framer-motion';
+import { CircularProgressbarWithChildren } from 'react-circular-progressbar';
+import 'react-circular-progressbar/dist/styles.css';
 import { Button } from '../components/ui/button';
 import { Progress } from '../components/ui/progress';
 import { Badge } from '../components/ui/badge';
@@ -2994,159 +2996,72 @@ export default function Budget() {
     }
   }, [dropdown1Open, dropdown2Open, isCompareModalOpen]);
 
-  // Circular Progress Component - Two circles with compact size
+  // Circular Progress Component - Using react-circular-progressbar
   const CircularProgress = ({ percentage, currentAmount, totalAmount, showTotal = false, showPercentage = false, showBudgetText = false, isDataReady = true }) => {
-    const outerRadius = 40; // Outer circle radius
-    const innerRadius = 30; // Inner circle radius
-    const outerCircumference = 2 * Math.PI * outerRadius;
-    const innerCircumference = 2 * Math.PI * innerRadius;
     const visualPercentage = Math.min(percentage, 100);
     
-    const [animatedPercentage, setAnimatedPercentage] = useState(0);
-    const hasAnimated = useRef(false);
-    const targetPercentage = useRef(0);
+    // Don't render anything until data is ready
+    if (!isDataReady) {
+      return null;
+    }
 
-    // Update target percentage without triggering animation
-    useEffect(() => {
-      targetPercentage.current = visualPercentage;
-      
-      // If already animated, just update the value directly without animation
-      if (hasAnimated.current) {
-        setAnimatedPercentage(visualPercentage);
-      }
-    }, [visualPercentage]);
-
-    // Run animation only once after data is ready (no delay)
-    useEffect(() => {
-      if (hasAnimated.current) return;
-      if (!isDataReady) return; // Wait for data to be ready
-
-      const duration = 700;
-      let frameId;
-      const startTime = performance.now();
-
-      const animate = (timestamp) => {
-        const elapsed = timestamp - startTime;
-        const progress = Math.min(elapsed / duration, 1);
-        const easedProgress = 1 - Math.pow(1 - progress, 3);
-        const currentPercentage = targetPercentage.current * easedProgress;
-        setAnimatedPercentage(currentPercentage);
-
-        if (progress < 1) {
-          frameId = requestAnimationFrame(animate);
-        } else {
-          hasAnimated.current = true;
-        }
-      };
-
-      frameId = requestAnimationFrame(animate);
-
-      return () => {
-        if (frameId) {
-          cancelAnimationFrame(frameId);
-        }
-      };
-    }, [isDataReady]); // Only depend on isDataReady
-
-    // Calculate progress offsets using animated percentage
-    const outerOffset = outerCircumference - (animatedPercentage / 100) * outerCircumference;
-    const innerOffset = innerCircumference - (animatedPercentage / 100) * innerCircumference;
+    // Determine stroke color based on percentage
+    const getStrokeColor = () => {
+      if (visualPercentage < 70) return '#10B981'; // Green
+      if (visualPercentage < 90) return '#F59E0B'; // Orange
+      return '#EF4444'; // Red
+    };
 
     return (
       <div className="relative w-28 h-28 mx-auto flex flex-col items-center justify-center">
-        <svg className="transform -rotate-90 w-28 h-28" viewBox="0 0 120 120">
-          <defs>
-            {/* Vibrant gradient matching image: reddish-pink -> orange/light pink -> light blue/teal */}
-            <linearGradient id="progressGradientOuter" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#f87171" />
-              <stop offset="25%" stopColor="#fb7185" />
-              <stop offset="50%" stopColor="#f97316" />
-              <stop offset="75%" stopColor="#60a5fa" />
-              <stop offset="100%" stopColor="#22d3ee" />
-            </linearGradient>
-            <linearGradient id="progressGradientInner" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="#f87171" />
-              <stop offset="25%" stopColor="#fb7185" />
-              <stop offset="50%" stopColor="#f97316" />
-              <stop offset="75%" stopColor="#60a5fa" />
-              <stop offset="100%" stopColor="#22d3ee" />
-            </linearGradient>
-          </defs>
-          {/* Outer Background Circle - Light Gray */}
-          <circle
-            cx="60"
-            cy="60"
-            r={outerRadius}
-            stroke="#e5e7eb"
-            strokeWidth="12"
-            fill="none"
-          />
-          {/* Outer Progress Circle - Full Colorful Gradient */}
-          <circle
-            cx="60"
-            cy="60"
-            r={outerRadius}
-            stroke="url(#progressGradientOuter)"
-            strokeWidth="12"
-            fill="none"
-            strokeDasharray={outerCircumference}
-            strokeDashoffset={outerOffset}
-            strokeLinecap="round"
-            style={{ filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.1))' }}
-          />
-          {/* Inner Background Circle - Light Gray */}
-          <circle
-            cx="60"
-            cy="60"
-            r={innerRadius}
-            stroke="#e5e7eb"
-            strokeWidth="10"
-            fill="none"
-          />
-          {/* Inner Progress Circle - Full Colorful Gradient */}
-          <circle
-            cx="60"
-            cy="60"
-            r={innerRadius}
-            stroke="url(#progressGradientInner)"
-            strokeWidth="10"
-            fill="none"
-            strokeDasharray={innerCircumference}
-            strokeDashoffset={innerOffset}
-            strokeLinecap="round"
-            style={{ filter: 'drop-shadow(0 2px 4px rgba(0,0,0,0.1))' }}
-          />
-        </svg>
-        {/* Center text - BUDGET above, percentage below */}
-        {showBudgetText ? (
-        <div className="absolute inset-0 flex flex-col items-center justify-center text-center px-2">
-            <div className="text-[10px] font-semibold text-gray-600 uppercase mb-1 tracking-wide">Budget Used</div>
-            <div className="text-xl font-bold text-red-600">{Math.round(visualPercentage)}%</div>
-            <div className="text-[11px] text-gray-500 font-medium mt-1 leading-tight">
-              <span>{formatCurrency(currentAmount)}</span>
-              <span className="text-gray-400"> / </span>
-              <span>{formatCurrency(totalAmount)}</span>
+        <CircularProgressbarWithChildren
+          value={visualPercentage}
+          styles={{
+            root: {},
+            path: {
+              stroke: getStrokeColor(),
+              strokeLinecap: 'round',
+              transition: 'stroke-dashoffset 0.5s ease 0s',
+            },
+            trail: {
+              stroke: '#E5E7EB',
+            },
+            text: {
+              display: 'none',
+            },
+          }}
+        >
+          {/* Center text - BUDGET above, percentage below */}
+          {showBudgetText ? (
+            <div className="flex flex-col items-center justify-center text-center px-2">
+              <div className="text-[10px] font-semibold text-gray-600 uppercase mb-1 tracking-wide">Budget Used</div>
+              <div className="text-xl font-bold text-red-600">{Math.round(visualPercentage)}%</div>
+              <div className="text-[11px] text-gray-500 font-medium mt-1 leading-tight">
+                <span>{formatCurrency(currentAmount)}</span>
+                <span className="text-gray-400"> / </span>
+                <span>{formatCurrency(totalAmount)}</span>
+              </div>
             </div>
-          </div>
-        ) : (
-          <div className="absolute inset-0 flex flex-col items-center justify-center">
-            {showPercentage && (
-              <div className="text-2xl font-bold text-red-600">
-                {Math.round(visualPercentage)}%
-              </div>
-            )}
-            {showTotal && (
-              <div className="text-lg font-bold text-gray-900">
-                {formatCurrency(totalAmount)}
-        </div>
-            )}
-            {!showPercentage && !showTotal && (
-              <div className="text-lg font-bold text-gray-900">
-                {formatCurrency(currentAmount)}
-              </div>
-            )}
-          </div>
-        )}
+          ) : (
+            <div className="flex flex-col items-center justify-center">
+              {showPercentage && (
+                <div className="text-2xl font-bold text-red-600">
+                  {Math.round(visualPercentage)}%
+                </div>
+              )}
+              {showTotal && (
+                <div className="text-lg font-bold text-gray-900">
+                  {formatCurrency(totalAmount)}
+                </div>
+              )}
+              {!showPercentage && !showTotal && (
+                <div className="text-lg font-bold text-gray-900">
+                  {formatCurrency(currentAmount)}
+                </div>
+              )}
+            </div>
+          )}
+        </CircularProgressbarWithChildren>
       </div>
     );
   };

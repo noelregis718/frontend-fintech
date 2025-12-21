@@ -12,7 +12,9 @@ import {
   CartesianGrid,
   AreaChart,
   Area,
+  ZAxis,
 } from "recharts";
+import { Chart, ChartTooltip, ChartTooltipContent } from "../components/ui/scatter-chart";
 import * as d3 from "d3";
 import { Delaunay } from "d3-delaunay";
 import Heatmap from 'react-heatmap-grid';
@@ -87,8 +89,6 @@ const HealthSummaryCard = ({ forecast, netWorth }) => {
           badge: "bg-rose-50 text-rose-700 border-rose-200",
         };
 
-  const radialData = [{ name: "Score", value: score, fill: toneColors.ring }];
-
   const safeToSpend = useMemo(() => {
     if (!forecast) return 0;
     const period = (forecast.period || "monthly").toLowerCase();
@@ -109,6 +109,45 @@ const HealthSummaryCard = ({ forecast, netWorth }) => {
       velocity: ((totalIncome / 10) / total) * 100,
       stability: ((runwayDays > 0 ? 100 : 0) / total) * 100,
     };
+  }, [netCashFlow, totalExpenses, runwayDays, currentNetWorth, totalIncome]);
+
+  // Create normalized values for 6 radial bars (0-100 scale)
+  const radialData = useMemo(() => {
+    // Normalize each metric to 0-100 scale based on reasonable ranges
+    const normalizeValue = (value, max) => Math.min(100, Math.max(0, (value / max) * 100));
+    
+    return [
+      { 
+        name: "Cash Flow", 
+        value: normalizeValue(Math.abs(netCashFlow), Math.max(Math.abs(totalIncome), 1000)), 
+        fill: "#a855f7" 
+      },
+      { 
+        name: "Risk", 
+        value: normalizeValue(Math.abs(totalExpenses), Math.max(Math.abs(totalIncome), 1000)), 
+        fill: "#64748b" 
+      },
+      { 
+        name: "Goals", 
+        value: normalizeValue(runwayDays, 90), 
+        fill: "#8b5cf6" 
+      },
+      { 
+        name: "Discipline", 
+        value: normalizeValue(Math.abs(currentNetWorth), Math.max(Math.abs(currentNetWorth), 10000)), 
+        fill: "#94a3b8" 
+      },
+      { 
+        name: "Velocity", 
+        value: normalizeValue(totalIncome, Math.max(totalIncome, 5000)), 
+        fill: "#c084fc" 
+      },
+      { 
+        name: "Stability", 
+        value: runwayDays > 0 ? normalizeValue(runwayDays, 90) : 0, 
+        fill: "#e2e8f0" 
+      },
+    ];
   }, [netCashFlow, totalExpenses, runwayDays, currentNetWorth, totalIncome]);
 
   // Function to get color intensity based on contribution (0 = light, 1 = dark)
@@ -150,16 +189,16 @@ const HealthSummaryCard = ({ forecast, netWorth }) => {
                 <RadialBarChart
                   cx="50%"
                   cy="50%"
-                  innerRadius="70%"
+                  innerRadius="60%"
                   outerRadius="95%"
-                  barSize={18}
+                  barSize={6}
                   data={radialData}
-                  startAngle={220}
-                  endAngle={-40}
+                  startAngle={90}
+                  endAngle={-270}
                 >
                   <RadialBar
-                    minAngle={15}
-                    background
+                    minAngle={5}
+                    background={{ fill: 'rgba(0,0,0,0.05)' }}
                     clockWise
                     dataKey="value"
                     cornerRadius={999}
@@ -167,10 +206,10 @@ const HealthSummaryCard = ({ forecast, netWorth }) => {
                 </RadialBarChart>
               </ResponsiveContainer>
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
-                <span className="text-[10px] font-medium tracking-[0.15em] text-slate-500 uppercase">
+                <span className="text-[6px] font-medium tracking-[0.08em] text-slate-500 uppercase">
                   Financial Health
                 </span>
-                <span className="mt-1 text-4xl font-black text-purple-600">{score}</span>
+                <span className="mt-0.5 text-3xl font-black text-purple-600">{score}</span>
               </div>
             </div>
 
@@ -186,30 +225,30 @@ const HealthSummaryCard = ({ forecast, netWorth }) => {
 
                 return (
                   <>
-                    {/* LEFT SIDE - Cash Flow (Top Left) */}
-                    <div className="absolute -top-1 left-10 border-2 rounded-full w-12 h-12 flex items-center justify-center text-[8px] font-semibold text-slate-700 shadow-lg" style={{ backgroundColor: cashFlowColor.bg, borderColor: cashFlowColor.border }}>
+                    {/* LEFT SIDE - Cash Flow (Top Left) - Forward */}
+                    <div className="absolute -top-1 left-20 z-50 scale-125 border-2 rounded-full w-12 h-12 flex items-center justify-center text-[8px] font-semibold text-slate-700 shadow-2xl" style={{ backgroundColor: cashFlowColor.bg, borderColor: cashFlowColor.border }}>
                       Cash Flow
                     </div>
-                    {/* LEFT SIDE - Velocity (Middle Left) */}
-                    <div className="absolute top-1/2 left-10 transform -translate-y-1/2 border-2 rounded-full w-12 h-12 flex items-center justify-center text-[8px] font-semibold text-slate-700 shadow-lg" style={{ backgroundColor: velocityColor.bg, borderColor: velocityColor.border }}>
+                    {/* LEFT SIDE - Discipline (Middle Left) - Back */}
+                    <div className="absolute top-1/2 left-10 z-0 scale-85 transform -translate-y-1/2 border-2 rounded-full w-12 h-12 flex items-center justify-center text-[8px] font-semibold text-slate-700 shadow-md" style={{ backgroundColor: disciplineColor.bg, borderColor: disciplineColor.border }}>
+                      Discipline
+                    </div>
+                    {/* LEFT SIDE - Velocity (Bottom Left) - Forward */}
+                    <div className="absolute -bottom-1 left-20 z-50 scale-125 border-2 rounded-full w-12 h-12 flex items-center justify-center text-[8px] font-semibold text-slate-700 shadow-2xl" style={{ backgroundColor: velocityColor.bg, borderColor: velocityColor.border }}>
                       Velocity
                     </div>
-                    {/* LEFT SIDE - Stability (Bottom Left) */}
-                    <div className="absolute -bottom-1 left-10 border-2 rounded-full w-12 h-12 flex items-center justify-center text-[8px] font-semibold text-slate-700 shadow-lg" style={{ backgroundColor: stabilityColor.bg, borderColor: stabilityColor.border }}>
-                      Stability
-                    </div>
 
-                    {/* RIGHT SIDE - Risk (Top Right) */}
-                    <div className="absolute -top-1 right-40 border-2 rounded-full w-12 h-12 flex items-center justify-center text-[8px] font-semibold text-slate-700 shadow-lg" style={{ backgroundColor: riskColor.bg, borderColor: riskColor.border }}>
+                    {/* RIGHT SIDE - Risk (Top Right) - Forward */}
+                    <div className="absolute -top-1 z-50 scale-125 border-2 rounded-full w-12 h-12 flex items-center justify-center text-[8px] font-semibold text-slate-700 shadow-2xl" style={{ backgroundColor: riskColor.bg, borderColor: riskColor.border, left: '320px' }}>
                       Risk
                     </div>
-                    {/* RIGHT SIDE - Goals (Middle Right) */}
-                    <div className="absolute top-1/2 right-40 transform -translate-y-1/2 border-2 rounded-full w-12 h-12 flex items-center justify-center text-[8px] font-semibold text-slate-700 shadow-lg" style={{ backgroundColor: goalsColor.bg, borderColor: goalsColor.border }}>
+                    {/* RIGHT SIDE - Goals (Middle Right) - Back */}
+                    <div className="absolute top-1/2 z-0 scale-85 transform -translate-y-1/2 border-2 rounded-full w-12 h-12 flex items-center justify-center text-[8px] font-semibold text-slate-700 shadow-md" style={{ backgroundColor: goalsColor.bg, borderColor: goalsColor.border, left: '355px' }}>
                       Goals
                     </div>
-                    {/* RIGHT SIDE - Discipline (Bottom Right) */}
-                    <div className="absolute -bottom-1 right-40 border-2 rounded-full w-12 h-12 flex items-center justify-center text-[8px] font-semibold text-slate-700 shadow-lg" style={{ backgroundColor: disciplineColor.bg, borderColor: disciplineColor.border }}>
-                      Discipline
+                    {/* RIGHT SIDE - Stability (Bottom Right) - Forward */}
+                    <div className="absolute -bottom-1 z-50 scale-125 border-2 rounded-full w-12 h-12 flex items-center justify-center text-[8px] font-semibold text-slate-700 shadow-2xl" style={{ backgroundColor: stabilityColor.bg, borderColor: stabilityColor.border, left: '320px' }}>
+                      Stability
                     </div>
                   </>
                 );
@@ -341,6 +380,8 @@ const HealthSummaryCard = ({ forecast, netWorth }) => {
 
 const VoronoiSpendCard = ({ spending, transactions }) => {
   const [voronoiData, setVoronoiData] = useState([]);
+  const [hoveredCell, setHoveredCell] = useState(null);
+  const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 });
   
   const categoryData = useMemo(() => {
     // Use transactions from Plaid if available
@@ -443,7 +484,21 @@ const VoronoiSpendCard = ({ spending, transactions }) => {
               : "Generating diagram..."}
           </div>
         ) : (
-          <svg width={700} height={300} viewBox="0 0 700 300" className="w-full h-full">
+          <div className="relative">
+            <svg 
+              width={700} 
+              height={300} 
+              viewBox="0 0 700 300" 
+              className="w-full h-full"
+              onMouseMove={(e) => {
+                const rect = e.currentTarget.getBoundingClientRect();
+                setTooltipPos({
+                  x: e.clientX - rect.left,
+                  y: e.clientY - rect.top,
+                });
+              }}
+              onMouseLeave={() => setHoveredCell(null)}
+            >
               {/* Render Voronoi cells */}
               {voronoiData.map((cell, i) => (
                 <g key={`cell-${i}`}>
@@ -452,12 +507,37 @@ const VoronoiSpendCard = ({ spending, transactions }) => {
                     fill={getColorFromIntensity(cell.intensity)}
                     stroke="white"
                     strokeWidth="2"
-                    opacity="0.9"
+                    opacity={hoveredCell === i ? 1 : 0.9}
+                    onMouseEnter={() => setHoveredCell(i)}
+                    onMouseLeave={() => setHoveredCell(null)}
+                    style={{ cursor: 'pointer' }}
                   />
                 </g>
               ))}
-              
             </svg>
+            
+            {/* Tooltip */}
+            {hoveredCell !== null && voronoiData[hoveredCell] && (
+              <div
+                className="absolute z-10 bg-white border border-slate-200 rounded-lg p-3 shadow-lg pointer-events-none"
+                style={{
+                  left: `${tooltipPos.x + 10}px`,
+                  top: `${tooltipPos.y - 10}px`,
+                  transform: 'translateY(-100%)',
+                }}
+              >
+                <p className="font-semibold text-slate-900 text-sm mb-1">
+                  {voronoiData[hoveredCell].name}
+                </p>
+                <p className="text-xs text-slate-600">
+                  Amount: ${voronoiData[hoveredCell].amount.toLocaleString()}
+                </p>
+                <p className="text-xs text-slate-500 mt-1">
+                  Transactions: {categoryData.find(c => c.name === voronoiData[hoveredCell].name)?.count || 0}
+                </p>
+              </div>
+            )}
+          </div>
         )}
         
         <div className="mt-4">
@@ -482,8 +562,48 @@ const VoronoiSpendCard = ({ spending, transactions }) => {
 };
 
 const ScatterInsightsCard = ({ transactions }) => {
+  const [viewMode, setViewMode] = useState('scatter'); // Default to scatter
   const xLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
   const allYLabels = ['12a', '1a', '2a', '3a', '4a', '5a', '6a', '7a', '8a', '9a', '10a', '11a', '12p', '1p', '2p', '3p', '4p', '5p', '6p', '7p', '8p', '9p', '10p', '11p'];
+
+  // Prepare scatter chart data from transactions
+  const scatterData = useMemo(() => {
+    if (!Array.isArray(transactions) || transactions.length === 0) {
+      return [];
+    }
+
+    return transactions.map((tx) => {
+      const date = new Date(tx.date || tx.posted_at || tx.created_at);
+      const amount = Math.abs(Number(tx.amount || 0));
+      
+      // Calculate days since transaction (for X-axis - recency)
+      const daysSince = Math.floor((Date.now() - date.getTime()) / (1000 * 60 * 60 * 24));
+      
+      // Calculate long-term value score (for Y-axis)
+      // Based on amount and category importance
+      const category = tx.category || tx.merchant_name || 'Other';
+      const baseValue = amount;
+      // Simple heuristic: larger amounts and recent transactions have higher value
+      const valueScore = baseValue * (1 / (1 + daysSince * 0.1));
+      
+      return {
+        x: daysSince,
+        y: valueScore,
+        z: amount,
+        amount: amount,
+        date: date.toLocaleDateString(),
+        category: category,
+        merchant: tx.merchant_name || tx.description || 'Unknown',
+      };
+    }).filter(item => !isNaN(item.x) && !isNaN(item.y) && item.x >= 0);
+  }, [transactions]);
+
+  const chartConfig = {
+    transactions: {
+      label: "Transactions",
+      color: "#a855f7",
+    },
+  };
 
   const { heatmapData, yLabels } = useMemo(() => {
     if (!Array.isArray(transactions) || transactions.length === 0) {
@@ -549,22 +669,121 @@ const ScatterInsightsCard = ({ transactions }) => {
     return Math.max(...heatmapData.flat(), 1);
   }, [heatmapData]);
 
+  const hasData = scatterData.length > 0 || !heatmapData.flat().every(v => v === 0);
+
   return (
     <Card className="bg-white/90 border-purple-100 shadow-sm">
       <CardHeader className="pb-2">
-        <CardTitle className="text-sm font-semibold text-slate-900">
-          Spending Heat Map
-        </CardTitle>
-        <p className="mt-1 text-xs text-slate-500">
-          Spending patterns by day of week and hour.
-        </p>
+        <div className="flex items-center justify-between">
+          <div>
+            <CardTitle className="text-sm font-semibold text-slate-900">
+              Scatter Diagram
+            </CardTitle>
+            <p className="mt-1 text-xs text-slate-500">
+              {viewMode === 'scatter' 
+                ? 'Days since Transaction vs. Long-term Values' 
+                : 'Spending patterns by day of week and hour'}
+            </p>
+          </div>
+          {/* Modern Toggle Switch */}
+          <div className="relative inline-flex items-center bg-slate-100 rounded-lg p-1">
+            {/* Sliding Background Indicator */}
+            <span
+              className={`absolute h-[calc(100%-8px)] bg-purple-600 rounded-md shadow-sm transition-all duration-300 ease-in-out ${
+                viewMode === 'scatter' ? 'left-1 w-[calc(50%-4px)]' : 'left-[calc(50%+2px)] w-[calc(50%-4px)]'
+              }`}
+            />
+            <button
+              onClick={() => setViewMode('scatter')}
+              className={`relative px-4 py-1.5 text-xs font-medium rounded-md transition-colors duration-300 ease-in-out z-10 ${
+                viewMode === 'scatter'
+                  ? 'text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Scatter
+            </button>
+            <button
+              onClick={() => setViewMode('heatmap')}
+              className={`relative px-4 py-1.5 text-xs font-medium rounded-md transition-colors duration-300 ease-in-out z-10 ${
+                viewMode === 'heatmap'
+                  ? 'text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              Heat Map
+            </button>
+          </div>
+        </div>
       </CardHeader>
       <CardContent className="pt-4">
-        {heatmapData.flat().every(v => v === 0) ? (
+        {!hasData ? (
           <div className="flex h-64 items-center justify-center text-xs text-slate-400">
-            No spending data available yet.
+            No transaction data available yet.
+          </div>
+        ) : viewMode === 'scatter' ? (
+          // Scatter Chart View
+          <div className="w-full min-h-[400px] h-[450px]">
+            <Chart config={chartConfig} className="w-full !aspect-auto h-full">
+              <ScatterChart
+                margin={{ top: 30, right: 30, bottom: 50, left: 60 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis
+                  type="number"
+                  dataKey="x"
+                  name="Days Since"
+                  unit=" days"
+                  tickLine={false}
+                  axisLine={false}
+                  tick={{ fill: '#64748b', fontSize: 12, dy: 10 }}
+                  label={{ value: 'Days since Transaction', position: 'insideBottom', offset: -40, style: { fill: '#64748b', fontSize: 12 } }}
+                  domain={['dataMin', 'dataMax']}
+                />
+                <YAxis
+                  type="number"
+                  dataKey="y"
+                  name="Long-term Values"
+                  unit=" $"
+                  tickLine={false}
+                  axisLine={false}
+                  tick={{ fill: '#64748b', fontSize: 12, dx: -10 }}
+                  tickFormatter={(value) => value.toFixed(2)}
+                  label={{ value: 'Long-term Values', angle: -90, position: 'insideLeft', offset: -45, style: { fill: '#64748b', fontSize: 12 } }}
+                  domain={['dataMin', 'dataMax']}
+                />
+                <ZAxis type="number" dataKey="z" range={[60, 500]} name="Amount" unit=" $" />
+                <ChartTooltip
+                  cursor={{ strokeDasharray: '3 3' }}
+                  content={({ active, payload }) => {
+                    if (active && payload && payload.length) {
+                      const data = payload[0].payload;
+                      return (
+                        <div className="bg-white border border-slate-200 rounded-lg p-3 shadow-lg">
+                          <p className="font-semibold text-slate-900 mb-1">{data.merchant}</p>
+                          <p className="text-xs text-slate-600 mb-1">Category: {data.category}</p>
+                          <p className="text-xs text-slate-600 mb-1">Date: {data.date}</p>
+                          <p className="text-xs font-medium text-slate-900">Amount: ${data.amount.toLocaleString()}</p>
+                          <p className="text-xs text-slate-500 mt-1">Days Since: {data.x} days</p>
+                          <p className="text-xs text-slate-500">Value Score: ${Math.round(data.y).toLocaleString()}</p>
+                        </div>
+                      );
+                    }
+                    return null;
+                  }}
+                />
+                <Scatter
+                  data={scatterData}
+                  fill="#a855f7"
+                  fillOpacity={0.6}
+                  stroke="#a855f7"
+                  strokeWidth={1.5}
+                />
+              </ScatterChart>
+            </Chart>
           </div>
         ) : (
+          // Heatmap View
           <div className="flex flex-col gap-4">
             {/* Heatmap Grid */}
             <div className="overflow-x-auto">

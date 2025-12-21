@@ -16,10 +16,8 @@ function AnimatedPercentage({ motionValue }) {
   return (
     <span
       style={{
-        background: "linear-gradient(to right, #ffffff, #9ca3af)",
-        WebkitBackgroundClip: "text",
-        WebkitTextFillColor: "transparent",
-        backgroundClip: "text",
+        color: "#1e293b", // Dark slate color for better visibility
+        fontWeight: 700,
       }}
     >
       {displayValue}%

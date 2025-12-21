@@ -145,19 +145,19 @@ export default function BasicDatePicker({ onDateSelect, forecastData }) {
         defaultValue={[parseDate(new Date())]}
         timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone}
       >
-        <DatePicker.Content className="bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-xs p-2 inline-block text-sm">
+        <DatePicker.Content className="bg-white/90 border-purple-100 shadow-sm rounded-[24px] p-4 w-full">
           <DatePicker.View view="day">
             <DatePicker.Context>
               {(api) => (
                 <>
                   <DatePicker.ViewControl className="flex items-center justify-between mb-2">
-                    <DatePicker.PrevTrigger className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-colors text-gray-700 dark:text-gray-300">
+                    <DatePicker.PrevTrigger className="p-1 hover:bg-purple-50 rounded-md transition-colors text-slate-700">
                       <ChevronLeftIcon className="w-3 h-3" />
                     </DatePicker.PrevTrigger>
-                    <DatePicker.ViewTrigger className="text-xs font-medium text-gray-900 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 px-2 py-1 rounded-md transition-colors">
+                    <DatePicker.ViewTrigger className="text-xs font-medium text-slate-800 hover:bg-purple-50 px-2 py-1 rounded-md transition-colors">
                       <DatePicker.RangeText />
                     </DatePicker.ViewTrigger>
-                    <DatePicker.NextTrigger className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-colors text-gray-700 dark:text-gray-300">
+                    <DatePicker.NextTrigger className="p-1 hover:bg-purple-50 rounded-md transition-colors text-slate-700">
                       <ChevronRightIcon className="w-3 h-3" />
                     </DatePicker.NextTrigger>
                   </DatePicker.ViewControl>
@@ -167,7 +167,7 @@ export default function BasicDatePicker({ onDateSelect, forecastData }) {
                         {api.weekDays.map((weekDay, id) => (
                           <DatePicker.TableHeader
                             key={id}
-                            className="text-[10px] font-medium text-gray-500 dark:text-gray-400 w-7 h-5 text-center"
+                            className="text-[10px] font-medium text-slate-600 h-5 text-center"
                           >
                             {weekDay.narrow}
                           </DatePicker.TableHeader>
@@ -177,24 +177,81 @@ export default function BasicDatePicker({ onDateSelect, forecastData }) {
                     <DatePicker.TableBody>
                       {api.weeks.map((week, id) => (
                         <DatePicker.TableRow key={id}>
-                          {week.map((day, id) => (
-                            <DatePicker.TableCell
-                              key={id}
-                              value={day}
-                              className="p-0"
-                            >
-                              <DatePicker.TableCellTrigger
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  const dateValue = day.value || day;
-                                  handleDateClick(dateValue);
-                                }}
-                                className="relative w-7 h-7 text-[11px] text-gray-900 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors cursor-pointer data-selected:bg-blue-600 data-selected:text-white rounded-lg dark:data-selected:bg-blue-600 dark:data-selected:text-white data-outside-range:text-gray-400 dark:data-outside-range:text-gray-500 flex items-center justify-center font-medium data-today:after:content-[''] data-today:after:absolute data-today:after:bottom-0.5 data-today:after:w-1 data-today:after:h-1 data-today:after:bg-gray-900 data-today:after:rounded-full dark:data-today:after:bg-gray-300 data-selected:data-today:after:bg-white dark:data-selected:data-today:after:bg-white"
+                          {week.map((day, id) => {
+                            // Check if this day is in the current month being viewed
+                            // Default to showing the date unless we can confirm it's outside the current month
+                            let isCurrentMonth = true;
+                            
+                            if (day) {
+                              // First check the outsideRange property if available
+                              if (day.outsideRange !== undefined) {
+                                isCurrentMonth = !day.outsideRange;
+                              } else if (day.value) {
+                                // Try to verify by comparing months
+                                try {
+                                  // Get the day's date
+                                  let dayDate = null;
+                                  if (day.value instanceof Date) {
+                                    dayDate = day.value;
+                                  } else if (day.value.year !== undefined && day.value.month !== undefined && day.value.day !== undefined) {
+                                    // Handle DateValue object from @ark-ui/react
+                                    dayDate = new Date(day.value.year, day.value.month - 1, day.value.day);
+                                  } else if (typeof day.value === 'string') {
+                                    dayDate = new Date(day.value);
+                                  }
+                                  
+                                  // Get the current month being viewed from the API
+                                  const viewDate = api.focusedValue || api.visibleRange?.start || new Date();
+                                  let currentViewDate = null;
+                                  if (viewDate instanceof Date) {
+                                    currentViewDate = viewDate;
+                                  } else if (viewDate.year !== undefined && viewDate.month !== undefined) {
+                                    currentViewDate = new Date(viewDate.year, viewDate.month - 1, 1);
+                                  } else {
+                                    currentViewDate = new Date(viewDate);
+                                  }
+                                  
+                                  // Compare months and years - only hide if clearly different
+                                  if (dayDate && currentViewDate && !isNaN(dayDate.getTime()) && !isNaN(currentViewDate.getTime())) {
+                                    const dayMonth = dayDate.getMonth();
+                                    const dayYear = dayDate.getFullYear();
+                                    const viewMonth = currentViewDate.getMonth();
+                                    const viewYear = currentViewDate.getFullYear();
+                                    
+                                    isCurrentMonth = dayMonth === viewMonth && dayYear === viewYear;
+                                  }
+                                } catch (e) {
+                                  // If parsing fails, default to showing it
+                                  isCurrentMonth = true;
+                                }
+                              }
+                            }
+                            
+                            return (
+                              <DatePicker.TableCell
+                                key={id}
+                                value={day}
+                                className="p-0"
                               >
-                                {day.day}
-                              </DatePicker.TableCellTrigger>
-                            </DatePicker.TableCell>
-                          ))}
+                                {isCurrentMonth ? (
+                                  <DatePicker.TableCellTrigger
+                                    onClick={(e) => {
+                                      e.preventDefault();
+                                      const dateValue = day.value || day;
+                                      handleDateClick(dateValue);
+                                    }}
+                                    className="relative w-full h-7 text-[11px] text-slate-800 hover:bg-purple-50 transition-colors cursor-pointer data-selected:bg-purple-600 data-selected:text-white rounded-lg flex items-center justify-center font-medium data-today:after:content-[''] data-today:after:absolute data-today:after:bottom-0.5 data-today:after:w-1 data-today:after:h-1 data-today:after:bg-slate-800 data-today:after:rounded-full data-selected:data-today:after:bg-white"
+                                  >
+                                    {day.day}
+                                  </DatePicker.TableCellTrigger>
+                                ) : (
+                                  <div className="relative w-full h-7 flex items-center justify-center">
+                                    {/* Empty cell - date from previous/next month is hidden */}
+                                  </div>
+                                )}
+                              </DatePicker.TableCell>
+                            );
+                          })}
                         </DatePicker.TableRow>
                       ))}
                     </DatePicker.TableBody>
