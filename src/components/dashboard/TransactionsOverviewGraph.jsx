@@ -181,10 +181,24 @@ export default function TransactionsOverviewGraph({
   };
 
   return (
-    <Card className="border border-gray-200 shadow-sm h-full flex flex-col min-h-[400px]">
-      <CardHeader className="flex-shrink-0 pb-3 pt-4 px-4">
+    <div className="rounded-xl relative overflow-hidden h-full flex flex-col min-h-[400px]">
+      {/* Enhanced glossy / frosted glass effect - matches AI chat and Total Balance */}
+      {/* Base vertical purple fade */}
+      <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-xl pointer-events-none" />
+      {/* Stronger top glow */}
+      <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-xl pointer-events-none" />
+      {/* Stronger bottom glow */}
+      <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-xl pointer-events-none" />
+      {/* Glass overlay */}
+      <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+      {/* Highlight sheen */}
+      <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-xl pointer-events-none" />
+      
+      {/* Content */}
+      <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col min-h-[400px]">
+        <CardHeader className="flex-shrink-0 pb-3 pt-4 px-4">
         <div>
-          <CardTitle className="text-lg font-semibold text-gray-900">
+          <CardTitle className="text-xl font-medium text-gray-600">
             Transactions Overview
           </CardTitle>
           {/* Amount and Clickable Legend on same line */}
@@ -276,7 +290,7 @@ export default function TransactionsOverviewGraph({
         <div className="h-full w-full flex-1 min-h-0" style={{ minHeight: '300px' }}>
           {chartData.length > 0 ? (
              <ResponsiveContainer width="100%" height="100%">
-               <AreaChart data={displayData} margin={{ top: 10, right: 10, left: 0, bottom: 15 }}>
+               <AreaChart data={displayData} margin={{ top: 10, right: 10, left: -10, bottom: 30 }}>
                 <defs>
                   <linearGradient id="earningsGradient" x1="0" y1="0" x2="0" y2="1">
                     <stop offset="5%" stopColor="#a855f7" stopOpacity={0.8}/>
@@ -294,11 +308,12 @@ export default function TransactionsOverviewGraph({
                 <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                 <XAxis 
                   dataKey="label" 
-                  tick={{ fontSize: 12, fill: '#6b7280' }}
+                  tick={{ fontSize: 12, fill: '#6b7280', dy: 10 }}
                   axisLine={{ stroke: '#e5e7eb' }}
+                  tickMargin={8}
                 />
                 <YAxis 
-                  tick={{ fontSize: 12, fill: '#6b7280' }}
+                  tick={{ fontSize: 12, fill: '#6b7280', dx: -10 }}
                   axisLine={{ stroke: '#e5e7eb' }}
                   tickFormatter={(value) => `$${(value / 1000).toFixed(0)}k`}
                 />
@@ -345,7 +360,8 @@ export default function TransactionsOverviewGraph({
           )}
         </div>
       </CardContent>
-    </Card>
+      </Card>
+    </div>
   );
 }
 

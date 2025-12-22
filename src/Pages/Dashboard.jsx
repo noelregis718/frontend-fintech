@@ -113,7 +113,7 @@ export default function Dashboard() {
     <PageWrapper wrapperClassName="overflow-hidden" contentClassName="space-y-6">
       <div className="w-full space-y-6 text-[13px] leading-5 h-full flex flex-col">
         {/* Greeting Section with Time Period Selector at right end */}
-        <div className="flex items-start justify-between w-full">
+        <div className="flex items-start justify-between w-full mb-0">
           <DashboardGreeting 
             user={user}
             timePeriod={timePeriod}

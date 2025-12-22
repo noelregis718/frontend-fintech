@@ -8,6 +8,7 @@ import {
   DialogTitle,
   DialogBody,
 } from "./dialog";
+import { Card, CardContent } from "./card";
 
 export default function BasicDatePicker({ onDateSelect, forecastData }) {
   const [selectedDate, setSelectedDate] = useState(null);
@@ -140,27 +141,29 @@ export default function BasicDatePicker({ onDateSelect, forecastData }) {
 
   return (
     <>
-      <DatePicker.Root
-        inline
-        defaultValue={[parseDate(new Date())]}
-        timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone}
-      >
-        <DatePicker.Content className="bg-white/90 border-purple-100 shadow-sm rounded-[24px] p-4 w-full">
-          <DatePicker.View view="day">
-            <DatePicker.Context>
-              {(api) => (
-                <>
-                  <DatePicker.ViewControl className="flex items-center justify-between mb-2">
-                    <DatePicker.PrevTrigger className="p-1 hover:bg-purple-50 rounded-md transition-colors text-slate-700">
-                      <ChevronLeftIcon className="w-3 h-3" />
-                    </DatePicker.PrevTrigger>
-                    <DatePicker.ViewTrigger className="text-xs font-medium text-slate-800 hover:bg-purple-50 px-2 py-1 rounded-md transition-colors">
-                      <DatePicker.RangeText />
-                    </DatePicker.ViewTrigger>
-                    <DatePicker.NextTrigger className="p-1 hover:bg-purple-50 rounded-md transition-colors text-slate-700">
-                      <ChevronRightIcon className="w-3 h-3" />
-                    </DatePicker.NextTrigger>
-                  </DatePicker.ViewControl>
+      <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-[24px]">
+        <CardContent className="px-6 py-6">
+          <DatePicker.Root
+            inline
+            defaultValue={[parseDate(new Date())]}
+            timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone}
+          >
+            <DatePicker.Content className="bg-transparent border-0 shadow-none rounded-[20px] p-4 w-full">
+              <DatePicker.View view="day">
+                <DatePicker.Context>
+                  {(api) => (
+                    <>
+                      <DatePicker.ViewControl className="flex items-center justify-between mb-2">
+                        <DatePicker.PrevTrigger className="p-1 hover:bg-purple-50 rounded-md transition-colors text-slate-700">
+                          <ChevronLeftIcon className="w-3 h-3" />
+                        </DatePicker.PrevTrigger>
+                        <DatePicker.ViewTrigger className="text-xs font-medium text-slate-800 hover:bg-purple-50 px-2 py-1 rounded-md transition-colors">
+                          <DatePicker.RangeText />
+                        </DatePicker.ViewTrigger>
+                        <DatePicker.NextTrigger className="p-1 hover:bg-purple-50 rounded-md transition-colors text-slate-700">
+                          <ChevronRightIcon className="w-3 h-3" />
+                        </DatePicker.NextTrigger>
+                      </DatePicker.ViewControl>
                   <DatePicker.Table className="w-full border-separate border-spacing-y-0.5">
                     <DatePicker.TableHead>
                       <DatePicker.TableRow>
@@ -329,9 +332,11 @@ export default function BasicDatePicker({ onDateSelect, forecastData }) {
                 </>
               )}
             </DatePicker.Context>
-          </DatePicker.View>
-        </DatePicker.Content>
-      </DatePicker.Root>
+              </DatePicker.View>
+            </DatePicker.Content>
+          </DatePicker.Root>
+        </CardContent>
+      </Card>
 
       {/* Date Details Modal */}
       <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>

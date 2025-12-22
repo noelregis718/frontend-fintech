@@ -277,14 +277,23 @@ const GoalsAndSavings = ({ goals, transactions }) => {
 
   return (
     <div className="flex flex-col gap-4 h-full w-full">
-      <Card className="flex-1 bg-white/90 border-purple-100 shadow-sm rounded-[24px] overflow-hidden min-w-0">
-        <CardHeader className="pb-2 px-5 pt-5">
-          <CardTitle className="text-sm font-bold text-slate-800">
-            Active Goals
-          </CardTitle>
-          <div className="text-[10px] font-medium text-slate-400">Savings Insights</div>
-        </CardHeader>
-        <CardContent className="space-y-3 px-5 pb-5">
+      {/* Active Goals - enhanced glossy tile */}
+      <div className="flex-1 relative rounded-[24px] overflow-hidden min-w-0">
+        {/* Enhanced glossy / frosted glass effect */}
+        <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+        <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[24px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
+
+        <Card className="relative z-10 bg-transparent border-0 shadow-none h-full">
+          <CardHeader className="pb-2 px-5 pt-5">
+            <CardTitle className="text-sm font-bold text-slate-800">
+              Active Goals
+            </CardTitle>
+            <div className="text-[10px] font-medium text-slate-400">Savings Insights</div>
+          </CardHeader>
+          <CardContent className="space-y-3 px-5 pb-5">
           {activeGoals.length === 0 ? (
             <p className="text-[11px] text-slate-500">No active goals.</p>
           ) : (
@@ -315,16 +324,26 @@ const GoalsAndSavings = ({ goals, transactions }) => {
               </div>
             ))
           )}
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      </div>
 
-      <Card className="flex-1 bg-white/90 border-purple-100 shadow-sm rounded-[24px] overflow-hidden min-w-0">
-        <CardHeader className="pb-2 px-5 pt-5">
-          <CardTitle className="text-sm font-bold text-slate-800">
-            Savings Engine
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3 px-5 pb-5">
+      {/* Savings Engine - enhanced glossy tile */}
+      <div className="flex-1 relative rounded-[24px] overflow-hidden min-w-0">
+        {/* Enhanced glossy / frosted glass effect */}
+        <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+        <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[24px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
+
+        <Card className="relative z-10 bg-transparent border-0 shadow-none h-full">
+          <CardHeader className="pb-2 px-5 pt-5">
+            <CardTitle className="text-sm font-bold text-slate-800">
+              Savings Engine
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3 px-5 pb-5">
           <div className="text-[10px] text-slate-500 leading-tight">Auto-save $100 on surplus days</div>
           <div className="h-12 w-full rounded-lg bg-purple-50/50 flex items-center justify-center overflow-hidden relative">
             <SavingsGraph width={120} height={40} />
@@ -342,8 +361,9 @@ const GoalsAndSavings = ({ goals, transactions }) => {
               <div className="h-full w-2/3 rounded-full bg-purple-500" />
             </div>
           </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 };
@@ -412,7 +432,7 @@ const CategoryBreakdown = ({ transactions = [] }) => {
   };
 
   return (
-    <Card className="bg-white/90 border-purple-100 shadow-sm rounded-[24px]">
+    <Card className="bg-transparent border-0 shadow-none rounded-[24px]">
       <CardHeader className="pb-3 px-6 pt-6">
         <div className="flex items-center justify-between">
           <CardTitle className="text-base font-bold text-slate-800">
@@ -587,7 +607,7 @@ const ByCategory = ({ transactions = [] }) => {
 
   if (chartData.length === 0) {
     return (
-      <Card className="bg-white/90 border-purple-100 shadow-sm rounded-[24px]">
+      <Card className="bg-transparent border-0 shadow-none rounded-[24px]">
         <CardHeader className="pb-3 px-6 pt-6">
           <CardTitle className="text-base font-bold text-slate-800">By Category</CardTitle>
         </CardHeader>
@@ -601,12 +621,12 @@ const ByCategory = ({ transactions = [] }) => {
   }
 
   return (
-    <Card className="bg-white/90 border-purple-100 shadow-sm rounded-[24px]">
+    <Card className="bg-transparent border-0 shadow-none rounded-[24px]">
       <CardHeader className="pb-2 px-6 pt-6">
         <CardTitle className="text-base font-bold text-slate-800">By Category</CardTitle>
         <div className="text-xs text-slate-500 font-medium mt-1">Last 30 days</div>
       </CardHeader>
-      <CardContent className="px-6 pb-6 pt-2">
+      <CardContent className="px-6 pb-2 pt-2">
         <style>{`
           .recharts-polar-angle-axis-tick text {
             text-overflow: ellipsis;
@@ -630,7 +650,7 @@ const ByCategory = ({ transactions = [] }) => {
                 dy: 0
               }}
               tickFormatter={(value) => value}
-              radius={110}
+              radius={125}
             />
             <PolarGrid />
             <Radar dataKey="amount" fill="#8b5cf6" fillOpacity={0.6} />
@@ -639,7 +659,7 @@ const ByCategory = ({ transactions = [] }) => {
 
         {/* Top 3 Categories */}
         {categoryData.length > 0 && (
-          <div className="-mt-4 pt-0 border-t border-slate-200">
+           <div className="mt-2 pt-4 border-t border-slate-200">
             <div className="text-xs font-semibold text-slate-600 mb-3">Top 3 Categories</div>
             <div className="space-y-2">
               {categoryData.slice(0, 3).map((item, index) => (
@@ -669,10 +689,29 @@ const DynogressAndImpact = ({ forecastData, transactions = [] }) => {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-      <CategoryBreakdown transactions={transactions} />
+      {/* Left tile under graph */}
+      <div className="relative rounded-[24px] overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+        <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[24px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
 
+        <div className="relative z-10">
+          <CategoryBreakdown transactions={transactions} />
+        </div>
+      </div>
+
+      {/* Middle column: Dynogress and date picker */}
       <div className="flex flex-col gap-6">
-        <Card className="bg-white/90 border-purple-100 shadow-sm rounded-[24px]">
+        <div className="relative rounded-[24px] overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[24px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
+
+        <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-[24px]">
           <CardHeader className="pb-3 px-6 pt-6">
             <CardTitle className="flex items-center justify-between text-base font-bold text-slate-800">
               <span>Dynogress vs If Dashboard</span>
@@ -707,11 +746,33 @@ const DynogressAndImpact = ({ forecastData, transactions = [] }) => {
             </div>
           </CardContent>
         </Card>
+        </div>
 
-        <BasicDatePicker forecastData={forecastData} />
+        <div className="relative rounded-[24px] overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[24px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
+
+          <div className="relative z-10">
+            <BasicDatePicker forecastData={forecastData} />
+          </div>
+        </div>
       </div>
 
-      <ByCategory transactions={transactions} />
+      {/* Right tile under graph */}
+      <div className="relative rounded-[24px] overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+        <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[24px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
+
+        <div className="relative z-10">
+          <ByCategory transactions={transactions} />
+        </div>
+      </div>
     </div>
   );
 };
@@ -798,23 +859,33 @@ export default function NewCashFlow() {
               />
             </div>
 
-            <Card className="bg-white/90 border-purple-100 shadow-sm rounded-[32px] overflow-hidden flex flex-col min-h-[520px]">
-              <CardHeader className="pb-2 px-8 pt-8">
-                <CardTitle className="text-2xl font-extrabold text-slate-900 tracking-tight">
-                  Cash Flow Visualization
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="px-4 pb-4 flex-1">
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.5, delay: 0.2 }}
-                  className="h-full min-h-[420px]"
-                >
-                  <HeroCashFlowChart forecastData={forecastData} />
-                </motion.div>
-              </CardContent>
-            </Card>
+            {/* Main Cash Flow Visualization - enhanced glossy effect */}
+            <div className="relative rounded-[32px] overflow-hidden flex flex-col min-h-[520px]">
+              {/* Enhanced glossy / frosted glass effect */}
+              <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[32px] pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[32px] pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[32px] pointer-events-none" />
+              <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[32px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[32px] pointer-events-none" />
+
+              <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-[32px] flex flex-col min-h-[520px]">
+                <CardHeader className="pb-2 px-8 pt-8">
+                  <CardTitle className="text-2xl font-extrabold text-slate-900 tracking-tight">
+                    Cash Flow Visualization
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="px-4 pb-4 flex-1">
+                  <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.5, delay: 0.2 }}
+                    className="h-full min-h-[420px]"
+                  >
+                    <HeroCashFlowChart forecastData={forecastData} />
+                  </motion.div>
+                </CardContent>
+              </Card>
+            </div>
           </div>
 
           <DynogressAndImpact forecastData={forecastData} transactions={transactions} />

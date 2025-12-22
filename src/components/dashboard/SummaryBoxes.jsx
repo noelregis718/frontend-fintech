@@ -1,7 +1,7 @@
 import React, { useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { Plus, ArrowRight, MoreVertical } from 'lucide-react';
-import { DollarSign, TrendingUp, Wallet } from 'lucide-react';
+import { TrendingUp, TrendingDown, ArrowUpDown } from 'lucide-react';
 import {
   getTransactionAmountAbs,
   isCreditTransaction,
@@ -184,7 +184,7 @@ export default function SummaryBoxes({
       totalBalance: plaidDerivedData?.totalAvailableBalance || plaidTotalBalance || 0,
       income,
       expenses,
-      savings: savings > 0 ? savings : 0,
+      savings: savings, // Net cash flow (can be negative)
       incomeChange,
       expenseChange,
       savingsChange,
@@ -208,34 +208,38 @@ export default function SummaryBoxes({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3 }}
-          className="rounded-xl p-4 relative overflow-hidden bg-gradient-to-br from-purple-600 via-purple-500 to-indigo-600 flex flex-col h-full"
+          className="rounded-xl p-4 relative overflow-hidden flex flex-col h-full"
         >
-          {/* Wavy pattern overlay */}
-          <div className="absolute inset-0 opacity-10">
-            <svg className="w-full h-full" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
-              <path d="M0,100 Q50,50 100,100 T200,100" stroke="white" fill="none" strokeWidth="2" />
-              <path d="M0,120 Q50,70 100,120 T200,120" stroke="white" fill="none" strokeWidth="2" />
-              <path d="M0,80 Q50,30 100,80 T200,80" stroke="white" fill="none" strokeWidth="2" />
-            </svg>
-          </div>
-
+          {/* Enhanced glossy / frosted glass effect - same language as AI chat card */}
+          {/* Base vertical purple fade */}
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-xl pointer-events-none" />
+          {/* Stronger top glow */}
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-xl pointer-events-none" />
+          {/* Stronger bottom glow */}
+          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-xl pointer-events-none" />
+          {/* Glass overlay */}
+          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+          {/* Highlight sheen */}
+          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-xl pointer-events-none" />
+          
           {/* Content */}
-          <div className="relative z-10">
-            <h3 className="text-white/90 text-sm font-medium mb-3">Total Balance</h3>
-            <div className="flex items-baseline gap-2 mb-3">
-              <span className="text-4xl font-bold text-white">
+          <div className="relative z-10 flex flex-col h-full">
+            <h3 className="text-gray-600 text-xl font-medium mb-3">Total Balance</h3>
+            <div className="mt-1 flex items-baseline gap-2 mb-3">
+              <span className="text-4xl font-bold text-gray-900">
                 {formatCurrency(financialData.totalBalance)}
               </span>
-              <span className="text-white/70 text-sm font-normal">USD</span>
+              <span className="text-gray-500 text-sm font-normal">USD</span>
             </div>
+            <div className="flex-1"></div>
             {(financialData.balanceChange !== 0 || financialData.balanceChangeLabel) && (
-              <div className="flex items-center gap-2">
-                <span className={`text-sm font-semibold ${financialData.balanceChange > 0 ? 'text-green-200' : financialData.balanceChange < 0 ? 'text-red-200' : 'text-white/70'
+              <div className="flex items-center gap-2 mt-auto">
+                <span className={`text-sm font-semibold ${financialData.balanceChange > 0 ? 'text-green-700' : financialData.balanceChange < 0 ? 'text-red-700' : 'text-gray-600'
                   }`}>
                   {financialData.balanceChange > 0 ? '+' : ''}{financialData.balanceChange.toFixed(2)}%
                 </span>
                 {financialData.balanceChangeLabel && (
-                  <span className="text-white/70 text-xs">
+                  <span className="text-gray-500 text-xs">
                     {financialData.balanceChangeLabel}
                   </span>
                 )}
@@ -249,22 +253,34 @@ export default function SummaryBoxes({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3, delay: 0.1 }}
-          className="md:col-span-3 bg-white rounded-xl p-4 shadow-sm border border-gray-200 flex flex-col h-full"
+          className="md:col-span-3 rounded-xl p-4 relative overflow-hidden flex flex-col h-full"
         >
-          {/* Summary Header */}
-          <div className="mb-3 flex-shrink-0">
-            <h3 className="text-base font-bold text-gray-900">Summary</h3>
-          </div>
+          {/* Enhanced glossy / frosted glass effect - matches Total Balance and AI chat */}
+          {/* Base vertical purple fade */}
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-xl pointer-events-none" />
+          {/* Stronger top glow */}
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-xl pointer-events-none" />
+          {/* Stronger bottom glow */}
+          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-xl pointer-events-none" />
+          {/* Glass overlay */}
+          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+          {/* Highlight sheen */}
+          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-xl pointer-events-none" />
+          
+          {/* Content */}
+          <div className="relative z-10">
+            {/* Summary Header */}
+            <div className="mb-3 flex-shrink-0">
+              <h3 className="text-xl font-medium text-gray-600">Summary</h3>
+            </div>
 
-          {/* Three boxes in a row */}
-          <div className="grid grid-cols-3 gap-3 flex-1">
+            {/* Three boxes in a row */}
+            <div className="grid grid-cols-3 gap-3 flex-1">
             {/* Income Card */}
             <div className="bg-white rounded-lg p-3 border border-gray-200 flex flex-col">
               <div className="flex items-center gap-2 mb-2">
-                <div className="w-8 h-8 rounded-full bg-purple-100 flex items-center justify-center">
-                  <DollarSign className="w-4 h-4 text-purple-600" />
-                </div>
-                <p className="text-gray-600 text-xs font-medium">Income</p>
+                <TrendingUp className="w-5 h-5 text-gray-600" />
+                <p className="text-gray-600 text-sm font-medium">Income</p>
               </div>
 
               <div className="flex-1 flex flex-col justify-end">
@@ -283,10 +299,8 @@ export default function SummaryBoxes({
             {/* Expense Card */}
             <div className="bg-white rounded-lg p-3 border border-gray-200 flex flex-col">
               <div className="flex items-center gap-2 mb-2">
-                <div className="w-8 h-8 rounded-full bg-purple-100 flex items-center justify-center">
-                  <TrendingUp className="w-4 h-4 text-purple-600" />
-                </div>
-                <p className="text-gray-600 text-xs font-medium">Expense</p>
+                <TrendingDown className="w-5 h-5 text-gray-600" />
+                <p className="text-gray-600 text-sm font-medium">Expense</p>
               </div>
 
               <div className="flex-1 flex flex-col justify-end">
@@ -302,13 +316,11 @@ export default function SummaryBoxes({
               </div>
             </div>
 
-            {/* Savings Card */}
+            {/* Cash Flow Card */}
             <div className="bg-white rounded-lg p-3 border border-gray-200 flex flex-col">
               <div className="flex items-center gap-2 mb-2">
-                <div className="w-8 h-8 rounded-full bg-purple-100 flex items-center justify-center">
-                  <Wallet className="w-4 h-4 text-purple-600" />
-                </div>
-                <p className="text-gray-600 text-xs font-medium">Savings</p>
+                <ArrowUpDown className="w-5 h-5 text-gray-600" />
+                <p className="text-gray-600 text-sm font-medium">Cash Flow</p>
               </div>
 
               <div className="flex-1 flex flex-col justify-end">
@@ -323,6 +335,7 @@ export default function SummaryBoxes({
                 </div>
               </div>
             </div>
+            </div>
           </div>
         </motion.div>
 
@@ -331,30 +344,44 @@ export default function SummaryBoxes({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3, delay: 0.2 }}
-          className="bg-white rounded-xl p-4 shadow-sm border border-gray-200 flex flex-col h-full"
+          className="rounded-xl p-4 relative overflow-hidden flex flex-col h-full"
         >
-          {/* Header */}
-          <div className="mb-4">
-            <h3 className="text-base font-bold text-gray-900">Finance Score</h3>
-          </div>
-
-          {/* Finance Quality */}
-          <div className="mb-3">
-            <p className="text-xs text-gray-600 mb-1.5">Finance Quality</p>
-            <div className="flex items-baseline justify-between mb-1">
-              <p className="text-2xl font-bold text-gray-900">{financialData.qualityLabel}</p>
-              <span className="text-xl font-bold text-gray-700">{financialData.financeScore}%</span>
+          {/* Enhanced glossy / frosted glass effect - matches Total Balance and AI chat */}
+          {/* Base vertical purple fade */}
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-xl pointer-events-none" />
+          {/* Stronger top glow */}
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-xl pointer-events-none" />
+          {/* Stronger bottom glow */}
+          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-xl pointer-events-none" />
+          {/* Glass overlay */}
+          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+          {/* Highlight sheen */}
+          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-xl pointer-events-none" />
+          
+          {/* Content */}
+          <div className="relative z-10">
+            {/* Header */}
+            <div className="mb-4">
+              <h3 className="text-xl font-medium text-gray-600">Financial Quality</h3>
             </div>
-          </div>
 
-          {/* Progress Bar */}
-          <div className="relative w-full h-2 bg-purple-200 rounded-full overflow-hidden">
-            <motion.div
-              initial={{ width: 0 }}
-              animate={{ width: `${financialData.financeScore}%` }}
-              transition={{ duration: 1, delay: 0.5, ease: "easeOut" }}
-              className="absolute top-0 left-0 h-full bg-purple-600 rounded-full"
-            />
+            {/* Finance Quality */}
+            <div className="mb-3">
+              <div className="flex items-baseline justify-between mb-1">
+                <p className="text-4xl font-bold text-gray-900">{financialData.qualityLabel}</p>
+                <span className="text-xl font-bold text-gray-700">{financialData.financeScore}%</span>
+              </div>
+            </div>
+
+            {/* Progress Bar */}
+            <div className="relative w-full h-2 bg-purple-200 rounded-full overflow-hidden mt-5">
+              <motion.div
+                initial={{ width: 0 }}
+                animate={{ width: `${financialData.financeScore}%` }}
+                transition={{ duration: 1, delay: 0.5, ease: "easeOut" }}
+                className="absolute top-0 left-0 h-full bg-purple-600 rounded-full"
+              />
+            </div>
           </div>
         </motion.div>
       </div>

@@ -24,7 +24,7 @@ import {
   ReceiptText,
   User,
   LogOut,
-  ChevronLeft,
+  PanelLeft,
   ChevronRight,
   Brain,
   DollarSign,
@@ -84,10 +84,10 @@ function SidebarHeaderContent() {
           </div>
           <button
             onClick={() => setIsOpen(false)}
-            className="ml-auto flex items-center justify-center rounded-lg px-3 py-2 bg-white hover:bg-gray-50 transition-colors shadow-sm"
+            className="ml-auto flex items-center justify-center rounded-lg px-3 py-2 hover:bg-gray-50 transition-colors"
             aria-label="Minimize sidebar"
           >
-            <ChevronLeft className="w-4 h-4 text-gray-600" />
+            <PanelLeft className="w-4 h-4 text-gray-600" />
           </button>
         </>
       )}

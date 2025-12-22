@@ -2139,11 +2139,23 @@ export default function User() {
         </div>
 
         {/* Unified Settings Box: Options on Left, Content on Right */}
-        <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden min-h-[600px]">
-          <div className="flex h-full">
+        <div className="relative rounded-2xl overflow-hidden min-h-[600px] border border-purple-300/50 shadow-sm">
+          {/* Enhanced glossy / frosted glass effect - matches dashboard tiles and AI chat */}
+          {/* Base vertical purple fade */}
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+          {/* Stronger top glow */}
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+          {/* Stronger bottom glow */}
+          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+          {/* Glass overlay */}
+          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+          {/* Highlight sheen */}
+          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none"></div>
+
+          <div className="relative z-10 flex h-full">
             {/* Left Column: Options List */}
             <div className={`${openPanel ? 'w-1/3 border-r border-gray-200' : 'w-full'} p-6 transition-all duration-300`}>
-              <h2 className="text-lg font-bold text-gray-900 mb-4">Settings</h2>
+              <h2 className="text-gray-600 text-xl font-medium mb-3">Settings</h2>
               
               <div className="space-y-1">
               {/* User Details Option */}
@@ -2153,12 +2165,8 @@ export default function User() {
                   openPanel === 'userDetails' ? 'bg-purple-50 border border-purple-200' : 'hover:bg-gray-50'
                 }`}
               >
-                <div className="flex items-center gap-3">
-                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
-                    openPanel === 'userDetails' ? 'bg-purple-600' : 'bg-purple-100'
-                  }`}>
-                    <UserIcon className={`w-5 h-5 ${openPanel === 'userDetails' ? 'text-white' : 'text-purple-600'}`} />
-                  </div>
+                <div className="flex items-start gap-3">
+                  <UserIcon className={`mt-0.5 w-5 h-5 ${openPanel === 'userDetails' ? 'text-purple-600' : 'text-gray-500'}`} />
                   <div className="text-left">
                     <div className={`font-semibold ${openPanel === 'userDetails' ? 'text-purple-900' : 'text-gray-900'}`}>User Details</div>
                     <div className="text-sm text-gray-500">Manage your personal information</div>
@@ -2176,12 +2184,8 @@ export default function User() {
                   openPanel === 'kyc' ? 'bg-blue-50 border border-blue-200' : 'hover:bg-gray-50'
                 }`}
               >
-                <div className="flex items-center gap-3">
-                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
-                    openPanel === 'kyc' ? 'bg-blue-600' : 'bg-blue-100'
-                  }`}>
-                    <Shield className={`w-5 h-5 ${openPanel === 'kyc' ? 'text-white' : 'text-blue-600'}`} />
-                  </div>
+                <div className="flex items-start gap-3">
+                  <Shield className={`mt-0.5 w-5 h-5 ${openPanel === 'kyc' ? 'text-blue-600' : 'text-gray-500'}`} />
                   <div className="text-left">
                     <div className={`font-semibold ${openPanel === 'kyc' ? 'text-blue-900' : 'text-gray-900'}`}>Unit KYC Details</div>
                     <div className="text-sm text-gray-500">Verification and compliance</div>
@@ -2199,12 +2203,8 @@ export default function User() {
                   openPanel === 'bank' ? 'bg-green-50 border border-green-200' : 'hover:bg-gray-50'
                 }`}
               >
-                <div className="flex items-center gap-3">
-                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
-                    openPanel === 'bank' ? 'bg-green-600' : 'bg-green-100'
-                  }`}>
-                    <CreditCard className={`w-5 h-5 ${openPanel === 'bank' ? 'text-white' : 'text-green-600'}`} />
-                  </div>
+                <div className="flex items-start gap-3">
+                  <CreditCard className={`mt-0.5 w-5 h-5 ${openPanel === 'bank' ? 'text-green-600' : 'text-gray-500'}`} />
                   <div className="text-left">
                     <div className={`font-semibold ${openPanel === 'bank' ? 'text-green-900' : 'text-gray-900'}`}>Bank Connections</div>
                     <div className="text-sm text-gray-500">Manage connected accounts</div>
@@ -2222,12 +2222,8 @@ export default function User() {
                   openPanel === 'activity' ? 'bg-orange-50 border border-orange-200' : 'hover:bg-gray-50'
                 }`}
               >
-                <div className="flex items-center gap-3">
-                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
-                    openPanel === 'activity' ? 'bg-orange-600' : 'bg-orange-100'
-                  }`}>
-                    <Clock className={`w-5 h-5 ${openPanel === 'activity' ? 'text-white' : 'text-orange-600'}`} />
-                  </div>
+                <div className="flex items-start gap-3">
+                  <Clock className={`mt-0.5 w-5 h-5 ${openPanel === 'activity' ? 'text-orange-500' : 'text-gray-500'}`} />
                   <div className="text-left">
                     <div className={`font-semibold ${openPanel === 'activity' ? 'text-orange-900' : 'text-gray-900'}`}>Recent Activity</div>
                     <div className="text-sm text-gray-500">View your account activity</div>
@@ -2245,12 +2241,8 @@ export default function User() {
                   openPanel === 'security' ? 'bg-red-50 border border-red-200' : 'hover:bg-gray-50'
                 }`}
               >
-                <div className="flex items-center gap-3">
-                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
-                    openPanel === 'security' ? 'bg-red-600' : 'bg-red-100'
-                  }`}>
-                    <Shield className={`w-5 h-5 ${openPanel === 'security' ? 'text-white' : 'text-red-600'}`} />
-                  </div>
+                <div className="flex items-start gap-3">
+                  <Shield className={`mt-0.5 w-5 h-5 ${openPanel === 'security' ? 'text-red-600' : 'text-gray-500'}`} />
                   <div className="text-left">
                     <div className={`font-semibold ${openPanel === 'security' ? 'text-red-900' : 'text-gray-900'}`}>Security</div>
                     <div className="text-sm text-gray-500">Password, 2FA, and account security</div>
@@ -2268,12 +2260,8 @@ export default function User() {
                   openPanel === 'account' ? 'bg-gray-100 border border-gray-300' : 'hover:bg-gray-50'
                 }`}
               >
-                <div className="flex items-center gap-3">
-                  <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
-                    openPanel === 'account' ? 'bg-gray-700' : 'bg-gray-100'
-                  }`}>
-                    <Settings className={`w-5 h-5 ${openPanel === 'account' ? 'text-white' : 'text-gray-600'}`} />
-                  </div>
+                <div className="flex items-start gap-3">
+                  <Settings className={`mt-0.5 w-5 h-5 ${openPanel === 'account' ? 'text-gray-700' : 'text-gray-500'}`} />
                   <div className="text-left">
                     <div className={`font-semibold ${openPanel === 'account' ? 'text-gray-900' : 'text-gray-900'}`}>Account</div>
                     <div className="text-sm text-gray-500">Manage session and sign out</div>
@@ -2293,7 +2281,7 @@ export default function User() {
                 <div className="w-px bg-gray-200"></div>
                 <div className="flex-1 h-full flex flex-col">
                   <div className="border-b border-gray-200 p-6 flex items-center justify-between">
-                  <h2 className="text-xl font-bold text-gray-900">
+                  <h2 className="text-gray-600 text-xl font-medium">
                     {openPanel === 'userDetails' && 'User Details'}
                     {openPanel === 'kyc' && 'Unit KYC Details'}
                     {openPanel === 'bank' && 'Bank Connections'}

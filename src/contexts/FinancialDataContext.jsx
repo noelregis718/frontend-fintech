@@ -73,7 +73,10 @@ const annotateTransactions = (transactions = [], itemId = null, item = null) => 
       source: tx.source || 'plaid',
       institution_name: tx.institution_name || institutionName,
       account_id: tx.account_id || tx.accountId || tx.account?.account_id || null,
-      account_name: tx.account_name || tx.account?.name || null
+      account_name: tx.account_name || tx.account?.name || null,
+      // Explicitly preserve merchantLogoUrl from Plaid response
+      merchantLogoUrl: tx.merchantLogoUrl || null,
+      merchant: tx.merchant || null
     };
   });
 };
@@ -156,6 +159,18 @@ const fetchPlaidTransactions = async () => {
 
       const payload = response?.data?.data ?? response?.data ?? response;
       const batch = Array.isArray(payload?.transactions) ? payload.transactions : extractTransactionsFromPayload(payload);
+
+      // Debug: Log first transaction to verify merchantLogoUrl is present from API
+      if (batch && batch.length > 0 && offset === 0) {
+        console.log('🔍 FinancialDataContext - First transaction from API:', {
+          id: batch[0]?.id,
+          description: batch[0]?.description,
+          merchant: batch[0]?.merchant,
+          merchantLogoUrl: batch[0]?.merchantLogoUrl,
+          hasLogo: !!batch[0]?.merchantLogoUrl,
+          allKeys: Object.keys(batch[0] || {})
+        });
+      }
 
       all = all.concat(batch);
 

@@ -1981,7 +1981,7 @@ function Bills() {
   }
 
   return (
-    <PageWrapper contentClassName="space-y-8 text-xs">
+    <div className="space-y-8 text-xs pt-6">
         {/* Header */}
         <div className="flex items-end justify-between gap-4 w-full">
           <div>
@@ -2151,7 +2151,15 @@ function Bills() {
             }}
             className="cursor-pointer"
           >
-            <Card className="bg-white shadow-sm border-0 hover:border-blue-200 transition-all duration-200">
+            <div className="relative rounded-2xl overflow-hidden">
+              {/* Enhanced glossy / frosted glass effect */}
+              <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+              <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+              <Card className="relative z-10 bg-transparent border-0 shadow-none">
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
                   <div>
@@ -2219,12 +2227,13 @@ function Bills() {
                       }
                     </p>
                   </div>
-                  <div className="w-12 h-12 bg-blue-100 rounded-lg flex items-center justify-center">
+                  <div className="w-12 h-12 bg-blue-100/90 rounded-lg flex items-center justify-center">
                     <Receipt className="w-6 h-6 text-blue-600" />
                   </div>
                 </div>
               </CardContent>
             </Card>
+            </div>
           </motion.div>
 
           {/* Monthly Amount */}
@@ -2240,7 +2249,14 @@ function Bills() {
             }}
             className="cursor-pointer"
           >
-            <Card className="bg-white shadow-sm border-0 hover:border-green-200 transition-all duration-200">
+            <div className="relative rounded-2xl overflow-hidden">
+              <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+              <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+            <Card className="relative z-10 bg-transparent border-0 shadow-none">
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
                   <div>
@@ -2279,12 +2295,13 @@ function Bills() {
                     </p>
                     <p className="text-sm text-green-600">Next {upcomingDays} days</p>
                   </div>
-                  <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center">
+                  <div className="w-12 h-12 bg-green-100/90 rounded-lg flex items-center justify-center">
                     <DollarSign className="w-6 h-6 text-green-600" />
                   </div>
                 </div>
               </CardContent>
             </Card>
+            </div>
           </motion.div>
 
           {/* Upcoming Bills */}
@@ -2300,7 +2317,14 @@ function Bills() {
             }}
             className="cursor-pointer"
           >
-            <Card className="bg-white shadow-sm border-0 hover:border-orange-200 transition-all duration-200">
+            <div className="relative rounded-2xl overflow-hidden">
+              <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+              <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+            <Card className="relative z-10 bg-transparent border-0 shadow-none">
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
                   <div>
@@ -2322,12 +2346,13 @@ function Bills() {
                       Next {upcomingDays} days
                     </p>
                   </div>
-                  <div className="w-12 h-12 bg-orange-100 rounded-lg flex items-center justify-center">
+                  <div className="w-12 h-12 bg-orange-100/90 rounded-lg flex items-center justify-center">
                     <Calendar className="w-6 h-6 text-orange-600" />
                   </div>
                 </div>
               </CardContent>
             </Card>
+            </div>
           </motion.div>
 
           {/* AI Detected Bills */}
@@ -2343,7 +2368,14 @@ function Bills() {
             }}
             className="cursor-pointer"
           >
-            <Card className="bg-white shadow-sm border-0 hover:border-purple-200 transition-all duration-200">
+            <div className="relative rounded-2xl overflow-hidden">
+              <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+              <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+            <Card className="relative z-10 bg-transparent border-0 shadow-none">
               <CardContent className="p-6">
                 <div className="flex items-center justify-between">
                   <div>
@@ -2357,12 +2389,13 @@ function Bills() {
                     </p>
                     <p className="text-sm text-purple-600">Smart detection</p>
                   </div>
-                  <div className="w-12 h-12 bg-purple-100 rounded-lg flex items-center justify-center">
+                  <div className="w-12 h-12 bg-purple-100/90 rounded-lg flex items-center justify-center">
                     <Brain className="w-6 h-6 text-purple-600" />
                   </div>
                 </div>
               </CardContent>
             </Card>
+            </div>
           </motion.div>
         </div>
 
@@ -2372,20 +2405,28 @@ function Bills() {
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* Bills by Category */}
             {summaryData?.billsByCategory && Object.keys(summaryData.billsByCategory).length > 0 && (
-              <div className="bg-white rounded-lg shadow-sm border-0">
-                <div className="p-6 border-b border-gray-200">
-                  <h3 className="text-lg font-semibold text-gray-900">Bills by Category</h3>
-                </div>
-                <div className="p-6">
-                  <div className="space-y-3">
-                    {Object.entries(summaryData.billsByCategory).map(([category, count]) => (
-                      <div key={category} className="flex items-center justify-between">
-                        <span className="text-sm font-medium text-gray-700 capitalize">
-                          {category.replace('_', ' ')}
-                        </span>
-                        <span className="text-sm text-gray-600">{count} bills</span>
-                      </div>
-                    ))}
+              <div className="relative rounded-2xl overflow-hidden">
+                <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+                <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+                <div className="relative z-10 rounded-2xl">
+                  <div className="p-6 border-b border-gray-200/70">
+                    <h3 className="text-lg font-semibold text-gray-900">Bills by Category</h3>
+                  </div>
+                  <div className="p-6">
+                    <div className="space-y-3">
+                      {Object.entries(summaryData.billsByCategory).map(([category, count]) => (
+                        <div key={category} className="flex items-center justify-between">
+                          <span className="text-sm font-medium text-gray-700 capitalize">
+                            {category.replace('_', ' ')}
+                          </span>
+                          <span className="text-sm text-gray-600">{count} bills</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -2393,20 +2434,28 @@ function Bills() {
 
             {/* Bills by Frequency */}
             {summaryData?.billsByFrequency && Object.keys(summaryData.billsByFrequency).length > 0 && (
-              <div className="bg-white rounded-lg shadow-sm border-0">
-                <div className="p-6 border-b border-gray-200">
-                  <h3 className="text-lg font-semibold text-gray-900">Bills by Frequency</h3>
-                </div>
-                <div className="p-6">
-                  <div className="space-y-3">
-                    {Object.entries(summaryData.billsByFrequency).map(([frequency, count]) => (
-                      <div key={frequency} className="flex items-center justify-between">
-                        <span className="text-sm font-medium text-gray-700 capitalize">
-                          {frequency}
-                        </span>
-                        <span className="text-sm text-gray-600">{count} bills</span>
-                      </div>
-                    ))}
+              <div className="relative rounded-2xl overflow-hidden">
+                <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+                <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+                <div className="relative z-10 rounded-2xl">
+                  <div className="p-6 border-b border-gray-200/70">
+                    <h3 className="text-lg font-semibold text-gray-900">Bills by Frequency</h3>
+                  </div>
+                  <div className="p-6">
+                    <div className="space-y-3">
+                      {Object.entries(summaryData.billsByFrequency).map(([frequency, count]) => (
+                        <div key={frequency} className="flex items-center justify-between">
+                          <span className="text-sm font-medium text-gray-700 capitalize">
+                            {frequency}
+                          </span>
+                          <span className="text-sm text-gray-600">{count} bills</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -2415,8 +2464,15 @@ function Bills() {
         ) : null}
 
         {/* Upcoming Bills Section */}
-        <div className="bg-white rounded-lg shadow-sm border-0">
-          <div className="p-6 border-b border-gray-200">
+        <div className="relative rounded-2xl overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+          <div className="relative z-10 rounded-2xl">
+          <div className="p-6 border-b border-gray-200/70">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <Calendar className="w-5 h-5 text-gray-600" />
@@ -2546,7 +2602,7 @@ function Bills() {
                         <p className="text-gray-500">
                           No upcoming bills in the next {upcomingDays} days
                         </p>
-                        <p className="text-sm text-gray-400 mt-1">All caught up! 🎉</p>
+                        <p className="text-sm text-gray-400 mt-1">All caught up!</p>
                       </>
                     )}
                   </div>
@@ -2639,10 +2695,18 @@ function Bills() {
             })()}
           </div>
         </div>
+        </div>
 
         {/* Your Bills Section */}
-        <div className="bg-white rounded-lg shadow-sm border-0">
-          <div className="p-6 border-b border-gray-200">
+        <div className="relative rounded-2xl overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+          <div className="relative z-10 rounded-2xl">
+          <div className="p-6 border-b border-gray-200/70">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <Receipt className="w-5 h-5 text-gray-600" />
@@ -2680,7 +2744,14 @@ function Bills() {
               <>
                 {/* Saved Payment Methods Section */}
                 <div className="mb-6">
-                  <Card className="bg-gradient-to-r from-purple-50 to-blue-50 border-purple-200">
+                  <div className="relative rounded-2xl overflow-hidden">
+                    <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+                    <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+                    <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+                    <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+                  <Card className="relative z-10 bg-transparent border-0 shadow-none">
                     <CardHeader className="pb-3">
                       <div className="flex items-center space-x-3">
                         <CreditCard className="w-6 h-6 text-purple-600" />
@@ -2794,6 +2865,7 @@ function Bills() {
                       )}
                     </CardContent>
                   </Card>
+                  </div>
                 </div>
 
                 <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
@@ -3086,6 +3158,7 @@ function Bills() {
               </>
             )}
           </div>
+        </div>
         </div>
 
         {/* Add Bill Form */}
@@ -4433,17 +4506,15 @@ function Bills() {
             </motion.div>
           )}
         </AnimatePresence>
-    </PageWrapper>
+    </div>
   );
 }
 
 // Export with error boundary
-export default function BillsWithErrorBoundary() {
-  return (
-    <BillsErrorBoundary>
-      <>
-        <Bills />
-      </>
-    </BillsErrorBoundary>
-  );
-}
+const BillsWithErrorBoundary = () => (
+  <BillsErrorBoundary>
+    <Bills />
+  </BillsErrorBoundary>
+);
+
+export default BillsWithErrorBoundary;

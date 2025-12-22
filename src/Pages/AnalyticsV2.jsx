@@ -259,119 +259,164 @@ const HealthSummaryCard = ({ forecast, netWorth }) => {
            {/* Right: KPI Cards with Sparklines - Fixed position, moved left */}
            <div className="grid grid-cols-5 gap-2 flex-shrink-0 w-auto -ml-6">
              {/* Net Cash Flow */}
-             <div className="rounded-lg bg-white/80 p-1 shadow-sm flex flex-col h-full">
-              <div className="text-[15px] font-bold text-slate-900 mb-2">
-                Net Cash Flow
-              </div>
-              <div className="text-xs font-bold text-slate-900 mb-1.5">
-                {formatCurrency(netCashFlow)}
-              </div>
-              <div className="flex-1 -mx-2">
-                <ResponsiveContainer width="100%" height={48}>
-                  <AreaChart data={[{v:20},{v:35},{v:25},{v:45},{v:40}]}>
-                    <Area type="monotone" dataKey="v" stroke="none" fill="url(#colorGradient)" />
-                    <defs>
-                      <linearGradient id="colorGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#a855f7" stopOpacity={0.4} />
-                        <stop offset="100%" stopColor="#a855f7" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
+             <div className="rounded-lg bg-white/80 p-1 shadow-sm flex flex-col h-full relative overflow-hidden">
+               {/* Glass background */}
+               <div className="absolute inset-0 bg-gradient-to-b from-purple-400/70 via-purple-300/60 to-white/90 rounded-lg pointer-events-none" />
+               <div className="absolute inset-0 bg-gradient-to-b from-purple-500/60 via-transparent to-transparent rounded-lg pointer-events-none" />
+               <div className="absolute inset-0 bg-gradient-to-t from-purple-300/50 via-transparent to-transparent rounded-lg pointer-events-none" />
+               <div className="absolute inset-0 bg-white/70 backdrop-blur-xl rounded-lg border border-purple-300/40 shadow-[0_14px_30px_rgba(88,28,135,0.18)] pointer-events-none" />
+               <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/5 rounded-lg pointer-events-none" />
+
+               <div className="relative z-10 flex flex-col h-full">
+                 <div className="text-[15px] font-bold text-slate-900 mb-1.5">
+                   Net Cash Flow
+                 </div>
+                 <div className="text-xs font-bold text-slate-900 mb-1.5">
+                   {formatCurrency(netCashFlow)}
+                 </div>
+                 <div className="flex-1 -mx-2">
+                   <ResponsiveContainer width="100%" height={48}>
+                     <AreaChart data={[{v:20},{v:35},{v:25},{v:45},{v:40}]}>
+                       <Area type="monotone" dataKey="v" stroke="none" fill="url(#colorGradient)" />
+                       <defs>
+                         <linearGradient id="colorGradient" x1="0" y1="0" x2="0" y2="1">
+                           <stop offset="0%" stopColor="#a855f7" stopOpacity={0.5} />
+                           <stop offset="100%" stopColor="#a855f7" stopOpacity={0} />
+                         </linearGradient>
+                       </defs>
+                     </AreaChart>
+                   </ResponsiveContainer>
+                 </div>
+               </div>
+             </div>
 
              {/* Burn Rate */}
-             <div className="rounded-lg bg-white/80 p-1 shadow-sm flex flex-col h-full">
-              <div className="text-[15px] font-bold text-slate-900 mb-2">
-                Burn Rate
-              </div>
-              <div className="text-xs font-bold text-slate-900 mb-1.5">
-                18 days left
-              </div>
-              <div className="flex-1 -mx-2">
-                <ResponsiveContainer width="100%" height={48}>
-                  <AreaChart data={[{v:40},{v:35},{v:30},{v:25},{v:20}]}>
-                    <Area type="monotone" dataKey="v" stroke="none" fill="url(#colorBurn)" />
-                    <defs>
-                      <linearGradient id="colorBurn" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#a855f7" stopOpacity={0.4} />
-                        <stop offset="100%" stopColor="#a855f7" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
+             <div className="rounded-lg bg-white/80 p-1 shadow-sm flex flex-col h-full relative overflow-hidden">
+               {/* Glass background */}
+               <div className="absolute inset-0 bg-gradient-to-b from-purple-400/70 via-purple-300/60 to-white/90 rounded-lg pointer-events-none" />
+               <div className="absolute inset-0 bg-gradient-to-b from-purple-500/60 via-transparent to-transparent rounded-lg pointer-events-none" />
+               <div className="absolute inset-0 bg-gradient-to-t from-purple-300/50 via-transparent to-transparent rounded-lg pointer-events-none" />
+               <div className="absolute inset-0 bg-white/70 backdrop-blur-xl rounded-lg border border-purple-300/40 shadow-[0_14px_30px_rgba(88,28,135,0.18)] pointer-events-none" />
+               <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/5 rounded-lg pointer-events-none" />
+
+               <div className="relative z-10 flex flex-col h-full">
+                 <div className="text-[15px] font-bold text-slate-900 mb-1.5">
+                   Burn Rate
+                 </div>
+                 <div className="text-xs font-bold text-slate-900 mb-1.5">
+                   18 days left
+                 </div>
+                 <div className="flex-1 -mx-2">
+                   <ResponsiveContainer width="100%" height={48}>
+                     <AreaChart data={[{v:40},{v:35},{v:30},{v:25},{v:20}]}>
+                       <Area type="monotone" dataKey="v" stroke="none" fill="url(#colorBurn)" />
+                       <defs>
+                         <linearGradient id="colorBurn" x1="0" y1="0" x2="0" y2="1">
+                           <stop offset="0%" stopColor="#a855f7" stopOpacity={0.5} />
+                           <stop offset="100%" stopColor="#a855f7" stopOpacity={0} />
+                         </linearGradient>
+                       </defs>
+                     </AreaChart>
+                   </ResponsiveContainer>
+                 </div>
+               </div>
+             </div>
 
              {/* Savings Rate */}
-             <div className="rounded-lg bg-white/80 p-1 shadow-sm flex flex-col h-full">
-              <div className="text-[15px] font-bold text-slate-900 mb-2">
-                Savings Rate
-              </div>
-              <div className="text-xs font-bold text-slate-900 mb-1.5">
-                15% <span className="text-[8px] text-slate-500">(Target 20%)</span>
-              </div>
-              <div className="flex-1 -mx-2">
-                <ResponsiveContainer width="100%" height={48}>
-                  <AreaChart data={[{v:10},{v:13},{v:15},{v:14},{v:16}]}>
-                    <Area type="monotone" dataKey="v" stroke="none" fill="url(#colorSave)" />
-                    <defs>
-                      <linearGradient id="colorSave" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#a855f7" stopOpacity={0.4} />
-                        <stop offset="100%" stopColor="#a855f7" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
+             <div className="rounded-lg bg-white/80 p-1 shadow-sm flex flex-col h-full relative overflow-hidden">
+               {/* Glass background */}
+               <div className="absolute inset-0 bg-gradient-to-b from-purple-400/70 via-purple-300/60 to-white/90 rounded-lg pointer-events-none" />
+               <div className="absolute inset-0 bg-gradient-to-b from-purple-500/60 via-transparent to-transparent rounded-lg pointer-events-none" />
+               <div className="absolute inset-0 bg-gradient-to-t from-purple-300/50 via-transparent to-transparent rounded-lg pointer-events-none" />
+               <div className="absolute inset-0 bg-white/70 backdrop-blur-xl rounded-lg border border-purple-300/40 shadow-[0_14px_30px_rgba(88,28,135,0.18)] pointer-events-none" />
+               <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/5 rounded-lg pointer-events-none" />
+
+               <div className="relative z-10 flex flex-col h-full">
+                 <div className="text-[15px] font-bold text-slate-900 mb-1.5">
+                   Savings Rate
+                 </div>
+                 <div className="text-xs font-bold text-slate-900 mb-1.5">
+                   15% <span className="text-[8px] text-slate-500">(Target 20%)</span>
+                 </div>
+                 <div className="flex-1 -mx-2">
+                   <ResponsiveContainer width="100%" height={48}>
+                     <AreaChart data={[{v:10},{v:13},{v:15},{v:14},{v:16}]}>
+                       <Area type="monotone" dataKey="v" stroke="none" fill="url(#colorSave)" />
+                       <defs>
+                         <linearGradient id="colorSave" x1="0" y1="0" x2="0" y2="1">
+                           <stop offset="0%" stopColor="#a855f7" stopOpacity={0.5} />
+                           <stop offset="100%" stopColor="#a855f7" stopOpacity={0} />
+                         </linearGradient>
+                       </defs>
+                     </AreaChart>
+                   </ResponsiveContainer>
+                 </div>
+               </div>
+             </div>
 
              {/* Fixed/Variable */}
-             <div className="rounded-lg bg-white/80 p-1 shadow-sm flex flex-col h-full">
-              <div className="text-[15px] font-bold text-slate-900 mb-2">
-                Fixed/Variable
-              </div>
-              <div className="text-xs font-bold text-slate-900 mb-1.5">
-                60/40
-              </div>
-              <div className="flex-1 -mx-2">
-                <ResponsiveContainer width="100%" height={48}>
-                  <AreaChart data={[{v:60},{v:58},{v:60},{v:59},{v:60}]}>
-                    <Area type="monotone" dataKey="v" stroke="none" fill="url(#colorFixed)" />
-                    <defs>
-                      <linearGradient id="colorFixed" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#a855f7" stopOpacity={0.4} />
-                        <stop offset="100%" stopColor="#a855f7" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
+             <div className="rounded-lg bg-white/80 p-1 shadow-sm flex flex-col h-full relative overflow-hidden">
+               {/* Glass background */}
+               <div className="absolute inset-0 bg-gradient-to-b from-purple-400/70 via-purple-300/60 to-white/90 rounded-lg pointer-events-none" />
+               <div className="absolute inset-0 bg-gradient-to-b from-purple-500/60 via-transparent to-transparent rounded-lg pointer-events-none" />
+               <div className="absolute inset-0 bg-gradient-to-t from-purple-300/50 via-transparent to-transparent rounded-lg pointer-events-none" />
+               <div className="absolute inset-0 bg-white/70 backdrop-blur-xl rounded-lg border border-purple-300/40 shadow-[0_14px_30px_rgba(88,28,135,0.18)] pointer-events-none" />
+               <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/5 rounded-lg pointer-events-none" />
+
+               <div className="relative z-10 flex flex-col h-full">
+                 <div className="text-[15px] font-bold text-slate-900 mb-1.5">
+                   Fixed/Variable
+                 </div>
+                 <div className="text-xs font-bold text-slate-900 mb-1.5">
+                   60/40
+                 </div>
+                 <div className="flex-1 -mx-2">
+                   <ResponsiveContainer width="100%" height={48}>
+                     <AreaChart data={[{v:60},{v:58},{v:60},{v:59},{v:60}]}>
+                       <Area type="monotone" dataKey="v" stroke="none" fill="url(#colorFixed)" />
+                       <defs>
+                         <linearGradient id="colorFixed" x1="0" y1="0" x2="0" y2="1">
+                           <stop offset="0%" stopColor="#a855f7" stopOpacity={0.5} />
+                           <stop offset="100%" stopColor="#a855f7" stopOpacity={0} />
+                         </linearGradient>
+                       </defs>
+                     </AreaChart>
+                   </ResponsiveContainer>
+                 </div>
+               </div>
+             </div>
 
              {/* Subscription Load */}
-             <div className="rounded-lg bg-white/80 p-1 shadow-sm flex flex-col h-full">
-              <div className="text-[15px] font-bold text-slate-900 mb-2">
-                Subscription Load
-              </div>
-              <div className="text-xs font-bold text-slate-900 mb-1.5">
-                4%
-              </div>
-              <div className="flex-1 -mx-2">
-                <ResponsiveContainer width="100%" height={48}>
-                  <AreaChart data={[{v:3},{v:3.5},{v:4},{v:3.8},{v:4}]}>
-                    <Area type="monotone" dataKey="v" stroke="none" fill="url(#colorSub)" />
-                    <defs>
-                      <linearGradient id="colorSub" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#a855f7" stopOpacity={0.4} />
-                        <stop offset="100%" stopColor="#a855f7" stopOpacity={0} />
-                      </linearGradient>
-                    </defs>
-                  </AreaChart>
-                </ResponsiveContainer>
-              </div>
-            </div>
+             <div className="rounded-lg bg-white/80 p-1 shadow-sm flex flex-col h-full relative overflow-hidden">
+               {/* Glass background */}
+               <div className="absolute inset-0 bg-gradient-to-b from-purple-400/70 via-purple-300/60 to-white/90 rounded-lg pointer-events-none" />
+               <div className="absolute inset-0 bg-gradient-to-b from-purple-500/60 via-transparent to-transparent rounded-lg pointer-events-none" />
+               <div className="absolute inset-0 bg-gradient-to-t from-purple-300/50 via-transparent to-transparent rounded-lg pointer-events-none" />
+               <div className="absolute inset-0 bg-white/70 backdrop-blur-xl rounded-lg border border-purple-300/40 shadow-[0_14px_30px_rgba(88,28,135,0.18)] pointer-events-none" />
+               <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/5 rounded-lg pointer-events-none" />
+
+               <div className="relative z-10 flex flex-col h-full">
+                 <div className="text-[15px] font-bold text-slate-900 mb-1.5">
+                   Subscription Load
+                 </div>
+                 <div className="text-xs font-bold text-slate-900 mb-1.5">
+                   4%
+                 </div>
+                 <div className="flex-1 -mx-2">
+                   <ResponsiveContainer width="100%" height={48}>
+                     <AreaChart data={[{v:3},{v:3.5},{v:4},{v:3.8},{v:4}]}>
+                       <Area type="monotone" dataKey="v" stroke="none" fill="url(#colorSub)" />
+                       <defs>
+                         <linearGradient id="colorSub" x1="0" y1="0" x2="0" y2="1">
+                           <stop offset="0%" stopColor="#a855f7" stopOpacity={0.5} />
+                           <stop offset="100%" stopColor="#a855f7" stopOpacity={0} />
+                         </linearGradient>
+                       </defs>
+                     </AreaChart>
+                   </ResponsiveContainer>
+                 </div>
+               </div>
+             </div>
           </div>
       </div>
     </div>
@@ -467,7 +512,14 @@ const VoronoiSpendCard = ({ spending, transactions }) => {
   };
 
   return (
-    <Card className="bg-white/90 border-purple-100 shadow-sm">
+    <div className="relative rounded-2xl overflow-hidden">
+      <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+      <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+      <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-2xl">
       <CardHeader className="pb-2">
         <CardTitle className="text-sm font-semibold text-slate-900">
           Organic Voronoi Diagram
@@ -558,6 +610,7 @@ const VoronoiSpendCard = ({ spending, transactions }) => {
         </div>
       </CardContent>
     </Card>
+    </div>
   );
 };
 
@@ -672,12 +725,19 @@ const ScatterInsightsCard = ({ transactions }) => {
   const hasData = scatterData.length > 0 || !heatmapData.flat().every(v => v === 0);
 
   return (
-    <Card className="bg-white/90 border-purple-100 shadow-sm">
+    <div className="relative rounded-2xl overflow-hidden">
+      <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+      <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+      <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-2xl">
       <CardHeader className="pb-2">
         <div className="flex items-center justify-between">
           <div>
             <CardTitle className="text-sm font-semibold text-slate-900">
-              Scatter Diagram
+              {viewMode === 'scatter' ? 'Scatter Diagram' : 'Heat Map'}
             </CardTitle>
             <p className="mt-1 text-xs text-slate-500">
               {viewMode === 'scatter' 
@@ -857,6 +917,7 @@ const ScatterInsightsCard = ({ transactions }) => {
         )}
       </CardContent>
     </Card>
+    </div>
   );
 };
 

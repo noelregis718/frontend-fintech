@@ -470,7 +470,7 @@ export default function Goals() {
     <PageWrapper contentClassName="space-y-8">
         <div className="flex items-end justify-between gap-4 w-full">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Goals Buckets</h1>
+            <h1 className="text-3xl font-bold text-gray-900">Goal Buckets</h1>
             <p className="text-gray-600 mt-1">
               {user?.firstName || user?.fullName?.split(' ')[0] || user?.email?.split('@')[0] || 'User'}, track and manage your financial goal buckets.
             </p>
@@ -522,33 +522,38 @@ export default function Goals() {
         )}
 
         {/* Summary Cards (mirroring Smart Savings Buckets) */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
           {/* Total Saved Card */}
           <motion.div
             whileHover={{ 
               scale: 1.02,
-              backgroundColor: "rgba(34, 197, 94, 0.05)",
-              boxShadow: "0 8px 25px rgba(34, 197, 94, 0.15)"
+              boxShadow: "0 8px 25px rgba(147, 51, 234, 0.15)"
             }}
             transition={{ 
               duration: 0.2,
               ease: "easeInOut"
             }}
-            className="cursor-pointer"
+            className="cursor-pointer relative rounded-2xl overflow-hidden"
           >
-            <Card className="p-6 bg-white rounded-lg shadow-sm hover:border-green-200 transition-all duration-200">
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+            
+            <Card className="relative z-10 p-6 bg-transparent border-0 shadow-none rounded-2xl">
               <div className="flex justify-between items-start">
                 <div>
-                  <p className="text-sm text-gray-600 mb-1">Total Saved</p>
+                  <p className="text-sm text-gray-700 mb-1 font-medium">Total Saved</p>
                   <p className="text-2xl font-bold text-gray-900">
                     ${analyticsData?.totalCurrentAmount?.toLocaleString() || 0}
                   </p>
-                  <p className="text-sm text-gray-500 mt-1">
+                  <p className="text-sm text-gray-600 mt-1">
                     {analyticsData?.activeGoals || 0} active goals
                   </p>
                 </div>
-                <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
-                  <Wallet className="w-5 h-5 text-green-600" />
+                <div className="flex items-center justify-center">
+                  <Wallet className="w-6 h-6 text-gray-900" />
                 </div>
               </div>
             </Card>
@@ -558,28 +563,33 @@ export default function Goals() {
           <motion.div
             whileHover={{ 
               scale: 1.02,
-              backgroundColor: "rgba(147, 51, 234, 0.05)",
               boxShadow: "0 8px 25px rgba(147, 51, 234, 0.15)"
             }}
             transition={{ 
               duration: 0.2,
               ease: "easeInOut"
             }}
-            className="cursor-pointer"
+            className="cursor-pointer relative rounded-2xl overflow-hidden"
           >
-            <Card className="p-6 bg-white rounded-lg shadow-sm hover:border-purple-200 transition-all duration-200">
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+            
+            <Card className="relative z-10 p-6 bg-transparent border-0 shadow-none rounded-2xl">
               <div className="flex justify-between items-start">
                 <div>
-                  <p className="text-sm text-gray-600 mb-1">Total Target</p>
+                  <p className="text-sm text-gray-700 mb-1 font-medium">Total Target</p>
                   <p className="text-2xl font-bold text-gray-900">
                     ${analyticsData?.totalTargetAmount?.toLocaleString() || 0}
                   </p>
-                  <p className="text-sm text-gray-500 mt-1">
+                  <p className="text-sm text-gray-600 mt-1">
                     {analyticsData?.averageProgress ? Number(analyticsData.averageProgress).toFixed(2) : 0}% complete
                   </p>
                 </div>
-                <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
-                  <Target className="w-5 h-5 text-purple-600" />
+                <div className="flex items-center justify-center">
+                  <Target className="w-6 h-6 text-gray-900" />
                 </div>
               </div>
             </Card>
@@ -589,26 +599,31 @@ export default function Goals() {
           <motion.div
             whileHover={{ 
               scale: 1.02,
-              backgroundColor: "rgba(59, 130, 246, 0.05)",
-              boxShadow: "0 8px 25px rgba(59, 130, 246, 0.15)"
+              boxShadow: "0 8px 25px rgba(147, 51, 234, 0.15)"
             }}
             transition={{ 
               duration: 0.2,
               ease: "easeInOut"
             }}
-            className="cursor-pointer"
+            className="cursor-pointer relative rounded-2xl overflow-hidden"
           >
-            <Card className="p-6 bg-white rounded-lg shadow-sm hover:border-blue-200 transition-all duration-200">
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+            
+            <Card className="relative z-10 p-6 bg-transparent border-0 shadow-none rounded-2xl">
               <div className="flex justify-between items-start">
                 <div>
-                  <p className="text-sm text-gray-600 mb-1">Monthly Auto-Save</p>
+                  <p className="text-sm text-gray-700 mb-1 font-medium">Monthly Auto-Save</p>
                   <p className="text-2xl font-bold text-gray-900">
                     ${analyticsData?.totalMonthlyContributions?.toLocaleString() || 0}
                   </p>
-                  <p className="text-sm text-gray-500 mt-1">AI optimized</p>
+                  <p className="text-sm text-gray-600 mt-1">AI optimized</p>
                 </div>
-                <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
-                  <Zap className="w-5 h-5 text-blue-600" />
+                <div className="flex items-center justify-center">
+                  <Zap className="w-6 h-6 text-gray-900" />
                 </div>
               </div>
             </Card>
@@ -620,7 +635,14 @@ export default function Goals() {
         {loading ? (
           <SkeletonList rows={6} />
         ) : goalList.length === 0 ? (
-          <Card className="bg-white shadow-sm border-0">
+          <div className="relative rounded-2xl overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+            
+          <Card className="relative z-10 bg-transparent shadow-none border-0">
             <CardContent className="text-center py-12">
               <Target className="w-12 h-12 text-gray-400 mx-auto mb-4" />
               <h3 className="text-lg font-medium text-gray-900 mb-2">No goals found</h3>
@@ -643,6 +665,7 @@ export default function Goals() {
               </div>
             </CardContent>
           </Card>
+          </div>
         ) : (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
             {goalList.map((goal) => {
@@ -655,9 +678,16 @@ export default function Goals() {
                   key={goal.id}
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition-shadow cursor-pointer"
+                  className="relative rounded-2xl overflow-hidden cursor-pointer"
                   onClick={() => openGoalModal(goal)}
                 >
+                  <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+                  <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+                  <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+                  <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+                  
+                <div className="relative z-10 p-6">
                   <div className="flex items-start justify-between mb-4 gap-3">
                     <div className="min-w-0">
                       <h3 className="font-semibold text-gray-900">{goal.title}</h3>
@@ -725,6 +755,7 @@ export default function Goals() {
                       Delete
                     </Button>
                   </div>
+                </div>
                 </motion.div>
               );
             })}

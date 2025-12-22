@@ -242,8 +242,16 @@ const BudgetTopRow = ({
         className="flex flex-col gap-6"
       >
         {/* Greeting Card */}
-        <Card className="bg-white border border-gray-200 shadow-sm p-6">
-          <CardContent className="p-0">
+        <div className="relative rounded-2xl overflow-hidden">
+          {/* Enhanced glossy / frosted glass effect */}
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+          <Card className="relative z-10 bg-transparent border-0 shadow-none p-0">
+          <CardContent className="p-6">
             <div className="space-y-3">
               <div className="flex items-start justify-between">
                 <div>
@@ -400,11 +408,19 @@ const BudgetTopRow = ({
             </div>
           </CardContent>
         </Card>
+        </div>
 
         {/* Two Bottom Cards in Grid */}
         <div className="grid grid-cols-2 gap-3">
           {/* Today's Budget Goal */}
-          <Card className="bg-white border border-gray-200 shadow-sm p-2">
+          <div className="relative rounded-2xl overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+          <Card className="relative z-10 bg-transparent border-0 shadow-none p-2">
             <CardContent className="p-0">
               <div className="flex flex-col items-center h-full min-h-[130px]">
                 <p className="text-[9px] font-semibold text-gray-700 uppercase w-full text-center mb-6">Today's Budget Goal</p>
@@ -435,9 +451,17 @@ const BudgetTopRow = ({
               </div>
             </CardContent>
           </Card>
+          </div>
 
           {/* Saved This Week */}
-          <Card className="bg-white border border-gray-200 shadow-sm p-2">
+          <div className="relative rounded-2xl overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+          <Card className="relative z-10 bg-transparent border-0 shadow-none p-2">
             <CardContent className="p-0">
               <div className="flex flex-col items-center h-full min-h-[130px]">
                 <p className="text-[9px] font-semibold text-gray-700 uppercase w-full text-center mb-6">Saved This Week</p>
@@ -468,6 +492,7 @@ const BudgetTopRow = ({
               </div>
             </CardContent>
           </Card>
+          </div>
         </div>
       </motion.div>
 
@@ -479,19 +504,26 @@ const BudgetTopRow = ({
         className="flex flex-col gap-6"
       >
         {/* Monthly Budget Card - Extended Height */}
-        <Card className="bg-white border border-gray-200 shadow-sm p-6 flex-grow">
+        <div className="relative rounded-2xl overflow-hidden flex-grow">
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+        <Card className="relative z-10 bg-transparent border-0 shadow-none p-6 flex-grow">
           <CardContent className="p-0">
             <div className="space-y-3 h-full flex flex-col">
               {/* Header */}
               <div>
-                <h3 className="text-lg font-bold text-gray-900">Monthly Budget</h3>
+                <h3 className="text-lg font-bold text-gray-900 text-center">Monthly Budget</h3>
               </div>
 
               {/* Month Selector */}
               <div className="flex items-center justify-center gap-2">
                 <Calendar className="w-4 h-4 text-gray-600" />
                 <button className="flex items-center gap-1 text-sm font-medium text-gray-700 hover:bg-gray-100 px-2 py-1 rounded">
-                  January 2023
+                  December 2025
                   <ChevronDown className="w-4 h-4" />
                 </button>
               </div>
@@ -583,6 +615,7 @@ const BudgetTopRow = ({
             </div>
           </CardContent>
         </Card>
+        </div>
       </motion.div>
 
     </div>

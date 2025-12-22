@@ -990,7 +990,15 @@ export default function BudgetDashboard() {
         <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
           {/* Budget Details - Top Left (2 columns) */}
           <div className="lg:col-span-2 h-full">
-            <Card className="border border-gray-200 shadow-sm bg-white h-full flex flex-col">
+            <div className="relative rounded-2xl overflow-hidden h-full">
+              {/* Enhanced glossy / frosted glass effect */}
+              <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+              <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+              <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
             <CardHeader className="pb-3 pt-4 px-4">
               {/* Header with back arrow, title, and date - Centered */}
               <div className="flex items-center justify-center gap-3 mb-4 relative">
@@ -1122,7 +1130,8 @@ export default function BudgetDashboard() {
                 )}
               </div>
             </CardContent>
-          </Card>
+            </Card>
+            </div>
           </div>
 
           {/* Budget Top Row - Top Right (2 columns) */}
@@ -1140,7 +1149,15 @@ export default function BudgetDashboard() {
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
           {/* Habit Loop Cards - Bottom Left */}
-          <Card className="bg-white border border-gray-200 shadow-sm lg:col-span-1">
+          <div className="relative rounded-2xl overflow-hidden lg:col-span-1">
+            {/* Enhanced glossy / frosted glass effect */}
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+            <Card className="relative z-10 bg-transparent border-0 shadow-none lg:col-span-1">
             <CardHeader className="pb-3 pt-4 px-4">
               <CardTitle className="text-lg font-semibold text-gray-900">
                 Habit Loop Cards
@@ -1177,9 +1194,18 @@ export default function BudgetDashboard() {
               </div>
             </CardContent>
           </Card>
+          </div>
 
           {/* All Budgets - Bottom Right */}
-          <Card className="border border-gray-200 shadow-sm lg:col-span-2">
+          <div className="relative rounded-2xl overflow-hidden lg:col-span-2">
+            {/* Enhanced glossy / frosted glass effect */}
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+            <Card className="relative z-10 bg-transparent border-0 shadow-none lg:col-span-2">
             <CardHeader className="pb-3 pt-4 px-4 flex flex-row items-center justify-between space-y-0">
               <CardTitle className="text-lg font-semibold text-gray-900">
                 All Budgets
@@ -1194,7 +1220,11 @@ export default function BudgetDashboard() {
             <CardContent className="pt-2 pb-4 px-4">
               <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                 {/* Budget Item 1 */}
-                <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 relative flex flex-col">
+                <div className="relative rounded-xl overflow-hidden p-[1px] flex flex-col">
+                  {/* Enhanced glossy frame for small budget cards */}
+                  <div className="absolute inset-0 bg-gradient-to-b from-purple-300/80 via-purple-200/60 to-white/95 rounded-xl pointer-events-none" />
+                  <div className="absolute inset-0 bg-white/80 backdrop-blur-md rounded-xl border border-purple-200/60 shadow-sm pointer-events-none" />
+                  <div className="relative z-10 bg-white rounded-[11px] p-4 flex flex-col">
                   <button className="absolute top-3 right-3 text-gray-400 hover:text-gray-600">
                     <MoreVertical className="w-4 h-4" />
                   </button>
@@ -1210,10 +1240,14 @@ export default function BudgetDashboard() {
                     </div>
                   </div>
                   <p className="text-[10px] text-gray-500 text-center mt-auto">Event | JUNE 22</p>
+                  </div>
                 </div>
 
                 {/* Budget Item 2 */}
-                <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 relative flex flex-col">
+                <div className="relative rounded-xl overflow-hidden p-[1px] flex flex-col">
+                  <div className="absolute inset-0 bg-gradient-to-b from-purple-300/80 via-purple-200/60 to-white/95 rounded-xl pointer-events-none" />
+                  <div className="absolute inset-0 bg-white/80 backdrop-blur-md rounded-xl border border-purple-200/60 shadow-sm pointer-events-none" />
+                  <div className="relative z-10 bg-white rounded-[11px] p-4 flex flex-col">
                   <button className="absolute top-3 right-3 text-gray-400 hover:text-gray-600">
                     <MoreVertical className="w-4 h-4" />
                   </button>
@@ -1229,10 +1263,14 @@ export default function BudgetDashboard() {
                     </div>
                   </div>
                   <p className="text-[10px] text-gray-500 text-center mt-auto">Event | JUNE 22</p>
+                  </div>
                 </div>
 
                 {/* Budget Item 3 */}
-                <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 relative flex flex-col">
+                <div className="relative rounded-xl overflow-hidden p-[1px] flex flex-col">
+                  <div className="absolute inset-0 bg-gradient-to-b from-purple-300/80 via-purple-200/60 to-white/95 rounded-xl pointer-events-none" />
+                  <div className="absolute inset-0 bg-white/80 backdrop-blur-md rounded-xl border border-purple-200/60 shadow-sm pointer-events-none" />
+                  <div className="relative z-10 bg-white rounded-[11px] p-4 flex flex-col">
                   <button className="absolute top-3 right-3 text-gray-400 hover:text-gray-600">
                     <MoreVertical className="w-4 h-4" />
                   </button>
@@ -1248,10 +1286,14 @@ export default function BudgetDashboard() {
                     </div>
                   </div>
                   <p className="text-[10px] text-gray-500 text-center mt-auto">Event | JUNE 22</p>
+                  </div>
                 </div>
 
                 {/* Budget Item 4 */}
-                <div className="bg-white rounded-lg border border-gray-200 shadow-sm p-4 relative flex flex-col">
+                <div className="relative rounded-xl overflow-hidden p-[1px] flex flex-col">
+                  <div className="absolute inset-0 bg-gradient-to-b from-purple-300/80 via-purple-200/60 to-white/95 rounded-xl pointer-events-none" />
+                  <div className="absolute inset-0 bg-white/80 backdrop-blur-md rounded-xl border border-purple-200/60 shadow-sm pointer-events-none" />
+                  <div className="relative z-10 bg-white rounded-[11px] p-4 flex flex-col">
                   <button className="absolute top-3 right-3 text-gray-400 hover:text-gray-600">
                     <MoreVertical className="w-4 h-4" />
                   </button>
@@ -1267,10 +1309,12 @@ export default function BudgetDashboard() {
                     </div>
                   </div>
                   <p className="text-[10px] text-gray-500 text-center mt-auto">Event | JUNE 22</p>
+                  </div>
                 </div>
               </div>
             </CardContent>
           </Card>
+          </div>
         </div>
       </div>
 

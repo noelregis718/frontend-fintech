@@ -63,11 +63,23 @@ export default function SavingGoalsOverview() {
         transition={{ duration: 0.4 }}
         className="h-full"
       >
-        <Card className="border border-gray-200 shadow-sm h-full flex items-center justify-center">
-          <div className="text-center">
-            <p className="text-gray-500 text-sm">Loading goals...</p>
-          </div>
-        </Card>
+        <div className="rounded-xl relative overflow-hidden h-full flex flex-col">
+          {/* Darker purple background layer - visible base */}
+          <div className="absolute inset-0 bg-gradient-to-br from-purple-400/60 via-purple-300/70 to-indigo-300/60 rounded-xl"></div>
+          
+          {/* Glossy white overlay with backdrop blur */}
+          <div className="absolute inset-0 bg-white/70 backdrop-blur-lg rounded-xl border border-purple-300/50"></div>
+          
+          {/* Additional glossy highlight layer */}
+          <div className="absolute inset-0 bg-gradient-to-b from-white/35 via-transparent to-purple-200/30 rounded-xl pointer-events-none"></div>
+          
+          {/* Content */}
+          <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex items-center justify-center">
+            <div className="text-center">
+              <p className="text-gray-500 text-sm">Loading goals...</p>
+            </div>
+          </Card>
+        </div>
       </motion.div>
     );
   }
@@ -80,24 +92,36 @@ export default function SavingGoalsOverview() {
         transition={{ duration: 0.4 }}
         className="h-full"
       >
-        <Card className="border border-gray-200 shadow-sm h-full flex flex-col">
-          <CardHeader className="pb-3 pt-4 px-4 flex-shrink-0">
-            <div className="flex items-center justify-between">
-              <CardTitle className="text-lg font-semibold text-gray-900">Saving Goals</CardTitle>
-              <Link to="/goals">
-                <button className="p-1.5 rounded-full hover:bg-gray-100 transition-colors">
-                  <ArrowRight className="w-4 h-4 text-gray-600" />
-                </button>
-              </Link>
-            </div>
-          </CardHeader>
-          <CardContent className="flex-1 flex items-center justify-center">
-            <div className="text-center px-4">
-              <p className="text-gray-500 text-sm">No active goals</p>
-              <p className="text-gray-400 text-xs mt-1">Create a goal to start saving</p>
-            </div>
-          </CardContent>
-        </Card>
+        <div className="rounded-xl relative overflow-hidden h-full flex flex-col">
+          {/* Darker purple background layer - visible base */}
+          <div className="absolute inset-0 bg-gradient-to-br from-purple-400/60 via-purple-300/70 to-indigo-300/60 rounded-xl"></div>
+          
+          {/* Glossy white overlay with backdrop blur */}
+          <div className="absolute inset-0 bg-white/70 backdrop-blur-lg rounded-xl border border-purple-300/50"></div>
+          
+          {/* Additional glossy highlight layer */}
+          <div className="absolute inset-0 bg-gradient-to-b from-white/35 via-transparent to-purple-200/30 rounded-xl pointer-events-none"></div>
+          
+          {/* Content */}
+          <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
+            <CardHeader className="pb-3 pt-4 px-4 flex-shrink-0">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-xl font-medium text-gray-600">Saving Goals</CardTitle>
+                <Link to="/goals">
+                  <button className="p-1.5 rounded-full hover:bg-gray-100 transition-colors">
+                    <ArrowRight className="w-4 h-4 text-gray-600" />
+                  </button>
+                </Link>
+              </div>
+            </CardHeader>
+            <CardContent className="flex-1 flex items-center justify-center">
+              <div className="text-center px-4">
+                <p className="text-gray-500 text-sm">No active goals</p>
+                <p className="text-gray-400 text-xs mt-1">Create a goal to start saving</p>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       </motion.div>
     );
   }
@@ -109,8 +133,22 @@ export default function SavingGoalsOverview() {
       transition={{ duration: 0.4 }}
       className="h-full"
     >
-      <Card className="border border-gray-200 shadow-sm h-full flex flex-col">
-        <CardHeader className="pb-3 pt-4 px-4 flex-shrink-0">
+      <div className="rounded-xl relative overflow-hidden h-full flex flex-col">
+        {/* Enhanced glossy / frosted glass effect - matches AI chat and Total Balance */}
+        {/* Base vertical purple fade */}
+        <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-xl pointer-events-none" />
+        {/* Stronger top glow */}
+        <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-xl pointer-events-none" />
+        {/* Stronger bottom glow */}
+        <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-xl pointer-events-none" />
+        {/* Glass overlay */}
+        <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+        {/* Highlight sheen */}
+        <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-xl pointer-events-none" />
+        
+        {/* Content */}
+        <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
+          <CardHeader className="pb-3 pt-4 px-4 flex-shrink-0">
           <div className="flex items-center justify-between">
             <CardTitle className="text-lg font-semibold text-gray-900">Saving Goals</CardTitle>
             <Link to="/goals">
@@ -162,7 +200,8 @@ export default function SavingGoalsOverview() {
             ))}
           </div>
         </CardContent>
-      </Card>
+        </Card>
+      </div>
     </motion.div>
   );
 }

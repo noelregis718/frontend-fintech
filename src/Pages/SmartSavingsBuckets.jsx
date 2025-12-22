@@ -6,9 +6,11 @@ import { Badge } from '../components/ui/badge';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Textarea } from '../components/ui/textarea';
-import { Wallet, Target, Zap, Shield, Plus, X, DollarSign, Check, AlertTriangle, Plane, Home, Car, GraduationCap, Umbrella, ChevronDown, Lock, ArrowUp, ArrowDown, Unlock } from 'lucide-react';
+import { Wallet, Target, Zap, Shield, Plus, X, DollarSign, Check, AlertTriangle, Plane, Home, Car, GraduationCap, Umbrella, ChevronDown, Lock, ArrowUp, ArrowDown, Unlock, PiggyBank, Crosshair, Sparkles } from 'lucide-react';
+import { useAuth } from '../services/auth/AuthContext';
 
 export default function SmartSavingsBuckets() {
+  const { user } = useAuth();
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [showCategoryDropdown, setShowCategoryDropdown] = useState(false);
   const [showWithdrawalDropdown, setShowWithdrawalDropdown] = useState(false);
@@ -102,7 +104,7 @@ export default function SmartSavingsBuckets() {
       <div className="flex justify-between items-start mb-8">
         <div>
           <h1 className="text-3xl font-bold text-gray-900 mb-2">
-            Goals Buckets
+            Goal Buckets
           </h1>
           <p className="text-gray-600 text-lg">
             {(user?.firstName || user?.fullName?.split(' ')[0] || user?.email?.split('@')[0] || 'User')}, track and manage your financial goal buckets.
@@ -140,24 +142,29 @@ export default function SmartSavingsBuckets() {
         <motion.div
           whileHover={{ 
             scale: 1.02,
-            backgroundColor: "rgba(34, 197, 94, 0.05)",
             boxShadow: "0 8px 25px rgba(34, 197, 94, 0.15)"
           }}
           transition={{ 
             duration: 0.2,
             ease: "easeInOut"
           }}
-          className="cursor-pointer"
+          className="cursor-pointer relative rounded-2xl overflow-hidden"
         >
-          <Card className="p-6 bg-white rounded-lg shadow-sm hover:border-green-200 transition-all duration-200">
+          <div className="absolute inset-0 bg-gradient-to-b from-green-400/85 via-green-300/65 to-white/92 rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-green-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-green-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-green-300/50 shadow-[0_18px_45px_rgba(34,197,94,0.25)] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+          
+          <Card className="relative z-10 p-6 bg-transparent border-0 shadow-none rounded-2xl">
             <div className="flex justify-between items-start">
               <div>
-                <p className="text-sm text-gray-600 mb-1">Total Saved</p>
+                <p className="text-sm text-gray-700 mb-1 font-medium">Total Saved</p>
                 <p className="text-2xl font-bold text-gray-900">$0</p>
-                <p className="text-sm text-gray-500 mt-1">0 active buckets</p>
+                <p className="text-sm text-gray-600 mt-1">0 active goals</p>
               </div>
               <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
-                <Wallet className="w-5 h-5 text-green-600" />
+                <PiggyBank className="w-5 h-5 text-green-600" />
               </div>
             </div>
           </Card>
@@ -167,24 +174,29 @@ export default function SmartSavingsBuckets() {
         <motion.div
           whileHover={{ 
             scale: 1.02,
-            backgroundColor: "rgba(147, 51, 234, 0.05)",
             boxShadow: "0 8px 25px rgba(147, 51, 234, 0.15)"
           }}
           transition={{ 
             duration: 0.2,
             ease: "easeInOut"
           }}
-          className="cursor-pointer"
+          className="cursor-pointer relative rounded-2xl overflow-hidden"
         >
-          <Card className="p-6 bg-white rounded-lg shadow-sm hover:border-purple-200 transition-all duration-200">
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+          
+          <Card className="relative z-10 p-6 bg-transparent border-0 shadow-none rounded-2xl">
             <div className="flex justify-between items-start">
               <div>
-                <p className="text-sm text-gray-600 mb-1">Total Target</p>
+                <p className="text-sm text-gray-700 mb-1 font-medium">Total Target</p>
                 <p className="text-2xl font-bold text-gray-900">$0</p>
-                <p className="text-sm text-gray-500 mt-1">0% complete</p>
+                <p className="text-sm text-gray-600 mt-1">0% complete</p>
               </div>
               <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
-                <Target className="w-5 h-5 text-purple-600" />
+                <Crosshair className="w-5 h-5 text-purple-600" />
               </div>
             </div>
           </Card>
@@ -194,24 +206,29 @@ export default function SmartSavingsBuckets() {
         <motion.div
           whileHover={{ 
             scale: 1.02,
-            backgroundColor: "rgba(59, 130, 246, 0.05)",
             boxShadow: "0 8px 25px rgba(59, 130, 246, 0.15)"
           }}
           transition={{ 
             duration: 0.2,
             ease: "easeInOut"
           }}
-          className="cursor-pointer"
+          className="cursor-pointer relative rounded-2xl overflow-hidden"
         >
-          <Card className="p-6 bg-white rounded-lg shadow-sm hover:border-blue-200 transition-all duration-200">
+          <div className="absolute inset-0 bg-gradient-to-b from-blue-400/85 via-blue-300/65 to-white/92 rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-blue-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-blue-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-blue-300/50 shadow-[0_18px_45px_rgba(59,130,246,0.25)] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+          
+          <Card className="relative z-10 p-6 bg-transparent border-0 shadow-none rounded-2xl">
             <div className="flex justify-between items-start">
               <div>
-                <p className="text-sm text-gray-600 mb-1">Monthly Auto-Save</p>
+                <p className="text-sm text-gray-700 mb-1 font-medium">Monthly Auto-Save</p>
                 <p className="text-2xl font-bold text-gray-900">$0</p>
-                <p className="text-sm text-gray-500 mt-1">AI optimized</p>
+                <p className="text-sm text-gray-600 mt-1">AI optimized</p>
               </div>
               <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
-                <Zap className="w-5 h-5 text-blue-600" />
+                <Sparkles className="w-5 h-5 text-blue-600" />
               </div>
             </div>
           </Card>
@@ -220,9 +237,16 @@ export default function SmartSavingsBuckets() {
 
       {/* Create Bucket Form - Inline */}
       {showCreateForm && (
-        <Card className="mb-8 bg-white rounded-lg shadow-sm">
+        <div className="mb-8 relative rounded-2xl overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+          
+        <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-2xl">
           {/* Form Header */}
-          <div className="flex items-center justify-between p-6 border-b">
+          <div className="flex items-center justify-between p-6 border-b border-gray-200/70">
             <div className="flex items-center gap-3">
               <Wallet className="w-6 h-6 text-purple-600" />
               <h2 className="text-xl font-bold text-gray-900">Create New Savings Bucket</h2>
@@ -404,13 +428,21 @@ export default function SmartSavingsBuckets() {
             </div>
           </div>
         </Card>
+        </div>
       )}
 
              {/* Buckets Display */}
        {!showCreateForm && buckets.length > 0 && (
          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-8">
            {buckets.map((bucket) => (
-             <Card key={bucket.id} className="bg-white rounded-lg shadow-sm p-6">
+             <div key={bucket.id} className="relative rounded-2xl overflow-hidden">
+               <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+               <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+               <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+               <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+               <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+               
+             <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-2xl p-6">
                {/* Header */}
                <div className="flex justify-between items-start mb-4">
                  <div className="flex items-center gap-3">
@@ -507,14 +539,21 @@ export default function SmartSavingsBuckets() {
                    </Button>
                  </div>
              </Card>
+             </div>
            ))}
          </div>
        )}
 
        {/* Empty State - Only show when form is not visible and no buckets */}
        {!showCreateForm && buckets.length === 0 && (
-        <div className="border-2 border-dashed border-gray-300 rounded-lg p-12 text-center bg-white">
-          <div className="max-w-md mx-auto">
+        <div className="relative rounded-2xl overflow-hidden p-12 text-center">
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+          
+          <div className="max-w-md mx-auto relative z-10">
             <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
               <Wallet className="w-8 h-8 text-gray-400" />
             </div>

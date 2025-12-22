@@ -1105,7 +1105,7 @@ export default function NewAnalytics() {
   }, [isAuthenticated, authLoading]);
 
   return (
-    <PageWrapper contentClassName="space-y-6">
+    <PageWrapper contentClassName="space-y-6 pt-6">
         {/* Simple Header (matches other pages) */}
         <div className="flex items-end justify-between gap-4 w-full">
                     <div>
@@ -1122,8 +1122,15 @@ export default function NewAnalytics() {
           className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3"
         >
           {/* Top Spending Category */}
+          <div className="relative rounded-2xl overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+            
           <motion.div
-            className="bg-white rounded-lg shadow-xs border border-gray-200 px-5 py-4 hover:shadow-sm transition-all duration-200"
+            className="relative z-10 bg-transparent rounded-lg shadow-none border-0 px-5 py-4 transition-all duration-200"
             whileHover={{ scale: 1.02 }}
             transition={{ type: "spring", stiffness: 300 }}
           >
@@ -1131,13 +1138,21 @@ export default function NewAnalytics() {
               <div className="text-xl font-semibold text-gray-900">
                 {calculateRealMetrics.topSpendingCategory || 'N/A'}
               </div>
-              <div className="text-[11px] tracking-wide uppercase text-gray-500">Top Spending Category</div>
+              <div className="text-[11px] tracking-wide uppercase text-gray-600 font-medium">Top Spending Category</div>
             </div>
           </motion.div>
+          </div>
 
           {/* Average Daily Spending */}
+          <div className="relative rounded-2xl overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+            
           <motion.div
-            className="bg-white rounded-lg shadow-xs border border-gray-200 px-5 py-4 hover:shadow-sm transition-all duration-200"
+            className="relative z-10 bg-transparent rounded-lg shadow-none border-0 px-5 py-4 transition-all duration-200"
             whileHover={{ scale: 1.02 }}
             transition={{ type: "spring", stiffness: 300 }}
           >
@@ -1145,13 +1160,21 @@ export default function NewAnalytics() {
               <div className="text-xl font-semibold text-gray-900">
                 ${Math.round(calculateRealMetrics.averageDailySpending).toLocaleString()}
               </div>
-              <div className="text-[11px] tracking-wide uppercase text-gray-500">Average Daily Spending</div>
+              <div className="text-[11px] tracking-wide uppercase text-gray-600 font-medium">Average Daily Spending</div>
             </div>
           </motion.div>
+          </div>
 
           {/* Transaction Frequency */}
+          <div className="relative rounded-2xl overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+            
           <motion.div
-            className="bg-white rounded-lg shadow-xs border border-gray-200 px-5 py-4 hover:shadow-sm transition-all duration-200"
+            className="relative z-10 bg-transparent rounded-lg shadow-none border-0 px-5 py-4 transition-all duration-200"
             whileHover={{ scale: 1.02 }}
             transition={{ type: "spring", stiffness: 300 }}
           >
@@ -1159,14 +1182,22 @@ export default function NewAnalytics() {
               <div className="text-xl font-semibold text-gray-900">
                 {calculateRealMetrics.transactionFrequency.toFixed(1)}
               </div>
-              <div className="text-[11px] tracking-wide uppercase text-gray-500">Transaction Frequency</div>
-              <div className="text-[10px] text-gray-400">per day</div>
+              <div className="text-[11px] tracking-wide uppercase text-gray-600 font-medium">Transaction Frequency</div>
+              <div className="text-[10px] text-gray-500">per day</div>
             </div>
           </motion.div>
+          </div>
 
           {/* Expense Trend Indicator */}
+          <div className="relative rounded-2xl overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+            
           <motion.div
-            className="bg-white rounded-lg shadow-xs border border-gray-200 px-5 py-4 hover:shadow-sm transition-all duration-200"
+            className="relative z-10 bg-transparent rounded-lg shadow-none border-0 px-5 py-4 transition-all duration-200"
             whileHover={{ scale: 1.02 }}
             transition={{ type: "spring", stiffness: 300 }}
           >
@@ -1180,7 +1211,7 @@ export default function NewAnalytics() {
               }`}>
                 {calculateRealMetrics.expenseTrend}
               </div>
-              <div className="text-[11px] tracking-wide uppercase text-gray-500">Expense Trend</div>
+              <div className="text-[11px] tracking-wide uppercase text-gray-600 font-medium">Expense Trend</div>
               {calculateRealMetrics.expenseTrendPercentage !== 0 && (
                 <div className={`text-[10px] ${
                   calculateRealMetrics.expenseTrendPercentage > 0 ? 'text-red-500' : 'text-green-500'
@@ -1191,6 +1222,7 @@ export default function NewAnalytics() {
               )}
             </div>
           </motion.div>
+          </div>
         </motion.div>
 
         {/* Income vs Expenses Chart Section */}
@@ -1248,7 +1280,14 @@ export default function NewAnalytics() {
                 transition={{ duration: 0.3 }}
               >
                 {/* Income vs Expenses Chart Card */}
-                <Card className="bg-white shadow-sm border border-gray-200 rounded-xl overflow-hidden">
+                <div className="relative rounded-2xl overflow-hidden">
+                  <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+                  <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+                  <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+                  <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+                  
+                <Card className="relative z-10 bg-transparent shadow-none border-0 rounded-xl overflow-hidden">
                   <CardHeader className="pb-4">
                     <div className="flex items-center justify-between">
                       <div>
@@ -1673,6 +1712,7 @@ export default function NewAnalytics() {
                     </div>
                   </CardContent>
                 </Card>
+                </div>
               </motion.div>
             )}
 
@@ -1689,7 +1729,14 @@ export default function NewAnalytics() {
             className="grid grid-cols-1 lg:grid-cols-2 gap-6"
           >
             {/* Category Distribution Pie Chart */}
-            <Card className="bg-white shadow-sm border border-gray-200 rounded-xl overflow-hidden">
+            <div className="relative rounded-2xl overflow-hidden">
+              <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+              <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+              
+            <Card className="relative z-10 bg-transparent shadow-none border-0 rounded-xl overflow-hidden">
               <CardHeader>
                 <CardTitle className="text-xl font-bold text-gray-900">Category Distribution</CardTitle>
                         <p className="text-sm text-gray-600">Visual breakdown of spending categories - Last {timeframe} days</p>
@@ -1954,9 +2001,17 @@ export default function NewAnalytics() {
                         </div>
               </CardContent>
             </Card>
+            </div>
 
             {/* Top Merchants & Unusual Spending Alerts */}
-            <Card className="bg-white shadow-sm border border-gray-200 rounded-xl overflow-hidden">
+            <div className="relative rounded-2xl overflow-hidden">
+              <div className="absolute inset-0 bg-gradient-to-b from-blue-400/85 via-blue-300/65 to-white/92 rounded-2xl pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-b from-blue-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-t from-blue-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+              <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-blue-300/50 shadow-[0_18px_45px_rgba(59,130,246,0.25)] pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+              
+            <Card className="relative z-10 bg-transparent shadow-none border-0 rounded-xl overflow-hidden">
               <CardHeader>
                 <CardTitle className="text-xl font-bold text-gray-900">Top Merchants & Alerts</CardTitle>
                 <p className="text-sm text-gray-600">Where you spend most and unusual transactions</p>
@@ -2076,6 +2131,7 @@ export default function NewAnalytics() {
                 </div>
               </CardContent>
             </Card>
+            </div>
           </motion.div>
         )}
 
@@ -2087,8 +2143,15 @@ export default function NewAnalytics() {
             transition={{ duration: 0.4 }}
             className="space-y-6"
           >
-            {/* Daily Spending Pattern Chart */}
-            <Card className="bg-white shadow-sm border border-gray-200 rounded-xl overflow-hidden">
+          {/* Daily Spending Pattern Chart */}
+          <div className="relative rounded-2xl overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+            <Card className="relative z-10 bg-transparent shadow-none border-0 rounded-xl overflow-hidden">
               <CardHeader>
                 <CardTitle className="text-xl font-bold text-gray-900">Daily Spending Pattern</CardTitle>
                 <p className="text-sm text-gray-600">Spending by day</p>
@@ -2135,6 +2198,7 @@ export default function NewAnalytics() {
                 )}
               </CardContent>
             </Card>
+          </div>
 
             {/* Patterns Metrics Cards */}
             {patternsData && (
@@ -2145,7 +2209,14 @@ export default function NewAnalytics() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.5, delay: 0.1 }}
                 >
-                  <Card className="bg-white shadow-sm border border-gray-200 rounded-xl overflow-hidden hover:shadow-lg transition-all duration-300">
+                  <div className="relative rounded-2xl overflow-hidden">
+                    <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+                    <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+                    <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+                    <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+                    <Card className="relative z-10 bg-transparent shadow-none border-0 rounded-xl overflow-hidden hover:shadow-lg transition-all duration-300">
                     <CardContent className="p-6">
                       <div className="flex items-center gap-4">
                         <div className="p-3 bg-gradient-to-br from-blue-500 to-cyan-500 rounded-xl">
@@ -2158,7 +2229,8 @@ export default function NewAnalytics() {
                         </div>
                       </div>
                     </CardContent>
-                  </Card>
+                    </Card>
+                  </div>
                 </motion.div>
 
                 {/* Average Transaction Card */}
@@ -2167,7 +2239,14 @@ export default function NewAnalytics() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.5, delay: 0.2 }}
                 >
-                  <Card className="bg-white shadow-sm border border-gray-200 rounded-xl overflow-hidden hover:shadow-lg transition-all duration-300">
+                  <div className="relative rounded-2xl overflow-hidden">
+                    <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+                    <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+                    <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+                    <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+                    <Card className="relative z-10 bg-transparent shadow-none border-0 rounded-xl overflow-hidden hover:shadow-lg transition-all duration-300">
                     <CardContent className="p-6">
                       <div className="flex items-center gap-4">
                         <div className="p-3 bg-gradient-to-br from-green-500 to-lime-500 rounded-xl">
@@ -2180,7 +2259,8 @@ export default function NewAnalytics() {
                         </div>
                       </div>
                     </CardContent>
-                  </Card>
+                    </Card>
+                  </div>
                 </motion.div>
 
                 {/* Monthly Transactions Card */}
@@ -2189,7 +2269,14 @@ export default function NewAnalytics() {
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.5, delay: 0.3 }}
                 >
-                  <Card className="bg-white shadow-sm border border-gray-200 rounded-xl overflow-hidden hover:shadow-lg transition-all duration-300">
+                  <div className="relative rounded-2xl overflow-hidden">
+                    <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+                    <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+                    <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+                    <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+                    <Card className="relative z-10 bg-transparent shadow-none border-0 rounded-xl overflow-hidden hover:shadow-lg transition-all duration-300">
                     <CardContent className="p-6">
                       <div className="flex items-center gap-4">
                         <div className="p-3 bg-gradient-to-br from-purple-500 to-pink-500 rounded-xl">
@@ -2202,7 +2289,8 @@ export default function NewAnalytics() {
                         </div>
                       </div>
                     </CardContent>
-                  </Card>
+                    </Card>
+                  </div>
                 </motion.div>
               </div>
             )}

@@ -79,10 +79,17 @@ const UnifiedReceiptSearch = ({ onSearchResults }) => {
   };
 
   return (
-    <Card className="bg-white shadow-sm border-0">
+    <div className="relative rounded-2xl overflow-hidden">
+      <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+      <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+      
+    <Card className="relative z-10 bg-transparent shadow-none border-0">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-gray-900">
-          <Search className="w-5 h-5 text-indigo-600" />
+          <Search className="w-5 h-5 text-gray-900" />
           Search Receipts
         </CardTitle>
       </CardHeader>
@@ -102,15 +109,16 @@ const UnifiedReceiptSearch = ({ onSearchResults }) => {
             disabled={isSearching}
           >
             {isSearching ? (
-              <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              <Loader2 className="w-4 h-4 mr-2 animate-spin text-gray-500" />
             ) : (
-              <Search className="w-4 h-4 mr-2" />
+              <Search className="w-4 h-4 mr-2 text-gray-500" />
             )}
             {isSearching ? 'Searching...' : 'Search'}
           </Button>
         </div>
       </CardContent>
     </Card>
+    </div>
   );
 };
 
@@ -145,10 +153,17 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
   // All hooks are now called before any conditional returns
   if (loading) {
     return (
-      <Card className="bg-white shadow-sm border-0">
+      <div className="relative rounded-2xl overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+        <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+        
+      <Card className="relative z-10 bg-transparent shadow-none border-0">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-gray-900">
-            <BarChart3 className="w-5 h-5 text-indigo-600" />
+            <BarChart3 className="w-5 h-5 text-gray-900" />
             Receipt Analytics
           </CardTitle>
         </CardHeader>
@@ -159,15 +174,23 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
           </div>
         </CardContent>
       </Card>
+      </div>
     );
   }
 
   if (error) {
     return (
-      <Card className="bg-white shadow-sm border-0">
+      <div className="relative rounded-2xl overflow-hidden">
+        <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+        <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+        
+      <Card className="relative z-10 bg-transparent shadow-none border-0">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-gray-900">
-            <BarChart3 className="w-5 h-5 text-indigo-600" />
+        <CardTitle className="flex items-center gap-2 text-gray-900">
+          <BarChart3 className="w-5 h-5 text-gray-900" />
             Receipt Analytics
           </CardTitle>
         </CardHeader>
@@ -180,6 +203,7 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
           </div>
         </CardContent>
       </Card>
+      </div>
     );
   }
 
@@ -188,84 +212,148 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
   }
 
   return (
-    <Card className="bg-white shadow-sm border-0">
+    <div className="relative rounded-2xl overflow-hidden">
+      <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+      <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+      
+    <Card className="relative z-10 bg-transparent shadow-none border-0">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-gray-900">
-          <BarChart3 className="w-5 h-5 text-indigo-600" />
+          <BarChart3 className="w-5 h-5 text-gray-900" />
           Receipt Analytics
         </CardTitle>
       </CardHeader>
       <CardContent>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {/* Total Receipts */}
-          <div className="bg-gradient-to-br from-blue-50 to-blue-100 p-4 rounded-lg transition transform hover:-translate-y-1 hover:shadow-lg hover:shadow-blue-100/60 hover:ring-2 hover:ring-blue-300/40">
-            <div className="flex items-center justify-between">
+          <div className="relative rounded-2xl overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+            <div className="relative z-10 p-4 flex items-start justify-between">
               <div>
-                <p className="text-sm font-medium text-blue-600">Total Receipts</p>
-                <p className="text-2xl font-bold text-blue-900">{analytics.totalReceipts || 0}</p>
+                <p className="text-sm font-medium text-gray-700">Total Receipts</p>
+                <p className="text-2xl font-bold text-gray-900">{analytics.totalReceipts || 0}</p>
               </div>
-              <FileText className="w-8 h-8 text-blue-600" />
+              <FileText className="w-6 h-6 text-gray-900" />
             </div>
           </div>
 
           {/* Total Amount */}
-          <div className="bg-gradient-to-br from-green-50 to-green-100 p-4 rounded-lg transition transform hover:-translate-y-1 hover:shadow-lg hover:shadow-green-100/60 hover:ring-2 hover:ring-green-300/40">
-            <div className="flex items-center justify-between">
+          <div className="relative rounded-2xl overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+            <div className="relative z-10 p-4 flex items-start justify-between">
               <div>
-                <p className="text-sm font-medium text-green-600">Total Amount</p>
-                <p className="text-2xl font-bold text-green-900">${analytics.totalAmount || 0}</p>
+                <p className="text-sm font-medium text-gray-700">Total Amount</p>
+                <p className="text-2xl font-bold text-gray-900">${analytics.totalAmount || 0}</p>
               </div>
-              <DollarSign className="w-8 h-8 text-green-600" />
+              <DollarSign className="w-6 h-6 text-gray-900" />
             </div>
           </div>
 
           {/* Average Amount */}
-          <div className="bg-gradient-to-br from-purple-50 to-purple-100 p-4 rounded-lg transition transform hover:-translate-y-1 hover:shadow-lg hover:shadow-purple-100/60 hover:ring-2 hover:ring-purple-300/40">
-            <div className="flex items-center justify-between">
+          <div className="relative rounded-2xl overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+            <div className="relative z-10 p-4 flex items-start justify-between">
               <div>
-                <p className="text-sm font-medium text-purple-600">Average Amount</p>
-                <p className="text-2xl font-bold text-purple-900">${analytics.averageAmount || 0}</p>
+                <p className="text-sm font-medium text-gray-700">Average Amount</p>
+                <p className="text-2xl font-bold text-gray-900">${analytics.averageAmount || 0}</p>
               </div>
-              <TrendingUp className="w-8 h-8 text-purple-600" />
+              <TrendingUp className="w-6 h-6 text-gray-900" />
             </div>
           </div>
 
           {/* Matched Transactions */}
-          <div className="bg-gradient-to-br from-orange-50 to-orange-100 p-4 rounded-lg transition transform hover:-translate-y-1 hover:shadow-lg hover:shadow-orange-100/60 hover:ring-2 hover:ring-orange-300/40">
-            <div className="flex items-center justify-between">
+          <div className="relative rounded-2xl overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+            <div className="relative z-10 p-4 flex items-start justify-between">
               <div>
-                <p className="text-sm font-medium text-orange-600">Matched Transactions</p>
-                <p className="text-2xl font-bold text-orange-900">{analytics.matchedTransactions || 0}</p>
+                <p className="text-sm font-medium text-gray-700">Matched Transactions</p>
+                <p className="text-2xl font-bold text-gray-900">{analytics.matchedTransactions || 0}</p>
               </div>
-              <Target className="w-8 h-8 text-orange-600" />
+              <Target className="w-6 h-6 text-gray-900" />
             </div>
           </div>
         </div>
 
         {/* Processing Stats */}
         <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="bg-gray-50 p-4 rounded-lg">
+          {/* Successful */}
+          <div className="relative rounded-2xl overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+            <div className="relative z-10 p-4">
             <div className="flex items-center gap-2 mb-2">
-              <CheckCircle className="w-5 h-5 text-green-600" />
+              <CheckCircle className="w-5 h-5 text-gray-900" />
               <span className="font-medium text-gray-900">Successful</span>
             </div>
-            <p className="text-2xl font-bold text-green-600">{analytics.processingStats?.successful || 0}</p>
+              <p className="text-2xl font-bold text-gray-900">
+                {analytics.processingStats?.successful || 0}
+              </p>
+            </div>
           </div>
           
-          <div className="bg-gray-50 p-4 rounded-lg">
-            <div className="flex items-center gap-2 mb-2">
-              <Loader2 className="w-5 h-5 text-yellow-600" />
-              <span className="font-medium text-gray-900">Pending</span>
+          {/* Pending */}
+          <div className="relative rounded-2xl overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+            <div className="relative z-10 p-4">
+              <div className="flex items-center gap-2 mb-2">
+                <Loader2 className="w-5 h-5 text-gray-900" />
+                <span className="font-medium text-gray-900">Pending</span>
+              </div>
+              <p className="text-2xl font-bold text-gray-900">
+                {analytics.processingStats?.pending || 0}
+              </p>
             </div>
-            <p className="text-2xl font-bold text-yellow-600">{analytics.processingStats?.pending || 0}</p>
           </div>
           
-          <div className="bg-gray-50 p-4 rounded-lg">
-            <div className="flex items-center gap-2 mb-2">
-              <Trash2 className="w-5 h-5 text-red-600" />
-              <span className="font-medium text-gray-900">Failed</span>
+          {/* Failed */}
+          <div className="relative rounded-2xl overflow-hidden">
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+
+            <div className="relative z-10 p-4">
+              <div className="flex items-center gap-2 mb-2">
+                <Trash2 className="w-5 h-5 text-gray-900" />
+                <span className="font-medium text-gray-900">Failed</span>
+              </div>
+              <p className="text-2xl font-bold text-gray-900">
+                {analytics.processingStats?.failed || 0}
+              </p>
             </div>
-            <p className="text-2xl font-bold text-red-600">{analytics.processingStats?.failed || 0}</p>
           </div>
         </div>
 
@@ -285,6 +373,7 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
         )}
       </CardContent>
     </Card>
+    </div>
   );
 };
 
@@ -614,10 +703,17 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
   };
 
   return (
-    <Card className="bg-white rounded-2xl shadow-sm border-0">
+    <div className="relative rounded-2xl overflow-hidden">
+      <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+      <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+      
+    <Card className="relative z-10 bg-transparent rounded-2xl shadow-none border-0">
       <CardHeader className="pb-0">
         <CardTitle className="flex items-center gap-3 text-xl text-gray-900">
-          <Camera className="w-6 h-6 text-indigo-600" />
+          <Camera className="w-6 h-6 text-gray-900" />
           Upload Receipt
         </CardTitle>
       </CardHeader>
@@ -783,6 +879,7 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
         )}
       </CardContent>
     </Card>
+    </div>
   );
 };
 
@@ -1155,11 +1252,18 @@ export default function ReceiptsPage() {
 
         <ReceiptUploader onUploadSuccess={handleReceiptSaved} />
 
-        <Card className="bg-white shadow-sm border-0">
+        <div className="relative rounded-2xl overflow-hidden">
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+          
+        <Card className="relative z-10 bg-transparent shadow-none border-0">
           <CardHeader>
             <CardTitle className="flex items-center justify-between text-gray-900">
               <div className="flex items-center gap-3">
-                <FileText className="w-5 h-5 text-indigo-600" />
+                <FileText className="w-5 h-5 text-gray-900" />
                 {isSearchMode ? 'Search Results' : 'Recent Receipts'}
                 {isSearchMode && (
                   <Button 
@@ -1329,7 +1433,7 @@ export default function ReceiptsPage() {
                             className="p-1 hover:bg-gray-100 rounded transition-colors"
                             title="Open Receipt"
                           >
-                            <FileText className="w-3.5 h-3.5 text-gray-500 hover:text-indigo-600" />
+                  <FileText className="w-3.5 h-3.5 text-gray-500 hover:text-gray-700" />
                           </button>
                         )}
                         <button
@@ -1358,6 +1462,7 @@ export default function ReceiptsPage() {
             </div>
           </CardContent>
         </Card>
+        </div>
 
         {/* Delete Confirmation Dialog */}
         <Dialog open={deleteDialogOpen} onOpenChange={(open) => {

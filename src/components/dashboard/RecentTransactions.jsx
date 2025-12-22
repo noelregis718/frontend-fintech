@@ -108,9 +108,23 @@ export default function RecentTransactions({ transactions }) {
 
   if (!transactions || transactions.length === 0) {
     return (
-      <Card className="border border-gray-200 shadow-sm h-full flex flex-col">
+      <div className="rounded-xl relative overflow-hidden h-full flex flex-col">
+        {/* Fading purple gradient background - fades from purple to white */}
+        <div className="absolute inset-0 bg-gradient-to-b from-purple-300/80 via-purple-200/50 to-white/90 rounded-xl"></div>
+        
+        {/* Additional purple fade from top */}
+        <div className="absolute inset-0 bg-gradient-to-b from-purple-400/60 via-transparent to-transparent rounded-xl pointer-events-none"></div>
+        
+        {/* White box overlay with backdrop blur */}
+        <div className="absolute inset-0 bg-white/85 backdrop-blur-md rounded-xl border border-purple-200/40"></div>
+        
+        {/* Subtle highlight layer */}
+        <div className="absolute inset-0 bg-gradient-to-b from-white/30 via-transparent to-transparent rounded-xl pointer-events-none"></div>
+        
+        {/* Content */}
+        <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
         <CardHeader className="flex-shrink-0">
-          <CardTitle className="text-lg font-semibold text-gray-900">Recent Transactions</CardTitle>
+            <CardTitle className="text-xl font-medium text-gray-600">Recent Transactions</CardTitle>
         </CardHeader>
         <CardContent className="flex-1 flex items-center justify-center">
           <div className="text-center py-12">
@@ -120,14 +134,29 @@ export default function RecentTransactions({ transactions }) {
           </div>
         </CardContent>
       </Card>
+      </div>
     );
   }
 
   return (
-    <Card className="border border-gray-200 shadow-sm h-full flex flex-col">
+    <div className="rounded-xl relative overflow-hidden h-full flex flex-col">
+      {/* Enhanced glossy / frosted glass effect - matches AI chat and Total Balance */}
+      {/* Base vertical purple fade */}
+      <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-xl pointer-events-none" />
+      {/* Stronger top glow */}
+      <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-xl pointer-events-none" />
+      {/* Stronger bottom glow */}
+      <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-xl pointer-events-none" />
+      {/* Glass overlay */}
+      <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+      {/* Highlight sheen */}
+      <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-xl pointer-events-none" />
+      
+      {/* Content */}
+      <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
       <CardHeader className="flex-shrink-0">
         <div className="flex items-center justify-between w-full">
-          <CardTitle className="text-lg font-semibold text-gray-900">Recent Transactions</CardTitle>
+          <CardTitle className="text-xl font-medium text-gray-600">Recent Transactions</CardTitle>
           <div className="ml-auto">
             <Select value={timeframe} onValueChange={setTimeframe}>
               <SelectTrigger className="w-[140px] h-9 text-sm border-gray-300">
@@ -202,6 +231,21 @@ export default function RecentTransactions({ transactions }) {
                 const amount = getTransactionAmountAbs(transaction);
                 const isIncome = isCreditTransaction(transaction);
 
+                // Get merchant logo URL from transaction (Plaid sends it as merchantLogoUrl at root level)
+                const merchantLogoUrl = transaction?.merchantLogoUrl || null;
+                
+                // Debug: Log first few transactions to verify merchantLogoUrl is present
+                if (index < 3) {
+                  console.log(`🔍 RecentTransactions - Transaction ${index}:`, {
+                    id: transaction?.id,
+                    description: transaction?.description,
+                    merchant: transaction?.merchant,
+                    merchantLogoUrl: transaction?.merchantLogoUrl,
+                    hasLogo: !!transaction?.merchantLogoUrl,
+                    allKeys: Object.keys(transaction || {})
+                  });
+                }
+
                 return (
                   <motion.tr
                     key={transaction.id || index}
@@ -211,7 +255,36 @@ export default function RecentTransactions({ transactions }) {
                     className="border-b border-gray-100 hover:bg-gray-50 transition-colors"
                   >
                     <TableCell className="font-medium text-gray-900">
-                      {transaction?.description || transaction?.merchant || transaction?.name || 'Transaction'}
+                      <div className="flex items-center gap-3">
+                        {merchantLogoUrl ? (
+                          <img
+                            src={merchantLogoUrl}
+                            alt={transaction?.merchant || transaction?.description || 'Merchant'}
+                            className="w-8 h-8 rounded object-cover flex-shrink-0"
+                            style={{ 
+                              minWidth: '32px', 
+                              minHeight: '32px',
+                              display: 'block',
+                              visibility: 'visible'
+                            }}
+                            onError={(e) => {
+                              console.log('❌ Merchant logo failed to load:', merchantLogoUrl, 'Transaction ID:', transaction?.id);
+                              e.target.style.display = 'none';
+                            }}
+                            onLoad={() => {
+                              console.log('✅ Merchant logo loaded successfully:', merchantLogoUrl, 'Transaction ID:', transaction?.id);
+                            }}
+                          />
+                        ) : (
+                          // Temporary debug: Show indicator when logo URL is missing
+                          index < 3 && (
+                            <div className="w-8 h-8 rounded bg-red-100 border border-red-300 flex items-center justify-center flex-shrink-0" title="No logo URL">
+                              <span className="text-xs text-red-600">!</span>
+                            </div>
+                          )
+                        )}
+                        <span>{transaction?.description || transaction?.merchant || transaction?.name || 'Transaction'}</span>
+                      </div>
                     </TableCell>
                     <TableCell className="text-gray-600 text-sm">
                       {getBankName(transaction)}
@@ -233,5 +306,6 @@ export default function RecentTransactions({ transactions }) {
         </div>
       </CardContent>
     </Card>
+    </div>
   );
 }

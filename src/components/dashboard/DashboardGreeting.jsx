@@ -28,13 +28,13 @@ export default function DashboardGreeting({
       initial={{ opacity: 0, y: -20 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.4 }}
-      className="mb-3"
+      className="mb-0"
     >
       <div>
-        <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-2">
+        <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-1">
           {getGreeting()}, {getUserName()}!
         </h1>
-        <p className="text-gray-600 text-base">
+        <p className="text-gray-600 text-base mb-0">
           Here's a summary of your financial status and recent transactions.
         </p>
       </div>

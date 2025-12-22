@@ -1910,23 +1910,83 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
         >
-          <Card className="h-[calc(100vh-3rem)] border-0 shadow-lg bg-white overflow-hidden flex flex-col">
-            <CardHeader className="bg-white border-b">
-              <CardTitle className="flex items-center gap-3">
-                <div className="p-2 bg-indigo-100 text-indigo-600 rounded-lg">
-                  <MessageCircle className="w-6 h-6" />
+          <Card className="h-[calc(100vh-3rem)] border-0 shadow-lg bg-transparent relative overflow-hidden flex flex-col rounded-2xl">
+            {/* Glossy / frosted glass background layers (enhanced, same language as dashboard tiles) */}
+            {/* Base vertical purple fade */}
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 pointer-events-none" />
+            {/* Stronger top glow */}
+            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent pointer-events-none" />
+            {/* Stronger bottom glow */}
+            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent pointer-events-none" />
+            {/* Glass overlay */}
+            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+            {/* Highlight sheen */}
+            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 pointer-events-none" />
+
+            {/* Foreground content */}
+            <div className="relative z-10 flex flex-col h-full">
+              <CardHeader className="bg-transparent border-b border-purple-100/60">
+                <CardTitle className="flex items-center gap-3">
+                {/* Left side: AI title with sidebar collapse beside it */}
+                <div className="flex items-center gap-2">
+                  <h1 className="text-xl font-bold text-gray-800">AI Financial Advisor</h1>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    aria-label={isSidebarOpen ? 'Close conversations' : 'Open conversations'}
+                    className="ml-16 mt-1 border-gray-200 text-gray-700 hover:bg-indigo-50 hover:text-indigo-700"
+                    onClick={() => setIsSidebarOpen((prev) => !prev)}
+                  >
+                    {isSidebarOpen ? (
+                      <ChevronLeft className="w-4 h-4" />
+                    ) : (
+                      <ChevronRight className="w-4 h-4" />
+                    )}
+                  </Button>
                 </div>
-                <div className="flex-1">
-                  <div className="flex items-center gap-3">
-                    <h1 className="text-xl font-bold text-gray-800">AI Financial Advisor</h1>
-                    {/* Clarity Credits on the same line as Advisor */}
-                    <span className="hidden md:inline font-semibold text-gray-700 text-sm">
-                      Clarity Credits
-                    </span>
+
+                {/* Right side: error states + controls (voice, new chat, view buttons) */}
+                <div className="ml-auto flex items-center gap-4">
+                  {/* Error states */}
+                  <div className="hidden md:flex flex-col text-xs text-gray-500">
+                    {creditLoading && <span>Loading credits…</span>}
+                    {!creditLoading && creditError && (
+                      <span className="text-red-500">Credits unavailable</span>
+                    )}
+                    {creditAnalyticsLoading && <span>Loading usage analytics…</span>}
+                    {!creditAnalyticsLoading && creditAnalyticsError && (
+                      <span className="text-red-500">{creditAnalyticsError}</span>
+                    )}
                   </div>
-                  <div className="flex items-center gap-2 mt-1">
-                    <p className="text-sm text-gray-500">Your personal CFO assistant</p>
-                    {/* Buttons on the same line as Assistant */}
+
+                  {/* Voice/new chat row + view buttons below (unchanged) */}
+                  <div className="flex flex-col items-end gap-2">
+                    <div className="flex gap-2 items-center">
+                      {/* Voice Chat Button */}
+                      <VoiceChatButton
+                        onClick={() => {
+                          setIsVoiceAgentOpen(true);
+                          // Start voice session immediately when button is clicked
+                          setTimeout(() => {
+                            // Trigger voice session start after modal opens
+                            window.dispatchEvent(new CustomEvent('start-voice-session'));
+                          }, 100);
+                        }}
+                        isActive={isVoiceAgentOpen}
+                        size="sm"
+                        showAIPowered={true}
+                      />
+
+                      {/* New Chat Plus Button */}
+                      <PlusButton
+                        variant="new-chat"
+                        onNewChat={handleNewChat}
+                        size="sm"
+                      />
+                    </div>
+
+                    {/* Second row: view buttons only, in one line */}
                     <div className="hidden md:flex items-center gap-2">
                       {creditPackages && creditPackages.length > 0 && (
                         <button
@@ -1963,60 +2023,6 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                       )}
                     </div>
                   </div>
-                </div>
-                <div className="flex items-center gap-4">
-                  {/* Error states */}
-                  <div className="hidden md:flex flex-col text-xs text-gray-500">
-                    {creditLoading && (
-                      <span>Loading credits…</span>
-                    )}
-                    {!creditLoading && creditError && (
-                      <span className="text-red-500">Credits unavailable</span>
-                    )}
-                    {creditAnalyticsLoading && (
-                      <span>Loading usage analytics…</span>
-                    )}
-                    {!creditAnalyticsLoading && creditAnalyticsError && (
-                      <span className="text-red-500">{creditAnalyticsError}</span>
-                    )}
-                  </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    aria-label={isSidebarOpen ? "Close conversations" : "Open conversations"}
-                    className="border-gray-200 text-gray-700 hover:bg-indigo-50 hover:text-indigo-700"
-                    onClick={() => setIsSidebarOpen((prev) => !prev)}
-                  >
-                    {isSidebarOpen ? (
-                      <ChevronLeft className="w-4 h-4" />
-                    ) : (
-                      <ChevronRight className="w-4 h-4" />
-                    )}
-                  </Button>
-                </div>
-                <div className="ml-auto flex gap-2 items-center">
-                  {/* Voice Chat Button */}
-                  <VoiceChatButton
-                    onClick={() => {
-                      setIsVoiceAgentOpen(true);
-                      // Start voice session immediately when button is clicked
-                      setTimeout(() => {
-                        // Trigger voice session start after modal opens
-                        window.dispatchEvent(new CustomEvent('start-voice-session'));
-                      }, 100);
-                    }}
-                    isActive={isVoiceAgentOpen}
-                    size="sm"
-                    showAIPowered={true}
-                  />
-
-                  {/* New Chat Plus Button */}
-                  <PlusButton
-                    variant="new-chat"
-                    onNewChat={handleNewChat}
-                    size="sm"
-                  />
                 </div>
               </CardTitle>
             </CardHeader>
@@ -2245,6 +2251,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                 </div>
               </div>
             </CardContent>
+            </div>
           </Card>
         </motion.div>
       </div>
@@ -2309,15 +2316,6 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                             <p className="text-xs font-semibold uppercase tracking-wide text-indigo-700">
                               Current conversation usage
                             </p>
-                            {selectedConversation?.id ? (
-                              <p className="text-xs text-indigo-800">
-                                Conversation ID: {selectedConversation.id}
-                              </p>
-                            ) : (
-                              <p className="text-xs text-indigo-800">
-                                No conversation selected. Open a conversation to see per-chat usage.
-                              </p>
-                            )}
                           </div>
                           <div className="flex flex-wrap gap-4 items-center">
                             {conversationCreditsLoading && (
