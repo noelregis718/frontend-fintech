@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useEffect } from 'react';
+import React, { useMemo, useRef, useEffect, useState } from 'react';
 
 // Generate a smooth SVG path from data points
 const generateSmoothPath = (points, width, height) => {
@@ -29,14 +29,25 @@ const generateSmoothPath = (points, width, height) => {
 };
 
 export function SavingsGraph({ data = null, width = 120, height = 40 }) {
-  // Default data if none provided
-  const chartData = useMemo(() => {
-    if (data && Array.isArray(data)) return data;
-    return [30, 55, 45, 75, 60, 85, 70];
+  // Use ONLY real data passed in; if none, treat as empty (no synthetic fallback).
+  const rawData = useMemo(() => {
+    if (data && Array.isArray(data) && data.length) return data;
+    return [];
   }, [data]);
+
+  // Normalize raw values to 0–100 for drawing
+  const chartData = useMemo(() => {
+    if (!rawData.length) return [];
+    const max = Math.max(...rawData);
+    if (!Number.isFinite(max) || max <= 0) {
+      return rawData.map(() => 0);
+    }
+    return rawData.map((v) => (v / max) * 100);
+  }, [rawData]);
 
   const linePathRef = useRef(null);
   const areaPathRef = useRef(null);
+  const [isHovered, setIsHovered] = useState(false);
 
   // Generate the SVG path for the line
   const linePath = useMemo(() => generateSmoothPath(chartData, width, height), [chartData, width, height]);
@@ -75,8 +86,24 @@ export function SavingsGraph({ data = null, width = 120, height = 40 }) {
     }
   }, [linePath]);
 
+  const hoverLabel = useMemo(() => {
+    if (!rawData || !rawData.length) return "";
+    const nonZero = rawData.some((v) => Number(v) > 0);
+    if (!nonZero) return "";
+    return rawData
+      .map((v) => {
+        const num = Number(v) || 0;
+        return `$${num.toLocaleString()}`;
+      })
+      .join(" • ");
+  }, [rawData]);
+
   return (
-    <div className="w-full h-full flex items-center justify-center">
+    <div
+      className="w-full h-full flex items-center justify-center relative"
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+    >
       <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-full" preserveAspectRatio="none">
         <defs>
           <linearGradient id="savingsAreaGradient" x1="0" y1="0" x2="0" y2="1">
@@ -99,6 +126,12 @@ export function SavingsGraph({ data = null, width = 120, height = 40 }) {
           strokeLinejoin="round"
         />
       </svg>
+      {isHovered && hoverLabel && (
+        <div className="absolute top-0 left-1/2 -translate-x-1/2 mt-0.5 max-w-[180px] rounded-md border border-slate-200 bg-white/95 px-2 py-1 text-[10px] text-slate-700 shadow-sm pointer-events-none">
+          <span className="font-semibold">Savings:</span>{" "}
+          <span>{hoverLabel}</span>
+        </div>
+      )}
     </div>
   );
 }

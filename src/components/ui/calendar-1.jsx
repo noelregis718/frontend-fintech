@@ -9,8 +9,14 @@ import {
   DialogBody,
 } from "./dialog";
 import { Card, CardContent } from "./card";
+import {
+  getTransactionAmountAbs,
+  isCreditTransaction,
+  isDebitTransaction,
+  isTransferTransaction,
+} from "../../utils/transactionClassification";
 
-export default function BasicDatePicker({ onDateSelect, forecastData }) {
+export default function BasicDatePicker({ onDateSelect, forecastData, transactions = [] }) {
   const [selectedDate, setSelectedDate] = useState(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -23,7 +29,7 @@ export default function BasicDatePicker({ onDateSelect, forecastData }) {
   };
 
   const getDateDetails = (date) => {
-    if (!date || !forecastData) return null;
+    if (!date) return null;
 
     // Handle different date formats from @ark-ui/react
     let dateObj = null;
@@ -54,38 +60,86 @@ export default function BasicDatePicker({ onDateSelect, forecastData }) {
     const day = String(dateObj.getDate()).padStart(2, '0');
     const dateStr = `${year}-${month}-${day}`;
     
-    // Try to find forecast data for this date - check multiple possible structures
-    const forecasts = forecastData?.forecasts?.base?.dailyForecast || 
-                     forecastData?.forecasts?.base?.forecast || 
-                     forecastData?.dailyForecast || 
-                     forecastData?.forecast || 
-                     [];
-    
-    const dayData = forecasts.find(f => {
-      if (!f) return false;
-      const forecastDate = f.date || f.day || f.label || f.period;
-      if (!forecastDate) return false;
-      
-      const forecastDateObj = new Date(forecastDate);
-      if (isNaN(forecastDateObj.getTime())) return false;
-      
-      const forecastDateStr = forecastDateObj.toISOString().split('T')[0];
-      return forecastDateStr === dateStr;
+    // 1) Try to find forecast data for this date - check multiple possible structures
+    const forecasts =
+      forecastData?.forecasts?.base?.dailyForecast ||
+      forecastData?.forecasts?.base?.forecast ||
+      forecastData?.dailyForecast ||
+      forecastData?.forecast ||
+      [];
+
+    if (forecastData) {
+      const dayData = forecasts.find((f) => {
+        if (!f) return false;
+        const forecastDate = f.date || f.day || f.label || f.period;
+        if (!forecastDate) return false;
+
+        const forecastDateObj = new Date(forecastDate);
+        if (isNaN(forecastDateObj.getTime())) return false;
+
+        const forecastDateStr = forecastDateObj.toISOString().split("T")[0];
+        return forecastDateStr === dateStr;
+      });
+
+      if (dayData) {
+        const income = Number(dayData.income || dayData.inflow || 0);
+        const expenses = Number(dayData.expenses || dayData.outflow || 0);
+        const netCashFlow =
+          Number(dayData.netCashFlow || dayData.net) || income - expenses;
+
+        return {
+          date: dateStr,
+          income,
+          expenses,
+          netCashFlow,
+          balance: Number(dayData.balance || 0),
+          transactions: dayData.transactions || [],
+        };
+      }
+    }
+
+    // 2) If no forecast day data, derive income/expenses from Plaid transactions for that exact date.
+    const dayTransactions = (transactions || []).filter((tx) => {
+      const rawDate = tx.date || tx.posted_at || tx.created_at || tx.createdAt;
+      const d = new Date(rawDate);
+      if (Number.isNaN(d.getTime())) return false;
+
+      // Compare using local calendar date (year, month, day) to avoid timezone shifts
+      const txYear = d.getFullYear();
+      const txMonth = String(d.getMonth() + 1).padStart(2, "0");
+      const txDay = String(d.getDate()).padStart(2, "0");
+      const txDateStr = `${txYear}-${txMonth}-${txDay}`;
+
+      return txDateStr === dateStr && !isTransferTransaction(tx);
     });
 
-    if (dayData) {
+    let incomeFromTx = 0;
+    let expensesFromTx = 0;
+
+    dayTransactions.forEach((tx) => {
+      const amount = getTransactionAmountAbs(tx);
+      if (!Number.isFinite(amount) || amount === 0) return;
+      if (isCreditTransaction(tx)) {
+        incomeFromTx += amount;
+      } else if (isDebitTransaction(tx)) {
+        expensesFromTx += amount;
+      }
+    });
+
+    if (incomeFromTx > 0 || expensesFromTx > 0) {
       return {
         date: dateStr,
-        income: dayData.income || dayData.inflow || 0,
-        expenses: dayData.expenses || dayData.outflow || 0,
-        netCashFlow: dayData.netCashFlow || dayData.net || 0,
-        balance: dayData.balance || 0,
-        transactions: dayData.transactions || [],
+        income: incomeFromTx,
+        expenses: expensesFromTx,
+        netCashFlow: incomeFromTx - expensesFromTx,
+        balance: 0,
+        transactions: dayTransactions,
       };
     }
 
-    // Fallback: create basic details with summary data if available
-    const summary = forecastData?.forecasts?.base?.summary || forecastData?.summary || {};
+    // 3) Fallback: create basic details with summary data if available
+    const summary =
+      forecastData?.forecasts?.base?.summary || forecastData?.summary || {};
     return {
       date: dateStr,
       income: 0,
@@ -93,7 +147,8 @@ export default function BasicDatePicker({ onDateSelect, forecastData }) {
       netCashFlow: 0,
       balance: 0,
       transactions: [],
-      note: "No specific forecast data for this date. Showing general summary.",
+      note:
+        "No specific forecast or transaction data for this date. Showing general summary.",
       summary: summary,
     };
   };

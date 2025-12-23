@@ -1929,7 +1929,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                 <CardTitle className="flex items-center gap-3">
                 {/* Left side: AI title with sidebar collapse beside it */}
                 <div className="flex items-center gap-2">
-                  <h1 className="text-xl font-bold text-gray-800">AI Financial Advisor</h1>
+                  <h1 className="text-gray-600 text-xl font-medium">AI Financial Advisor</h1>
                   <Button
                     type="button"
                     variant="outline"

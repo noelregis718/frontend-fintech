@@ -13,7 +13,7 @@ import BasicDatePicker from "../components/ui/calendar-1";
 import { AnimatedRadialChart } from "../components/ui/animated-radial-chart";
 import { SavingsGraph } from "../components/ui/savings-graph";
 import { Chart, ChartTooltip, ChartTooltipContent } from "../components/ui/radar-chart";
-import { getTransactionAmountAbs, isDebitTransaction, isTransferTransaction } from "../utils/transactionClassification";
+import { getTransactionAmountAbs, isDebitTransaction, isTransferTransaction, isCreditTransaction } from "../utils/transactionClassification";
 import { format } from "date-fns";
 
 // Helper to format currency safely
@@ -41,6 +41,45 @@ const CashFlowKPIStripNew = ({ forecastData }) => {
 
   const netCashFlow = Number(summary.netCashFlow ?? summary.net_change ?? 0);
   const runwayDays = Number(runway.runwayDays ?? forecastData?.runwayDays ?? 0);
+  const estimatedSavings = Number(
+    summary.totalSavings ??
+      forecastData?.savingsPrediction ??
+      baseForecast?.summary?.savings ??
+      0
+  );
+
+  // Normalized forecast points with dates and balances for KPI logic
+  const normalizedForecastPoints = useMemo(() => {
+    const rawPoints =
+      baseForecast.projections ||
+      baseForecast.forecast ||
+      forecastData?.forecast ||
+      [];
+
+    if (!Array.isArray(rawPoints) || !rawPoints.length) return [];
+
+    return rawPoints
+      .map((p) => {
+        const dateStr = p.date || p.startDate || p.periodStart || p.periodDate;
+        const d = dateStr ? new Date(dateStr) : null;
+        const validDate = d && !Number.isNaN(d.getTime()) ? d : null;
+
+        const balance = Number(
+          p.endingBalance ??
+            p.runningBalance ??
+            p.startingBalance ??
+            p.balance ??
+            0
+        );
+
+        return {
+          raw: p,
+          date: validDate,
+          balance,
+        };
+      })
+      .filter((p) => p.date);
+  }, [baseForecast, forecastData]);
 
   const status = useMemo(() => {
     if (!forecastData) return { label: "LOADING", tone: "neutral" };
@@ -50,15 +89,115 @@ const CashFlowKPIStripNew = ({ forecastData }) => {
     return { label: "UNKNOWN", tone: "neutral" };
   }, [forecastData, runwayDays, netCashFlow]);
 
+  // Next break point: the next future date where balance is at or below zero,
+  // or a derived date based on runwayDays when detailed points are unavailable.
+  const nextBreakPointDate = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    // Prefer backend-provided runwayDate if it is in the future
+    if (runway.runwayDate) {
+      const d = new Date(runway.runwayDate);
+      if (!Number.isNaN(d.getTime())) {
+        const runwayDay = new Date(d);
+        runwayDay.setHours(0, 0, 0, 0);
+        if (runwayDay >= today) {
+          return runway.runwayDate;
+        }
+      }
+    }
+
+    // If we don't have detailed forecast points, approximate using runwayDays
+    if (!normalizedForecastPoints.length) {
+      if (runwayDays > 0) {
+        const approx = new Date(today);
+        approx.setDate(approx.getDate() + runwayDays);
+        return approx.toISOString();
+      }
+      return forecastData?.generatedAt || null;
+    }
+
+    const futurePoints = normalizedForecastPoints
+      .filter((p) => {
+        const d = new Date(p.date);
+        d.setHours(0, 0, 0, 0);
+        return d >= today;
+      })
+      .sort((a, b) => a.date - b.date);
+
+    if (!futurePoints.length) {
+      if (runwayDays > 0) {
+        const approx = new Date(today);
+        approx.setDate(approx.getDate() + runwayDays);
+        return approx.toISOString();
+      }
+      return forecastData?.generatedAt || null;
+    }
+
+    // First date where balance is at or below zero
+    const breakPoint = futurePoints.find((p) => p.balance <= 0);
+
+    return (breakPoint || futurePoints[0]).date.toISOString();
+  }, [forecastData, normalizedForecastPoints, runway.runwayDate]);
+
+  // Safe to spend today: based on how much positive cushion exists in the future path.
+  // Falls back to summary income/expense when no detailed forecast points exist.
   const safeToSpendToday = useMemo(() => {
+    // Fallback: if no points, use summary net per day (old logic)
+    if (!normalizedForecastPoints.length) {
     if (!forecastData) return 0;
     const period = (forecastData.period || "monthly").toLowerCase();
     const days = period === "weekly" ? 7 : period === "yearly" ? 365 : 30;
-    const income = Number(summary.totalIncome ?? forecastData.incomePrediction ?? 0);
-    const expenses = Number(summary.totalExpenses ?? forecastData.expensePrediction ?? 0);
+      const income = Number(
+        summary.totalIncome ?? forecastData.incomePrediction ?? 0
+      );
+      const expenses = Number(
+        summary.totalExpenses ?? forecastData.expensePrediction ?? 0
+      );
     const dailyNet = (income - expenses) / days;
+      // Never show negative safe-to-spend; clamp at 0
     return Math.max(0, Math.round(dailyNet));
-  }, [forecastData, summary]);
+    }
+
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+
+    const futurePoints = normalizedForecastPoints
+      .filter((p) => {
+        const d = new Date(p.date);
+        d.setHours(0, 0, 0, 0);
+        return d >= today;
+      })
+      .sort((a, b) => a.date - b.date);
+
+    if (!futurePoints.length) return 0;
+
+    // If forecast already goes negative, there is no safe amount to overspend.
+    const minBalancePoint = futurePoints.reduce(
+      (min, p) => (p.balance < min.balance ? p : min),
+      futurePoints[0]
+    );
+
+    // If the path is projected to go below or equal to zero, there is no
+    // safe amount to spend beyond essentials — show 0 rather than negative.
+    if (minBalancePoint.balance <= 0) {
+      return 0;
+    }
+
+    const firstDate = futurePoints[0].date;
+    const minDate = minBalancePoint.date;
+
+    const msPerDay = 24 * 60 * 60 * 1000;
+    const daysUntilMin = Math.max(
+      1,
+      Math.round((minDate.getTime() - firstDate.getTime()) / msPerDay)
+    );
+
+    const safePerDay = minBalancePoint.balance / daysUntilMin;
+
+    // Never show negative; clamp at 0 but allow positives to pass through
+    return Math.max(0, Math.round(safePerDay));
+  }, [normalizedForecastPoints]);
 
   const toneClasses =
     status.tone === "good"
@@ -68,6 +207,17 @@ const CashFlowKPIStripNew = ({ forecastData }) => {
       : status.tone === "bad"
       ? { text: "text-rose-500" }
       : { text: "text-slate-600" };
+
+  // Human-readable savings status line.
+  // If the user has savings, show a positive message.
+  // If not, show a gentle nudge to start saving.
+  const savingsStatusMessage = useMemo(() => {
+    if (!Number.isFinite(estimatedSavings) || estimatedSavings <= 0) {
+      return "No savings yet — start setting some money aside.";
+    }
+
+    return "You have savings set aside — keep building your cushion.";
+  }, [estimatedSavings]);
 
   return (
     <Card className="mb-6 border-purple-100 rounded-[24px] bg-gradient-to-r from-purple-50/80 via-white/80 to-indigo-50/80 shadow-md shadow-purple-100/60 backdrop-blur-xl">
@@ -103,7 +253,7 @@ const CashFlowKPIStripNew = ({ forecastData }) => {
               Next Break Point
             </div>
             <div className="mt-0 text-2xl font-extrabold text-purple-700 leading-[1.05]">
-              {formatShortDate(runway.runwayDate || forecastData?.generatedAt)}
+              {formatShortDate(nextBreakPointDate || runway.runwayDate || forecastData?.generatedAt)}
             </div>
           </div>
 
@@ -128,7 +278,7 @@ const CashFlowKPIStripNew = ({ forecastData }) => {
               At {runwayDays || "--"} Cushion Days
             </div>
             <div className="text-[10px] text-slate-500">
-              Emergency fund completes in ~2 months
+              {savingsStatusMessage}
             </div>
           </div>
         </div>
@@ -258,7 +408,7 @@ const HeroCashFlowChart = ({ forecastData }) => {
   );
 };
 
-const GoalsAndSavings = ({ goals, transactions }) => {
+const GoalsAndSavings = ({ goals, transactions, forecastData, bills }) => {
   const activeGoals = goals || [];
 
   const monthlySavings = useMemo(() => {
@@ -275,6 +425,98 @@ const GoalsAndSavings = ({ goals, transactions }) => {
       .reduce((sum, t) => sum + Math.abs(Number(t.amount || 0)), 0);
   }, [transactions]);
 
+  // Graph data: use forecasted savings contributions (raw dollar values).
+  const savingsGraphData = useMemo(() => {
+    const baseForecast = forecastData?.forecasts?.base || {};
+    const projections =
+      baseForecast.projections || baseForecast.forecast || forecastData?.forecast || [];
+
+    if (Array.isArray(projections) && projections.length) {
+      const rawValues = projections.map((p) =>
+        Number(p.breakdown?.savingsContributions ?? 0)
+      );
+
+      const max = Math.max(...rawValues);
+      if (max > 0) {
+        return rawValues;
+      }
+    }
+
+    // No savings data available
+    return null;
+  }, [forecastData]);
+
+  // Predictive velocity: how strong and consistent savings look in the forecast.
+  const predictiveVelocityScore = useMemo(() => {
+    const baseForecast = forecastData?.forecasts?.base || {};
+    const projections =
+      baseForecast.projections || baseForecast.forecast || forecastData?.forecast || [];
+
+    if (!Array.isArray(projections) || !projections.length) return 0;
+
+    let totalIncome = 0;
+    let totalSavings = 0;
+
+    projections.forEach((p) => {
+      totalIncome += Number(p.predictedIncome ?? p.income ?? 0);
+      totalSavings += Number(p.breakdown?.savingsContributions ?? 0);
+    });
+
+    if (totalIncome <= 0 || totalSavings <= 0) return 0;
+
+    const ratio = totalSavings / totalIncome; // 0–1+ range
+    return Math.max(0, Math.min(100, Math.round(ratio * 100)));
+  }, [forecastData]);
+
+  // 12-month savings (or loss) projection based on current net cash flow.
+  const twelveMonthSavingsChange = useMemo(() => {
+    const baseForecast = forecastData?.forecasts?.base || {};
+    const summary = baseForecast.summary || forecastData?.summary || {};
+    const netCashFlow = Number(summary.netCashFlow ?? summary.net_change ?? 0);
+
+    // Interpret positive net cash flow as "saving" and negative as "losing".
+    if (!Number.isFinite(netCashFlow) || netCashFlow === 0) return 0;
+
+    return Math.round(netCashFlow * 12);
+  }, [forecastData]);
+
+  const twelveMonthSavingsMessage = useMemo(() => {
+    if (!twelveMonthSavingsChange) {
+      return "At your current saving rate, you're roughly flat over the next 12 months.";
+    }
+
+    const absAmount = Math.abs(twelveMonthSavingsChange);
+    const formatted = formatCurrency(absAmount);
+
+    if (twelveMonthSavingsChange > 0) {
+      return `At your current saving rate, you'll add ${formatted} over the next 12 months.`;
+    }
+
+    return `At your current saving rate, you'll lose ${formatted} over the next 12 months.`;
+  }, [twelveMonthSavingsChange]);
+
+  // Bills density over the next 30 days: how many bills are clustered soon.
+  const billsDensityScore = useMemo(() => {
+    const allBills = bills || [];
+    if (!allBills.length) return 0;
+
+    const now = new Date();
+    const in30 = new Date(now);
+    in30.setDate(in30.getDate() + 30);
+
+    const upcoming = allBills.filter((b) => {
+      const d = new Date(b.due_date || b.dueDate || b.date);
+      if (Number.isNaN(d.getTime())) return false;
+      return d >= now && d <= in30;
+    });
+
+    if (!upcoming.length) return 0;
+
+    // Simple density metric: more upcoming bills in the next 30 days -> higher score.
+    const density = upcoming.length / 10; // 10 bills ~ score 100
+    return Math.max(0, Math.min(100, Math.round(density * 100)));
+  }, [bills]);
+
   return (
     <div className="flex flex-col gap-4 h-full w-full">
       {/* Active Goals - enhanced glossy tile */}
@@ -288,7 +530,7 @@ const GoalsAndSavings = ({ goals, transactions }) => {
 
         <Card className="relative z-10 bg-transparent border-0 shadow-none h-full">
           <CardHeader className="pb-2 px-5 pt-5">
-            <CardTitle className="text-sm font-bold text-slate-800">
+            <CardTitle className="text-gray-600 text-xl font-medium">
               Active Goals
             </CardTitle>
             <div className="text-[10px] font-medium text-slate-400">Savings Insights</div>
@@ -339,26 +581,40 @@ const GoalsAndSavings = ({ goals, transactions }) => {
 
         <Card className="relative z-10 bg-transparent border-0 shadow-none h-full">
           <CardHeader className="pb-2 px-5 pt-5">
-            <CardTitle className="text-sm font-bold text-slate-800">
+            <CardTitle className="text-gray-600 text-xl font-medium">
               Savings Engine
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-3 px-5 pb-5">
-          <div className="text-[10px] text-slate-500 leading-tight">Auto-save $100 on surplus days</div>
+          {/* Keep graph near the top; push velocity section toward the bottom of this tile */}
+          <CardContent className="px-5 pb-1 h-full flex flex-col space-y-3 mt-1">
           <div className="h-12 w-full rounded-lg bg-purple-50/50 flex items-center justify-center overflow-hidden relative">
-            <SavingsGraph width={120} height={40} />
+              {savingsGraphData && savingsGraphData.some((v) => Number(v) > 0) ? (
+                <SavingsGraph width={120} height={40} data={savingsGraphData} />
+              ) : (
+                <div className="text-[10px] text-slate-400 text-center px-2">
+                  No savings done yet this month. Once you start saving, this graph will show your savings pattern.
+                </div>
+              )}
           </div>
           
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-[10px] font-semibold text-slate-700">Predictive Velocity</span>
-              <div className="h-3 w-6 rounded-full bg-slate-200 relative shrink-0">
-                <div className="absolute right-0.5 top-0.5 h-2 w-2 rounded-full bg-white" />
+            {/* Velocity block is anchored at the bottom of the content area */}
+            <div className="space-y-2 mt-auto pt-3">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-[10px] font-semibold text-slate-700 mb-1">
+                  Predictive Velocity
+                </span>
+                <span className="text-[9px] text-slate-400 mb-1">
+                  Bills density (next 30 days)
+                </span>
               </div>
-            </div>
-            <div className="text-[9px] text-slate-400">Auto-pause on density</div>
             <div className="h-1 w-full rounded-full bg-slate-100">
-              <div className="h-full w-2/3 rounded-full bg-purple-500" />
+                <div
+                  className="h-full rounded-full bg-purple-500 transition-all"
+                  style={{ width: `${Math.max(5, billsDensityScore)}%` }}
+                />
+              </div>
+              <div className="text-[9px] text-slate-500 mt-7 mb-1">
+                {twelveMonthSavingsMessage}
             </div>
           </div>
           </CardContent>
@@ -368,43 +624,122 @@ const GoalsAndSavings = ({ goals, transactions }) => {
   );
 };
 
-const CategoryBreakdown = ({ transactions = [] }) => {
-  // Calculate category spending from transactions (last 30 days for expenses, current month for recent transactions)
+const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
+  // Calculate category spending and monthly income/expenses from transactions.
+  // Fixed vs flexible is derived from Plaid transaction history:
+  // - Fixed = recurring merchants/categories that appear in previous months
+  // - Flexible = new / non-recurring spend this month
   const categoryData = useMemo(() => {
-    if (!transactions || transactions.length === 0) return { totalExpenses: 0, maxExpenses: 0, recentTransactions: [] };
+    if (!transactions || transactions.length === 0)
+      return {
+        totalExpenses: 0,
+        maxExpenses: 0,
+        recentTransactions: [],
+        fixedExpenses: 0,
+        flexibleExpenses: 0,
+      };
 
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-    
-    // Filter for last 30 days for expense calculation
-    const recentTx = transactions.filter(tx => {
-      const txDate = new Date(tx.date || tx.createdAt);
-      return txDate >= thirtyDaysAgo && !isTransferTransaction(tx) && isDebitTransaction(tx);
-    });
-
-    // Calculate total expenses
-    const totalExpenses = recentTx.reduce((sum, tx) => {
-      return sum + getTransactionAmountAbs(tx);
-    }, 0);
-
-    // Calculate max value for speedometer (use 1.2x of total for better visualization, or minimum 1000)
-    const maxExpenses = Math.max(totalExpenses * 1.2, 1000);
-
-    // Get current month date range for recent transactions
+    // Get current month date range
     const now = new Date();
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
     startOfMonth.setHours(0, 0, 0, 0);
     const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
     endOfMonth.setHours(23, 59, 59, 999);
 
-    // Filter transactions for current month only (all types, not just debits)
-    const thisMonthTx = transactions.filter(tx => {
+    // Filter transactions for current month only (exclude transfers)
+    const monthTx = transactions.filter((tx) => {
       const txDate = new Date(tx.date || tx.createdAt);
       return txDate >= startOfMonth && txDate <= endOfMonth && !isTransferTransaction(tx);
     });
 
+    // Helper to derive a merchant/category key for recurrence detection
+    const getRecurringKey = (tx) => {
+      const raw =
+        tx.merchantName ||
+        tx.merchant_name ||
+        tx.name ||
+        tx.description ||
+        (Array.isArray(tx.category) ? tx.category.join(" ") : tx.category) ||
+        "unknown";
+      return String(raw).trim().toLowerCase().replace(/\s+/g, " ");
+    };
+
+    // Build recurrence map from full transaction history (all months)
+    const recurrenceMap = new Map();
+    transactions.forEach((tx) => {
+      if (isTransferTransaction(tx) || !isDebitTransaction(tx)) return;
+      const d = new Date(tx.date || tx.createdAt);
+      if (Number.isNaN(d.getTime())) return;
+      const monthKey = `${d.getFullYear()}-${d.getMonth()}`;
+      const key = getRecurringKey(tx);
+      if (!recurrenceMap.has(key)) {
+        recurrenceMap.set(key, { count: 0, months: new Set() });
+      }
+      const entry = recurrenceMap.get(key);
+      entry.count += 1;
+      entry.months.add(monthKey);
+    });
+
+    // Consider a merchant "recurring" if it appears in at least 2 different months
+    // and at least 2 total occurrences.
+    const recurringKeys = new Set(
+      Array.from(recurrenceMap.entries())
+        .filter(([_, info]) => info.count >= 2 && info.months.size >= 2)
+        .map(([key]) => key)
+    );
+
+    // Calculate total expenses (current month) from debits
+    const totalExpenses = monthTx.reduce((sum, tx) => {
+      if (!isDebitTransaction(tx)) return sum;
+      return sum + getTransactionAmountAbs(tx);
+    }, 0);
+
+    // Calculate total income (current month) from credits
+    const totalIncome = monthTx.reduce((sum, tx) => {
+      if (!isCreditTransaction(tx)) return sum;
+      return sum + getTransactionAmountAbs(tx);
+    }, 0);
+
+    // Split this month's expenses into:
+    // - Fixed: recurring merchants (seen in previous months)
+    // - Flexible: new / non-recurring spend
+    let fixedExpenses = 0;
+    let flexibleExpenses = 0;
+
+    monthTx.forEach((tx) => {
+      if (!isDebitTransaction(tx)) return;
+      const amount = getTransactionAmountAbs(tx);
+      const key = getRecurringKey(tx);
+      if (recurringKeys.has(key)) {
+        fixedExpenses += amount;
+      } else {
+        flexibleExpenses += amount;
+      }
+    });
+
+    // Calculate max value for speedometer using a budget- or income-anchored cap.
+    // Prefer current-month income from transactions; fall back to forecast income, totalExpenses, and a floor.
+    const baseForecast = forecastData?.forecasts?.base || {};
+    const summary = baseForecast.summary || forecastData?.summary || {};
+    const forecastIncome = Number(
+      summary.totalIncome ?? forecastData?.incomePrediction ?? 0
+    );
+
+    const anchoredIncome =
+      totalIncome > 0 ? totalIncome : forecastIncome > 0 ? forecastIncome : 0;
+
+    let maxExpenses;
+    if (anchoredIncome > 0) {
+      // Anchor gauge to current-month income so the dial shows
+      // "how much of your income you've spent this month"
+      maxExpenses = Math.max(anchoredIncome, totalExpenses, 1000);
+    } else {
+      // If we don't know income at all, fall back to a conservative cap based on expenses.
+      maxExpenses = Math.max(totalExpenses || 0, 1000);
+    }
+
     // Get recent transactions with status from current month
-    const recentTransactions = thisMonthTx
+    const recentTransactions = monthTx
       .sort((a, b) => new Date(b.date || b.createdAt) - new Date(a.date || a.createdAt))
       .slice(0, 3)
       .map(tx => ({
@@ -414,8 +749,14 @@ const CategoryBreakdown = ({ transactions = [] }) => {
         status: tx.status || (tx.pending ? 'pending' : 'confirmed')
       }));
 
-    return { totalExpenses, maxExpenses, recentTransactions };
-  }, [transactions]);
+    return {
+      totalExpenses,
+      maxExpenses,
+      recentTransactions,
+      fixedExpenses,
+      flexibleExpenses,
+    };
+  }, [transactions, forecastData, bills]);
 
   const getStatusInfo = (status) => {
     const normalized = (status || '').toLowerCase();
@@ -435,10 +776,9 @@ const CategoryBreakdown = ({ transactions = [] }) => {
     <Card className="bg-transparent border-0 shadow-none rounded-[24px]">
       <CardHeader className="pb-3 px-6 pt-6">
         <div className="flex items-center justify-between">
-          <CardTitle className="text-base font-bold text-slate-800">
+          <CardTitle className="text-gray-600 text-xl font-medium">
             Category Breakdown
           </CardTitle>
-          <span className="text-xs text-slate-500 font-medium">Last 30</span>
         </div>
       </CardHeader>
       <CardContent className="px-6 pb-6 space-y-6">
@@ -464,6 +804,43 @@ const CategoryBreakdown = ({ transactions = [] }) => {
         ) : (
           <div className="flex items-center justify-center h-48 text-sm text-slate-400">
             No transaction data available
+          </div>
+        )}
+
+        {/* Fixed vs Flexible Spend This Month */}
+        {categoryData.totalExpenses > 0 && (
+          <div className="pt-1 border-t border-slate-200">
+            <div className="mt-2 mb-2 text-xs font-semibold text-slate-600">
+              Spending Mix This Month
+            </div>
+            <div className="space-y-1.5">
+              {(() => {
+                const fixedPct =
+                  categoryData.totalExpenses > 0
+                    ? Math.round(
+                        (categoryData.fixedExpenses / categoryData.totalExpenses) *
+                          100
+                      )
+                    : 0;
+                const flexiblePct = Math.max(0, 100 - fixedPct);
+                return (
+                  <>
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="text-slate-500">Fixed (bills & commitments)</span>
+                      <span className="font-semibold text-slate-800">
+                        {fixedPct}% ({formatCurrency(categoryData.fixedExpenses)})
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="text-slate-500">Flexible (everyday spend)</span>
+                      <span className="font-semibold text-slate-800">
+                        {flexiblePct}% ({formatCurrency(categoryData.flexibleExpenses)})
+                      </span>
+                    </div>
+                  </>
+                );
+              })()}
+            </div>
           </div>
         )}
 
@@ -524,7 +901,7 @@ const CategoryBreakdown = ({ transactions = [] }) => {
                   const formattedAmount = `$${item.sum.toFixed(2)}`;
                   
                   return (
-                    <div key={index} className="flex items-center justify-between">
+                    <div key={index} className="flex items-center justify-between mt-1.5">
                       <div className="flex items-center gap-2">
                         <StatusIcon className={`w-4 h-4 ${statusInfo.iconColor}`} />
                         <div className="text-xs font-medium text-slate-800">
@@ -609,7 +986,7 @@ const ByCategory = ({ transactions = [] }) => {
     return (
       <Card className="bg-transparent border-0 shadow-none rounded-[24px]">
         <CardHeader className="pb-3 px-6 pt-6">
-          <CardTitle className="text-base font-bold text-slate-800">By Category</CardTitle>
+          <CardTitle className="text-gray-600 text-xl font-medium">By Category</CardTitle>
         </CardHeader>
         <CardContent className="px-6 pb-6">
           <div className="flex items-center justify-center h-48 text-sm text-slate-400">
@@ -623,7 +1000,7 @@ const ByCategory = ({ transactions = [] }) => {
   return (
     <Card className="bg-transparent border-0 shadow-none rounded-[24px]">
       <CardHeader className="pb-2 px-6 pt-6">
-        <CardTitle className="text-base font-bold text-slate-800">By Category</CardTitle>
+        <CardTitle className="text-gray-600 text-xl font-medium">By Category</CardTitle>
         <div className="text-xs text-slate-500 font-medium mt-1">Last 30 days</div>
       </CardHeader>
       <CardContent className="px-6 pb-2 pt-2">
@@ -679,13 +1056,223 @@ const ByCategory = ({ transactions = [] }) => {
   );
 };
 
-const DynogressAndImpact = ({ forecastData, transactions = [] }) => {
+const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => {
   const baseForecast = forecastData?.forecasts?.base || {};
   const summary = baseForecast.summary || forecastData?.summary || {};
   const runway = baseForecast.runway || {};
 
   const netCashFlow = Number(summary.netCashFlow ?? summary.net_change ?? 0);
   const finalBalance = Number(summary.finalBalance ?? forecastData?.predictedBalance ?? 0);
+  const runwayDays = Number(runway.runwayDays ?? forecastData?.runwayDays ?? 0);
+
+  // Derive a single primary insight (velocity + risk + action) from forecast + Plaid data
+  const insight = useMemo(() => {
+    const candidates = [];
+
+    // Helper: safely get current month range
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    startOfMonth.setHours(0, 0, 0, 0);
+    const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    endOfMonth.setHours(23, 59, 59, 999);
+
+    // === 1) Weekend overspending vs weekdays (last ~60 days) ===
+    if (transactions && transactions.length) {
+      const cutoff = new Date(now);
+      cutoff.setDate(now.getDate() - 60);
+
+      let weekendSpend = 0;
+      let weekdaySpend = 0;
+
+      transactions.forEach((tx) => {
+        if (isTransferTransaction(tx) || !isDebitTransaction(tx)) return;
+        const d = new Date(tx.date || tx.created_at || tx.createdAt || tx.posted_at);
+        if (Number.isNaN(d.getTime()) || d < cutoff) return;
+        const amt = getTransactionAmountAbs(tx);
+        if (!Number.isFinite(amt) || amt <= 0) return;
+        const day = d.getDay(); // 0 = Sun, 6 = Sat
+        if (day === 0 || day === 6) weekendSpend += amt;
+        else weekdaySpend += amt;
+      });
+
+      if (weekendSpend > 0 && weekdaySpend > 0) {
+        const ratio = weekendSpend / weekdaySpend;
+        if (ratio >= 1.3) {
+          const trimAmount = Math.max(
+            25,
+            Math.round(weekendSpend - weekdaySpend)
+          );
+          candidates.push({
+            key: "weekend-overspend",
+            score: ratio * weekendSpend,
+            velocityText: `Reduce weekend spend by ${formatCurrency(
+              trimAmount
+            )} to smooth your cashflow path.`,
+            riskLabel: "Risk: Weekend overspending",
+            actionLabel: "Trim weekend spending",
+            actionDetails: `Cut about ${formatCurrency(
+              trimAmount
+            )} from typical weekend spend to bring it closer to weekday levels.`,
+          });
+        }
+      }
+    }
+
+    // === 2) High fixed commitments vs income (this month) ===
+    const monthlyIncome = Number(
+      summary.totalIncome ?? forecastData?.incomePrediction ?? 0
+    );
+
+    if (monthlyIncome > 0) {
+      let fixedBillsThisMonth = 0;
+      (bills || []).forEach((bill) => {
+        const rawDate =
+          bill.due_date || bill.dueDate || bill.date || bill.next_due_date;
+        const d = new Date(rawDate);
+        if (Number.isNaN(d.getTime())) return;
+        if (d < startOfMonth || d > endOfMonth) return;
+        const amount = Number(
+          bill.amount ?? bill.expected_amount ?? bill.minimum_payment ?? 0
+        );
+        if (!Number.isFinite(amount) || amount <= 0) return;
+        fixedBillsThisMonth += Math.abs(amount);
+      });
+
+      if (fixedBillsThisMonth > 0) {
+        const fixedRatio = fixedBillsThisMonth / monthlyIncome;
+        if (fixedRatio >= 0.6) {
+          candidates.push({
+            key: "high-fixed-costs",
+            score: fixedRatio * fixedBillsThisMonth,
+            velocityText:
+              "High share of income is locked into recurring bills this month.",
+            riskLabel: "Risk: Heavy fixed commitments",
+              actionLabel: "Review & reduce bills",
+              actionDetails: `Recurring bills are using about ${Math.round(
+                fixedRatio * 100
+              )}% of your monthly income.`,
+          });
+        }
+      }
+    }
+
+    // === 3) Upcoming bill density spike (next 30 days) ===
+    if (bills && bills.length) {
+      const in30 = new Date(now);
+      in30.setDate(now.getDate() + 30);
+
+      // Simple density metric: largest single 7-day window
+      const sortedBills = bills
+        .map((bill) => {
+          const rawDate =
+            bill.due_date || bill.dueDate || bill.date || bill.next_due_date;
+          const d = new Date(rawDate);
+          return {
+            date: d,
+            amount: Number(
+              bill.amount ?? bill.expected_amount ?? bill.minimum_payment ?? 0
+            ),
+          };
+        })
+        .filter(
+          (b) =>
+            !Number.isNaN(b.date.getTime()) &&
+            b.date >= now &&
+            b.date <= in30 &&
+            Number.isFinite(b.amount) &&
+            b.amount > 0
+        )
+        .sort((a, b) => a.date - b.date);
+
+      let maxWindowTotal = 0;
+      for (let i = 0; i < sortedBills.length; i++) {
+        const start = sortedBills[i].date;
+        const windowEnd = new Date(start);
+        windowEnd.setDate(start.getDate() + 7);
+        let sum = 0;
+        for (let j = i; j < sortedBills.length; j++) {
+          if (sortedBills[j].date > windowEnd) break;
+          sum += sortedBills[j].amount;
+        }
+        if (sum > maxWindowTotal) maxWindowTotal = sum;
+      }
+
+      const balanceAnchor = Number(
+        forecastData?.currentBalance ?? finalBalance ?? 0
+      );
+
+      if (maxWindowTotal > 0 && balanceAnchor > 0) {
+        const densityRatio = maxWindowTotal / balanceAnchor;
+        if (densityRatio >= 0.4) {
+          candidates.push({
+            key: "bill-density",
+            score: densityRatio * maxWindowTotal,
+            velocityText:
+              "Several large bills are clustered in the next few weeks.",
+            riskLabel: "Risk: Upcoming bill spike",
+            actionLabel: "Set aside for bills",
+          });
+        }
+      }
+    }
+
+    // === 4) Low savings rate vs income (forecast) ===
+    const savingsForecast = Number(
+      summary.totalSavings ?? forecastData?.savingsPrediction ?? 0
+    );
+    if (monthlyIncome > 0 && savingsForecast >= 0) {
+      const savingsRate = savingsForecast / monthlyIncome;
+      if (savingsRate < 0.1) {
+        candidates.push({
+          key: "low-savings-rate",
+          score: (0.15 - savingsRate) * monthlyIncome,
+          // Velocity speaks about savings so the user understands the issue
+          velocityText:
+            "Your cashflow path leaves little room for future savings right now.",
+          // Best action focuses on spending choices instead of repeating the savings message
+          riskLabel: "Risk: Low savings rate",
+          actionLabel: "Trim flexible spending",
+          actionDetails:
+            "Focus on reducing your top 1–2 flexible categories this month (for example Dining or Shopping) to free up room for savings.",
+        });
+      }
+    }
+
+    // === 5) Positive trajectory (fallback when no major risks) ===
+    if (!candidates.length && netCashFlow >= 0 && runwayDays >= 30) {
+      candidates.push({
+        key: "on-track",
+        score: 1,
+        velocityText:
+          "Your current cashflow path is generally on track with your income.",
+        riskLabel: "Risk: None major right now",
+        actionLabel: "Stay consistent",
+        actionDetails:
+          "Keeping spending near current levels and continuing any savings you already do will maintain this path.",
+      });
+    }
+
+    if (!candidates.length) {
+      return {
+        velocityText:
+          "Cashflow signals are mixed — keep an eye on spending over the next few weeks.",
+        riskLabel: "Risk: Cashflow uncertainty",
+        actionLabel: "Monitor trends",
+        actionDetails:
+          "Track income and expenses over this month; small shifts can quickly clarify your direction.",
+      };
+    }
+
+    // Pick the highest-scoring candidate
+    candidates.sort((a, b) => b.score - a.score);
+    const top = candidates[0];
+    return {
+      velocityText: top.velocityText,
+      riskLabel: top.riskLabel,
+      actionLabel: top.actionLabel,
+      actionDetails: top.actionDetails || "",
+    };
+  }, [forecastData, summary, netCashFlow, runwayDays, finalBalance, transactions, bills]);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -698,7 +1285,11 @@ const DynogressAndImpact = ({ forecastData, transactions = [] }) => {
         <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
 
         <div className="relative z-10">
-          <CategoryBreakdown transactions={transactions} />
+          <CategoryBreakdown
+            transactions={transactions}
+            forecastData={forecastData}
+            bills={bills}
+          />
         </div>
       </div>
 
@@ -711,39 +1302,44 @@ const DynogressAndImpact = ({ forecastData, transactions = [] }) => {
           <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[24px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
           <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
 
-        <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-[24px]">
+        <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-[24px] min-h-[260px]">
           <CardHeader className="pb-3 px-6 pt-6">
-            <CardTitle className="flex items-center justify-between text-base font-bold text-slate-800">
-              <span>Dynogress vs If Dashboard</span>
-              <span className="inline-flex items-center rounded-full bg-purple-50 px-3 py-1 text-[10px] font-bold text-purple-600 border border-purple-100">
-                If Nothing Changes
-              </span>
+            <CardTitle className="flex items-center justify-between text-gray-600 text-xl font-medium">
+              <span>Cashflow Path Comparison</span>
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4 px-6 pb-6">
-            <div className="flex items-center justify-between rounded-[20px] border border-purple-50 bg-purple-50/40 p-4">
-              <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-white shadow-sm text-lg">
-                  🔒
+          <CardContent className="space-y-6 px-6 pb-6">
+            <div className="flex items-start mb-1">
+              <div>
+                <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                  Velocity
                 </div>
-                <div>
-                  <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">Velocity</div>
-                  <div className="text-xs font-semibold text-slate-800">Reduce Weekend Spend {`>`} Lock Q3</div>
+                <div className="text-xs font-semibold text-slate-800">
+                  {insight.velocityText}
                 </div>
               </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1">
-                <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Best Action</div>
-                <div className="text-xs font-semibold text-slate-800">Risk: Inflation</div>
+                <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                  Best Action
+                </div>
+                <div className="mt-1 text-xs font-semibold text-slate-800">
+                  {insight.riskLabel}
+                </div>
               </div>
               <div className="text-right">
                 <span className="inline-flex items-center rounded-full bg-purple-100 px-3 py-1 text-[10px] font-bold text-purple-700">
-                  Increase Income 1.8x
+                  {insight.actionLabel}
                 </span>
               </div>
             </div>
+            {insight.actionDetails && (
+              <div className="mt-2 text-[10px] text-slate-500 leading-snug">
+                {insight.actionDetails}
+              </div>
+            )}
           </CardContent>
         </Card>
         </div>
@@ -756,7 +1352,7 @@ const DynogressAndImpact = ({ forecastData, transactions = [] }) => {
           <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
 
           <div className="relative z-10">
-            <BasicDatePicker forecastData={forecastData} />
+            <BasicDatePicker forecastData={forecastData} transactions={transactions} />
           </div>
         </div>
       </div>
@@ -855,6 +1451,8 @@ export default function NewCashFlow() {
               <GoalsAndSavings
                 goals={goals}
                 transactions={transactions}
+                forecastData={forecastData}
+                bills={bills}
                 loading={goalsLoading || txLoading || billsLoading}
               />
             </div>
@@ -870,8 +1468,8 @@ export default function NewCashFlow() {
 
               <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-[32px] flex flex-col min-h-[520px]">
                 <CardHeader className="pb-2 px-8 pt-8">
-                  <CardTitle className="text-2xl font-extrabold text-slate-900 tracking-tight">
-                    Cash Flow Visualization
+                  <CardTitle className="text-gray-600 text-xl font-medium">
+                    Cash Flow Visualization Forecast
                   </CardTitle>
                 </CardHeader>
                 <CardContent className="px-4 pb-4 flex-1">
@@ -888,7 +1486,11 @@ export default function NewCashFlow() {
             </div>
           </div>
 
-          <DynogressAndImpact forecastData={forecastData} transactions={transactions} />
+          <DynogressAndImpact
+            forecastData={forecastData}
+            transactions={transactions}
+            bills={bills}
+          />
         </div>
       )}
     </PageWrapper>

@@ -2227,8 +2227,8 @@ function Bills() {
                       }
                     </p>
                   </div>
-                  <div className="w-12 h-12 bg-blue-100/90 rounded-lg flex items-center justify-center">
-                    <Receipt className="w-6 h-6 text-blue-600" />
+                  <div className="w-12 h-12 flex items-center justify-center">
+                    <Receipt className="w-6 h-6 text-slate-900" />
                   </div>
                 </div>
               </CardContent>
@@ -2293,10 +2293,10 @@ function Bills() {
                         })()
                       )}
                     </p>
-                    <p className="text-sm text-green-600">Next {upcomingDays} days</p>
+                    <p className="text-sm text-gray-500">Next {upcomingDays} days</p>
                   </div>
-                  <div className="w-12 h-12 bg-green-100/90 rounded-lg flex items-center justify-center">
-                    <DollarSign className="w-6 h-6 text-green-600" />
+                  <div className="w-12 h-12 flex items-center justify-center">
+                    <DollarSign className="w-6 h-6 text-slate-900" />
                   </div>
                 </div>
               </CardContent>
@@ -2342,12 +2342,12 @@ function Bills() {
                         })()
                       )}
                     </p>
-                    <p className="text-sm text-orange-600">
+                    <p className="text-sm text-gray-500">
                       Next {upcomingDays} days
                     </p>
                   </div>
-                  <div className="w-12 h-12 bg-orange-100/90 rounded-lg flex items-center justify-center">
-                    <Calendar className="w-6 h-6 text-orange-600" />
+                  <div className="w-12 h-12 flex items-center justify-center">
+                    <Calendar className="w-6 h-6 text-slate-900" />
                   </div>
                 </div>
               </CardContent>
@@ -2387,10 +2387,10 @@ function Bills() {
                         summaryData?.aiDetectedBills || calculateSummaryFromBills(bills).aiDetectedBills
                       )}
                     </p>
-                    <p className="text-sm text-purple-600">Smart detection</p>
+                    <p className="text-sm text-gray-500">Smart detection</p>
                   </div>
-                  <div className="w-12 h-12 bg-purple-100/90 rounded-lg flex items-center justify-center">
-                    <Brain className="w-6 h-6 text-purple-600" />
+                  <div className="w-12 h-12 flex items-center justify-center">
+                    <Brain className="w-6 h-6 text-slate-900" />
                   </div>
                 </div>
               </CardContent>
