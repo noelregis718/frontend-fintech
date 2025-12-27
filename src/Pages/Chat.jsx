@@ -60,17 +60,17 @@ export default function Chat() {
   const messagesEndRef = useRef(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [currentChatId, setCurrentChatId] = useState(null);
-  
+
   // Write tools confirmation state
   const [pendingOperation, setPendingOperation] = useState(null);
   const [isExecutingOperation, setIsExecutingOperation] = useState(false);
-  
+
   // Conversation exhausted state
   const [isConversationExhausted, setIsConversationExhausted] = useState(false);
-  
+
   // Track when new chat was just created to prevent auto-selection of old conversations
   const newChatCreatedRef = useRef(false);
-  
+
   // Helper: derive a conversation title from the first meaningful user text
   const deriveTitleFromMessages = (msgs) => {
     const defaultTitle = `Voice Chat - ${new Date().toLocaleDateString()}`;
@@ -611,18 +611,18 @@ export default function Chat() {
   // Function to start a new chat
   const handleNewChat = async () => {
     console.log('🆕 User clicked New Chat button - creating new conversation');
-    
+
     // CRITICAL: Mark that new chat was just created - prevents loadData from auto-selecting old conversations
     newChatCreatedRef.current = true;
-    
+
     // Reset exhausted state
     setIsConversationExhausted(false);
-    
+
     // CRITICAL: Clear current conversation state FIRST to prevent reusing old IDs
     const oldConversation = selectedConversation;
     setCurrentChatId(null);
     setSelectedConversation(null);
-    
+
     // Save current conversation if it has messages
     if (oldConversation && messages.length > 0) {
       const currentConvo = {
@@ -632,7 +632,7 @@ export default function Chat() {
         lastMessage: messages[messages.length - 1],
         updatedAt: new Date().toISOString()
       };
-      
+
       setConversations(prev => {
         const idx = prev.findIndex(c => c.id === oldConversation.id);
         if (idx >= 0) {
@@ -642,14 +642,14 @@ export default function Chat() {
         }
         return prev;
       });
-      
+
       console.log('💾 Saved current conversation:', oldConversation.id);
     }
-    
+
     // Clear current chat state
     setMessages([]);
     setInputMessage("");
-    
+
     // Create a NEW conversation explicitly
     try {
       const newConvoRes = await ChatService.createConversation({
@@ -657,7 +657,7 @@ export default function Chat() {
         messages: [],
         messageCount: 0
       });
-      
+
       if (newConvoRes?.data?.id) {
         const newConvo = {
           id: newConvoRes.data.id,
@@ -667,11 +667,11 @@ export default function Chat() {
           createdAt: newConvoRes.data.createdAt || new Date().toISOString(),
           updatedAt: newConvoRes.data.updatedAt || new Date().toISOString()
         };
-        
+
         setCurrentChatId(newConvo.id);
         setSelectedConversation(newConvo);
         setConversations(prev => [newConvo, ...prev]);
-        
+
         console.log('✅ New conversation created:', newConvo.id);
       } else {
         // Create a temporary conversation locally - backend will assign real ID on first message
@@ -708,51 +708,12 @@ export default function Chat() {
       setConversations(prev => [tempConvo, ...prev]);
       console.log('✅ Temporary conversation created after error:', tempConvo.id);
     }
-    
-    // Refresh conversations list to ensure we have the latest from backend
-    try {
-      console.log('🔄 Refreshing conversations after new chat...');
-      const res = await ChatService.getConversations({ limit: 100 });
-      console.log('🔄 New chat refresh response:', res);
-      
-      // Handle multiple possible response formats
-      let conversationsList = [];
-      
-      if (res?.data?.conversations && Array.isArray(res.data.conversations)) {
-        conversationsList = res.data.conversations;
-      } else if (res?.data?.data && Array.isArray(res.data.data)) {
-        conversationsList = res.data.data;
-      } else if (Array.isArray(res?.data)) {
-        conversationsList = res.data;
-      } else if (res?.conversations && Array.isArray(res.conversations)) {
-        conversationsList = res.conversations;
-      }
-      
-      if (conversationsList.length > 0) {
-        const sorted = [...conversationsList].sort((a, b) => {
-          const dateA = new Date(a.updatedAt || a.createdAt || 0);
-          const dateB = new Date(b.updatedAt || b.createdAt || 0);
-          return dateB - dateA;
-        });
-        // Keep the newly created/temp conversation at the top if it exists
-        setConversations(prev => {
-          const currentSelected = selectedConversation;
-          if (currentSelected && (currentSelected.isTemporary || currentSelected.id?.startsWith('temp-'))) {
-            // Keep temp conversation and merge with sorted list (excluding duplicates)
-            const filtered = sorted.filter(c => c.id !== currentSelected.id);
-            return [currentSelected, ...filtered];
-          }
-          return sorted;
-        });
-        console.log('✅ Conversations refreshed after new chat:', sorted.length);
-        console.log('📋 All conversation IDs:', sorted.map(c => ({ id: c.id, title: c.title, messageCount: c.messageCount })));
-      } else {
-        console.warn('⚠️ No conversations found in refresh after new chat');
-      }
-    } catch (err) {
-      console.error('❌ Failed to refresh conversations:', err);
-      console.error('❌ Error details:', err.response?.data || err.message);
-    }
+
+    // NOTE: Removed conversations refresh here - it was causing race conditions
+    // that would overwrite the newly selected temp conversation with the old one.
+    // The conversations list will be refreshed naturally on next page load or
+    // after sending a message successfully.
+    console.log('✅ New chat ready - temp conversation is now selected');
   };
 
   // Function to update current chat in conversations (only when not active)
@@ -828,7 +789,7 @@ export default function Chat() {
 
       // Handle multiple possible response formats
       let conversationsList = [];
-      
+
       if (res?.data?.conversations && Array.isArray(res.data.conversations)) {
         conversationsList = res.data.conversations;
       } else if (res?.data?.data && Array.isArray(res.data.data)) {
@@ -838,7 +799,7 @@ export default function Chat() {
       } else if (res?.conversations && Array.isArray(res.conversations)) {
         conversationsList = res.conversations;
       }
-      
+
       console.log("📋 Extracted conversations list:", conversationsList);
       console.log("📋 Number of conversations extracted:", conversationsList.length);
 
@@ -846,13 +807,13 @@ export default function Chat() {
         // Group conversations by title and date (same day)
         // If messages are within 1 hour of the first message, group them together
         const conversationGroups = new Map();
-        
+
         conversationsList.forEach(conv => {
           const title = conv.title || 'Untitled Chat';
           const date = new Date(conv.createdAt || conv.updatedAt || Date.now());
           const dateKey = date.toLocaleDateString(); // Same day
           const groupKey = `${title}|${dateKey}`;
-          
+
           if (!conversationGroups.has(groupKey)) {
             // First conversation in this group
             const initialMessages = conv.messages || [];
@@ -876,38 +837,38 @@ export default function Chat() {
             const groupFirstTime = new Date(group.firstMessageTime);
             const currentTime = new Date(conv.createdAt || conv.updatedAt || Date.now());
             const hoursDiff = Math.abs(currentTime - groupFirstTime) / (1000 * 60 * 60);
-            
+
             if (hoursDiff <= 1) {
               // Within 1 hour - add to group
               group.conversationIds.push(conv.id);
-              
+
               // Get messages from this conversation (may need to fetch if not embedded)
               let newMessages = conv.messages || [];
-              
+
               // If no embedded messages, try to get message count from conversation metadata
               if (newMessages.length === 0 && conv.messageCount) {
                 // Use messageCount as fallback, but we'll fetch actual messages later if needed
                 console.log(`⚠️ No embedded messages for ${conv.id}, but messageCount is ${conv.messageCount}`);
               }
-              
+
               // Merge messages and deduplicate
               const allMessages = [...group.messages, ...newMessages];
-              const uniqueMessages = allMessages.filter((msg, index, self) => 
-                index === self.findIndex(m => 
-                  m.id === msg.id || 
-                  (m.message === msg.message && 
-                   m.sender === msg.sender && 
-                   Math.abs(new Date(m.createdAt || 0) - new Date(msg.createdAt || 0)) < 1000)
+              const uniqueMessages = allMessages.filter((msg, index, self) =>
+                index === self.findIndex(m =>
+                  m.id === msg.id ||
+                  (m.message === msg.message &&
+                    m.sender === msg.sender &&
+                    Math.abs(new Date(m.createdAt || 0) - new Date(msg.createdAt || 0)) < 1000)
                 )
               );
-              
+
               // Sort by date
               uniqueMessages.sort((a, b) => {
                 const dateA = new Date(a.createdAt || a.created_at || 0);
                 const dateB = new Date(b.createdAt || b.created_at || 0);
                 return dateA - dateB;
               });
-              
+
               group.messages = uniqueMessages;
               // Calculate total: use actual messages length, or sum of messageCounts if messages not available
               if (uniqueMessages.length > 0) {
@@ -918,12 +879,12 @@ export default function Chat() {
                 group.messageCount = totalCount;
               }
               group.lastMessage = uniqueMessages[uniqueMessages.length - 1] || group.lastMessage || conv.lastMessage;
-              
+
               // Update updatedAt to most recent
               if (currentTime > new Date(group.updatedAt)) {
                 group.updatedAt = currentTime;
               }
-              
+
               console.log(`✅ Grouped conversation ${conv.id} into "${title}" (${hoursDiff.toFixed(2)}h difference) - Total: ${group.messageCount} messages`);
             } else {
               // More than 1 hour - create separate group with time suffix
@@ -944,14 +905,14 @@ export default function Chat() {
             }
           }
         });
-        
+
         // Convert groups to array and sort by updatedAt (most recent first)
         const groupedConversations = Array.from(conversationGroups.values()).sort((a, b) => {
           const dateA = new Date(a.updatedAt || a.createdAt || 0);
           const dateB = new Date(b.updatedAt || b.createdAt || 0);
           return dateB - dateA;
         });
-        
+
         // CRITICAL: Calculate accurate messageCount for each group BEFORE displaying
         // Sum messageCounts from all conversations in each group
         for (const group of groupedConversations) {
@@ -974,16 +935,16 @@ export default function Chat() {
             console.log(`📊 Calculated message count for "${group.title}": ${group.messageCount} messages (from ${group.conversationIds.length} conversations)`);
           }
         }
-        
+
         console.log("✅ Grouped conversations:", groupedConversations.length, "from", conversationsList.length, "raw");
-        console.log("📋 Grouped conversation details:", groupedConversations.map(c => ({ 
-          title: c.title, 
+        console.log("📋 Grouped conversation details:", groupedConversations.map(c => ({
+          title: c.title,
           conversationIds: c.conversationIds.length,
           messageCount: c.messageCount,
           hasMessages: !!(c.messages && c.messages.length > 0)
         })));
         setConversations(groupedConversations);
-        
+
         // CRITICAL: Only auto-select first conversation if:
         // 1. No new chat was just created (user didn't click + button)
         // 2. No conversation is currently selected
@@ -994,22 +955,22 @@ export default function Chat() {
           // Keep selectedConversation as null - user wants a fresh chat
           return;
         }
-        
+
         // Select the first (most recent) grouped conversation by default
         const firstConversation = groupedConversations[0];
         setSelectedConversation(firstConversation);
         setCurrentChatId(firstConversation.id);
-        
+
         // Load all messages from all conversation IDs in the group
         let allGroupMessages = [...(firstConversation.messages || [])];
-        
+
         if (firstConversation.conversationIds && firstConversation.conversationIds.length > 1) {
           // Fetch messages from all conversation IDs in the group
           console.log(`🔄 Loading messages from ${firstConversation.conversationIds.length} conversations in group`);
-          
+
           for (const convId of firstConversation.conversationIds) {
             if (convId === firstConversation.id) continue; // Already have messages from first
-            
+
             try {
               const thread = await ChatService.getConversation(convId, { includeMetadata: true });
               const threadMessages = thread?.data?.messages || thread?.data?.conversation?.messages || [];
@@ -1018,23 +979,23 @@ export default function Chat() {
               console.warn(`⚠️ Could not fetch messages for conversation ${convId}`);
             }
           }
-          
+
           // Deduplicate and sort
-          const uniqueMessages = allGroupMessages.filter((msg, index, self) => 
-            index === self.findIndex(m => 
-              m.id === msg.id || 
-              (m.message === msg.message && 
-               m.sender === msg.sender && 
-               Math.abs(new Date(m.createdAt || 0) - new Date(msg.createdAt || 0)) < 1000)
+          const uniqueMessages = allGroupMessages.filter((msg, index, self) =>
+            index === self.findIndex(m =>
+              m.id === msg.id ||
+              (m.message === msg.message &&
+                m.sender === msg.sender &&
+                Math.abs(new Date(m.createdAt || 0) - new Date(msg.createdAt || 0)) < 1000)
             )
           );
-          
+
           uniqueMessages.sort((a, b) => {
             const dateA = new Date(a.createdAt || a.created_at || 0);
             const dateB = new Date(b.createdAt || b.created_at || 0);
             return dateA - dateB;
           });
-          
+
           allGroupMessages = uniqueMessages;
         } else {
           // Single conversation - use embedded messages or fetch
@@ -1047,14 +1008,14 @@ export default function Chat() {
             }
           }
         }
-        
+
         // Sort all messages by date
         const sortedMessages = Array.isArray(allGroupMessages) ? allGroupMessages.sort((a, b) => {
           const dateA = new Date(a.createdAt || a.created_at || 0);
           const dateB = new Date(b.createdAt || b.created_at || 0);
           return dateA - dateB;
         }) : [];
-        
+
         setMessages(sortedMessages);
         console.log(`✅ Loaded ${sortedMessages.length} messages from grouped conversation`);
       } else {
@@ -1085,14 +1046,14 @@ export default function Chat() {
       hasEmbeddedMessages: !!conversation.messages,
       embeddedMessageCount: conversation.messages?.length || 0
     });
-    
+
     // CRITICAL: Set the conversationId BEFORE clearing messages to ensure continuity
     setCurrentChatId(conversation.id);
     setSelectedConversation(conversation);
-    
+
     // Clear current messages immediately for better UX
     setMessages([]);
-    
+
     // Check if this is a voice session conversation
     if (conversation.type === 'voice' && conversation.sessionId) {
       console.log('🎤 Voice session conversation selected:', conversation.sessionId);
@@ -1100,20 +1061,20 @@ export default function Chat() {
       setIsVoiceAgentOpen(true);
       return;
     }
-    
+
     setIsLoading(true);
     try {
       // If this is a grouped conversation, load messages from ALL conversation IDs
       let allMessages = [...(conversation.messages || [])];
-      
+
       if (conversation.conversationIds && conversation.conversationIds.length > 1) {
         console.log(`🔄 Loading messages from ${conversation.conversationIds.length} conversations in group`);
-        
+
         // Load messages from all conversation IDs in the group
         for (const convId of conversation.conversationIds) {
           try {
-            const alt = await ChatService.getConversationById(convId, { 
-              includeMessages: true, 
+            const alt = await ChatService.getConversationById(convId, {
+              includeMessages: true,
               messageLimit: 1000
             });
             const threadMessages = alt?.data?.messages || alt?.data?.conversation?.messages || alt?.data?.data?.messages || [];
@@ -1133,8 +1094,8 @@ export default function Chat() {
       } else {
         // Single conversation - try to load messages
         try {
-          const alt = await ChatService.getConversationById(conversation.id, { 
-            includeMessages: true, 
+          const alt = await ChatService.getConversationById(conversation.id, {
+            includeMessages: true,
             messageLimit: 1000
           });
           allMessages = alt?.data?.messages || alt?.data?.conversation?.messages || alt?.data?.data?.messages || conversation.messages || [];
@@ -1147,19 +1108,19 @@ export default function Chat() {
           }
         }
       }
-      
+
       // Deduplicate messages
-      const uniqueMessages = allMessages.filter((msg, index, self) => 
-        index === self.findIndex(m => 
-          m.id === msg.id || 
-          (m.message === msg.message && 
-           m.sender === msg.sender && 
-           Math.abs(new Date(m.createdAt || 0) - new Date(msg.createdAt || 0)) < 1000)
+      const uniqueMessages = allMessages.filter((msg, index, self) =>
+        index === self.findIndex(m =>
+          m.id === msg.id ||
+          (m.message === msg.message &&
+            m.sender === msg.sender &&
+            Math.abs(new Date(m.createdAt || 0) - new Date(msg.createdAt || 0)) < 1000)
         )
       );
-      
+
       let threadMessages = uniqueMessages;
-      
+
       // Ensure messages are sorted by creation date
       if (Array.isArray(threadMessages) && threadMessages.length > 0) {
         threadMessages = threadMessages.sort((a, b) => {
@@ -1168,11 +1129,11 @@ export default function Chat() {
           return dateA - dateB;
         });
       }
-      
+
       // Set messages - this will trigger the UI to display them
       const finalMessages = Array.isArray(threadMessages) && threadMessages.length > 0 ? threadMessages : [];
       setMessages(finalMessages);
-      
+
       // Update conversation in list with loaded messages
       setConversations(prev => {
         const existingIndex = prev.findIndex(c => c.id === conversation.id);
@@ -1188,23 +1149,23 @@ export default function Chat() {
         }
         return prev;
       });
-      
+
       console.log('✅ Conversation loaded with', finalMessages.length, 'messages');
-      
+
       // Wait a bit for React to render, then scroll to bottom
       setTimeout(() => {
         if (messagesEndRef.current) {
           messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
         }
       }, 200);
-      
+
     } catch (err) {
       console.error('❌ Failed to load conversation thread:', err);
       // Fallback to embedded messages if available
       const fallbackMessages = conversation?.messages || [];
       const finalFallback = Array.isArray(fallbackMessages) ? fallbackMessages : [];
       setMessages(finalFallback);
-      
+
       // Scroll even on error if we have fallback messages
       if (finalFallback.length > 0) {
         setTimeout(() => {
@@ -1538,18 +1499,18 @@ export default function Chat() {
       const currentMessageCount = messages.length;
       const MAX_MESSAGES = 20;
       const shouldCreateNewConversation = currentMessageCount >= MAX_MESSAGES;
-      
+
       // CRITICAL: Always use existing conversation unless user explicitly started a new chat
       // Priority: selectedConversation > currentChatId > DON'T auto-select old conversations
       let conversationIdToUse = selectedConversation?.id || currentChatId;
-      
+
       // Do NOT automatically select the most recent conversation - this causes exhausted conversations to be reused!
       // If no conversation is selected, it means user is starting fresh or clicked + button
       // Let the backend create a new conversation ID on first message
       if (!conversationIdToUse) {
         console.log('⚠️ No conversation selected - backend will create new ID on first message');
       }
-      
+
       console.log('🔍 Conversation check:', {
         currentMessages: currentMessageCount,
         maxMessages: MAX_MESSAGES,
@@ -1559,12 +1520,12 @@ export default function Chat() {
         hasCurrentChatId: !!currentChatId,
         conversationsCount: conversations.length
       });
-      
+
       // If we've reached 10 exchanges (20 messages), create a new conversation
       if (shouldCreateNewConversation && conversationIdToUse) {
         console.log('🔄 REACHED 10 EXCHANGES - Creating new conversation...');
         console.log('📊 Current conversation has:', currentMessageCount, 'messages');
-        
+
         // Save current conversation before creating new one
         if (selectedConversation && messages.length > 0) {
           const savedConvo = {
@@ -1575,7 +1536,7 @@ export default function Chat() {
             updatedAt: new Date().toISOString(),
             isComplete: true
           };
-          
+
           setConversations(prev => {
             const existingIndex = prev.findIndex(c => c.id === selectedConversation.id);
             if (existingIndex >= 0) {
@@ -1586,10 +1547,10 @@ export default function Chat() {
               return [savedConvo, ...prev];
             }
           });
-          
+
           console.log('💾 Saved completed conversation:', selectedConversation.id, 'with', messages.length, 'messages');
         }
-        
+
         // Create new conversation with NEW ID
         try {
           const newConvoRes = await ChatService.createConversation({
@@ -1597,7 +1558,7 @@ export default function Chat() {
             messages: [],
             messageCount: 0
           });
-          
+
           if (newConvoRes?.data?.id) {
             conversationIdToUse = newConvoRes.data.id;
             const newConvo = {
@@ -1608,12 +1569,12 @@ export default function Chat() {
               createdAt: new Date().toISOString(),
               updatedAt: new Date().toISOString()
             };
-            
+
             setCurrentChatId(conversationIdToUse);
             setSelectedConversation(newConvo);
             setMessages([]);
             setConversations(prev => [newConvo, ...prev]);
-            
+
             console.log('✅ NEW CONVERSATION CREATED:', conversationIdToUse);
           } else {
             // Backend will create on first message
@@ -1632,22 +1593,22 @@ export default function Chat() {
           setSelectedConversation(null);
           setMessages([]);
         }
-        } else if (!conversationIdToUse) {
-          // No conversation yet - let backend create one on first message
-          console.log('⚠️ No conversation found - backend will create one');
-        } else {
-          console.log('✅ REUSING existing conversationId:', conversationIdToUse, 'Messages:', currentMessageCount, '/ 20');
-        }
-      
+      } else if (!conversationIdToUse) {
+        // No conversation yet - let backend create one on first message
+        console.log('⚠️ No conversation found - backend will create one');
+      } else {
+        console.log('✅ REUSING existing conversationId:', conversationIdToUse, 'Messages:', currentMessageCount, '/ 20');
+      }
+
       console.log('📤 Sending message with conversationId:', conversationIdToUse);
-      console.log('📤 Current state:', { 
-        selectedConversationId: selectedConversation?.id, 
-        currentChatId, 
+      console.log('📤 Current state:', {
+        selectedConversationId: selectedConversation?.id,
+        currentChatId,
         conversationIdToUse,
         messageCount: messages.length,
         shouldCreateNew: shouldCreateNewConversation
       });
-      
+
       const response = await ChatService.sendMessage({
         message: currentMessage,
         sender: 'user',
@@ -1703,7 +1664,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
         console.log('✅ Backend returned conversationId; using it for continuity:', responseConversationId);
         // Update local state to use backend's ID
         setCurrentChatId(responseConversationId);
-        
+
         // If we had a temporary conversation, replace it with the real one
         if (conversationIdToUse.startsWith('temp-')) {
           console.log('🔄 Replacing temporary conversation with backend ID:', conversationIdToUse, '->', responseConversationId);
@@ -1741,23 +1702,23 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
       // CRITICAL: Ensure both user and AI messages have the SAME conversationId
       userMessage.conversationId = canonicalConversationId;
       aiMessage.conversationId = canonicalConversationId;
-      
+
       // Add AI message to local state
       setMessages(prev => [...prev, aiMessage]);
-      
+
       // Use the canonical conversation id (backend when available)
       const finalConversationId = canonicalConversationId;
-      
+
       // Get current messages from state (includes the AI message we just added)
       const currentMessages = [...messages, userMessage, aiMessage];
-      
+
       console.log('📥 Response conversationId:', response.data.conversationId);
       console.log('📥 ConversationId we sent:', conversationIdToUse);
       console.log('📥 Final conversationId:', finalConversationId);
       console.log('📥 Total messages in this conversation:', currentMessages.length);
       console.log('📥 Will create new conversation after:', 20 - currentMessages.length, 'more messages');
       console.log('📋 All messages have conversationId:', currentMessages.every(m => m.conversationId === finalConversationId));
-      
+
       if (finalConversationId) {
         // Update conversation with ALL messages - SAME ID for all messages in this window
         const updatedConvo = {
@@ -1770,17 +1731,17 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
           updatedAt: new Date().toISOString(),
           isComplete: currentMessages.length >= 20 // Mark complete after 10 exchanges
         };
-        
+
         // CRITICAL: Persist the same conversationId for next message
         setSelectedConversation(updatedConvo);
         setCurrentChatId(finalConversationId);
-        
+
         console.log('✅ UPDATED CONVERSATION:', finalConversationId);
         console.log('   - Total messages:', currentMessages.length, '/ 20');
         console.log('   - Messages until new conversation:', 20 - currentMessages.length);
         console.log('   - Is complete:', currentMessages.length >= 20);
         console.log('   - All messages saved together:', currentMessages.length);
-        
+
         // CRITICAL: ONLY update existing conversation in the list, DON'T add duplicates
         // The conversation should already exist in the list from when it was created
         setConversations(prev => {
@@ -1800,7 +1761,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
             return [updatedConvo, ...prev];
           }
         });
-        
+
         // Log next action
         if (currentMessages.length === 20) {
           console.log('🎉 CONVERSATION COMPLETE! Next message will start a new conversation.');
@@ -1808,22 +1769,22 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
       } else {
         console.error('❌ No conversationId available after message send!');
       }
-      
+
       // Refresh conversations list from backend to ensure all are saved
       // Wait a bit longer to ensure backend has saved the conversation
       const refreshConversations = async () => {
         try {
           // Wait 1.5 seconds for backend to process and save
           await new Promise(resolve => setTimeout(resolve, 1500));
-          
+
           console.log('🔄 Refreshing conversations list from backend...');
           const res = await ChatService.getConversations({ limit: 100 });
           console.log('🔄 Refresh response:', res);
           console.log('🔄 Refresh response data:', res?.data);
-          
+
           // Handle multiple possible response formats (same as loadData)
           let conversationsList = [];
-          
+
           if (res?.data?.conversations && Array.isArray(res.data.conversations)) {
             conversationsList = res.data.conversations;
           } else if (res?.data?.data && Array.isArray(res.data.data)) {
@@ -1833,9 +1794,9 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
           } else if (res?.conversations && Array.isArray(res.conversations)) {
             conversationsList = res.conversations;
           }
-          
+
           console.log('🔄 Extracted conversations from refresh:', conversationsList.length);
-          
+
           if (conversationsList.length > 0) {
             // Sort by most recent
             const sorted = [...conversationsList].sort((a, b) => {
@@ -1846,11 +1807,11 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
             setConversations(sorted);
             console.log('✅ Conversations refreshed from backend:', sorted.length, 'conversations');
             console.log('📋 Conversation IDs:', sorted.map(c => c.id));
-            console.log('📋 Conversation details:', sorted.map(c => ({ 
-              id: c.id, 
-              title: c.title || 'Untitled', 
+            console.log('📋 Conversation details:', sorted.map(c => ({
+              id: c.id,
+              title: c.title || 'Untitled',
               messageCount: c.messageCount || 0,
-              updatedAt: c.updatedAt || c.createdAt 
+              updatedAt: c.updatedAt || c.createdAt
             })));
           } else {
             console.warn('⚠️ No conversations returned from backend refresh, response:', res);
@@ -1947,13 +1908,13 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
 
       // Check if this is a CONVERSATION_EXHAUSTED error
       const errorMessage = error?.response?.data?.error || error?.message || '';
-      const isExhausted = errorMessage === 'CONVERSATION_EXHAUSTED' || 
-                         error?.response?.status === 402;
-      
+      const isExhausted = errorMessage === 'CONVERSATION_EXHAUSTED' ||
+        error?.response?.status === 402;
+
       if (isExhausted) {
         console.log('🚫 Conversation exhausted - showing overlay');
         setIsConversationExhausted(true);
-        
+
         // Add a system message to the chat
         const exhaustedMessage = {
           id: Date.now().toString(),
@@ -1998,9 +1959,9 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
   // Handle confirmation of pending write operations
   const handleConfirmOperation = async (operation) => {
     if (!operation || !currentChatId) return;
-    
+
     setIsExecutingOperation(true);
-    
+
     try {
       // Send confirmation message with operation metadata
       const response = await ChatService.sendMessage({
@@ -2013,7 +1974,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
           confirmed: true
         }
       });
-      
+
       // Add confirmation result to messages
       const confirmationMessage = {
         id: response.data.id || Date.now().toString(),
@@ -2026,21 +1987,21 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
         aiModel: response.data.aiModel || null,
         createdAt: response.data.createdAt || new Date().toISOString()
       };
-      
+
       setMessages(prev => [...prev, confirmationMessage]);
-      
+
       // Clear pending operation
       setPendingOperation(null);
-      
+
       // Show success toast
       toast.success('Operation completed successfully!');
-      
+
       // Refresh financial data if needed
       if (operation.toolName.includes('SavingsGoal') || operation.toolName.includes('Goal')) {
         // Refresh goals data
         console.log('Refreshing goals data after operation');
       }
-      
+
     } catch (error) {
       console.error('Failed to confirm operation:', error);
       toast.error('Failed to complete operation. Please try again.');
@@ -2091,343 +2052,343 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
             <div className="relative z-10 flex flex-col h-full">
               <CardHeader className="bg-transparent border-b border-purple-100/60">
                 <CardTitle className="flex items-center gap-3">
-                {/* Left side: AI title with sidebar collapse beside it */}
-                <div className="flex items-center gap-2">
-                  <h1 className="text-gray-600 text-xl font-medium">AI Financial Advisor</h1>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    aria-label={isSidebarOpen ? 'Close conversations' : 'Open conversations'}
-                    className="ml-16 mt-1 border-gray-200 text-gray-700 hover:bg-indigo-50 hover:text-indigo-700"
-                    onClick={() => setIsSidebarOpen((prev) => !prev)}
-                  >
-                    {isSidebarOpen ? (
-                      <ChevronLeft className="w-4 h-4" />
-                    ) : (
-                      <ChevronRight className="w-4 h-4" />
-                    )}
-                  </Button>
-                </div>
-
-                {/* Right side: error states + controls (voice, new chat, view buttons) */}
-                <div className="ml-auto flex items-center gap-4">
-                  {/* Error states */}
-                  <div className="hidden md:flex flex-col text-xs text-gray-500">
-                    {creditLoading && <span>Loading credits…</span>}
-                    {!creditLoading && creditError && (
-                      <span className="text-red-500">Credits unavailable</span>
-                    )}
-                    {creditAnalyticsLoading && <span>Loading usage analytics…</span>}
-                    {!creditAnalyticsLoading && creditAnalyticsError && (
-                      <span className="text-red-500">{creditAnalyticsError}</span>
-                    )}
-                  </div>
-
-                  {/* Voice/new chat row + view buttons below (unchanged) */}
-                  <div className="flex flex-col items-end gap-2">
-                    <div className="flex gap-2 items-center">
-                      {/* Voice Chat Button */}
-                      <VoiceChatButton
-                        onClick={() => {
-                          setIsVoiceAgentOpen(true);
-                          // Start voice session immediately when button is clicked
-                          setTimeout(() => {
-                            // Trigger voice session start after modal opens
-                            window.dispatchEvent(new CustomEvent('start-voice-session'));
-                          }, 100);
-                        }}
-                        isActive={isVoiceAgentOpen}
-                        size="sm"
-                        showAIPowered={true}
-                      />
-
-                      {/* New Chat Plus Button */}
-                      <PlusButton
-                        variant="new-chat"
-                        onNewChat={() => {
-                          console.log('✨ Plus button clicked - starting new chat');
-                          handleNewChat();
-                        }}
-                        size="sm"
-                      />
-                    </div>
-
-                    {/* Second row: view buttons only, in one line */}
-                    <div className="hidden md:flex items-center gap-2">
-                      {creditPackages && creditPackages.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setShowCreditPackages(true);
-                            setShowCreditHistory(false);
-                          }}
-                          className="px-2 py-0.5 text-[11px] rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 hover:bg-indigo-100 transition"
-                        >
-                          View packages
-                        </button>
-                      )}
-                      {creditHistory && creditHistory.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setShowCreditHistory(true);
-                            setShowCreditPackages(false);
-                          }}
-                          className="px-2 py-0.5 text-[11px] rounded-full bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 transition"
-                        >
-                          View history
-                        </button>
-                      )}
-                      {creditAnalytics && (
-                        <button
-                          type="button"
-                          onClick={() => setIsCreditsAnalyticsOpen(true)}
-                          className="px-2 py-0.5 text-[11px] rounded-full bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100 transition"
-                        >
-                          View analytics
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </CardTitle>
-            </CardHeader>
-
-            <CardContent className="flex-1 flex p-0 overflow-hidden">
-              {/* Conversations Sidebar */}
-              {isSidebarOpen && (
-                <div className="w-80 border-r border-gray-200 bg-gray-50 flex flex-col">
-                  <div className="p-4 border-b border-gray-200">
-                    <h3 className="font-semibold text-gray-800">Conversations</h3>
-                    <p className="text-sm text-gray-500">{conversations.length} conversations</p>
-                  </div>
-                  <div className="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100">
-                    {/* Show ALL conversations including the currently selected one, sorted by most recent */}
-                    {[...conversations].sort((a, b) => {
-                      const dateA = new Date(a.updatedAt || a.createdAt || 0);
-                      const dateB = new Date(b.updatedAt || b.createdAt || 0);
-                      return dateB - dateA; // Most recent first
-                    }).map((conversation) => (
-                      <div
-                        key={conversation.id}
-                        onClick={() => handleConversationSelect(conversation)}
-                        className={`p-4 border-b border-gray-100 cursor-pointer hover:bg-gray-100 transition-colors ${selectedConversation?.id === conversation.id ? 'bg-indigo-50 border-indigo-200' : ''
-                          }`}
-                      >
-                        <div className="flex items-start justify-between">
-                          <div className="flex-1 min-w-0">
-                            <h4 className="font-medium text-gray-900 truncate">{(conversation.title && conversation.title.trim()) || deriveTitleFromMessages(conversation.messages || [])}</h4>
-                            <p className="text-sm text-gray-500 mt-1 line-clamp-2">
-                              {conversation.lastMessage?.message || 'No messages yet'}
-                            </p>
-                            <div className="flex items-center gap-2 mt-2 text-xs text-gray-400">
-                              <span>
-                                {(() => {
-                                  // Calculate actual message count from messages array or use stored count
-                                  const actualCount = conversation.messages?.length || conversation.messageCount || 0;
-                                  return `${actualCount} ${actualCount === 1 ? 'message' : 'messages'}`;
-                                })()}
-                              </span>
-                              <span>•</span>
-                              <span>{new Date(conversation.updatedAt || conversation.createdAt).toLocaleDateString()}</span>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-
-                    {conversations.length === 0 && messages.length === 0 && (
-                      <div className="p-4 text-center text-gray-500">
-                        <MessageCircle className="w-8 h-8 mx-auto mb-2 text-gray-300" />
-                        <p className="text-sm">No conversations yet</p>
-                        <p className="text-xs">Start a new chat below</p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-              {/* Messages Area */}
-              <div className="flex-1 flex flex-col relative">
-                {/* Exhausted Chat Overlay - positioned within messages area */}
-                <ExhaustedChatOverlay 
-                  isVisible={isConversationExhausted}
-                  onStartNewChat={() => {
-                    console.log('🔄 Starting new chat from exhausted overlay');
-                    setIsConversationExhausted(false);
-                    handleNewChat();
-                  }}
-                />
-                
-                <div className="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 p-6 space-y-6">
-                  <AnimatePresence>
-                    {messages.map((message, index) => (
-                      <motion.div
-                        key={index}
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0, y: -20 }}
-                        transition={{ duration: 0.3 }}
-                        className={`flex items-end gap-3 ${message.sender === 'user' ? 'justify-end' : 'justify-start'}`}
-                      >
-                        {message.sender === 'ai' && (
-                          <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-white">
-                            <Sparkles className="w-5 h-5" />
-                          </div>
-                        )}
-                        <div className={`max-w-[80%] p-3 rounded-2xl ${message.sender === 'user'
-                            ? 'bg-indigo-600 text-white rounded-br-lg'
-                            : 'bg-slate-100 text-gray-800 rounded-bl-lg'
-                          }`}>
-                          {message.sender === 'user' ? (
-                            <p className="whitespace-pre-wrap text-sm">{message.message}</p>
-                          ) : (
-                            <div className="text-sm">
-                              <MarkdownRenderer content={message.message} />
-                            </div>
-                          )}
-
-                          {/* Show additional schema information for AI messages */}
-                          {message.sender === 'ai' && (
-                            <div className="mt-2 text-xs opacity-70">
-                              {message.aiModel && (
-                                <span className="inline-block mr-2">🤖 {message.aiModel}</span>
-                              )}
-                              {message.processingTime && (
-                                <span className="inline-block mr-2">⏱️ {message.processingTime}ms</span>
-                              )}
-                              {message.messageType && message.messageType !== 'text' && (
-                                <span className="inline-block mr-2">📝 {message.messageType}</span>
-                              )}
-                              {message.isSensitive && (
-                                <span className="inline-block mr-2">⚠️ Sensitive</span>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </motion.div>
-                    ))}
-                  </AnimatePresence>
-
-                  {isLoading && (
-                    <motion.div
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="flex items-end gap-3 justify-start"
+                  {/* Left side: AI title with sidebar collapse beside it */}
+                  <div className="flex items-center gap-2">
+                    <h1 className="text-gray-600 text-xl font-medium">AI Financial Advisor</h1>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      aria-label={isSidebarOpen ? 'Close conversations' : 'Open conversations'}
+                      className="ml-16 mt-1 border-gray-200 text-gray-700 hover:bg-indigo-50 hover:text-indigo-700"
+                      onClick={() => setIsSidebarOpen((prev) => !prev)}
                     >
-                      <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-white">
-                        <Sparkles className="w-5 h-5" />
+                      {isSidebarOpen ? (
+                        <ChevronLeft className="w-4 h-4" />
+                      ) : (
+                        <ChevronRight className="w-4 h-4" />
+                      )}
+                    </Button>
+                  </div>
+
+                  {/* Right side: error states + controls (voice, new chat, view buttons) */}
+                  <div className="ml-auto flex items-center gap-4">
+                    {/* Error states */}
+                    <div className="hidden md:flex flex-col text-xs text-gray-500">
+                      {creditLoading && <span>Loading credits…</span>}
+                      {!creditLoading && creditError && (
+                        <span className="text-red-500">Credits unavailable</span>
+                      )}
+                      {creditAnalyticsLoading && <span>Loading usage analytics…</span>}
+                      {!creditAnalyticsLoading && creditAnalyticsError && (
+                        <span className="text-red-500">{creditAnalyticsError}</span>
+                      )}
+                    </div>
+
+                    {/* Voice/new chat row + view buttons below (unchanged) */}
+                    <div className="flex flex-col items-end gap-2">
+                      <div className="flex gap-2 items-center">
+                        {/* Voice Chat Button */}
+                        <VoiceChatButton
+                          onClick={() => {
+                            setIsVoiceAgentOpen(true);
+                            // Start voice session immediately when button is clicked
+                            setTimeout(() => {
+                              // Trigger voice session start after modal opens
+                              window.dispatchEvent(new CustomEvent('start-voice-session'));
+                            }, 100);
+                          }}
+                          isActive={isVoiceAgentOpen}
+                          size="sm"
+                          showAIPowered={true}
+                        />
+
+                        {/* New Chat Plus Button */}
+                        <PlusButton
+                          variant="new-chat"
+                          onNewChat={() => {
+                            console.log('✨ Plus button clicked - starting new chat');
+                            handleNewChat();
+                          }}
+                          size="sm"
+                        />
                       </div>
-                      <div className="max-w-[80%] p-3 rounded-2xl bg-slate-100">
-                        <div className="flex items-center gap-2">
-                          <div className="flex gap-1">
-                            <div className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce" />
-                            <div className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce [animation-delay:0.1s]" />
-                            <div className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce [animation-delay:0.2s]" />
+
+                      {/* Second row: view buttons only, in one line */}
+                      <div className="hidden md:flex items-center gap-2">
+                        {creditPackages && creditPackages.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowCreditPackages(true);
+                              setShowCreditHistory(false);
+                            }}
+                            className="px-2 py-0.5 text-[11px] rounded-full bg-indigo-50 text-indigo-700 border border-indigo-100 hover:bg-indigo-100 transition"
+                          >
+                            View packages
+                          </button>
+                        )}
+                        {creditHistory && creditHistory.length > 0 && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowCreditHistory(true);
+                              setShowCreditPackages(false);
+                            }}
+                            className="px-2 py-0.5 text-[11px] rounded-full bg-slate-50 text-slate-700 border border-slate-200 hover:bg-slate-100 transition"
+                          >
+                            View history
+                          </button>
+                        )}
+                        {creditAnalytics && (
+                          <button
+                            type="button"
+                            onClick={() => setIsCreditsAnalyticsOpen(true)}
+                            className="px-2 py-0.5 text-[11px] rounded-full bg-purple-50 text-purple-700 border border-purple-200 hover:bg-purple-100 transition"
+                          >
+                            View analytics
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </CardTitle>
+              </CardHeader>
+
+              <CardContent className="flex-1 flex p-0 overflow-hidden">
+                {/* Conversations Sidebar */}
+                {isSidebarOpen && (
+                  <div className="w-80 border-r border-gray-200 bg-gray-50 flex flex-col">
+                    <div className="p-4 border-b border-gray-200">
+                      <h3 className="font-semibold text-gray-800">Conversations</h3>
+                      <p className="text-sm text-gray-500">{conversations.length} conversations</p>
+                    </div>
+                    <div className="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100">
+                      {/* Show ALL conversations including the currently selected one, sorted by most recent */}
+                      {[...conversations].sort((a, b) => {
+                        const dateA = new Date(a.updatedAt || a.createdAt || 0);
+                        const dateB = new Date(b.updatedAt || b.createdAt || 0);
+                        return dateB - dateA; // Most recent first
+                      }).map((conversation) => (
+                        <div
+                          key={conversation.id}
+                          onClick={() => handleConversationSelect(conversation)}
+                          className={`p-4 border-b border-gray-100 cursor-pointer hover:bg-gray-100 transition-colors ${selectedConversation?.id === conversation.id ? 'bg-indigo-50 border-indigo-200' : ''
+                            }`}
+                        >
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1 min-w-0">
+                              <h4 className="font-medium text-gray-900 truncate">{(conversation.title && conversation.title.trim()) || deriveTitleFromMessages(conversation.messages || [])}</h4>
+                              <p className="text-sm text-gray-500 mt-1 line-clamp-2">
+                                {conversation.lastMessage?.message || 'No messages yet'}
+                              </p>
+                              <div className="flex items-center gap-2 mt-2 text-xs text-gray-400">
+                                <span>
+                                  {(() => {
+                                    // Calculate actual message count from messages array or use stored count
+                                    const actualCount = conversation.messages?.length || conversation.messageCount || 0;
+                                    return `${actualCount} ${actualCount === 1 ? 'message' : 'messages'}`;
+                                  })()}
+                                </span>
+                                <span>•</span>
+                                <span>{new Date(conversation.updatedAt || conversation.createdAt).toLocaleDateString()}</span>
+                              </div>
+                            </div>
                           </div>
                         </div>
-                      </div>
-                    </motion.div>
-                  )}
-                  <div ref={messagesEndRef} />
-                </div>
-
-                {/* Quick Questions */}
-                {messages.length <= 1 && !isLoading && (
-                  <div className="px-6 pb-4 border-t pt-4">
-                    <p className="text-sm text-gray-600 mb-3">Quick questions to get started:</p>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                      {quickQuestions.map((question, index) => (
-                        <Button
-                          key={index}
-                          variant="outline"
-                          className="justify-start text-left h-auto py-3 px-4 bg-gray-100 border-gray-200 hover:bg-gray-200 hover:border-gray-300"
-                          onClick={() => handleQuickQuestion(question.text)}
-                        >
-                          <question.icon className="w-4 h-4 mr-2 text-gray-700" />
-                          <span className="text-sm text-gray-700">{question.text}</span>
-                        </Button>
                       ))}
+
+                      {conversations.length === 0 && messages.length === 0 && (
+                        <div className="p-4 text-center text-gray-500">
+                          <MessageCircle className="w-8 h-8 mx-auto mb-2 text-gray-300" />
+                          <p className="text-sm">No conversations yet</p>
+                          <p className="text-xs">Start a new chat below</p>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
 
-                {/* Input Area */}
-                <div className="border-t bg-white p-4">
-                  <div className="flex gap-3 items-center bg-slate-100 rounded-lg p-2">
-                    <Input
-                      value={inputMessage}
-                      onChange={(e) => setInputMessage(e.target.value)}
-                      placeholder="Ask about your finances, budgets, or goals..."
-                      className={`flex-1 bg-transparent border-0 focus-visible:ring-0 focus-visible:ring-offset-0 ${isLoading ? 'opacity-50 cursor-not-allowed' : ''
-                        }`}
-                      onKeyPress={(e) => {
-                        if (e.key === 'Enter' && !e.shiftKey) {
-                          e.preventDefault();
-                          console.log('Enter key pressed, input:', inputMessage);
-                          handleSendMessage();
-                        }
-                      }}
-                      disabled={isLoading}
-                    />
-                    {/* Voice input button with stop control for both listening and speaking */}
-                    <Button
-                      size="icon"
-                      type="button"
-                      onClick={() => {
-                        // If assistant is speaking, stop it immediately
-                        if (isSpeaking) {
-                          stopSpeaking();
-                          return;
-                        }
-                        // Toggle listening
-                        if (isListening) {
-                          stopListening();
-                        } else {
-                          startListening();
-                        }
-                      }}
-                      className={`rounded-md transition-all duration-200 ${isSpeaking
+                {/* Messages Area */}
+                <div className="flex-1 flex flex-col relative">
+                  {/* Exhausted Chat Overlay - positioned within messages area */}
+                  <ExhaustedChatOverlay
+                    isVisible={isConversationExhausted}
+                    onStartNewChat={() => {
+                      console.log('🔄 Starting new chat from exhausted overlay');
+                      setIsConversationExhausted(false);
+                      handleNewChat();
+                    }}
+                  />
+
+                  <div className="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100 p-6 space-y-6">
+                    <AnimatePresence>
+                      {messages.map((message, index) => (
+                        <motion.div
+                          key={index}
+                          initial={{ opacity: 0, y: 20 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -20 }}
+                          transition={{ duration: 0.3 }}
+                          className={`flex items-end gap-3 ${message.sender === 'user' ? 'justify-end' : 'justify-start'}`}
+                        >
+                          {message.sender === 'ai' && (
+                            <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-white">
+                              <Sparkles className="w-5 h-5" />
+                            </div>
+                          )}
+                          <div className={`max-w-[80%] p-3 rounded-2xl ${message.sender === 'user'
+                            ? 'bg-indigo-600 text-white rounded-br-lg'
+                            : 'bg-slate-100 text-gray-800 rounded-bl-lg'
+                            }`}>
+                            {message.sender === 'user' ? (
+                              <p className="whitespace-pre-wrap text-sm">{message.message}</p>
+                            ) : (
+                              <div className="text-sm">
+                                <MarkdownRenderer content={message.message} />
+                              </div>
+                            )}
+
+                            {/* Show additional schema information for AI messages */}
+                            {message.sender === 'ai' && (
+                              <div className="mt-2 text-xs opacity-70">
+                                {message.aiModel && (
+                                  <span className="inline-block mr-2">🤖 {message.aiModel}</span>
+                                )}
+                                {message.processingTime && (
+                                  <span className="inline-block mr-2">⏱️ {message.processingTime}ms</span>
+                                )}
+                                {message.messageType && message.messageType !== 'text' && (
+                                  <span className="inline-block mr-2">📝 {message.messageType}</span>
+                                )}
+                                {message.isSensitive && (
+                                  <span className="inline-block mr-2">⚠️ Sensitive</span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        </motion.div>
+                      ))}
+                    </AnimatePresence>
+
+                    {isLoading && (
+                      <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="flex items-end gap-3 justify-start"
+                      >
+                        <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-white">
+                          <Sparkles className="w-5 h-5" />
+                        </div>
+                        <div className="max-w-[80%] p-3 rounded-2xl bg-slate-100">
+                          <div className="flex items-center gap-2">
+                            <div className="flex gap-1">
+                              <div className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce" />
+                              <div className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce [animation-delay:0.1s]" />
+                              <div className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce [animation-delay:0.2s]" />
+                            </div>
+                          </div>
+                        </div>
+                      </motion.div>
+                    )}
+                    <div ref={messagesEndRef} />
+                  </div>
+
+                  {/* Quick Questions */}
+                  {messages.length <= 1 && !isLoading && (
+                    <div className="px-6 pb-4 border-t pt-4">
+                      <p className="text-sm text-gray-600 mb-3">Quick questions to get started:</p>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        {quickQuestions.map((question, index) => (
+                          <Button
+                            key={index}
+                            variant="outline"
+                            className="justify-start text-left h-auto py-3 px-4 bg-gray-100 border-gray-200 hover:bg-gray-200 hover:border-gray-300"
+                            onClick={() => handleQuickQuestion(question.text)}
+                          >
+                            <question.icon className="w-4 h-4 mr-2 text-gray-700" />
+                            <span className="text-sm text-gray-700">{question.text}</span>
+                          </Button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Input Area */}
+                  <div className="border-t bg-white p-4">
+                    <div className="flex gap-3 items-center bg-slate-100 rounded-lg p-2">
+                      <Input
+                        value={inputMessage}
+                        onChange={(e) => setInputMessage(e.target.value)}
+                        placeholder="Ask about your finances, budgets, or goals..."
+                        className={`flex-1 bg-transparent border-0 focus-visible:ring-0 focus-visible:ring-offset-0 ${isLoading ? 'opacity-50 cursor-not-allowed' : ''
+                          }`}
+                        onKeyPress={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            console.log('Enter key pressed, input:', inputMessage);
+                            handleSendMessage();
+                          }
+                        }}
+                        disabled={isLoading}
+                      />
+                      {/* Voice input button with stop control for both listening and speaking */}
+                      <Button
+                        size="icon"
+                        type="button"
+                        onClick={() => {
+                          // If assistant is speaking, stop it immediately
+                          if (isSpeaking) {
+                            stopSpeaking();
+                            return;
+                          }
+                          // Toggle listening
+                          if (isListening) {
+                            stopListening();
+                          } else {
+                            startListening();
+                          }
+                        }}
+                        className={`rounded-md transition-all duration-200 ${isSpeaking
                           ? 'bg-red-600 hover:bg-red-700 text-white'
                           : isListening
                             ? 'bg-orange-600 hover:bg-orange-700 text-white animate-pulse'
                             : 'bg-indigo-600 hover:bg-indigo-700 text-white'
-                        }`}
-                      title={
-                        isSpeaking
-                          ? 'Stop speech'
-                          : isListening
-                            ? 'Stop listening'
-                            : 'Start voice input (will speak response if speech is enabled)'
-                      }
-                    >
-                      {isSpeaking ? (
-                        <Square className="w-4 h-4" />
-                      ) : isListening ? (
-                        <MicOff className="w-4 h-4" />
-                      ) : (
-                        <Mic className="w-4 h-4" />
-                      )}
-                    </Button>
-                    <Button
-                      size="icon"
-                      onClick={() => {
-                        console.log('Send button clicked, input:', inputMessage);
-                        handleSendMessage();
-                      }}
-                      disabled={!inputMessage.trim() || isLoading}
-                      className={`rounded-md transition-all duration-200 ${isLoading
+                          }`}
+                        title={
+                          isSpeaking
+                            ? 'Stop speech'
+                            : isListening
+                              ? 'Stop listening'
+                              : 'Start voice input (will speak response if speech is enabled)'
+                        }
+                      >
+                        {isSpeaking ? (
+                          <Square className="w-4 h-4" />
+                        ) : isListening ? (
+                          <MicOff className="w-4 h-4" />
+                        ) : (
+                          <Mic className="w-4 h-4" />
+                        )}
+                      </Button>
+                      <Button
+                        size="icon"
+                        onClick={() => {
+                          console.log('Send button clicked, input:', inputMessage);
+                          handleSendMessage();
+                        }}
+                        disabled={!inputMessage.trim() || isLoading}
+                        className={`rounded-md transition-all duration-200 ${isLoading
                           ? 'bg-gray-400 cursor-not-allowed'
                           : 'bg-indigo-600 hover:bg-indigo-700'
-                        } text-white`}
-                    >
-                      <Send className="w-4 h-4 text-white" />
-                    </Button>
+                          } text-white`}
+                      >
+                        <Send className="w-4 h-4 text-white" />
+                      </Button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </CardContent>
+              </CardContent>
             </div>
           </Card>
         </motion.div>
@@ -2523,8 +2484,8 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                                       {conversationCredits.needsMoreCredits
                                         ? "Needs more credits"
                                         : conversationCredits.isActive
-                                        ? "Active"
-                                        : "Inactive"}
+                                          ? "Active"
+                                          : "Inactive"}
                                     </span>
                                   </div>
                                 </>
@@ -2570,7 +2531,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                             Recent credit transactions
                           </h3>
                           {Array.isArray(creditAnalytics.recentTransactions) &&
-                          creditAnalytics.recentTransactions.length > 0 ? (
+                            creditAnalytics.recentTransactions.length > 0 ? (
                             <ScrollArea className="h-64 border border-gray-200 rounded-lg bg-gray-50">
                               <div className="divide-y divide-gray-200">
                                 {creditAnalytics.recentTransactions.map((txn) => (
@@ -2670,11 +2631,10 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                           key={pkg.id}
                           type="button"
                           onClick={() => handlePurchasePackage(pkg)}
-                          className={`w-full text-left px-3 py-2 rounded-md border text-xs bg-white shadow-sm flex flex-col cursor-pointer transition ${
-                            pkg.popular
-                              ? "border-indigo-300 bg-indigo-50/70"
-                              : "border-gray-200 hover:border-indigo-200 hover:bg-indigo-50/40"
-                          }`}
+                          className={`w-full text-left px-3 py-2 rounded-md border text-xs bg-white shadow-sm flex flex-col cursor-pointer transition ${pkg.popular
+                            ? "border-indigo-300 bg-indigo-50/70"
+                            : "border-gray-200 hover:border-indigo-200 hover:bg-indigo-50/40"
+                            }`}
                         >
                           <div className="flex items-center justify-between">
                             <span className="font-semibold text-gray-800">{pkg.name}</span>
@@ -2686,11 +2646,11 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                           </div>
                           <span className="text-gray-600">
                             {pkg.credits} convos • ${pkg.priceUsd}
-                            </span>
-                            {purchasingPackageId === pkg.id && (
+                          </span>
+                          {purchasingPackageId === pkg.id && (
                             <div className="mt-0.5">
                               <span className="text-[10px] text-indigo-600">Processing...</span>
-                          </div>
+                            </div>
                           )}
                         </button>
                       ))}
@@ -2749,20 +2709,20 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                       creditHistory &&
                       creditHistory.map((txn) => {
                         const txnDate = txn.createdAt ? new Date(txn.createdAt) : null;
-                        const dateStr = txnDate ? txnDate.toLocaleDateString('en-US', { 
-                          month: 'short', 
-                          day: 'numeric', 
-                          year: 'numeric' 
+                        const dateStr = txnDate ? txnDate.toLocaleDateString('en-US', {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric'
                         }) : '';
-                        const timeStr = txnDate ? txnDate.toLocaleTimeString('en-US', { 
-                          hour: '2-digit', 
+                        const timeStr = txnDate ? txnDate.toLocaleTimeString('en-US', {
+                          hour: '2-digit',
                           minute: '2-digit',
-                          hour12: true 
+                          hour12: true
                         }) : '';
                         const conversationId = txn.conversationId || txn.conversation_id || null;
                         const balanceAfter = txn.balanceAfter || txn.balance_after || null;
                         const priceUsd = txn.priceUsd || txn.price_usd || null;
-                        
+
                         return (
                           <div
                             key={txn.id}
@@ -2808,9 +2768,8 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                               </div>
                               <div className="flex flex-col items-end flex-shrink-0">
                                 <span
-                                  className={`text-base font-bold ${
-                                    txn.amount < 0 ? "text-red-600" : "text-emerald-600"
-                                  }`}
+                                  className={`text-base font-bold ${txn.amount < 0 ? "text-red-600" : "text-emerald-600"
+                                    }`}
                                 >
                                   {txn.amount > 0 ? `+${txn.amount}` : txn.amount}
                                 </span>
@@ -2837,7 +2796,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
           </div>,
           document.body
         )}
-      
+
       {/* Confirmation Prompt for Write Operations */}
       {pendingOperation && (
         <ConfirmationPrompt
