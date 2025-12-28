@@ -44,6 +44,8 @@ import { DonutChart } from '../components/ui/donut-chart';
 import { AnimatePresence } from 'framer-motion';
 import { CircularProgressbarWithChildren } from 'react-circular-progressbar';
 import 'react-circular-progressbar/dist/styles.css';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid } from 'recharts';
+import { format } from 'date-fns';
 import { Button } from '../components/ui/button';
 import { Progress } from '../components/ui/progress';
 import { Badge } from '../components/ui/badge';
@@ -435,6 +437,7 @@ export default function Budget() {
   });
   const [loading, setLoading] = useState(false);
   const [userBudgetSettings, setUserBudgetSettings] = useState(null);
+  const [selectedMonth, setSelectedMonth] = useState(new Date());
   
   // AI Financial Coach Insights
   const [aiInsights, setAiInsights] = useState([]);
@@ -3738,204 +3741,450 @@ export default function Budget() {
     user?.id
   ]);
 
+  // Calculate days worked through the month
+  const daysWorked = useMemo(() => {
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const daysPassed = Math.floor((now - startOfMonth) / (1000 * 60 * 60 * 24)) + 1;
+    const totalDays = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    return { days: daysPassed, total: totalDays, percentage: (daysPassed / totalDays) * 100 };
+  }, []);
+
+  // Calculate available budget
+  const availableBudget = useMemo(() => {
+    const total = budgetData.totalBudget || 0;
+    const spent = budgetData.currentSpending || 0;
+    return Math.max(0, total - spent);
+  }, [budgetData]);
+
+  // Calculate spending vs income data for chart
+  const spendingVsIncomeData = useMemo(() => {
+    const months = [];
+                  const now = new Date();
+    for (let i = 5; i >= 0; i--) {
+      const date = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const monthTransactions = Array.isArray(transactions) ? transactions.filter(tx => {
+        const txDate = new Date(tx.date || tx.createdAt);
+        return txDate.getMonth() === date.getMonth() && txDate.getFullYear() === date.getFullYear();
+      }) : [];
+      
+      const income = monthTransactions.reduce((sum, tx) => {
+        if (isTransferTransaction(tx)) return sum;
+        if (isCreditTransaction(tx)) return sum + getTransactionAmountAbs(tx);
+        return sum;
+      }, 0);
+      
+      const spending = monthTransactions.reduce((sum, tx) => {
+        if (isTransferTransaction(tx)) return sum;
+        if (isDebitTransaction(tx)) return sum + getTransactionAmountAbs(tx);
+        return sum;
+      }, 0);
+      
+      months.push({
+        name: format(date, 'MMM d'),
+        income: income / 1000, // Convert to thousands
+        spending: spending / 1000
+      });
+    }
+    return months;
+  }, [transactions]);
+
+  // Calculate donut chart data for monthly budget overview
+  const donutChartData = useMemo(() => {
+    if (!categoryBreakdown || categoryBreakdown.length === 0) {
+      return [
+        { name: 'Housing', value: 0, color: '#3b82f6' },
+        { name: 'Saving', value: 0, color: '#8b5cf6' },
+        { name: 'Other', value: 0, color: '#6366f1' }
+      ];
+    }
+    
+    const colors = ['#3b82f6', '#8b5cf6', '#6366f1', '#ec4899', '#f59e0b', '#10b981', '#06b6d4'];
+    return categoryBreakdown.slice(0, 7).map((cat, idx) => ({
+      name: cat.name,
+      value: cat.amount,
+      color: colors[idx % colors.length]
+    }));
+  }, [categoryBreakdown]);
+
   return (
     <PageWrapper
-      wrapperClassName="overflow-auto"
-      contentClassName="space-y-10 w-full max-w-[1600px] xl:max-w-[1800px]"
+      wrapperClassName="overflow-auto bg-gradient-to-br from-purple-50 via-white to-indigo-50"
+      contentClassName="space-y-6 w-full max-w-[1800px] px-4 py-6"
     >
-        <section className="space-y-6">
-          <motion.div
-            initial={{ opacity: 0, y: -8 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.3 }}
-            className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4"
-          >
-                  <div>
-              <h1 className="text-3xl md:text-4xl font-bold text-foreground">Budget Overview</h1>
-              <p className="text-muted-foreground mt-1">
-                Track this month&apos;s income, expenses, and budget allocations.
-              </p>
-                          </div>
-            <div className="flex flex-wrap items-center gap-2">
+      {/* Header Section */}
+      <motion.div
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+        className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-6"
+      >
+        <div>
+          <h1 className="text-4xl font-bold text-gray-900 tracking-tight">BUDGET DETAILS</h1>
+          <p className="text-lg text-gray-600 mt-1">{format(selectedMonth, 'MMMM yyyy').toUpperCase()}</p>
+        </div>
+        <div className="flex items-center gap-4">
+          <div className="text-sm text-gray-600">
+            {daysWorked.days} Days {daysWorked.total} DAYS {Math.round(daysWorked.percentage * 10)}
+          </div>
+          <div className="flex items-center gap-2">
+            <select
+              value={format(selectedMonth, 'yyyy-MM')}
+              onChange={(e) => {
+                const [year, month] = e.target.value.split('-');
+                setSelectedMonth(new Date(parseInt(year), parseInt(month) - 1, 1));
+              }}
+              className="px-4 py-2 rounded-lg border border-purple-200 bg-white/80 backdrop-blur-sm text-sm font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-500"
+            >
+              {Array.from({ length: 12 }, (_, i) => {
+                const date = new Date(new Date().getFullYear(), i, 1);
+                return (
+                  <option key={i} value={format(date, 'yyyy-MM')}>
+                    {format(date, 'MMMM yyyy').toUpperCase()}
+                  </option>
+                );
+              })}
+            </select>
               <Button
-                size="default"
-                variant="outline"
-                className="bg-white text-black border border-purple-200 hover:bg-purple-50"
-                onClick={async () => {
-                  if (!user?.id) {
-                    toast.error('User ID not found');
-                    return;
-                  }
-                  
-                  // Open modal first
-                  setIsSummaryModalOpen(true);
-                  
-                  // Calculate date range based on budget period
-                  const now = new Date();
-                  const period = backendBudget?.period || 'monthly';
-                  let startDate, endDate;
-                  
-                  if (period === 'monthly') {
-                    startDate = new Date(now.getFullYear(), now.getMonth(), 1);
-                    endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-                  } else if (period === 'weekly') {
-                    const dayOfWeek = now.getDay();
-                    startDate = new Date(now);
-                    startDate.setDate(now.getDate() - dayOfWeek);
-                    endDate = new Date(startDate);
-                    endDate.setDate(startDate.getDate() + 6);
-                  } else {
-                    startDate = new Date(now.getFullYear(), now.getMonth(), 1);
-                    endDate = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-                  }
-                  
-                  const startDateStr = startDate.toISOString().split('T')[0];
-                  const endDateStr = endDate.toISOString().split('T')[0];
-                  
-                  // Fetch API summary data
-                  setIsLoadingSummaryApi(true);
-                  try {
-                    const result = await BudgetService.getBudgetSummary(user.id);
-                    if (result.success) {
-                      setSummaryApiData(result.data);
-                      console.log('✅ Budget Summary API Data:', result.data);
-                    } else {
-                      toast.error(result.error || 'Failed to fetch budget summary');
-                      setSummaryApiData(null);
-                    }
-                  } catch (error) {
-                    console.error('Error fetching budget summary:', error);
-                    toast.error('Failed to fetch budget summary');
-                    setSummaryApiData(null);
-                  } finally {
-                    setIsLoadingSummaryApi(false);
-                  }
-                  
-                  // Fetch spending by category data
-                  setIsLoadingSpendingByCategory(true);
-                  try {
-                    const spendingResult = await BudgetService.getSpendingByCategory(user.id, {
-                      startDate: startDateStr,
-                      endDate: endDateStr
-                    });
-                    if (spendingResult.success) {
-                      setSpendingByCategoryData(spendingResult.data);
-                      console.log('✅ Spending By Category API Data:', spendingResult.data);
-                    } else {
-                      toast.error(spendingResult.error || 'Failed to fetch spending by category');
-                      setSpendingByCategoryData(null);
-                    }
-                  } catch (error) {
-                    console.error('Error fetching spending by category:', error);
-                    toast.error('Failed to fetch spending by category');
-                    setSpendingByCategoryData(null);
-                  } finally {
-                    setIsLoadingSpendingByCategory(false);
-                  }
-                  
-                  // Refresh summary data before opening modal
-                  if (fetchSummary) {
-                    await fetchSummary();
-                  }
-                  if (fetchSpending && backendBudget) {
-                    await fetchSpending({
-                      startDate: startDateStr,
-                      endDate: endDateStr
-                    });
-                  }
-                }}
-              >
-                <Download className="w-4 h-4" />
-                <span>Summary</span>
+              size="sm"
+              className="bg-purple-600 hover:bg-purple-700 text-white rounded-lg"
+              onClick={() => setShowBudgetModal(true)}
+            >
+              <Plus className="w-4 h-4" />
               </Button>
-              <Button
-                size="default"
-                variant="outline"
-                className="bg-white text-black border border-purple-200 hover:bg-purple-50"
-                onClick={() => setIsCompareModalOpen(true)}
-              >
-                <BarChart3 className="w-4 h-4" />
-                <span>Compare</span>
-              </Button>
-              <Button
-                size="default"
-                variant="outline"
-                className="bg-white text-black border border-purple-200 hover:bg-purple-50"
-                onClick={handleBudgetButtonClick}
-                disabled={isOpeningBudgetModal}
-              >
-                {isOpeningBudgetModal ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Loading...</span>
-                  </>
-                ) : (
-                  <>
-                    <DollarSign className="w-4 h-4" />
-                    <span>Get a budget</span>
-                  </>
-                )}
-              </Button>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="text-right">
+              <div className="text-sm font-semibold text-gray-900">Hi {user?.firstName || user?.name || 'User'}!</div>
+              <div className="text-xs text-gray-600">YOU ARE AN INSIGHTFUL SAVER</div>
+            </div>
+            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center text-white font-bold text-lg">
+              {(user?.firstName || user?.name || 'U')[0].toUpperCase()}
+            </div>
+          </div>
+        </div>
+      </motion.div>
+      {/* Top Row Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+        {/* Available Budget Card */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.1 }}
+          className="relative rounded-[24px] overflow-hidden"
+        >
+          {/* Glass effect */}
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[24px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
+          
+          <Card className="relative z-10 bg-transparent border-0 shadow-none h-full">
+            <CardContent className="p-6">
+              <div className="text-sm font-semibold text-gray-600 mb-2">AVAILABLE</div>
+              <div className="text-4xl font-bold text-gray-900 mb-1">
+                ${formatCurrency(budgetData.totalBudget || 0)} PLANNED
                     </div>
+              <div className="text-sm text-gray-500">AVAILABLE</div>
+            </CardContent>
+          </Card>
                   </motion.div>
 
+        {/* Progress/Trend Card */}
                   <motion.div
-            initial={{ opacity: 0, y: 8 }}
+          initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, delay: 0.05 }}
-          >
-            <BudgetTopRow 
-              userProfile={userProfile}
-              backendBudget={backendBudget}
-              backendSummary={backendSummary}
-              summaryApiData={summaryApiData}
-              transactions={transactions}
-              bills={bills}
-            />
+          transition={{ duration: 0.5, delay: 0.2 }}
+          className="relative rounded-[24px] overflow-hidden"
+        >
+          {/* Glass effect */}
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[24px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
+          
+          <Card className="relative z-10 bg-transparent border-0 shadow-none h-full">
+            <CardContent className="p-6">
+              <div className="text-sm font-semibold text-gray-600 mb-2">YOU ARE</div>
+              <div className="text-5xl font-bold text-purple-700 mb-2">{Math.round(daysWorked.percentage)}%</div>
+              <div className="text-xs text-gray-500 mb-4">
+                days (WORKED) through this month
+              </div>
+              <div className="mt-4">
+                <div className="text-xs font-semibold text-gray-600 mb-2">TREND: ON TRACK</div>
+                <div className="flex gap-2">
+                  <Badge className="bg-purple-600 text-white">$150</Badge>
+                  <Badge className="bg-purple-600 text-white">+500</Badge>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+
+        {/* Budget Categories Header */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.3 }}
+          className="relative rounded-[24px] overflow-hidden"
+        >
+          {/* Glass effect */}
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[24px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
+          
+          <Card className="relative z-10 bg-transparent border-0 shadow-none h-full">
+            <CardContent className="p-6 flex flex-col justify-between h-full">
+              <div className="text-lg font-bold text-gray-900">Budget Categories</div>
+              <div className="text-right">
+                <div className="text-2xl font-bold text-purple-700">SO +500</div>
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+      </div>
+
+      {/* Middle Row Cards */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
+        {/* Monthly Budget Overview - Donut Chart */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.4 }}
+          className="lg:col-span-2 relative rounded-[24px] overflow-hidden"
+        >
+          {/* Glass effect */}
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[24px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
+          
+          <Card className="relative z-10 bg-transparent border-0 shadow-none h-full">
+            <CardHeader>
+              <CardTitle className="text-xl font-bold text-gray-900">Monthly Budget Overview</CardTitle>
+            </CardHeader>
+            <CardContent className="flex items-center gap-8">
+              <DonutChart
+                data={donutChartData.map(d => ({ label: d.name, value: d.value, color: d.color }))}
+                size={200}
+                strokeWidth={30}
+                centerContent={
+                  <div className="text-center">
+                    <div className="text-2xl font-bold text-gray-900">
+                      ${formatCurrency(donutChartData.reduce((sum, d) => sum + d.value, 0))}
+                    </div>
+                    <div className="text-xs text-gray-500">Total</div>
+                  </div>
+                }
+              />
+              <div className="flex-1 space-y-2">
+                {donutChartData.map((item, idx) => (
+                  <div key={idx} className="flex items-center gap-3">
+                    <div className="w-4 h-4 rounded-full" style={{ backgroundColor: item.color }} />
+                    <div className="flex-1 text-sm font-medium text-gray-700">{item.name}</div>
+                    <div className="text-sm font-bold text-gray-900">${formatCurrency(item.value)}</div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
           </motion.div>
 
+        {/* Goal Setting Card */}
           <motion.div
-            initial={{ opacity: 0, y: 12 }}
+          initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.35, delay: 0.1 }}
-            className="grid grid-cols-1 lg:grid-cols-3 gap-6"
-            >
-            <Card className="lg:col-span-2">
-              <CardHeader className="pb-4">
-                <CardTitle className="text-xl font-semibold text-foreground">
-                  Budget Categories
-                </CardTitle>
-                <CardDescription>
-                  Top categories for the current budget cycle.
-                </CardDescription>
+          transition={{ duration: 0.5, delay: 0.5 }}
+          className="relative rounded-[24px] overflow-hidden"
+        >
+          {/* Glass effect */}
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[24px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
+          
+          <Card className="relative z-10 bg-transparent border-0 shadow-none h-full">
+            <CardHeader>
+              <CardTitle className="text-lg font-bold text-gray-900">Todailo Cartegerited</CardTitle>
               </CardHeader>
-              <CardContent className="pt-0">
-                <div
-                  className="space-y-4 overflow-y-auto overflow-x-hidden pr-2"
-                  style={{
-                    // Keep the budget categories list constrained so it stays in the same
-                    // visual space and scrolls when there are many categories.
-                    maxHeight: '340px',
-                    scrollbarWidth: 'thin',
-                    scrollbarColor: '#d1d5db #f3f4f6'
-                  }}
-                >
-                {categoriesForOverview.length > 0 ? (
-                  categoriesForOverview.map((category, index) => {
-                    // Only use allocated budget amount - no fallback to spent
-                    const displayAllocated = category.allocated > 0 ? category.allocated : 0;
-                    const safeAllocated = displayAllocated > 0 ? displayAllocated : 1;
-                    const progressValue = safeAllocated > 0 ? (category.spent / safeAllocated) * 100 : 0;
-                    
+            <CardContent className="space-y-4">
+              <Progress value={65} className="h-3" />
+              <Button className="w-full bg-purple-600 hover:bg-purple-700 text-white">
+                Set Goal
+              </Button>
+            </CardContent>
+          </Card>
+        </motion.div>
+      </div>
+
+      {/* Budget Categories List Card */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5, delay: 0.6 }}
+        className="relative rounded-[24px] overflow-hidden mb-6"
+      >
+        {/* Glass effect */}
+        <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+        <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[24px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
+        
+        <Card className="relative z-10 bg-transparent border-0 shadow-none">
+          <CardHeader>
+            <CardTitle className="text-xl font-bold text-gray-900">Budget Categories</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div>
+              <div className="text-sm font-semibold text-gray-600 mb-3">Dasht Budges</div>
+              <div className="space-y-3">
+                {categoryBreakdown.slice(0, 3).map((cat, idx) => {
+                  const progress = cat.budget > 0 ? (cat.amount / cat.budget) * 100 : 0;
                     return (
+                    <div key={idx} className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <Utensils className="w-4 h-4 text-gray-600" />
+                          <span className="text-sm font-medium text-gray-700">{cat.name}</span>
+                        </div>
+                        <div className="text-sm font-semibold text-gray-900">
+                          ${formatCurrency(cat.amount)} / ${formatCurrency(cat.budget)} ({Math.round(progress)}%)
+                        </div>
+                      </div>
+                      <Progress value={Math.min(progress, 100)} className="h-2" />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <div>
+              <div className="text-sm font-semibold text-gray-600 mb-3">Tralket Categries</div>
+              <div className="space-y-3">
+                {goals.slice(0, 2).map((goal, idx) => {
+                  const progress = goal.target_amount > 0 ? (goal.current_balance / goal.target_amount) * 100 : 0;
+                  return (
+                    <div key={idx} className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <User className="w-4 h-4 text-gray-600" />
+                          <span className="text-sm font-medium text-gray-700">{goal.name || 'Goal'}</span>
+                        </div>
+                        <div className="text-sm font-semibold text-gray-900">
+                          ${formatCurrency(goal.current_balance || 0)}
+                        </div>
+                      </div>
+                      <Progress value={Math.min(progress, 100)} className="h-2" />
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+            <Button className="w-full bg-purple-600 hover:bg-purple-700 text-white">
+              + Set a Goal
+            </Button>
+          </CardContent>
+        </Card>
+      </motion.div>
+
+      {/* Bottom Row Cards */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* Spending vs Income Chart */}
                           <motion.div
-                        key={category.id}
-                        initial={{ opacity: 0, y: 8 }}
+          initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: index * 0.05 }}
-                        className="space-y-2"
-                      >
-                        <div className="flex items-center justify-between gap-4">
+          transition={{ duration: 0.5, delay: 0.7 }}
+          className="relative rounded-[24px] overflow-hidden"
+        >
+          {/* Glass effect */}
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[24px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
+          
+          <Card className="relative z-10 bg-transparent border-0 shadow-none h-full">
+            <CardHeader>
+              <CardTitle className="text-xl font-bold text-gray-900">Spending vs. Income</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ResponsiveContainer width="100%" height={300}>
+                <BarChart data={spendingVsIncomeData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
+                  <XAxis dataKey="name" tick={{ fontSize: 12 }} />
+                  <YAxis tick={{ fontSize: 12 }} tickFormatter={(v) => `${v}k`} />
+                  <Tooltip />
+                  <Bar dataKey="income" fill="#8b5cf6" radius={[4, 4, 0, 0]} />
+                  <Bar dataKey="spending" fill="#3b82f6" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </CardContent>
+          </Card>
+        </motion.div>
+
+        {/* Financial Habits Card */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.8 }}
+          className="relative rounded-[24px] overflow-hidden"
+        >
+          {/* Glass effect */}
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[24px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
+          
+          <Card className="relative z-10 bg-transparent border-0 shadow-none h-full">
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle className="text-xl font-bold text-gray-900">Financial Habits</CardTitle>
+              <Button size="sm" variant="outline" className="text-xs">
+                + Create New Category
+              </Button>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="text-sm font-semibold text-gray-600">Current</div>
+              <div className="flex items-center gap-6">
+                <div className="w-24 h-24">
+                  <CircularProgressbarWithChildren
+                    value={65}
+                    styles={{
+                      path: { stroke: '#8b5cf6' },
+                      trail: { stroke: '#e5e7eb' }
+                    }}
+                  >
+                    <div className="text-center">
+                      <div className="text-xs font-semibold text-gray-900">$14.60</div>
+                      <div className="text-xs text-gray-500">of $901</div>
+                      <div className="text-xs text-gray-600 mt-1">Toewe 22</div>
+                    </div>
+                  </CircularProgressbarWithChildren>
+                </div>
+                <div className="flex-1">
+                  <div className="text-sm font-semibold text-gray-900 mb-1">LATE NIGHTS &gt; DELIVERY &gt; $11.2MO</div>
+                  <div className="text-xs text-gray-600 mb-3">Cashflow Insights &amp; Actions</div>
+                  <Button className="bg-purple-600 hover:bg-purple-700 text-white text-xs">
+                    AI Suggestion #: Reduce by 20%
+                  </Button>
+                </div>
+              </div>
+              <div className="mt-4">
+                <div className="text-sm font-semibold text-gray-600 mb-2">BEST ACTION</div>
+                <div className="text-sm font-medium text-gray-900">Investing Goal</div>
+              </div>
+            </CardContent>
+          </Card>
+        </motion.div>
+      </div>
+
+      {/* Modals */}
                           <div className="flex items-center gap-3">
                             <span
                               className="inline-flex w-3 h-3 rounded-full flex-shrink-0"
@@ -4207,9 +4456,6 @@ export default function Budget() {
                 })()}
               </CardContent>
             </Card>
-          </motion.div>
-        </section>
-
       {/* Transaction Popup Modal */}
       {showTransactionPopup && selectedTransaction && createPortal(
         <motion.div
