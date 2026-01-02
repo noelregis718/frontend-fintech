@@ -51,7 +51,6 @@ import {
   Activity,
   X,
   Plus,
-  User,
   Lock,
   Home,
   ShoppingBag,
@@ -363,6 +362,38 @@ export default function BudgetDashboard() {
       console.error('Failed to delete budget:', error);
       toast.error(error.message || 'Failed to delete budget');
       throw error;
+    }
+  };
+
+  // Handle category added - refresh categories
+  const handleCategoryAdded = async () => {
+    try {
+      // Refresh budget data which includes categories
+      if (fetchBudget) {
+        await fetchBudget();
+      }
+      // Refresh the entire page after adding category
+      window.location.reload();
+    } catch (error) {
+      console.error('Failed to refresh categories:', error);
+      // Still refresh the page even if there's an error
+      window.location.reload();
+    }
+  };
+
+  // Handle category deleted - refresh page
+  const handleCategoryDeleted = async () => {
+    try {
+      // Refresh budget data which includes categories
+      if (fetchBudget) {
+        await fetchBudget();
+      }
+      // Refresh the entire page after deleting category
+      window.location.reload();
+    } catch (error) {
+      console.error('Failed to refresh categories:', error);
+      // Still refresh the page even if there's an error
+      window.location.reload();
     }
   };
 
@@ -1219,17 +1250,42 @@ export default function BudgetDashboard() {
           spent: spentAmount,
           budget: budgetAmount,
           percentage: Math.round(percentage),
-          icon: getCategoryIcon(categoryName)
+          icon: getCategoryIcon(categoryName),
+          categoryType: cat.categoryType || 'smart',
+          originalCategory: cat
         };
       })
       .filter(cat => cat.budget > 0)
       .sort((a, b) => b.spent - a.spent);
 
-    // Split into two groups: Dash Budges (left) and Traklet Categories (right)
-    const dashBudges = allCategories.slice(0, 3);
-    const trakletCategories = allCategories.slice(3, 6);
+    // Distribute categories evenly between left and right, alternating
+    // Show only first 4 categories initially (2 on left, 2 on right)
+    const dashBudges = [];
+    const trakletCategories = [];
+    
+    allCategories.forEach((cat, index) => {
+      if (index % 2 === 0) {
+        // Even indices go to left (Dash Budges)
+        dashBudges.push(cat);
+      } else {
+        // Odd indices go to right (Traklet Categories)
+        trakletCategories.push(cat);
+      }
+    });
 
-    return { dashBudges, trakletCategories };
+    const totalCategories = dashBudges.length + trakletCategories.length;
+    
+    // Limit display to first 4 categories (2 on each side)
+    const displayDashBudges = dashBudges.slice(0, 2);
+    const displayTrakletCategories = trakletCategories.slice(0, 2);
+    
+    return { 
+      dashBudges: displayDashBudges, 
+      trakletCategories: displayTrakletCategories, 
+      totalCategories,
+      allDashBudges: dashBudges,
+      allTrakletCategories: trakletCategories
+    };
   }, [categories, transactions, getDateRange]);
 
   // Latest expenses (recent transactions) - only from budget categories
@@ -1379,7 +1435,7 @@ export default function BudgetDashboard() {
       </motion.div>
 
       {/* Top Row Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-10 gap-x-2 gap-y-0 mb-0 items-start" style={{ gridAutoRows: 'min-content', alignContent: 'start' }}>
+      <div className="grid grid-cols-1 md:grid-cols-10 gap-x-2 gap-y-0 mb-0" style={{ gridAutoRows: 'min-content', alignItems: 'start', gridTemplateRows: 'min-content min-content' }}>
         {/* Merged Available Budget and Progress/Trend Card */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -1443,7 +1499,8 @@ export default function BudgetDashboard() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.3 }}
-          className="relative rounded-[24px] overflow-hidden md:col-span-5 md:col-start-6 md:row-start-1"
+          className="relative rounded-[24px] overflow-hidden md:col-span-5 md:col-start-6 md:row-start-1 md:self-start"
+          style={{ minHeight: 'auto', height: 'auto', maxHeight: 'none' }}
         >
           {/* Glass effect */}
           <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
@@ -1453,9 +1510,9 @@ export default function BudgetDashboard() {
           <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
           
           <Card className="relative z-10 bg-transparent border-0 shadow-none h-auto">
-            <CardContent className="p-6 flex flex-col">
+            <CardContent className="p-6 flex flex-col" style={{ height: '100%' }}>
               {/* Header */}
-              <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center justify-between mb-4 flex-shrink-0">
                 <div className="text-lg font-bold text-gray-900">Budget Categories</div>
                 <div className="flex items-center gap-2">
                   <button className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded-lg text-xs font-medium text-gray-700">
@@ -1467,8 +1524,18 @@ export default function BudgetDashboard() {
                 </div>
               </div>
 
-              {/* Two Column Layout */}
-              <div className="grid grid-cols-2 gap-4 flex-1">
+              {/* Two Column Layout - Show max 4 categories (2 per column), rest accessible via scroll */}
+              <div 
+                className={`grid grid-cols-2 gap-4 budget-categories-scroll`}
+                style={{
+                  maxHeight: budgetCategoriesData.totalCategories > 4 ? '380px' : 'auto',
+                  overflowY: budgetCategoriesData.totalCategories > 4 ? 'scroll' : 'visible',
+                  overflowX: 'hidden',
+                  scrollbarWidth: 'thin',
+                  scrollbarColor: '#8B5CF6 #F3F4F6',
+                  paddingRight: budgetCategoriesData.totalCategories > 4 ? '8px' : '0'
+                }}
+              >
                 {/* Left Column - Dasht Budges */}
                 <div className="space-y-3">
                   <div className="flex items-center gap-2 mb-2">
@@ -1478,12 +1545,14 @@ export default function BudgetDashboard() {
                     </button>
                   </div>
                   
-                  {budgetCategoriesData.dashBudges.length > 0 ? (
-                    budgetCategoriesData.dashBudges.map((cat, index) => {
+                  {budgetCategoriesData.allDashBudges && budgetCategoriesData.allDashBudges.length > 0 ? (
+                    budgetCategoriesData.allDashBudges.map((cat, index) => {
                       const Icon = cat.icon;
                       const spentFormatted = formatCurrency(cat.spent);
                       const budgetFormatted = cat.budget > 0 ? formatCurrency(cat.budget) : '$0';
                       const percentageText = cat.budget > 0 ? Math.round((cat.spent / cat.budget) * 100) : 0;
+                      const isDiscretionary = cat.categoryType === 'discretionary';
+                      const remaining = cat.budget - cat.spent;
                       
                       return (
                         <div key={index} className="bg-white/50 rounded-lg p-3 border border-gray-200">
@@ -1491,6 +1560,11 @@ export default function BudgetDashboard() {
                             <div className="flex items-center gap-2">
                               <Icon className="w-4 h-4 text-blue-400" />
                               <span className="text-sm font-medium text-gray-700">{cat.name}</span>
+                              {isDiscretionary ? (
+                                <span className="text-[10px] px-1.5 py-0.5 bg-purple-100 text-purple-700 rounded">Discretionary</span>
+                              ) : (
+                                <span className="text-[10px] px-1.5 py-0.5 bg-blue-100 text-blue-700 rounded">Smart</span>
+                              )}
                             </div>
                             <span className="text-xs font-semibold text-gray-900">{cat.percentage}%</span>
                           </div>
@@ -1502,7 +1576,9 @@ export default function BudgetDashboard() {
                       );
                     })
                   ) : (
-                    <div className="text-xs text-gray-500 p-3">No budget categories</div>
+                    (!budgetCategoriesData.allDashBudges || budgetCategoriesData.allDashBudges.length === 0) && (!budgetCategoriesData.allTrakletCategories || budgetCategoriesData.allTrakletCategories.length === 0) && (
+                      <div className="text-xs text-gray-500 p-3">No budget categories</div>
+                    )
                   )}
                 </div>
 
@@ -1516,12 +1592,16 @@ export default function BudgetDashboard() {
                     </button>
                   </div>
                   
-                  {budgetCategoriesData.trakletCategories.length > 0 ? (
-                    budgetCategoriesData.trakletCategories.map((cat, index) => {
+                  {budgetCategoriesData.allTrakletCategories && budgetCategoriesData.allTrakletCategories.length > 0 ? (
+                    budgetCategoriesData.allTrakletCategories.map((cat, index) => {
                       const Icon = cat.icon;
                       const spentFormatted = formatCurrency(cat.spent);
                       const spentAmount = cat.spent.toFixed(2);
+                      const budgetFormatted = cat.budget > 0 ? formatCurrency(cat.budget) : '$0';
+                      const percentageText = cat.budget > 0 ? Math.round((cat.spent / cat.budget) * 100) : 0;
                       const isLaptop = cat.name.toLowerCase().includes('laptop') || cat.name.toLowerCase().includes('computer');
+                      const isDiscretionary = cat.categoryType === 'discretionary';
+                      const remaining = cat.budget - cat.spent;
                       
                       return (
                         <div key={index} className="bg-white/50 rounded-lg p-3 border border-gray-200">
@@ -1539,6 +1619,11 @@ export default function BudgetDashboard() {
                                 <>
                                   <Icon className="w-4 h-4 text-purple-600" />
                                   <span className="text-sm font-medium text-gray-700">{cat.name}</span>
+                                  {isDiscretionary ? (
+                                    <span className="text-[10px] px-1.5 py-0.5 bg-purple-100 text-purple-700 rounded">Discretionary</span>
+                                  ) : (
+                                    <span className="text-[10px] px-1.5 py-0.5 bg-blue-100 text-blue-700 rounded">Smart</span>
+                                  )}
                                 </>
                               )}
                             </div>
@@ -1567,34 +1652,28 @@ export default function BudgetDashboard() {
                           ) : (
                             <>
                               <div className="text-xs font-semibold text-gray-900 mb-1">
-                                SW {spentAmount}
+                                {spentFormatted} / {budgetFormatted} ({percentageText}%)
                               </div>
                               <div className="flex items-center justify-between">
                                 <Progress value={cat.percentage} className="h-1.5 flex-1" />
-                                <div className="flex items-center gap-1 ml-2">
-                                  <User className="w-3 h-3 text-gray-600" />
-                                  <span className="text-xs text-gray-600">Grt Wicarl</span>
-                                </div>
                               </div>
                             </>
                           )}
                         </div>
                       );
                     })
-                  ) : (
-                    <div className="text-xs text-gray-500 p-3">No budget categories</div>
-                  )}
+                  ) : null}
                 </div>
               </div>
 
-              {/* Set a Goal Button */}
+              {/* Create a New Budget Button */}
               <div className="flex justify-end mt-4">
                 <Button 
                   className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 flex items-center gap-2"
-                  onClick={() => setShowGoalForm(true)}
+                  onClick={() => setShowBudgetModal(true)}
                 >
                   <Plus className="w-4 h-4" />
-                  Set a Goal
+                  Create a New Budget
                 </Button>
               </div>
             </CardContent>
@@ -1607,7 +1686,13 @@ export default function BudgetDashboard() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.8 }}
           className="relative rounded-[24px] overflow-hidden md:col-span-5 md:col-start-6 md:row-start-2 md:self-start"
-          style={{ marginTop: '1.5rem' }}
+          style={{ 
+            marginTop: '4rem', 
+            marginLeft: '-11rem',
+            position: 'relative',
+            top: 0,
+            transform: 'translateY(0)'
+          }}
         >
           {/* Glass effect */}
           <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
@@ -1617,16 +1702,16 @@ export default function BudgetDashboard() {
           <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
           
           <Card className="relative z-10 bg-transparent border-0 shadow-none h-full">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
+            <CardHeader className="flex flex-row items-center justify-between pb-1">
               <CardTitle className="text-lg font-bold text-gray-900">Financial Habits</CardTitle>
               <Button size="sm" variant="outline" className="text-xs">
                 + Create New Category
               </Button>
             </CardHeader>
-            <CardContent className="space-y-3">
-              <div className="text-xs font-semibold text-gray-600">Current</div>
-              <div className="flex items-start gap-4">
-                <div className="w-20 h-20 flex-shrink-0">
+            <CardContent className="space-y-2 pt-2">
+              <div className="text-base font-semibold text-gray-600">Current</div>
+              <div className="flex items-start gap-8">
+                <div className="w-24 h-24 flex-shrink-0">
                   <CircularProgressbarWithChildren
                     value={65}
                     styles={{
@@ -1635,55 +1720,55 @@ export default function BudgetDashboard() {
                     }}
                   >
                     <div className="text-center">
-                      <div className="text-[10px] font-semibold text-gray-900">$14.60</div>
-                      <div className="text-[10px] text-gray-500">of $901</div>
-                      <div className="text-[10px] text-gray-600 mt-0.5">Toewe 22</div>
+                      <div className="text-xs font-semibold text-gray-900">$14.60</div>
+                      <div className="text-xs text-gray-500">of $901</div>
+                      <div className="text-xs text-gray-600 mt-0.5">Toewe 22</div>
                     </div>
                   </CircularProgressbarWithChildren>
                 </div>
                 <div className="flex-1 min-w-0">
-                  <div className="text-xs font-semibold text-gray-900 mb-1">LATE NIGHTS &gt; DELIVERY &gt; $11.2MO</div>
-                  <div className="flex items-start gap-2 mb-1">
+                  <div className="text-sm font-semibold text-gray-900 mb-0.5">LATE NIGHTS &gt; DELIVERY &gt; $11.2MO</div>
+                  <div className="flex items-start gap-0 mb-0.5">
                     <div className="flex-1">
-                      <div className="text-[9px] text-gray-600 mb-1">Cashflow Insights &amp; Actions</div>
-                      <Button className="bg-purple-600 hover:bg-purple-700 text-white text-[10px] px-2 py-1 h-auto whitespace-nowrap mb-1">
+                      <div className="text-xs text-gray-600 mb-0.5">Cashflow Insights &amp; Actions</div>
+                      <Button className="bg-purple-600 hover:bg-purple-700 text-white text-xs px-2 py-0.5 h-auto whitespace-nowrap mb-0.5">
                         AI Suggestion #: Reduce by 20%
                       </Button>
-                      <div className="mt-1">
-                        <div className="text-[9px] font-semibold text-gray-600 mb-0.5">BEST ACTION</div>
-                        <div className="text-[10px] font-medium text-gray-900">Investing Goal</div>
+                      <div className="mt-0.5">
+                        <div className="text-xs font-semibold text-gray-600 mb-0.5">BEST ACTION</div>
+                        <div className="text-sm font-medium text-gray-900">Investing Goal</div>
                       </div>
                     </div>
                     {/* Calendar - Beside Cashflow section */}
-                    <div className="flex-shrink-0 -mt-2">
+                    <div className="flex-shrink-0 -mt-2 -ml-4">
                       <DatePicker.Root
                         inline
                         defaultValue={[parseDate(new Date())]}
                         timeZone={Intl.DateTimeFormat().resolvedOptions().timeZone}
                       >
-                        <DatePicker.Content className="bg-transparent border-0 shadow-none rounded-[20px] p-2.5 w-auto">
+                        <DatePicker.Content className="bg-transparent border-0 shadow-none rounded-[20px] pt-1.5 pr-1.5 pb-1.5 pl-0 w-auto -ml-4">
                           <DatePicker.View view="day">
                             <DatePicker.Context>
                               {(api) => (
                                 <>
-                                  <DatePicker.ViewControl className="flex items-center justify-between mb-2">
-                                    <DatePicker.PrevTrigger className="p-1 hover:bg-purple-50 rounded-md transition-colors text-slate-700">
-                                      <ChevronLeftIcon className="w-3.5 h-3.5" />
+                                  <DatePicker.ViewControl className="flex items-center justify-between mb-1">
+                                    <DatePicker.PrevTrigger className="p-0.5 hover:bg-purple-50 rounded-md transition-colors text-slate-700">
+                                      <ChevronLeftIcon className="w-3 h-3" />
                                     </DatePicker.PrevTrigger>
-                                    <DatePicker.ViewTrigger className="text-xs font-medium text-slate-800 hover:bg-purple-50 px-2.5 py-1 rounded-md transition-colors">
+                                    <DatePicker.ViewTrigger className="text-xs font-medium text-slate-800 hover:bg-purple-50 px-2 py-0.5 rounded-md transition-colors">
                                       <DatePicker.RangeText />
                                     </DatePicker.ViewTrigger>
-                                    <DatePicker.NextTrigger className="p-1 hover:bg-purple-50 rounded-md transition-colors text-slate-700">
-                                      <ChevronRightIcon className="w-3.5 h-3.5" />
+                                    <DatePicker.NextTrigger className="p-0.5 hover:bg-purple-50 rounded-md transition-colors text-slate-700">
+                                      <ChevronRightIcon className="w-3 h-3" />
                                     </DatePicker.NextTrigger>
                                   </DatePicker.ViewControl>
-                                  <DatePicker.Table className="w-full border-separate border-spacing-y-1">
+                                  <DatePicker.Table className="w-full border-separate border-spacing-y-0.5">
                                     <DatePicker.TableHead>
                                       <DatePicker.TableRow>
                                         {api.weekDays.map((weekDay, id) => (
                                           <DatePicker.TableHeader
                                             key={id}
-                                            className="text-[10px] font-medium text-slate-600 h-6 text-center"
+                                            className="text-[10px] font-medium text-slate-600 h-5 text-center"
                                           >
                                             {weekDay.narrow}
                                           </DatePicker.TableHeader>
@@ -1737,12 +1822,12 @@ export default function BudgetDashboard() {
                                               >
                                                 {day && isCurrentMonth ? (
                                                   <DatePicker.TableCellTrigger
-                                                    className="relative w-full h-7 text-[11px] text-slate-800 hover:bg-purple-50 transition-colors cursor-pointer data-selected:bg-purple-600 data-selected:text-white rounded-lg flex items-center justify-center font-medium data-today:after:content-[''] data-today:after:absolute data-today:after:bottom-0.5 data-today:after:w-1.5 data-today:after:h-1.5 data-today:after:bg-slate-800 data-today:after:rounded-full data-selected:data-today:after:bg-white"
+                                                    className="relative w-full h-6 text-[10px] text-slate-800 hover:bg-purple-50 transition-colors cursor-pointer data-selected:bg-purple-600 data-selected:text-white rounded-lg flex items-center justify-center font-medium data-today:after:content-[''] data-today:after:absolute data-today:after:bottom-0.5 data-today:after:w-1 data-today:after:h-1 data-today:after:bg-slate-800 data-today:after:rounded-full data-selected:data-today:after:bg-white"
                                                   >
                                                     {day.day}
                                                   </DatePicker.TableCellTrigger>
                                                 ) : (
-                                                  <div className="relative w-full h-7 flex items-center justify-center">
+                                                  <div className="relative w-full h-6 flex items-center justify-center">
                                                   </div>
                                                 )}
                                               </DatePicker.TableCell>
@@ -1771,7 +1856,14 @@ export default function BudgetDashboard() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.4 }}
-          className="relative rounded-[24px] overflow-hidden md:col-span-5 md:col-start-1 -mt-24"
+          className="relative rounded-[24px] overflow-hidden md:col-span-5 md:col-start-1 md:row-start-2 md:self-start"
+          style={{
+            clipPath: 'polygon(0 0, 100% 0, 100% 45%, calc(100% - 200px) 45%, calc(100% - 200px) 100%, 0 100%)',
+            marginTop: '-15rem',
+            position: 'relative',
+            top: 0,
+            transform: 'translateY(0)'
+          }}
         >
           {/* Glass effect */}
           <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
@@ -1860,9 +1952,10 @@ export default function BudgetDashboard() {
                 </div>
 
                 {/* Bottom Left: Spending vs Income Chart - Creates L-shape by only occupying left column */}
-                <div className="col-span-1">
-                  <div className="text-sm font-bold text-gray-900 mb-2">Spending vs. Income</div>
-                  <ResponsiveContainer width="100%" height={180}>
+                <div className="col-span-1 mb-8">
+                  <div className="text-sm font-bold text-gray-900 mb-8">Spending vs. Income</div>
+                  <div className="-mx-4">
+                    <ResponsiveContainer width="100%" height={240}>
                     <BarChart data={spendingVsIncomeData}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                       <XAxis 
@@ -1887,6 +1980,7 @@ export default function BudgetDashboard() {
                       <Bar dataKey="spending" fill="#3b82f6" radius={[4, 4, 0, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
+                  </div>
                 </div>
               </div>
             </CardContent>
@@ -1902,6 +1996,8 @@ export default function BudgetDashboard() {
         onSaveBudget={handleSaveBudget}
         onDeleteBudget={handleDeleteBudget}
         budgetId={budget?.id || null}
+        onAddCategory={handleCategoryAdded}
+        onDeleteCategory={handleCategoryDeleted}
       />
 
       {/* Goal Creation Form Modal */}

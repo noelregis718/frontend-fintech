@@ -8,13 +8,14 @@ import { useTransactions } from "../hooks/useTransactions";
 import { useBills } from "../hooks/useBills";
 import { motion } from "framer-motion";
 import { Loader2, AlertCircle, TrendingUp, ArrowUpRight, ArrowDownRight, Clock, CheckCircle2, XCircle } from "lucide-react";
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, PolarAngleAxis, PolarGrid, Radar, RadarChart } from "recharts";
+import { ResponsiveContainer, BarChart, Bar, AreaChart, Area, XAxis, YAxis, Tooltip, PolarAngleAxis, PolarGrid, Radar, RadarChart } from "recharts";
 import BasicDatePicker from "../components/ui/calendar-1";
 import { AnimatedRadialChart } from "../components/ui/animated-radial-chart";
 import { SavingsGraph } from "../components/ui/savings-graph";
 import { Chart, ChartTooltip, ChartTooltipContent } from "../components/ui/radar-chart";
 import { getTransactionAmountAbs, isDebitTransaction, isTransferTransaction, isCreditTransaction } from "../utils/transactionClassification";
 import { format } from "date-fns";
+import { useNavigate } from "react-router-dom";
 
 // Helper to format currency safely
 const formatCurrency = (value) => {
@@ -408,218 +409,407 @@ const HeroCashFlowChart = ({ forecastData }) => {
   );
 };
 
-const GoalsAndSavings = ({ goals, transactions, forecastData, bills }) => {
+const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) => {
+  const navigate = useNavigate();
   const activeGoals = goals || [];
 
-  const monthlySavings = useMemo(() => {
-    if (!transactions || !transactions.length) return 0;
-    const now = new Date();
-    const month = now.getMonth();
-    const year = now.getFullYear();
-    return transactions
-      .filter((t) => {
-        const d = new Date(t.date || t.posted_at || t.created_at);
-        if (Number.isNaN(d.getTime())) return false;
-        return d.getMonth() === month && d.getFullYear() === year && Number(t.amount || 0) > 0;
-      })
-      .reduce((sum, t) => sum + Math.abs(Number(t.amount || 0)), 0);
-  }, [transactions]);
+  // Calculate savings percentage from goals
+  const savingsPercentage = useMemo(() => {
+    if (!activeGoals.length) return 0;
+    const totalProgress = activeGoals.reduce((sum, goal) => sum + (goal.progress_percent || 0), 0);
+    return Math.round(totalProgress / activeGoals.length);
+  }, [activeGoals]);
 
-  // Graph data: use forecasted savings contributions (raw dollar values).
-  const savingsGraphData = useMemo(() => {
+  // Calculate days until next goal milestone
+  const daysUntilMilestone = useMemo(() => {
+    if (!activeGoals.length) return 0;
+    const closestGoal = activeGoals.reduce((closest, goal) => {
+      const progress = goal.progress_percent || 0;
+      const remaining = 100 - progress;
+      return remaining < (closest.remaining || 100) ? { ...goal, remaining } : closest;
+    }, { remaining: 100 });
+    return Math.round(closestGoal.remaining / 10); // Rough estimate: 10% per day
+  }, [activeGoals]);
+
+  // Graph data for Predictive Velocity: Cash flow over next 30 days
+  const predictiveVelocityData = useMemo(() => {
     const baseForecast = forecastData?.forecasts?.base || {};
-    const projections =
-      baseForecast.projections || baseForecast.forecast || forecastData?.forecast || [];
+    const forecastPoints = baseForecast.forecast || baseForecast.projections || forecastData?.forecast || [];
+    const allTransactions = transactions || [];
+    
+    console.log('🔍 Cash Flow Velocity - Forecast points:', forecastPoints.length);
+    console.log('🔍 Cash Flow Velocity - Transactions:', allTransactions.length);
 
-    if (Array.isArray(projections) && projections.length) {
-      const rawValues = projections.map((p) =>
-        Number(p.breakdown?.savingsContributions ?? 0)
-      );
-
-      const max = Math.max(...rawValues);
-      if (max > 0) {
-        return rawValues;
+    const now = new Date();
+    now.setHours(0, 0, 0, 0);
+    const data = [];
+    
+    // Generate 30 days of cash flow data
+    for (let i = 0; i < 30; i++) {
+      const date = new Date(now);
+      date.setDate(date.getDate() + i);
+      date.setHours(0, 0, 0, 0);
+      
+      // Find forecast point for this date
+      let forecastPoint = null;
+      if (Array.isArray(forecastPoints) && forecastPoints.length > 0) {
+        forecastPoint = forecastPoints.find((p) => {
+          const pointDate = new Date(p.date || p.startDate || p.periodStart || p.periodDate);
+          if (Number.isNaN(pointDate.getTime())) return false;
+          pointDate.setHours(0, 0, 0, 0);
+          return pointDate.getTime() === date.getTime();
+        });
       }
+      
+      // Calculate cash flow for this day
+      let income = 0;
+      let expenses = 0;
+      let netCashFlow = 0;
+      
+      if (forecastPoint) {
+        income = Number(forecastPoint.income || forecastPoint.inflow || 0);
+        expenses = Number(forecastPoint.expenses || forecastPoint.outflow || 0);
+        netCashFlow = Number(forecastPoint.netCashFlow || forecastPoint.net || income - expenses);
+      } else {
+        // Fallback: estimate from historical transactions for this day of week
+        const dayOfWeek = date.getDay();
+        const dayName = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][dayOfWeek];
+        
+        // Get average income/expenses for this day of week from last 4 weeks
+        const fourWeeksAgo = new Date(date);
+        fourWeeksAgo.setDate(fourWeeksAgo.getDate() - 28);
+        
+        const historicalTx = allTransactions.filter((tx) => {
+          const txDate = new Date(tx.date || tx.createdAt);
+          if (Number.isNaN(txDate.getTime())) return false;
+          return txDate >= fourWeeksAgo && txDate < date && txDate.getDay() === dayOfWeek;
+        });
+        
+        const dayIncome = historicalTx
+          .filter(tx => isCreditTransaction(tx) && !isTransferTransaction(tx))
+          .reduce((sum, tx) => sum + getTransactionAmountAbs(tx), 0);
+        
+        const dayExpenses = historicalTx
+          .filter(tx => isDebitTransaction(tx) && !isTransferTransaction(tx))
+          .reduce((sum, tx) => sum + getTransactionAmountAbs(tx), 0);
+        
+        const weekCount = Math.max(1, Math.floor(historicalTx.length / 7));
+        income = weekCount > 0 ? dayIncome / weekCount : 0;
+        expenses = weekCount > 0 ? dayExpenses / weekCount : 0;
+        netCashFlow = income - expenses;
+      }
+      
+      // Format date for display
+      const dateLabel = format(date, "MMM d");
+      const fullDateLabel = format(date, "EEEE, MMM d, yyyy");
+      
+      data.push({
+        day: i + 1,
+        income: income,
+        expenses: expenses,
+        netCashFlow: netCashFlow,
+        amount: netCashFlow, // Use net cash flow as the main amount
+        amountInK: Math.abs(netCashFlow) / 1000, // Convert to thousands for chart display (use abs for scaling)
+        date: date.toISOString(),
+        dateLabel: dateLabel,
+        fullDateLabel: fullDateLabel,
+        isToday: i === 0,
+        isWeekend: date.getDay() === 0 || date.getDay() === 6
+      });
     }
+    
+    // Debug: Log cash flow summary
+    const totalNet = data.reduce((sum, d) => sum + d.netCashFlow, 0);
+    const avgDaily = totalNet / 30;
+    console.log('🔍 Cash Flow Velocity - Total net cash flow (30 days):', formatCurrency(totalNet));
+    console.log('🔍 Cash Flow Velocity - Average daily:', formatCurrency(avgDaily));
+    
+    return data;
+  }, [forecastData, transactions]);
 
-    // No savings data available
-    return null;
-  }, [forecastData]);
 
-  // Predictive velocity: how strong and consistent savings look in the forecast.
-  const predictiveVelocityScore = useMemo(() => {
-    const baseForecast = forecastData?.forecasts?.base || {};
-    const projections =
-      baseForecast.projections || baseForecast.forecast || forecastData?.forecast || [];
+  // Calculate average daily cash flow
+  const averageDailyCashFlow = useMemo(() => {
+    if (!predictiveVelocityData || predictiveVelocityData.length === 0) return 0;
+    const total = predictiveVelocityData.reduce((sum, d) => sum + d.netCashFlow, 0);
+    return total / predictiveVelocityData.length;
+  }, [predictiveVelocityData]);
 
-    if (!Array.isArray(projections) || !projections.length) return 0;
+  // Calculate change percentage (compare first half vs second half)
+  const cashFlowChange = useMemo(() => {
+    if (!predictiveVelocityData || predictiveVelocityData.length < 2) return 0;
+    const mid = Math.floor(predictiveVelocityData.length / 2);
+    const firstHalf = predictiveVelocityData.slice(0, mid).reduce((sum, d) => sum + d.netCashFlow, 0) / mid;
+    const secondHalf = predictiveVelocityData.slice(mid).reduce((sum, d) => sum + d.netCashFlow, 0) / (predictiveVelocityData.length - mid);
+    if (firstHalf === 0) return 0;
+    return Math.round(((secondHalf - firstHalf) / Math.abs(firstHalf)) * 100);
+  }, [predictiveVelocityData]);
 
-    let totalIncome = 0;
-    let totalSavings = 0;
+  // Calculate total net cash flow for next 30 days
+  const next30DaysCashFlow = useMemo(() => {
+    if (!predictiveVelocityData || predictiveVelocityData.length === 0) return 0;
+    return predictiveVelocityData.reduce((sum, d) => sum + d.netCashFlow, 0);
+  }, [predictiveVelocityData]);
 
-    projections.forEach((p) => {
-      totalIncome += Number(p.predictedIncome ?? p.income ?? 0);
-      totalSavings += Number(p.breakdown?.savingsContributions ?? 0);
-    });
-
-    if (totalIncome <= 0 || totalSavings <= 0) return 0;
-
-    const ratio = totalSavings / totalIncome; // 0–1+ range
-    return Math.max(0, Math.min(100, Math.round(ratio * 100)));
-  }, [forecastData]);
-
-  // 12-month savings (or loss) projection based on current net cash flow.
-  const twelveMonthSavingsChange = useMemo(() => {
-    const baseForecast = forecastData?.forecasts?.base || {};
-    const summary = baseForecast.summary || forecastData?.summary || {};
-    const netCashFlow = Number(summary.netCashFlow ?? summary.net_change ?? 0);
-
-    // Interpret positive net cash flow as "saving" and negative as "losing".
-    if (!Number.isFinite(netCashFlow) || netCashFlow === 0) return 0;
-
-    return Math.round(netCashFlow * 12);
-  }, [forecastData]);
-
-  const twelveMonthSavingsMessage = useMemo(() => {
-    if (!twelveMonthSavingsChange) {
-      return "At your current saving rate, you're roughly flat over the next 12 months.";
-    }
-
-    const absAmount = Math.abs(twelveMonthSavingsChange);
-    const formatted = formatCurrency(absAmount);
-
-    if (twelveMonthSavingsChange > 0) {
-      return `At your current saving rate, you'll add ${formatted} over the next 12 months.`;
-    }
-
-    return `At your current saving rate, you'll lose ${formatted} over the next 12 months.`;
-  }, [twelveMonthSavingsChange]);
-
-  // Bills density over the next 30 days: how many bills are clustered soon.
-  const billsDensityScore = useMemo(() => {
-    const allBills = bills || [];
-    if (!allBills.length) return 0;
-
-    const now = new Date();
-    const in30 = new Date(now);
-    in30.setDate(in30.getDate() + 30);
-
-    const upcoming = allBills.filter((b) => {
-      const d = new Date(b.due_date || b.dueDate || b.date);
-      if (Number.isNaN(d.getTime())) return false;
-      return d >= now && d <= in30;
-    });
-
-    if (!upcoming.length) return 0;
-
-    // Simple density metric: more upcoming bills in the next 30 days -> higher score.
-    const density = upcoming.length / 10; // 10 bills ~ score 100
-    return Math.max(0, Math.min(100, Math.round(density * 100)));
-  }, [bills]);
+  const next30DaysMessage = useMemo(() => {
+    const totalNet = next30DaysCashFlow;
+    const formatted = formatCurrency(Math.abs(totalNet));
+    const isPositive = totalNet >= 0;
+    
+    return isPositive 
+      ? `Projected net cash flow: +${formatted} over the next 30 days`
+      : `Projected net cash flow: -${formatted} over the next 30 days`;
+  }, [next30DaysCashFlow]);
 
   return (
-    <div className="flex flex-col gap-4 h-full w-full">
-      {/* Active Goals - enhanced glossy tile */}
-      <div className="flex-1 relative rounded-[24px] overflow-hidden min-w-0">
-        {/* Enhanced glossy / frosted glass effect */}
-        <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-        <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[24px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
+    <div className="relative rounded-[24px] overflow-hidden min-w-0 h-full">
+      {/* Enhanced glossy / frosted glass effect */}
+      <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+      <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[24px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
 
-        <Card className="relative z-10 bg-transparent border-0 shadow-none h-full">
-          <CardHeader className="pb-2 px-5 pt-5">
-            <CardTitle className="text-gray-600 text-xl font-medium">
-              Active Goals
-            </CardTitle>
-            <div className="text-[10px] font-medium text-slate-400">Savings Insights</div>
-          </CardHeader>
-          <CardContent className="space-y-3 px-5 pb-5">
-          {activeGoals.length === 0 ? (
-            <p className="text-[11px] text-slate-500">No active goals.</p>
-          ) : (
-            activeGoals.slice(0, 2).map((goal) => (
-              <div key={goal.id || goal._id} className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-purple-50 text-sm shrink-0">
-                      {goal.name?.toLowerCase().includes('internet') ? '🌐' : '💰'}
-                    </div>
-                    <div className="min-w-0">
-                      <div className="text-[11px] font-bold text-slate-800 truncate max-w-[120px]">
-                        {goal.name || goal.title}
-                      </div>
-                      <div className="text-[9px] font-medium text-slate-400">
-                        {formatCurrency(goal.monthly_contribution || 0)}/mo
-                      </div>
-                    </div>
-                  </div>
-                  <span className="text-[10px] font-black text-slate-800 shrink-0">+{Math.round(goal.progress_percent || 0)}%</span>
-                </div>
-                <div className="h-1 w-full rounded-full bg-slate-100 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-purple-500"
-                    style={{ width: `${Math.min(100, goal.progress_percent || 0)}%` }}
-                  />
-                </div>
-              </div>
-            ))
-          )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Savings Engine - enhanced glossy tile */}
-      <div className="flex-1 relative rounded-[24px] overflow-hidden min-w-0">
-        {/* Enhanced glossy / frosted glass effect */}
-        <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-        <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[24px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
-
-        <Card className="relative z-10 bg-transparent border-0 shadow-none h-full">
-          <CardHeader className="pb-2 px-5 pt-5">
-            <CardTitle className="text-gray-600 text-xl font-medium">
-              Savings Engine
-            </CardTitle>
-          </CardHeader>
-          {/* Keep graph near the top; push velocity section toward the bottom of this tile */}
-          <CardContent className="px-5 pb-1 h-full flex flex-col space-y-3 mt-1">
-          <div className="h-12 w-full rounded-lg bg-purple-50/50 flex items-center justify-center overflow-hidden relative">
-              {savingsGraphData && savingsGraphData.some((v) => Number(v) > 0) ? (
-                <SavingsGraph width={120} height={40} data={savingsGraphData} />
-              ) : (
-                <div className="text-[10px] text-slate-400 text-center px-2">
-                  No savings done yet this month. Once you start saving, this graph will show your savings pattern.
-                </div>
-              )}
-          </div>
-          
-            {/* Velocity block is anchored at the bottom of the content area */}
-            <div className="space-y-2 mt-auto pt-3">
-              <div className="flex flex-col gap-0.5">
-                <span className="text-[10px] font-semibold text-slate-700 mb-1">
-                  Predictive Velocity
-                </span>
-                <span className="text-[9px] text-slate-400 mb-1">
-                  Bills density (next 30 days)
-                </span>
-              </div>
-            <div className="h-1 w-full rounded-full bg-slate-100">
-                <div
-                  className="h-full rounded-full bg-purple-500 transition-all"
-                  style={{ width: `${Math.max(5, billsDensityScore)}%` }}
-                />
-              </div>
-              <div className="text-[9px] text-slate-500 mt-7 mb-1">
-                {twelveMonthSavingsMessage}
+      <Card className="relative z-10 bg-transparent border-0 shadow-none h-full">
+        <CardHeader className="pb-2 px-5 pt-5">
+          <CardTitle className="text-gray-600 text-base font-medium">
+            Savings & Goals Overview
+          </CardTitle>
+          <div className="text-[10px] font-medium text-slate-400 mb-16">Savinge Insights</div>
+        </CardHeader>
+        <CardContent className="space-y-4 px-5 pb-5">
+          {/* Savings Section */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between mb-4">
+              <span className="text-sm font-semibold text-gray-900">Savings</span>
+              <span className="text-xs font-semibold text-gray-900">${daysUntilMilestone} DAYS</span>
+            </div>
+            <div className="h-2 w-full rounded-full bg-gray-200 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-purple-500 transition-all"
+                style={{ width: `${Math.min(100, savingsPercentage)}%` }}
+              />
+            </div>
+            <div className="text-xs text-gray-600">
+              Current savings yets {savingsPercentage.toFixed(2)}%
             </div>
           </div>
-          </CardContent>
-        </Card>
-      </div>
+
+          {/* Predictive Velocity Section */}
+          <div className="space-y-3">
+            <div className="flex flex-col gap-0.5 mb-8">
+              <span className="text-sm font-semibold text-gray-900">
+                Predictive Velocity
+              </span>
+              <span className="text-xs text-slate-400">
+                Cash Flow (next 30 days)
+              </span>
+            </div>
+            
+            {/* Interactive Predictive Velocity Chart with Smart Hover Effects */}
+            <div className="h-56 w-full relative -ml-6 mt-4 mb-0">
+              {loading ? (
+                <div className="w-full h-full flex items-center justify-center">
+                  <Loader2 className="w-4 h-4 animate-spin text-purple-500" />
+                </div>
+              ) : predictiveVelocityData && predictiveVelocityData.length > 0 ? (
+                (() => {
+                  // Calculate min and max for Y-axis to handle negative values
+                  const allValues = predictiveVelocityData.map(d => d.netCashFlow);
+                  const minValue = Math.min(...allValues, 0);
+                  const maxValue = Math.max(...allValues, 0);
+                  const absMax = Math.max(Math.abs(minValue), Math.abs(maxValue));
+                  
+                  // Normalize data for chart (use absolute value for display, but keep sign for tooltip)
+                  const chartData = predictiveVelocityData.map(d => ({
+                    ...d,
+                    // For chart display, use absolute value scaled to thousands
+                    amountInK: Math.abs(d.netCashFlow) / 1000,
+                    // Keep original for tooltip
+                    isPositive: d.netCashFlow >= 0
+                  }));
+                  
+                  return (
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart
+                        data={chartData}
+                        margin={{ top: 10, right: 15, left: 30, bottom: 15 }}
+                      >
+                        <defs>
+                          <linearGradient id="predictiveVelocityGradient" x1="0" y1="0" x2="0" y2="1">
+                            <stop offset="0%" stopColor="#8B5CF6" stopOpacity={0.4} />
+                            <stop offset="100%" stopColor="#8B5CF6" stopOpacity={0} />
+                          </linearGradient>
+                          <filter id="glow">
+                            <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+                            <feMerge>
+                              <feMergeNode in="coloredBlur"/>
+                              <feMergeNode in="SourceGraphic"/>
+                            </feMerge>
+                          </filter>
+                        </defs>
+                        <XAxis
+                          dataKey="dateLabel"
+                          tickLine={true}
+                          axisLine={true}
+                          tick={{ fontSize: 10, fill: '#64748b', fontWeight: 500 }}
+                          interval={Math.floor(chartData.length / 6)} // Show ~6 labels
+                          angle={-45}
+                          textAnchor="end"
+                          height={50}
+                          stroke="#cbd5e1"
+                        />
+                        <YAxis
+                          tickLine={true}
+                          axisLine={true}
+                          tick={{ fontSize: 10, fill: '#64748b', fontWeight: 500 }}
+                          tickFormatter={(value) => {
+                            // Convert from thousands back to actual value and format
+                            const actualValue = value * 1000;
+                            if (Math.abs(actualValue) >= 1000) {
+                              return `$${(actualValue / 1000).toFixed(1)}k`;
+                            }
+                            return `$${Math.round(actualValue)}`;
+                          }}
+                          domain={[0, 'dataMax']}
+                          stroke="#cbd5e1"
+                          label={{ 
+                            value: 'Cash Flow ($)', 
+                            angle: -90, 
+                            position: 'insideLeft',
+                            style: { textAnchor: 'middle', fontSize: 11, fill: '#64748b', fontWeight: 500 }
+                          }}
+                        />
+                        <Tooltip
+                          cursor={{ fill: "rgba(148, 163, 184, 0.08)" }}
+                          content={({ active, payload }) => {
+                            if (!active || !payload || !payload.length) return null;
+                            const data = payload[0].payload;
+                            const isPositive = data.netCashFlow >= 0;
+                            
+                            return (
+                              <div className="rounded-lg border border-purple-200/80 bg-white/98 backdrop-blur-md p-2 shadow-xl shadow-purple-500/20 min-w-[160px] max-w-[200px]">
+                                {/* Date Header */}
+                                <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-purple-100">
+                                  <div className="text-[9px] font-semibold text-purple-700 uppercase tracking-tight">
+                                    {data.dateLabel}
+                                  </div>
+                                  {data.isToday && (
+                                    <span className="px-1.5 py-0.5 rounded-full bg-purple-100 text-[8px] font-medium text-purple-700">
+                                      Today
+                                    </span>
+                                  )}
+                                </div>
+                                
+                                {/* Net Cash Flow */}
+                                <div className="flex items-center gap-1.5 mb-1.5">
+                                  <div className={`w-2 h-2 rounded-full ${isPositive ? 'bg-emerald-500' : 'bg-rose-500'}`}></div>
+                                  <div className={`text-sm font-bold ${isPositive ? 'text-emerald-700' : 'text-rose-700'}`}>
+                                    {formatCurrency(data.netCashFlow)}
+                                  </div>
+                                </div>
+                                
+                                {/* Income and Expenses Breakdown */}
+                                <div className="space-y-1 mt-1.5 pt-1.5 border-t border-purple-100">
+                                  <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-1">
+                                      <div className="w-1.5 h-1.5 rounded-full bg-emerald-400"></div>
+                                      <span className="text-[9px] font-medium text-slate-600">Income</span>
+                                    </div>
+                                    <span className="text-[9px] font-bold text-emerald-700">
+                                      {formatCurrency(data.income)}
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center justify-between">
+                                    <div className="flex items-center gap-1">
+                                      <div className="w-1.5 h-1.5 rounded-full bg-rose-400"></div>
+                                      <span className="text-[9px] font-medium text-slate-600">Expenses</span>
+                                    </div>
+                                    <span className="text-[9px] font-bold text-rose-700">
+                                      {formatCurrency(data.expenses)}
+                                    </span>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          }}
+                        />
+                        <Area
+                          type="monotone"
+                          dataKey="amountInK"
+                          stroke="#8B5CF6"
+                          strokeWidth={3}
+                          fill="url(#predictiveVelocityGradient)"
+                          dot={false}
+                          activeDot={{ 
+                            r: 6, 
+                            fill: '#8B5CF6', 
+                            stroke: '#fff', 
+                            strokeWidth: 3,
+                            filter: 'url(#glow)',
+                            style: { transition: 'all 0.3s ease' }
+                          }}
+                          animationDuration={300}
+                        />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  );
+                })()
+              ) : (
+                <div className="w-full h-full flex flex-col items-center justify-center text-xs text-slate-400 gap-1">
+                  <div>No cash flow data available</div>
+                  <div className="text-[10px] text-slate-300">Forecast data will appear here</div>
+                </div>
+              )}
+              
+              {/* Custom scrollbar and tooltip animation styles */}
+              <style>{`
+                .custom-scrollbar::-webkit-scrollbar {
+                  width: 4px;
+                }
+                .custom-scrollbar::-webkit-scrollbar-track {
+                  background: transparent;
+                }
+                .custom-scrollbar::-webkit-scrollbar-thumb {
+                  background: #c4b5fd;
+                  border-radius: 2px;
+                }
+                .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+                  background: #a78bfa;
+                }
+                @keyframes tooltipFadeIn {
+                  from {
+                    opacity: 0;
+                    transform: scale(0.95) translateY(-5px);
+                  }
+                  to {
+                    opacity: 1;
+                    transform: scale(1) translateY(0);
+                  }
+                }
+              `}</style>
+            </div>
+            
+            {/* Spacer div for spacing after graph */}
+            <div style={{ height: '0' }}></div>
+            
+            <div className="text-xs text-gray-600 -mt-4">
+              {next30DaysMessage}
+            </div>
+            
+            {/* Spacer div for spacing */}
+            <div style={{ height: '0.5rem' }}></div>
+            
+            {/* Set a Goal Button */}
+            <button
+              onClick={() => navigate('/goals')}
+              className="w-full py-1.5 px-4 bg-purple-100 hover:bg-purple-200 text-purple-700 font-medium text-xs rounded-lg transition-colors"
+            >
+              Set a Goal
+            </button>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 };
@@ -1496,4 +1686,5 @@ export default function NewCashFlow() {
     </PageWrapper>
   );
 }
+
 

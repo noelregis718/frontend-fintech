@@ -41,6 +41,7 @@ export function BudgetAdjustmentModal({
   onDeleteBudget,
   budgetId = null,
   onAddCategory = null,
+  onDeleteCategory = null,
   className = "" 
 }) {
   const [budgetAmount, setBudgetAmount] = useState(currentBudget ?? 0);
@@ -321,6 +322,11 @@ export function BudgetAdjustmentModal({
           return catId !== deletingCategoryId;
         }));
         
+        // Call parent callback to refresh page after deleting category
+        if (onDeleteCategory) {
+          await onDeleteCategory();
+        }
+        
         // Reset and close modal
         setDeletingCategoryId(null);
         setShowDeleteCategoryConfirm(false);
@@ -436,6 +442,11 @@ export function BudgetAdjustmentModal({
         
         setFetchedCategories(prev => [...prev, addedCategory]);
         
+        // Call parent callback to refresh categories in the main component
+        if (onAddCategory) {
+          await onAddCategory();
+        }
+        
         // Reset form and close modal
         setNewCategory({
           name: '',
@@ -501,7 +512,7 @@ export function BudgetAdjustmentModal({
         >
           {/* Header */}
           <div className="px-6 py-4 border-b border-gray-200">
-            <h2 className="text-2xl font-bold text-gray-900">Adjust Budget</h2>
+            <h2 className="text-2xl font-bold text-gray-900">Set a Budget</h2>
           </div>
 
           {/* Content */}
@@ -788,7 +799,7 @@ export function BudgetAdjustmentModal({
                   ) : (
                     <>
                       <Save className="w-4 h-4 mr-2" />
-                      Submit
+                      Set a Budget
                     </>
                   )}
                 </Button>
