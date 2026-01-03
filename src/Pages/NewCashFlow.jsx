@@ -221,8 +221,14 @@ const CashFlowKPIStripNew = ({ forecastData }) => {
   }, [estimatedSavings]);
 
   return (
-    <Card className="mb-6 border-purple-100 rounded-[24px] bg-gradient-to-r from-purple-50/80 via-white/80 to-indigo-50/80 shadow-md shadow-purple-100/60 backdrop-blur-xl">
-      <CardContent className="flex flex-col items-stretch justify-between gap-2 px-4 py-3 md:flex-row md:items-center md:px-4 md:py-3 md:gap-10">
+    <div className="mb-6 relative rounded-[24px] overflow-hidden border border-gray-300">
+      {/* Shiny effect overlay */}
+      <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+      <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+      
+      <Card className="relative z-10 bg-transparent shadow-none border-0">
+        <CardContent className="flex flex-col items-stretch justify-between gap-2 px-4 py-3 md:flex-row md:items-center md:px-4 md:py-3 md:gap-10">
         <div className="flex flex-wrap items-center gap-4 md:gap-10">
           <div className="flex flex-col justify-center">
             <div className="text-sm font-semibold tracking-[0.06em] text-slate-600 leading-[1.1] mb-1">
@@ -283,8 +289,9 @@ const CashFlowKPIStripNew = ({ forecastData }) => {
             </div>
           </div>
         </div>
-      </CardContent>
-    </Card>
+        </CardContent>
+      </Card>
+    </div>
   );
 };
 
@@ -562,17 +569,15 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
   }, [next30DaysCashFlow]);
 
   return (
-    <div className="relative rounded-[24px] overflow-hidden min-w-0 h-full">
-      {/* Enhanced glossy / frosted glass effect */}
-      <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-      <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[24px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
+    <div className="relative rounded-[24px] overflow-hidden border border-gray-300 min-w-0 h-full">
+      {/* Shiny effect overlay */}
+      <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+      <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
       <Card className="relative z-10 bg-transparent border-0 shadow-none h-full">
         <CardHeader className="pb-2 px-5 pt-5">
-          <CardTitle className="text-gray-600 text-base font-medium">
+          <CardTitle className="text-2xl font-medium text-gray-700 tracking-tight">
             Savings & Goals Overview
           </CardTitle>
           <div className="text-[10px] font-medium text-slate-400 mb-16">Savinge Insights</div>
@@ -966,7 +971,7 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
     <Card className="bg-transparent border-0 shadow-none rounded-[24px]">
       <CardHeader className="pb-3 px-6 pt-6">
         <div className="flex items-center justify-between">
-          <CardTitle className="text-gray-600 text-xl font-medium">
+          <CardTitle className="text-2xl font-medium text-gray-700 tracking-tight">
             Category Breakdown
           </CardTitle>
         </div>
@@ -1176,7 +1181,7 @@ const ByCategory = ({ transactions = [] }) => {
     return (
       <Card className="bg-transparent border-0 shadow-none rounded-[24px]">
         <CardHeader className="pb-3 px-6 pt-6">
-          <CardTitle className="text-gray-600 text-xl font-medium">By Category</CardTitle>
+          <CardTitle className="text-2xl font-medium text-gray-700 tracking-tight">By Category</CardTitle>
         </CardHeader>
         <CardContent className="px-6 pb-6">
           <div className="flex items-center justify-center h-48 text-sm text-slate-400">
@@ -1467,12 +1472,11 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       {/* Left tile under graph */}
-      <div className="relative rounded-[24px] overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-        <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[24px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
+      <div className="relative rounded-[24px] overflow-hidden border border-gray-300">
+        {/* Shiny effect overlay */}
+        <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+        <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
         <div className="relative z-10">
           <CategoryBreakdown
@@ -1485,16 +1489,15 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
 
       {/* Middle column: Dynogress and date picker */}
       <div className="flex flex-col gap-6">
-        <div className="relative rounded-[24px] overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[24px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
+        <div className="relative rounded-[24px] overflow-hidden border border-gray-300">
+          {/* Shiny effect overlay */}
+          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
         <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-[24px] min-h-[260px]">
           <CardHeader className="pb-3 px-6 pt-6">
-            <CardTitle className="flex items-center justify-between text-gray-600 text-xl font-medium">
+            <CardTitle className="flex items-center justify-between text-2xl font-medium text-gray-700 tracking-tight">
               <span>Cashflow Path Comparison</span>
             </CardTitle>
           </CardHeader>
@@ -1534,12 +1537,11 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
         </Card>
         </div>
 
-        <div className="relative rounded-[24px] overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[24px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
+        <div className="relative rounded-[24px] overflow-hidden border border-gray-300">
+          {/* Shiny effect overlay */}
+          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
           <div className="relative z-10">
             <BasicDatePicker forecastData={forecastData} transactions={transactions} />
@@ -1548,12 +1550,11 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
       </div>
 
       {/* Right tile under graph */}
-      <div className="relative rounded-[24px] overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-        <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[24px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
+      <div className="relative rounded-[24px] overflow-hidden border border-gray-300">
+        {/* Shiny effect overlay */}
+        <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+        <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
         <div className="relative z-10">
           <ByCategory transactions={transactions} />
@@ -1648,17 +1649,15 @@ export default function NewCashFlow() {
             </div>
 
             {/* Main Cash Flow Visualization - enhanced glossy effect */}
-            <div className="relative rounded-[32px] overflow-hidden flex flex-col min-h-[520px]">
-              {/* Enhanced glossy / frosted glass effect */}
-              <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[32px] pointer-events-none" />
-              <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[32px] pointer-events-none" />
-              <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[32px] pointer-events-none" />
-              <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[32px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-              <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[32px] pointer-events-none" />
+            <div className="relative rounded-[24px] overflow-hidden border border-gray-300 flex flex-col min-h-[520px]">
+              {/* Shiny effect overlay */}
+              <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+              <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
-              <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-[32px] flex flex-col min-h-[520px]">
+              <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-[24px] flex flex-col min-h-[520px]">
                 <CardHeader className="pb-2 px-8 pt-8">
-                  <CardTitle className="text-gray-600 text-xl font-medium">
+                  <CardTitle className="text-2xl font-medium text-gray-700 tracking-tight">
                     Cash Flow Visualization Forecast
                   </CardTitle>
                 </CardHeader>

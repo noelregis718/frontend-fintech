@@ -79,17 +79,16 @@ const UnifiedReceiptSearch = ({ onSearchResults }) => {
   };
 
   return (
-    <div className="relative rounded-2xl overflow-hidden">
-      <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-      <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+    <div className="relative rounded-[24px] overflow-hidden border border-gray-300">
+      {/* Shiny effect overlay */}
+      <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+      <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
       
     <Card className="relative z-10 bg-transparent shadow-none border-0">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-gray-900">
-          <Search className="w-5 h-5 text-gray-900" />
+        <CardTitle className="flex items-center gap-2 text-2xl font-medium text-gray-700 tracking-tight">
+          <Search className="w-5 h-5 text-gray-700" />
           Search Receipts
         </CardTitle>
       </CardHeader>
@@ -153,17 +152,16 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
   // All hooks are now called before any conditional returns
   if (loading) {
     return (
-      <div className="relative rounded-2xl overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-        <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+      <div className="relative rounded-[24px] overflow-hidden border border-gray-300">
+        {/* Shiny effect overlay */}
+        <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+        <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
         
       <Card className="relative z-10 bg-transparent shadow-none border-0">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-gray-900">
-            <BarChart3 className="w-5 h-5 text-gray-900" />
+          <CardTitle className="flex items-center gap-2 text-2xl font-medium text-gray-700 tracking-tight">
+            <BarChart3 className="w-5 h-5 text-gray-700" />
             Receipt Analytics
           </CardTitle>
         </CardHeader>
@@ -180,17 +178,16 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
 
   if (error) {
     return (
-      <div className="relative rounded-2xl overflow-hidden">
-        <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-        <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+      <div className="relative rounded-[24px] overflow-hidden border border-gray-300">
+        {/* Shiny effect overlay */}
+        <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+        <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
         
       <Card className="relative z-10 bg-transparent shadow-none border-0">
         <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-gray-900">
-          <BarChart3 className="w-5 h-5 text-gray-900" />
+          <CardTitle className="flex items-center gap-2 text-2xl font-medium text-gray-700 tracking-tight">
+            <BarChart3 className="w-5 h-5 text-gray-700" />
             Receipt Analytics
           </CardTitle>
         </CardHeader>
@@ -212,17 +209,16 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
   }
 
   return (
-    <div className="relative rounded-2xl overflow-hidden">
-      <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-      <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+    <div className="relative rounded-[24px] overflow-hidden border border-gray-300">
+      {/* Shiny effect overlay */}
+      <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+      <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
       
     <Card className="relative z-10 bg-transparent shadow-none border-0">
       <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-gray-900">
-          <BarChart3 className="w-5 h-5 text-gray-900" />
+        <CardTitle className="flex items-center gap-2 text-2xl font-medium text-gray-700 tracking-tight">
+          <BarChart3 className="w-5 h-5 text-gray-700" />
           Receipt Analytics
         </CardTitle>
       </CardHeader>
@@ -230,11 +226,7 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {/* Total Receipts */}
           <div className="relative rounded-2xl overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
 
             <div className="relative z-10 p-4 flex items-start justify-between">
               <div>
@@ -247,11 +239,7 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
 
           {/* Total Amount */}
           <div className="relative rounded-2xl overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
 
             <div className="relative z-10 p-4 flex items-start justify-between">
               <div>
@@ -264,11 +252,7 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
 
           {/* Average Amount */}
           <div className="relative rounded-2xl overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
 
             <div className="relative z-10 p-4 flex items-start justify-between">
               <div>
@@ -281,11 +265,7 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
 
           {/* Matched Transactions */}
           <div className="relative rounded-2xl overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
 
             <div className="relative z-10 p-4 flex items-start justify-between">
               <div>
@@ -301,11 +281,7 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
         <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* Successful */}
           <div className="relative rounded-2xl overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
 
             <div className="relative z-10 p-4">
             <div className="flex items-center gap-2 mb-2">
@@ -320,11 +296,7 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
           
           {/* Pending */}
           <div className="relative rounded-2xl overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
 
             <div className="relative z-10 p-4">
               <div className="flex items-center gap-2 mb-2">
@@ -339,11 +311,7 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
           
           {/* Failed */}
           <div className="relative rounded-2xl overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
 
             <div className="relative z-10 p-4">
               <div className="flex items-center gap-2 mb-2">
@@ -363,7 +331,7 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
             <h3 className="text-lg font-semibold text-gray-900 mb-4">Top Merchants</h3>
             <div className="space-y-2">
               {Object.entries(analytics.merchants).map(([merchant, amount]) => (
-                <div key={merchant} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                <div key={merchant} className="flex items-center justify-between p-3 bg-transparent rounded-lg">
                   <span className="font-medium text-gray-900">{merchant}</span>
                   <span className="font-bold text-indigo-600">${amount}</span>
                 </div>
@@ -703,17 +671,16 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
   };
 
   return (
-    <div className="relative rounded-2xl overflow-hidden">
-      <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-      <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+    <div className="relative rounded-[24px] overflow-hidden border border-gray-300">
+      {/* Shiny effect overlay */}
+      <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+      <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
       
     <Card className="relative z-10 bg-transparent rounded-2xl shadow-none border-0">
       <CardHeader className="pb-0">
-        <CardTitle className="flex items-center gap-3 text-xl text-gray-900">
-          <Camera className="w-6 h-6 text-gray-900" />
+        <CardTitle className="flex items-center gap-3 text-2xl font-medium text-gray-700 tracking-tight">
+          <Camera className="w-6 h-6 text-gray-700" />
           Upload Receipt
         </CardTitle>
       </CardHeader>
@@ -1252,18 +1219,17 @@ export default function ReceiptsPage() {
 
         <ReceiptUploader onUploadSuccess={handleReceiptSaved} />
 
-        <div className="relative rounded-2xl overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+        <div className="relative rounded-[24px] overflow-hidden border border-gray-300">
+          {/* Shiny effect overlay */}
+          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
           
         <Card className="relative z-10 bg-transparent shadow-none border-0">
           <CardHeader>
-            <CardTitle className="flex items-center justify-between text-gray-900">
+            <CardTitle className="flex items-center justify-between text-2xl font-medium text-gray-700 tracking-tight">
               <div className="flex items-center gap-3">
-                <FileText className="w-5 h-5 text-gray-900" />
+                <FileText className="w-5 h-5 text-gray-700" />
                 {isSearchMode ? 'Search Results' : 'Recent Receipts'}
                 {isSearchMode && (
                   <Button 

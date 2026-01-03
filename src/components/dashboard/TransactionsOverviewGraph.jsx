@@ -181,24 +181,17 @@ export default function TransactionsOverviewGraph({
   };
 
   return (
-    <div className="rounded-xl relative overflow-hidden h-full flex flex-col min-h-[400px]">
-      {/* Enhanced glossy / frosted glass effect - matches AI chat and Total Balance */}
-      {/* Base vertical purple fade */}
-      <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-xl pointer-events-none" />
-      {/* Stronger top glow */}
-      <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-xl pointer-events-none" />
-      {/* Stronger bottom glow */}
-      <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-xl pointer-events-none" />
-      {/* Glass overlay */}
-      <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-      {/* Highlight sheen */}
-      <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-xl pointer-events-none" />
+    <div className="rounded-[24px] relative overflow-hidden border border-gray-300 h-full flex flex-col min-h-[400px]">
+      {/* Shiny effect overlay */}
+      <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+      <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
       
       {/* Content */}
       <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col min-h-[400px]">
         <CardHeader className="flex-shrink-0 pb-3 pt-4 px-4">
         <div>
-          <CardTitle className="text-xl font-medium text-gray-600">
+          <CardTitle className="text-2xl font-medium text-gray-700 tracking-tight">
             Transactions Overview
           </CardTitle>
           {/* Amount and Clickable Legend on same line */}

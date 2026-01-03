@@ -3812,54 +3812,64 @@ export default function Budget() {
       wrapperClassName="overflow-auto bg-gradient-to-br from-purple-50 via-white to-indigo-50"
       contentClassName="space-y-6 w-full max-w-[1800px] px-4 py-6"
     >
-      {/* Header Section */}
+      {/* Header Section with Translucent Overlay */}
       <motion.div
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
-        className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-6"
+        className="relative rounded-[24px] overflow-hidden mb-6"
       >
-        <div>
-          <h1 className="text-4xl font-bold text-gray-900 tracking-tight">BUDGET DETAILS</h1>
-          <p className="text-lg text-gray-600 mt-1">{format(selectedMonth, 'MMMM yyyy').toUpperCase()}</p>
-        </div>
-        <div className="flex items-center gap-4">
-          <div className="text-sm text-gray-600">
-            {daysWorked.days} Days {daysWorked.total} DAYS {Math.round(daysWorked.percentage * 10)}
+        {/* Translucent Background Layers */}
+        <div className="absolute inset-0 bg-gradient-to-b from-purple-600/40 via-purple-500/30 to-indigo-500/35 rounded-[24px] pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-purple-700/35 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-t from-purple-400/30 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+        <div className="absolute inset-0 bg-purple-900/20 backdrop-blur-xl rounded-[24px] border border-white/20 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-white/10 via-transparent to-purple-500/20 rounded-[24px] pointer-events-none" />
+        
+        {/* Content */}
+        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 px-6 py-5">
+          <div>
+            <h1 className="text-4xl font-bold text-gray-600 tracking-tight">BUDGET DETAILS</h1>
+            <p className="text-lg text-gray-500 mt-1">{format(selectedMonth, 'MMMM yyyy').toUpperCase()}</p>
           </div>
-          <div className="flex items-center gap-2">
-            <select
-              value={format(selectedMonth, 'yyyy-MM')}
-              onChange={(e) => {
-                const [year, month] = e.target.value.split('-');
-                setSelectedMonth(new Date(parseInt(year), parseInt(month) - 1, 1));
-              }}
-              className="px-4 py-2 rounded-lg border border-purple-200 bg-white/80 backdrop-blur-sm text-sm font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-purple-500"
-            >
-              {Array.from({ length: 12 }, (_, i) => {
-                const date = new Date(new Date().getFullYear(), i, 1);
-                return (
-                  <option key={i} value={format(date, 'yyyy-MM')}>
-                    {format(date, 'MMMM yyyy').toUpperCase()}
-                  </option>
-                );
-              })}
-            </select>
-              <Button
-              size="sm"
-              className="bg-purple-600 hover:bg-purple-700 text-white rounded-lg"
-              onClick={() => setShowBudgetModal(true)}
-            >
-              <Plus className="w-4 h-4" />
-              </Button>
-          </div>
-          <div className="flex items-center gap-3">
-            <div className="text-right">
-              <div className="text-sm font-semibold text-gray-900">Hi {user?.firstName || user?.name || 'User'}!</div>
-              <div className="text-xs text-gray-600">YOU ARE AN INSIGHTFUL SAVER</div>
+          <div className="flex items-center gap-4">
+            <div className="text-sm text-gray-500">
+              {daysWorked.days} Days {daysWorked.total} DAYS {Math.round(daysWorked.percentage * 10)}
             </div>
-            <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center text-white font-bold text-lg">
-              {(user?.firstName || user?.name || 'U')[0].toUpperCase()}
+            <div className="flex items-center gap-2">
+              <select
+                value={format(selectedMonth, 'yyyy-MM')}
+                onChange={(e) => {
+                  const [year, month] = e.target.value.split('-');
+                  setSelectedMonth(new Date(parseInt(year), parseInt(month) - 1, 1));
+                }}
+                className="px-4 py-2 rounded-lg border border-gray-200 bg-white text-sm font-medium text-gray-700 focus:outline-none focus:ring-2 focus:ring-gray-300"
+              >
+                {Array.from({ length: 12 }, (_, i) => {
+                  const date = new Date(new Date().getFullYear(), i, 1);
+                  return (
+                    <option key={i} value={format(date, 'yyyy-MM')} className="bg-white text-gray-700">
+                      {format(date, 'MMMM yyyy').toUpperCase()}
+                    </option>
+                  );
+                })}
+              </select>
+                <Button
+                size="sm"
+                className="bg-gray-500 hover:bg-gray-600 text-white border border-gray-400 rounded-lg"
+                onClick={() => setShowBudgetModal(true)}
+              >
+                <Plus className="w-4 h-4" />
+              </Button>
+            </div>
+            <div className="flex items-center gap-3">
+              <div className="text-right">
+                <div className="text-sm font-semibold text-gray-600">Hi {user?.firstName || user?.name || 'User'}!</div>
+                <div className="text-xs text-gray-500">YOU ARE AN INSIGHTFUL SAVER</div>
+              </div>
+              <div className="w-10 h-10 rounded-full bg-gray-400 border border-gray-300 flex items-center justify-center text-white font-bold text-lg">
+                {(user?.firstName || user?.name || 'U')[0].toUpperCase()}
+              </div>
             </div>
           </div>
         </div>

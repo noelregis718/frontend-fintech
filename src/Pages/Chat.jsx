@@ -2035,26 +2035,19 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
         >
-          <Card className="h-[calc(100vh-3rem)] border-0 shadow-lg bg-transparent relative overflow-hidden flex flex-col rounded-2xl">
-            {/* Glossy / frosted glass background layers (enhanced, same language as dashboard tiles) */}
-            {/* Base vertical purple fade */}
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 pointer-events-none" />
-            {/* Stronger top glow */}
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent pointer-events-none" />
-            {/* Stronger bottom glow */}
-            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent pointer-events-none" />
-            {/* Glass overlay */}
-            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-            {/* Highlight sheen */}
-            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 pointer-events-none" />
+          <Card className="h-[calc(100vh-3rem)] border border-gray-300 shadow-lg bg-transparent relative overflow-hidden flex flex-col rounded-[24px]">
+            {/* Shiny effect overlay */}
+            <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+            <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
             {/* Foreground content */}
             <div className="relative z-10 flex flex-col h-full">
-              <CardHeader className="bg-transparent border-b border-purple-100/60">
+              <CardHeader className="bg-transparent border-b border-gray-200">
                 <CardTitle className="flex items-center gap-3">
                   {/* Left side: AI title with sidebar collapse beside it */}
                   <div className="flex items-center gap-2">
-                    <h1 className="text-gray-600 text-xl font-medium">AI Financial Advisor</h1>
+                    <h1 className="text-2xl font-medium text-gray-700 tracking-tight">AI Financial Advisor</h1>
                     <Button
                       type="button"
                       variant="outline"

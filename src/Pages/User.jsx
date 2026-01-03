@@ -2139,23 +2139,16 @@ export default function User() {
         </div>
 
         {/* Unified Settings Box: Options on Left, Content on Right */}
-        <div className="relative rounded-2xl overflow-hidden min-h-[600px] border border-purple-300/50 shadow-sm">
-          {/* Enhanced glossy / frosted glass effect - matches dashboard tiles and AI chat */}
-          {/* Base vertical purple fade */}
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-          {/* Stronger top glow */}
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-          {/* Stronger bottom glow */}
-          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-          {/* Glass overlay */}
-          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-          {/* Highlight sheen */}
-          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none"></div>
+        <div className="relative rounded-[24px] overflow-hidden min-h-[600px] border border-gray-300 shadow-sm">
+          {/* Shiny effect overlay */}
+          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
           <div className="relative z-10 flex h-full">
             {/* Left Column: Options List */}
             <div className={`${openPanel ? 'w-1/3 border-r border-gray-200' : 'w-full'} p-6 transition-all duration-300`}>
-              <h2 className="text-gray-600 text-xl font-medium mb-3">Settings</h2>
+              <h2 className="text-2xl font-medium text-gray-700 tracking-tight mb-3">Settings</h2>
               
               <div className="space-y-1">
               {/* User Details Option */}

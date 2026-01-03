@@ -1363,40 +1363,43 @@ export default function BudgetDashboard() {
       wrapperClassName="overflow-auto"
       contentClassName="space-y-6 w-full max-w-[1800px] px-4"
     >
-      {/* Header Section - Single Row with Glass Effect */}
+      {/* Header Section - Single Row */}
       <motion.div
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
-        className="relative rounded-[24px] overflow-hidden mb-6"
+        className="mb-6"
       >
-        {/* Glass effect for header container */}
-        <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-        <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[24px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
-
-        <div className="relative z-10 flex flex-row items-center justify-between gap-6 px-4 py-3">
+        <div className="relative flex flex-row items-center justify-between gap-6 px-6 py-5 border border-gray-300 rounded-[24px] overflow-hidden">
+          {/* Shiny effect overlay */}
+          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+          
           {/* Left Section - Budget Details */}
           <div>
-            <h1 className="text-4xl font-bold text-gray-900 tracking-tight">BUDGET DETAILS</h1>
-            <p className="text-lg text-gray-600 mt-1">{format(selectedMonth, 'MMMM yyyy').toUpperCase()}</p>
+            <h1 className="text-2xl font-medium text-gray-700 tracking-tight">BUDGET DETAILS</h1>
+            <p className="text-lg text-gray-500 mt-1">{format(selectedMonth, 'MMMM yyyy').toUpperCase()}</p>
               </div>
               
           {/* Middle Section - Sush Days and Date Selector */}
           <div className="flex items-center gap-4">
             <div className="flex flex-col">
-              <div className="text-sm font-medium text-gray-900">Sush Days</div>
-              <div className="text-2xl font-bold text-purple-600">SUM DAYS {daysWorked.total}</div>
+              <div className="text-sm font-medium text-gray-500">Sush Days</div>
+              <div className="text-lg font-medium text-gray-700">SUM DAYS {daysWorked.total}</div>
               </div>
-              <div className="flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-200 bg-white">
-                <span className="text-sm font-medium text-gray-700">
+              <div className="relative flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-200 bg-white overflow-hidden">
+                {/* Shiny effect overlay */}
+                <div className="absolute inset-0 bg-gradient-to-b from-white/30 via-transparent to-transparent rounded-lg pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/15 to-transparent rounded-lg pointer-events-none" />
+                <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/50 to-transparent pointer-events-none" />
+                
+                <span className="relative z-10 text-sm font-medium text-gray-700">
                   {format(selectedMonth, 'MMMM yyyy').toUpperCase()}
                 </span>
                 <Button
                   size="sm"
-                  className="w-8 h-8 p-0 bg-gray-100 hover:bg-gray-200 text-gray-600 rounded-lg"
+                  className="relative z-10 w-8 h-8 p-0 bg-gray-500 hover:bg-gray-600 text-white rounded-lg"
                   onClick={() => setShowBudgetModal(true)}
                 >
                   <Plus className="w-4 h-4" />
@@ -1404,34 +1407,32 @@ export default function BudgetDashboard() {
               </div>
           </div>
 
-          {/* Right Section - User Greeting Card with Glass Effect */}
-          <div className="relative rounded-xl overflow-hidden">
-            {/* Glass effect for user card */}
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-xl pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-xl pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-xl pointer-events-none" />
-            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-xl pointer-events-none" />
+          {/* Right Section - User Greeting Card */}
+          <div className="relative rounded-xl border border-gray-200 bg-white overflow-hidden">
+            {/* Shiny effect overlay */}
+            <div className="absolute inset-0 bg-gradient-to-b from-white/30 via-transparent to-transparent rounded-xl pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/15 to-transparent rounded-xl pointer-events-none" />
+            <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/50 to-transparent pointer-events-none" />
             
             <div className="relative z-10 flex items-center gap-3 px-4 py-3">
               {/* Padlock Icon */}
-              <div className="w-9 h-9 rounded-full bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center flex-shrink-0">
+              <div className="w-9 h-9 rounded-full bg-gray-400 flex items-center justify-center flex-shrink-0">
                 <Lock className="w-5 h-5 text-white" />
                 </div>
 
               {/* User Greeting Text */}
               <div className="flex flex-col">
-                <div className="text-sm font-semibold text-gray-900">Hi {user?.firstName || user?.name || 'Kerry'}!</div>
-                <div className="text-xs font-semibold text-green-600 uppercase">YOU ARN INSUGTFUL SAVER</div>
+                <div className="text-sm font-semibold text-gray-600">Hi {user?.firstName || user?.name || 'Kerry'}!</div>
+                <div className="text-xs font-semibold text-gray-500 uppercase">YOU ARE AN INSIGHTFUL SAVER</div>
                   </div>
 
               {/* User Avatar */}
-              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center text-white font-bold text-lg flex-shrink-0">
+              <div className="w-10 h-10 rounded-full bg-gray-400 border border-gray-300 flex items-center justify-center text-white font-bold text-lg flex-shrink-0">
                 {(user?.firstName || user?.name || 'K')[0].toUpperCase()}
                     </div>
                   </div>
                 </div>
-              </div>
+        </div>
       </motion.div>
 
       {/* Top Row Cards */}
@@ -1441,14 +1442,12 @@ export default function BudgetDashboard() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.1 }}
-          className="relative rounded-[24px] overflow-hidden md:col-span-5 mb-0"
+          className="relative rounded-[24px] overflow-hidden border border-gray-300 md:col-span-5 mb-0"
         >
-          {/* Glass effect */}
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[24px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
+          {/* Shiny effect overlay */}
+          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
           
           <Card className="relative z-10 bg-transparent border-0 shadow-none h-auto">
             <CardContent className="px-4 pt-4 pb-4">
@@ -1499,21 +1498,19 @@ export default function BudgetDashboard() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.3 }}
-          className="relative rounded-[24px] overflow-hidden md:col-span-5 md:col-start-6 md:row-start-1 md:self-start"
+          className="relative rounded-[24px] overflow-hidden border border-gray-300 md:col-span-5 md:col-start-6 md:row-start-1 md:self-start"
           style={{ minHeight: 'auto', height: 'auto', maxHeight: 'none' }}
         >
-          {/* Glass effect */}
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[24px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
+          {/* Shiny effect overlay */}
+          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
           
           <Card className="relative z-10 bg-transparent border-0 shadow-none h-auto">
             <CardContent className="p-6 flex flex-col" style={{ height: '100%' }}>
               {/* Header */}
-              <div className="flex items-center justify-between mb-4 flex-shrink-0">
-                <div className="text-lg font-bold text-gray-900">Budget Categories</div>
+              <div className="flex items-center justify-between mb-6 flex-shrink-0">
+                <div className="text-2xl font-medium text-gray-700 tracking-tight">Budget Categories</div>
                 <div className="flex items-center gap-2">
                   <button className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded-lg text-xs font-medium text-gray-700">
                     $0
@@ -1538,7 +1535,7 @@ export default function BudgetDashboard() {
               >
                 {/* Left Column - Dasht Budges */}
                 <div className="space-y-3">
-                  <div className="flex items-center gap-2 mb-2">
+                  <div className="flex items-center gap-2 mb-4">
                     <button className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded-lg text-xs font-medium text-gray-700 flex items-center gap-2">
                       Dasht Budges
                       <Calendar className="w-3 h-3" />
@@ -1584,7 +1581,7 @@ export default function BudgetDashboard() {
 
                 {/* Right Column - Tralket Categories */}
                 <div className="space-y-3">
-                  <div className="flex items-center gap-2 mb-2">
+                  <div className="flex items-center gap-2 mb-4">
                     <List className="w-3 h-3 text-gray-600" />
                     <button className="px-3 py-1.5 bg-gray-100 hover:bg-gray-200 rounded-lg text-xs font-medium text-gray-700 flex items-center gap-2">
                       Tralket Categories
@@ -1667,7 +1664,7 @@ export default function BudgetDashboard() {
               </div>
 
               {/* Create a New Budget Button */}
-              <div className="flex justify-end mt-4">
+              <div className="flex justify-end mt-6">
                 <Button 
                   className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 flex items-center gap-2"
                   onClick={() => setShowBudgetModal(true)}
@@ -1685,30 +1682,28 @@ export default function BudgetDashboard() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.8 }}
-          className="relative rounded-[24px] overflow-hidden md:col-span-5 md:col-start-6 md:row-start-2 md:self-start"
+          className="relative rounded-[24px] overflow-hidden border border-gray-300 md:col-span-5 md:col-start-6 md:row-start-2 md:self-start"
           style={{ 
-            marginTop: '4rem', 
+            marginTop: '2.5rem', 
             marginLeft: '-11rem',
             position: 'relative',
             top: 0,
             transform: 'translateY(0)'
           }}
         >
-          {/* Glass effect */}
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[24px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
+          {/* Shiny effect overlay */}
+          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
           
-          <Card className="relative z-10 bg-transparent border-0 shadow-none h-full">
+          <Card className="relative z-10 bg-transparent border-0 shadow-none h-auto">
             <CardHeader className="flex flex-row items-center justify-between pb-1">
-              <CardTitle className="text-lg font-bold text-gray-900">Financial Habits</CardTitle>
+              <CardTitle className="text-2xl font-medium text-gray-700 tracking-tight">Financial Habits</CardTitle>
               <Button size="sm" variant="outline" className="text-xs">
                 + Create New Category
               </Button>
             </CardHeader>
-            <CardContent className="space-y-2 pt-2">
+            <CardContent className="space-y-2 pt-2" style={{ maxHeight: '300px', overflowY: 'auto' }}>
               <div className="text-base font-semibold text-gray-600">Current</div>
               <div className="flex items-start gap-8">
                 <div className="w-24 h-24 flex-shrink-0">
@@ -1856,25 +1851,46 @@ export default function BudgetDashboard() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.4 }}
-          className="relative rounded-[24px] overflow-hidden md:col-span-5 md:col-start-1 md:row-start-2 md:self-start"
+          className="relative md:col-span-5 md:col-start-1 md:row-start-2 md:self-start"
           style={{
-            clipPath: 'polygon(0 0, 100% 0, 100% 45%, calc(100% - 200px) 45%, calc(100% - 200px) 100%, 0 100%)',
-            marginTop: '-15rem',
+            marginTop: '-16rem',
             position: 'relative',
             top: 0,
             transform: 'translateY(0)'
           }}
         >
-          {/* Glass effect */}
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-[24px] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-[24px] border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-[24px] pointer-events-none" />
+          {/* SVG definitions for rounded L-shape clipPath */}
+          <svg width="0" height="0" style={{ position: 'absolute' }}>
+            <defs>
+              <clipPath id="roundedLShape" clipPathUnits="objectBoundingBox">
+                <path d="M 0.024,0 L 0.976,0 Q 1,0 1,0.024 L 1,0.426 Q 1,0.45 0.988,0.45 L 0.888,0.45 Q 0.88,0.45 0.88,0.462 L 0.88,0.976 Q 0.88,1 0.856,1 L 0.024,1 Q 0,1 0,0.976 L 0,0.024 Q 0,0 0.024,0 Z" />
+              </clipPath>
+            </defs>
+          </svg>
+          
+          {/* L-shaped border segments with rounded outer corners */}
+          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gray-300 rounded-t-[24px]" />
+          <div className="absolute top-0 bottom-0 left-0 w-[1px] bg-gray-300 rounded-l-[24px]" />
+          <div className="absolute bottom-0 left-0 bg-gray-300 rounded-bl-[24px]" style={{ width: 'calc(100% - 200px)', height: '1px' }} />
+          <div className="absolute top-0 right-0 bg-gray-300 rounded-tr-[24px]" style={{ width: '1px', height: '45%' }} />
+          <div className="absolute bg-gray-300" style={{ top: '45%', right: '0', width: '200px', height: '1px' }} />
+          <div className="absolute bg-gray-300" style={{ top: '45%', right: '200px', width: '1px', bottom: '0' }} />
+          
+          {/* Content container with rounded L-shape clipPath */}
+          <div 
+            className="relative rounded-[24px] overflow-hidden"
+            style={{
+              clipPath: 'url(#roundedLShape)'
+            }}
+          >
+            {/* Shiny effect overlay - matching Budget Details style */}
+            <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+            <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
           <Card className="relative z-10 bg-transparent border-0 shadow-none h-full">
             <CardHeader className="pb-3">
-              <CardTitle className="text-xl font-bold text-gray-900">Monthly Budget Overview</CardTitle>
+              <CardTitle className="text-2xl font-medium text-gray-700 tracking-tight">MONTHLY BUDGET OVERVIEW</CardTitle>
             </CardHeader>
             <CardContent className="space-y-4 pt-0">
               {/* L-shaped layout: Top row with Pie Chart + Todailo, Bottom row with Spending vs Income only on left */}
@@ -1928,7 +1944,7 @@ export default function BudgetDashboard() {
                             }}
                           />
                           {/* Category name */}
-                          <span className="text-sm font-medium text-gray-900">
+                          <span className="text-lg font-medium text-gray-700">
                             {itemConfig.label || item.category}
                           </span>
                         </div>
@@ -1940,7 +1956,7 @@ export default function BudgetDashboard() {
                 {/* Top Right: Todailo Cartegerited */}
                 <div className="flex-shrink-0">
                   <div className="space-y-4">
-                    <div className="text-sm font-bold text-gray-900">Todailo Cartegerited</div>
+                    <div className="text-2xl font-medium text-gray-700 tracking-tight">Todailo Cartegerited</div>
                     <Progress value={65} className="h-3" />
                     <Button 
                       className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm"
@@ -1952,9 +1968,9 @@ export default function BudgetDashboard() {
                 </div>
 
                 {/* Bottom Left: Spending vs Income Chart - Creates L-shape by only occupying left column */}
-                <div className="col-span-1 mb-8">
-                  <div className="text-sm font-bold text-gray-900 mb-8">Spending vs. Income</div>
-                  <div className="-mx-4">
+                <div className="col-span-1 mb-2">
+                  <div className="text-2xl font-medium text-gray-700 tracking-tight mb-12">SPENDING VS. INCOME</div>
+                  <div className="-mx-4 mt-2">
                     <ResponsiveContainer width="100%" height={240}>
                     <BarChart data={spendingVsIncomeData}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
@@ -1985,6 +2001,7 @@ export default function BudgetDashboard() {
               </div>
             </CardContent>
           </Card>
+          </div>
         </motion.div>
       </div>
 

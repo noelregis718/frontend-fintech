@@ -2142,8 +2142,7 @@ function Bills() {
           <motion.div
             whileHover={{ 
               scale: 1.02,
-              backgroundColor: "rgba(59, 130, 246, 0.05)",
-              boxShadow: "0 8px 25px rgba(59, 130, 246, 0.15)"
+              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
             }}
             transition={{ 
               duration: 0.2,
@@ -2152,18 +2151,11 @@ function Bills() {
             className="cursor-pointer"
           >
             <div className="relative rounded-2xl overflow-hidden">
-              {/* Enhanced glossy / frosted glass effect */}
-              <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-              <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-              <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-              <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-              <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+              <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
 
-              <Card className="relative z-10 bg-transparent border-0 shadow-none">
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-gray-600 mb-1">Active Bills</p>
+              <div className="relative z-10 p-4 flex items-start justify-between">
+                <div>
+                  <p className="text-sm font-medium text-gray-700">Active Bills</p>
                     <p className="text-2xl font-bold text-gray-900">
                       {upcomingLoading || summaryLoading ? (
                         <Loader2 className="w-6 h-6 animate-spin" />
@@ -2227,21 +2219,16 @@ function Bills() {
                       }
                     </p>
                   </div>
-                  <div className="w-12 h-12 flex items-center justify-center">
-                    <Receipt className="w-6 h-6 text-slate-900" />
-                  </div>
+                  <Receipt className="w-6 h-6 text-gray-900" />
                 </div>
-              </CardContent>
-            </Card>
-            </div>
+              </div>
           </motion.div>
 
           {/* Monthly Amount */}
           <motion.div
             whileHover={{ 
               scale: 1.02,
-              backgroundColor: "rgba(34, 197, 94, 0.05)",
-              boxShadow: "0 8px 25px rgba(34, 197, 94, 0.15)"
+              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
             }}
             transition={{ 
               duration: 0.2,
@@ -2250,57 +2237,47 @@ function Bills() {
             className="cursor-pointer"
           >
             <div className="relative rounded-2xl overflow-hidden">
-              <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-              <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-              <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-              <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-              <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+              <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
 
-            <Card className="relative z-10 bg-transparent border-0 shadow-none">
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-gray-600 mb-1">Amount Due</p>
-                    <p className="text-2xl font-bold text-gray-900">
-                      {upcomingLoading || summaryLoading ? (
-                        <Loader2 className="w-6 h-6 animate-spin" />
-                      ) : (
-                        (() => {
-                          const today = new Date();
-                          today.setHours(0, 0, 0, 0);
-                          const futureDate = new Date(today);
-                          futureDate.setDate(futureDate.getDate() + upcomingDays);
-                          
-                          // Define allowed bill categories (utilities and other essential bills, excluding subscriptions)
-                          const allowedCategories = ['utilities', 'telecom', 'housing', 'insurance', 'loans'];
-                          
-                          // Use upcomingBills which are already filtered by category (utilities only) and date
-                          const total = upcomingBills
-                            .filter(bill => {
-                              // Only count non-paid bills
-                              const status = bill.status || getEffectiveStatus(bill) || 'pending';
-                              if (status === 'paid') return false;
-                              
-                              // upcomingBills is already filtered to only utilities and within date range, so no need to filter again
-                              return true;
-                            })
-                            .reduce((sum, bill) => {
-                              const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
-                              return sum + amount;
-                            }, 0);
-                          
-                          return `$${total.toFixed(2)}`;
-                        })()
-                      )}
-                    </p>
-                    <p className="text-sm text-gray-500">Next {upcomingDays} days</p>
-                  </div>
-                  <div className="w-12 h-12 flex items-center justify-center">
-                    <DollarSign className="w-6 h-6 text-slate-900" />
-                  </div>
+              <div className="relative z-10 p-4 flex items-start justify-between">
+                <div>
+                  <p className="text-sm font-medium text-gray-700">Amount Due</p>
+                  <p className="text-2xl font-bold text-gray-900">
+                    {upcomingLoading || summaryLoading ? (
+                      <Loader2 className="w-6 h-6 animate-spin" />
+                    ) : (
+                      (() => {
+                        const today = new Date();
+                        today.setHours(0, 0, 0, 0);
+                        const futureDate = new Date(today);
+                        futureDate.setDate(futureDate.getDate() + upcomingDays);
+                        
+                        // Define allowed bill categories (utilities and other essential bills, excluding subscriptions)
+                        const allowedCategories = ['utilities', 'telecom', 'housing', 'insurance', 'loans'];
+                        
+                        // Use upcomingBills which are already filtered by category (utilities only) and date
+                        const total = upcomingBills
+                          .filter(bill => {
+                            // Only count non-paid bills
+                            const status = bill.status || getEffectiveStatus(bill) || 'pending';
+                            if (status === 'paid') return false;
+                            
+                            // upcomingBills is already filtered to only utilities and within date range, so no need to filter again
+                            return true;
+                          })
+                          .reduce((sum, bill) => {
+                            const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
+                            return sum + amount;
+                          }, 0);
+                        
+                        return `$${total.toFixed(2)}`;
+                      })()
+                    )}
+                  </p>
+                  <p className="text-sm text-gray-500">Next {upcomingDays} days</p>
                 </div>
-              </CardContent>
-            </Card>
+                <DollarSign className="w-6 h-6 text-gray-900" />
+              </div>
             </div>
           </motion.div>
 
@@ -2308,8 +2285,7 @@ function Bills() {
           <motion.div
             whileHover={{ 
               scale: 1.02,
-              backgroundColor: "rgba(251, 146, 60, 0.05)",
-              boxShadow: "0 8px 25px rgba(251, 146, 60, 0.15)"
+              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
             }}
             transition={{ 
               duration: 0.2,
@@ -2318,40 +2294,30 @@ function Bills() {
             className="cursor-pointer"
           >
             <div className="relative rounded-2xl overflow-hidden">
-              <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-              <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-              <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-              <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-              <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+              <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
 
-            <Card className="relative z-10 bg-transparent border-0 shadow-none">
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-gray-600 mb-1">Upcoming Bills</p>
-                    <p className="text-2xl font-bold text-gray-900">
-                      {upcomingLoading ? (
-                        <Loader2 className="w-6 h-6 animate-spin" />
-                      ) : (
-                        (() => {
-                          // Filter by allowed categories (matching Active Bills logic)
-                          return upcomingBills.filter(bill => {
-                            const billCategory = (bill.category || 'others').toLowerCase();
-                            return ALLOWED_BILL_CATEGORIES.includes(billCategory);
-                          }).length;
-                        })()
-                      )}
-                    </p>
-                    <p className="text-sm text-gray-500">
-                      Next {upcomingDays} days
-                    </p>
-                  </div>
-                  <div className="w-12 h-12 flex items-center justify-center">
-                    <Calendar className="w-6 h-6 text-slate-900" />
-                  </div>
+              <div className="relative z-10 p-4 flex items-start justify-between">
+                <div>
+                  <p className="text-sm font-medium text-gray-700">Upcoming Bills</p>
+                  <p className="text-2xl font-bold text-gray-900">
+                    {upcomingLoading ? (
+                      <Loader2 className="w-6 h-6 animate-spin" />
+                    ) : (
+                      (() => {
+                        // Filter by allowed categories (matching Active Bills logic)
+                        return upcomingBills.filter(bill => {
+                          const billCategory = (bill.category || 'others').toLowerCase();
+                          return ALLOWED_BILL_CATEGORIES.includes(billCategory);
+                        }).length;
+                      })()
+                    )}
+                  </p>
+                  <p className="text-sm text-gray-500">
+                    Next {upcomingDays} days
+                  </p>
                 </div>
-              </CardContent>
-            </Card>
+                <Calendar className="w-6 h-6 text-gray-900" />
+              </div>
             </div>
           </motion.div>
 
@@ -2359,8 +2325,7 @@ function Bills() {
           <motion.div
             whileHover={{ 
               scale: 1.02,
-              backgroundColor: "rgba(147, 51, 234, 0.05)",
-              boxShadow: "0 8px 25px rgba(147, 51, 234, 0.15)"
+              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
             }}
             transition={{ 
               duration: 0.2,
@@ -2369,32 +2334,22 @@ function Bills() {
             className="cursor-pointer"
           >
             <div className="relative rounded-2xl overflow-hidden">
-              <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-              <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-              <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-              <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-              <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+              <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
 
-            <Card className="relative z-10 bg-transparent border-0 shadow-none">
-              <CardContent className="p-6">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="text-sm font-medium text-gray-600 mb-1">AI Detected</p>
-                    <p className="text-2xl font-bold text-gray-900">
-                      {summaryLoading ? (
-                        <Loader2 className="w-6 h-6 animate-spin" />
-                      ) : (
-                        summaryData?.aiDetectedBills || calculateSummaryFromBills(bills).aiDetectedBills
-                      )}
-                    </p>
-                    <p className="text-sm text-gray-500">Smart detection</p>
-                  </div>
-                  <div className="w-12 h-12 flex items-center justify-center">
-                    <Brain className="w-6 h-6 text-slate-900" />
-                  </div>
+              <div className="relative z-10 p-4 flex items-start justify-between">
+                <div>
+                  <p className="text-sm font-medium text-gray-700">AI Detected</p>
+                  <p className="text-2xl font-bold text-gray-900">
+                    {summaryLoading ? (
+                      <Loader2 className="w-6 h-6 animate-spin" />
+                    ) : (
+                      summaryData?.aiDetectedBills || calculateSummaryFromBills(bills).aiDetectedBills
+                    )}
+                  </p>
+                  <p className="text-sm text-gray-500">Smart detection</p>
                 </div>
-              </CardContent>
-            </Card>
+                <Brain className="w-6 h-6 text-gray-900" />
+              </div>
             </div>
           </motion.div>
         </div>
@@ -2406,11 +2361,7 @@ function Bills() {
             {/* Bills by Category */}
             {summaryData?.billsByCategory && Object.keys(summaryData.billsByCategory).length > 0 && (
               <div className="relative rounded-2xl overflow-hidden">
-                <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-                <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-                <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-                <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-                <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+                <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
 
                 <div className="relative z-10 rounded-2xl">
                   <div className="p-6 border-b border-gray-200/70">
@@ -2435,11 +2386,7 @@ function Bills() {
             {/* Bills by Frequency */}
             {summaryData?.billsByFrequency && Object.keys(summaryData.billsByFrequency).length > 0 && (
               <div className="relative rounded-2xl overflow-hidden">
-                <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-                <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-                <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-                <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-                <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+                <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
 
                 <div className="relative z-10 rounded-2xl">
                   <div className="p-6 border-b border-gray-200/70">
@@ -2464,13 +2411,12 @@ function Bills() {
         ) : null}
 
         {/* Upcoming Bills Section */}
-        <div className="relative rounded-2xl overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
-
+        <div className="relative rounded-[24px] overflow-hidden border border-gray-300">
+          {/* Shiny effect overlay */}
+          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+          
           <div className="relative z-10 rounded-2xl">
           <div className="p-6 border-b border-gray-200/70">
             <div className="flex items-center justify-between">
@@ -2612,12 +2558,15 @@ function Bills() {
               return (
                 <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                   {filteredUpcomingBills.map((bill) => (
-                    <motion.div
-                      key={bill.id}
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="bg-gray-50 rounded-lg border border-gray-200 p-4 hover:shadow-md transition-shadow"
-                    >
+                    <div key={bill.id} className="relative rounded-2xl overflow-hidden">
+                      <div className="absolute inset-0 bg-white/10 backdrop-blur-xl rounded-2xl border border-white/20 shadow-sm pointer-events-none" />
+                      <div className="relative z-10 rounded-2xl overflow-hidden">
+                        <div className="absolute inset-0 bg-white/10 backdrop-blur-xl rounded-2xl border border-white/20 shadow-sm pointer-events-none" />
+                        <motion.div
+                          initial={{ opacity: 0, y: 20 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          className="relative z-10 bg-white rounded-lg border border-gray-200 p-4 hover:shadow-md transition-shadow"
+                        >
                       <div className="flex items-start justify-between mb-3">
                         <div>
                           <h3 className="font-semibold text-gray-900">{bill.name}</h3>
@@ -2689,6 +2638,8 @@ function Bills() {
                         )}
                       </div>
                     </motion.div>
+                      </div>
+                    </div>
                   ))}
                 </div>
               );
@@ -2698,13 +2649,12 @@ function Bills() {
         </div>
 
         {/* Your Bills Section */}
-        <div className="relative rounded-2xl overflow-hidden">
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
-
+        <div className="relative rounded-[24px] overflow-hidden border border-gray-300">
+          {/* Shiny effect overlay */}
+          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+          
           <div className="relative z-10 rounded-2xl">
           <div className="p-6 border-b border-gray-200/70">
             <div className="flex items-center justify-between">
@@ -2745,13 +2695,9 @@ function Bills() {
                 {/* Saved Payment Methods Section */}
                 <div className="mb-6">
                   <div className="relative rounded-2xl overflow-hidden">
-                    <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-                    <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-                    <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-                    <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+                    <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
 
-                  <Card className="relative z-10 bg-transparent border-0 shadow-none">
+                  <Card className="relative z-10 bg-white border-0 shadow-none">
                     <CardHeader className="pb-3">
                       <div className="flex items-center space-x-3">
                         <CreditCard className="w-6 h-6 text-purple-600" />
@@ -2779,7 +2725,7 @@ function Bills() {
                               key={method.id}
                               initial={{ opacity: 0, y: 10 }}
                               animate={{ opacity: 1, y: 0 }}
-                              className="bg-white rounded-lg border border-gray-200 p-4 hover:shadow-md transition-shadow"
+                              className="bg-transparent rounded-lg border border-gray-200 p-4 hover:shadow-md transition-shadow"
                             >
                               <div className="flex items-center justify-between mb-2">
                                 <div className="flex items-center space-x-2">
@@ -2879,12 +2825,15 @@ function Bills() {
                     </div>
                   ) : (
                     upcomingBills.map((bill) => (
-                  <motion.div
-                    key={`${bill.id}-${processingBills.has(bill.id) ? 'processing' : 'normal'}`}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    className="bg-gray-50 rounded-lg border border-gray-200 p-6 hover:shadow-md transition-shadow"
-                  >
+                  <div key={`${bill.id}-${processingBills.has(bill.id) ? 'processing' : 'normal'}`} className="relative rounded-2xl overflow-hidden">
+                    <div className="absolute inset-0 bg-white/10 backdrop-blur-xl rounded-2xl border border-white/20 shadow-sm pointer-events-none" />
+                    <div className="relative z-10 rounded-2xl overflow-hidden">
+                      <div className="absolute inset-0 bg-white/10 backdrop-blur-xl rounded-2xl border border-white/20 shadow-sm pointer-events-none" />
+                      <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="relative z-10 bg-white rounded-lg border border-gray-200 p-6 hover:shadow-md transition-shadow"
+                      >
                     <div className="flex items-start justify-between mb-4">
                       <div>
                         <h3 className="font-semibold text-gray-900">{bill.name}</h3>
@@ -3150,6 +3099,8 @@ function Bills() {
                     </div>
 
                   </motion.div>
+                    </div>
+                  </div>
                     ))
                   )}
                 </div>

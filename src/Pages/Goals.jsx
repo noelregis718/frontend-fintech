@@ -527,7 +527,7 @@ export default function Goals() {
           <motion.div
             whileHover={{ 
               scale: 1.02,
-              boxShadow: "0 8px 25px rgba(147, 51, 234, 0.15)"
+              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
             }}
             transition={{ 
               duration: 0.2,
@@ -535,11 +535,7 @@ export default function Goals() {
             }}
             className="cursor-pointer relative rounded-2xl overflow-hidden"
           >
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
             
             <Card className="relative z-10 p-6 bg-transparent border-0 shadow-none rounded-2xl">
               <div className="flex justify-between items-start">
@@ -563,7 +559,7 @@ export default function Goals() {
           <motion.div
             whileHover={{ 
               scale: 1.02,
-              boxShadow: "0 8px 25px rgba(147, 51, 234, 0.15)"
+              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
             }}
             transition={{ 
               duration: 0.2,
@@ -571,11 +567,7 @@ export default function Goals() {
             }}
             className="cursor-pointer relative rounded-2xl overflow-hidden"
           >
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
             
             <Card className="relative z-10 p-6 bg-transparent border-0 shadow-none rounded-2xl">
               <div className="flex justify-between items-start">
@@ -599,7 +591,7 @@ export default function Goals() {
           <motion.div
             whileHover={{ 
               scale: 1.02,
-              boxShadow: "0 8px 25px rgba(147, 51, 234, 0.15)"
+              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
             }}
             transition={{ 
               duration: 0.2,
@@ -607,11 +599,7 @@ export default function Goals() {
             }}
             className="cursor-pointer relative rounded-2xl overflow-hidden"
           >
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
             
             <Card className="relative z-10 p-6 bg-transparent border-0 shadow-none rounded-2xl">
               <div className="flex justify-between items-start">
@@ -636,11 +624,7 @@ export default function Goals() {
           <SkeletonList rows={6} />
         ) : goalList.length === 0 ? (
           <div className="relative rounded-2xl overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+            <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
             
           <Card className="relative z-10 bg-transparent shadow-none border-0">
             <CardContent className="text-center py-12">
@@ -681,11 +665,7 @@ export default function Goals() {
                   className="relative rounded-2xl overflow-hidden cursor-pointer"
                   onClick={() => openGoalModal(goal)}
                 >
-                  <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-                  <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-                  <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-                  <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
-                  <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+                  <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
                   
                 <div className="relative z-10 p-6">
                   <div className="flex items-start justify-between mb-4 gap-3">

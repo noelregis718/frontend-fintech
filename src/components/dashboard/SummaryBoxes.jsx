@@ -208,19 +208,12 @@ export default function SummaryBoxes({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3 }}
-          className="rounded-xl p-4 relative overflow-hidden flex flex-col h-full"
+          className="rounded-[24px] p-4 relative overflow-hidden border border-gray-300 flex flex-col h-full"
         >
-          {/* Enhanced glossy / frosted glass effect - same language as AI chat card */}
-          {/* Base vertical purple fade */}
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-xl pointer-events-none" />
-          {/* Stronger top glow */}
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-xl pointer-events-none" />
-          {/* Stronger bottom glow */}
-          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-xl pointer-events-none" />
-          {/* Glass overlay */}
-          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-          {/* Highlight sheen */}
-          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-xl pointer-events-none" />
+          {/* Shiny effect overlay */}
+          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
           
           {/* Content */}
           <div className="relative z-10 flex flex-col h-full">
@@ -253,25 +246,18 @@ export default function SummaryBoxes({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3, delay: 0.1 }}
-          className="md:col-span-3 rounded-xl p-4 relative overflow-hidden flex flex-col h-full"
+          className="md:col-span-3 rounded-[24px] p-4 relative overflow-hidden border border-gray-300 flex flex-col h-full"
         >
-          {/* Enhanced glossy / frosted glass effect - matches Total Balance and AI chat */}
-          {/* Base vertical purple fade */}
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-xl pointer-events-none" />
-          {/* Stronger top glow */}
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-xl pointer-events-none" />
-          {/* Stronger bottom glow */}
-          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-xl pointer-events-none" />
-          {/* Glass overlay */}
-          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-          {/* Highlight sheen */}
-          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-xl pointer-events-none" />
+          {/* Shiny effect overlay */}
+          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
           
           {/* Content */}
           <div className="relative z-10">
             {/* Summary Header */}
             <div className="mb-3 flex-shrink-0">
-              <h3 className="text-xl font-medium text-gray-600">Summary</h3>
+              <h3 className="text-2xl font-medium text-gray-700 tracking-tight">Summary</h3>
             </div>
 
             {/* Three boxes in a row */}
@@ -344,25 +330,18 @@ export default function SummaryBoxes({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3, delay: 0.2 }}
-          className="rounded-xl p-4 relative overflow-hidden flex flex-col h-full"
+          className="rounded-[24px] p-4 relative overflow-hidden border border-gray-300 flex flex-col h-full"
         >
-          {/* Enhanced glossy / frosted glass effect - matches Total Balance and AI chat */}
-          {/* Base vertical purple fade */}
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-xl pointer-events-none" />
-          {/* Stronger top glow */}
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-xl pointer-events-none" />
-          {/* Stronger bottom glow */}
-          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-xl pointer-events-none" />
-          {/* Glass overlay */}
-          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-          {/* Highlight sheen */}
-          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-xl pointer-events-none" />
+          {/* Shiny effect overlay */}
+          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
           
           {/* Content */}
           <div className="relative z-10">
             {/* Header */}
             <div className="mb-4">
-              <h3 className="text-xl font-medium text-gray-600">Financial Quality</h3>
+              <h3 className="text-2xl font-medium text-gray-700 tracking-tight">Financial Quality</h3>
             </div>
 
             {/* Finance Quality */}
