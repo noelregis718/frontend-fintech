@@ -364,55 +364,68 @@ const HeroCashFlowChart = ({ forecastData }) => {
   }
 
   return (
-    <ResponsiveContainer width="100%" height={420}>
-      <BarChart data={chartData} stackOffset="sign" margin={{ top: 20, right: 30, left: 10, bottom: 70 }} barCategoryGap="20%">
-        <XAxis 
-          dataKey="label" 
-          tickLine={false} 
-          axisLine={false} 
-          tickMargin={12} 
-          interval={0}
-          angle={-45}
-          textAnchor="end"
-          tick={{ fontSize: 11, fontWeight: 500 }} 
-        />
-        <YAxis
-          tickLine={false}
-          axisLine={false}
-          tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`}
-          tick={{ fontSize: 11, fontWeight: 500 }}
-        />
-        <Tooltip
-          cursor={{ fill: "rgba(148, 163, 184, 0.08)" }}
-          content={({ active, payload }) => {
-            if (!active || !payload) return null;
-            return (
-              <div className="rounded-lg border border-slate-100 bg-white p-3 shadow-xl shadow-purple-500/10">
-                <div className="mb-2 text-xs font-bold text-slate-800">{payload[0].payload.label}</div>
-                <div className="space-y-1">
-                  <div className="flex items-center justify-between gap-4 text-[11px]">
-                    <span className="text-slate-500">Inflow:</span>
-                    <span className="font-bold text-purple-600">{formatCurrency(payload[0].payload.inflow)}</span>
-                  </div>
-                  <div className="flex items-center justify-between gap-4 text-[11px]">
-                    <span className="text-slate-500">Outflow:</span>
-                    <span className="font-bold text-sky-500">{formatCurrency(payload[0].payload.outflow)}</span>
-                  </div>
-                  <div className="mt-1 flex items-center justify-between gap-4 border-t pt-1 text-[11px]">
-                    <span className="text-slate-800 font-medium">Net:</span>
-                    <span className={`font-bold ${payload[0].payload.net >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                      {formatCurrency(payload[0].payload.net)}
-                    </span>
+    <div>
+      <ResponsiveContainer width="100%" height={420}>
+        <BarChart data={chartData} stackOffset="sign" margin={{ top: 20, right: 30, left: 10, bottom: 90 }} barCategoryGap="20%">
+          <XAxis 
+            dataKey="label" 
+            tickLine={false} 
+            axisLine={false} 
+            tickMargin={12} 
+            interval={0}
+            angle={-45}
+            textAnchor="end"
+            tick={{ fontSize: 11, fontWeight: 500 }} 
+          />
+          <YAxis
+            tickLine={false}
+            axisLine={false}
+            tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`}
+            tick={{ fontSize: 11, fontWeight: 500 }}
+          />
+          <Tooltip
+            cursor={{ fill: "rgba(148, 163, 184, 0.08)" }}
+            content={({ active, payload }) => {
+              if (!active || !payload) return null;
+              return (
+                <div className="rounded-lg border border-slate-100 bg-white p-3 shadow-xl shadow-purple-500/10">
+                  <div className="mb-2 text-xs font-bold text-slate-800">{payload[0].payload.label}</div>
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between gap-4 text-[11px]">
+                      <span className="text-slate-500">Inflow:</span>
+                      <span className="font-bold text-purple-600">{formatCurrency(payload[0].payload.inflow)}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4 text-[11px]">
+                      <span className="text-slate-500">Outflow:</span>
+                      <span className="font-bold text-sky-500">{formatCurrency(payload[0].payload.outflow)}</span>
+                    </div>
+                    <div className="mt-1 flex items-center justify-between gap-4 border-t pt-1 text-[11px]">
+                      <span className="text-slate-800 font-medium">Net:</span>
+                      <span className={`font-bold ${payload[0].payload.net >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                        {formatCurrency(payload[0].payload.net)}
+                      </span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            );
-          }}
-        />
-        <Bar dataKey="inflow" stackId="cash" fill="#a855f7" radius={[6, 6, 0, 0]} barSize={32} />
-        <Bar dataKey="outflow" stackId="cash" fill="#38bdf8" radius={[0, 0, 6, 6]} barSize={32} />
-      </BarChart>
-    </ResponsiveContainer>
+              );
+            }}
+          />
+          <Bar dataKey="inflow" stackId="cash" fill="#a855f7" radius={[6, 6, 0, 0]} barSize={32} />
+          <Bar dataKey="outflow" stackId="cash" fill="#38bdf8" radius={[0, 0, 6, 6]} barSize={32} />
+        </BarChart>
+      </ResponsiveContainer>
+      {/* Legend */}
+      <div className="flex items-center justify-center gap-6 mt-4">
+        <div className="flex items-center gap-2">
+          <div className="w-4 h-4 rounded" style={{ backgroundColor: '#a855f7' }}></div>
+          <span className="text-sm font-medium text-gray-700">Income</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="w-4 h-4 rounded" style={{ backgroundColor: '#38bdf8' }}></div>
+          <span className="text-sm font-medium text-gray-700">Expense</span>
+        </div>
+      </div>
+    </div>
   );
 };
 
@@ -577,7 +590,7 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
 
       <Card className="relative z-10 bg-transparent border-0 shadow-none h-full">
         <CardHeader className="pb-2 px-5 pt-5">
-          <CardTitle className="text-2xl font-medium text-gray-700 tracking-tight">
+          <CardTitle className="text-base font-semibold text-gray-600">
             Savings & Goals Overview
           </CardTitle>
           <div className="text-[10px] font-medium text-slate-400 mb-16">Savinge Insights</div>
@@ -971,7 +984,7 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
     <Card className="bg-transparent border-0 shadow-none rounded-[24px]">
       <CardHeader className="pb-3 px-6 pt-6">
         <div className="flex items-center justify-between">
-          <CardTitle className="text-2xl font-medium text-gray-700 tracking-tight">
+          <CardTitle className="text-base font-semibold text-gray-600">
             Category Breakdown
           </CardTitle>
         </div>
@@ -1181,7 +1194,7 @@ const ByCategory = ({ transactions = [] }) => {
     return (
       <Card className="bg-transparent border-0 shadow-none rounded-[24px]">
         <CardHeader className="pb-3 px-6 pt-6">
-          <CardTitle className="text-2xl font-medium text-gray-700 tracking-tight">By Category</CardTitle>
+          <CardTitle className="text-base font-semibold text-gray-600">By Category</CardTitle>
         </CardHeader>
         <CardContent className="px-6 pb-6">
           <div className="flex items-center justify-center h-48 text-sm text-slate-400">
@@ -1195,7 +1208,7 @@ const ByCategory = ({ transactions = [] }) => {
   return (
     <Card className="bg-transparent border-0 shadow-none rounded-[24px]">
       <CardHeader className="pb-2 px-6 pt-6">
-        <CardTitle className="text-gray-600 text-xl font-medium">By Category</CardTitle>
+        <CardTitle className="text-base font-semibold text-gray-600">By Category</CardTitle>
         <div className="text-xs text-slate-500 font-medium mt-1">Last 30 days</div>
       </CardHeader>
       <CardContent className="px-6 pb-2 pt-2">
@@ -1497,7 +1510,7 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
 
         <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-[24px] min-h-[260px]">
           <CardHeader className="pb-3 px-6 pt-6">
-            <CardTitle className="flex items-center justify-between text-2xl font-medium text-gray-700 tracking-tight">
+            <CardTitle className="flex items-center justify-between text-base font-semibold text-gray-600">
               <span>Cashflow Path Comparison</span>
             </CardTitle>
           </CardHeader>
@@ -1566,7 +1579,7 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
 
 
 export default function NewCashFlow() {
-  const { isAuthenticated, loading: authLoading } = useAuth();
+  const { user, isAuthenticated, loading: authLoading } = useAuth();
   const [forecastData, setForecastData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -1635,6 +1648,21 @@ export default function NewCashFlow() {
         </div>
       ) : (
         <div className="space-y-8">
+          <motion.div
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4 }}
+            className="mb-0"
+          >
+            <div>
+              <h1 className="text-lg font-bold text-gray-900 mb-1">
+                Cash Flow
+              </h1>
+              <p className="text-gray-600 text-sm mb-0">
+                Track your income, expenses, and forecast your financial future.
+              </p>
+            </div>
+          </motion.div>
           <CashFlowKPIStripNew forecastData={forecastData} />
 
           <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] gap-8 items-stretch w-full">
@@ -1657,11 +1685,11 @@ export default function NewCashFlow() {
 
               <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-[24px] flex flex-col min-h-[520px]">
                 <CardHeader className="pb-2 px-8 pt-8">
-                  <CardTitle className="text-2xl font-medium text-gray-700 tracking-tight">
+                  <CardTitle className="text-base font-semibold text-gray-600">
                     Cash Flow Visualization Forecast
                   </CardTitle>
                 </CardHeader>
-                <CardContent className="px-4 pb-4 flex-1">
+                <CardContent className="pt-6 px-4 pb-4 flex-1">
                   <motion.div
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}

@@ -69,6 +69,7 @@ export function BudgetAdjustmentModal({
   const [showDeleteCategoryConfirm, setShowDeleteCategoryConfirm] = useState(false);
   const [deletingCategoryId, setDeletingCategoryId] = useState(null);
   const [isDeletingCategory, setIsDeletingCategory] = useState(false);
+  const [showCategoryTypeDropdown, setShowCategoryTypeDropdown] = useState(false);
   const [newCategory, setNewCategory] = useState({
     name: '',
     budget: 0,
@@ -675,51 +676,71 @@ export function BudgetAdjustmentModal({
                     </div>
                   ))}
                   
-                  {/* Display unmatched categories from backend below the hardcoded list */}
-                  {fetchedCategories
-                    .filter(cat => !cat.mappedTo || !categories.find(c => c.id === cat.mappedTo))
-                    .map((cat, index) => (
-                      <div key={cat.id || `unmatched-${index}`} className="flex items-center space-x-3">
-                        <div className="p-2 rounded-lg bg-gray-100">
-                          <DollarSign className="w-4 h-4 text-gray-600" />
-                        </div>
-                        <div className="flex-1">
-                          <label className="block text-sm font-medium text-gray-700">
-                            {cat.name}
-                          </label>
-                        </div>
-                        <div className="w-32">
-                          <div className="relative">
-                            <DollarSign className="absolute left-2 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
-                            <input
-                              type="number"
-                              value={cat.amount}
-                              readOnly
-                              className="w-full pl-6 pr-2 py-1 border border-gray-300 rounded focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm bg-gray-50"
-                              placeholder="0"
-                              min="0"
-                              step="0.01"
-                            />
+                  {/* Display all added categories from backend with edit and delete options */}
+                  {fetchedCategories.length > 0 && (
+                    <>
+                      {fetchedCategories.map((cat, index) => {
+                        const categoryType = cat.originalCategory?.categoryType || 'smart';
+                        const isDiscretionary = categoryType === 'discretionary';
+                        
+                        return (
+                          <div key={cat.id || `category-${index}`} className="flex items-center space-x-3">
+                            <div className="p-2 rounded-lg bg-gray-100">
+                              <DollarSign className="w-4 h-4 text-gray-600" />
+                            </div>
+                            <div className="flex-1">
+                              <div className="flex items-center gap-2">
+                                <label className="block text-sm font-medium text-gray-700">
+                                  {cat.name}
+                                </label>
+                                {isDiscretionary ? (
+                                  <span className="text-xs px-1.5 py-0.5 bg-purple-100 text-purple-700 rounded">Discretionary</span>
+                                ) : (
+                                  <span className="text-xs px-1.5 py-0.5 bg-blue-100 text-blue-700 rounded">Smart</span>
+                                )}
+                              </div>
+                            </div>
+                            <div className="w-32">
+                              <div className="relative">
+                                <DollarSign className="absolute left-2 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
+                                <input
+                                  type="number"
+                                  value={cat.amount}
+                                  readOnly
+                                  className="w-full pl-6 pr-2 py-1 border border-gray-300 rounded focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm bg-gray-50"
+                                  placeholder="0"
+                                  min="0"
+                                  step="0.01"
+                                />
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1">
+                              <button
+                                onClick={() => handleEditCategory(cat)}
+                                className="p-2 hover:bg-purple-50 rounded-lg transition-colors"
+                                title="Edit category"
+                              >
+                                <Edit className="w-4 h-4 text-purple-600" />
+                              </button>
+                              <button
+                                onClick={() => handleDeleteCategory(cat)}
+                                className="p-2 hover:bg-red-50 rounded-lg transition-colors"
+                                title="Delete category"
+                              >
+                                <Trash2 className="w-4 h-4 text-red-600" />
+                              </button>
+                            </div>
                           </div>
-                        </div>
-                        <div className="flex items-center gap-1">
-                          <button
-                            onClick={() => handleEditCategory(cat)}
-                            className="p-2 hover:bg-purple-50 rounded-lg transition-colors"
-                            title="Edit category"
-                          >
-                            <Edit className="w-4 h-4 text-purple-600" />
-                          </button>
-                          <button
-                            onClick={() => handleDeleteCategory(cat)}
-                            className="p-2 hover:bg-red-50 rounded-lg transition-colors"
-                            title="Delete category"
-                          >
-                            <Trash2 className="w-4 h-4 text-red-600" />
-                          </button>
-                        </div>
-                      </div>
-                    ))}
+                        );
+                      })}
+                    </>
+                  )}
+                  
+                  {fetchedCategories.length === 0 && categories.length === 0 && (
+                    <div className="text-center py-8 text-gray-500 text-sm">
+                      No budget categories yet. Click "Add Category" to create one.
+                    </div>
+                  )}
                 </div>
 
                 {/* Budget Summary */}
@@ -884,6 +905,7 @@ export function BudgetAdjustmentModal({
                   <button
                     onClick={() => {
                       setShowAddCategoryModal(false);
+                      setShowCategoryTypeDropdown(false);
                       setNewCategory({
                         name: '',
                         budget: 0,
@@ -934,19 +956,71 @@ export function BudgetAdjustmentModal({
                     </div>
                   </div>
 
-                  <div>
+                  <div className="relative">
                     <label className="block text-sm font-medium text-gray-700 mb-2">
                       Category Type
                     </label>
-                    <select
-                      value={newCategory.categoryType}
-                      onChange={(e) => setNewCategory(prev => ({ ...prev, categoryType: e.target.value }))}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                    <button
+                      type="button"
+                      onClick={() => setShowCategoryTypeDropdown(prev => !prev)}
+                      className="w-full flex items-center justify-between h-10 px-3 py-2 text-sm bg-white border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent hover:bg-gray-50 transition-colors"
                       disabled={isAddingCategory}
                     >
-                      <option value="smart">Smart</option>
-                      <option value="discretionary">Discretionary</option>
-                    </select>
+                      <span className="flex items-center gap-2">
+                        {newCategory.categoryType === 'smart' ? (
+                          <>
+                            <div className="w-2 h-2 rounded-full bg-blue-500"></div>
+                            <span>Smart</span>
+                          </>
+                        ) : (
+                          <>
+                            <div className="w-2 h-2 rounded-full bg-purple-500"></div>
+                            <span>Discretionary</span>
+                          </>
+                        )}
+                      </span>
+                      <span className="text-gray-400">▼</span>
+                    </button>
+                    {showCategoryTypeDropdown && (
+                      <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={() => { 
+                            setNewCategory(prev => ({ ...prev, categoryType: 'smart' })); 
+                            setShowCategoryTypeDropdown(false); 
+                          }}
+                          className={`w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-gray-50 transition-colors ${
+                            newCategory.categoryType === 'smart' ? 'bg-purple-50' : ''
+                          }`}
+                        >
+                          <span className="flex items-center gap-2">
+                            <div className="w-2 h-2 rounded-full bg-blue-500"></div>
+                            <span>Smart</span>
+                          </span>
+                          {newCategory.categoryType === 'smart' && (
+                            <CheckCircle className="w-4 h-4 text-purple-600" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => { 
+                            setNewCategory(prev => ({ ...prev, categoryType: 'discretionary' })); 
+                            setShowCategoryTypeDropdown(false); 
+                          }}
+                          className={`w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-gray-50 transition-colors ${
+                            newCategory.categoryType === 'discretionary' ? 'bg-purple-50' : ''
+                          }`}
+                        >
+                          <span className="flex items-center gap-2">
+                            <div className="w-2 h-2 rounded-full bg-purple-500"></div>
+                            <span>Discretionary</span>
+                          </span>
+                          {newCategory.categoryType === 'discretionary' && (
+                            <CheckCircle className="w-4 h-4 text-purple-600" />
+                          )}
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   <div>
@@ -996,6 +1070,7 @@ export function BudgetAdjustmentModal({
                   <Button
                     onClick={() => {
                       setShowAddCategoryModal(false);
+                      setShowCategoryTypeDropdown(false);
                       setNewCategory({
                         name: '',
                         budget: 0,

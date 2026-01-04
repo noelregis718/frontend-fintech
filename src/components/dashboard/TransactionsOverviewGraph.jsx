@@ -191,12 +191,12 @@ export default function TransactionsOverviewGraph({
       <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col min-h-[400px]">
         <CardHeader className="flex-shrink-0 pb-3 pt-4 px-4">
         <div>
-          <CardTitle className="text-2xl font-medium text-gray-700 tracking-tight">
+          <CardTitle className="text-gray-600 text-sm font-medium">
             Transactions Overview
           </CardTitle>
           {/* Amount and Clickable Legend on same line */}
           <div className="flex items-center justify-between mt-2">
-            <p className="text-2xl font-bold text-gray-900">
+            <p className="text-base font-bold text-gray-900">
               ${total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </p>
             {/* Clickable Legend Buttons */}

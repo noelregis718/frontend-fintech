@@ -298,7 +298,7 @@ export default function BasicDatePicker({ onDateSelect, forecastData, transactio
                                       const dateValue = day.value || day;
                                       handleDateClick(dateValue);
                                     }}
-                                    className="relative w-full h-7 text-[11px] text-slate-800 hover:bg-purple-50 transition-colors cursor-pointer data-selected:bg-purple-600 data-selected:text-white rounded-lg flex items-center justify-center font-medium data-today:after:content-[''] data-today:after:absolute data-today:after:bottom-0.5 data-today:after:w-1 data-today:after:h-1 data-today:after:bg-slate-800 data-today:after:rounded-full data-selected:data-today:after:bg-white"
+                                    className="relative w-full h-7 text-[11px] bg-white text-black hover:bg-purple-50 transition-colors cursor-pointer data-selected:bg-purple-600 data-selected:text-white rounded-lg flex items-center justify-center font-medium data-today:after:content-[''] data-today:after:absolute data-today:after:bottom-0.5 data-today:after:w-1 data-today:after:h-1 data-today:after:bg-slate-800 data-today:after:rounded-full data-selected:data-today:after:bg-white"
                                   >
                                     {day.day}
                                   </DatePicker.TableCellTrigger>

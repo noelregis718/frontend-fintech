@@ -1964,7 +1964,7 @@ export default function CashFlow() {
               </div>
             </CardTitle>
           </CardHeader>
-          <CardContent className="pt-2 pb-2 px-4">
+          <CardContent className="pt-6 pb-2 px-4">
             {loading ? (
               <div className="flex items-center justify-center h-80">
                 <div className="text-center">

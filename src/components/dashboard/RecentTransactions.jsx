@@ -120,12 +120,12 @@ export default function RecentTransactions({ transactions }) {
         {/* Content */}
         <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
         <CardHeader className="flex-shrink-0">
-            <CardTitle className="text-2xl font-medium text-gray-700 tracking-tight">Recent Transactions</CardTitle>
+            <CardTitle className="text-gray-600 text-sm font-medium">Recent Transactions</CardTitle>
         </CardHeader>
         <CardContent className="flex-1 flex items-center justify-center">
           <div className="text-center py-12">
             <CreditCard className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-            <h3 className="text-lg font-semibold text-gray-600 mb-2">No Transactions Yet</h3>
+            <h3 className="text-sm font-semibold text-gray-600 mb-2">No Transactions Yet</h3>
             <p className="text-gray-500">Your transactions will appear here once connected</p>
           </div>
         </CardContent>
@@ -145,7 +145,7 @@ export default function RecentTransactions({ transactions }) {
       <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
       <CardHeader className="flex-shrink-0">
         <div className="flex items-center justify-between w-full">
-          <CardTitle className="text-2xl font-medium text-gray-700 tracking-tight">Recent Transactions</CardTitle>
+          <CardTitle className="text-gray-600 text-sm font-medium">Recent Transactions</CardTitle>
           <div className="ml-auto">
             <Select value={timeframe} onValueChange={setTimeframe}>
               <SelectTrigger className="w-[140px] h-9 text-sm border-gray-300">
@@ -204,11 +204,11 @@ export default function RecentTransactions({ transactions }) {
           <Table>
             <TableHeader className="sticky top-0 z-10">
               <TableRow className="bg-gray-50 rounded-lg">
-                <TableHead className="font-semibold text-gray-900 bg-gray-50 rounded-tl-lg py-3">Merchant</TableHead>
-                <TableHead className="font-semibold text-gray-900 bg-gray-50 py-3">Bank Name</TableHead>
-                <TableHead className="font-semibold text-gray-900 bg-gray-50 py-3">Date</TableHead>
-                <TableHead className="font-semibold text-gray-900 bg-gray-50 py-3">Amount</TableHead>
-                <TableHead className="font-semibold text-gray-900 bg-gray-50 rounded-tr-lg py-3">Status</TableHead>
+                <TableHead className="text-sm font-semibold text-gray-900 bg-gray-50 rounded-tl-lg py-3">Merchant</TableHead>
+                <TableHead className="text-sm font-semibold text-gray-900 bg-gray-50 py-3">Bank Name</TableHead>
+                <TableHead className="text-sm font-semibold text-gray-900 bg-gray-50 py-3">Date</TableHead>
+                <TableHead className="text-sm font-semibold text-gray-900 bg-gray-50 py-3">Amount</TableHead>
+                <TableHead className="text-sm font-semibold text-gray-900 bg-gray-50 rounded-tr-lg py-3">Status</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -281,7 +281,7 @@ export default function RecentTransactions({ transactions }) {
                     <TableCell className="text-gray-600 text-sm">
                       {dateStr}
                     </TableCell>
-                    <TableCell className={`font-semibold ${isIncome ? 'text-green-600' : 'text-gray-900'}`}>
+                    <TableCell className={`text-sm font-bold ${isIncome ? 'text-green-600' : 'text-gray-900'}`}>
                       {isIncome ? '+' : '-'}${amount.toFixed(2)}
                     </TableCell>
                     <TableCell>

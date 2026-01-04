@@ -217,9 +217,9 @@ export default function SummaryBoxes({
           
           {/* Content */}
           <div className="relative z-10 flex flex-col h-full">
-            <h3 className="text-gray-600 text-xl font-medium mb-3">Total Balance</h3>
-            <div className="mt-1 flex items-baseline gap-2 mb-3">
-              <span className="text-4xl font-bold text-gray-900">
+            <h3 className="text-gray-600 text-sm font-medium mb-4">Total Balance</h3>
+            <div className="mt-2 flex items-baseline gap-2 mb-3">
+              <span className="text-base font-bold text-gray-900">
                 {formatCurrency(financialData.totalBalance)}
               </span>
               <span className="text-gray-500 text-sm font-normal">USD</span>
@@ -227,7 +227,7 @@ export default function SummaryBoxes({
             <div className="flex-1"></div>
             {(financialData.balanceChange !== 0 || financialData.balanceChangeLabel) && (
               <div className="flex items-center gap-2 mt-auto">
-                <span className={`text-sm font-semibold ${financialData.balanceChange > 0 ? 'text-green-700' : financialData.balanceChange < 0 ? 'text-red-700' : 'text-gray-600'
+                <span className={`text-base font-bold ${financialData.balanceChange > 0 ? 'text-green-700' : financialData.balanceChange < 0 ? 'text-red-700' : 'text-gray-600'
                   }`}>
                   {financialData.balanceChange > 0 ? '+' : ''}{financialData.balanceChange.toFixed(2)}%
                 </span>
@@ -257,7 +257,7 @@ export default function SummaryBoxes({
           <div className="relative z-10">
             {/* Summary Header */}
             <div className="mb-3 flex-shrink-0">
-              <h3 className="text-2xl font-medium text-gray-700 tracking-tight">Summary</h3>
+              <h3 className="text-gray-600 text-sm font-medium">Summary</h3>
             </div>
 
             {/* Three boxes in a row */}
@@ -340,20 +340,20 @@ export default function SummaryBoxes({
           {/* Content */}
           <div className="relative z-10">
             {/* Header */}
-            <div className="mb-4">
-              <h3 className="text-2xl font-medium text-gray-700 tracking-tight">Financial Quality</h3>
+            <div className="mb-6">
+              <h3 className="text-gray-600 text-sm font-medium">Financial Quality</h3>
             </div>
 
             {/* Finance Quality */}
-            <div className="mb-3">
+            <div className="mt-2 mb-3">
               <div className="flex items-baseline justify-between mb-1">
-                <p className="text-4xl font-bold text-gray-900">{financialData.qualityLabel}</p>
-                <span className="text-xl font-bold text-gray-700">{financialData.financeScore}%</span>
+                <p className="text-lg font-bold text-gray-900">{financialData.qualityLabel}</p>
+                <span className="text-base font-bold text-gray-700">{financialData.financeScore}%</span>
               </div>
             </div>
 
             {/* Progress Bar */}
-            <div className="relative w-full h-2 bg-purple-200 rounded-full overflow-hidden mt-5">
+            <div className="relative w-full h-2 bg-purple-200 rounded-full overflow-hidden mt-7">
               <motion.div
                 initial={{ width: 0 }}
                 animate={{ width: `${financialData.financeScore}%` }}

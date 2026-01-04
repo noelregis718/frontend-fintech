@@ -24,6 +24,8 @@ import {
   Plus,
   Settings,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   Loader2,
   X
 } from "lucide-react";
@@ -784,6 +786,191 @@ function Bills() {
       setCurrentPage(1);
     }
   }, [filteredBills, billsPerPage, currentPage]);
+
+  // Calculate summary data for top cards
+  const summaryCardsData = React.useMemo(() => {
+    if (!allBills || !Array.isArray(allBills)) {
+      return {
+        totalDue: 0,
+        upcoming: 0,
+        calendarView: 0
+      };
+    }
+
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const next30Days = new Date(today);
+    next30Days.setDate(next30Days.getDate() + 30);
+    const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+    const currentMonthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+
+    // Total Due: Sum of all unpaid bills
+    const totalDue = allBills.reduce((sum, bill) => {
+      const status = getEffectiveStatus(bill);
+      if (status === 'paid') return sum;
+      const amount = typeof bill.amount === 'number' ? bill.amount : parseFloat(bill.amount) || 0;
+      return sum + amount;
+    }, 0);
+
+    // Upcoming: Sum of bills due in next 30 days
+    const upcoming = allBills.reduce((sum, bill) => {
+      const status = getEffectiveStatus(bill);
+      if (status === 'paid') return sum;
+      
+      const dueDateValue = bill.nextDueDate || bill.next_due_date || bill.dueDate || bill.due_date;
+      if (!dueDateValue) return sum;
+      
+      const dueDate = new Date(dueDateValue);
+      if (dueDate >= today && dueDate <= next30Days) {
+        const amount = typeof bill.amount === 'number' ? bill.amount : parseFloat(bill.amount) || 0;
+        return sum + amount;
+      }
+      return sum;
+    }, 0);
+
+    // Calendar View: Count of bills in current month
+    const calendarView = allBills.filter(bill => {
+      const dueDateValue = bill.nextDueDate || bill.next_due_date || bill.dueDate || bill.due_date;
+      if (!dueDateValue) return false;
+      
+      const dueDate = new Date(dueDateValue);
+      return dueDate >= currentMonthStart && dueDate <= currentMonthEnd;
+    }).length;
+
+    return {
+      totalDue,
+      upcoming,
+      calendarView
+    };
+  }, [allBills]);
+
+  // Calculate bills by day of week with bill details
+  const billsByDayOfWeek = React.useMemo(() => {
+    if (!allBills || !Array.isArray(allBills)) {
+      return {
+        Monday: { amount: 0, bills: [] },
+        Tuesday: { amount: 0, bills: [] },
+        Wednesday: { amount: 0, bills: [] },
+        Thursday: { amount: 0, bills: [] },
+        Friday: { amount: 0, bills: [] },
+        Saturday: { amount: 0, bills: [] },
+        Sunday: { amount: 0, bills: [] }
+      };
+    }
+
+    const daysOfWeek = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    const result = {
+      Monday: { amount: 0, bills: [] },
+      Tuesday: { amount: 0, bills: [] },
+      Wednesday: { amount: 0, bills: [] },
+      Thursday: { amount: 0, bills: [] },
+      Friday: { amount: 0, bills: [] },
+      Saturday: { amount: 0, bills: [] },
+      Sunday: { amount: 0, bills: [] }
+    };
+
+    allBills.forEach(bill => {
+      const status = getEffectiveStatus(bill);
+      if (status === 'paid') return;
+      
+      const dueDateValue = bill.nextDueDate || bill.next_due_date || bill.dueDate || bill.due_date;
+      if (!dueDateValue) return;
+      
+      const dueDate = new Date(dueDateValue);
+      const dayName = daysOfWeek[dueDate.getDay()];
+      const amount = typeof bill.amount === 'number' ? bill.amount : parseFloat(bill.amount) || 0;
+      
+      if (result.hasOwnProperty(dayName)) {
+        result[dayName].amount += amount;
+        result[dayName].bills.push({
+          id: bill.id || bill.bill_id || bill._id,
+          name: bill.name || bill.merchant || bill.vendor || bill.description || 'Bill',
+          amount: amount,
+          dueDate: dueDateValue
+        });
+      }
+    });
+
+    return result;
+  }, [allBills]);
+
+  // Calendar state for bills calendar
+  const [calendarMonth, setCalendarMonth] = React.useState(new Date());
+  
+  // Calculate bills for calendar view - using allBills (includes live Plaid and backend data)
+  const calendarBillsData = React.useMemo(() => {
+    if (!allBills || !Array.isArray(allBills)) {
+      return new Map();
+    }
+
+    const billsMap = new Map();
+    const monthStart = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1);
+    monthStart.setHours(0, 0, 0, 0);
+    const monthEnd = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0);
+    monthEnd.setHours(23, 59, 59, 999);
+
+    // Process all bills from allBills (includes live Plaid bills and backend bills)
+    allBills.forEach(bill => {
+      // Check multiple date fields to capture all bill dates from different sources
+      const dueDateValue = bill.nextDueDate || bill.next_due_date || bill.dueDate || bill.due_date;
+      if (!dueDateValue) return;
+      
+      try {
+        const dueDate = new Date(dueDateValue);
+        dueDate.setHours(0, 0, 0, 0);
+        
+        // Include all bills (paid and unpaid) for calendar view
+        if (dueDate >= monthStart && dueDate <= monthEnd) {
+          const dateKey = format(dueDate, 'yyyy-MM-dd');
+          if (!billsMap.has(dateKey)) {
+            billsMap.set(dateKey, []);
+          }
+          billsMap.get(dateKey).push(bill);
+        }
+      } catch (e) {
+        console.warn('Invalid date for bill:', bill.id, dueDateValue);
+      }
+    });
+
+    return billsMap;
+  }, [allBills, calendarMonth]);
+
+  // Calculate upcoming bills for calendar highlighting
+  const upcomingBillsCalendarData = React.useMemo(() => {
+    if (!upcomingBills || !Array.isArray(upcomingBills) || upcomingBills.length === 0) {
+      return new Map();
+    }
+
+    const upcomingMap = new Map();
+    const monthStart = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1);
+    monthStart.setHours(0, 0, 0, 0);
+    const monthEnd = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0);
+    monthEnd.setHours(23, 59, 59, 999);
+
+    // Process upcoming bills (already filtered by calculateUpcomingBills)
+    upcomingBills.forEach(bill => {
+      const dueDateValue = bill.nextDueDate || bill.next_due_date || bill.dueDate || bill.due_date;
+      if (!dueDateValue) return;
+      
+      try {
+        const dueDate = new Date(dueDateValue);
+        dueDate.setHours(0, 0, 0, 0);
+        
+        // Only include bills within the current calendar month
+        if (dueDate >= monthStart && dueDate <= monthEnd) {
+          const dateKey = format(dueDate, 'yyyy-MM-dd');
+          if (!upcomingMap.has(dateKey)) {
+            upcomingMap.set(dateKey, []);
+          }
+          upcomingMap.get(dateKey).push(bill);
+        }
+      } catch (e) {
+        console.warn('Invalid date for upcoming bill:', bill.id, dueDateValue);
+      }
+    });
+
+    return upcomingMap;
+  }, [upcomingBills, calendarMonth]);
 
   // Update backend params when filters change (excluding status)
   useEffect(() => {
@@ -1981,15 +2168,26 @@ function Bills() {
   }
 
   return (
-    <div className="space-y-8 text-xs pt-6">
-        {/* Header */}
-        <div className="flex items-end justify-between gap-4 w-full">
+    <div className="space-y-6 text-xs pt-6 pb-8 md:pb-12 lg:pb-16 px-4 md:px-6 lg:px-8">
+        {/* Page Header */}
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4 }}
+          className="mb-0"
+        >
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Bills Manager</h1>
-            <p className="text-base md:text-lg text-gray-600 mt-1">
-              {user?.firstName || user?.fullName?.split(' ')[0] || user?.email?.split('@')[0] || 'User'}, AI-powered bills manager for tracking and smart payment scheduling
+            <h1 className="text-lg font-bold text-gray-900 mb-1">
+              Bills Manager
+            </h1>
+            <p className="text-gray-600 text-sm mb-0">
+              Track your bills, manage payments, and never miss a due date.
             </p>
           </div>
+        </motion.div>
+
+        {/* Header */}
+        <div className="flex items-end justify-between gap-4 w-full">
           <div className="flex gap-3">
             <Button 
               onClick={scanForBills}
@@ -2038,19 +2236,6 @@ function Bills() {
             )}
           </div>
         </div>
-
-        {/* Stripe Customer Setup */}
-        <StripeCustomerSetup 
-          onCustomerReady={(customerData) => {
-            console.log('✅ Stripe customer ready:', customerData);
-            toast.success('Payment processing ready!');
-          }}
-          onError={(error) => {
-            console.error('❌ Stripe customer setup error:', error);
-            toast.error('Payment setup failed: ' + error);
-          }}
-          className="mb-4"
-        />
 
         {/* Filters Section */}
         <div className="flex flex-wrap items-center gap-3">
@@ -2138,6 +2323,63 @@ function Bills() {
 
         {/* Summary Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          {/* Amount Due */}
+          <motion.div
+            whileHover={{ 
+              scale: 1.02,
+              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
+            }}
+            transition={{ 
+              duration: 0.2,
+              ease: "easeInOut"
+            }}
+            className="cursor-pointer"
+          >
+            <div className="relative rounded-2xl overflow-hidden">
+              <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
+
+              <div className="relative z-10 p-4 flex items-start justify-between">
+                <div>
+                  <p className="text-sm font-medium text-gray-700">Amount Due</p>
+                  <p className="text-2xl font-bold text-gray-900">
+                    {upcomingLoading || summaryLoading ? (
+                      <Loader2 className="w-6 h-6 animate-spin" />
+                    ) : (
+                      (() => {
+                        const today = new Date();
+                        today.setHours(0, 0, 0, 0);
+                        const futureDate = new Date(today);
+                        futureDate.setDate(futureDate.getDate() + upcomingDays);
+                        
+                        // Define allowed bill categories (utilities and other essential bills, excluding subscriptions)
+                        const allowedCategories = ['utilities', 'telecom', 'housing', 'insurance', 'loans'];
+                        
+                        // Use upcomingBills which are already filtered by category (utilities only) and date
+                        const total = upcomingBills
+                          .filter(bill => {
+                            // Only count non-paid bills
+                            const status = bill.status || getEffectiveStatus(bill) || 'pending';
+                            if (status === 'paid') return false;
+                            
+                            // upcomingBills is already filtered to only utilities and within date range, so no need to filter again
+                            return true;
+                          })
+                          .reduce((sum, bill) => {
+                            const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
+                            return sum + amount;
+                          }, 0);
+                        
+                        return `$${total.toFixed(2)}`;
+                      })()
+                    )}
+                  </p>
+                  <p className="text-sm text-gray-500">Next {upcomingDays} days</p>
+                </div>
+                <DollarSign className="w-6 h-6 text-gray-900" />
+              </div>
+            </div>
+          </motion.div>
+
           {/* Active Bills */}
           <motion.div
             whileHover={{ 
@@ -2224,63 +2466,6 @@ function Bills() {
               </div>
           </motion.div>
 
-          {/* Monthly Amount */}
-          <motion.div
-            whileHover={{ 
-              scale: 1.02,
-              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
-            }}
-            transition={{ 
-              duration: 0.2,
-              ease: "easeInOut"
-            }}
-            className="cursor-pointer"
-          >
-            <div className="relative rounded-2xl overflow-hidden">
-              <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
-
-              <div className="relative z-10 p-4 flex items-start justify-between">
-                <div>
-                  <p className="text-sm font-medium text-gray-700">Amount Due</p>
-                  <p className="text-2xl font-bold text-gray-900">
-                    {upcomingLoading || summaryLoading ? (
-                      <Loader2 className="w-6 h-6 animate-spin" />
-                    ) : (
-                      (() => {
-                        const today = new Date();
-                        today.setHours(0, 0, 0, 0);
-                        const futureDate = new Date(today);
-                        futureDate.setDate(futureDate.getDate() + upcomingDays);
-                        
-                        // Define allowed bill categories (utilities and other essential bills, excluding subscriptions)
-                        const allowedCategories = ['utilities', 'telecom', 'housing', 'insurance', 'loans'];
-                        
-                        // Use upcomingBills which are already filtered by category (utilities only) and date
-                        const total = upcomingBills
-                          .filter(bill => {
-                            // Only count non-paid bills
-                            const status = bill.status || getEffectiveStatus(bill) || 'pending';
-                            if (status === 'paid') return false;
-                            
-                            // upcomingBills is already filtered to only utilities and within date range, so no need to filter again
-                            return true;
-                          })
-                          .reduce((sum, bill) => {
-                            const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
-                            return sum + amount;
-                          }, 0);
-                        
-                        return `$${total.toFixed(2)}`;
-                      })()
-                    )}
-                  </p>
-                  <p className="text-sm text-gray-500">Next {upcomingDays} days</p>
-                </div>
-                <DollarSign className="w-6 h-6 text-gray-900" />
-              </div>
-            </div>
-          </motion.div>
-
           {/* Upcoming Bills */}
           <motion.div
             whileHover={{ 
@@ -2321,7 +2506,7 @@ function Bills() {
             </div>
           </motion.div>
 
-          {/* AI Detected Bills */}
+          {/* Calendar View */}
           <motion.div
             whileHover={{ 
               scale: 1.02,
@@ -2338,20 +2523,209 @@ function Bills() {
 
               <div className="relative z-10 p-4 flex items-start justify-between">
                 <div>
-                  <p className="text-sm font-medium text-gray-700">AI Detected</p>
+                  <p className="text-sm font-medium text-gray-700">Calendar View</p>
                   <p className="text-2xl font-bold text-gray-900">
-                    {summaryLoading ? (
+                    {billsLoading ? (
                       <Loader2 className="w-6 h-6 animate-spin" />
                     ) : (
-                      summaryData?.aiDetectedBills || calculateSummaryFromBills(bills).aiDetectedBills
+                      summaryCardsData.calendarView
                     )}
                   </p>
-                  <p className="text-sm text-gray-500">Smart detection</p>
+                  <p className="text-sm text-gray-500">This month</p>
                 </div>
-                <Brain className="w-6 h-6 text-gray-900" />
+                <Calendar className="w-6 h-6 text-gray-900" />
               </div>
             </div>
           </motion.div>
+        </div>
+
+        {/* Main Layout: Categories (Left) and Calendar (Right) */}
+        <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-6">
+          {/* Left: Categories by Day of Week */}
+          <div className="relative rounded-[24px] overflow-hidden border border-gray-300">
+            {/* Shiny effect overlay */}
+            <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+            <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+            
+            <div className="relative z-10 rounded-2xl">
+              <div className="p-6 pb-3 border-b border-gray-200/70">
+                <h3 className="text-lg font-semibold text-gray-900">Categories</h3>
+              </div>
+              <div className="p-6 space-y-2 max-h-[600px] overflow-y-auto">
+              {Object.entries(billsByDayOfWeek).map(([day, data]) => {
+                const amount = data.amount || 0;
+                const bills = data.bills || [];
+                const isPositive = amount > 0;
+                const colorClass = isPositive ? 'bg-green-100' : amount < 0 ? 'bg-red-100' : 'bg-gray-100';
+                const textColor = isPositive ? 'text-green-700' : amount < 0 ? 'text-red-700' : 'text-gray-700';
+                const absAmount = Math.abs(amount);
+                
+                return (
+                  <div key={day} className="rounded-lg border border-gray-200 overflow-hidden bg-white">
+                    <div className="flex items-center gap-3 p-3 hover:bg-gray-50 transition-colors cursor-pointer">
+                      <div className={`w-3 h-3 rounded-full ${colorClass} flex-shrink-0`} />
+                      <span className="flex-1 text-sm font-medium text-black">{day}</span>
+                      <span className={`text-sm font-semibold ${textColor}`}>
+                        {isPositive ? '+' : amount < 0 ? '-' : ''}${absAmount.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                      </span>
+                    </div>
+                    {bills.length > 0 && (
+                      <div className="px-3 pb-3 pt-1 space-y-1.5">
+                        {bills.map((bill) => (
+                          <div key={bill.id} className="flex items-center justify-between text-xs pl-4 py-1.5 rounded bg-gray-50 hover:bg-gray-100 transition-colors">
+                            <span className="text-gray-700 font-medium truncate flex-1 mr-2">{bill.name}</span>
+                            <span className="text-gray-600 font-semibold whitespace-nowrap">
+                              ${typeof bill.amount === 'number' ? bill.amount.toFixed(2) : parseFloat(bill.amount || 0).toFixed(2)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+              </div>
+            </div>
+          </div>
+
+          {/* Right: Calendar with Bills */}
+          <div className="relative rounded-[24px] overflow-hidden border border-gray-300">
+            {/* Shiny effect overlay */}
+            <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+            <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+            
+            <div className="relative z-10 rounded-2xl flex flex-col h-full">
+              <div className="p-6 pb-2 border-b border-gray-200/70 flex-shrink-0">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-base font-semibold text-gray-900">Bills Calendar</h3>
+                <div className="flex items-center gap-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      const prevMonth = new Date(calendarMonth);
+                      prevMonth.setMonth(prevMonth.getMonth() - 1);
+                      setCalendarMonth(prevMonth);
+                    }}
+                    className="h-6 w-6 p-0"
+                  >
+                    <ChevronLeft className="w-3 h-3" />
+                  </Button>
+                  <span className="text-xs font-medium text-gray-700 min-w-[100px] text-center">
+                    {format(calendarMonth, 'MMM yyyy')}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      const nextMonth = new Date(calendarMonth);
+                      nextMonth.setMonth(nextMonth.getMonth() + 1);
+                      setCalendarMonth(nextMonth);
+                    }}
+                    className="h-6 w-6 p-0"
+                  >
+                    <ChevronRight className="w-3 h-3" />
+                  </Button>
+                </div>
+              </div>
+            <div className="p-3 flex flex-col flex-1 min-h-0">
+              {/* Calendar Grid */}
+              <div className="flex flex-col flex-1 min-h-0">
+                {/* Days of week header */}
+                <div className="grid grid-cols-7 gap-0.5 mb-5 flex-shrink-0">
+                  {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, idx) => (
+                    <div key={idx} className="text-center text-[10px] font-medium text-gray-600 py-1">
+                      {day}
+                    </div>
+                  ))}
+                </div>
+                
+                {/* Calendar days */}
+                {(() => {
+                  const year = calendarMonth.getFullYear();
+                  const month = calendarMonth.getMonth();
+                  const firstDay = new Date(year, month, 1);
+                  const lastDay = new Date(year, month + 1, 0);
+                  const daysInMonth = lastDay.getDate();
+                  const startingDayOfWeek = firstDay.getDay();
+                  
+                  const days = [];
+                  
+                  // Empty cells for days before month starts
+                  for (let i = 0; i < startingDayOfWeek; i++) {
+                    days.push(<div key={`empty-${i}`} className="flex-1" />);
+                  }
+                  
+                  // Days of the month - using allBills (includes Plaid and backend data)
+                  for (let day = 1; day <= daysInMonth; day++) {
+                    const date = new Date(year, month, day);
+                    const dateKey = format(date, 'yyyy-MM-dd');
+                    // Get bills from calendarBillsData which uses allBills (live Plaid + backend data)
+                    const billsForDay = calendarBillsData.get(dateKey) || [];
+                    // Get upcoming bills for this date
+                    const upcomingBillsForDay = upcomingBillsCalendarData.get(dateKey) || [];
+                    const isToday = format(date, 'yyyy-MM-dd') === format(new Date(), 'yyyy-MM-dd');
+                    
+                    // Calculate total amount for the day
+                    const totalAmount = billsForDay.reduce((sum, bill) => {
+                      const amount = typeof bill.amount === 'number' ? bill.amount : parseFloat(bill.amount) || 0;
+                      return sum + amount;
+                    }, 0);
+                    
+                    const hasBills = billsForDay.length > 0;
+                    const hasUpcomingBills = upcomingBillsForDay.length > 0;
+                    
+                    days.push(
+                      <div
+                        key={day}
+                        className={`flex-1 p-3 border rounded flex flex-col items-center justify-center min-h-[60px] ${
+                          isToday 
+                            ? 'border-purple-500 bg-purple-200 border-2' 
+                            : hasUpcomingBills
+                            ? 'border-orange-400 bg-orange-100 border-2'
+                            : hasBills 
+                            ? 'border-blue-300 bg-blue-50' 
+                            : 'border-gray-200 bg-white'
+                        }`}
+                      >
+                        <span className={`text-sm font-medium ${
+                          isToday 
+                            ? 'text-purple-900 font-bold' 
+                            : hasUpcomingBills 
+                            ? 'text-orange-700 font-bold' 
+                            : hasBills 
+                            ? 'text-blue-700' 
+                            : 'text-black'
+                        }`}>
+                          {day}
+                        </span>
+                        {hasUpcomingBills && (
+                          <span className="text-[9px] text-orange-600 font-bold leading-tight mt-1">
+                            {upcomingBillsForDay.length}
+                          </span>
+                        )}
+                        {!hasUpcomingBills && hasBills && (
+                          <span className="text-[9px] text-blue-600 font-semibold leading-tight mt-1">
+                            {billsForDay.length}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  }
+                  
+                  return (
+                    <div className="grid grid-cols-7 gap-0.5 flex-1 auto-rows-fr">
+                      {days}
+                    </div>
+                  );
+                })()}
+              </div>
+            </div>
+            </div>
+          </div>
+        </div>
         </div>
 
         {/* Bills Breakdown Section */}

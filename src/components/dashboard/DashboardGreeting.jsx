@@ -31,10 +31,10 @@ export default function DashboardGreeting({
       className="mb-0"
     >
       <div>
-        <h1 className="text-3xl md:text-4xl font-bold text-gray-900 mb-1">
+        <h1 className="text-lg font-bold text-gray-900 mb-1">
           {getGreeting()}, {getUserName()}!
         </h1>
-        <p className="text-gray-600 text-base mb-0">
+        <p className="text-gray-600 text-sm mb-0">
           Here's a summary of your financial status and recent transactions.
         </p>
       </div>

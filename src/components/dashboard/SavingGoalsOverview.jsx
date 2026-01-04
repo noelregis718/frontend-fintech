@@ -102,7 +102,7 @@ export default function SavingGoalsOverview() {
           <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
             <CardHeader className="pb-3 pt-4 px-4 flex-shrink-0">
               <div className="flex items-center justify-between">
-                <CardTitle className="text-2xl font-medium text-gray-700 tracking-tight">Saving Goals</CardTitle>
+                <CardTitle className="text-gray-600 text-sm font-medium">Saving Goals</CardTitle>
                 <Link to="/goals">
                   <button className="p-1.5 rounded-full hover:bg-gray-100 transition-colors">
                     <ArrowRight className="w-4 h-4 text-gray-600" />
@@ -139,7 +139,7 @@ export default function SavingGoalsOverview() {
         <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
           <CardHeader className="pb-3 pt-4 px-4 flex-shrink-0">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-2xl font-medium text-gray-700 tracking-tight">Saving Goals</CardTitle>
+            <CardTitle className="text-gray-600 text-sm font-medium">Saving Goals</CardTitle>
             <Link to="/goals">
               <button className="p-1.5 rounded-full hover:bg-gray-100 transition-colors">
                 <ArrowRight className="w-4 h-4 text-gray-600" />
@@ -162,7 +162,7 @@ export default function SavingGoalsOverview() {
                   <h4 className="text-sm font-semibold text-gray-900">
                     {goal.title}
                   </h4>
-                  <span className="text-xs font-medium text-gray-600">
+                  <span className="text-sm font-bold text-gray-900">
                     {formatAmount(goal.targetAmount)}
                   </span>
                 </div>
@@ -181,7 +181,7 @@ export default function SavingGoalsOverview() {
                   <span className="text-xs text-gray-500">
                     {goal.progressPercentage.toFixed(0)}%
                   </span>
-                  <span className="text-xs text-gray-600">
+                  <span className="text-sm font-bold text-gray-900">
                     ${goal.currentAmount.toFixed(0)} / ${goal.targetAmount.toFixed(0)}
                   </span>
                 </div>

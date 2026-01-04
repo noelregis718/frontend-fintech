@@ -100,16 +100,25 @@ export default function SmartSavingsBuckets() {
 
   return (
     <div className="p-6 bg-[#f2ebfa] min-h-screen">
-      {/* Header Section */}
-      <div className="flex justify-between items-start mb-8">
+      {/* Page Header */}
+      <motion.div
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+        className="mb-0"
+      >
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">
+          <h1 className="text-lg font-bold text-gray-900 mb-1">
             Goal Buckets
           </h1>
-          <p className="text-gray-600 text-lg">
-            {(user?.firstName || user?.fullName?.split(' ')[0] || user?.email?.split('@')[0] || 'User')}, track and manage your financial goal buckets.
+          <p className="text-gray-600 text-sm mb-0">
+            Create and manage savings buckets to reach your financial goals.
           </p>
         </div>
+      </motion.div>
+
+      {/* Header Section */}
+      <div className="flex justify-end items-start mb-8 mt-6">
         <div className="flex items-center gap-3">
           <motion.div
             whileHover={{ 

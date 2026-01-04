@@ -162,7 +162,7 @@ export default function Budget({ transactions = [] }) {
           {/* Content */}
           <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
             <CardHeader className="pb-3 pt-4 px-4 flex-shrink-0">
-              <CardTitle className="text-2xl font-medium text-gray-700 tracking-tight">
+              <CardTitle className="text-gray-600 text-sm font-medium">
                 Budget
               </CardTitle>
             </CardHeader>
@@ -193,7 +193,7 @@ export default function Budget({ transactions = [] }) {
           {/* Content */}
           <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
             <CardHeader className="pb-3 pt-4 px-4 flex-shrink-0">
-              <CardTitle className="text-2xl font-medium text-gray-700 tracking-tight">
+              <CardTitle className="text-gray-600 text-sm font-medium">
                 Budget
               </CardTitle>
             </CardHeader>
@@ -244,7 +244,7 @@ export default function Budget({ transactions = [] }) {
         <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
           <CardHeader className="pb-3 pt-4 px-4 flex-shrink-0">
           <div className="flex items-center justify-between">
-            <CardTitle className="text-2xl font-medium text-gray-700 tracking-tight">
+            <CardTitle className="text-gray-600 text-sm font-medium">
               Budget
             </CardTitle>
             <span className="text-xs font-medium text-gray-500">
@@ -307,7 +307,7 @@ export default function Budget({ transactions = [] }) {
               {/* Center text in the middle of semi-circle */}
               <div className="absolute inset-0 flex items-center justify-center">
                 <div className="text-center">
-                  <div className="text-2xl font-bold" style={{ color: progressColor }}>
+                  <div className="text-sm font-bold" style={{ color: progressColor }}>
                     {percentage.toFixed(0)}%
                   </div>
                 </div>
