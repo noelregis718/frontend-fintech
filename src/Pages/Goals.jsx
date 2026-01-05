@@ -468,10 +468,11 @@ export default function Goals() {
 
   return (
     <PageWrapper contentClassName="space-y-8">
+        {/* Page Header */}
         <div className="flex items-end justify-between gap-4 w-full">
           <div>
-            <h1 className="text-3xl font-bold text-gray-900">Goal Buckets</h1>
-            <p className="text-gray-600 mt-1">
+            <h1 className="text-lg font-bold text-gray-900 mb-1">Goal Buckets</h1>
+            <p className="text-gray-600 text-sm mb-0">
               {user?.firstName || user?.fullName?.split(' ')[0] || user?.email?.split('@')[0] || 'User'}, track and manage your financial goal buckets.
             </p>
           </div>
@@ -496,8 +497,16 @@ export default function Goals() {
           </div>
         </div>
 
-        {accessError && (
-          <div className="flex flex-col gap-3 rounded-2xl border border-yellow-200 bg-yellow-50 p-4 md:flex-row md:items-center md:justify-between">
+        {/* Goals Page Content Container */}
+        <div 
+          className="rounded-[24px] border border-gray-200 p-6 shadow-sm"
+          style={{
+            backgroundColor: 'rgba(107, 114, 128, 0.05)' // Grey with 5% opacity
+          }}
+        >
+          <div className="space-y-8">
+            {accessError && (
+              <div className="flex flex-col gap-3 rounded-2xl border border-yellow-200 bg-yellow-50 p-4 md:flex-row md:items-center md:justify-between">
             <div className="flex items-start gap-3">
               <AlertTriangle className="mt-1 h-5 w-5 text-yellow-600" />
               <div>
@@ -519,23 +528,37 @@ export default function Goals() {
               </Button>
             </div>
           </div>
-        )}
+            )}
 
-        {/* Summary Cards (mirroring Smart Savings Buckets) */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          {/* Total Saved Card */}
-          <motion.div
-            whileHover={{ 
-              scale: 1.02,
-              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
-            }}
-            transition={{ 
-              duration: 0.2,
-              ease: "easeInOut"
-            }}
-            className="cursor-pointer relative rounded-2xl overflow-hidden"
-          >
-            <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
+            {/* Summary Cards (mirroring Smart Savings Buckets) */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+              {/* Total Saved Card */}
+              <motion.div
+                whileHover={{ 
+                  scale: 1.02,
+                  boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
+                }}
+                transition={{ 
+                  duration: 0.2,
+                  ease: "easeInOut"
+                }}
+                className="cursor-pointer relative rounded-[24px] overflow-hidden"
+              >
+                <div 
+                  className="absolute inset-0"
+                  style={{
+                    backgroundColor: 'rgba(255, 255, 255, 0.5)',
+                    backdropFilter: 'blur(10px)',
+                    WebkitBackdropFilter: 'blur(10px)',
+                    border: '1px solid rgba(255, 255, 255, 0.3)',
+                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
+                    borderRadius: '24px'
+                  }}
+                />
+                {/* Shiny effect overlay */}
+                <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+                <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
             
             <Card className="relative z-10 p-6 bg-transparent border-0 shadow-none rounded-2xl">
               <div className="flex justify-between items-start">
@@ -555,19 +578,33 @@ export default function Goals() {
             </Card>
           </motion.div>
 
-          {/* Total Target Card */}
-          <motion.div
-            whileHover={{ 
-              scale: 1.02,
-              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
-            }}
-            transition={{ 
-              duration: 0.2,
-              ease: "easeInOut"
-            }}
-            className="cursor-pointer relative rounded-2xl overflow-hidden"
-          >
-            <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
+              {/* Total Target Card */}
+              <motion.div
+                whileHover={{ 
+                  scale: 1.02,
+                  boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
+                }}
+                transition={{ 
+                  duration: 0.2,
+                  ease: "easeInOut"
+                }}
+                className="cursor-pointer relative rounded-[24px] overflow-hidden"
+              >
+                <div 
+                  className="absolute inset-0"
+                  style={{
+                    backgroundColor: 'rgba(255, 255, 255, 0.5)',
+                    backdropFilter: 'blur(10px)',
+                    WebkitBackdropFilter: 'blur(10px)',
+                    border: '1px solid rgba(255, 255, 255, 0.3)',
+                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
+                    borderRadius: '24px'
+                  }}
+                />
+                {/* Shiny effect overlay */}
+                <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+                <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
             
             <Card className="relative z-10 p-6 bg-transparent border-0 shadow-none rounded-2xl">
               <div className="flex justify-between items-start">
@@ -587,19 +624,33 @@ export default function Goals() {
             </Card>
           </motion.div>
 
-          {/* Monthly Auto-Save Card */}
-          <motion.div
-            whileHover={{ 
-              scale: 1.02,
-              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
-            }}
-            transition={{ 
-              duration: 0.2,
-              ease: "easeInOut"
-            }}
-            className="cursor-pointer relative rounded-2xl overflow-hidden"
-          >
-            <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
+              {/* Monthly Auto-Save Card */}
+              <motion.div
+                whileHover={{ 
+                  scale: 1.02,
+                  boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
+                }}
+                transition={{ 
+                  duration: 0.2,
+                  ease: "easeInOut"
+                }}
+                className="cursor-pointer relative rounded-[24px] overflow-hidden"
+              >
+                <div 
+                  className="absolute inset-0"
+                  style={{
+                    backgroundColor: 'rgba(255, 255, 255, 0.5)',
+                    backdropFilter: 'blur(10px)',
+                    WebkitBackdropFilter: 'blur(10px)',
+                    border: '1px solid rgba(255, 255, 255, 0.3)',
+                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
+                    borderRadius: '24px'
+                  }}
+                />
+                {/* Shiny effect overlay */}
+                <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+                <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
             
             <Card className="relative z-10 p-6 bg-transparent border-0 shadow-none rounded-2xl">
               <div className="flex justify-between items-start">
@@ -614,17 +665,29 @@ export default function Goals() {
                   <Zap className="w-6 h-6 text-gray-900" />
                 </div>
               </div>
-            </Card>
-          </motion.div>
-        </div>
+                </Card>
+              </motion.div>
+            </div>
 
 
-        {/* Goals Grid */}
-        {loading ? (
-          <SkeletonList rows={6} />
-        ) : goalList.length === 0 ? (
-          <div className="relative rounded-2xl overflow-hidden">
-            <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
+            {/* Goals Grid */}
+            {loading ? (
+              <SkeletonList rows={6} />
+            ) : goalList.length === 0 ? (
+              <div 
+                className="relative rounded-[24px] overflow-hidden"
+                style={{
+                  backgroundColor: 'rgba(255, 255, 255, 0.5)',
+                  backdropFilter: 'blur(10px)',
+                  WebkitBackdropFilter: 'blur(10px)',
+                  border: '1px solid rgba(255, 255, 255, 0.3)',
+                  boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+                }}
+              >
+                {/* Shiny effect overlay */}
+                <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+                <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
             
           <Card className="relative z-10 bg-transparent shadow-none border-0">
             <CardContent className="text-center py-12">
@@ -647,25 +710,39 @@ export default function Goals() {
                   </p>
                 )}
               </div>
-            </CardContent>
-          </Card>
-          </div>
-        ) : (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {goalList.map((goal) => {
-              const progress = (goal.current_amount / goal.target_amount) * 100;
-              const daysRemaining = Math.ceil((new Date(goal.target_date) - new Date()) / (1000 * 60 * 60 * 24));
-              const categoryInfo = resolveCategoryInfo(goal);
+                </CardContent>
+              </Card>
+              </div>
+            ) : (
+              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {goalList.map((goal) => {
+                  const progress = (goal.current_amount / goal.target_amount) * 100;
+                  const daysRemaining = Math.ceil((new Date(goal.target_date) - new Date()) / (1000 * 60 * 60 * 24));
+                  const categoryInfo = resolveCategoryInfo(goal);
 
-              return (
-                <motion.div
-                  key={goal.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="relative rounded-2xl overflow-hidden cursor-pointer"
-                  onClick={() => openGoalModal(goal)}
-                >
-                  <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
+                  return (
+                    <motion.div
+                      key={goal.id}
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="relative rounded-[24px] overflow-hidden cursor-pointer"
+                      onClick={() => openGoalModal(goal)}
+                    >
+                      <div 
+                        className="absolute inset-0"
+                        style={{
+                          backgroundColor: 'rgba(255, 255, 255, 0.5)',
+                          backdropFilter: 'blur(10px)',
+                          WebkitBackdropFilter: 'blur(10px)',
+                          border: '1px solid rgba(255, 255, 255, 0.3)',
+                          boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
+                          borderRadius: '24px'
+                        }}
+                      />
+                      {/* Shiny effect overlay */}
+                      <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+                      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+                      <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
                   
                 <div className="relative z-10 p-6">
                   <div className="flex items-start justify-between mb-4 gap-3">
@@ -735,12 +812,14 @@ export default function Goals() {
                       Delete
                     </Button>
                   </div>
-                </div>
-                </motion.div>
-              );
-            })}
+                    </div>
+                    </motion.div>
+                  );
+                })}
+              </div>
+            )}
           </div>
-        )}
+        </div>
 
         {/* Add/Edit Goal Form */}
         {showForm && createPortal(

@@ -108,10 +108,16 @@ export default function RecentTransactions({ transactions }) {
 
   if (!transactions || transactions.length === 0) {
     return (
-        <div className="rounded-[24px] relative overflow-hidden border border-gray-300 h-full flex flex-col">
-        {/* Fading purple gradient background - fades from purple to white */}
-        <div className="absolute inset-0 bg-gradient-to-b from-purple-300/80 via-purple-200/50 to-white/90 rounded-xl"></div>
-        
+        <div 
+          className="rounded-[24px] relative overflow-hidden h-full flex flex-col"
+          style={{
+            backgroundColor: 'rgba(255, 255, 255, 0.5)',
+            backdropFilter: 'blur(10px)',
+            WebkitBackdropFilter: 'blur(10px)',
+            border: '1px solid rgba(255, 255, 255, 0.3)',
+            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+          }}
+        >
         {/* Shiny effect overlay */}
         <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
@@ -135,7 +141,16 @@ export default function RecentTransactions({ transactions }) {
   }
 
   return (
-    <div className="rounded-[24px] relative overflow-hidden border border-gray-300 h-full flex flex-col">
+    <div 
+      className="rounded-[24px] relative overflow-hidden h-full flex flex-col"
+      style={{
+        backgroundColor: 'rgba(255, 255, 255, 0.5)',
+        backdropFilter: 'blur(10px)',
+        WebkitBackdropFilter: 'blur(10px)',
+        border: '1px solid rgba(255, 255, 255, 0.3)',
+        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+      }}
+    >
       {/* Shiny effect overlay */}
       <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
       <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />

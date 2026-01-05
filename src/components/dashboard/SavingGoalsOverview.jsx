@@ -63,15 +63,20 @@ export default function SavingGoalsOverview() {
         transition={{ duration: 0.4 }}
         className="h-full"
       >
-        <div className="rounded-xl relative overflow-hidden h-full flex flex-col">
-          {/* Darker purple background layer - visible base */}
-          <div className="absolute inset-0 bg-gradient-to-br from-purple-400/60 via-purple-300/70 to-indigo-300/60 rounded-xl"></div>
-          
-          {/* Glossy white overlay with backdrop blur */}
-          <div className="absolute inset-0 bg-white/70 backdrop-blur-lg rounded-xl border border-purple-300/50"></div>
-          
-          {/* Additional glossy highlight layer */}
-          <div className="absolute inset-0 bg-gradient-to-b from-white/35 via-transparent to-purple-200/30 rounded-xl pointer-events-none"></div>
+        <div 
+          className="rounded-[24px] relative overflow-hidden h-full flex flex-col"
+          style={{
+            backgroundColor: 'rgba(255, 255, 255, 0.5)',
+            backdropFilter: 'blur(10px)',
+            WebkitBackdropFilter: 'blur(10px)',
+            border: '1px solid rgba(255, 255, 255, 0.3)',
+            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+          }}
+        >
+          {/* Shiny effect overlay */}
+          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
           
           {/* Content */}
           <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex items-center justify-center">
@@ -92,7 +97,16 @@ export default function SavingGoalsOverview() {
         transition={{ duration: 0.4 }}
         className="h-full"
       >
-        <div className="rounded-[24px] relative overflow-hidden border border-gray-300 h-full flex flex-col">
+        <div 
+          className="rounded-[24px] relative overflow-hidden h-full flex flex-col"
+          style={{
+            backgroundColor: 'rgba(255, 255, 255, 0.5)',
+            backdropFilter: 'blur(10px)',
+            WebkitBackdropFilter: 'blur(10px)',
+            border: '1px solid rgba(255, 255, 255, 0.3)',
+            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+          }}
+        >
           {/* Shiny effect overlay */}
           <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />

@@ -221,7 +221,16 @@ const CashFlowKPIStripNew = ({ forecastData }) => {
   }, [estimatedSavings]);
 
   return (
-    <div className="mb-6 relative rounded-[24px] overflow-hidden border border-gray-300">
+    <div 
+      className="mb-6 relative rounded-[24px] overflow-hidden"
+      style={{
+        backgroundColor: 'rgba(255, 255, 255, 0.5)',
+        backdropFilter: 'blur(10px)',
+        WebkitBackdropFilter: 'blur(10px)',
+        border: '1px solid rgba(255, 255, 255, 0.3)',
+        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+      }}
+    >
       {/* Shiny effect overlay */}
       <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
       <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
@@ -582,7 +591,16 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
   }, [next30DaysCashFlow]);
 
   return (
-    <div className="relative rounded-[24px] overflow-hidden border border-gray-300 min-w-0 h-full">
+    <div 
+      className="relative rounded-[24px] overflow-hidden min-w-0 h-full"
+      style={{
+        backgroundColor: 'rgba(255, 255, 255, 0.5)',
+        backdropFilter: 'blur(10px)',
+        WebkitBackdropFilter: 'blur(10px)',
+        border: '1px solid rgba(255, 255, 255, 0.3)',
+        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+      }}
+    >
       {/* Shiny effect overlay */}
       <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
       <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
@@ -1485,7 +1503,16 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       {/* Left tile under graph */}
-      <div className="relative rounded-[24px] overflow-hidden border border-gray-300">
+      <div 
+        className="relative rounded-[24px] overflow-hidden"
+        style={{
+          backgroundColor: 'rgba(255, 255, 255, 0.5)',
+          backdropFilter: 'blur(10px)',
+          WebkitBackdropFilter: 'blur(10px)',
+          border: '1px solid rgba(255, 255, 255, 0.3)',
+          boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+        }}
+      >
         {/* Shiny effect overlay */}
         <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
@@ -1502,7 +1529,16 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
 
       {/* Middle column: Dynogress and date picker */}
       <div className="flex flex-col gap-6">
-        <div className="relative rounded-[24px] overflow-hidden border border-gray-300">
+        <div 
+          className="relative rounded-[24px] overflow-hidden"
+          style={{
+            backgroundColor: 'rgba(255, 255, 255, 0.5)',
+            backdropFilter: 'blur(10px)',
+            WebkitBackdropFilter: 'blur(10px)',
+            border: '1px solid rgba(255, 255, 255, 0.3)',
+            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+          }}
+        >
           {/* Shiny effect overlay */}
           <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
@@ -1550,7 +1586,16 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
         </Card>
         </div>
 
-        <div className="relative rounded-[24px] overflow-hidden border border-gray-300">
+        <div 
+          className="relative rounded-[24px] overflow-hidden"
+          style={{
+            backgroundColor: 'rgba(255, 255, 255, 0.5)',
+            backdropFilter: 'blur(10px)',
+            WebkitBackdropFilter: 'blur(10px)',
+            border: '1px solid rgba(255, 255, 255, 0.3)',
+            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+          }}
+        >
           {/* Shiny effect overlay */}
           <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
@@ -1563,7 +1608,16 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
       </div>
 
       {/* Right tile under graph */}
-      <div className="relative rounded-[24px] overflow-hidden border border-gray-300">
+      <div 
+        className="relative rounded-[24px] overflow-hidden"
+        style={{
+          backgroundColor: 'rgba(255, 255, 255, 0.5)',
+          backdropFilter: 'blur(10px)',
+          WebkitBackdropFilter: 'blur(10px)',
+          border: '1px solid rgba(255, 255, 255, 0.3)',
+          boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+        }}
+      >
         {/* Shiny effect overlay */}
         <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
@@ -1648,6 +1702,7 @@ export default function NewCashFlow() {
         </div>
       ) : (
         <div className="space-y-8">
+          {/* Page Header */}
           <motion.div
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
@@ -1663,51 +1718,71 @@ export default function NewCashFlow() {
               </p>
             </div>
           </motion.div>
-          <CashFlowKPIStripNew forecastData={forecastData} />
 
-          <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] gap-8 items-stretch w-full">
-            <div className="w-full">
-              <GoalsAndSavings
-                goals={goals}
-                transactions={transactions}
+          {/* Cash Flow Page Content Container */}
+          <div 
+            className="rounded-[24px] border border-gray-200 p-6 shadow-sm"
+            style={{
+              backgroundColor: 'rgba(107, 114, 128, 0.05)' // Grey with 5% opacity
+            }}
+          >
+            <div className="space-y-8">
+              <CashFlowKPIStripNew forecastData={forecastData} />
+
+              <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] gap-8 items-stretch w-full">
+                <div className="w-full">
+                  <GoalsAndSavings
+                    goals={goals}
+                    transactions={transactions}
+                    forecastData={forecastData}
+                    bills={bills}
+                    loading={goalsLoading || txLoading || billsLoading}
+                  />
+                </div>
+
+                {/* Main Cash Flow Visualization - enhanced glossy effect */}
+                <div 
+                  className="relative rounded-[24px] overflow-hidden flex flex-col min-h-[520px]"
+                  style={{
+                    backgroundColor: 'rgba(255, 255, 255, 0.5)',
+                    backdropFilter: 'blur(10px)',
+                    WebkitBackdropFilter: 'blur(10px)',
+                    border: '1px solid rgba(255, 255, 255, 0.3)',
+                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+                  }}
+                >
+                  {/* Shiny effect overlay */}
+                  <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+                  <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+                  <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+
+                  <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-[24px] flex flex-col min-h-[520px]">
+                    <CardHeader className="pb-2 px-8 pt-8">
+                      <CardTitle className="text-base font-semibold text-gray-600">
+                        Cash Flow Visualization Forecast
+                      </CardTitle>
+                    </CardHeader>
+                    <CardContent className="pt-6 px-4 pb-4 flex-1">
+                      <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.5, delay: 0.2 }}
+                        className="h-full min-h-[420px]"
+                      >
+                        <HeroCashFlowChart forecastData={forecastData} />
+                      </motion.div>
+                    </CardContent>
+                  </Card>
+                </div>
+              </div>
+
+              <DynogressAndImpact
                 forecastData={forecastData}
+                transactions={transactions}
                 bills={bills}
-                loading={goalsLoading || txLoading || billsLoading}
               />
             </div>
-
-            {/* Main Cash Flow Visualization - enhanced glossy effect */}
-            <div className="relative rounded-[24px] overflow-hidden border border-gray-300 flex flex-col min-h-[520px]">
-              {/* Shiny effect overlay */}
-              <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-              <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
-
-              <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-[24px] flex flex-col min-h-[520px]">
-                <CardHeader className="pb-2 px-8 pt-8">
-                  <CardTitle className="text-base font-semibold text-gray-600">
-                    Cash Flow Visualization Forecast
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="pt-6 px-4 pb-4 flex-1">
-                  <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.5, delay: 0.2 }}
-                    className="h-full min-h-[420px]"
-                  >
-                    <HeroCashFlowChart forecastData={forecastData} />
-                  </motion.div>
-                </CardContent>
-              </Card>
-            </div>
           </div>
-
-          <DynogressAndImpact
-            forecastData={forecastData}
-            transactions={transactions}
-            bills={bills}
-          />
         </div>
       )}
     </PageWrapper>

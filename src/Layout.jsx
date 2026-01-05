@@ -150,7 +150,7 @@ export default function Layout({ children }) {
 
   return (
     <SidebarProvider>
-      <div className="flex min-h-screen w-full" style={{ backgroundColor: 'rgba(191, 196, 216, 0.1)' }}>
+      <div className="flex min-h-screen w-full" style={{ backgroundColor: 'rgba(255, 255, 255, 1)' }}>
         <Sidebar>
           <SidebarHeader>
             <SidebarHeaderContent />
@@ -166,7 +166,7 @@ export default function Layout({ children }) {
           </SidebarContent>
           <SidebarLogoutSection onLogout={handleLogout} isLoggingOut={isLoggingOut} />
         </Sidebar>
-        <main className="flex-1 overflow-auto" style={{ backgroundColor: 'rgba(191, 196, 216, 0.1)' }}>
+        <main className="flex-1 overflow-auto" style={{ backgroundColor: 'rgba(255, 255, 255, 1)' }}>
           {children}
         </main>
       </div>

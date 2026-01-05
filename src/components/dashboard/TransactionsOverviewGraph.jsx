@@ -181,7 +181,16 @@ export default function TransactionsOverviewGraph({
   };
 
   return (
-    <div className="rounded-[24px] relative overflow-hidden border border-gray-300 h-full flex flex-col min-h-[400px]">
+    <div 
+      className="rounded-[24px] relative overflow-hidden h-full flex flex-col min-h-[400px]"
+      style={{
+        backgroundColor: 'rgba(255, 255, 255, 0.5)',
+        backdropFilter: 'blur(10px)',
+        WebkitBackdropFilter: 'blur(10px)',
+        border: '1px solid rgba(255, 255, 255, 0.3)',
+        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+      }}
+    >
       {/* Shiny effect overlay */}
       <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
       <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />

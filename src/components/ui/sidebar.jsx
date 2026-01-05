@@ -29,13 +29,24 @@ const Sidebar = React.forwardRef(({ className, children, ...props }, ref) => {
       ref={ref}
       className={cn(
         // Transparent background with specified color and opacity
-        "flex flex-col min-h-screen transition-all duration-300",
+        "flex flex-col min-h-screen transition-all duration-300 relative",
         isOpen ? "w-64 px-3 py-5" : "w-16 px-2 py-5",
         className
       )}
-      style={{ backgroundColor: 'rgba(191, 196, 216, 0.1)' }}
+      style={{ 
+        backgroundColor: 'rgba(255, 255, 255, 1)',
+        boxShadow: '4px 0 12px rgba(0, 0, 0, 0.08), 2px 0 4px rgba(0, 0, 0, 0.05), 1px 0 2px rgba(0, 0, 0, 0.03)'
+      }}
       {...props}
     >
+      {/* Elevated border line with shadow effect */}
+      <div 
+        className="absolute top-0 right-0 bottom-0 w-[1px] pointer-events-none"
+        style={{
+          backgroundColor: 'rgba(156, 163, 175, 0.4)',
+          boxShadow: '2px 0 8px rgba(0, 0, 0, 0.08), 1px 0 4px rgba(0, 0, 0, 0.05), 0 0 2px rgba(0, 0, 0, 0.03)'
+        }}
+      />
       <div className="flex flex-col flex-1">
         {children}
       </div>

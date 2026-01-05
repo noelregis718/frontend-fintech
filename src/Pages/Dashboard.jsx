@@ -111,8 +111,13 @@ export default function Dashboard() {
 
   return (
     <PageWrapper wrapperClassName="overflow-hidden" contentClassName="space-y-6">
-      <div className="w-full space-y-6 text-[13px] leading-5 h-full flex flex-col">
-        {/* Greeting Section with Time Period Selector at right end */}
+      {/* Page Header */}
+      <motion.div
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+        className="mb-0"
+      >
         <div className="flex items-start justify-between w-full mb-0">
           <DashboardGreeting 
             user={user}
@@ -152,46 +157,56 @@ export default function Dashboard() {
             </motion.div>
           </div>
         </div>
+      </motion.div>
 
-        {/* Four Summary Boxes */}
-        <SummaryBoxes
-          plaidTotalBalance={plaidTotalBalance || 0}
-          transactions={realTransactions || []}
-          plaidDerivedData={plaidDerivedData || {}}
-          timePeriod={timePeriod}
-        />
+      {/* Dashboard Page Content Container */}
+      <div 
+        className="rounded-[24px] border border-gray-200 p-6 shadow-sm"
+        style={{
+          backgroundColor: 'rgba(107, 114, 128, 0.05)' // Grey with 5% opacity
+        }}
+      >
+        <div className="w-full space-y-6 text-[13px] leading-5 h-full flex flex-col">
+          {/* Four Summary Boxes */}
+          <SummaryBoxes
+            plaidTotalBalance={plaidTotalBalance || 0}
+            transactions={realTransactions || []}
+            plaidDerivedData={plaidDerivedData || {}}
+            timePeriod={timePeriod}
+          />
 
-        {/* Main Content Grid: Graph + Summary */}
-        <div className="grid lg:grid-cols-3 gap-6 items-stretch">
-          {/* Transactions Overview Graph - Takes 2 columns */}
-          <div className="lg:col-span-2 h-full min-h-[400px]">
-            <TransactionsOverviewGraph
-              transactions={realTransactions || []}
-              timePeriod={timePeriod}
-            />
-          </div>
-
-          {/* Budget - Takes 1 column, same height as Transactions Overview */}
-          <div className="lg:col-span-1 flex">
-            <div className="w-full">
-              <Budget
+          {/* Main Content Grid: Graph + Summary */}
+          <div className="grid lg:grid-cols-3 gap-6 items-stretch">
+            {/* Transactions Overview Graph - Takes 2 columns */}
+            <div className="lg:col-span-2 h-full min-h-[400px]">
+              <TransactionsOverviewGraph
                 transactions={realTransactions || []}
+                timePeriod={timePeriod}
               />
             </div>
-          </div>
-        </div>
 
-        {/* Recent Transactions and Saving Goals Section - Matching sizes above */}
-        <div className="mt-6 grid lg:grid-cols-3 gap-6 items-stretch">
-          {/* Recent Transactions - Takes 2 columns, same size as Transactions Overview */}
-          <div className="lg:col-span-2 flex">
-            <RecentTransactions transactions={realTransactions || []} />
+            {/* Budget - Takes 1 column, same height as Transactions Overview */}
+            <div className="lg:col-span-1 flex">
+              <div className="w-full">
+                <Budget
+                  transactions={realTransactions || []}
+                />
+              </div>
+            </div>
           </div>
 
-          {/* Saving Goals - Takes 1 column, same size as Budget */}
-          <div className="lg:col-span-1 flex">
-            <div className="w-full">
-              <SavingGoalsOverview />
+          {/* Recent Transactions and Saving Goals Section - Matching sizes above */}
+          <div className="mt-6 grid lg:grid-cols-3 gap-6 items-stretch">
+            {/* Recent Transactions - Takes 2 columns, same size as Transactions Overview */}
+            <div className="lg:col-span-2 flex">
+              <RecentTransactions transactions={realTransactions || []} />
+            </div>
+
+            {/* Saving Goals - Takes 1 column, same size as Budget */}
+            <div className="lg:col-span-1 flex">
+              <div className="w-full">
+                <SavingGoalsOverview />
+              </div>
             </div>
           </div>
         </div>

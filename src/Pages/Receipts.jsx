@@ -79,7 +79,16 @@ const UnifiedReceiptSearch = ({ onSearchResults }) => {
   };
 
   return (
-    <div className="relative rounded-[24px] overflow-hidden border border-gray-300">
+    <div 
+      className="relative rounded-[24px] overflow-hidden"
+      style={{
+        backgroundColor: 'rgba(255, 255, 255, 0.5)',
+        backdropFilter: 'blur(10px)',
+        WebkitBackdropFilter: 'blur(10px)',
+        border: '1px solid rgba(255, 255, 255, 0.3)',
+        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+      }}
+    >
       {/* Shiny effect overlay */}
       <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
       <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
@@ -152,7 +161,16 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
   // All hooks are now called before any conditional returns
   if (loading) {
     return (
-      <div className="relative rounded-[24px] overflow-hidden border border-gray-300">
+      <div 
+        className="relative rounded-[24px] overflow-hidden"
+        style={{
+          backgroundColor: 'rgba(255, 255, 255, 0.5)',
+          backdropFilter: 'blur(10px)',
+          WebkitBackdropFilter: 'blur(10px)',
+          border: '1px solid rgba(255, 255, 255, 0.3)',
+          boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+        }}
+      >
         {/* Shiny effect overlay */}
         <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
@@ -178,7 +196,16 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
 
   if (error) {
     return (
-      <div className="relative rounded-[24px] overflow-hidden border border-gray-300">
+      <div 
+        className="relative rounded-[24px] overflow-hidden"
+        style={{
+          backgroundColor: 'rgba(255, 255, 255, 0.5)',
+          backdropFilter: 'blur(10px)',
+          WebkitBackdropFilter: 'blur(10px)',
+          border: '1px solid rgba(255, 255, 255, 0.3)',
+          boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+        }}
+      >
         {/* Shiny effect overlay */}
         <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
@@ -209,7 +236,16 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
   }
 
   return (
-    <div className="relative rounded-[24px] overflow-hidden border border-gray-300">
+    <div 
+      className="relative rounded-[24px] overflow-hidden"
+      style={{
+        backgroundColor: 'rgba(255, 255, 255, 0.5)',
+        backdropFilter: 'blur(10px)',
+        WebkitBackdropFilter: 'blur(10px)',
+        border: '1px solid rgba(255, 255, 255, 0.3)',
+        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+      }}
+    >
       {/* Shiny effect overlay */}
       <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
       <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
@@ -225,8 +261,20 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
       <CardContent>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {/* Total Receipts */}
-          <div className="relative rounded-2xl overflow-hidden">
-            <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
+          <div 
+            className="relative rounded-[24px] overflow-hidden"
+            style={{
+              backgroundColor: 'rgba(255, 255, 255, 0.5)',
+              backdropFilter: 'blur(10px)',
+              WebkitBackdropFilter: 'blur(10px)',
+              border: '1px solid rgba(255, 255, 255, 0.3)',
+              boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+            }}
+          >
+            {/* Shiny effect overlay */}
+            <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+            <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
             <div className="relative z-10 p-4 flex items-start justify-between">
               <div>
@@ -238,8 +286,20 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
           </div>
 
           {/* Total Amount */}
-          <div className="relative rounded-2xl overflow-hidden">
-            <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
+          <div 
+            className="relative rounded-[24px] overflow-hidden"
+            style={{
+              backgroundColor: 'rgba(255, 255, 255, 0.5)',
+              backdropFilter: 'blur(10px)',
+              WebkitBackdropFilter: 'blur(10px)',
+              border: '1px solid rgba(255, 255, 255, 0.3)',
+              boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+            }}
+          >
+            {/* Shiny effect overlay */}
+            <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+            <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
             <div className="relative z-10 p-4 flex items-start justify-between">
               <div>
@@ -251,8 +311,20 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
           </div>
 
           {/* Average Amount */}
-          <div className="relative rounded-2xl overflow-hidden">
-            <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
+          <div 
+            className="relative rounded-[24px] overflow-hidden"
+            style={{
+              backgroundColor: 'rgba(255, 255, 255, 0.5)',
+              backdropFilter: 'blur(10px)',
+              WebkitBackdropFilter: 'blur(10px)',
+              border: '1px solid rgba(255, 255, 255, 0.3)',
+              boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+            }}
+          >
+            {/* Shiny effect overlay */}
+            <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+            <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
             <div className="relative z-10 p-4 flex items-start justify-between">
               <div>
@@ -264,8 +336,20 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
           </div>
 
           {/* Matched Transactions */}
-          <div className="relative rounded-2xl overflow-hidden">
-            <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
+          <div 
+            className="relative rounded-[24px] overflow-hidden"
+            style={{
+              backgroundColor: 'rgba(255, 255, 255, 0.5)',
+              backdropFilter: 'blur(10px)',
+              WebkitBackdropFilter: 'blur(10px)',
+              border: '1px solid rgba(255, 255, 255, 0.3)',
+              boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+            }}
+          >
+            {/* Shiny effect overlay */}
+            <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+            <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
             <div className="relative z-10 p-4 flex items-start justify-between">
               <div>
@@ -280,8 +364,20 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
         {/* Processing Stats */}
         <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* Successful */}
-          <div className="relative rounded-2xl overflow-hidden">
-            <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
+          <div 
+            className="relative rounded-[24px] overflow-hidden"
+            style={{
+              backgroundColor: 'rgba(255, 255, 255, 0.5)',
+              backdropFilter: 'blur(10px)',
+              WebkitBackdropFilter: 'blur(10px)',
+              border: '1px solid rgba(255, 255, 255, 0.3)',
+              boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+            }}
+          >
+            {/* Shiny effect overlay */}
+            <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+            <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
             <div className="relative z-10 p-4">
             <div className="flex items-center gap-2 mb-2">
@@ -295,8 +391,20 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
           </div>
           
           {/* Pending */}
-          <div className="relative rounded-2xl overflow-hidden">
-            <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
+          <div 
+            className="relative rounded-[24px] overflow-hidden"
+            style={{
+              backgroundColor: 'rgba(255, 255, 255, 0.5)',
+              backdropFilter: 'blur(10px)',
+              WebkitBackdropFilter: 'blur(10px)',
+              border: '1px solid rgba(255, 255, 255, 0.3)',
+              boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+            }}
+          >
+            {/* Shiny effect overlay */}
+            <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+            <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
             <div className="relative z-10 p-4">
               <div className="flex items-center gap-2 mb-2">
@@ -310,8 +418,20 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
           </div>
           
           {/* Failed */}
-          <div className="relative rounded-2xl overflow-hidden">
-            <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
+          <div 
+            className="relative rounded-[24px] overflow-hidden"
+            style={{
+              backgroundColor: 'rgba(255, 255, 255, 0.5)',
+              backdropFilter: 'blur(10px)',
+              WebkitBackdropFilter: 'blur(10px)',
+              border: '1px solid rgba(255, 255, 255, 0.3)',
+              boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+            }}
+          >
+            {/* Shiny effect overlay */}
+            <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+            <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
             <div className="relative z-10 p-4">
               <div className="flex items-center gap-2 mb-2">
@@ -671,7 +791,16 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
   };
 
   return (
-    <div className="relative rounded-[24px] overflow-hidden border border-gray-300">
+    <div 
+      className="relative rounded-[24px] overflow-hidden"
+      style={{
+        backgroundColor: 'rgba(255, 255, 255, 0.5)',
+        backdropFilter: 'blur(10px)',
+        WebkitBackdropFilter: 'blur(10px)',
+        border: '1px solid rgba(255, 255, 255, 0.3)',
+        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+      }}
+    >
       {/* Shiny effect overlay */}
       <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
       <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
@@ -1203,23 +1332,40 @@ export default function ReceiptsPage() {
 
   return (
     <PageWrapper contentClassName="space-y-8 w-full">
-        {/* Header */}
+        {/* Page Header */}
         <div>
-          <h1 className="text-3xl font-bold text-gray-900">Receipt Capture</h1>
-          <p className="text-gray-600 mt-2">
+          <h1 className="text-lg font-bold text-gray-900 mb-1">Receipt Capture</h1>
+          <p className="text-gray-600 text-sm mb-0">
             Upload and manage your receipts with AI-powered extraction
           </p>
         </div>
 
-        {/* Unified search for both receipt ID and vendor name */}
-        <UnifiedReceiptSearch onSearchResults={handleSearchResults} />
+        {/* Receipts Page Content Container */}
+        <div 
+          className="rounded-[24px] border border-gray-200 p-6 shadow-sm"
+          style={{
+            backgroundColor: 'rgba(107, 114, 128, 0.05)' // Grey with 5% opacity
+          }}
+        >
+          <div className="space-y-8">
+            {/* Unified search for both receipt ID and vendor name */}
+            <UnifiedReceiptSearch onSearchResults={handleSearchResults} />
 
-        {/* Receipt Analytics */}
-        <ReceiptAnalytics refreshKey={analyticsRefreshKey} />
+            {/* Receipt Analytics */}
+            <ReceiptAnalytics refreshKey={analyticsRefreshKey} />
 
-        <ReceiptUploader onUploadSuccess={handleReceiptSaved} />
+            <ReceiptUploader onUploadSuccess={handleReceiptSaved} />
 
-        <div className="relative rounded-[24px] overflow-hidden border border-gray-300">
+            <div 
+              className="relative rounded-[24px] overflow-hidden"
+              style={{
+                backgroundColor: 'rgba(255, 255, 255, 0.5)',
+                backdropFilter: 'blur(10px)',
+                WebkitBackdropFilter: 'blur(10px)',
+                border: '1px solid rgba(255, 255, 255, 0.3)',
+                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+              }}
+            >
           {/* Shiny effect overlay */}
           <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
@@ -1428,6 +1574,8 @@ export default function ReceiptsPage() {
             </div>
           </CardContent>
         </Card>
+        </div>
+          </div>
         </div>
 
         {/* Delete Confirmation Dialog */}

@@ -2176,69 +2176,75 @@ function Bills() {
           transition={{ duration: 0.4 }}
           className="mb-0"
         >
-          <div>
-            <h1 className="text-lg font-bold text-gray-900 mb-1">
-              Bills Manager
-            </h1>
-            <p className="text-gray-600 text-sm mb-0">
-              Track your bills, manage payments, and never miss a due date.
-            </p>
-          </div>
-        </motion.div>
-
-        {/* Header */}
-        <div className="flex items-end justify-between gap-4 w-full">
-          <div className="flex gap-3">
-            <Button 
-              onClick={scanForBills}
-              disabled={isScanning}
-              variant="outline"
-              className="bg-white text-gray-800 border-gray-300 hover:bg-gray-50"
-            >
-              {isScanning ? (
-                <>
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  Scanning...
-                </>
-              ) : (
-                <>
-                  <Brain className="w-4 h-4 mr-2" />
-                  AI Bill Scan
-                </>
-              )}
-            </Button>
-            <Button 
-              onClick={() => setShowAddForm(true)}
-              className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white"
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              Add Bill
-            </Button>
-            {/* Autopay processing action is disabled for now; preserved for future use */}
-            {false && (
+          <div className="flex items-end justify-between gap-4 w-full">
+            <div>
+              <h1 className="text-lg font-bold text-gray-900 mb-1">
+                Bills Manager
+              </h1>
+              <p className="text-gray-600 text-sm mb-0">
+                Track your bills, manage payments, and never miss a due date.
+              </p>
+            </div>
+            <div className="flex gap-3">
               <Button 
-                onClick={handleOpenAutopayConfig}
-                disabled={isProcessingAutopay}
-                className="bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white"
+                onClick={scanForBills}
+                disabled={isScanning}
+                variant="outline"
+                className="bg-white text-gray-800 border-gray-300 hover:bg-gray-50"
               >
-                {isProcessingAutopay ? (
+                {isScanning ? (
                   <>
                     <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    Processing...
+                    Scanning...
                   </>
                 ) : (
                   <>
-                    <CreditCard className="w-4 h-4 mr-2" />
-                    Process Autopay
+                    <Brain className="w-4 h-4 mr-2" />
+                    AI Bill Scan
                   </>
                 )}
               </Button>
-            )}
+              <Button 
+                onClick={() => setShowAddForm(true)}
+                className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white"
+              >
+                <Plus className="w-4 h-4 mr-2" />
+                Add Bill
+              </Button>
+              {/* Autopay processing action is disabled for now; preserved for future use */}
+              {false && (
+                <Button 
+                  onClick={handleOpenAutopayConfig}
+                  disabled={isProcessingAutopay}
+                  className="bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white"
+                >
+                  {isProcessingAutopay ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Processing...
+                    </>
+                  ) : (
+                    <>
+                      <CreditCard className="w-4 h-4 mr-2" />
+                      Process Autopay
+                    </>
+                  )}
+                </Button>
+              )}
+            </div>
           </div>
-        </div>
+        </motion.div>
 
-        {/* Filters Section */}
-        <div className="flex flex-wrap items-center gap-3">
+        {/* Bills Page Content Container */}
+        <div 
+          className="rounded-[24px] border border-gray-200 p-6 shadow-sm"
+          style={{
+            backgroundColor: 'rgba(107, 114, 128, 0.05)' // Grey with 5% opacity
+          }}
+        >
+          <div className="space-y-6">
+            {/* Filters Section */}
+            <div className="flex flex-wrap items-center gap-3">
             {/* Category */}
             <div className="w-44" key={`category-wrapper-${filterResetKey}`}>
               <Select 
@@ -2335,8 +2341,20 @@ function Bills() {
             }}
             className="cursor-pointer"
           >
-            <div className="relative rounded-2xl overflow-hidden">
-              <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
+            <div 
+              className="relative rounded-[24px] overflow-hidden"
+              style={{
+                backgroundColor: 'rgba(255, 255, 255, 0.5)',
+                backdropFilter: 'blur(10px)',
+                WebkitBackdropFilter: 'blur(10px)',
+                border: '1px solid rgba(255, 255, 255, 0.3)',
+                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+              }}
+            >
+              {/* Shiny effect overlay */}
+              <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+              <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
               <div className="relative z-10 p-4 flex items-start justify-between">
                 <div>
@@ -2392,8 +2410,20 @@ function Bills() {
             }}
             className="cursor-pointer"
           >
-            <div className="relative rounded-2xl overflow-hidden">
-              <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
+            <div 
+              className="relative rounded-[24px] overflow-hidden"
+              style={{
+                backgroundColor: 'rgba(255, 255, 255, 0.5)',
+                backdropFilter: 'blur(10px)',
+                WebkitBackdropFilter: 'blur(10px)',
+                border: '1px solid rgba(255, 255, 255, 0.3)',
+                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+              }}
+            >
+              {/* Shiny effect overlay */}
+              <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+              <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
               <div className="relative z-10 p-4 flex items-start justify-between">
                 <div>
@@ -2478,8 +2508,20 @@ function Bills() {
             }}
             className="cursor-pointer"
           >
-            <div className="relative rounded-2xl overflow-hidden">
-              <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
+            <div 
+              className="relative rounded-[24px] overflow-hidden"
+              style={{
+                backgroundColor: 'rgba(255, 255, 255, 0.5)',
+                backdropFilter: 'blur(10px)',
+                WebkitBackdropFilter: 'blur(10px)',
+                border: '1px solid rgba(255, 255, 255, 0.3)',
+                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+              }}
+            >
+              {/* Shiny effect overlay */}
+              <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+              <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
               <div className="relative z-10 p-4 flex items-start justify-between">
                 <div>
@@ -2518,8 +2560,20 @@ function Bills() {
             }}
             className="cursor-pointer"
           >
-            <div className="relative rounded-2xl overflow-hidden">
-              <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
+            <div 
+              className="relative rounded-[24px] overflow-hidden"
+              style={{
+                backgroundColor: 'rgba(255, 255, 255, 0.5)',
+                backdropFilter: 'blur(10px)',
+                WebkitBackdropFilter: 'blur(10px)',
+                border: '1px solid rgba(255, 255, 255, 0.3)',
+                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+              }}
+            >
+              {/* Shiny effect overlay */}
+              <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+              <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
               <div className="relative z-10 p-4 flex items-start justify-between">
                 <div>
@@ -2542,7 +2596,16 @@ function Bills() {
         {/* Main Layout: Categories (Left) and Calendar (Right) */}
         <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-6">
           {/* Left: Categories by Day of Week */}
-          <div className="relative rounded-[24px] overflow-hidden border border-gray-300">
+          <div 
+            className="relative rounded-[24px] overflow-hidden"
+            style={{
+              backgroundColor: 'rgba(255, 255, 255, 0.5)',
+              backdropFilter: 'blur(10px)',
+              WebkitBackdropFilter: 'blur(10px)',
+              border: '1px solid rgba(255, 255, 255, 0.3)',
+              boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+            }}
+          >
             {/* Shiny effect overlay */}
             <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
@@ -2590,7 +2653,16 @@ function Bills() {
           </div>
 
           {/* Right: Calendar with Bills */}
-          <div className="relative rounded-[24px] overflow-hidden border border-gray-300">
+          <div 
+            className="relative rounded-[24px] overflow-hidden"
+            style={{
+              backgroundColor: 'rgba(255, 255, 255, 0.5)',
+              backdropFilter: 'blur(10px)',
+              WebkitBackdropFilter: 'blur(10px)',
+              border: '1px solid rgba(255, 255, 255, 0.3)',
+              boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+            }}
+          >
             {/* Shiny effect overlay */}
             <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
@@ -2785,7 +2857,16 @@ function Bills() {
         ) : null}
 
         {/* Upcoming Bills Section */}
-        <div className="relative rounded-[24px] overflow-hidden border border-gray-300">
+        <div 
+          className="relative rounded-[24px] overflow-hidden"
+          style={{
+            backgroundColor: 'rgba(255, 255, 255, 0.5)',
+            backdropFilter: 'blur(10px)',
+            WebkitBackdropFilter: 'blur(10px)',
+            border: '1px solid rgba(255, 255, 255, 0.3)',
+            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+          }}
+        >
           {/* Shiny effect overlay */}
           <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
@@ -3023,7 +3104,16 @@ function Bills() {
         </div>
 
         {/* Your Bills Section */}
-        <div className="relative rounded-[24px] overflow-hidden border border-gray-300">
+        <div 
+          className="relative rounded-[24px] overflow-hidden"
+          style={{
+            backgroundColor: 'rgba(255, 255, 255, 0.5)',
+            backdropFilter: 'blur(10px)',
+            WebkitBackdropFilter: 'blur(10px)',
+            border: '1px solid rgba(255, 255, 255, 0.3)',
+            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+          }}
+        >
           {/* Shiny effect overlay */}
           <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
@@ -3484,6 +3574,8 @@ function Bills() {
             )}
           </div>
         </div>
+        </div>
+          </div>
         </div>
 
         {/* Add Bill Form */}

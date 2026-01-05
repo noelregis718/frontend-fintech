@@ -1785,6 +1785,13 @@ export default function BudgetDashboard() {
         </div>
       </motion.div>
 
+      {/* Budget Page Content Container */}
+      <div 
+        className="rounded-[24px] border border-gray-200 p-6 shadow-sm"
+        style={{
+          backgroundColor: 'rgba(107, 114, 128, 0.05)' // Grey with 5% opacity
+        }}
+      >
       {/* Header Section - Single Row */}
       <motion.div
         initial={{ opacity: 0, y: -20 }}
@@ -1792,7 +1799,16 @@ export default function BudgetDashboard() {
         transition={{ duration: 0.5 }}
         className="mb-6"
       >
-        <div className="relative flex flex-row items-center justify-between gap-6 px-6 py-5 border border-gray-300 rounded-[24px] overflow-hidden">
+        <div 
+          className="relative flex flex-row items-center justify-between gap-6 px-6 py-5 rounded-[24px] overflow-hidden"
+          style={{
+            backgroundColor: 'rgba(255, 255, 255, 0.5)',
+            backdropFilter: 'blur(10px)',
+            WebkitBackdropFilter: 'blur(10px)',
+            border: '1px solid rgba(255, 255, 255, 0.3)',
+            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+          }}
+        >
           {/* Shiny effect overlay */}
           <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
@@ -1810,7 +1826,13 @@ export default function BudgetDashboard() {
               <div className="text-sm font-medium text-gray-500">Sush Days</div>
               <div className="text-sm font-medium text-gray-700">SUM DAYS {daysWorked.total}</div>
               </div>
-              <div className="relative flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-200 bg-white overflow-hidden">
+              <div 
+                className="relative flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-200 overflow-hidden"
+                style={{
+                  backgroundColor: 'rgba(255, 255, 255, 1)',
+                  boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15), 0 2px 4px rgba(0, 0, 0, 0.1)'
+                }}
+              >
                 {/* Shiny effect overlay */}
                 <div className="absolute inset-0 bg-gradient-to-b from-white/30 via-transparent to-transparent rounded-lg pointer-events-none" />
                 <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/15 to-transparent rounded-lg pointer-events-none" />
@@ -1830,7 +1852,13 @@ export default function BudgetDashboard() {
           </div>
 
           {/* Right Section - User Greeting Card */}
-          <div className="relative rounded-xl border border-gray-200 bg-white overflow-hidden">
+          <div 
+            className="relative rounded-xl border border-gray-200 overflow-hidden"
+            style={{
+              backgroundColor: 'rgba(255, 255, 255, 1)',
+              boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15), 0 2px 4px rgba(0, 0, 0, 0.1)'
+            }}
+          >
             {/* Shiny effect overlay */}
             <div className="absolute inset-0 bg-gradient-to-b from-white/30 via-transparent to-transparent rounded-xl pointer-events-none" />
             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/15 to-transparent rounded-xl pointer-events-none" />
@@ -1864,7 +1892,14 @@ export default function BudgetDashboard() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.1 }}
-          className="relative rounded-[24px] overflow-hidden border border-gray-300 md:col-span-5 mb-0"
+          className="relative rounded-[24px] overflow-hidden md:col-span-5 mb-0"
+          style={{
+            backgroundColor: 'rgba(255, 255, 255, 0.5)',
+            backdropFilter: 'blur(10px)',
+            WebkitBackdropFilter: 'blur(10px)',
+            border: '1px solid rgba(255, 255, 255, 0.3)',
+            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+          }}
         >
           {/* Shiny effect overlay */}
           <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
@@ -1875,7 +1910,14 @@ export default function BudgetDashboard() {
             <CardContent className="px-4 pt-4 pb-4">
               <div className="grid grid-cols-1 md:grid-cols-3 gap-2 items-start">
                 {/* SVAILABLE Section */}
-                <div className="border border-gray-200 rounded-lg p-2 bg-white/50">
+                <div 
+                  className="rounded-lg p-2"
+                  style={{
+                    backgroundColor: 'rgba(255, 255, 255, 0.5)',
+                    border: '1px solid rgba(255, 255, 255, 0.3)',
+                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+                  }}
+                >
                   <div className="text-sm font-medium text-gray-500 uppercase mb-0.5">Savings Available</div>
                   <div className="flex items-baseline gap-1.5 mb-0.5">
                     <div className="text-sm font-bold text-gray-900">
@@ -1917,8 +1959,17 @@ export default function BudgetDashboard() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.3 }}
-          className="relative rounded-[24px] overflow-hidden border border-gray-300 md:col-span-5 md:col-start-6 md:row-start-1 md:self-start"
-          style={{ minHeight: '360px', height: '360px', maxHeight: '360px' }}
+          className="relative rounded-[24px] overflow-hidden md:col-span-5 md:col-start-6 md:row-start-1 md:self-start"
+          style={{ 
+            minHeight: '360px', 
+            height: '360px', 
+            maxHeight: '360px',
+            backgroundColor: 'rgba(255, 255, 255, 0.5)',
+            backdropFilter: 'blur(10px)',
+            WebkitBackdropFilter: 'blur(10px)',
+            border: '1px solid rgba(255, 255, 255, 0.3)',
+            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+          }}
         >
           {/* Shiny effect overlay */}
           <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
@@ -1936,19 +1987,37 @@ export default function BudgetDashboard() {
               <div className="flex gap-3 mb-3 flex-shrink-0">
                 <button 
                   onClick={() => setShowTopSpendingModal(true)}
-                  className="px-3 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm font-medium text-gray-700 flex items-center gap-2 flex-1 justify-center transition-colors"
+                  className="relative px-3 py-2 rounded-lg text-sm font-medium text-gray-700 flex items-center gap-2 flex-1 justify-center transition-colors border border-gray-200 overflow-hidden"
+                  style={{
+                    backgroundColor: 'rgba(255, 255, 255, 1)',
+                    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15), 0 2px 4px rgba(0, 0, 0, 0.1)'
+                  }}
                 >
-                  <Store className="w-4 h-4" />
-                  Top Spending Categories
-                  <Calendar className="w-3 h-3" />
+                  {/* Shiny effect overlay - matching January 2026 box */}
+                  <div className="absolute inset-0 bg-gradient-to-b from-white/30 via-transparent to-transparent rounded-lg pointer-events-none" />
+                  <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/15 to-transparent rounded-lg pointer-events-none" />
+                  <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/50 to-transparent pointer-events-none" />
+                  
+                  <Store className="w-4 h-4 relative z-10" />
+                  <span className="relative z-10">Top Spending Categories</span>
+                  <Calendar className="w-3 h-3 relative z-10" />
                   </button>
                 <button 
                   onClick={() => setShowCategoryBreakdownModal(true)}
-                  className="px-3 py-2 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm font-medium text-gray-700 flex items-center gap-2 flex-1 justify-center transition-colors"
+                  className="relative px-3 py-2 rounded-lg text-sm font-medium text-gray-700 flex items-center gap-2 flex-1 justify-center transition-colors border border-gray-200 overflow-hidden"
+                  style={{
+                    backgroundColor: 'rgba(255, 255, 255, 1)',
+                    boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15), 0 2px 4px rgba(0, 0, 0, 0.1)'
+                  }}
                 >
-                  <PieChartIcon className="w-4 h-4" />
-                  Category Breakdown Details
-                  <Calendar className="w-3 h-3" />
+                  {/* Shiny effect overlay - matching January 2026 box */}
+                  <div className="absolute inset-0 bg-gradient-to-b from-white/30 via-transparent to-transparent rounded-lg pointer-events-none" />
+                  <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/15 to-transparent rounded-lg pointer-events-none" />
+                  <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/50 to-transparent pointer-events-none" />
+                  
+                  <PieChartIcon className="w-4 h-4 relative z-10" />
+                  <span className="relative z-10">Category Breakdown Details</span>
+                  <Calendar className="w-3 h-3 relative z-10" />
                   </button>
               </div>
 
@@ -2124,7 +2193,7 @@ export default function BudgetDashboard() {
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5, delay: 0.8 }}
-          className="relative rounded-[24px] overflow-hidden border border-gray-300 md:col-span-5 md:col-start-6 md:row-start-2 md:self-start"
+          className="relative rounded-[24px] overflow-hidden md:col-span-5 md:col-start-6 md:row-start-2 md:self-start"
           style={{ 
             marginTop: '2.5rem', 
             marginLeft: '-11rem',
@@ -2133,7 +2202,10 @@ export default function BudgetDashboard() {
             transform: 'translateY(0)',
             minHeight: '310px',
             height: '310px',
-            maxHeight: '310px'
+            maxHeight: '310px',
+            backgroundColor: 'rgba(255, 255, 255, 0.5)',
+            border: '1px solid rgba(255, 255, 255, 0.3)',
+            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
           }}
         >
           {/* Shiny effect overlay */}
@@ -2264,7 +2336,8 @@ export default function BudgetDashboard() {
                               const incomeStr = formatCurrency(day.income);
                               amount = `+${incomeStr.replace('$', '')}`;
                             } else if (day.expenses > 0) {
-                              amount = formatCurrency(day.expenses).replace('$', '');
+                              const expenseStr = formatCurrency(day.expenses);
+                              amount = `-${expenseStr.replace('$', '')}`;
                             }
                             
                             return (
@@ -2280,7 +2353,7 @@ export default function BudgetDashboard() {
                                   {day.dayNumber}
                                 </div>
                                 <div className={`text-[9px] font-medium mt-0.5 ${
-                                  day.income > 0 ? 'text-green-600' : day.expenses > 0 ? 'text-blue-600' : 'text-gray-400'
+                                  day.income > 0 ? 'text-green-600' : day.expenses > 0 ? 'text-red-600' : 'text-gray-400'
                                 }`}>
                                   {amount}
                                 </div>
@@ -2297,7 +2370,7 @@ export default function BudgetDashboard() {
           </Card>
         </motion.div>
 
-        {/* Monthly Budget Overview - Below SVAILABLE, aligned with its position */}
+        {/* Monthly Budget Overview - Upper Box: Pie Chart and Budget Progress */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
@@ -2310,28 +2383,12 @@ export default function BudgetDashboard() {
             transform: 'translateY(0)'
           }}
         >
-          {/* SVG definitions for rounded L-shape clipPath */}
-          <svg width="0" height="0" style={{ position: 'absolute' }}>
-            <defs>
-              <clipPath id="roundedLShape" clipPathUnits="objectBoundingBox">
-                <path d="M 0.024,0 L 0.976,0 Q 1,0 1,0.024 L 1,0.426 Q 1,0.45 0.988,0.45 L 0.888,0.45 Q 0.88,0.45 0.88,0.462 L 0.88,0.976 Q 0.88,1 0.856,1 L 0.024,1 Q 0,1 0,0.976 L 0,0.024 Q 0,0 0.024,0 Z" />
-              </clipPath>
-            </defs>
-          </svg>
-          
-          {/* L-shaped border segments with rounded outer corners */}
-          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gray-300 rounded-t-[24px]" />
-          <div className="absolute top-0 bottom-0 left-0 w-[1px] bg-gray-300 rounded-l-[24px]" />
-          <div className="absolute bottom-0 left-0 bg-gray-300 rounded-bl-[24px]" style={{ width: 'calc(100% - 200px)', height: '1px' }} />
-          <div className="absolute top-0 right-0 bg-gray-300 rounded-tr-[24px]" style={{ width: '1px', height: '45%' }} />
-          <div className="absolute bg-gray-300" style={{ top: '45%', right: '0', width: '200px', height: '1px' }} />
-          <div className="absolute bg-gray-300" style={{ top: '45%', right: '200px', width: '1px', bottom: '0' }} />
-          
-          {/* Content container with rounded L-shape clipPath */}
           <div 
             className="relative rounded-[24px] overflow-hidden"
             style={{
-              clipPath: 'url(#roundedLShape)'
+              backgroundColor: 'rgba(255, 255, 255, 0.5)',
+              border: '1px solid rgba(255, 255, 255, 0.3)',
+              boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
             }}
           >
             {/* Shiny effect overlay - matching Budget Details style */}
@@ -2339,14 +2396,13 @@ export default function BudgetDashboard() {
             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
             <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
-          <Card className="relative z-10 bg-transparent border-0 shadow-none h-full">
+            <Card className="relative z-20 bg-transparent border-0 shadow-none h-full" style={{ isolation: 'isolate' }}>
             <CardHeader className="pb-0">
               <CardTitle className="text-sm font-medium text-gray-700 tracking-tight mb-4">MONTHLY BUDGET OVERVIEW</CardTitle>
             </CardHeader>
-            <CardContent className="space-y-4 pt-4">
-              {/* L-shaped layout: Top row with Pie Chart + Todailo, Bottom row with Spending vs Income only on left */}
-              <div className="grid grid-cols-[1fr_200px] grid-rows-[auto_auto] gap-6">
-                {/* Top Left: Pie Chart with Categories */}
+              <CardContent className="space-y-4 pt-4" style={{ position: 'relative', zIndex: 20 }}>
+                <div className="grid grid-cols-[1fr_200px] gap-6" style={{ position: 'relative', zIndex: 20 }}>
+                  {/* Left: Pie Chart with Categories */}
                 <div className="flex items-start gap-2">
                   {/* Pie Chart */}
                   <div className="flex-shrink-0 relative -ml-2">
@@ -2464,7 +2520,7 @@ export default function BudgetDashboard() {
                   </div>
                   
                   {/* Category names beside the chart */}
-                  <div className="flex-1 space-y-1.5 pt-2 mt-4">
+                    <div className="flex-1 space-y-1 pt-1 mt-2">
                     {monthlyOverviewDonutData.map((item, index) => {
                       const percentage = monthlyTotalSpending > 0 
                         ? Math.round((item.value / monthlyTotalSpending) * 100) 
@@ -2473,25 +2529,25 @@ export default function BudgetDashboard() {
                       return (
                         <div
                           key={item.label}
-                          className="flex items-center gap-2.5"
+                            className="flex items-center gap-2"
                         >
                           {/* Colored square/dot matching the chart segment */}
                           <div
-                            className="w-3.5 h-3.5 rounded-sm flex-shrink-0"
+                              className="w-3 h-3 rounded-sm flex-shrink-0"
                             style={{
                               backgroundColor: item.color,
                             }}
                           />
                           {/* Category name */}
-                          <span className="text-sm font-medium text-gray-700">
+                            <span className="text-xs font-medium text-gray-700">
                             {item.label}
                           </span>
                           {/* Amount */}
-                          <span className="text-sm font-bold text-gray-900 ml-auto">
+                            <span className="text-xs font-bold text-gray-900 ml-auto">
                             {formatCurrency(item.value)}
                           </span>
                           {/* Percentage */}
-                          <span className="text-xs text-gray-500 w-12 text-right">
+                            <span className="text-[10px] text-gray-500 w-10 text-right">
                             {percentage}%
                           </span>
                         </div>
@@ -2500,54 +2556,96 @@ export default function BudgetDashboard() {
                   </div>
                 </div>
                 
-                {/* Top Right: Budget Progress */}
+                  {/* Right: Budget Progress */}
                 <div className="flex-shrink-0 -ml-4">
-                  <div className="space-y-4 p-4 border-2 border-purple-200 rounded-lg bg-purple-50/50 shadow-sm">
-                    <div className="text-sm font-medium text-gray-700 tracking-tight">Budget Progress</div>
-                    <div className="space-y-2">
+                    <div 
+                      className="relative space-y-3 p-3 rounded-lg border border-gray-200 overflow-hidden"
+                      style={{
+                        backgroundColor: 'rgba(255, 255, 255, 1)',
+                        boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15), 0 2px 4px rgba(0, 0, 0, 0.1)'
+                      }}
+                    >
+                      {/* Shiny effect overlay - matching January 2026 box */}
+                      <div className="absolute inset-0 bg-gradient-to-b from-white/30 via-transparent to-transparent rounded-lg pointer-events-none" />
+                      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/15 to-transparent rounded-lg pointer-events-none" />
+                      <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/50 to-transparent pointer-events-none" />
+                      
+                      <div className="relative z-10 text-xs font-medium text-gray-700 tracking-tight">Budget Progress</div>
+                      <div className="relative z-10 space-y-1.5">
                       <div className="relative">
                         <Progress 
                           value={Math.round(percentage)} 
-                          className="h-5 bg-gray-200 border border-gray-300"
+                            className="h-4 bg-gray-200 border border-gray-300"
                         />
                         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                          <span className="text-xs font-bold text-gray-900">{Math.round(percentage)}%</span>
+                            <span className="text-[10px] font-bold text-gray-900">{Math.round(percentage)}%</span>
                         </div>
                       </div>
-                      <div className="flex items-center justify-between text-xs text-gray-600">
+                        <div className="flex items-center justify-between text-[10px] text-gray-600">
                         <span>Spent: ${periodSpending.toFixed(2)}</span>
                         <span>Budget: ${totalBudget.toFixed(2)}</span>
                       </div>
                     </div>
                     <Button 
-                      className="w-full bg-gray-100 hover:bg-gray-200 text-gray-700 text-sm"
+                        className="relative z-10 w-full bg-gray-100 hover:bg-gray-200 text-gray-700 text-[10px] py-1.5 h-auto"
                       onClick={() => setShowGoalForm(true)}
                     >
                       Set Goal
                     </Button>
                   </div>
                 </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </motion.div>
 
-                {/* Bottom Left: Spending vs Income Chart - Creates L-shape by only occupying left column */}
-                <div className="col-span-1 mb-2">
-                  <div className="text-sm font-medium text-gray-700 tracking-tight mb-12">SPENDING VS. INCOME</div>
-                  <div className="-mx-4 mt-2">
-                    <ResponsiveContainer width="100%" height={240}>
+        {/* Monthly Budget Overview - Lower Box: Spending vs Income Chart */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5, delay: 0.5 }}
+          className="relative rounded-[24px] overflow-hidden md:col-span-3 md:col-start-1 md:row-start-2 md:self-start"
+          style={{ 
+            marginTop: '2.5rem', 
+            marginLeft: '0',
+            marginRight: '-2rem',
+            position: 'relative',
+            top: 0,
+            transform: 'translateY(0)',
+            minHeight: '310px',
+            height: '310px',
+            maxHeight: '310px',
+            backgroundColor: 'rgba(255, 255, 255, 0.5)',
+            border: '1px solid rgba(255, 255, 255, 0.3)',
+            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+          }}
+        >
+          {/* Shiny effect overlay - matching Budget Details style */}
+          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+
+          <Card className="relative z-20 bg-transparent border-0 shadow-none h-full" style={{ isolation: 'isolate' }}>
+            <CardContent className="px-3 pt-3 pb-3" style={{ position: 'relative', zIndex: 20, height: '100%', display: 'flex', flexDirection: 'column', paddingTop: '12px', paddingBottom: '12px' }}>
+              <div className="text-sm font-medium text-gray-700 tracking-tight mb-1" style={{ flexShrink: 0, height: '18px' }}>SPENDING VS. INCOME</div>
+              <div className="flex-1 -mx-3" style={{ position: 'relative', zIndex: 30, minHeight: 0, flex: '1 1 auto' }}>
+                <ResponsiveContainer width="100%" height={260}>
                     <BarChart 
                       data={spendingVsIncomeData} 
-                      barSize={18} 
-                      barCategoryGap="8%" 
-                      barGap={2}
-                      margin={{ top: 5, right: 0, bottom: 5, left: 0 }}
+                    barSize={14} 
+                    barCategoryGap="5%" 
+                    barGap={4}
+                    margin={{ top: 5, right: 20, bottom: 5, left: 0 }}
                     >
                       <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                       <XAxis 
                         dataKey="name" 
-                        tick={{ fontSize: 18 }} 
+                      tick={{ fontSize: 16 }} 
                         stroke="#6b7280"
                       />
                       <YAxis 
-                        tick={{ fontSize: 18 }} 
+                      tick={{ fontSize: 16 }} 
                         stroke="#6b7280"
                         tickFormatter={(v) => `${v}%`}
                         domain={[0, 50]}
@@ -2573,13 +2671,11 @@ export default function BudgetDashboard() {
                       />
                     </BarChart>
                   </ResponsiveContainer>
-                  </div>
-                </div>
               </div>
             </CardContent>
           </Card>
-          </div>
         </motion.div>
+      </div>
       </div>
 
       {/* Budget Adjustment Modal */}
