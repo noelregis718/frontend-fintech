@@ -147,8 +147,6 @@ export default function BasicDatePicker({ onDateSelect, forecastData, transactio
       netCashFlow: 0,
       balance: 0,
       transactions: [],
-      note:
-        "No specific forecast or transaction data for this date. Showing general summary.",
       summary: summary,
     };
   };
@@ -236,55 +234,40 @@ export default function BasicDatePicker({ onDateSelect, forecastData, transactio
                       {api.weeks.map((week, id) => (
                         <DatePicker.TableRow key={id}>
                           {week.map((day, id) => {
-                            // Check if this day is in the current month being viewed
-                            // Default to showing the date unless we can confirm it's outside the current month
+                            // Only show numbers for days that belong to the visible month
                             let isCurrentMonth = true;
-                            
+
                             if (day) {
-                              // First check the outsideRange property if available
-                              if (day.outsideRange !== undefined) {
-                                isCurrentMonth = !day.outsideRange;
-                              } else if (day.value) {
-                                // Try to verify by comparing months
-                                try {
-                                  // Get the day's date
-                                  let dayDate = null;
-                                  if (day.value instanceof Date) {
-                                    dayDate = day.value;
-                                  } else if (day.value.year !== undefined && day.value.month !== undefined && day.value.day !== undefined) {
-                                    // Handle DateValue object from @ark-ui/react
-                                    dayDate = new Date(day.value.year, day.value.month - 1, day.value.day);
-                                  } else if (typeof day.value === 'string') {
-                                    dayDate = new Date(day.value);
-                                  }
-                                  
-                                  // Get the current month being viewed from the API
-                                  const viewDate = api.focusedValue || api.visibleRange?.start || new Date();
-                                  let currentViewDate = null;
-                                  if (viewDate instanceof Date) {
-                                    currentViewDate = viewDate;
-                                  } else if (viewDate.year !== undefined && viewDate.month !== undefined) {
-                                    currentViewDate = new Date(viewDate.year, viewDate.month - 1, 1);
-                                  } else {
-                                    currentViewDate = new Date(viewDate);
-                                  }
-                                  
-                                  // Compare months and years - only hide if clearly different
-                                  if (dayDate && currentViewDate && !isNaN(dayDate.getTime()) && !isNaN(currentViewDate.getTime())) {
-                                    const dayMonth = dayDate.getMonth();
-                                    const dayYear = dayDate.getFullYear();
-                                    const viewMonth = currentViewDate.getMonth();
-                                    const viewYear = currentViewDate.getFullYear();
-                                    
-                                    isCurrentMonth = dayMonth === viewMonth && dayYear === viewYear;
-                                  }
-                                } catch (e) {
-                                  // If parsing fails, default to showing it
-                                  isCurrentMonth = true;
-                                }
+                              // Determine the visible month/year from the date-picker API
+                              const viewValue = api.focusedValue || api.visibleRange?.start || parseDate(new Date());
+                              let viewMonth;
+                              let viewYear;
+
+                              if (viewValue instanceof Date) {
+                                viewMonth = viewValue.getMonth() + 1;
+                                viewYear = viewValue.getFullYear();
+                              } else if (
+                                typeof viewValue === "object" &&
+                                viewValue.year !== undefined &&
+                                viewValue.month !== undefined
+                              ) {
+                                viewMonth = viewValue.month;
+                                viewYear = viewValue.year;
+                              }
+
+                              // Prefer month/year on the day object if available
+                              if (
+                                day.month !== undefined &&
+                                day.year !== undefined &&
+                                viewMonth !== undefined &&
+                                viewYear !== undefined
+                              ) {
+                                isCurrentMonth =
+                                  Number(day.month) === Number(viewMonth) &&
+                                  Number(day.year) === Number(viewYear);
                               }
                             }
-                            
+
                             return (
                               <DatePicker.TableCell
                                 key={id}
@@ -434,31 +417,6 @@ export default function BasicDatePicker({ onDateSelect, forecastData, transactio
                           <div className="text-gray-600">{formatCurrency(tx.amount)}</div>
                         </div>
                       ))}
-                    </div>
-                  </div>
-                )}
-                {(!dateDetails || (dateDetails.income === 0 && dateDetails.expenses === 0 && !dateDetails.note)) && (
-                  <div className="text-center py-4 text-gray-500 text-sm">
-                    No forecast data available for this date
-                  </div>
-                )}
-                {dateDetails?.note && (
-                  <div className="text-center py-2 text-gray-600 text-sm italic">
-                    {dateDetails.note}
-                  </div>
-                )}
-                {dateDetails?.summary && (
-                  <div className="mt-4 pt-4 border-t border-gray-200">
-                    <div className="text-xs text-gray-600 font-medium uppercase mb-2">Period Summary</div>
-                    <div className="grid grid-cols-2 gap-2 text-sm">
-                      <div>
-                        <div className="text-gray-600">Total Income</div>
-                        <div className="font-semibold text-green-700">{formatCurrency(dateDetails.summary.totalIncome || 0)}</div>
-                      </div>
-                      <div>
-                        <div className="text-gray-600">Total Expenses</div>
-                        <div className="font-semibold text-red-700">{formatCurrency(dateDetails.summary.totalExpenses || 0)}</div>
-                      </div>
                     </div>
                   </div>
                 )}

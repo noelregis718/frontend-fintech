@@ -167,45 +167,45 @@ export default function Dashboard() {
         }}
       >
         <div className="w-full space-y-6 text-[13px] leading-5 h-full flex flex-col">
-          {/* Four Summary Boxes */}
-          <SummaryBoxes
-            plaidTotalBalance={plaidTotalBalance || 0}
-            transactions={realTransactions || []}
-            plaidDerivedData={plaidDerivedData || {}}
-            timePeriod={timePeriod}
-          />
+        {/* Four Summary Boxes */}
+        <SummaryBoxes
+          plaidTotalBalance={plaidTotalBalance || 0}
+          transactions={realTransactions || []}
+          plaidDerivedData={plaidDerivedData || {}}
+          timePeriod={timePeriod}
+        />
 
-          {/* Main Content Grid: Graph + Summary */}
-          <div className="grid lg:grid-cols-3 gap-6 items-stretch">
-            {/* Transactions Overview Graph - Takes 2 columns */}
-            <div className="lg:col-span-2 h-full min-h-[400px]">
-              <TransactionsOverviewGraph
-                transactions={realTransactions || []}
-                timePeriod={timePeriod}
-              />
-            </div>
-
-            {/* Budget - Takes 1 column, same height as Transactions Overview */}
-            <div className="lg:col-span-1 flex">
-              <div className="w-full">
-                <Budget
-                  transactions={realTransactions || []}
-                />
-              </div>
-            </div>
+        {/* Main Content Grid: Graph + Summary */}
+        <div className="grid lg:grid-cols-3 gap-6 items-stretch">
+          {/* Transactions Overview Graph - Takes 2 columns */}
+          <div className="lg:col-span-2 h-full min-h-[400px]">
+            <TransactionsOverviewGraph
+              transactions={realTransactions || []}
+              timePeriod={timePeriod}
+            />
           </div>
 
-          {/* Recent Transactions and Saving Goals Section - Matching sizes above */}
-          <div className="mt-6 grid lg:grid-cols-3 gap-6 items-stretch">
-            {/* Recent Transactions - Takes 2 columns, same size as Transactions Overview */}
-            <div className="lg:col-span-2 flex">
-              <RecentTransactions transactions={realTransactions || []} />
+          {/* Budget - Takes 1 column, same height as Transactions Overview */}
+          <div className="lg:col-span-1 flex">
+            <div className="w-full">
+              <Budget
+                transactions={realTransactions || []}
+              />
             </div>
+          </div>
+        </div>
 
-            {/* Saving Goals - Takes 1 column, same size as Budget */}
-            <div className="lg:col-span-1 flex">
-              <div className="w-full">
-                <SavingGoalsOverview />
+        {/* Recent Transactions and Saving Goals Section - Matching sizes above */}
+        <div className="mt-6 grid lg:grid-cols-3 gap-6 items-stretch">
+          {/* Recent Transactions - Takes 2 columns, same size as Transactions Overview */}
+          <div className="lg:col-span-2 flex">
+            <RecentTransactions transactions={realTransactions || []} />
+          </div>
+
+          {/* Saving Goals - Takes 1 column, same size as Budget */}
+          <div className="lg:col-span-1 flex">
+            <div className="w-full">
+              <SavingGoalsOverview />
               </div>
             </div>
           </div>

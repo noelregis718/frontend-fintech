@@ -21,6 +21,7 @@ import { useAuth } from '../services/auth/AuthContext';
 import DatePicker from '../components/ui/datePicker';
 import { ReceiptService } from '../services/api/receiptService';
 import { toast } from 'react-hot-toast';
+import { motion } from 'framer-motion';
 
 export default function ReceiptViewer() {
   const { id } = useParams();
@@ -214,7 +215,6 @@ export default function ReceiptViewer() {
             </Button>
             <div>
               <h1 className="text-2xl font-bold text-gray-900">Receipt Details</h1>
-              <p className="text-gray-600">Receipt ID: {receipt.id}</p>
             </div>
           </div>
           <Button onClick={handleOpenReceipt} variant="outline">
@@ -225,14 +225,25 @@ export default function ReceiptViewer() {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Receipt Image */}
-          <Card className="bg-white shadow-sm border-0">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <FileText className="w-5 h-5 text-indigo-600" />
-                Receipt Image
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
+          <motion.div
+            whileHover={{ 
+              scale: 1.02,
+              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
+            }}
+            transition={{ 
+              duration: 0.2,
+              ease: "easeInOut"
+            }}
+            className="h-full"
+          >
+            <Card className="bg-white shadow-sm border-0 h-full">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <FileText className="w-5 h-5 text-indigo-600" />
+                  Receipt Image
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
               {receipt.imageUrl ? (
                 <div className="border rounded-lg overflow-hidden">
                   <img 
@@ -249,18 +260,30 @@ export default function ReceiptViewer() {
                   </div>
                 </div>
               )}
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          </motion.div>
 
           {/* Receipt Details */}
-          <Card className="bg-white shadow-sm border-0">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <FileText className="w-5 h-5 text-indigo-600" />
-                Receipt Information
-              </CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-6">
+          <motion.div
+            whileHover={{ 
+              scale: 1.02,
+              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
+            }}
+            transition={{ 
+              duration: 0.2,
+              ease: "easeInOut"
+            }}
+            className="h-full"
+          >
+            <Card className="bg-white shadow-sm border-0 h-full">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <FileText className="w-5 h-5 text-indigo-600" />
+                  Receipt Information
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-6">
               {/* Status */}
               <div className="flex items-center justify-between">
                 <span className="text-sm font-medium text-gray-700">Status</span>
@@ -378,18 +401,30 @@ export default function ReceiptViewer() {
                   </div>
                 </div>
               )}
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          </motion.div>
 
           {/* Edit Metadata */}
-          <Card className="bg-white shadow-sm border-0 lg:col-span-2">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <FileText className="w-5 h-5 text-indigo-600" />
-                Edit Metadata
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
+          <motion.div
+            whileHover={{ 
+              scale: 1.02,
+              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
+            }}
+            transition={{ 
+              duration: 0.2,
+              ease: "easeInOut"
+            }}
+            className="lg:col-span-2"
+          >
+            <Card className="bg-white shadow-sm border-0">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <FileText className="w-5 h-5 text-indigo-600" />
+                  Edit Metadata
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <Label className="text-gray-700">Merchant</Label>
@@ -425,8 +460,9 @@ export default function ReceiptViewer() {
                   {saving ? 'Saving...' : 'Save Changes'}
                 </Button>
               </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          </motion.div>
         </div>
       </div>
     </div>

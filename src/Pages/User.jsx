@@ -9,6 +9,7 @@ import { AuthService } from '../services/api/authService';
 import userService from '../services/api/userService';
 import { toast } from 'react-hot-toast';
 import { useNavigate, useLocation } from 'react-router-dom';
+import { format } from 'date-fns';
 import UserAvatar from '../components/common/UserAvatar';
 import PlaidLink from '../components/plaid/PlaidLink';
 import InstitutionSearchModal from '../components/plaid/InstitutionSearchModal';
@@ -779,6 +780,12 @@ export default function User() {
   // Generate recent activity based on user data
   const generateRecentActivity = () => {
     const activities = [];
+    const formatDateTime = (date) => {
+      if (!date) return '';
+      const d = new Date(date);
+      if (isNaN(d.getTime())) return '';
+      return format(d, 'MMM d, yyyy h:mm a');
+    };
     
     // Add profile update activity if user has recent profile changes
     if (user?.updatedAt || user?.updated_at) {
@@ -788,12 +795,26 @@ export default function User() {
       const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
       
       if (diffDays <= 30) { // Only show if updated within last 30 days
+        const changedFields = [];
+        if (user.firstName || user.first_name) changedFields.push('name');
+        if (user.email) changedFields.push('email');
+        if (user.phone) changedFields.push('phone');
+        if (user.location || user.address) changedFields.push('location');
+        
         activities.push({
           id: 1,
           type: 'profile',
           title: 'Updated profile details',
-          description: 'Profile information changed',
+          description: changedFields.length > 0 
+            ? `Updated: ${changedFields.join(', ')}` 
+            : 'Profile information changed',
           timestamp: diffDays === 1 ? '1d ago' : `${diffDays}d ago`,
+          fullTimestamp: formatDateTime(user.updatedAt || user.updated_at),
+          details: {
+            email: user.email || 'Not provided',
+            name: `${user.firstName || user.first_name || ''} ${user.lastName || user.last_name || ''}`.trim() || 'Not provided',
+            location: user.location || user.address?.city || 'Not provided'
+          },
           icon: UserIcon,
           color: 'purple'
         });
@@ -802,12 +823,24 @@ export default function User() {
     
     // Add account connection activity if user has connected accounts
     if (userPlaidAccounts.length > 0) {
+      const account = userPlaidAccounts[0];
+      const accountName = account.institution_name || account.institution?.name || 'Bank';
+      const accountType = account.type || account.account_type || 'Checking';
+      const last4 = account.mask || account.account_mask || '****';
+      
       activities.push({
         id: 2,
         type: 'account',
         title: 'Connected bank account',
-        description: `${userPlaidAccounts[0].institution_name || userPlaidAccounts[0].institution?.name || 'Bank'} account linked`,
+        description: `${accountName} account linked`,
         timestamp: '1w ago',
+        fullTimestamp: formatDateTime(account.createdAt || account.created_at || account.connected_at),
+        details: {
+          institution: accountName,
+          accountType: accountType,
+          last4: last4,
+          status: account.status || 'Active'
+        },
         icon: CreditCard,
         color: 'green'
       });
@@ -827,6 +860,12 @@ export default function User() {
           title: 'Logged in',
           description: 'Successful authentication',
           timestamp: diffHours === 1 ? '1h ago' : `${diffHours}h ago`,
+          fullTimestamp: formatDateTime(user.lastLogin || user.last_login),
+          details: {
+            method: 'Email',
+            email: user.email || 'Unknown',
+            status: 'Success'
+          },
           icon: Shield,
           color: 'blue'
         });
@@ -835,12 +874,19 @@ export default function User() {
     
     // Add subscription activity if user has a subscription
     if (user?.subscriptionTier || user?.subscription_tier) {
+      const tier = user.subscriptionTier || user.subscription_tier;
       activities.push({
         id: 4,
         type: 'subscription',
         title: 'Subscription active',
-        description: `${user.subscriptionTier || user.subscription_tier} plan`,
+        description: `${tier} plan`,
         timestamp: '2w ago',
+        fullTimestamp: formatDateTime(user.subscriptionStartDate || user.subscription_start_date),
+        details: {
+          plan: tier.charAt(0).toUpperCase() + tier.slice(1),
+          status: user.subscriptionStatus || user.subscription_status || 'Active',
+          billing: user.billingCycle || user.billing_cycle || 'Monthly'
+        },
         icon: Settings,
         color: 'purple'
       });
@@ -2293,14 +2339,6 @@ export default function User() {
                       Search Banks
                     </Button>
                   )}
-                  {openPanel === 'activity' && (
-                    <button 
-                      onClick={handleOpenActivityModal}
-                      className="bg-gradient-to-r from-purple-600 to-purple-800 text-white px-4 py-2 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md font-medium text-sm"
-                    >
-                      View All
-                    </button>
-                  )}
                   {openPanel === 'userDetails' && (
                     <div>
                       {!isEditingProfile ? (
@@ -3319,15 +3357,38 @@ export default function User() {
                                              activity.color === 'green' ? 'bg-green-500' : 'bg-gray-500';
                               
                               return (
-                                <div key={activity.id} className="flex items-center gap-3">
-                                  <div className={`w-8 h-8 ${bgColor} rounded-full flex items-center justify-center`}>
-                                    <IconComponent className="w-4 h-4 text-white" />
+                                <div key={activity.id} className="border border-gray-200 rounded-lg p-3 hover:bg-gray-50 transition-colors">
+                                  <div className="flex items-start gap-2.5">
+                                    <div className={`w-8 h-8 ${bgColor} rounded-full flex items-center justify-center flex-shrink-0`}>
+                                      <IconComponent className="w-4 h-4 text-white" />
+                                    </div>
+                                    <div className="flex-1 min-w-0">
+                                      <div className="flex items-center justify-between gap-2 mb-0.5">
+                                        <div className="font-semibold text-gray-900 text-sm">{activity.title}</div>
+                                        <div className="text-xs text-gray-500 whitespace-nowrap">{activity.timestamp}</div>
+                                      </div>
+                                      <div className="text-xs text-gray-600 mb-1.5">{activity.description}</div>
+                                      
+                                      {/* Additional Details - Compact inline format */}
+                                      {activity.details && (
+                                        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                                          {Object.entries(activity.details).slice(0, 3).map(([key, value]) => (
+                                            <span key={key} className="text-gray-600">
+                                              <span className="text-gray-500">{key.replace(/([A-Z])/g, ' $1').trim().split(' ')[0]}:</span> <span className="font-medium text-gray-900">{value}</span>
+                                            </span>
+                                          ))}
+                                        </div>
+                                      )}
+                                      
+                                      {/* Full Timestamp - Compact */}
+                                      {activity.fullTimestamp && (
+                                        <div className="mt-1 text-xs text-gray-400 flex items-center gap-1">
+                                          <Calendar className="w-3 h-3" />
+                                          <span>{activity.fullTimestamp}</span>
+                                        </div>
+                                      )}
+                                    </div>
                                   </div>
-                                  <div className="flex-1">
-                                    <div className="font-semibold text-gray-900 text-sm">{activity.title}</div>
-                                    <div className="text-xs text-gray-500">{activity.description}</div>
-                                  </div>
-                                  <div className="text-xs text-gray-500">{activity.timestamp}</div>
                                 </div>
                               );
                             })
@@ -5157,12 +5218,6 @@ export default function User() {
         <div className="bg-white rounded-2xl p-6 mb-4 shadow-sm border border-gray-100">
           <div className="flex items-center justify-between mb-4">
             <h2 className="text-lg font-bold text-gray-900">Recent Activity</h2>
-                         <button 
-                           onClick={handleOpenActivityModal}
-                           className="bg-gradient-to-r from-purple-600 to-purple-800 text-white px-4 py-2 rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md font-medium text-sm"
-                         >
-                           View All
-                         </button>
           </div>
           
           <div className="space-y-4">
@@ -5184,15 +5239,38 @@ export default function User() {
                                  activity.color === 'green' ? 'bg-green-500' : 'bg-gray-500';
                   
                   return (
-                    <div key={activity.id} className="flex items-center gap-3">
-                      <div className={`w-8 h-8 ${bgColor} rounded-full flex items-center justify-center`}>
-                        <IconComponent className="w-4 h-4 text-white" />
+                    <div key={activity.id} className="border border-gray-200 rounded-lg p-3 hover:bg-gray-50 transition-colors">
+                      <div className="flex items-start gap-2.5">
+                        <div className={`w-8 h-8 ${bgColor} rounded-full flex items-center justify-center flex-shrink-0`}>
+                          <IconComponent className="w-4 h-4 text-white" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2 mb-0.5">
+                            <div className="font-semibold text-gray-900 text-sm">{activity.title}</div>
+                            <div className="text-xs text-gray-500 whitespace-nowrap">{activity.timestamp}</div>
+                          </div>
+                          <div className="text-xs text-gray-600 mb-1.5">{activity.description}</div>
+                          
+                          {/* Additional Details - Compact inline format */}
+                          {activity.details && (
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                              {Object.entries(activity.details).slice(0, 3).map(([key, value]) => (
+                                <span key={key} className="text-gray-600">
+                                  <span className="text-gray-500">{key.replace(/([A-Z])/g, ' $1').trim().split(' ')[0]}:</span> <span className="font-medium text-gray-900">{value}</span>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                          
+                          {/* Full Timestamp - Compact */}
+                          {activity.fullTimestamp && (
+                            <div className="mt-1 text-xs text-gray-400 flex items-center gap-1">
+                              <Calendar className="w-3 h-3" />
+                              <span>{activity.fullTimestamp}</span>
+                            </div>
+                          )}
+                        </div>
                       </div>
-                      <div className="flex-1">
-                        <div className="font-semibold text-gray-900 text-sm">{activity.title}</div>
-                        <div className="text-xs text-gray-500">{activity.description}</div>
-                      </div>
-                      <div className="text-xs text-gray-500">{activity.timestamp}</div>
                     </div>
                   );
                 })

@@ -768,6 +768,20 @@ export default function Chat() {
   })();
   const allReceipts = receiptsHook.allReceipts || receiptsHook.receipts || [];
 
+  // Helper to derive user's initial for avatar fallback
+  const getUserInitial = () => {
+    const name =
+      userProfile?.fullName ||
+      userProfile?.firstName ||
+      authUser?.fullName ||
+      authUser?.firstName ||
+      authUser?.email ||
+      "";
+    const trimmed = String(name).trim();
+    if (!trimmed) return "U";
+    return trimmed.charAt(0).toUpperCase();
+  };
+
   useEffect(() => {
     loadData();
   }, []);
@@ -2223,42 +2237,71 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: -20 }}
                           transition={{ duration: 0.3 }}
-                          className={`flex items-end gap-3 ${message.sender === 'user' ? 'justify-end' : 'justify-start'}`}
+                          className={`flex ${message.sender === 'user' ? 'justify-end' : 'justify-start'}`}
                         >
-                          {message.sender === 'ai' && (
-                            <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-white">
-                              <Sparkles className="w-5 h-5" />
+                          <div
+                            className={`flex flex-col max-w-full ${
+                              message.sender === 'user' ? 'items-end' : 'items-start'
+                            }`}
+                          >
+                            <div className="mb-1">
+                              {message.sender === 'ai' ? (
+                                <div className="w-8 h-8 rounded-full bg-white border border-gray-200 shadow-sm flex items-center justify-center">
+                                  <img
+                                    src="/ankfin-logo.png"
+                                    alt="Ankfin"
+                                    className="w-5 h-5 object-contain"
+                                  />
+                                </div>
+                              ) : (
+                                <>
+                                  {userProfile?.avatar ? (
+                                    <img
+                                      src={userProfile.avatar}
+                                      alt={userProfile.fullName || 'User avatar'}
+                                      className="w-8 h-8 rounded-full object-cover"
+                                    />
+                                  ) : (
+                                    <div className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-700 flex items-center justify-center text-xs font-semibold">
+                                      {getUserInitial()}
+                                    </div>
+                                  )}
+                                </>
+                              )}
                             </div>
-                          )}
-                          <div className={`max-w-[80%] p-3 rounded-2xl ${message.sender === 'user'
-                            ? 'bg-indigo-600 text-white rounded-br-lg'
-                            : 'bg-slate-100 text-gray-800 rounded-bl-lg'
-                            }`}>
-                            {message.sender === 'user' ? (
-                              <p className="whitespace-pre-wrap text-sm">{message.message}</p>
-                            ) : (
-                              <div className="text-sm">
-                                <MarkdownRenderer content={message.message} />
-                              </div>
-                            )}
+                            <div
+                              className={`inline-block p-3 rounded-2xl ${
+                                message.sender === 'user'
+                                  ? 'bg-indigo-600 text-white rounded-br-lg max-w-[40ch]'
+                                  : 'bg-slate-100 text-gray-800 rounded-bl-lg max-w-[80%]'
+                              }`}
+                            >
+                              {message.sender === 'user' ? (
+                                <p className="whitespace-pre-wrap text-sm">{message.message}</p>
+                              ) : (
+                                <div className="text-sm">
+                                  <MarkdownRenderer content={message.message} />
+                                </div>
+                              )}
 
-                            {/* Show additional schema information for AI messages */}
-                            {message.sender === 'ai' && (
-                              <div className="mt-2 text-xs opacity-70">
-                                {message.aiModel && (
-                                  <span className="inline-block mr-2">🤖 {message.aiModel}</span>
-                                )}
-                                {message.processingTime && (
-                                  <span className="inline-block mr-2">⏱️ {message.processingTime}ms</span>
-                                )}
-                                {message.messageType && message.messageType !== 'text' && (
-                                  <span className="inline-block mr-2">📝 {message.messageType}</span>
-                                )}
-                                {message.isSensitive && (
-                                  <span className="inline-block mr-2">⚠️ Sensitive</span>
-                                )}
-                              </div>
-                            )}
+                              {/* Show additional schema information for AI messages */}
+                              {message.sender === 'ai' && (
+                                <div className="mt-2 text-xs opacity-70">
+                                  {message.aiModel && (
+                                    <span className="inline-block mr-2">🤖 {message.aiModel}</span>
+                                  )}
+                                  {message.processingTime && (
+                                    <span className="inline-block mr-2">⏱️ {message.processingTime}ms</span>
+                                  )}
+                                  {message.messageType && message.messageType !== 'text' && (
+                                    <span className="inline-block mr-2">📝 {message.messageType}</span>
+                                  )}
+                                  {message.isSensitive && (
+                                    <span className="inline-block mr-2">⚠️ Sensitive</span>
+                                  )}
+                                </div>
+                              )}
+                            </div>
                           </div>
                         </motion.div>
                       ))}
@@ -2268,17 +2311,25 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                       <motion.div
                         initial={{ opacity: 0, y: 20 }}
                         animate={{ opacity: 1, y: 0 }}
-                        className="flex items-end gap-3 justify-start"
+                        className="flex justify-start"
                       >
-                        <div className="w-8 h-8 rounded-full bg-indigo-600 flex items-center justify-center text-white">
-                          <Sparkles className="w-5 h-5" />
-                        </div>
-                        <div className="max-w-[80%] p-3 rounded-2xl bg-slate-100">
-                          <div className="flex items-center gap-2">
-                            <div className="flex gap-1">
-                              <div className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce" />
-                              <div className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce [animation-delay:0.1s]" />
-                              <div className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce [animation-delay:0.2s]" />
+                          <div className="flex flex-col items-start max-w-full">
+                          <div className="mb-1">
+                            <div className="w-8 h-8 rounded-full bg-white border border-gray-200 shadow-sm flex items-center justify-center">
+                              <img
+                                src="/ankfin-logo.png"
+                                alt="Ankfin"
+                                className="w-5 h-5 object-contain"
+                              />
+                            </div>
+                          </div>
+                          <div className="max-w-[80%] p-3 rounded-2xl bg-slate-100">
+                            <div className="flex items-center gap-2">
+                              <div className="flex gap-1">
+                                <div className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce" />
+                                <div className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce [animation-delay:0.1s]" />
+                                <div className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce [animation-delay:0.2s]" />
+                              </div>
                             </div>
                           </div>
                         </div>

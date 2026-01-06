@@ -94,7 +94,7 @@ function SidebarHeaderContent() {
       {!isOpen && (
         <button
           onClick={() => setIsOpen(true)}
-          className="w-full flex items-center justify-center rounded-lg px-3 py-2 bg-white hover:bg-gray-50 transition-colors shadow-sm"
+          className="w-full flex items-center justify-center rounded-lg px-3 py-2 bg-gray-100 hover:bg-gray-200 border border-gray-300 transition-colors shadow-sm"
           aria-label="Expand sidebar"
         >
           <ChevronRight className="w-4 h-4 text-gray-700" />

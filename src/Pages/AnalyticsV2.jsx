@@ -1159,7 +1159,7 @@ export default function AnalyticsV2() {
   }
 
   return (
-    <PageWrapper title="Analytics" contentClassName="space-y-8 w-full">
+    <PageWrapper title="Analytics" contentClassName="space-y-6 w-full">
       {/* Page Header */}
       <div>
         <h1 className="text-lg font-bold text-gray-900 mb-1">Analytics</h1>
@@ -1175,7 +1175,7 @@ export default function AnalyticsV2() {
           backgroundColor: 'rgba(107, 114, 128, 0.05)' // Grey with 5% opacity
         }}
       >
-        <div className="space-y-8">
+        <div className="space-y-6">
           {loading ? (
             <div className="flex h-72 items-center justify-center">
               <div className="text-center text-slate-500">

@@ -261,7 +261,15 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
       <CardContent>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {/* Total Receipts */}
-          <div 
+          <motion.div
+            whileHover={{ 
+              scale: 1.02,
+              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
+            }}
+            transition={{ 
+              duration: 0.2,
+              ease: "easeInOut"
+            }}
             className="relative rounded-[24px] overflow-hidden"
             style={{
               backgroundColor: 'rgba(255, 255, 255, 0.5)',
@@ -283,10 +291,18 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
               </div>
               <FileText className="w-6 h-6 text-gray-900" />
             </div>
-          </div>
+          </motion.div>
 
           {/* Total Amount */}
-          <div 
+          <motion.div
+            whileHover={{ 
+              scale: 1.02,
+              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
+            }}
+            transition={{ 
+              duration: 0.2,
+              ease: "easeInOut"
+            }}
             className="relative rounded-[24px] overflow-hidden"
             style={{
               backgroundColor: 'rgba(255, 255, 255, 0.5)',
@@ -308,10 +324,18 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
               </div>
               <DollarSign className="w-6 h-6 text-gray-900" />
             </div>
-          </div>
+          </motion.div>
 
           {/* Average Amount */}
-          <div 
+          <motion.div
+            whileHover={{ 
+              scale: 1.02,
+              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
+            }}
+            transition={{ 
+              duration: 0.2,
+              ease: "easeInOut"
+            }}
             className="relative rounded-[24px] overflow-hidden"
             style={{
               backgroundColor: 'rgba(255, 255, 255, 0.5)',
@@ -333,7 +357,7 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
               </div>
               <TrendingUp className="w-6 h-6 text-gray-900" />
             </div>
-          </div>
+          </motion.div>
 
           {/* Matched Transactions */}
           <div 
@@ -364,7 +388,15 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
         {/* Processing Stats */}
         <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
           {/* Successful */}
-          <div 
+          <motion.div
+            whileHover={{ 
+              scale: 1.02,
+              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
+            }}
+            transition={{ 
+              duration: 0.2,
+              ease: "easeInOut"
+            }}
             className="relative rounded-[24px] overflow-hidden"
             style={{
               backgroundColor: 'rgba(255, 255, 255, 0.5)',
@@ -388,10 +420,18 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
                 {analytics.processingStats?.successful || 0}
               </p>
             </div>
-          </div>
+          </motion.div>
           
           {/* Pending */}
-          <div 
+          <motion.div
+            whileHover={{ 
+              scale: 1.02,
+              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
+            }}
+            transition={{ 
+              duration: 0.2,
+              ease: "easeInOut"
+            }}
             className="relative rounded-[24px] overflow-hidden"
             style={{
               backgroundColor: 'rgba(255, 255, 255, 0.5)',
@@ -415,10 +455,18 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
                 {analytics.processingStats?.pending || 0}
               </p>
             </div>
-          </div>
+          </motion.div>
           
           {/* Failed */}
-          <div 
+          <motion.div
+            whileHover={{ 
+              scale: 1.02,
+              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
+            }}
+            transition={{ 
+              duration: 0.2,
+              ease: "easeInOut"
+            }}
             className="relative rounded-[24px] overflow-hidden"
             style={{
               backgroundColor: 'rgba(255, 255, 255, 0.5)',
@@ -442,7 +490,7 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
                 {analytics.processingStats?.failed || 0}
               </p>
             </div>
-          </div>
+          </motion.div>
         </div>
 
         {/* Top Merchants */}
@@ -1331,7 +1379,7 @@ export default function ReceiptsPage() {
   };
 
   return (
-    <PageWrapper contentClassName="space-y-8 w-full">
+    <PageWrapper contentClassName="space-y-6 w-full">
         {/* Page Header */}
         <div>
           <h1 className="text-lg font-bold text-gray-900 mb-1">Receipt Capture</h1>
@@ -1347,14 +1395,14 @@ export default function ReceiptsPage() {
             backgroundColor: 'rgba(107, 114, 128, 0.05)' // Grey with 5% opacity
           }}
         >
-          <div className="space-y-8">
-            {/* Unified search for both receipt ID and vendor name */}
-            <UnifiedReceiptSearch onSearchResults={handleSearchResults} />
+          <div className="space-y-6">
+        {/* Unified search for both receipt ID and vendor name */}
+        <UnifiedReceiptSearch onSearchResults={handleSearchResults} />
 
-            {/* Receipt Analytics */}
-            <ReceiptAnalytics refreshKey={analyticsRefreshKey} />
+        {/* Receipt Analytics */}
+        <ReceiptAnalytics refreshKey={analyticsRefreshKey} />
 
-            <ReceiptUploader onUploadSuccess={handleReceiptSaved} />
+        <ReceiptUploader onUploadSuccess={handleReceiptSaved} />
 
             <div 
               className="relative rounded-[24px] overflow-hidden"

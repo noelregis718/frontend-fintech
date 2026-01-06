@@ -8,7 +8,7 @@ import { useTransactions } from "../hooks/useTransactions";
 import { useBills } from "../hooks/useBills";
 import { motion } from "framer-motion";
 import { Loader2, AlertCircle, TrendingUp, ArrowUpRight, ArrowDownRight, Clock, CheckCircle2, XCircle } from "lucide-react";
-import { ResponsiveContainer, BarChart, Bar, AreaChart, Area, XAxis, YAxis, Tooltip, PolarAngleAxis, PolarGrid, Radar, RadarChart } from "recharts";
+import { ResponsiveContainer, ComposedChart, Bar, Line, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, PolarAngleAxis, PolarGrid, Radar, RadarChart } from "recharts";
 import BasicDatePicker from "../components/ui/calendar-1";
 import { AnimatedRadialChart } from "../components/ui/animated-radial-chart";
 import { SavingsGraph } from "../components/ui/savings-graph";
@@ -352,15 +352,50 @@ const HeroCashFlowChart = ({ forecastData }) => {
       }
     };
 
-    return points.map((p, idx) => {
+    const base = points.map((p, idx) => {
       const weekLabel = getWeekLabel(p, idx);
       return {
         label: weekLabel || `Week ${idx + 1}`,
         inflow: Number(p.income ?? p.inflow ?? 0),
         outflow: Number(p.expenses ?? p.outflow ?? 0),
         net: Number(p.netCashFlow ?? p.net ?? 0),
+        // Try to use any balance-style field coming from the API
+        rawBalance: Number(
+          p.endingBalance ??
+          p.runningBalance ??
+          p.balance ??
+          p.startingBalance ??
+          0
+        ),
       };
     });
+
+    // If backend didn't give us a balance series, derive a running balance
+    const hasBalanceSeries = base.some(d => Number.isFinite(d.rawBalance) && d.rawBalance !== 0);
+    let runningBalance = 0;
+
+    const withBalance = base.map((d) => {
+      const balance = hasBalanceSeries
+        ? d.rawBalance
+        : (runningBalance += d.net);
+
+      return {
+        ...d,
+        balance,
+      };
+    });
+
+    // Normalise balance to 0–1 range for a clearly visible overlay path
+    const balances = withBalance.map(d => d.balance);
+    const minBalance = Math.min(...balances);
+    const maxBalance = Math.max(...balances);
+    const span = maxBalance - minBalance || 1; // avoid divide by zero
+
+    return withBalance.map(d => ({
+      ...d,
+      // keep bars on absolute values, line on a normalised path
+      forecastPath: 0.15 + 0.7 * ((d.balance - minBalance) / span),
+    }));
   }, [forecastData]);
 
   if (!chartData.length) {
@@ -375,43 +410,63 @@ const HeroCashFlowChart = ({ forecastData }) => {
   return (
     <div>
       <ResponsiveContainer width="100%" height={420}>
-        <BarChart data={chartData} stackOffset="sign" margin={{ top: 20, right: 30, left: 10, bottom: 90 }} barCategoryGap="20%">
+        <ComposedChart
+          data={chartData}
+          margin={{ top: 24, right: 32, left: 8, bottom: 80 }}
+          barCategoryGap="55%"
+          barGap={12}
+        >
+          <CartesianGrid stroke="#e5e7eb" strokeDasharray="3 3" vertical={false} />
           <XAxis 
             dataKey="label" 
             tickLine={false} 
             axisLine={false} 
-            tickMargin={12} 
+            tickMargin={10} 
             interval={0}
             angle={-45}
             textAnchor="end"
-            tick={{ fontSize: 11, fontWeight: 500 }} 
+            tick={{ fontSize: 10, fontWeight: 400, fill: "#6b7280" }} 
           />
           <YAxis
             tickLine={false}
             axisLine={false}
             tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`}
-            tick={{ fontSize: 11, fontWeight: 500 }}
+            tick={{ fontSize: 10, fontWeight: 400, fill: "#6b7280" }}
+            tickMargin={10}
+          />
+          {/* Hidden secondary axis just to keep the forecast line always in view */}
+          <YAxis
+            yAxisId="right"
+            hide
+            domain={[0, 1]}
           />
           <Tooltip
             cursor={{ fill: "rgba(148, 163, 184, 0.08)" }}
             content={({ active, payload }) => {
-              if (!active || !payload) return null;
+              if (!active || !payload || !payload.length) return null;
+              const dataPoint = payload[0].payload;
               return (
                 <div className="rounded-lg border border-slate-100 bg-white p-3 shadow-xl shadow-purple-500/10">
-                  <div className="mb-2 text-xs font-bold text-slate-800">{payload[0].payload.label}</div>
+                  <div className="mb-2 text-xs font-bold text-slate-800">{dataPoint.label}</div>
                   <div className="space-y-1">
                     <div className="flex items-center justify-between gap-4 text-[11px]">
                       <span className="text-slate-500">Inflow:</span>
-                      <span className="font-bold text-purple-600">{formatCurrency(payload[0].payload.inflow)}</span>
+                      <span className="font-bold text-purple-600">{formatCurrency(dataPoint.inflow)}</span>
                     </div>
                     <div className="flex items-center justify-between gap-4 text-[11px]">
                       <span className="text-slate-500">Outflow:</span>
-                      <span className="font-bold text-sky-500">{formatCurrency(payload[0].payload.outflow)}</span>
+                      <span className="font-bold text-sky-500">{formatCurrency(dataPoint.outflow)}</span>
                     </div>
                     <div className="mt-1 flex items-center justify-between gap-4 border-t pt-1 text-[11px]">
-                      <span className="text-slate-800 font-medium">Net:</span>
-                      <span className={`font-bold ${payload[0].payload.net >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                        {formatCurrency(payload[0].payload.net)}
+                      <span className="text-slate-800 font-medium">Net (week):</span>
+                      <span className={`font-bold ${dataPoint.net >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                        {formatCurrency(dataPoint.net)}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex items-center justify-between gap-4 text-[11px]">
+                      <span className="text-slate-800 font-medium">Forecast balance:</span>
+                      <span className="font-bold text-gray-900">
+                        {formatCurrency(dataPoint.balance)}
                       </span>
                     </div>
                   </div>
@@ -419,19 +474,43 @@ const HeroCashFlowChart = ({ forecastData }) => {
               );
             }}
           />
-          <Bar dataKey="inflow" stackId="cash" fill="#a855f7" radius={[6, 6, 0, 0]} barSize={32} />
-          <Bar dataKey="outflow" stackId="cash" fill="#38bdf8" radius={[0, 0, 6, 6]} barSize={32} />
-        </BarChart>
+          <Bar
+            dataKey="inflow"
+            fill="#8b5cf6"
+            radius={[6, 6, 0, 0]}
+            barSize={22}
+          />
+          <Bar
+            dataKey="outflow"
+            fill="#0ea5e9"
+            radius={[6, 6, 0, 0]}
+            barSize={22}
+          />
+          <Line
+            type="monotone"
+            yAxisId="right"
+            dataKey="forecastPath"
+            stroke="#f97316"
+            strokeWidth={1.8}
+            dot={{ r: 3, strokeWidth: 1, stroke: "#ffffff", fill: "#f97316" }}
+            activeDot={{ r: 5 }}
+            connectNulls
+          />
+        </ComposedChart>
       </ResponsiveContainer>
       {/* Legend */}
       <div className="flex items-center justify-center gap-6 mt-4">
-        <div className="flex items-center gap-2">
-          <div className="w-4 h-4 rounded" style={{ backgroundColor: '#a855f7' }}></div>
-          <span className="text-sm font-medium text-gray-700">Income</span>
+        <div className="flex items-center gap-2 text-xs text-gray-600">
+          <div className="w-3 h-3 rounded" style={{ backgroundColor: '#8b5cf6' }}></div>
+          <span>Income</span>
         </div>
-        <div className="flex items-center gap-2">
-          <div className="w-4 h-4 rounded" style={{ backgroundColor: '#38bdf8' }}></div>
-          <span className="text-sm font-medium text-gray-700">Expense</span>
+        <div className="flex items-center gap-2 text-xs text-gray-600">
+          <div className="w-3 h-3 rounded" style={{ backgroundColor: '#0ea5e9' }}></div>
+          <span>Expense</span>
+        </div>
+        <div className="flex items-center gap-2 text-xs text-gray-600">
+          <div className="w-6 h-[2px] rounded-full bg-orange-400 border border-orange-400"></div>
+          <span>Forecast balance</span>
         </div>
       </div>
     </div>
@@ -449,6 +528,60 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
     return Math.round(totalProgress / activeGoals.length);
   }, [activeGoals]);
 
+  // Calculate days with savings (net cash flow > $10) from last 30 days
+  const savingsDaysData = useMemo(() => {
+    if (!transactions || !transactions.length) return { savingsDays: 0, totalDays: 30, percentage: 0 };
+
+    const now = new Date();
+    const thirtyDaysAgo = new Date(now);
+    thirtyDaysAgo.setDate(now.getDate() - 30);
+    thirtyDaysAgo.setHours(0, 0, 0, 0);
+    now.setHours(23, 59, 59, 999);
+
+    // Group transactions by date
+    const dailyMap = new Map();
+    
+    transactions.forEach((tx) => {
+      if (isTransferTransaction(tx)) return;
+      
+      const txDate = new Date(tx.date || tx.createdAt || tx.posted_at);
+      if (Number.isNaN(txDate.getTime()) || txDate < thirtyDaysAgo || txDate > now) return;
+      
+      const dateKey = format(txDate, 'yyyy-MM-dd');
+      if (!dailyMap.has(dateKey)) {
+        dailyMap.set(dateKey, { income: 0, expenses: 0 });
+      }
+      
+      const dayData = dailyMap.get(dateKey);
+      const amount = getTransactionAmountAbs(tx);
+      
+      if (isCreditTransaction(tx)) {
+        dayData.income += amount;
+      } else if (isDebitTransaction(tx)) {
+        dayData.expenses += amount;
+      }
+    });
+
+    // Count days with net cash flow > $10
+    let savingsDays = 0;
+    let positiveDays = 0;
+    const totalDays = 30;
+
+    dailyMap.forEach((dayData) => {
+      const netCashFlow = dayData.income - dayData.expenses;
+      if (netCashFlow > 10) {
+        savingsDays++;
+      }
+      if (netCashFlow > 0) {
+        positiveDays++;
+      }
+    });
+
+    const percentage = Math.round((savingsDays / totalDays) * 100);
+
+    return { savingsDays, positiveDays, totalDays, percentage };
+  }, [transactions]);
+
   // Calculate days until next goal milestone
   const daysUntilMilestone = useMemo(() => {
     if (!activeGoals.length) return 0;
@@ -460,85 +593,63 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
     return Math.round(closestGoal.remaining / 10); // Rough estimate: 10% per day
   }, [activeGoals]);
 
-  // Graph data for Predictive Velocity: Cash flow over next 30 days
+  // Graph data for Predictive Velocity: Cash flow over last 30 days
   const predictiveVelocityData = useMemo(() => {
-    const baseForecast = forecastData?.forecasts?.base || {};
-    const forecastPoints = baseForecast.forecast || baseForecast.projections || forecastData?.forecast || [];
     const allTransactions = transactions || [];
     
-    console.log('🔍 Cash Flow Velocity - Forecast points:', forecastPoints.length);
-    console.log('🔍 Cash Flow Velocity - Transactions:', allTransactions.length);
-
     const now = new Date();
-    now.setHours(0, 0, 0, 0);
-    const data = [];
+    now.setHours(23, 59, 59, 999);
+    const thirtyDaysAgo = new Date(now);
+    thirtyDaysAgo.setDate(now.getDate() - 30);
+    thirtyDaysAgo.setHours(0, 0, 0, 0);
     
-    // Generate 30 days of cash flow data
-    for (let i = 0; i < 30; i++) {
+    // Group transactions by date for last 30 days
+    const dailyMap = new Map();
+    
+    allTransactions.forEach((tx) => {
+      if (isTransferTransaction(tx)) return;
+      
+      const txDate = new Date(tx.date || tx.createdAt || tx.posted_at);
+      if (Number.isNaN(txDate.getTime()) || txDate < thirtyDaysAgo || txDate > now) return;
+      
+      const dateKey = format(txDate, 'yyyy-MM-dd');
+      if (!dailyMap.has(dateKey)) {
+        dailyMap.set(dateKey, { income: 0, expenses: 0, date: new Date(txDate) });
+      }
+      
+      const dayData = dailyMap.get(dateKey);
+      const amount = getTransactionAmountAbs(tx);
+      
+      if (isCreditTransaction(tx)) {
+        dayData.income += amount;
+      } else if (isDebitTransaction(tx)) {
+        dayData.expenses += amount;
+      }
+    });
+    
+    // Generate array for all 30 days (fill missing days with 0)
+    const data = [];
+    for (let i = 29; i >= 0; i--) {
       const date = new Date(now);
-      date.setDate(date.getDate() + i);
+      date.setDate(date.getDate() - i);
       date.setHours(0, 0, 0, 0);
       
-      // Find forecast point for this date
-      let forecastPoint = null;
-      if (Array.isArray(forecastPoints) && forecastPoints.length > 0) {
-        forecastPoint = forecastPoints.find((p) => {
-          const pointDate = new Date(p.date || p.startDate || p.periodStart || p.periodDate);
-          if (Number.isNaN(pointDate.getTime())) return false;
-          pointDate.setHours(0, 0, 0, 0);
-          return pointDate.getTime() === date.getTime();
-        });
-      }
+      const dateKey = format(date, 'yyyy-MM-dd');
+      const dayData = dailyMap.get(dateKey) || { income: 0, expenses: 0, date };
       
-      // Calculate cash flow for this day
-      let income = 0;
-      let expenses = 0;
-      let netCashFlow = 0;
-      
-      if (forecastPoint) {
-        income = Number(forecastPoint.income || forecastPoint.inflow || 0);
-        expenses = Number(forecastPoint.expenses || forecastPoint.outflow || 0);
-        netCashFlow = Number(forecastPoint.netCashFlow || forecastPoint.net || income - expenses);
-      } else {
-        // Fallback: estimate from historical transactions for this day of week
-        const dayOfWeek = date.getDay();
-        const dayName = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][dayOfWeek];
-        
-        // Get average income/expenses for this day of week from last 4 weeks
-        const fourWeeksAgo = new Date(date);
-        fourWeeksAgo.setDate(fourWeeksAgo.getDate() - 28);
-        
-        const historicalTx = allTransactions.filter((tx) => {
-          const txDate = new Date(tx.date || tx.createdAt);
-          if (Number.isNaN(txDate.getTime())) return false;
-          return txDate >= fourWeeksAgo && txDate < date && txDate.getDay() === dayOfWeek;
-        });
-        
-        const dayIncome = historicalTx
-          .filter(tx => isCreditTransaction(tx) && !isTransferTransaction(tx))
-          .reduce((sum, tx) => sum + getTransactionAmountAbs(tx), 0);
-        
-        const dayExpenses = historicalTx
-          .filter(tx => isDebitTransaction(tx) && !isTransferTransaction(tx))
-          .reduce((sum, tx) => sum + getTransactionAmountAbs(tx), 0);
-        
-        const weekCount = Math.max(1, Math.floor(historicalTx.length / 7));
-        income = weekCount > 0 ? dayIncome / weekCount : 0;
-        expenses = weekCount > 0 ? dayExpenses / weekCount : 0;
-        netCashFlow = income - expenses;
-      }
+      const netCashFlow = dayData.income - dayData.expenses;
       
       // Format date for display
       const dateLabel = format(date, "MMM d");
       const fullDateLabel = format(date, "EEEE, MMM d, yyyy");
       
       data.push({
-        day: i + 1,
-        income: income,
-        expenses: expenses,
+        day: 30 - i,
+        income: dayData.income,
+        expenses: dayData.expenses,
         netCashFlow: netCashFlow,
-        amount: netCashFlow, // Use net cash flow as the main amount
-        amountInK: Math.abs(netCashFlow) / 1000, // Convert to thousands for chart display (use abs for scaling)
+        amount: netCashFlow,
+        amountInK: Math.abs(netCashFlow) / 1000,
         date: date.toISOString(),
         dateLabel: dateLabel,
         fullDateLabel: fullDateLabel,
@@ -550,11 +661,11 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
     // Debug: Log cash flow summary
     const totalNet = data.reduce((sum, d) => sum + d.netCashFlow, 0);
     const avgDaily = totalNet / 30;
-    console.log('🔍 Cash Flow Velocity - Total net cash flow (30 days):', formatCurrency(totalNet));
+    console.log('🔍 Cash Flow Velocity - Total net cash flow (last 30 days):', formatCurrency(totalNet));
     console.log('🔍 Cash Flow Velocity - Average daily:', formatCurrency(avgDaily));
     
     return data;
-  }, [forecastData, transactions]);
+  }, [transactions]);
 
 
   // Calculate average daily cash flow
@@ -574,21 +685,21 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
     return Math.round(((secondHalf - firstHalf) / Math.abs(firstHalf)) * 100);
   }, [predictiveVelocityData]);
 
-  // Calculate total net cash flow for next 30 days
-  const next30DaysCashFlow = useMemo(() => {
+  // Calculate total net cash flow for last 30 days
+  const last30DaysCashFlow = useMemo(() => {
     if (!predictiveVelocityData || predictiveVelocityData.length === 0) return 0;
     return predictiveVelocityData.reduce((sum, d) => sum + d.netCashFlow, 0);
   }, [predictiveVelocityData]);
 
-  const next30DaysMessage = useMemo(() => {
-    const totalNet = next30DaysCashFlow;
+  const last30DaysMessage = useMemo(() => {
+    const totalNet = last30DaysCashFlow;
     const formatted = formatCurrency(Math.abs(totalNet));
     const isPositive = totalNet >= 0;
     
     return isPositive 
-      ? `Projected net cash flow: +${formatted} over the next 30 days`
-      : `Projected net cash flow: -${formatted} over the next 30 days`;
-  }, [next30DaysCashFlow]);
+      ? `Net cash flow: +${formatted} over the last 30 days`
+      : `Net cash flow: -${formatted} over the last 30 days`;
+  }, [last30DaysCashFlow]);
 
   return (
     <div 
@@ -611,23 +722,23 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
           <CardTitle className="text-base font-semibold text-gray-600">
             Savings & Goals Overview
           </CardTitle>
-          <div className="text-[10px] font-medium text-slate-400 mb-16">Savinge Insights</div>
+          <div className="text-[10px] font-medium text-slate-400 mb-16">Savings Insights</div>
         </CardHeader>
         <CardContent className="space-y-4 px-5 pb-5">
           {/* Savings Section */}
           <div className="space-y-2">
             <div className="flex items-center justify-between mb-4">
-              <span className="text-sm font-semibold text-gray-900">Savings</span>
-              <span className="text-xs font-semibold text-gray-900">${daysUntilMilestone} DAYS</span>
+              <span className="text-sm font-semibold text-gray-900">Savings Days</span>
+              <span className="text-xs font-semibold text-gray-900">{savingsDaysData.savingsDays}/{savingsDaysData.totalDays} Days</span>
             </div>
             <div className="h-2 w-full rounded-full bg-gray-200 overflow-hidden">
               <div
                 className="h-full rounded-full bg-purple-500 transition-all"
-                style={{ width: `${Math.min(100, savingsPercentage)}%` }}
+                style={{ width: `${Math.min(100, savingsDaysData.percentage)}%` }}
               />
             </div>
             <div className="text-xs text-gray-600">
-              Current savings yets {savingsPercentage.toFixed(2)}%
+              {savingsDaysData.savingsDays} days with savings (net cash flow {'>'} $10) • {savingsDaysData.positiveDays} days with positive cash flow
             </div>
           </div>
 
@@ -635,10 +746,10 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
           <div className="space-y-3">
             <div className="flex flex-col gap-0.5 mb-8">
               <span className="text-sm font-semibold text-gray-900">
-                Predictive Velocity
+                Cash Flow Velocity
               </span>
               <span className="text-xs text-slate-400">
-                Cash Flow (next 30 days)
+                Cash Flow (last 30 days)
               </span>
             </div>
             
@@ -830,7 +941,7 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
             <div style={{ height: '0' }}></div>
             
             <div className="text-xs text-gray-600 -mt-4">
-              {next30DaysMessage}
+              {last30DaysMessage}
             </div>
             
             {/* Spacer div for spacing */}
@@ -998,38 +1109,152 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
     return { label: 'Confirmed', color: 'bg-green-100 text-green-700 border-green-200', icon: CheckCircle2, iconColor: 'text-green-500' };
   };
 
+  // Calculate transaction status counts and amounts for current month
+  const transactionStatusData = useMemo(() => {
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    startOfMonth.setHours(0, 0, 0, 0);
+    const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    endOfMonth.setHours(23, 59, 59, 999);
+
+    // Filter transactions for this month
+    const thisMonthTransactions = transactions.filter(tx => {
+      const txDate = new Date(tx.date || tx.createdAt);
+      return txDate >= startOfMonth && txDate <= endOfMonth;
+    });
+
+    // Calculate counts and amounts by status: rejected, pending, and confirmed
+    let rejectedCount = 0;
+    let pendingCount = 0;
+    let confirmedCount = 0;
+    let rejectedAmount = 0;
+    let confirmedAmount = 0;
+
+    thisMonthTransactions.forEach(tx => {
+      const status = (tx.status || '').toLowerCase();
+      const amount = getTransactionAmountAbs(tx);
+      
+      if (status === 'rejected' || status === 'declined' || status === 'failed') {
+        rejectedCount += 1;
+        rejectedAmount += amount;
+      } else if (status === 'pending') {
+        pendingCount += 1;
+      } else if (status === 'completed' || status === 'posted' || status === 'confirmed' || status === 'cleared') {
+        confirmedCount += 1;
+        confirmedAmount += amount;
+      } else {
+        // Default to confirmed if status is not specified
+        confirmedCount += 1;
+        confirmedAmount += amount;
+      }
+    });
+
+    const totalCount = rejectedCount + pendingCount + confirmedCount;
+    const confirmedPercentage = totalCount > 0 ? Math.round((confirmedCount / totalCount) * 100) : 0;
+
+    return {
+      rejectedCount,
+      pendingCount,
+      confirmedCount,
+      totalCount,
+      confirmedPercentage,
+      rejectedAmount,
+      confirmedAmount
+    };
+  }, [transactions]);
+
   return (
     <Card className="bg-transparent border-0 shadow-none rounded-[24px]">
       <CardHeader className="pb-3 px-6 pt-6">
         <div className="flex items-center justify-between">
           <CardTitle className="text-base font-semibold text-gray-600">
-            Category Breakdown
+            Transaction Status
           </CardTitle>
         </div>
       </CardHeader>
       <CardContent className="px-6 pb-6 space-y-6">
-        {/* Total Expenses */}
+        {/* Total Transactions */}
         <div>
-          <div className="text-xs text-slate-500 font-medium mb-1">Total Expenses</div>
+          <div className="text-xs text-slate-500 font-medium mb-1">Total Transactions</div>
           <div className="text-2xl font-bold text-slate-800">
-            {formatCurrency(categoryData.totalExpenses)}
+            {transactionStatusData.totalCount}
           </div>
         </div>
 
-        {/* Animated Radial Chart (Speedometer) */}
-        {categoryData.totalExpenses > 0 ? (
+        {/* Animated Radial Chart (Speedometer) - Shows Confirmed Percentage */}
+        {transactionStatusData.totalCount > 0 ? (
           <div className="flex flex-col items-center">
             <AnimatedRadialChart
-              value={Math.min((categoryData.totalExpenses / categoryData.maxExpenses) * 100, 100)}
+              value={transactionStatusData.confirmedPercentage}
               size={220}
               strokeWidth={24}
               showLabels={true}
               duration={1.5}
             />
+            <div className="mt-2 text-xs text-slate-600 font-medium">
+              {transactionStatusData.confirmedPercentage}% Confirmed
+            </div>
           </div>
         ) : (
           <div className="flex items-center justify-center h-48 text-sm text-slate-400">
             No transaction data available
+          </div>
+        )}
+
+        {/* Transaction Status Breakdown */}
+        {transactionStatusData.totalCount > 0 && (
+          <div className="pt-1 border-t border-slate-200">
+            <div className="mt-2 mb-2 text-xs font-semibold text-slate-600">
+              Status Breakdown
+            </div>
+            <div className="space-y-1.5">
+              {(() => {
+                const confirmedPct = transactionStatusData.totalCount > 0
+                  ? Math.round((transactionStatusData.confirmedCount / transactionStatusData.totalCount) * 100)
+                  : 0;
+                const rejectedPct = transactionStatusData.totalCount > 0
+                  ? Math.round((transactionStatusData.rejectedCount / transactionStatusData.totalCount) * 100)
+                  : 0;
+                const pendingPct = transactionStatusData.totalCount > 0
+                  ? Math.round((transactionStatusData.pendingCount / transactionStatusData.totalCount) * 100)
+                  : 0;
+
+                return (
+                  <>
+                    {/* Confirmed with amount */}
+                    <div className="flex items-center justify-between text-[11px]">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 className="w-3 h-3 text-green-500" />
+                        <span className="text-slate-500">Confirmed</span>
+                      </div>
+                      <span className="font-semibold text-slate-800">
+                        {confirmedPct}% ({transactionStatusData.confirmedCount}) - {formatCurrency(transactionStatusData.confirmedAmount)}
+                      </span>
+                    </div>
+                    {/* Rejected with amount */}
+                    <div className="flex items-center justify-between text-[11px]">
+                      <div className="flex items-center gap-2">
+                        <XCircle className="w-3 h-3 text-red-500" />
+                        <span className="text-slate-500">Rejected</span>
+                      </div>
+                      <span className="font-semibold text-slate-800">
+                        {rejectedPct}% ({transactionStatusData.rejectedCount}) - {formatCurrency(transactionStatusData.rejectedAmount)}
+                      </span>
+                    </div>
+                    {/* Pending */}
+                    <div className="flex items-center justify-between text-[11px]">
+                      <div className="flex items-center gap-2">
+                        <Clock className="w-3 h-3 text-orange-500" />
+                        <span className="text-slate-500">Pending</span>
+                      </div>
+                      <span className="font-semibold text-slate-800">
+                        {pendingPct}% ({transactionStatusData.pendingCount})
+                      </span>
+                    </div>
+                  </>
+                );
+              })()}
+            </div>
           </div>
         )}
 
@@ -1069,83 +1294,35 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
             </div>
           </div>
         )}
-
-        {/* Payment Status This Month - Summed by Status */}
-        {(() => {
-          // Get current month date range
-          const now = new Date();
-          const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-          startOfMonth.setHours(0, 0, 0, 0);
-          const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-          endOfMonth.setHours(23, 59, 59, 999);
-
-          // Filter transactions for this month
-          const thisMonthTransactions = transactions.filter(tx => {
-            const txDate = new Date(tx.date || tx.createdAt);
-            return txDate >= startOfMonth && txDate <= endOfMonth;
-          });
-
-          // Calculate sums by status: rejected, pending, and confirmed
-          let rejectedSum = 0;
-          let pendingSum = 0;
-          let confirmedSum = 0;
-
-          thisMonthTransactions.forEach(tx => {
-            const status = (tx.status || '').toLowerCase();
-            const amount = getTransactionAmountAbs(tx);
-            if (status === 'rejected' || status === 'declined' || status === 'failed') {
-              rejectedSum += amount;
-            } else if (status === 'pending') {
-              pendingSum += amount;
-            } else if (status === 'completed' || status === 'posted' || status === 'confirmed' || status === 'cleared') {
-              confirmedSum += amount;
-            } else {
-              // Default to confirmed if status is not specified
-              confirmedSum += amount;
-            }
-          });
-
-          // Format current month year
-          const currentMonthYear = format(now, "MMMM, yyyy");
-
-          // Create array of status summaries - always show all three in order: Confirmed, Rejected, Pending
-          const statusSummaries = [
-            { type: 'confirmed', sum: confirmedSum },
-            { type: 'rejected', sum: rejectedSum },
-            { type: 'pending', sum: pendingSum }
-          ];
-
-          // Only show section if at least one status has transactions
-          if (confirmedSum === 0 && rejectedSum === 0 && pendingSum === 0) return null;
-
-          return (
-            <div className="pt-4 border-t border-slate-200">
-              <div className="space-y-3">
-                {statusSummaries.map((item, index) => {
-                  const statusInfo = getStatusInfo(item.type);
-                  const StatusIcon = statusInfo.icon;
-                  const formattedAmount = `$${item.sum.toFixed(2)}`;
-                  
-                  return (
-                    <div key={index} className="flex items-center justify-between mt-1.5">
-                      <div className="flex items-center gap-2">
-                        <StatusIcon className={`w-4 h-4 ${statusInfo.iconColor}`} />
-                        <div className="text-xs font-medium text-slate-800">
-                          {currentMonthYear} ({formattedAmount})
-                        </div>
-                      </div>
-                      <span className={`inline-flex items-center px-2 py-1 rounded-full text-[10px] font-medium border ${statusInfo.color}`}>
-                        {statusInfo.label}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })()}
       </CardContent>
     </Card>
+  );
+};
+
+// Custom tick renderer for radar chart category labels
+const renderCategoryTick = (props) => {
+  const { x, y, payload, textAnchor } = props;
+  const value = String(payload?.value ?? "");
+  const words = value.split(" ");
+
+  return (
+    <text
+      x={x}
+      y={y}
+      textAnchor={textAnchor || "middle"}
+      fill="#475569"
+      fontSize={10}
+    >
+      {words.map((word, index) => (
+        <tspan
+          key={index}
+          x={x}
+          dy={index === 0 ? 0 : 10}
+        >
+          {word}
+        </tspan>
+      ))}
+    </text>
   );
 };
 
@@ -1230,33 +1407,15 @@ const ByCategory = ({ transactions = [] }) => {
         <div className="text-xs text-slate-500 font-medium mt-1">Last 30 days</div>
       </CardHeader>
       <CardContent className="px-6 pb-2 pt-2">
-        <style>{`
-          .recharts-polar-angle-axis-tick text {
-            text-overflow: ellipsis;
-            overflow: visible !important;
-            white-space: nowrap !important;
-          }
-          .recharts-polar-angle-axis-tick {
-            transform: translate(0, 0);
-          }
-        `}</style>
-        <Chart config={chartConfig} className="mx-auto aspect-square max-h-[300px] -mt-2">
-          <RadarChart data={chartData} margin={{ top: 50, right: 70, bottom: 50, left: 70 }} outerRadius={80}>
-            <ChartTooltip cursor={false} content={<ChartTooltipContent formatter={(value) => formatCurrency(value)} />} />
-            <PolarAngleAxis 
-              dataKey="category" 
-              tick={{ 
-                fontSize: 10, 
-                fill: '#475569',
-                textAnchor: 'middle',
-                dx: 0,
-                dy: 0
-              }}
-              tickFormatter={(value) => value}
-              radius={125}
+        <Chart config={chartConfig} className="mx-auto aspect-square max-h-[350px] -mt-1">
+          <RadarChart data={chartData} margin={{ top: 30, right: 50, bottom: 30, left: 50 }}>
+            <ChartTooltip
+              cursor={false}
+              content={<ChartTooltipContent formatter={(value) => formatCurrency(value)} />}
             />
+            <PolarAngleAxis dataKey="category" tick={renderCategoryTick} />
             <PolarGrid />
-            <Radar dataKey="amount" fill="#8b5cf6" fillOpacity={0.6} />
+            <Radar dataKey="amount" fill="var(--color-amount)" fillOpacity={0.6} />
           </RadarChart>
         </Chart>
 
@@ -1500,6 +1659,55 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
     };
   }, [forecastData, summary, netCashFlow, runwayDays, finalBalance, transactions, bills]);
 
+  // Top 3 income sources from last 30 days (credit transactions grouped by source)
+  const topIncomeSources = useMemo(() => {
+    if (!transactions || !transactions.length) return [];
+
+    const now = new Date();
+    const thirtyDaysAgo = new Date(now);
+    thirtyDaysAgo.setDate(now.getDate() - 30);
+    thirtyDaysAgo.setHours(0, 0, 0, 0);
+
+    // Group credit transactions by source name and sum amounts
+    const incomeMap = new Map();
+    let totalIncome = 0;
+
+    transactions.forEach((tx) => {
+      if (!isCreditTransaction(tx)) return;
+      
+      const date = new Date(tx.date || tx.createdAt || tx.posted_at);
+      if (Number.isNaN(date.getTime()) || date < thirtyDaysAgo) return;
+
+      const amount = getTransactionAmountAbs(tx);
+      if (!Number.isFinite(amount) || amount <= 0) return;
+
+      const name =
+        tx.employer_name ||
+        tx.merchantName ||
+        tx.merchant_name ||
+        tx.name ||
+        tx.description ||
+        (Array.isArray(tx.category) ? tx.category[0] : tx.category) ||
+        "Income";
+
+      const sourceName = String(name).trim() || "Income";
+      incomeMap.set(sourceName, (incomeMap.get(sourceName) || 0) + amount);
+      totalIncome += amount;
+    });
+
+    if (!incomeMap.size || totalIncome <= 0) return [];
+
+    // Convert to array, sort by amount (highest first), and take top 5
+    return Array.from(incomeMap.entries())
+      .map(([name, amount]) => ({
+        name,
+        amount,
+        pct: Math.round((amount / totalIncome) * 100),
+      }))
+      .sort((a, b) => b.amount - a.amount)
+      .slice(0, 5);
+  }, [transactions]);
+
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       {/* Left tile under graph */}
@@ -1547,39 +1755,34 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
         <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-[24px] min-h-[260px]">
           <CardHeader className="pb-3 px-6 pt-6">
             <CardTitle className="flex items-center justify-between text-base font-semibold text-gray-600">
-              <span>Cashflow Path Comparison</span>
+              <span>Top Income Sources</span>
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-6 px-6 pb-6">
-            <div className="flex items-start mb-1">
-              <div>
+          <CardContent className="px-6 pb-6">
+            {topIncomeSources.length > 0 ? (
+              <div className="space-y-3">
                 <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                  Velocity
+                  Last 30 Days
                 </div>
-                <div className="text-xs font-semibold text-slate-800">
-                  {insight.velocityText}
+                <div className="space-y-2">
+                  {topIncomeSources.map((item, index) => (
+                    <div
+                      key={`${item.name}-${index}`}
+                      className="flex items-start justify-between text-[11px] gap-2"
+                    >
+                      <span className="text-slate-500 max-w-[55%] whitespace-normal break-words leading-snug pr-1">
+                        {item.name}
+                      </span>
+                      <span className="font-semibold text-slate-800 text-right whitespace-nowrap">
+                        {formatCurrency(item.amount)} ({item.pct}%)
+                      </span>
+                    </div>
+                  ))}
                 </div>
               </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-1">
-                <div className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                  Best Action
-                </div>
-                <div className="mt-1 text-xs font-semibold text-slate-800">
-                  {insight.riskLabel}
-                </div>
-              </div>
-              <div className="text-right">
-                <span className="inline-flex items-center rounded-full bg-purple-100 px-3 py-1 text-[10px] font-bold text-purple-700">
-                  {insight.actionLabel}
-                </span>
-              </div>
-            </div>
-            {insight.actionDetails && (
-              <div className="mt-2 text-[10px] text-slate-500 leading-snug">
-                {insight.actionDetails}
+            ) : (
+              <div className="flex items-center justify-center h-40 text-sm text-slate-400">
+                No income data in last 30 days
               </div>
             )}
           </CardContent>
@@ -1688,7 +1891,7 @@ export default function NewCashFlow() {
   }
 
   return (
-    <PageWrapper contentClassName="w-full mx-auto space-y-8 px-4 md:px-8">
+    <PageWrapper contentClassName="space-y-6 w-full">
       {loading ? (
         <div className="flex items-center justify-center h-64">
           <Loader2 className="w-6 h-6 animate-spin text-purple-500" />
@@ -1701,7 +1904,7 @@ export default function NewCashFlow() {
           </div>
         </div>
       ) : (
-        <div className="space-y-8">
+        <div className="space-y-6">
           {/* Page Header */}
           <motion.div
             initial={{ opacity: 0, y: -20 }}
@@ -1727,20 +1930,20 @@ export default function NewCashFlow() {
             }}
           >
             <div className="space-y-8">
-              <CashFlowKPIStripNew forecastData={forecastData} />
+          <CashFlowKPIStripNew forecastData={forecastData} />
 
-              <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] gap-8 items-stretch w-full">
-                <div className="w-full">
-                  <GoalsAndSavings
-                    goals={goals}
-                    transactions={transactions}
-                    forecastData={forecastData}
-                    bills={bills}
-                    loading={goalsLoading || txLoading || billsLoading}
-                  />
-                </div>
+          <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] gap-8 items-stretch w-full">
+            <div className="w-full">
+              <GoalsAndSavings
+                goals={goals}
+                transactions={transactions}
+                forecastData={forecastData}
+                bills={bills}
+                loading={goalsLoading || txLoading || billsLoading}
+              />
+            </div>
 
-                {/* Main Cash Flow Visualization - enhanced glossy effect */}
+            {/* Main Cash Flow Visualization - enhanced glossy effect */}
                 <div 
                   className="relative rounded-[24px] overflow-hidden flex flex-col min-h-[520px]"
                   style={{
@@ -1751,36 +1954,36 @@ export default function NewCashFlow() {
                     boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
                   }}
                 >
-                  {/* Shiny effect overlay */}
-                  <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-                  <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-                  <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+              {/* Shiny effect overlay */}
+              <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+              <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
-                  <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-[24px] flex flex-col min-h-[520px]">
-                    <CardHeader className="pb-2 px-8 pt-8">
-                      <CardTitle className="text-base font-semibold text-gray-600">
-                        Cash Flow Visualization Forecast
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent className="pt-6 px-4 pb-4 flex-1">
-                      <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.5, delay: 0.2 }}
-                        className="h-full min-h-[420px]"
-                      >
-                        <HeroCashFlowChart forecastData={forecastData} />
-                      </motion.div>
-                    </CardContent>
-                  </Card>
-                </div>
-              </div>
+              <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-[24px] flex flex-col min-h-[520px]">
+                <CardHeader className="pb-2 px-8 pt-8">
+                  <CardTitle className="text-base font-semibold text-gray-600">
+                    Cash Flow Visualization Forecast
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-6 px-4 pb-4 flex-1">
+                  <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.5, delay: 0.2 }}
+                    className="h-full min-h-[420px]"
+                  >
+                    <HeroCashFlowChart forecastData={forecastData} />
+                  </motion.div>
+                </CardContent>
+              </Card>
+            </div>
+          </div>
 
-              <DynogressAndImpact
-                forecastData={forecastData}
-                transactions={transactions}
-                bills={bills}
-              />
+          <DynogressAndImpact
+            forecastData={forecastData}
+            transactions={transactions}
+            bills={bills}
+          />
             </div>
           </div>
         </div>

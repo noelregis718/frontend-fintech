@@ -467,7 +467,7 @@ export default function Goals() {
   }
 
   return (
-    <PageWrapper contentClassName="space-y-8">
+    <PageWrapper contentClassName="space-y-6">
         {/* Page Header */}
         <div className="flex items-end justify-between gap-4 w-full">
           <div>
@@ -504,9 +504,9 @@ export default function Goals() {
             backgroundColor: 'rgba(107, 114, 128, 0.05)' // Grey with 5% opacity
           }}
         >
-          <div className="space-y-8">
-            {accessError && (
-              <div className="flex flex-col gap-3 rounded-2xl border border-yellow-200 bg-yellow-50 p-4 md:flex-row md:items-center md:justify-between">
+          <div className="space-y-6">
+        {accessError && (
+          <div className="flex flex-col gap-3 rounded-2xl border border-yellow-200 bg-yellow-50 p-4 md:flex-row md:items-center md:justify-between">
             <div className="flex items-start gap-3">
               <AlertTriangle className="mt-1 h-5 w-5 text-yellow-600" />
               <div>
@@ -528,152 +528,158 @@ export default function Goals() {
               </Button>
             </div>
           </div>
-            )}
+        )}
 
-            {/* Summary Cards (mirroring Smart Savings Buckets) */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-              {/* Total Saved Card */}
-              <motion.div
-                whileHover={{ 
-                  scale: 1.02,
-                  boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
-                }}
-                transition={{ 
-                  duration: 0.2,
-                  ease: "easeInOut"
-                }}
-                className="cursor-pointer relative rounded-[24px] overflow-hidden"
-              >
-                <div 
-                  className="absolute inset-0"
-                  style={{
-                    backgroundColor: 'rgba(255, 255, 255, 0.5)',
-                    backdropFilter: 'blur(10px)',
-                    WebkitBackdropFilter: 'blur(10px)',
-                    border: '1px solid rgba(255, 255, 255, 0.3)',
-                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
-                    borderRadius: '24px'
-                  }}
-                />
-                {/* Shiny effect overlay */}
-                <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-                <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
-            
-            <Card className="relative z-10 p-6 bg-transparent border-0 shadow-none rounded-2xl">
-              <div className="flex justify-between items-start">
-                <div>
-                  <p className="text-sm text-gray-700 mb-1 font-medium">Total Saved</p>
-                  <p className="text-2xl font-bold text-gray-900">
-                    ${analyticsData?.totalCurrentAmount?.toLocaleString() || 0}
-                  </p>
-                  <p className="text-sm text-gray-600 mt-1">
+        {/* Summary Cards (mirroring Smart Savings Buckets) */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+          {/* Total Saved Card */}
+          <motion.div
+            whileHover={{ 
+              scale: 1.02,
+              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
+            }}
+            transition={{ 
+              duration: 0.2,
+              ease: "easeInOut"
+            }}
+            className="h-full"
+          >
+            <div 
+              className="rounded-[24px] relative overflow-hidden h-full flex flex-col"
+              style={{
+                backgroundColor: 'rgba(255, 255, 255, 0.5)',
+                backdropFilter: 'blur(10px)',
+                WebkitBackdropFilter: 'blur(10px)',
+                border: '1px solid rgba(255, 255, 255, 0.3)',
+                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+              }}
+            >
+              {/* Shiny effect overlay */}
+              <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+              <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+              
+              <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
+                <CardHeader className="pb-3 pt-4 px-4 flex-shrink-0">
+                  <CardTitle className="text-gray-600 text-sm font-medium">
+                    Total Saved
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-2 pb-4 px-4 flex-1 flex flex-col">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-2xl font-bold text-gray-900">
+                      ${analyticsData?.totalCurrentAmount?.toLocaleString() || 0}
+                    </p>
+                    <Wallet className="w-6 h-6 text-gray-900" />
+                  </div>
+                  <p className="text-xs text-gray-600">
                     {analyticsData?.activeGoals || 0} active goals
                   </p>
-                </div>
-                <div className="flex items-center justify-center">
-                  <Wallet className="w-6 h-6 text-gray-900" />
-                </div>
-              </div>
-            </Card>
+                </CardContent>
+              </Card>
+            </div>
           </motion.div>
 
-              {/* Total Target Card */}
-              <motion.div
-                whileHover={{ 
-                  scale: 1.02,
-                  boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
-                }}
-                transition={{ 
-                  duration: 0.2,
-                  ease: "easeInOut"
-                }}
-                className="cursor-pointer relative rounded-[24px] overflow-hidden"
-              >
-                <div 
-                  className="absolute inset-0"
-                  style={{
-                    backgroundColor: 'rgba(255, 255, 255, 0.5)',
-                    backdropFilter: 'blur(10px)',
-                    WebkitBackdropFilter: 'blur(10px)',
-                    border: '1px solid rgba(255, 255, 255, 0.3)',
-                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
-                    borderRadius: '24px'
-                  }}
-                />
-                {/* Shiny effect overlay */}
-                <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-                <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
-            
-            <Card className="relative z-10 p-6 bg-transparent border-0 shadow-none rounded-2xl">
-              <div className="flex justify-between items-start">
-                <div>
-                  <p className="text-sm text-gray-700 mb-1 font-medium">Total Target</p>
-                  <p className="text-2xl font-bold text-gray-900">
-                    ${analyticsData?.totalTargetAmount?.toLocaleString() || 0}
-                  </p>
-                  <p className="text-sm text-gray-600 mt-1">
+          {/* Total Target Card */}
+          <motion.div
+            whileHover={{ 
+              scale: 1.02,
+              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
+            }}
+            transition={{ 
+              duration: 0.2,
+              ease: "easeInOut"
+            }}
+            className="h-full"
+          >
+            <div 
+              className="rounded-[24px] relative overflow-hidden h-full flex flex-col"
+              style={{
+                backgroundColor: 'rgba(255, 255, 255, 0.5)',
+                backdropFilter: 'blur(10px)',
+                WebkitBackdropFilter: 'blur(10px)',
+                border: '1px solid rgba(255, 255, 255, 0.3)',
+                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+              }}
+            >
+              {/* Shiny effect overlay */}
+              <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+              <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+              
+              <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
+                <CardHeader className="pb-3 pt-4 px-4 flex-shrink-0">
+                  <CardTitle className="text-gray-600 text-sm font-medium">
+                    Total Target
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-2 pb-4 px-4 flex-1 flex flex-col">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-2xl font-bold text-gray-900">
+                      ${analyticsData?.totalTargetAmount?.toLocaleString() || 0}
+                    </p>
+                    <Target className="w-6 h-6 text-gray-900" />
+                  </div>
+                  <p className="text-xs text-gray-600">
                     {analyticsData?.averageProgress ? Number(analyticsData.averageProgress).toFixed(2) : 0}% complete
                   </p>
-                </div>
-                <div className="flex items-center justify-center">
-                  <Target className="w-6 h-6 text-gray-900" />
-                </div>
-              </div>
-            </Card>
+                </CardContent>
+              </Card>
+            </div>
           </motion.div>
 
-              {/* Monthly Auto-Save Card */}
-              <motion.div
-                whileHover={{ 
-                  scale: 1.02,
-                  boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
-                }}
-                transition={{ 
-                  duration: 0.2,
-                  ease: "easeInOut"
-                }}
-                className="cursor-pointer relative rounded-[24px] overflow-hidden"
-              >
-                <div 
-                  className="absolute inset-0"
-                  style={{
-                    backgroundColor: 'rgba(255, 255, 255, 0.5)',
-                    backdropFilter: 'blur(10px)',
-                    WebkitBackdropFilter: 'blur(10px)',
-                    border: '1px solid rgba(255, 255, 255, 0.3)',
-                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
-                    borderRadius: '24px'
-                  }}
-                />
-                {/* Shiny effect overlay */}
-                <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-                <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
-            
-            <Card className="relative z-10 p-6 bg-transparent border-0 shadow-none rounded-2xl">
-              <div className="flex justify-between items-start">
-                <div>
-                  <p className="text-sm text-gray-700 mb-1 font-medium">Monthly Auto-Save</p>
-                  <p className="text-2xl font-bold text-gray-900">
-                    ${analyticsData?.totalMonthlyContributions?.toLocaleString() || 0}
-                  </p>
-                  <p className="text-sm text-gray-600 mt-1">AI optimized</p>
-                </div>
-                <div className="flex items-center justify-center">
-                  <Zap className="w-6 h-6 text-gray-900" />
-                </div>
-              </div>
-                </Card>
-              </motion.div>
+          {/* Monthly Auto-Save Card */}
+          <motion.div
+            whileHover={{ 
+              scale: 1.02,
+              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
+            }}
+            transition={{ 
+              duration: 0.2,
+              ease: "easeInOut"
+            }}
+            className="h-full"
+          >
+            <div 
+              className="rounded-[24px] relative overflow-hidden h-full flex flex-col"
+              style={{
+                backgroundColor: 'rgba(255, 255, 255, 0.5)',
+                backdropFilter: 'blur(10px)',
+                WebkitBackdropFilter: 'blur(10px)',
+                border: '1px solid rgba(255, 255, 255, 0.3)',
+                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+              }}
+            >
+              {/* Shiny effect overlay */}
+              <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+              <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+              
+              <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
+                <CardHeader className="pb-3 pt-4 px-4 flex-shrink-0">
+                  <CardTitle className="text-gray-600 text-sm font-medium">
+                    Monthly Auto-Save
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-2 pb-4 px-4 flex-1 flex flex-col">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="text-2xl font-bold text-gray-900">
+                      ${analyticsData?.totalMonthlyContributions?.toLocaleString() || 0}
+                    </p>
+                    <Zap className="w-6 h-6 text-gray-900" />
+                  </div>
+                  <p className="text-xs text-gray-600">AI optimized</p>
+                </CardContent>
+              </Card>
             </div>
+          </motion.div>
+        </div>
 
 
-            {/* Goals Grid */}
-            {loading ? (
-              <SkeletonList rows={6} />
-            ) : goalList.length === 0 ? (
+        {/* Goals Grid */}
+        {loading ? (
+          <SkeletonList rows={6} />
+        ) : goalList.length === 0 ? (
               <div 
                 className="relative rounded-[24px] overflow-hidden"
                 style={{
@@ -710,114 +716,130 @@ export default function Goals() {
                   </p>
                 )}
               </div>
-                </CardContent>
-              </Card>
-              </div>
-            ) : (
-              <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-                {goalList.map((goal) => {
-                  const progress = (goal.current_amount / goal.target_amount) * 100;
-                  const daysRemaining = Math.ceil((new Date(goal.target_date) - new Date()) / (1000 * 60 * 60 * 24));
-                  const categoryInfo = resolveCategoryInfo(goal);
+            </CardContent>
+          </Card>
+          </div>
+        ) : (
+          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+            {goalList.map((goal) => {
+              const progress = (goal.current_amount / goal.target_amount) * 100;
+              const daysRemaining = Math.ceil((new Date(goal.target_date) - new Date()) / (1000 * 60 * 60 * 24));
+              const categoryInfo = resolveCategoryInfo(goal);
 
-                  return (
-                    <motion.div
-                      key={goal.id}
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="relative rounded-[24px] overflow-hidden cursor-pointer"
-                      onClick={() => openGoalModal(goal)}
-                    >
-                      <div 
-                        className="absolute inset-0"
-                        style={{
-                          backgroundColor: 'rgba(255, 255, 255, 0.5)',
-                          backdropFilter: 'blur(10px)',
-                          WebkitBackdropFilter: 'blur(10px)',
-                          border: '1px solid rgba(255, 255, 255, 0.3)',
-                          boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
-                          borderRadius: '24px'
-                        }}
-                      />
-                      {/* Shiny effect overlay */}
-                      <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-                      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-                      <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
-                  
-                <div className="relative z-10 p-6">
-                  <div className="flex items-start justify-between mb-4 gap-3">
-                    <div className="min-w-0">
-                      <h3 className="font-semibold text-gray-900">{goal.title}</h3>
-                      <p className="text-sm text-gray-500">{goal.description}</p>
-                    </div>
-                    <Badge className={`${categoryInfo?.color} whitespace-nowrap flex-shrink-0 px-3 max-w-[140px] overflow-hidden text-ellipsis`}
-                      title={categoryInfo?.label}
-                    >
-                      {categoryInfo?.label}
-                    </Badge>
-                  </div>
+              return (
+                <motion.div
+                  key={goal.id}
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  whileHover={{ 
+                    scale: 1.02,
+                    boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
+                  }}
+                  transition={{ 
+                    duration: 0.2,
+                    ease: "easeInOut"
+                  }}
+                  className="h-full"
+                  onClick={() => openGoalModal(goal)}
+                >
+                  <div 
+                    className="rounded-[24px] relative overflow-hidden h-full flex flex-col cursor-pointer"
+                    style={{
+                      backgroundColor: 'rgba(255, 255, 255, 0.5)',
+                      backdropFilter: 'blur(10px)',
+                      WebkitBackdropFilter: 'blur(10px)',
+                      border: '1px solid rgba(255, 255, 255, 0.3)',
+                      boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+                    }}
+                  >
+                    {/* Shiny effect overlay */}
+                    <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+                    <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+                    
+                    <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
+                      <CardHeader className="pb-2 pt-4 px-4 flex-shrink-0">
+                        <div className="flex items-start justify-between gap-3">
+                          <CardTitle className="text-gray-600 text-sm font-medium flex-1 min-w-0">
+                            {goal.title}
+                          </CardTitle>
+                          <Badge className={`${categoryInfo?.color} whitespace-nowrap flex-shrink-0 px-3 max-w-[140px] overflow-hidden text-ellipsis`}
+                            title={categoryInfo?.label}
+                          >
+                            {categoryInfo?.label}
+                          </Badge>
+                        </div>
+                        <div className="mt-1 min-h-[1rem]">
+                          {goal.description && (
+                            <p className="text-xs text-gray-500">{goal.description}</p>
+                          )}
+                        </div>
+                      </CardHeader>
+                      <CardContent className="pt-2 pb-4 px-4 flex-1 flex flex-col">
+                        <div className="space-y-3 flex-1">
+                          <div className="flex items-center justify-between text-xs text-gray-600">
+                            <span>Progress</span>
+                            <span className="font-semibold text-gray-900">
+                              ${goal.current_amount.toLocaleString()} / ${goal.target_amount.toLocaleString()}
+                            </span>
+                          </div>
+                          <Progress value={progress} className="h-2" />
+                          <div className="text-[11px] text-gray-500 text-center">
+                            {progress.toFixed(2)}% complete
+                          </div>
+                          
+                          <div className="flex items-center justify-between text-xs text-gray-600 pt-1">
+                            <span>Monthly Contribution</span>
+                            <span className="font-semibold text-gray-900">
+                              ${goal.monthly_contribution.toLocaleString()}
+                            </span>
+                          </div>
+                          
+                          <div className="flex items-center justify-between text-xs text-gray-600">
+                            <span>Target Date</span>
+                            <span className="text-gray-900">
+                              {format(new Date(goal.target_date), 'MMM d, yyyy')}
+                            </span>
+                          </div>
+                          
+                          {daysRemaining > 0 && (
+                            <div className="flex items-center justify-between text-[11px] text-gray-600">
+                              <span>Days Remaining</span>
+                              <span className="font-medium text-gray-900">
+                                {daysRemaining} days
+                              </span>
+                            </div>
+                          )}
+                        </div>
 
-                  <div className="space-y-3 mb-4">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm text-gray-600">Progress</span>
-                      <span className="text-sm font-medium text-gray-900">
-                        ${goal.current_amount.toLocaleString()} / ${goal.target_amount.toLocaleString()}
-                      </span>
-                    </div>
-                    <Progress value={progress} className="h-2" />
-                    <div className="text-xs text-gray-500 text-center">
-                      {progress.toFixed(2)}% complete
-                    </div>
-                    
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm text-gray-600">Monthly Contribution</span>
-                      <span className="text-sm font-medium text-gray-900">
-                        ${goal.monthly_contribution.toLocaleString()}
-                      </span>
-                    </div>
-                    
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm text-gray-600">Target Date</span>
-                      <span className="text-sm text-gray-900">
-                        {format(new Date(goal.target_date), 'MMM d, yyyy')}
-                      </span>
-                    </div>
-                    
-                    {daysRemaining > 0 && (
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm text-gray-600">Days Remaining</span>
-                        <span className="text-sm font-medium text-gray-900">
-                          {daysRemaining} days
-                        </span>
-                      </div>
-                    )}
+                        <div className="flex items-center justify-between pt-3 mt-auto">
+                          <Button 
+                            size="sm" 
+                            variant="outline"
+                            className="text-xs"
+                            onClick={(e) => { e.stopPropagation(); handleEdit(goal); }}
+                          >
+                            <Edit className="w-3 h-3 mr-1" />
+                            Edit
+                          </Button>
+                          <Button 
+                            size="sm" 
+                            variant="outline"
+                            className="text-xs text-red-600 hover:text-red-700"
+                            onClick={(e) => { e.stopPropagation(); handleDelete(goal.id); }}
+                          >
+                            <Trash2 className="w-3 h-3 mr-1" />
+                            Delete
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
                   </div>
-
-                  <div className="flex items-center justify-between pt-4 border-t border-gray-100">
-                    <Button 
-                      size="sm" 
-                      variant="outline"
-                      onClick={(e) => { e.stopPropagation(); handleEdit(goal); }}
-                    >
-                      <Edit className="w-4 h-4 mr-1" />
-                      Edit
-                    </Button>
-                    <Button 
-                      size="sm" 
-                      variant="outline"
-                      onClick={(e) => { e.stopPropagation(); handleDelete(goal.id); }}
-                      className="text-red-600 hover:text-red-700"
-                    >
-                      <Trash2 className="w-4 h-4 mr-1" />
-                      Delete
-                    </Button>
-                  </div>
-                    </div>
-                    </motion.div>
-                  );
-                })}
-              </div>
-            )}
+                </motion.div>
+              );
+            })}
+          </div>
+        )}
           </div>
         </div>
 

@@ -1766,7 +1766,7 @@ export default function BudgetDashboard() {
   return (
     <PageWrapper
       wrapperClassName="overflow-auto"
-      contentClassName="space-y-6 w-full max-w-[1800px] px-4"
+      contentClassName="space-y-6 w-full max-w-[1800px]"
     >
       {/* Page Header */}
       <motion.div

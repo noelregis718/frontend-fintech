@@ -1,4 +1,4 @@
-import React, { useMemo, useEffect } from 'react';
+import React, { useMemo, useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { useBudget } from '../../hooks/useBudget';
@@ -12,6 +12,7 @@ import {
 export default function Budget({ transactions = [] }) {
   const { user } = useAuth();
   const { budget, categories, loading: budgetLoading, fetchBudget } = useBudget({ autoFetch: true });
+  const [activeTab, setActiveTab] = useState('summary'); // 'summary' | 'expenses'
 
   // Fetch budget on mount
   useEffect(() => {
@@ -81,6 +82,79 @@ export default function Budget({ transactions = [] }) {
 
   const progressColor = getProgressColor();
 
+  // Map overall budget position into an alert category + message
+  let budgetAlertTone = 'ok'; // 'ok' | 'warn' | 'bad'
+  let budgetAlertMessage = '';
+
+  if (!totalBudget || totalBudget <= 0) {
+    // Message 1: No budget configured
+    budgetAlertTone = 'ok';
+    budgetAlertMessage =
+      'No monthly budget has been set yet — add one to turn this into a live tracker.';
+  } else if (overBudget && percentage >= 130) {
+    // Message 2: Heavy overspend
+    budgetAlertTone = 'bad';
+    budgetAlertMessage = `You are more than 30% over budget (${percentage.toFixed(
+      0
+    )}%). Plan to slow spending or adjust next month’s budget.`;
+  } else if (overBudget) {
+    // Message 3: Just crossed over budget
+    budgetAlertTone = 'bad';
+    budgetAlertMessage = `You have crossed this month’s budget by ${formatCurrency(
+      spent - totalBudget
+    )}. New spending will add to the overspend.`;
+  } else {
+    // For users still under budget, compare daily pace vs an "ideal" pace
+    const today = new Date();
+    const daysInMonth = new Date(
+      today.getFullYear(),
+      today.getMonth() + 1,
+      0
+    ).getDate();
+    const dayOfMonthForPace = Math.max(1, today.getDate());
+    const idealDaily = totalBudget / Math.max(1, daysInMonth);
+    const actualDaily = spent / dayOfMonthForPace;
+    const paceRatio = idealDaily > 0 ? actualDaily / idealDaily : 1;
+
+    if (spent === 0) {
+      // Message 4: No spending recorded yet
+      budgetAlertTone = 'ok';
+      budgetAlertMessage =
+        'No spending has been recorded yet this month — your full budget is still available.';
+    } else if (percentage < 15) {
+      // Message 5: Very light spend early in month
+      budgetAlertTone = 'ok';
+      budgetAlertMessage = `Only ${percentage.toFixed(
+        0
+      )}% of the budget is used so far — you are starting the month conservatively.`;
+    } else if (paceRatio <= 0.5) {
+      // Message 6: Far ahead of plan
+      budgetAlertTone = 'ok';
+      budgetAlertMessage =
+        'You are spending much less than the monthly pace — plenty of slack in this budget.';
+    } else if (paceRatio <= 0.9) {
+      // Message 7: Slightly ahead (good)
+      budgetAlertTone = 'ok';
+      budgetAlertMessage =
+        'You are slightly ahead of the plan — your current pace gives you extra room later in the month.';
+    } else if (paceRatio <= 1.1) {
+      // Message 8: On track
+      budgetAlertTone = 'ok';
+      budgetAlertMessage =
+        'Spending is right on track with this budget — keep your average day roughly where it is now.';
+    } else if (paceRatio <= 1.25) {
+      // Message 9: Warming up
+      budgetAlertTone = 'warn';
+      budgetAlertMessage = `Daily spending is running a bit hot — aim for around ${formatCurrency(
+        idealDaily
+      )} per day to finish inside budget.`;
+    } else {
+      // Message 10: Fast pace but still under budget
+      budgetAlertTone = 'warn';
+      budgetAlertMessage = `Your current pace is well above plan — if it continues, you’ll run out of budget before month‑end.`;
+    }
+  }
+
   // Calculate spending per budget category and get top 3
   const topCategories = useMemo(() => {
     if (!categories || categories.length === 0 || !transactions || transactions.length === 0) {
@@ -139,10 +213,6 @@ export default function Budget({ transactions = [] }) {
       .sort((a, b) => b.budget - a.budget)
       .slice(0, 3);
   }, [categories, transactions]);
-
-  // Semi-circle SVG path (fixed path so progress always follows the same arc)
-  const strokeWidth = 14;
-  const backgroundPath = 'M 20 100 A 80 80 0 0 1 180 100';
 
   // Loading state
   if (budgetLoading) {
@@ -237,13 +307,15 @@ export default function Budget({ transactions = [] }) {
     }).format(amount);
   };
 
-  // Get current month and year
+  // Get current month and year + average daily spend helpers
+  const now = new Date();
   const getCurrentMonthYear = () => {
-    const now = new Date();
     const month = now.toLocaleString('en-US', { month: 'long' });
     const year = now.getFullYear();
     return `${month} ${year}`;
   };
+  const dayOfMonth = now.getDate();
+  const avgDailySpend = dayOfMonth > 0 ? spent / dayOfMonth : 0;
 
   return (
     <motion.div
@@ -280,131 +352,134 @@ export default function Budget({ transactions = [] }) {
           </div>
         </CardHeader>
         
-        <CardContent className="pt-2 pb-4 px-4 flex-1 flex flex-col items-center justify-center gap-3">
-          {/* Semi-circle Progress */}
-          <div className="flex-shrink-0 flex items-center justify-center">
-            <div className="relative" style={{ width: '200px', height: '120px' }}>
-              <svg
-                width="200"
-                height="120"
-                viewBox="0 0 200 120"
-              >
-                {/* Background semi-circle (full arc from left to right) */}
-                <path
-                  d={backgroundPath}
-                  fill="none"
-                  stroke="#E5E7EB"
-                  strokeWidth={strokeWidth}
-                  strokeLinecap="round"
-                />
-                {/* Progress semi-circle - same path, revealed by stroke dash */}
-                {percentage > 0 && (
-                  <motion.path
-                    d={backgroundPath}
-                    fill="none"
-                    stroke={progressColor}
-                    strokeWidth={strokeWidth}
-                    strokeLinecap="round"
-                    pathLength="100"
-                    strokeDasharray="100"
-                    strokeDashoffset={100 - percentage}
-                  />
-                )}
-                {/* Start value (left end) */}
-                <text
-                  x="20"
-                  y="118"
-                  textAnchor="middle"
-                  className="text-xs font-medium fill-gray-500"
-                  style={{ fontSize: '10px' }}
-                >
-                  0
-                </text>
-                {/* End value (right end) */}
-                <text
-                  x="180"
-                  y="118"
-                  textAnchor="middle"
-                  className="text-xs font-medium fill-gray-500"
-                  style={{ fontSize: '10px' }}
-                >
-                  100
-                </text>
-              </svg>
-              {/* Center text in the middle of semi-circle */}
-              <div className="absolute inset-0 flex items-center justify-center">
-                <div className="text-center">
-                  <div className="text-sm font-bold" style={{ color: progressColor }}>
-                    {percentage.toFixed(0)}%
-                  </div>
-                </div>
-              </div>
+        <CardContent className="pt-2 pb-4 px-4 flex-1 flex flex-col gap-4">
+          {/* Top green summary banner */}
+          <div className="w-full rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-3">
+            <div className="text-[11px] font-medium uppercase tracking-wide text-emerald-700">
+              Left to budget
             </div>
-          </div>
-
-          {/* Budget Details */}
-          <div className="flex-shrink-0 w-full space-y-3 px-2">
-            {/* Budget */}
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-gray-600">Budget</span>
-              <span className="text-sm font-bold text-gray-900">
-                {formatCurrency(totalBudget)}
-              </span>
-            </div>
-
-            {/* Spent */}
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-medium text-gray-600">Spent</span>
-              <div className="flex items-center gap-1">
-                <span className="text-sm font-bold" style={{ color: progressColor }}>
-                  {formatCurrency(spent)}
-                </span>
-                {overBudget && (
-                  <span className="text-xs font-medium" style={{ color: '#EF4444' }}>
-                    (Over by {formatCurrency(spent - totalBudget)})
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* Left to Spend */}
-            <div className="flex items-center justify-between pt-2 border-t border-gray-200">
-              <span className="text-xs font-medium text-gray-600">Left to Spend</span>
-              <span className="text-sm font-bold text-gray-900">
+            <div className="mt-1 flex items-baseline justify-between">
+              <span className="text-2xl font-bold text-emerald-800">
                 {formatCurrency(remaining)}
               </span>
+              <span className="text-[11px] font-medium text-emerald-700">
+                of {formatCurrency(totalBudget)}
+              </span>
             </div>
-
-            {/* Top 3 Budget Categories */}
-            {topCategories.length > 0 && (
-              <div className="pt-2.5 mt-2 border-t border-gray-200 space-y-2">
-                {topCategories.map((category, index) => {
-                  const categoryPercentage = category.budget > 0 
-                    ? Math.min((category.spent / category.budget) * 100, 100) 
-                    : 0;
-                  const categoryColor = categoryPercentage >= 100 
-                    ? '#EF4444' 
-                    : categoryPercentage >= 80 
-                    ? '#F59E0B' 
-                    : '#6B7280';
-
-                  return (
-                    <div key={index} className="flex items-center justify-between">
-                      <span className="text-xs font-medium text-gray-600">{category.name}</span>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs text-gray-500">
-                          {formatCurrency(category.budget)}
-                        </span>
-                        <span className="text-xs font-semibold" style={{ color: categoryColor }}>
-                          {formatCurrency(category.spent)}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
           </div>
+
+          {/* Tabs: Summary | Expenses */}
+          <div className="inline-flex items-center rounded-full bg-gray-100 p-1 text-xs font-medium text-gray-600">
+            <button
+              type="button"
+              onClick={() => setActiveTab('summary')}
+              className={`px-3 py-1 rounded-full transition-colors ${
+                activeTab === 'summary'
+                  ? 'bg-white text-gray-900 shadow-sm'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              Summary
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('expenses')}
+              className={`px-3 py-1 rounded-full transition-colors ${
+                activeTab === 'expenses'
+                  ? 'bg-white text-gray-900 shadow-sm'
+                  : 'text-gray-600 hover:text-gray-900'
+              }`}
+            >
+              Expenses
+            </button>
+          </div>
+
+          {/* Tab content */}
+          {activeTab === 'summary' ? (
+            <div className="flex-1 w-full space-y-3 text-xs text-gray-600">
+              <div className="flex items-center justify-between">
+                <span>Budget</span>
+                <span className="text-sm font-semibold text-gray-900">
+                  {formatCurrency(totalBudget)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span>Spent so far</span>
+                <span className="text-sm font-semibold" style={{ color: progressColor }}>
+                  {formatCurrency(spent)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between pt-2 border-t border-gray-200">
+                <span>Left to spend</span>
+                <span className="text-sm font-semibold text-gray-900">
+                  {formatCurrency(remaining)}
+                </span>
+              </div>
+              <div className="flex items-center justify-between pt-1 border-t border-dashed border-gray-200">
+                <span>Budget used</span>
+                <span className="text-sm font-semibold text-gray-900">
+                  {percentage.toFixed(0)}%
+                </span>
+              </div>
+              <div className="flex items-center justify-between text-[11px]">
+                <span>Average daily spend</span>
+                <span className="font-semibold text-gray-900">
+                  {formatCurrency(avgDailySpend)} / day
+                </span>
+              </div>
+              <div
+                className={`mt-1.5 rounded-lg border px-3 py-2 text-[11px] leading-snug ${
+                  budgetAlertTone === 'bad'
+                    ? 'bg-rose-50 border-rose-100 text-rose-700'
+                    : budgetAlertTone === 'warn'
+                    ? 'bg-amber-50 border-amber-100 text-amber-700'
+                    : 'bg-emerald-50 border-emerald-100 text-emerald-700'
+                }`}
+              >
+                {budgetAlertMessage}
+              </div>
+            </div>
+          ) : (
+            <div className="flex-1 w-full space-y-4 text-xs text-gray-600">
+              {(topCategories || []).slice(0, 2).map((category, index) => {
+                const categoryPercentage = category.budget > 0
+                  ? Math.min((category.spent / category.budget) * 100, 100)
+                  : 0;
+                const remainingCategory = Math.max(0, category.budget - category.spent);
+
+                return (
+                  <div key={index} className="space-y-1.5">
+                    <div className="flex items-center justify-between">
+                      <span className="font-medium text-gray-700">{category.name}</span>
+                      <span className="text-[11px] text-gray-500">
+                        {formatCurrency(category.budget)} budget
+                      </span>
+                    </div>
+                    <div className="h-2 w-full rounded-full bg-gray-100 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-emerald-500 transition-all"
+                        style={{ width: `${categoryPercentage}%` }}
+                      />
+                    </div>
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="text-gray-700">
+                        {formatCurrency(category.spent)} spent
+                      </span>
+                      <span className="font-medium text-emerald-600">
+                        {formatCurrency(remainingCategory)} remaining
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+
+              {(!topCategories || topCategories.length === 0) && (
+                <div className="text-[11px] text-gray-500">
+                  No category breakdown available yet.
+                </div>
+              )}
+            </div>
+          )}
         </CardContent>
         </Card>
       </div>

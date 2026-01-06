@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAuth } from '../../services/auth/AuthContext';
 import { SavingsGoalService } from '../../services/api/savingsGoalService';
+import userService from '../../services/api/userService';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
@@ -63,7 +64,7 @@ const categoryColors = {
 
 export default function GoalDetailModal({ goal, isOpen, onClose }) {
   console.log('🔄 GoalDetailModal props:', { goal, isOpen });
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
   
   // Use the passed goal data directly instead of fetching
   const goalData = goal;
@@ -94,6 +95,55 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
 
     setLoadingUnitInfo(true);
     try {
+      // First, check if user has a Unit account from their profile/KYC status
+      let userUnitAccount = null;
+      try {
+        const kycResponse = await userService.getUnitKYCStatus();
+        if (kycResponse?.success && kycResponse?.data) {
+          const kycStatus = kycResponse.data;
+          // Check for Unit account in various formats
+          if (kycStatus.unitAccount) {
+            userUnitAccount = {
+              hasUnitAccount: true,
+              unitAccountId: kycStatus.unitAccount.id || kycStatus.unitAccountId,
+              unitBalance: kycStatus.unitAccount.balance,
+              unitAvailable: kycStatus.unitAccount.availableBalance,
+              accountNumber: kycStatus.unitAccount.accountNumber,
+              routingNumber: kycStatus.unitAccount.routingNumber,
+              isUserAccount: true
+            };
+          } else if (Array.isArray(kycStatus.unitAccounts) && kycStatus.unitAccounts.length > 0) {
+            const firstAccount = kycStatus.unitAccounts[0];
+            userUnitAccount = {
+              hasUnitAccount: true,
+              unitAccountId: firstAccount.id,
+              unitBalance: firstAccount.balance,
+              unitAvailable: firstAccount.availableBalance,
+              accountNumber: firstAccount.accountNumber,
+              routingNumber: firstAccount.routingNumber,
+              isUserAccount: true
+            };
+          } else if (kycStatus.hasUnitAccount) {
+            userUnitAccount = {
+              hasUnitAccount: true,
+              unitAccountId: kycStatus.unitAccountId,
+              unitBalance: kycStatus.unitBalance,
+              unitAvailable: kycStatus.unitAvailable,
+              isUserAccount: true
+            };
+          }
+        }
+      } catch (kycError) {
+        console.log('No user Unit account found or error loading KYC status:', kycError);
+      }
+
+      // If user has a Unit account, use it
+      if (userUnitAccount) {
+        setUnitAccountInfo(userUnitAccount);
+        return;
+      }
+
+      // Otherwise, check for goal-specific Unit account
       const response = await SavingsGoalService.getUnitAccountInfo(goalData.id);
       if (response?.data?.success) {
         setUnitAccountInfo(response.data.data);
@@ -519,16 +569,29 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
                 <p className="text-sm text-emerald-700">Loading account details...</p>
               ) : unitAccountInfo?.hasUnitAccount ? (
                 <div className="space-y-1 text-sm text-emerald-800">
+                  {unitAccountInfo.isUserAccount && (
+                    <p className="text-xs text-emerald-600 italic mb-1">Using your Unit account</p>
+                  )}
                   <p className="font-semibold">Account ID: <span className="font-mono">{unitAccountInfo.unitAccountId}</span></p>
-                  <p>Unit Balance: ${unitAccountInfo.unitBalance?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</p>
-                  <p>Available: ${unitAccountInfo.unitAvailable?.toLocaleString(undefined, { minimumFractionDigits: 2 })}</p>
+                  {unitAccountInfo.unitBalance !== undefined && (
+                    <p>Unit Balance: ${(unitAccountInfo.unitBalance || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</p>
+                  )}
+                  {unitAccountInfo.unitAvailable !== undefined && (
+                    <p>Available: ${(unitAccountInfo.unitAvailable || 0).toLocaleString(undefined, { minimumFractionDigits: 2 })}</p>
+                  )}
+                  {unitAccountInfo.accountNumber && (
+                    <p className="text-xs">Account: <span className="font-mono">{unitAccountInfo.accountNumber}</span></p>
+                  )}
+                  {unitAccountInfo.routingNumber && (
+                    <p className="text-xs">Routing: <span className="font-mono">{unitAccountInfo.routingNumber}</span></p>
+                  )}
                 </div>
               ) : (
                 <div className="space-y-2">
                   <p className="text-sm text-emerald-700">
                     {unitAccountInfo?.message || 'This goal does not have a Unit account yet.'}
                   </p>
-                  {unitAccountInfo?.canCreateAccount && (
+                  {unitAccountInfo?.canCreateAccount && !unitAccountInfo?.isUserAccount && (
                     <Button 
                       onClick={handleCreateUnitAccount} 
                       size="sm" 

@@ -2168,7 +2168,7 @@ function Bills() {
   }
 
   return (
-    <div className="space-y-6 text-xs pt-6 pb-8 md:pb-12 lg:pb-16 px-4 md:px-6 lg:px-8">
+    <PageWrapper contentClassName="space-y-6 text-xs pb-2 md:pb-2 lg:pb-4 w-full">
         {/* Page Header */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
@@ -2177,62 +2177,62 @@ function Bills() {
           className="mb-0"
         >
           <div className="flex items-end justify-between gap-4 w-full">
-            <div>
-              <h1 className="text-lg font-bold text-gray-900 mb-1">
-                Bills Manager
-              </h1>
-              <p className="text-gray-600 text-sm mb-0">
-                Track your bills, manage payments, and never miss a due date.
-              </p>
-            </div>
-            <div className="flex gap-3">
+          <div>
+            <h1 className="text-lg font-bold text-gray-900 mb-1">
+              Bills Manager
+            </h1>
+            <p className="text-gray-600 text-sm mb-0">
+              Track your bills, manage payments, and never miss a due date.
+            </p>
+          </div>
+          <div className="flex gap-3">
+            <Button 
+              onClick={scanForBills}
+              disabled={isScanning}
+              variant="outline"
+              className="bg-white text-gray-800 border-gray-300 hover:bg-gray-50"
+            >
+              {isScanning ? (
+                <>
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Scanning...
+                </>
+              ) : (
+                <>
+                  <Brain className="w-4 h-4 mr-2" />
+                  AI Bill Scan
+                </>
+              )}
+            </Button>
+            <Button 
+              onClick={() => setShowAddForm(true)}
+              className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white"
+            >
+              <Plus className="w-4 h-4 mr-2" />
+              Add Bill
+            </Button>
+            {/* Autopay processing action is disabled for now; preserved for future use */}
+            {false && (
               <Button 
-                onClick={scanForBills}
-                disabled={isScanning}
-                variant="outline"
-                className="bg-white text-gray-800 border-gray-300 hover:bg-gray-50"
+                onClick={handleOpenAutopayConfig}
+                disabled={isProcessingAutopay}
+                className="bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white"
               >
-                {isScanning ? (
+                {isProcessingAutopay ? (
                   <>
                     <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    Scanning...
+                    Processing...
                   </>
                 ) : (
                   <>
-                    <Brain className="w-4 h-4 mr-2" />
-                    AI Bill Scan
+                    <CreditCard className="w-4 h-4 mr-2" />
+                    Process Autopay
                   </>
                 )}
               </Button>
-              <Button 
-                onClick={() => setShowAddForm(true)}
-                className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white"
-              >
-                <Plus className="w-4 h-4 mr-2" />
-                Add Bill
-              </Button>
-              {/* Autopay processing action is disabled for now; preserved for future use */}
-              {false && (
-                <Button 
-                  onClick={handleOpenAutopayConfig}
-                  disabled={isProcessingAutopay}
-                  className="bg-gradient-to-r from-green-600 to-emerald-600 hover:from-green-700 hover:to-emerald-700 text-white"
-                >
-                  {isProcessingAutopay ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Processing...
-                    </>
-                  ) : (
-                    <>
-                      <CreditCard className="w-4 h-4 mr-2" />
-                      Process Autopay
-                    </>
-                  )}
-                </Button>
-              )}
-            </div>
+            )}
           </div>
+        </div>
         </motion.div>
 
         {/* Bills Page Content Container */}
@@ -2243,8 +2243,8 @@ function Bills() {
           }}
         >
           <div className="space-y-6">
-            {/* Filters Section */}
-            <div className="flex flex-wrap items-center gap-3">
+        {/* Filters Section */}
+        <div className="flex flex-wrap items-center gap-3">
             {/* Category */}
             <div className="w-44" key={`category-wrapper-${filterResetKey}`}>
               <Select 
@@ -2597,7 +2597,7 @@ function Bills() {
         <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-6">
           {/* Left: Categories by Day of Week */}
           <div 
-            className="relative rounded-[24px] overflow-hidden"
+            className="relative rounded-[24px] overflow-hidden flex flex-col"
             style={{
               backgroundColor: 'rgba(255, 255, 255, 0.5)',
               backdropFilter: 'blur(10px)',
@@ -2611,11 +2611,11 @@ function Bills() {
             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
             <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
             
-            <div className="relative z-10 rounded-2xl">
-              <div className="p-6 pb-3 border-b border-gray-200/70">
+            <div className="relative z-10 rounded-2xl flex flex-col h-full">
+              <div className="p-6 pb-3 border-b border-gray-200/70 flex-shrink-0">
                 <h3 className="text-lg font-semibold text-gray-900">Categories</h3>
               </div>
-              <div className="p-6 space-y-2 max-h-[600px] overflow-y-auto">
+              <div className="p-6 space-y-2 overflow-y-auto" style={{ height: '420px' }}>
               {Object.entries(billsByDayOfWeek).map(([day, data]) => {
                 const amount = data.amount || 0;
                 const bills = data.bills || [];
@@ -3574,8 +3574,8 @@ function Bills() {
             )}
           </div>
         </div>
-        </div>
           </div>
+        </div>
         </div>
 
         {/* Add Bill Form */}
@@ -4923,7 +4923,7 @@ function Bills() {
             </motion.div>
           )}
         </AnimatePresence>
-    </div>
+    </PageWrapper>
   );
 }
 
