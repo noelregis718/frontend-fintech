@@ -16,6 +16,7 @@ import {
   ScatterChart,
   Scatter,
   ZAxis,
+  Treemap,
 } from "recharts";
 import { Chart, ChartTooltip, ChartTooltipContent } from "../components/ui/scatter-chart";
 import * as d3 from "d3";
@@ -33,12 +34,25 @@ import { useReceipts } from "../hooks/useReceipts";
 import PageWrapper from "../components/layout/PageWrapper";
 import { AlertCircle, Loader2, TrendingUp, PieChart as PieChartIcon, BarChart3, Calendar, FileDown, Store } from "lucide-react";
 import { format } from "date-fns";
+import DatePicker from "../components/ui/datePicker";
+import jsPDF from "jspdf";
+// Import jspdf-autotable to extend jsPDF prototype
+// Using side-effect import to extend jsPDF
+import "jspdf-autotable";
 
 const formatCurrency = (value) => {
   if (value === null || value === undefined) return "$0";
   const num = Number(value) || 0;
   const sign = num < 0 ? "-" : "";
   return `${sign}$${Math.abs(num).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+};
+
+// Map 0–1 ratio to heat color from green → yellow → red
+const getHeatColor = (ratio) => {
+  const t = Math.max(0, Math.min(1, ratio || 0));
+  // 0 = green (120deg), 1 = red (0deg)
+  const hue = 120 - 120 * t;
+  return `hsl(${hue}, 80%, 45%)`;
 };
 
 // Category Pie Chart Component
@@ -148,6 +162,476 @@ const CategoryPieChart = ({ transactions }) => {
                     <span className="ml-auto font-semibold text-gray-900">{formatCurrency(item.value)}</span>
                   </div>
                 ))}
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+};
+
+// Simple high-level category classifier for merchants/transactions
+const getSimpleCategory = (tx) => {
+  const rawCategory =
+    tx.category ||
+    tx.personal_finance_category?.primary ||
+    tx.personal_finance_category?.detailed ||
+    "";
+  const rawMerchant =
+    tx.merchantName ||
+    tx.vendorName ||
+    tx.name ||
+    tx.merchant ||
+    "";
+
+  const text = `${rawCategory} ${rawMerchant}`.toLowerCase();
+
+  // Income & refunds
+  if (
+    text.includes("salary") ||
+    text.includes("payroll") ||
+    text.includes("paycheck") ||
+    text.includes("income") ||
+    text.includes("refund") ||
+    text.includes("rebate") ||
+    text.includes("cashback") ||
+    text.includes("interest income") ||
+    text.includes("dividend")
+  ) {
+    return "Income & Refunds";
+  }
+
+  // Food & dining
+  if (
+    text.includes("food") ||
+    text.includes("dining") ||
+    text.includes("restaurant") ||
+    text.includes("cafe") ||
+    text.includes("coffee") ||
+    text.includes("grocery") ||
+    text.includes("supermarket") ||
+    text.includes("burger") ||
+    text.includes("pizza")
+  ) {
+    return "Food & Dining";
+  }
+
+  // Transport & travel
+  if (
+    text.includes("uber") ||
+    text.includes("lyft") ||
+    text.includes("taxi") ||
+    text.includes("metro") ||
+    text.includes("train") ||
+    text.includes("bus") ||
+    text.includes("fuel") ||
+    text.includes("gas") ||
+    text.includes("parking") ||
+    text.includes("toll")
+  ) {
+    return "Transport";
+  }
+
+  // Housing, rent, stays
+  if (
+    text.includes("rent") ||
+    text.includes("mortgage") ||
+    text.includes("airbnb") ||
+    text.includes("hotel") ||
+    text.includes("booking") ||
+    text.includes("stay")
+  ) {
+    return "Housing & Stay";
+  }
+
+  // Shopping & general retail
+  if (
+    text.includes("amazon") ||
+    text.includes("walmart") ||
+    text.includes("target") ||
+    text.includes("shopping") ||
+    text.includes("store")
+  ) {
+    return "Shopping";
+  }
+
+  // Health & wellness
+  if (
+    text.includes("gym") ||
+    text.includes("fitness") ||
+    text.includes("health") ||
+    text.includes("clinic") ||
+    text.includes("pharmacy") ||
+    text.includes("doctor")
+  ) {
+    return "Health & Wellness";
+  }
+
+  // Subscriptions & digital services
+  if (
+    text.includes("subscription") ||
+    text.includes("subscrip") ||
+    text.includes("icloud") ||
+    text.includes("google") ||
+    text.includes("microsoft") ||
+    text.includes("apple") ||
+    text.includes("adobe")
+  ) {
+    return "Subscriptions & Services";
+  }
+
+  // Entertainment
+  if (
+    text.includes("netflix") ||
+    text.includes("spotify") ||
+    text.includes("prime video") ||
+    text.includes("cinema") ||
+    text.includes("movie")
+  ) {
+    return "Entertainment";
+  }
+
+  // Bills & utilities
+  if (
+    text.includes("internet") ||
+    text.includes("broadband") ||
+    text.includes("mobile") ||
+    text.includes("phone") ||
+    text.includes("electric") ||
+    text.includes("water") ||
+    text.includes("utility")
+  ) {
+    return "Bills & Utilities";
+  }
+
+  // Financial fees & charges
+  if (
+    text.includes("fee") ||
+    text.includes("charge") ||
+    text.includes("overdraft") ||
+    text.includes("atm") ||
+    text.includes("wire") ||
+    text.includes("transfer") ||
+    text.includes("bank") ||
+    text.includes("interest charge")
+  ) {
+    return "Financial & Fees";
+  }
+
+  // Unclassified – let treemap skip instead of showing a generic "Other"
+  return null;
+};
+
+// Category → Company/Place Spending Treemap Heatmap (TradingView-style)
+const CategoryHeatmapTreemap = ({ transactions }) => {
+  const data = useMemo(() => {
+    if (!transactions || transactions.length === 0) return [];
+
+    const categoryBuckets = new Map(); // category -> { name, merchants: Map }
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+    transactions.forEach((tx) => {
+      const txDate = new Date(tx.date || tx.createdAt || tx.posted_at);
+      if (txDate < thirtyDaysAgo) return;
+
+      const rawAmount = Number(tx.amount || 0);
+      const amount = Math.abs(rawAmount);
+      if (amount <= 0) return;
+
+      const simpleCategory = getSimpleCategory(tx) || "Uncategorized";
+      const merchantKey =
+        tx.merchantName ||
+        tx.vendorName ||
+        tx.name ||
+        tx.merchant ||
+        "Unknown";
+
+      if (!categoryBuckets.has(simpleCategory)) {
+        categoryBuckets.set(simpleCategory, {
+          name: simpleCategory,
+          merchants: new Map(),
+        });
+      }
+
+      const bucket = categoryBuckets.get(simpleCategory);
+      const currentForMerchant = bucket.merchants.get(merchantKey) || 0;
+      bucket.merchants.set(merchantKey, currentForMerchant + amount);
+    });
+
+    // Build hierarchical data: categories with child companies/places
+    const categories = Array.from(categoryBuckets.values())
+      .map((bucket) => {
+        const merchantsArray = Array.from(bucket.merchants.entries())
+          .filter(([name, value]) => name && value > 0)
+          .map(([name, value]) => ({ name, value }))
+          .sort((a, b) => b.value - a.value);
+
+        const total = merchantsArray.reduce((sum, m) => sum + m.value, 0);
+
+        return {
+          name: bucket.name,
+          children: merchantsArray,
+          value: total,
+        };
+      })
+      .filter((cat) => cat.children.length > 0 && cat.value > 0)
+      .sort((a, b) => b.value - a.value);
+
+    // Compute global totals and per-category summaries
+    let grandTotal = 0;
+    let maxMerchantValue = 0;
+    categories.forEach((cat) => {
+      grandTotal += cat.value;
+      cat.children.forEach((m) => {
+        if (m.value > maxMerchantValue) maxMerchantValue = m.value;
+      });
+    });
+
+    const categorySummary = categories.map((cat) => ({
+      name: cat.name,
+      value: cat.value,
+      share: grandTotal > 0 ? cat.value / grandTotal : 0,
+    }));
+
+    const categoryDetails = categories.map((cat) => ({
+      name: cat.name,
+      value: cat.value,
+      companies: cat.children.slice(0, 8).map((m) => ({
+        name: m.name,
+        value: m.value,
+        shareOfCategory: cat.value > 0 ? m.value / cat.value : 0,
+      })),
+    }));
+
+    return {
+      nodes: categories,
+      total: grandTotal,
+      maxValue: maxMerchantValue,
+      categorySummary,
+      categoryDetails,
+    };
+  }, [transactions]);
+
+  const total = data.total || 0;
+  const maxValue = data.maxValue || 0;
+  const treemapData = data.nodes || [];
+  const categorySummary = data.categorySummary || [];
+  const categoryDetails = data.categoryDetails || [];
+
+  const TreemapNode = (props) => {
+    const { depth, x, y, width, height, name, value } = props;
+    if (depth === 0 || width <= 0 || height <= 0) return null;
+
+    const ratio = maxValue > 0 ? value / maxValue : 0;
+    const color = getHeatColor(ratio);
+
+    // Render category containers with label
+    if (depth === 1) {
+      return (
+        <g>
+          <rect
+            x={x}
+            y={y}
+            width={width}
+            height={height}
+            rx={8}
+            ry={8}
+            fill="transparent"
+            stroke="rgba(15,23,42,0.8)"
+            strokeWidth={0.8}
+          />
+          {/* label chip background */}
+          <rect
+            x={x + 6}
+            y={y + 6}
+            width={Math.min(width - 12, Math.max(60, name.length * 7))}
+            height={18}
+            rx={6}
+            ry={6}
+            fill="rgba(2,6,23,0.65)"
+            stroke="rgba(15,23,42,0.4)"
+            strokeWidth={0.5}
+          />
+          <text
+            x={x + 12}
+            y={y + 19}
+            fill="#cbd5e1"
+            fontSize={12}
+            fontWeight={700}
+            textAnchor="start"
+          >
+            {name}
+          </text>
+        </g>
+      );
+    }
+
+    // Very small tiles: render as plain rect blocks
+    if (width < 60 || height < 28) {
+      return (
+        <g>
+          <rect
+            x={x}
+            y={y}
+            width={width}
+            height={height}
+            rx={4}
+            ry={4}
+            fill={color}
+            stroke="rgba(15,23,42,0.5)"
+            strokeWidth={0.5}
+          />
+        </g>
+      );
+    }
+
+    return (
+      <g>
+        <rect
+          x={x}
+          y={y}
+          width={width}
+          height={height}
+          rx={6}
+          ry={6}
+          fill={color}
+          stroke="rgba(15,23,42,0.65)"
+          strokeWidth={0.75}
+        />
+        <text
+          x={x + 6}
+          y={y + 16}
+          fill="#ffffff"
+          fontSize={11}
+          fontWeight={600}
+          textAnchor="start"
+        >
+          {name.length > 12 ? `${name.slice(0, 10)}…` : name}
+        </text>
+        <text
+          x={x + 6}
+          y={y + 30}
+          fill="rgba(255,255,255,0.9)"
+          fontSize={10}
+          textAnchor="start"
+        >
+          {formatCurrency(value)}
+        </text>
+      </g>
+    );
+  };
+
+  return (
+    <div
+      className="relative rounded-[24px] overflow-hidden"
+      style={{
+        backgroundColor: "rgba(255, 255, 255, 0.5)",
+        backdropFilter: "blur(10px)",
+        WebkitBackdropFilter: "blur(10px)",
+        border: "1px solid rgba(255, 255, 255, 0.3)",
+        boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)",
+      }}
+    >
+      {/* Shiny effect overlay */}
+      <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+      <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+
+      <Card className="relative z-10 bg-transparent shadow-none border-0">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-lg font-bold text-gray-900">
+            <BarChart3 className="w-5 h-5 text-gray-700" />
+            Spending Heatmap by Category & Merchant
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {data.length === 0 ? (
+            <div className="flex h-64 items-center justify-center text-sm text-gray-500">
+              No recent category spending data
+            </div>
+          ) : (
+            <div className="space-y-4">
+              <div className="h-80 rounded-2xl overflow-hidden bg-slate-900/95 border border-slate-800">
+                <ResponsiveContainer width="100%" height="100%">
+                  <Treemap
+                    data={treemapData}
+                    dataKey="value"
+                    ratio={4 / 3}
+                    stroke="rgba(15,23,42,0.8)"
+                    content={<TreemapNode />}
+                  />
+                </ResponsiveContainer>
+              </div>
+
+              <div className="flex flex-col gap-3 text-[11px] text-gray-600 mt-1">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="text-gray-500">Total shown:</span>
+                    <span className="font-medium text-gray-800">{formatCurrency(total)}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-gray-500">Cooler</span>
+                    <div className="flex gap-1">
+                      {[0, 0.25, 0.5, 0.75, 1].map((t) => (
+                        <div
+                          key={t}
+                          className="w-4 h-4 rounded"
+                          style={{
+                            backgroundColor: getHeatColor(t),
+                            border: "1px solid rgba(15, 23, 42, 0.15)",
+                          }}
+                        />
+                      ))}
+                    </div>
+                    <span className="text-gray-500">Hotter</span>
+                  </div>
+                </div>
+
+                {categorySummary.length > 0 && (
+                  <div className="flex flex-wrap gap-x-4 gap-y-1">
+                    {categorySummary.map((cat) => (
+                      <div key={cat.name} className="flex items-center gap-1">
+                        <span className="font-medium text-gray-800">{cat.name}:</span>
+                        <span className="text-gray-700">{formatCurrency(cat.value)}</span>
+                        <span className="text-gray-400">({(cat.share * 100).toFixed(1)}%)</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Category → companies contribution list */}
+                {categoryDetails.length > 0 && (
+                  <div className="space-y-2">
+                    {categoryDetails.map((cat) => (
+                      <div key={cat.name} className="border border-gray-200 rounded-lg p-2 bg-white/70">
+                        <div className="flex items-center justify-between">
+                          <div className="text-[12px] font-semibold text-gray-800">
+                            {cat.name}
+                          </div>
+                          <div className="text-[12px] text-gray-700">
+                            {formatCurrency(cat.value)}
+                          </div>
+                        </div>
+                        <div className="mt-1 flex flex-wrap gap-2">
+                          {cat.companies.map((m) => (
+                            <div
+                              key={`${cat.name}-${m.name}`}
+                              className="px-2 py-1 rounded-md border border-gray-200 bg-white/90 text-[11px] text-gray-700"
+                              title={`${m.name}: ${formatCurrency(m.value)} (${(m.shareOfCategory * 100).toFixed(1)}% of ${cat.name})`}
+                            >
+                              <span className="font-medium">{m.name}</span>
+                              <span className="mx-1">•</span>
+                              <span>{formatCurrency(m.value)}</span>
+                              <span className="text-gray-500"> ({(m.shareOfCategory * 100).toFixed(1)}%)</span>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           )}
@@ -512,6 +996,7 @@ const SpendingHeatmapCalendar = ({ transactions }) => {
 const CustomReportBuilder = ({ transactions }) => {
   const [dateRange, setDateRange] = useState({ start: null, end: null });
   const [selectedCategories, setSelectedCategories] = useState([]);
+  const [isExporting, setIsExporting] = useState(false);
 
   const availableCategories = useMemo(() => {
     if (!transactions || transactions.length === 0) return [];
@@ -523,9 +1008,265 @@ const CustomReportBuilder = ({ transactions }) => {
     return Array.from(categories).sort();
   }, [transactions]);
 
-  const handleExport = () => {
-    // Placeholder for export functionality
-    alert("Export functionality coming soon!");
+  // Filter transactions based on date range and selected categories
+  const filteredTransactions = useMemo(() => {
+    if (!transactions || transactions.length === 0) return [];
+    
+    let filtered = [...transactions];
+
+    // Filter by date range
+    if (dateRange.start && dateRange.end) {
+      const startDate = new Date(dateRange.start);
+      const endDate = new Date(dateRange.end);
+      endDate.setHours(23, 59, 59, 999); // Include the entire end date
+
+      filtered = filtered.filter((tx) => {
+        const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
+        return txDate >= startDate && txDate <= endDate;
+      });
+    }
+
+    // Filter by selected categories
+    if (selectedCategories.length > 0) {
+      filtered = filtered.filter((tx) => {
+        const category = tx.category || tx.personal_finance_category?.primary || "Other";
+        return selectedCategories.includes(category);
+      });
+    }
+
+    // Sort by date (newest first)
+    return filtered.sort((a, b) => {
+      const dateA = new Date(a.date || a.createdAt || a.transaction_date);
+      const dateB = new Date(b.date || b.createdAt || b.transaction_date);
+      return dateB - dateA;
+    });
+  }, [transactions, dateRange, selectedCategories]);
+
+  // Calculate summary statistics
+  const summary = useMemo(() => {
+    let totalIncome = 0;
+    let totalExpenses = 0;
+
+    filteredTransactions.forEach((tx) => {
+      const amount = Math.abs(Number(tx.amount) || 0);
+      const type = String(tx.type || tx.transaction_type || "").toLowerCase();
+      
+      if (type === "income" || type === "credit" || (amount > 0 && type !== "debit" && type !== "expense")) {
+        totalIncome += amount;
+      } else {
+        totalExpenses += amount;
+      }
+    });
+
+    return {
+      totalIncome,
+      totalExpenses,
+      net: totalIncome - totalExpenses,
+      count: filteredTransactions.length,
+    };
+  }, [filteredTransactions]);
+
+  const handleExport = async () => {
+    // Validate date range
+    if (!dateRange.start || !dateRange.end) {
+      alert("Please select a date range before exporting.");
+      return;
+    }
+
+    if (filteredTransactions.length === 0) {
+      alert("No transactions found for the selected date range and categories.");
+      return;
+    }
+
+    setIsExporting(true);
+
+    try {
+      // Create new PDF document
+      const doc = new jsPDF();
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const margin = 15;
+      let yPosition = margin;
+
+      // Helper function to format currency
+      const formatCurrency = (value) => {
+        const num = Number(value) || 0;
+        const sign = num < 0 ? "-" : "";
+        return `${sign}$${Math.abs(num).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+      };
+
+      // Helper function to format date
+      const formatDate = (dateString) => {
+        if (!dateString) return "N/A";
+        try {
+          const date = new Date(dateString);
+          const month = String(date.getMonth() + 1).padStart(2, '0');
+          const day = String(date.getDate()).padStart(2, '0');
+          const year = date.getFullYear();
+          return `${month}/${day}/${year}`;
+        } catch {
+          return "N/A";
+        }
+      };
+
+      // Header Section
+      doc.setFontSize(20);
+      doc.setFont(undefined, "bold");
+      doc.text("Custom Financial Report", margin, yPosition);
+      yPosition += 10;
+
+      doc.setFontSize(10);
+      doc.setFont(undefined, "normal");
+      doc.text(`Generated: ${format(new Date(), "MM/dd/yyyy hh:mm a")}`, margin, yPosition);
+      yPosition += 8;
+
+      // Date Range
+      doc.setFont(undefined, "bold");
+      doc.text("Date Range:", margin, yPosition);
+      doc.setFont(undefined, "normal");
+      doc.text(`${formatDate(dateRange.start)} - ${formatDate(dateRange.end)}`, margin + 35, yPosition);
+      yPosition += 8;
+
+      // Selected Categories
+      if (selectedCategories.length > 0) {
+        doc.setFont(undefined, "bold");
+        doc.text("Categories:", margin, yPosition);
+        doc.setFont(undefined, "normal");
+        const categoriesText = selectedCategories.join(", ");
+        const splitCategories = doc.splitTextToSize(categoriesText, pageWidth - margin * 2 - 35);
+        doc.text(splitCategories, margin + 35, yPosition);
+        yPosition += splitCategories.length * 5 + 3;
+      } else {
+        doc.setFont(undefined, "bold");
+        doc.text("Categories:", margin, yPosition);
+        doc.setFont(undefined, "normal");
+        doc.text("All Categories", margin + 35, yPosition);
+        yPosition += 8;
+      }
+
+      yPosition += 5;
+
+      // Summary Section
+      doc.setFontSize(12);
+      doc.setFont(undefined, "bold");
+      doc.text("Summary", margin, yPosition);
+      yPosition += 8;
+
+      doc.setFontSize(10);
+      doc.setFont(undefined, "normal");
+      doc.text(`Total Income: ${formatCurrency(summary.totalIncome)}`, margin + 5, yPosition);
+      yPosition += 6;
+      doc.text(`Total Expenses: ${formatCurrency(summary.totalExpenses)}`, margin + 5, yPosition);
+      yPosition += 6;
+      doc.setFont(undefined, "bold");
+      doc.text(`Net Amount: ${formatCurrency(summary.net)}`, margin + 5, yPosition);
+      yPosition += 6;
+      doc.setFont(undefined, "normal");
+      doc.text(`Total Transactions: ${summary.count}`, margin + 5, yPosition);
+      yPosition += 10;
+
+      // Prepare table data
+      const tableData = filteredTransactions.map((tx) => {
+        const amount = Number(tx.amount) || 0;
+        const type = String(tx.type || tx.transaction_type || "").toLowerCase();
+        const isIncome = type === "income" || type === "credit" || (amount > 0 && type !== "debit" && type !== "expense");
+        
+        return [
+          formatDate(tx.date || tx.createdAt || tx.transaction_date),
+          tx.merchant || tx.merchant_name || tx.description || "N/A",
+          tx.category || tx.personal_finance_category?.primary || "Other",
+          formatCurrency(amount),
+          isIncome ? "Income" : "Expense",
+        ];
+      });
+
+      // Transaction Details Table
+      doc.setFontSize(12);
+      doc.setFont(undefined, "bold");
+      doc.text("Transaction Details", margin, yPosition);
+      yPosition += 8;
+
+      // Add table using autoTable (extends jsPDF prototype)
+      // Ensure autoTable is available on doc
+      if (typeof doc.autoTable === 'function') {
+        doc.autoTable({
+          startY: yPosition,
+          head: [["Date", "Merchant/Description", "Category", "Amount", "Type"]],
+          body: tableData,
+          theme: "striped",
+          headStyles: {
+            fillColor: [79, 70, 229], // Indigo color
+            textColor: 255,
+            fontStyle: "bold",
+            fontSize: 9,
+          },
+          bodyStyles: {
+            fontSize: 8,
+            textColor: [0, 0, 0],
+          },
+          alternateRowStyles: {
+            fillColor: [245, 245, 250],
+          },
+          columnStyles: {
+            0: { cellWidth: 25 }, // Date
+            1: { cellWidth: 60 }, // Merchant
+            2: { cellWidth: 35 }, // Category
+            3: { cellWidth: 30, halign: "right" }, // Amount
+            4: { cellWidth: 25 }, // Type
+          },
+          margin: { left: margin, right: margin },
+          styles: {
+            cellPadding: 3,
+          },
+        });
+      } else {
+        // Fallback: use direct import
+        const autoTable = (await import('jspdf-autotable')).default;
+        autoTable(doc, {
+          startY: yPosition,
+          head: [["Date", "Merchant/Description", "Category", "Amount", "Type"]],
+          body: tableData,
+          theme: "striped",
+          headStyles: {
+            fillColor: [79, 70, 229],
+            textColor: 255,
+            fontStyle: "bold",
+            fontSize: 9,
+          },
+          bodyStyles: {
+            fontSize: 8,
+            textColor: [0, 0, 0],
+          },
+          alternateRowStyles: {
+            fillColor: [245, 245, 250],
+          },
+          columnStyles: {
+            0: { cellWidth: 25 },
+            1: { cellWidth: 60 },
+            2: { cellWidth: 35 },
+            3: { cellWidth: 30, halign: "right" },
+            4: { cellWidth: 25 },
+          },
+          margin: { left: margin, right: margin },
+          styles: {
+            cellPadding: 3,
+          },
+        });
+      }
+
+      // Generate filename
+      const startDateStr = formatDate(dateRange.start).replace(/\//g, "-");
+      const endDateStr = formatDate(dateRange.end).replace(/\//g, "-");
+      const filename = `Financial_Report_${startDateStr}_to_${endDateStr}.pdf`;
+
+      // Save PDF
+      doc.save(filename);
+      
+      setIsExporting(false);
+    } catch (error) {
+      console.error("Error generating PDF:", error);
+      alert("An error occurred while generating the PDF. Please try again.");
+      setIsExporting(false);
+    }
   };
 
   return (
@@ -556,16 +1297,22 @@ const CustomReportBuilder = ({ transactions }) => {
             <div>
               <label className="text-sm font-medium text-gray-700 mb-2 block">Date Range</label>
               <div className="flex gap-2">
-                <input
-                  type="date"
-                  className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm"
-                  onChange={(e) => setDateRange({ ...dateRange, start: e.target.value })}
-                />
-                <input
-                  type="date"
-                  className="flex-1 px-3 py-2 border border-gray-300 rounded-lg text-sm"
-                  onChange={(e) => setDateRange({ ...dateRange, end: e.target.value })}
-                />
+                <div className="flex-1 relative">
+                  <DatePicker
+                    value={dateRange.start}
+                    onChange={(value) => setDateRange({ ...dateRange, start: value })}
+                    placeholder="mm/dd/yyyy"
+                    triggerClassName="w-full"
+                  />
+                </div>
+                <div className="flex-1 relative">
+                  <DatePicker
+                    value={dateRange.end}
+                    onChange={(value) => setDateRange({ ...dateRange, end: value })}
+                    placeholder="mm/dd/yyyy"
+                    triggerClassName="w-full"
+                  />
+                </div>
               </div>
             </div>
             <div>
@@ -590,9 +1337,22 @@ const CustomReportBuilder = ({ transactions }) => {
               </div>
             </div>
             <div className="flex gap-2 pt-10">
-              <Button onClick={handleExport} className="flex-1">
-                <FileDown className="w-4 h-4 mr-2" />
-                Export to Excel/PDF
+              <Button 
+                onClick={handleExport} 
+                className="flex-1"
+                disabled={isExporting || !dateRange.start || !dateRange.end}
+              >
+                {isExporting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Generating PDF...
+                  </>
+                ) : (
+                  <>
+                    <FileDown className="w-4 h-4 mr-2" />
+                    Export to PDF
+                  </>
+                )}
               </Button>
             </div>
           </div>
@@ -1201,16 +1961,10 @@ export default function AnalyticsV2() {
               {/* Merchant Table + Top Merchants Bar Chart */}
               <MerchantAnalysis transactions={transactionsForScatter} />
 
-              {/* Spending Heatmap Calendar and Custom Report Builder - Side by Side */}
+              {/* Scatter Insights and Custom Report Builder - Side by Side */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <SpendingHeatmapCalendar transactions={transactionsForScatter} />
-                <CustomReportBuilder transactions={transactionsForScatter} />
-              </div>
-
-              {/* Voronoi Diagram and Scatter/Heatmap Toggle - Side by Side */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <VoronoiSpendCard spending={spending?.categories || spending?.data || spending} transactions={transactionsForScatter} />
                 <ScatterInsightsCard transactions={transactionsForScatter} />
+                <CustomReportBuilder transactions={transactionsForScatter} />
               </div>
             </>
           )}
@@ -1219,3 +1973,6 @@ export default function AnalyticsV2() {
     </PageWrapper>
   );
 }
+
+// Re-export heatmap for reuse in other analytics pages (e.g., NewAnalytics)
+export { CategoryHeatmapTreemap };

@@ -34,6 +34,7 @@ import { useReceipts } from '../hooks/useReceipts';
 import { useDataRefresh } from '../hooks/useDataRefresh';
 import { toast } from 'react-hot-toast';
 import PageWrapper from '../components/layout/PageWrapper';
+import { CategoryHeatmapTreemap } from './AnalyticsV2';
 import {
   getTransactionAmountAbs,
   isCreditTransaction,
@@ -1726,8 +1727,31 @@ export default function NewAnalytics() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.4 }}
-            className="grid grid-cols-1 lg:grid-cols-2 gap-6"
+            className="space-y-6"
           >
+            {/* Category TreeMap Heatmap */}
+            <div className="relative rounded-2xl overflow-hidden">
+              <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
+              <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(147,51,234,0.25)] pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+              
+              <Card className="relative z-10 bg-transparent shadow-none border-0 rounded-xl overflow-hidden">
+                <CardHeader>
+                  <CardTitle className="text-xl font-bold text-gray-900">
+                    Spending Heatmap by Category & Merchant
+                  </CardTitle>
+                  <p className="text-sm text-gray-600">
+                    Each block is a category, and each tile inside shows a company or place where money is going.
+                  </p>
+                </CardHeader>
+                <CardContent>
+                  <CategoryHeatmapTreemap transactions={realTransactions} />
+                </CardContent>
+              </Card>
+            </div>
+
             {/* Category Distribution Pie Chart */}
             <div className="relative rounded-2xl overflow-hidden">
               <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />

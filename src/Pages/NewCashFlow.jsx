@@ -8,7 +8,7 @@ import { useTransactions } from "../hooks/useTransactions";
 import { useBills } from "../hooks/useBills";
 import { motion } from "framer-motion";
 import { Loader2, AlertCircle, TrendingUp, ArrowUpRight, ArrowDownRight, Clock, CheckCircle2, XCircle } from "lucide-react";
-import { ResponsiveContainer, ComposedChart, Bar, Line, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, PolarAngleAxis, PolarGrid, Radar, RadarChart } from "recharts";
+import { ResponsiveContainer, ComposedChart, BarChart, Bar, Line, AreaChart, Area, XAxis, YAxis, Tooltip, CartesianGrid, ReferenceLine, PolarAngleAxis, PolarGrid, Radar, RadarChart, Cell } from "recharts";
 import BasicDatePicker from "../components/ui/calendar-1";
 import { AnimatedRadialChart } from "../components/ui/animated-radial-chart";
 import { SavingsGraph } from "../components/ui/savings-graph";
@@ -311,7 +311,7 @@ const HeroCashFlowChart = ({ forecastData }) => {
     if (!Array.isArray(points)) return [];
 
     // Calculate week labels based on forecast data dates or current date
-    const getWeekLabel = (p, idx) => {
+    const getWeekMeta = (p, idx) => {
       let weekStart;
       
       // Try to use date from forecast point if available
@@ -345,17 +345,28 @@ const HeroCashFlowChart = ({ forecastData }) => {
       const endMonth = weekEnd.toLocaleDateString('en-US', { month: 'short' });
       const endDay = weekEnd.getDate();
       
-      if (startMonth === endMonth) {
-        return `${startMonth} ${startDay}-${endDay}`;
-      } else {
-        return `${startMonth} ${startDay} - ${endMonth} ${endDay}`;
-      }
+      const rangeLabel =
+        startMonth === endMonth
+          ? `${startMonth} ${startDay}-${endDay}`
+          : `${startMonth} ${startDay} - ${endMonth} ${endDay}`;
+
+      // Month label for axis ticks (show once per month)
+      const monthLabel = weekStart.toLocaleDateString("en-US", { month: "short" });
+      const monthKey = `${weekStart.getFullYear()}-${String(weekStart.getMonth() + 1).padStart(2, "0")}`;
+
+      return { weekStart, weekEnd, rangeLabel, monthLabel, monthKey };
     };
 
     const base = points.map((p, idx) => {
-      const weekLabel = getWeekLabel(p, idx);
+      const meta = getWeekMeta(p, idx);
       return {
-        label: weekLabel || `Week ${idx + 1}`,
+        // xKey used for chart axis (stable ordering)
+        xKey: meta?.weekStart ? meta.weekStart.toISOString().slice(0, 10) : String(idx),
+        date: meta?.weekStart || null,
+        monthLabel: meta?.monthLabel || "",
+        monthKey: meta?.monthKey || "",
+        // Tooltip label (can remain as week range even if axis shows months)
+        label: meta?.rangeLabel || `Week ${idx + 1}`,
         inflow: Number(p.income ?? p.inflow ?? 0),
         outflow: Number(p.expenses ?? p.outflow ?? 0),
         net: Number(p.netCashFlow ?? p.net ?? 0),
@@ -391,12 +402,160 @@ const HeroCashFlowChart = ({ forecastData }) => {
     const maxBalance = Math.max(...balances);
     const span = maxBalance - minBalance || 1; // avoid divide by zero
 
-    return withBalance.map(d => ({
+    const raw = withBalance.map((d) => ({
       ...d,
       // keep bars on absolute values, line on a normalised path
       forecastPath: 0.15 + 0.7 * ((d.balance - minBalance) / span),
+      balancePos: Math.max(d.balance, 0),
+      balanceNeg: Math.min(d.balance, 0),
+      // Single-looking line that changes color (we'll render 2 lines from the SAME dataset)
+      balanceLinePos: d.balance >= 0 ? d.balance : null,
+      balanceLineNeg: d.balance < 0 ? d.balance : null,
+      isCross: false,
+      showMonthTick: false,
     }));
+
+    // Insert a zero-crossing point so green/red meet exactly at y=0
+    const withCrossings = [];
+    for (let i = 0; i < raw.length; i++) {
+      const cur = raw[i];
+      const next = raw[i + 1];
+      withCrossings.push(cur);
+
+      if (!next) continue;
+      const curPos = cur.balance >= 0;
+      const nextPos = next.balance >= 0;
+      if (curPos === nextPos) continue;
+
+      const denom = next.balance - cur.balance;
+      const t = denom === 0 ? 0.5 : (0 - cur.balance) / denom;
+      if (t <= 0 || t >= 1) continue;
+
+      const crossDate =
+        cur.date && next.date
+          ? new Date(cur.date.getTime() + t * (next.date.getTime() - cur.date.getTime()))
+          : null;
+
+      withCrossings.push({
+        ...cur,
+        xKey: crossDate ? crossDate.toISOString().slice(0, 10) + "-x" : `${cur.xKey}-x`,
+        date: crossDate,
+        balance: 0,
+        balancePos: 0,
+        balanceNeg: 0,
+        balanceLinePos: 0,
+        balanceLineNeg: 0,
+        net: 0,
+        inflow: 0,
+        outflow: 0,
+        isCross: true,
+        showMonthTick: false,
+      });
+    }
+
+    // Show month ticks only when month changes (skip crossing points)
+    let lastMonthKey = null;
+    withCrossings.forEach((d) => {
+      if (d.isCross) return;
+      if (d.monthKey && d.monthKey !== lastMonthKey) {
+        d.showMonthTick = true;
+        lastMonthKey = d.monthKey;
+      }
+    });
+
+    return withCrossings;
   }, [forecastData]);
+
+  const colorUtils = useMemo(() => {
+    const clamp01 = (x) => Math.max(0, Math.min(1, x));
+    const hexToRgb = (hex) => {
+      const h = String(hex).replace("#", "").trim();
+      const full = h.length === 3 ? h.split("").map((c) => c + c).join("") : h;
+      const n = parseInt(full, 16);
+      // eslint-disable-next-line no-bitwise
+      return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+    };
+    const rgbToHex = ({ r, g, b }) => {
+      const to2hex = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0");
+      return `#${to2hex(r)}${to2hex(g)}${to2hex(b)}`;
+    };
+    const lerp = (a, b, t) => a + (b - a) * t;
+    const lerpColor = (from, to, t) => {
+      const tt = clamp01(t);
+      const a = hexToRgb(from);
+      const b = hexToRgb(to);
+      return rgbToHex({
+        r: lerp(a.r, b.r, tt),
+        g: lerp(a.g, b.g, tt),
+        b: lerp(a.b, b.b, tt),
+      });
+    };
+
+    const greenLight = "#86efac"; // emerald-300
+    const greenDark = "#16a34a"; // emerald-600
+    const redLight = "#fca5a5"; // rose-300
+    const redDark = "#ef4444"; // rose-500
+
+    return {
+      clamp01,
+      lerpColor,
+      greenLight,
+      greenDark,
+      redLight,
+      redDark,
+    };
+  }, []);
+
+  const chartStats = useMemo(() => {
+    const base = chartData.filter((d) => !d.isCross);
+    const maxAbsNet = Math.max(1, ...base.map((d) => Math.abs(Number(d.net || 0))));
+    const maxPosBal = Math.max(1, ...base.map((d) => Math.max(Number(d.balance || 0), 0)));
+    const maxNegBalAbs = Math.max(1, ...base.map((d) => Math.abs(Math.min(Number(d.balance || 0), 0))));
+    return { maxAbsNet, maxPosBal, maxNegBalAbs };
+  }, [chartData]);
+
+  const gradientStops = useMemo(() => {
+    const n = chartData.length;
+    const denom = Math.max(1, n - 1);
+
+    const posLine = [];
+    const negLine = [];
+    const posFill = [];
+    const negFill = [];
+
+    for (let i = 0; i < n; i++) {
+      const d = chartData[i];
+      const offset = `${(i / denom) * 100}%`;
+
+      const posIntensity = colorUtils.clamp01(Math.max(0, Number(d.balance || 0)) / chartStats.maxPosBal);
+      const negIntensity = colorUtils.clamp01(Math.abs(Math.min(0, Number(d.balance || 0))) / chartStats.maxNegBalAbs);
+
+      posLine.push({
+        offset,
+        color: colorUtils.lerpColor(colorUtils.greenLight, colorUtils.greenDark, posIntensity),
+        opacity: 1,
+      });
+      negLine.push({
+        offset,
+        color: colorUtils.lerpColor(colorUtils.redLight, colorUtils.redDark, negIntensity),
+        opacity: 1,
+      });
+
+      // Fill intensity: keep subtle overall (matches glass look)
+      posFill.push({
+        offset,
+        color: "#22c55e",
+        opacity: 0.06 + 0.22 * posIntensity,
+      });
+      negFill.push({
+        offset,
+        color: "#ef4444",
+        opacity: 0.06 + 0.22 * negIntensity,
+      });
+    }
+
+    return { posLine, negLine, posFill, negFill };
+  }, [chartData, chartStats, colorUtils]);
 
   if (!chartData.length) {
     return (
@@ -407,66 +566,76 @@ const HeroCashFlowChart = ({ forecastData }) => {
     );
   }
 
+  // NOTE: Original chart commented out above. New chart below matches the attached design:
+  // Single-looking balance line (green→red) with area fills, and net bars positioned below.
+
   return (
-    <div>
-      <ResponsiveContainer width="100%" height={420}>
+    <div className="space-y-4">
+      {/* Balance Line and Area Chart */}
+      <ResponsiveContainer width="100%" height={280}>
         <ComposedChart
           data={chartData}
-          margin={{ top: 24, right: 32, left: 8, bottom: 80 }}
-          barCategoryGap="55%"
-          barGap={12}
+          margin={{ top: 20, right: 20, left: 8, bottom: 10 }}
         >
+          <defs>
+            {/* Value-based intensity across X (lighter when smaller, darker when larger) */}
+            <linearGradient id="posBalanceFillX" x1="0" y1="0" x2="1" y2="0">
+              {gradientStops.posFill.map((s, idx) => (
+                <stop key={`pfill-${idx}`} offset={s.offset} stopColor={s.color} stopOpacity={s.opacity} />
+              ))}
+            </linearGradient>
+            <linearGradient id="negBalanceFillX" x1="0" y1="0" x2="1" y2="0">
+              {gradientStops.negFill.map((s, idx) => (
+                <stop key={`nfill-${idx}`} offset={s.offset} stopColor={s.color} stopOpacity={s.opacity} />
+              ))}
+            </linearGradient>
+            <linearGradient id="posBalanceLineX" x1="0" y1="0" x2="1" y2="0">
+              {gradientStops.posLine.map((s, idx) => (
+                <stop key={`pline-${idx}`} offset={s.offset} stopColor={s.color} stopOpacity={s.opacity} />
+              ))}
+            </linearGradient>
+            <linearGradient id="negBalanceLineX" x1="0" y1="0" x2="1" y2="0">
+              {gradientStops.negLine.map((s, idx) => (
+                <stop key={`nline-${idx}`} offset={s.offset} stopColor={s.color} stopOpacity={s.opacity} />
+              ))}
+            </linearGradient>
+          </defs>
           <CartesianGrid stroke="#e5e7eb" strokeDasharray="3 3" vertical={false} />
-          <XAxis 
-            dataKey="label" 
-            tickLine={false} 
-            axisLine={false} 
-            tickMargin={10} 
+          {/* Show months below the balance graph (Jan/Feb/Mar...), not below the bars */}
+          <XAxis
+            dataKey="xKey"
+            tickLine={false}
+            axisLine={false}
+            tickMargin={10}
             interval={0}
-            angle={-45}
-            textAnchor="end"
-            tick={{ fontSize: 10, fontWeight: 400, fill: "#6b7280" }} 
+            tickFormatter={(_, idx) => (chartData[idx]?.showMonthTick ? chartData[idx].monthLabel : "")}
+            angle={0}
+            textAnchor="middle"
+            tick={{ fontSize: 10, fontWeight: 500, fill: "#6b7280" }}
+            height={28}
           />
           <YAxis
             tickLine={false}
             axisLine={false}
             tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`}
             tick={{ fontSize: 10, fontWeight: 400, fill: "#6b7280" }}
-            tickMargin={10}
+            tickMargin={8}
           />
-          {/* Hidden secondary axis just to keep the forecast line always in view */}
-          <YAxis
-            yAxisId="right"
-            hide
-            domain={[0, 1]}
-          />
+          {/* Subtle zero line (not highlighted) */}
+          <ReferenceLine y={0} stroke="rgba(148,163,184,0.35)" strokeWidth={1} strokeDasharray="3 3" />
           <Tooltip
             cursor={{ fill: "rgba(148, 163, 184, 0.08)" }}
             content={({ active, payload }) => {
               if (!active || !payload || !payload.length) return null;
-              const dataPoint = payload[0].payload;
+              const d = payload[0].payload;
               return (
-                <div className="rounded-lg border border-slate-100 bg-white p-3 shadow-xl shadow-purple-500/10">
-                  <div className="mb-2 text-xs font-bold text-slate-800">{dataPoint.label}</div>
-                  <div className="space-y-1">
-                    <div className="flex items-center justify-between gap-4 text-[11px]">
-                      <span className="text-slate-500">Inflow:</span>
-                      <span className="font-bold text-purple-600">{formatCurrency(dataPoint.inflow)}</span>
-                    </div>
-                    <div className="flex items-center justify-between gap-4 text-[11px]">
-                      <span className="text-slate-500">Outflow:</span>
-                      <span className="font-bold text-sky-500">{formatCurrency(dataPoint.outflow)}</span>
-                    </div>
-                    <div className="mt-1 flex items-center justify-between gap-4 border-t pt-1 text-[11px]">
-                      <span className="text-slate-800 font-medium">Net (week):</span>
-                      <span className={`font-bold ${dataPoint.net >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                        {formatCurrency(dataPoint.net)}
-                      </span>
-                    </div>
-                    <div className="mt-1 flex items-center justify-between gap-4 text-[11px]">
-                      <span className="text-slate-800 font-medium">Forecast balance:</span>
-                      <span className="font-bold text-gray-900">
-                        {formatCurrency(dataPoint.balance)}
+                <div className="rounded-lg border border-slate-100 bg-white p-3 shadow-xl shadow-rose-500/10">
+                  <div className="mb-2 text-xs font-bold text-slate-800">{d.label}</div>
+                  <div className="space-y-1 text-[11px]">
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-slate-500">Balance:</span>
+                      <span className={`font-bold ${d.balance >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                        {formatCurrency(d.balance)}
                       </span>
                     </div>
                   </div>
@@ -474,43 +643,128 @@ const HeroCashFlowChart = ({ forecastData }) => {
               );
             }}
           />
-          <Bar
-            dataKey="inflow"
-            fill="#8b5cf6"
-            radius={[6, 6, 0, 0]}
-            barSize={22}
+          {/* Positive balance area */}
+          <Area
+            type="monotone"
+            dataKey="balancePos"
+            stroke="none"
+            fill="url(#posBalanceFillX)"
+            connectNulls
+            dot={false}
           />
-          <Bar
-            dataKey="outflow"
-            fill="#0ea5e9"
-            radius={[6, 6, 0, 0]}
-            barSize={22}
+          {/* Negative balance area */}
+          <Area
+            type="monotone"
+            dataKey="balanceNeg"
+            stroke="none"
+            fill="url(#negBalanceFillX)"
+            connectNulls
+            dot={false}
+          />
+          {/* Balance line drawn from the SAME dataset (prevents red line misalignment) */}
+          <Line
+            type="monotone"
+            dataKey="balanceLinePos"
+            stroke="url(#posBalanceLineX)"
+            strokeWidth={2.5}
+            dot={false}
+            activeDot={{ r: 4, strokeWidth: 1, stroke: "#fff", fill: "#16a34a" }}
+            connectNulls
           />
           <Line
             type="monotone"
-            yAxisId="right"
-            dataKey="forecastPath"
-            stroke="#f97316"
-            strokeWidth={1.8}
-            dot={{ r: 3, strokeWidth: 1, stroke: "#ffffff", fill: "#f97316" }}
-            activeDot={{ r: 5 }}
+            dataKey="balanceLineNeg"
+            stroke="url(#negBalanceLineX)"
+            strokeWidth={2.5}
+            dot={false}
+            activeDot={{ r: 4, strokeWidth: 1, stroke: "#fff", fill: "#ef4444" }}
             connectNulls
           />
         </ComposedChart>
       </ResponsiveContainer>
+
+      {/* Net Bars Chart (positioned below) */}
+      <ResponsiveContainer width="100%" height={140}>
+        <BarChart
+          data={chartData}
+          margin={{ top: 10, right: 20, left: 8, bottom: 20 }}
+        >
+          <CartesianGrid stroke="#e5e7eb" strokeDasharray="3 3" vertical={false} />
+          {/* Months below bars too (as requested), without increasing overall height */}
+          <XAxis
+            dataKey="xKey"
+            tickLine={false}
+            axisLine={false}
+            tickMargin={6}
+            interval={0}
+            tickFormatter={(_, idx) => (chartData[idx]?.showMonthTick ? chartData[idx].monthLabel : "")}
+            angle={0}
+            textAnchor="middle"
+            tick={{ fontSize: 10, fontWeight: 500, fill: "#6b7280" }}
+            height={24}
+          />
+          <YAxis
+            tickLine={false}
+            axisLine={false}
+            tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`}
+            tick={{ fontSize: 10, fontWeight: 400, fill: "#6b7280" }}
+            tickMargin={8}
+          />
+          {/* Subtle zero line (not highlighted) */}
+          <ReferenceLine y={0} stroke="rgba(148,163,184,0.35)" strokeWidth={1} strokeDasharray="3 3" />
+          <Tooltip
+            cursor={{ fill: "rgba(148, 163, 184, 0.08)" }}
+            content={({ active, payload }) => {
+              if (!active || !payload || !payload.length) return null;
+              const d = payload[0].payload;
+              return (
+                <div className="rounded-lg border border-slate-100 bg-white p-3 shadow-xl shadow-rose-500/10">
+                  <div className="mb-2 text-xs font-bold text-slate-800">{d.label}</div>
+                  <div className="space-y-1 text-[11px]">
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-slate-500">Net:</span>
+                      <span className={`font-bold ${d.net >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                        {formatCurrency(d.net)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              );
+            }}
+          />
+          {/* Net bars (profit/loss) */}
+          <Bar dataKey="net" barSize={14} radius={[4, 4, 0, 0]}>
+            {chartData.map((d, i) => (
+              <Cell
+                key={`net-${i}`}
+                fill={
+                  d.net >= 0
+                    ? colorUtils.lerpColor(
+                        colorUtils.greenLight,
+                        colorUtils.greenDark,
+                        colorUtils.clamp01(Math.abs(Number(d.net || 0)) / chartStats.maxAbsNet)
+                      )
+                    : colorUtils.lerpColor(
+                        colorUtils.redLight,
+                        colorUtils.redDark,
+                        colorUtils.clamp01(Math.abs(Number(d.net || 0)) / chartStats.maxAbsNet)
+                      )
+                }
+              />
+            ))}
+          </Bar>
+        </BarChart>
+      </ResponsiveContainer>
+
       {/* Legend */}
-      <div className="flex items-center justify-center gap-6 mt-4">
+      <div className="flex items-center justify-center gap-6 mt-2">
         <div className="flex items-center gap-2 text-xs text-gray-600">
-          <div className="w-3 h-3 rounded" style={{ backgroundColor: '#8b5cf6' }}></div>
-          <span>Income</span>
+          <div className="w-4 h-2 rounded-full" style={{ background: 'linear-gradient(90deg, #16a34a 0%, #ef4444 100%)' }}></div>
+          <span>Balance</span>
         </div>
         <div className="flex items-center gap-2 text-xs text-gray-600">
-          <div className="w-3 h-3 rounded" style={{ backgroundColor: '#0ea5e9' }}></div>
-          <span>Expense</span>
-        </div>
-        <div className="flex items-center gap-2 text-xs text-gray-600">
-          <div className="w-6 h-[2px] rounded-full bg-orange-400 border border-orange-400"></div>
-          <span>Forecast balance</span>
+          <div className="w-3 h-3 rounded bg-emerald-500"></div>
+          <span>Net (Income − Expense)</span>
         </div>
       </div>
     </div>

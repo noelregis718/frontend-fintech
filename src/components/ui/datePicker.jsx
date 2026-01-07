@@ -8,11 +8,43 @@ function formatISO(date) {
   return `${y}-${m}-${d}`;
 }
 
+function formatDisplayDate(dateString) {
+  if (!dateString) return "";
+  try {
+    const date = new Date(dateString);
+    if (isNaN(date.getTime())) return "";
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    const year = date.getFullYear();
+    return `${month}/${day}/${year}`;
+  } catch {
+    return "";
+  }
+}
+
 export default function DatePicker({ value, onChange, placeholder = "Select date", triggerClassName = "" }) {
   const [open, setOpen] = React.useState(false);
   const [showYearPicker, setShowYearPicker] = React.useState(false);
   const parsed = value ? new Date(value) : null;
   const [view, setView] = React.useState(() => parsed || new Date());
+  const pickerRef = React.useRef(null);
+
+  // Close picker when clicking outside
+  React.useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (pickerRef.current && !pickerRef.current.contains(event.target)) {
+        setOpen(false);
+        setShowYearPicker(false);
+      }
+    };
+
+    if (open) {
+      document.addEventListener('mousedown', handleClickOutside);
+      return () => {
+        document.removeEventListener('mousedown', handleClickOutside);
+      };
+    }
+  }, [open]);
 
   const startOfMonth = new Date(view.getFullYear(), view.getMonth(), 1);
   const endOfMonth = new Date(view.getFullYear(), view.getMonth() + 1, 0);
@@ -58,15 +90,20 @@ export default function DatePicker({ value, onChange, placeholder = "Select date
   ];
 
   return (
-    <div className="relative w-full">
+    <div className="relative w-full" ref={pickerRef}>
       <button
         type="button"
         onClick={() => setOpen(!open)}
         className={`relative flex h-10 w-full items-center justify-between rounded-md border border-gray-300 bg-white px-3 pr-8 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 ${triggerClassName}`}
       >
-        <span className="text-gray-900">{value ? value : placeholder}</span>
+        <span className="text-gray-900">{value ? formatDisplayDate(value) : placeholder}</span>
         <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-gray-500">
-          <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor"><path d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.24a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.08z"/></svg>
+          <svg className="w-4 h-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
+            <rect x="3" y="4" width="14" height="14" rx="2" ry="2"/>
+            <line x1="3" y1="8" x2="17" y2="8"/>
+            <line x1="7" y1="4" x2="7" y2="8"/>
+            <line x1="13" y1="4" x2="13" y2="8"/>
+          </svg>
         </span>
       </button>
 

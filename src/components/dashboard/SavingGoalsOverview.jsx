@@ -143,7 +143,17 @@ export default function SavingGoalsOverview() {
       transition={{ duration: 0.4 }}
       className="h-full"
     >
-      <div className="rounded-[24px] relative overflow-hidden border border-gray-300 h-full flex flex-col">
+      <div
+        className="rounded-[24px] relative overflow-hidden h-full flex flex-col"
+        style={{
+          backgroundColor: 'rgba(255, 255, 255, 0.5)',
+          backdropFilter: 'blur(10px)',
+          WebkitBackdropFilter: 'blur(10px)',
+          border: '1px solid rgba(255, 255, 255, 0.3)',
+          boxShadow:
+            '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)',
+        }}
+      >
         {/* Shiny effect overlay */}
         <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
@@ -170,35 +180,42 @@ export default function SavingGoalsOverview() {
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.3, delay: index * 0.1 }}
-                className="space-y-2"
+                className="space-y-2 group"
               >
-                <div className="flex items-center justify-between">
-                  <h4 className="text-sm font-semibold text-gray-900">
-                    {goal.title}
-                  </h4>
-                  <span className="text-sm font-bold text-gray-900">
-                    {formatAmount(goal.targetAmount)}
-                  </span>
+                {/* Big-percent scorecard row (no bars/rings) */}
+                <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3">
+                  {/* Big percent anchor */}
+                  <div className="relative">
+                    <span className="text-2xl md:text-3xl font-extrabold bg-gradient-to-r from-purple-600 to-indigo-600 bg-clip-text text-transparent leading-none">
+                      {Math.round(goal.progressPercentage)}%
+                    </span>
+                    <div className="absolute -inset-1 -z-10 rounded-full opacity-10 group-hover:opacity-20 transition-opacity bg-gradient-to-r from-purple-600 to-indigo-600 blur"></div>
+                  </div>
+
+                  {/* Title and label */}
+                  <div className="min-w-0">
+                    <h4 className="text-sm font-semibold text-gray-900 truncate group-hover:text-gray-800">
+                      {goal.title}
+                    </h4>
+                    <p className="text-[11px] text-gray-500">Saved / Target</p>
+                  </div>
+
+                  {/* Amounts */}
+                  <div className="text-right">
+                    <div className="text-sm font-bold text-gray-900">
+                      <span className="bg-gradient-to-r from-purple-600 to-indigo-600 bg-clip-text text-transparent">
+                        ${goal.currentAmount.toFixed(0)}
+                      </span>
+                      <span className="text-gray-500"> / </span>
+                      ${goal.targetAmount.toFixed(0)}
+                    </div>
+                  </div>
                 </div>
-                
-                {/* Progress Bar */}
-                <div className="relative w-full h-2 bg-gray-200 rounded-full overflow-hidden">
-                  <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: `${goal.progressPercentage}%` }}
-                    transition={{ duration: 0.8, delay: index * 0.1, ease: "easeOut" }}
-                    className="absolute top-0 left-0 h-full bg-gradient-to-r from-purple-600 to-indigo-600 rounded-full"
-                  />
-                </div>
-                
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-gray-500">
-                    {goal.progressPercentage.toFixed(0)}%
-                  </span>
-                  <span className="text-sm font-bold text-gray-900">
-                    ${goal.currentAmount.toFixed(0)} / ${goal.targetAmount.toFixed(0)}
-                  </span>
-                </div>
+
+                {/* Soft divider */}
+                {index < displayGoals.length - 1 && (
+                  <div className="h-px bg-gradient-to-r from-transparent via-gray-200 to-transparent"></div>
+                )}
               </motion.div>
             ))}
           </div>

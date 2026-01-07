@@ -2164,23 +2164,6 @@ export default function User() {
                 <p className="text-sm text-gray-600">Profile, subscription, and account settings</p>
               </div>
             </div>
-            
-            {/* Action Buttons */}
-            <div className="flex items-center gap-3">
-              <button
-                onClick={() => setShowMortgageModal(true)}
-                className="bg-white border border-gray-200 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-50 transition-all shadow-sm hover:shadow-md font-medium text-sm flex items-center gap-2"
-              >
-                <Home className="w-4 h-4" />
-                Mortgage
-              </button>
-              <button
-                onClick={() => setShowRecurringModal(true)}
-                className="bg-white border border-gray-200 text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-50 transition-all shadow-sm hover:shadow-md font-medium text-sm flex items-center gap-2"
-              >
-                ♻ Recurring Transactions
-              </button>
-            </div>
           </div>
         </div>
 
@@ -2382,9 +2365,23 @@ export default function User() {
                   {openPanel === 'userDetails' && (
                     <div className="space-y-6">
 
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      <div 
+                        className="rounded-[24px] relative overflow-hidden p-6"
+                        style={{
+                          backgroundColor: 'rgba(255, 255, 255, 0.5)',
+                          backdropFilter: 'blur(10px)',
+                          WebkitBackdropFilter: 'blur(10px)',
+                          border: '1px solid rgba(255, 255, 255, 0.3)',
+                          boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+                        }}
+                      >
+                        <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+                        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+                        <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+                        <div className="relative z-10">
+                          <div className="grid grid-cols-2 gap-6 items-start">
                         {/* Financial Information */}
-                        <div className="space-y-4">
+                        <div className="space-y-4 min-w-0">
                           <h3 className="text-sm font-semibold text-gray-700 border-b border-gray-200 pb-2">Financial Information</h3>
                           
                           <div>
@@ -2603,10 +2600,12 @@ export default function User() {
                               </p>
                             )}
                           </div>
+                          </div>
+                          </div>
                         </div>
 
                         {/* Personal Information */}
-                        <div className="space-y-4">
+                        <div className="space-y-4 min-w-0">
                           <h3 className="text-sm font-semibold text-gray-700 border-b border-gray-200 pb-2">Personal Information</h3>
                           
                           <div>
