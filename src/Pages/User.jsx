@@ -2379,10 +2379,10 @@ export default function User() {
                         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
                         <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
                         <div className="relative z-10">
-                          <div className="grid grid-cols-2 gap-6 items-start">
-                        {/* Financial Information */}
-                        <div className="space-y-4 min-w-0">
-                          <h3 className="text-sm font-semibold text-gray-700 border-b border-gray-200 pb-2">Financial Information</h3>
+                          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
+                            {/* Financial Information */}
+                            <div className="space-y-4 min-w-0">
+                              <h3 className="text-sm font-semibold text-gray-700 border-b border-gray-200 pb-2">Financial Information</h3>
                           
                           <div>
                             <label className="block text-sm font-medium text-gray-700 mb-2">Pay Frequency</label>
@@ -2600,8 +2600,6 @@ export default function User() {
                               </p>
                             )}
                           </div>
-                          </div>
-                          </div>
                         </div>
 
                         {/* Personal Information */}
@@ -2781,10 +2779,11 @@ export default function User() {
                               </p>
                             )}
                           </div>
-
                         </div>
                       </div>
                     </div>
+                  </div>
+                </div>
                   )}
                   {openPanel === 'kyc' && (
                     <div className="space-y-6">

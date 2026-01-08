@@ -60,7 +60,8 @@ import {
   List,
   ArrowRight,
   Store,
-  PieChart as PieChartIcon
+  PieChart as PieChartIcon,
+  ChevronDown
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../components/ui/dialog';
 import { TransactionService } from '../services/api/transactionService';
@@ -119,6 +120,7 @@ export default function BudgetDashboard() {
   const [showTopSpendingModal, setShowTopSpendingModal] = useState(false);
   const [showCategoryBreakdownModal, setShowCategoryBreakdownModal] = useState(false);
   const [showBudgetStatusModal, setShowBudgetStatusModal] = useState(false);
+  const [expandedCategories, setExpandedCategories] = useState(new Set());
   const [categoryHover, setCategoryHover] = useState(null);
   const [hoveredCategory, setHoveredCategory] = useState(null);
   const [selectedMonth, setSelectedMonth] = useState(new Date());
@@ -223,8 +225,10 @@ export default function BudgetDashboard() {
     const calculateCategorySpending = async () => {
       try {
         const now = new Date();
+        now.setHours(23, 59, 59, 999); // End of today
         const timeframe = 30; // 30 days
         const daysAgo = new Date(now.getTime() - timeframe * 24 * 60 * 60 * 1000);
+        daysAgo.setHours(0, 0, 0, 0); // Start of day 30 days ago
         const startDate = daysAgo.toISOString().split('T')[0];
         const endDate = now.toISOString().split('T')[0];
 
@@ -275,7 +279,7 @@ export default function BudgetDashboard() {
 
         const recentTransactions = (allTransactions || []).filter(tx => {
           const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-          return txDate >= daysAgo;
+          return txDate >= daysAgo && txDate <= now;
         });
 
         recentTransactions.forEach(tx => {
@@ -325,7 +329,7 @@ export default function BudgetDashboard() {
 
         (receipts || []).forEach(receipt => {
           const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
-          if (receiptDate >= daysAgo) {
+          if (receiptDate >= daysAgo && receiptDate <= now) {
             const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
             if (amount > 0) {
               const category = receipt.category || 'Receipt Expenses';
@@ -527,6 +531,53 @@ export default function BudgetDashboard() {
     };
   }, [allTransactions]);
 
+  // Calculate savings progress for Financial Habits
+  const savingsProgress = useMemo(() => {
+    if (!goals || !Array.isArray(goals) || goals.length === 0) {
+      return {
+        totalSaved: 0,
+        totalTarget: 0,
+        progressPercentage: 0,
+        hasGoals: false
+      };
+    }
+
+    const activeGoals = goals.filter(goal => {
+      // Filter active goals (not completed, not deleted)
+      return goal && !goal.isCompleted && goal.status !== 'completed' && goal.status !== 'deleted';
+    });
+
+    if (activeGoals.length === 0) {
+      return {
+        totalSaved: 0,
+        totalTarget: 0,
+        progressPercentage: 0,
+        hasGoals: false
+      };
+    }
+
+    const totalSaved = activeGoals.reduce((sum, goal) => {
+      const saved = parseFloat(goal.currentAmount || goal.amountSaved || goal.saved || 0);
+      return sum + saved;
+    }, 0);
+
+    const totalTarget = activeGoals.reduce((sum, goal) => {
+      const target = parseFloat(goal.targetAmount || goal.target || goal.goalAmount || 0);
+      return sum + target;
+    }, 0);
+
+    const progressPercentage = totalTarget > 0 
+      ? Math.min((totalSaved / totalTarget) * 100, 100) 
+      : 0;
+
+    return {
+      totalSaved,
+      totalTarget,
+      progressPercentage: Math.round(progressPercentage),
+      hasGoals: true,
+      activeGoalsCount: activeGoals.length
+    };
+  }, [goals]);
 
   // Get total budget amount
   const totalBudget = useMemo(() => {
@@ -546,8 +597,131 @@ export default function BudgetDashboard() {
     return 0;
   }, [budget, categories]);
 
+  // Calculate Financial Health Score
+  const financialHealthScore = useMemo(() => {
+    // Safety check for monthlyExpenseRatio
+    if (!monthlyExpenseRatio || typeof monthlyExpenseRatio !== 'object') {
+      return {
+        score: 0,
+        healthLevel: 'Poor',
+        expenseScore: 0,
+        savingsScore: 0,
+        budgetScore: 0,
+        emergencyFundScore: 0,
+        hasData: false
+      };
+    }
+
+    // Component 1: Expense Ratio (0-40 points) - Lower expense ratio is better
+    // 0-50% expenses = 40 points, 50-70% = 30 points, 70-90% = 20 points, 90-100% = 10 points, >100% = 0 points
+    const expenseRatioPercentage = monthlyExpenseRatio.expenseRatio || 0;
+    let expenseScore = 0;
+    if (expenseRatioPercentage <= 50) {
+      expenseScore = 40;
+    } else if (expenseRatioPercentage <= 70) {
+      expenseScore = 40 - ((expenseRatioPercentage - 50) * 0.5); // 30-40 points
+    } else if (expenseRatioPercentage <= 90) {
+      expenseScore = 30 - ((expenseRatioPercentage - 70) * 0.5); // 20-30 points
+    } else if (expenseRatioPercentage <= 100) {
+      expenseScore = 20 - ((expenseRatioPercentage - 90) * 1); // 10-20 points
+    } else {
+      expenseScore = Math.max(0, 10 - ((expenseRatioPercentage - 100) * 0.2)); // 0-10 points for >100%
+    }
+    expenseScore = Math.round(Math.max(0, Math.min(40, expenseScore)));
+
+    // Component 2: Savings Rate (0-30 points) - Higher savings rate is better
+    // Based on (Income - Expenses) / Income
+    const monthlyIncome = monthlyExpenseRatio.monthlyIncome || 0;
+    const monthlyExpenses = monthlyExpenseRatio.monthlyExpenses || 0;
+    const savingsAmount = monthlyIncome - monthlyExpenses;
+    const savingsRate = monthlyIncome > 0 ? (savingsAmount / monthlyIncome) * 100 : 0;
+    
+    let savingsScore = 0;
+    if (savingsRate >= 20) {
+      savingsScore = 30; // 20%+ savings rate = perfect
+    } else if (savingsRate >= 15) {
+      savingsScore = 25; // 15-20% = excellent
+    } else if (savingsRate >= 10) {
+      savingsScore = 20; // 10-15% = good
+    } else if (savingsRate >= 5) {
+      savingsScore = 15; // 5-10% = fair
+    } else if (savingsRate > 0) {
+      savingsScore = 10; // 0-5% = poor but positive
+    } else {
+      savingsScore = 0; // Negative savings = 0 points
+    }
+
+    // Component 3: Budget Adherence (0-20 points) - Staying within budget is better
+    let budgetScore = 10; // Default middle score
+    const safeTotalBudget = totalBudget || 0;
+    const safePeriodSpending = periodSpending || 0;
+    if (safeTotalBudget > 0 && safePeriodSpending > 0) {
+      const budgetUtilization = (safePeriodSpending / safeTotalBudget) * 100;
+      if (budgetUtilization <= 80) {
+        budgetScore = 20; // Under 80% = perfect
+      } else if (budgetUtilization <= 90) {
+        budgetScore = 18; // 80-90% = excellent
+      } else if (budgetUtilization <= 100) {
+        budgetScore = 15; // 90-100% = good
+      } else if (budgetUtilization <= 110) {
+        budgetScore = 10; // 100-110% = fair
+      } else if (budgetUtilization <= 120) {
+        budgetScore = 5; // 110-120% = poor
+      } else {
+        budgetScore = 0; // >120% = very poor
+      }
+    }
+
+    // Component 4: Emergency Fund Coverage (0-10 points) - Months of expenses covered
+    let emergencyFundScore = 0;
+    const safeSavingsProgress = savingsProgress || { hasGoals: false, totalSaved: 0 };
+    if (safeSavingsProgress.hasGoals && safeSavingsProgress.totalSaved > 0 && monthlyExpenses > 0) {
+      const monthsCovered = safeSavingsProgress.totalSaved / monthlyExpenses;
+      if (monthsCovered >= 6) {
+        emergencyFundScore = 10; // 6+ months = perfect
+      } else if (monthsCovered >= 3) {
+        emergencyFundScore = 8; // 3-6 months = excellent
+      } else if (monthsCovered >= 1) {
+        emergencyFundScore = 5; // 1-3 months = good
+      } else {
+        emergencyFundScore = 2; // <1 month = poor but something
+      }
+    }
+
+    // Calculate total score (out of 100)
+    const totalScore = expenseScore + savingsScore + budgetScore + emergencyFundScore;
+    const roundedScore = Math.round(Math.max(0, Math.min(100, totalScore)));
+
+    // Determine health level
+    let healthLevel = 'Poor';
+    if (roundedScore >= 80) {
+      healthLevel = 'Excellent';
+    } else if (roundedScore >= 65) {
+      healthLevel = 'Good';
+    } else if (roundedScore >= 50) {
+      healthLevel = 'Fair';
+    }
+
+    return {
+      score: roundedScore,
+      healthLevel,
+      expenseScore,
+      savingsScore,
+      budgetScore,
+      emergencyFundScore,
+      hasData: monthlyIncome > 0 || safeTotalBudget > 0
+    };
+  }, [monthlyExpenseRatio, savingsProgress, totalBudget, periodSpending]);
+
   // Calculate percentage
   const percentage = totalBudget > 0 ? Math.min((periodSpending / totalBudget) * 100, 100) : 0;
+
+  // Calculate monthly budget percentage (monthly expenses vs monthly budget)
+  const monthlyBudgetPercentage = useMemo(() => {
+    const monthlyExpenses = monthlyExpenseRatio?.monthlyExpenses || 0;
+    const monthlyBudget = totalBudget || 0;
+    return monthlyBudget > 0 ? Math.min((monthlyExpenses / monthlyBudget) * 100, 100) : 0;
+  }, [monthlyExpenseRatio, totalBudget]);
 
   // Handle save budget
   const handleSaveBudget = async (budgetData) => {
@@ -1275,6 +1449,36 @@ export default function BudgetDashboard() {
     return { days: daysPassed, total: totalDays, percentage: (daysPassed / totalDays) * 100 };
   }, []);
 
+  // Calculate Budget Burn Rate (daily spending rate based on monthly expenses vs monthly budget)
+  const budgetBurnRate = useMemo(() => {
+    if (!daysWorked || daysWorked.days === 0) {
+      return { daily: 0, formatted: '$0/day', monthlyExpenses: 0, monthlyBudget: 0 };
+    }
+    
+    // Get monthly expenses (total expenses this month)
+    const monthlyExpenses = monthlyExpenseRatio?.monthlyExpenses || 0;
+    
+    // Get monthly budget allocated
+    const monthlyBudget = totalBudget || 0;
+    
+    // Calculate daily burn rate: total expenses this month / days passed
+    const dailyBurnRate = monthlyExpenses / daysWorked.days;
+    
+    const formatted = new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0
+    }).format(dailyBurnRate);
+    
+    return {
+      daily: dailyBurnRate,
+      formatted: `${formatted}/day`,
+      monthlyExpenses,
+      monthlyBudget
+    };
+  }, [monthlyExpenseRatio, totalBudget, daysWorked]);
+
   // Calculate spending vs income data for chart - Last 3 months including current
   const spendingVsIncomeData = useMemo(() => {
     const months = [];
@@ -1820,11 +2024,11 @@ export default function BudgetDashboard() {
             <p className="text-sm text-gray-500 mt-1">{format(selectedMonth, 'MMMM yyyy').toUpperCase()}</p>
               </div>
               
-          {/* Middle Section - Sush Days and Date Selector */}
+          {/* Middle Section - Budget Burn Rate and Date Selector */}
           <div className="flex items-center gap-24">
             <div className="flex flex-col">
-              <div className="text-sm font-medium text-gray-500">Sush Days</div>
-              <div className="text-sm font-medium text-gray-700">SUM DAYS {daysWorked.total}</div>
+              <div className="text-sm font-medium text-gray-500">Budget Burn Rate</div>
+              <div className="text-sm font-medium text-gray-700">{budgetBurnRate.formatted}</div>
               </div>
               <div 
                 className="relative flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-200 overflow-hidden"
@@ -1940,14 +2144,6 @@ export default function BudgetDashboard() {
                 {/* TREND ON TRACK Section */}
                 <div className="flex flex-col items-end">
                   <div className="text-sm font-medium text-gray-700 uppercase mb-0.5">TREND: ON TRACK</div>
-                  <div className="flex items-center gap-0">
-                    <div className="px-2 py-1 bg-purple-600 rounded-l-lg">
-                      <span className="text-sm font-semibold text-white">$150</span>
-                    </div>
-                    <div className="px-2 py-1 bg-purple-600 rounded-r-lg">
-                      <span className="text-sm font-semibold text-white">+500</span>
-                    </div>
-                  </div>
                 </div>
               </div>
             </CardContent>
@@ -2195,7 +2391,7 @@ export default function BudgetDashboard() {
           transition={{ duration: 0.5, delay: 0.8 }}
           className="relative rounded-[24px] overflow-hidden md:col-span-5 md:col-start-6 md:row-start-2 md:self-start"
           style={{ 
-            marginTop: '2.5rem', 
+            marginTop: '1rem', 
             marginLeft: '-11rem',
             position: 'relative',
             top: 0,
@@ -2216,27 +2412,36 @@ export default function BudgetDashboard() {
           <Card className="relative z-10 bg-transparent border-0 shadow-none h-auto">
             <CardHeader className="flex flex-row items-center justify-between pb-0">
               <CardTitle className="text-sm font-medium text-gray-700 tracking-tight">Financial Habits</CardTitle>
-              <Button size="sm" variant="outline" className="text-sm">
-                + Create New Category
-              </Button>
             </CardHeader>
-            <CardContent className="space-y-1 pt-0" style={{ maxHeight: '300px', overflowY: 'auto' }}>
-              <div className="text-sm font-semibold text-gray-600">Current</div>
+            <CardContent className="space-y-1 pt-4" style={{ maxHeight: '300px', overflowY: 'auto' }}>
               <div className="flex items-start gap-8">
                 <div className="w-36 h-36 flex-shrink-0">
                   <CircularProgressbarWithChildren
-                    value={monthlyExpenseRatio.expenseRatio}
+                    value={financialHealthScore.score}
                     styles={{
-                      path: { stroke: '#8b5cf6' },
+                      path: { 
+                        stroke: financialHealthScore.score >= 80 ? '#10b981' : 
+                                financialHealthScore.score >= 65 ? '#3b82f6' :
+                                financialHealthScore.score >= 50 ? '#f59e0b' : '#ef4444'
+                      },
                       trail: { stroke: '#e5e7eb' }
                     }}
                   >
                     <div className="text-center">
-                      <div className="text-base font-semibold text-gray-900">{formatCurrency(monthlyExpenseRatio.monthlyExpenses)}</div>
-                      <div className="text-xs text-gray-500">of {formatCurrency(monthlyExpenseRatio.monthlyIncome)}</div>
-                      <div className="text-xs text-gray-600 mt-0.5">Expense Ratio</div>
+                      {financialHealthScore.hasData ? (
+                        <>
+                          <div className="text-base font-semibold text-gray-900">{financialHealthScore.score}</div>
+                          <div className="text-xs text-gray-500">out of 100</div>
+                        </>
+                      ) : (
+                        <>
+                          <div className="text-base font-semibold text-gray-900">--</div>
+                          <div className="text-xs text-gray-500">No data available</div>
+                        </>
+                      )}
                     </div>
                   </CircularProgressbarWithChildren>
+                  <div className="text-xs font-semibold text-gray-700 mt-2 text-center">Financial Health Score</div>
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-semibold text-gray-900 mb-0.5">
@@ -2247,10 +2452,10 @@ export default function BudgetDashboard() {
                   </div>
                   <div className="flex items-start gap-0 mb-0.5">
                     <div className="flex-1">
-                      <div className="text-sm text-gray-600 mb-0.5">Budget Status Summary</div>
+                      <div className="text-sm text-gray-600 mb-1.5">Budget Status Summary</div>
                       {budgetStatusSummary.total > 0 ? (
                         <>
-                          <div className="flex flex-col gap-1 mb-0.5">
+                          <div className="flex flex-col gap-1.5 mb-1.5">
                             {budgetStatusSummary.overBudget > 0 && (
                               <div className="text-xs font-medium text-red-600">
                                 {budgetStatusSummary.overBudget} {budgetStatusSummary.overBudget === 1 ? 'category' : 'categories'} over budget
@@ -2268,7 +2473,7 @@ export default function BudgetDashboard() {
                             )}
                           </div>
                           <Button 
-                            className="bg-purple-600 hover:bg-purple-700 text-white text-sm px-2 py-0.5 h-auto whitespace-nowrap mb-0.5"
+                            className="bg-purple-600 hover:bg-purple-700 text-white text-sm px-2 py-0.5 h-auto whitespace-nowrap mt-2"
                             onClick={() => setShowBudgetStatusModal(true)}
                           >
                             View Budget Details
@@ -2276,16 +2481,12 @@ export default function BudgetDashboard() {
                         </>
                       ) : (
                         <Button 
-                          className="bg-purple-600 hover:bg-purple-700 text-white text-sm px-2 py-0.5 h-auto whitespace-nowrap mb-0.5"
+                          className="bg-purple-600 hover:bg-purple-700 text-white text-sm px-2 py-0.5 h-auto whitespace-nowrap mt-2"
                           onClick={() => setShowBudgetModal(true)}
                         >
                           Create Budget
                         </Button>
                       )}
-                      <div className="mt-0.5">
-                        <div className="text-sm font-semibold text-gray-600 mb-0.5">TOTAL CATEGORIES</div>
-                        <div className="text-sm font-medium text-gray-900">{budgetStatusSummary.total} {budgetStatusSummary.total === 1 ? 'category' : 'categories'}</div>
-                      </div>
                     </div>
                     {/* Calendar - Monthly View with Amounts */}
                     <div className="flex-shrink-0 -mt-4 -ml-16">
@@ -2377,7 +2578,7 @@ export default function BudgetDashboard() {
           transition={{ duration: 0.5, delay: 0.4 }}
           className="relative md:col-span-5 md:col-start-1 md:row-start-2 md:self-start"
           style={{
-            marginTop: '-16rem',
+            marginTop: '-15rem',
             position: 'relative',
             top: 0,
             transform: 'translateY(0)'
@@ -2398,16 +2599,16 @@ export default function BudgetDashboard() {
 
             <Card className="relative z-20 bg-transparent border-0 shadow-none h-full" style={{ isolation: 'isolate' }}>
             <CardHeader className="pb-0">
-              <CardTitle className="text-sm font-medium text-gray-700 tracking-tight mb-4">MONTHLY BUDGET OVERVIEW</CardTitle>
+              <CardTitle className="text-sm font-medium text-gray-700 tracking-tight mb-2">MONTHLY BUDGET OVERVIEW</CardTitle>
             </CardHeader>
-              <CardContent className="space-y-4 pt-4" style={{ position: 'relative', zIndex: 20 }}>
-                <div className="grid grid-cols-[1fr_200px] gap-6" style={{ position: 'relative', zIndex: 20 }}>
+              <CardContent className="space-y-4 pt-2" style={{ position: 'relative', zIndex: 20 }}>
+                <div className="grid grid-cols-[1fr_160px] gap-0" style={{ position: 'relative', zIndex: 20 }}>
                   {/* Left: Pie Chart with Categories */}
                 <div className="flex items-start gap-2">
                   {/* Pie Chart */}
-                  <div className="flex-shrink-0 relative -ml-2">
+                  <div className="flex-shrink-0 relative -ml-2 -mt-2">
                     {monthlyOverviewDonutData.length > 0 ? (
-                      <div className="relative w-[120px] h-[120px] flex items-center justify-center">
+                      <div className="relative w-[160px] h-[160px] flex items-center justify-center">
                         {(() => {
                           const categories = monthlyOverviewDonutData;
                           const total = monthlyTotalSpending;
@@ -2415,9 +2616,10 @@ export default function BudgetDashboard() {
                             return <div className="text-gray-500 text-xs">No data</div>;
                           }
 
-                          const radius = 45;
-                          const cx = 60;
-                          const cy = 60;
+                          const outerRadius = 60;
+                          const innerRadius = 36; // Increased inner radius to make rings thinner
+                          const cx = 80;
+                          const cy = 80;
                           let startAngle = 0;
                           
                           const colorPalette = [
@@ -2466,12 +2668,25 @@ export default function BudgetDashboard() {
                           });
                           
                           const arcs = arcData.map((arc) => {
-                            const x1 = cx + radius * Math.cos(arc.midAngle - arc.angle / 2);
-                            const y1 = cy + radius * Math.sin(arc.midAngle - arc.angle / 2);
-                            const x2 = cx + radius * Math.cos(arc.midAngle + arc.angle / 2);
-                            const y2 = cy + radius * Math.sin(arc.midAngle + arc.angle / 2);
+                            const startAngle = arc.midAngle - arc.angle / 2;
+                            const endAngle = arc.midAngle + arc.angle / 2;
+                            
+                            // Inner radius points
+                            const innerX1 = cx + innerRadius * Math.cos(startAngle);
+                            const innerY1 = cy + innerRadius * Math.sin(startAngle);
+                            const innerX2 = cx + innerRadius * Math.cos(endAngle);
+                            const innerY2 = cy + innerRadius * Math.sin(endAngle);
+                            
+                            // Outer radius points
+                            const outerX1 = cx + outerRadius * Math.cos(startAngle);
+                            const outerY1 = cy + outerRadius * Math.sin(startAngle);
+                            const outerX2 = cx + outerRadius * Math.cos(endAngle);
+                            const outerY2 = cy + outerRadius * Math.sin(endAngle);
+                            
                             const largeArc = arc.angle > Math.PI ? 1 : 0;
-                            const path = `M ${cx} ${cy} L ${x1} ${y1} A ${radius} ${radius} 0 ${largeArc} 1 ${x2} ${y2} Z`;
+                            
+                            // Create donut path: start at inner, line to outer, arc outer, line to inner, arc inner, close
+                            const path = `M ${innerX1} ${innerY1} L ${outerX1} ${outerY1} A ${outerRadius} ${outerRadius} 0 ${largeArc} 1 ${outerX2} ${outerY2} L ${innerX2} ${innerY2} A ${innerRadius} ${innerRadius} 0 ${largeArc} 0 ${innerX1} ${innerY1} Z`;
                             
                             const color = categoryColorMap.get(arc.cat.label) || colorPalette[arc.idx % colorPalette.length];
                             
@@ -2486,25 +2701,25 @@ export default function BudgetDashboard() {
 
                           return (
                             <>
-                              <svg width="120" height="120" viewBox="0 0 120 120" className="drop-shadow-sm">
+                              <svg width="160" height="160" viewBox="0 0 160 160" className="drop-shadow-sm">
                                 {arcs.map((a, i) => (
                                   <motion.g key={i} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.05 }}>
                                     <path 
                                       d={a.path} 
                                       fill={a.color} 
                                       stroke="#ffffff" 
-                                      strokeWidth="1.5"
+                                      strokeWidth="2"
                                       className="transition-opacity cursor-pointer"
                                     />
                                   </motion.g>
                                 ))}
                                 
                                 {/* Center circle */}
-                                <circle cx={cx} cy={cy} r="18" fill="#ffffff" stroke="#e5e7eb" strokeWidth="1.5" />
-                                <text x={cx} y={cy - 3} fontSize="8" fontWeight="bold" textAnchor="middle" fill="#374151">
+                                <circle cx={cx} cy={cy} r="36" fill="#ffffff" stroke="#e5e7eb" strokeWidth="1.5" />
+                                <text x={cx} y={cy - 4} fontSize="9" fontWeight="bold" textAnchor="middle" fill="#374151">
                                   Total
                                 </text>
-                                <text x={cx} y={cy + 8} fontSize="10" fontWeight="bold" textAnchor="middle" fill="#1f2937">
+                                <text x={cx} y={cy + 10} fontSize="11" fontWeight="bold" textAnchor="middle" fill="#1f2937">
                                   {formatCurrency(monthlyTotalSpending).replace('$', '')}
                                 </text>
                               </svg>
@@ -2513,19 +2728,15 @@ export default function BudgetDashboard() {
                         })()}
                       </div>
                     ) : (
-                      <div className="w-[120px] h-[120px] flex items-center justify-center text-gray-500 text-xs">
+                      <div className="w-[160px] h-[160px] flex items-center justify-center text-gray-500 text-xs">
                         No data
                       </div>
                     )}
                   </div>
                   
                   {/* Category names beside the chart */}
-                    <div className="flex-1 space-y-1 pt-1 mt-2">
+                    <div className="flex-1 space-y-1 pt-4 mt-4 ml-5">
                     {monthlyOverviewDonutData.map((item, index) => {
-                      const percentage = monthlyTotalSpending > 0 
-                        ? Math.round((item.value / monthlyTotalSpending) * 100) 
-                        : 0;
-                      
                       return (
                         <div
                           key={item.label}
@@ -2542,14 +2753,6 @@ export default function BudgetDashboard() {
                             <span className="text-xs font-medium text-gray-700">
                             {item.label}
                           </span>
-                          {/* Amount */}
-                            <span className="text-xs font-bold text-gray-900 ml-auto">
-                            {formatCurrency(item.value)}
-                          </span>
-                          {/* Percentage */}
-                            <span className="text-[10px] text-gray-500 w-10 text-right">
-                            {percentage}%
-                          </span>
                         </div>
                       );
                     })}
@@ -2557,9 +2760,9 @@ export default function BudgetDashboard() {
                 </div>
                 
                   {/* Right: Budget Progress */}
-                <div className="flex-shrink-0 -ml-4">
+                <div className="flex-shrink-0 -mr-1 -ml-4">
                     <div 
-                      className="relative space-y-3 p-3 rounded-lg border border-gray-200 overflow-hidden"
+                      className="relative space-y-2 p-2 rounded-lg border border-gray-200 overflow-hidden"
                       style={{
                         backgroundColor: 'rgba(255, 255, 255, 1)',
                         boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15), 0 2px 4px rgba(0, 0, 0, 0.1)'
@@ -2570,24 +2773,24 @@ export default function BudgetDashboard() {
                       <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/15 to-transparent rounded-lg pointer-events-none" />
                       <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/50 to-transparent pointer-events-none" />
                       
-                      <div className="relative z-10 text-xs font-medium text-gray-700 tracking-tight">Budget Progress</div>
-                      <div className="relative z-10 space-y-1.5">
+                      <div className="relative z-10 text-[10px] font-medium text-gray-700 tracking-tight">Budget Progress</div>
+                      <div className="relative z-10 space-y-1">
                       <div className="relative">
                         <Progress 
-                          value={Math.round(percentage)} 
-                            className="h-4 bg-gray-200 border border-gray-300"
+                          value={Math.round(monthlyBudgetPercentage)} 
+                            className="h-3 bg-gray-200 border border-gray-300"
                         />
                         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                            <span className="text-[10px] font-bold text-gray-900">{Math.round(percentage)}%</span>
+                            <span className="text-[9px] font-bold text-gray-900">{Math.round(monthlyBudgetPercentage)}%</span>
                         </div>
                       </div>
-                        <div className="flex items-center justify-between text-[10px] text-gray-600">
-                        <span>Spent: ${periodSpending.toFixed(2)}</span>
-                        <span>Budget: ${totalBudget.toFixed(2)}</span>
+                        <div className="flex items-center justify-between text-[9px] text-gray-600">
+                        <span>Spent: {formatCurrency(monthlyExpenseRatio?.monthlyExpenses || 0)}</span>
+                        <span>Budget: {formatCurrency(totalBudget || 0)}</span>
                       </div>
                     </div>
                     <Button 
-                        className="relative z-10 w-full bg-gray-100 hover:bg-gray-200 text-gray-700 text-[10px] py-1.5 h-auto"
+                        className="relative z-10 w-full bg-gray-100 hover:bg-gray-200 text-gray-700 text-[9px] py-1 h-auto mt-1"
                       onClick={() => setShowGoalForm(true)}
                     >
                       Set Goal
@@ -2607,7 +2810,7 @@ export default function BudgetDashboard() {
           transition={{ duration: 0.5, delay: 0.5 }}
           className="relative rounded-[24px] overflow-hidden md:col-span-3 md:col-start-1 md:row-start-2 md:self-start"
           style={{ 
-            marginTop: '2.5rem', 
+            marginTop: '1rem', 
             marginLeft: '0',
             marginRight: '-2rem',
             position: 'relative',
@@ -2629,8 +2832,8 @@ export default function BudgetDashboard() {
           <Card className="relative z-20 bg-transparent border-0 shadow-none h-full" style={{ isolation: 'isolate' }}>
             <CardContent className="px-3 pt-3 pb-3" style={{ position: 'relative', zIndex: 20, height: '100%', display: 'flex', flexDirection: 'column', paddingTop: '12px', paddingBottom: '12px' }}>
               <div className="text-sm font-medium text-gray-700 tracking-tight mb-1" style={{ flexShrink: 0, height: '18px' }}>SPENDING VS. INCOME</div>
-              <div className="flex-1 -mx-3" style={{ position: 'relative', zIndex: 30, minHeight: 0, flex: '1 1 auto' }}>
-                <ResponsiveContainer width="100%" height={260}>
+              <div className="flex-1 -mx-3 mt-4" style={{ position: 'relative', zIndex: 30, minHeight: 0, flex: '1 1 auto' }}>
+                <ResponsiveContainer width="100%" height={240}>
                     <BarChart 
                       data={spendingVsIncomeData} 
                     barSize={14} 
@@ -3365,6 +3568,66 @@ export default function BudgetDashboard() {
                     const budgetFormatted = formatCurrency(cat.budget);
                     const percentage = cat.percentage || 0;
                     
+                    // Get current month date range
+                    const now = new Date();
+                    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+                    const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+                    
+                    // Get category name and transactionCategory for matching
+                    const categoryName = cat.name || 'Uncategorized';
+                    const transactionCategory = cat.originalCategory?.transactionCategory || categoryName;
+                    const categoryNameLower = categoryName.toLowerCase().trim();
+                    const transactionCategoryLower = transactionCategory.toLowerCase().trim();
+                    
+                    // Filter transactions for this category in current month
+                    const categoryTransactions = (transactions || []).filter(tx => {
+                      // Filter by date (current month)
+                      const txDate = new Date(tx.date || tx.createdAt);
+                      if (txDate < startOfMonth || txDate > endOfMonth) return false;
+                      
+                      // Filter out transfers and non-debit transactions
+                      if (isTransferTransaction(tx)) return false;
+                      if (!isDebitTransaction(tx)) return false;
+                      
+                      // Match transaction to category
+                      const txCategory = (tx.category || tx.merchantCategory || 'Uncategorized').toLowerCase().trim();
+                      const txDescription = (tx.description || tx.merchant || tx.name || '').toLowerCase();
+                      
+                      // Exact match
+                      if (txCategory === categoryNameLower || txCategory === transactionCategoryLower) return true;
+                      
+                      // Partial match
+                      if (txCategory.includes(categoryNameLower) || categoryNameLower.includes(txCategory)) return true;
+                      if (txCategory.includes(transactionCategoryLower) || transactionCategoryLower.includes(txCategory)) return true;
+                      
+                      // Description match
+                      if (txDescription.includes(categoryNameLower) || txDescription.includes(transactionCategoryLower)) return true;
+                      
+                      // Common variations
+                      const commonMatches = {
+                        'food': ['dining', 'restaurant', 'groceries', 'food'],
+                        'coffee': ['cafe', 'coffee', 'beverage'],
+                        'travel': ['travel', 'trip', 'hotel', 'flight'],
+                        'taxi': ['taxi', 'uber', 'lyft', 'transport', 'ride'],
+                      };
+                      
+                      for (const [key, values] of Object.entries(commonMatches)) {
+                        if (categoryNameLower.includes(key) && values.some(v => txCategory.includes(v))) return true;
+                        if (txCategory.includes(key) && values.some(v => categoryNameLower.includes(v))) return true;
+                      }
+                      
+                      return false;
+                    }).map(tx => ({
+                      name: tx.description || tx.merchant || tx.name || 'Transaction',
+                      amount: getTransactionAmountAbs(tx),
+                      date: tx.date || tx.createdAt,
+                      id: tx.id || tx._id || `tx_${idx}_${Date.now()}`
+                    })).sort((a, b) => new Date(b.date) - new Date(a.date));
+                    
+                    const transactionCount = categoryTransactions.length;
+                    const categoryId = cat.name || `cat_${idx}`;
+                    const isExpanded = expandedCategories.has(categoryId);
+                    
                     // Determine status color
                     let statusBg = 'bg-green-50';
                     let statusBorder = 'border-green-200';
@@ -3393,32 +3656,96 @@ export default function BudgetDashboard() {
                     }
                     
                     return (
-                      <motion.div
-                        key={idx}
-                        className={`flex items-center justify-between p-4 rounded-lg border ${statusBorder} ${statusBg} hover:opacity-90 transition-all`}
-                        initial={{ opacity: 0, x: -20 }}
-                        animate={{ opacity: 1, x: 0 }}
-                        transition={{ delay: idx * 0.05 }}
-                      >
-                        <div className="flex items-center gap-3 flex-1 min-w-0">
-                          <div className={`w-10 h-10 rounded-full ${iconBg} flex items-center justify-center flex-shrink-0`}>
-                            <Icon className={`w-5 h-5 ${iconColor}`} />
-                          </div>
-                          <div className="flex-1 min-w-0">
-                            <div className="font-semibold text-gray-900 truncate">{cat.name}</div>
-                            <div className="text-xs text-gray-600">
-                              {spentFormatted} / {budgetFormatted} ({percentage}%)
+                      <div key={idx} className="space-y-0">
+                        <motion.div
+                          className={`rounded-lg border ${statusBorder} ${statusBg} hover:opacity-90 transition-all ${isExpanded ? 'rounded-b-none' : ''}`}
+                          initial={{ opacity: 0, x: -20 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          transition={{ delay: idx * 0.05 }}
+                        >
+                          <div className="flex items-center justify-between p-4">
+                            <div className="flex items-center gap-3 flex-1 min-w-0">
+                              <div className={`w-10 h-10 rounded-full ${iconBg} flex items-center justify-center flex-shrink-0`}>
+                                <Icon className={`w-5 h-5 ${iconColor}`} />
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <div className="font-semibold text-gray-900 truncate">{cat.name}</div>
+                                  <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
+                                    {transactionCount} {transactionCount === 1 ? 'transaction' : 'transactions'}
+                                  </span>
+                                </div>
+                                <div className="text-xs text-gray-600">
+                                  {spentFormatted} / {budgetFormatted} ({percentage}%)
+                                </div>
+                                <div className={`text-xs font-medium ${statusTextColor} mt-0.5`}>
+                                  {statusText}
+                                </div>
+                              </div>
                             </div>
-                            <div className={`text-xs font-medium ${statusTextColor} mt-0.5`}>
-                              {statusText}
+                            <div className="flex items-center gap-3 ml-4">
+                              <div className="text-right">
+                                <div className={`text-lg font-bold ${percentageColor}`}>{percentage}%</div>
+                                <div className="text-xs text-gray-600">Used</div>
+                              </div>
+                              <button
+                                onClick={() => {
+                                  setExpandedCategories(prev => {
+                                    const newSet = new Set(prev);
+                                    if (newSet.has(categoryId)) {
+                                      newSet.delete(categoryId);
+                                    } else {
+                                      newSet.add(categoryId);
+                                    }
+                                    return newSet;
+                                  });
+                                }}
+                                className="p-1.5 hover:bg-gray-200 rounded-lg transition-colors text-gray-500 hover:text-gray-700 flex-shrink-0"
+                                title={isExpanded ? "Collapse transactions" : "Expand transactions"}
+                              >
+                                <ChevronDown className={`w-5 h-5 transition-transform ${isExpanded ? 'rotate-180' : ''}`} />
+                              </button>
                             </div>
                           </div>
-                        </div>
-                        <div className="text-right ml-4">
-                          <div className={`text-lg font-bold ${percentageColor}`}>{percentage}%</div>
-                          <div className="text-xs text-gray-600">Used</div>
-                        </div>
-                      </motion.div>
+                        </motion.div>
+                        
+                        {/* Expanded Transactions List */}
+                        {isExpanded && (
+                          <motion.div
+                            initial={{ opacity: 0, height: 0 }}
+                            animate={{ opacity: 1, height: 'auto' }}
+                            exit={{ opacity: 0, height: 0 }}
+                            className={`rounded-b-lg border ${statusBorder} ${statusBg} border-t-0`}
+                          >
+                            <div className="px-4 py-3 space-y-2 max-h-[300px] overflow-y-auto" style={{
+                              scrollbarWidth: 'thin',
+                              scrollbarColor: '#d1d5db #f3f4f6'
+                            }}>
+                              {transactionCount > 0 ? (
+                                categoryTransactions.map((tx, txIdx) => (
+                                  <div key={tx.id || txIdx} className="flex items-center justify-between text-sm py-2 border-b border-gray-200 last:border-b-0">
+                                    <div className="flex-1 min-w-0">
+                                      <div className="font-medium text-gray-900 truncate">{tx.name}</div>
+                                      <div className="text-xs text-gray-500">
+                                        {format(new Date(tx.date), 'MMM d, yyyy')}
+                                      </div>
+                                    </div>
+                                    <div className="ml-4 text-right flex-shrink-0">
+                                      <div className="font-semibold text-gray-900">
+                                        ${formatCurrency(tx.amount)}
+                                      </div>
+                                    </div>
+                                  </div>
+                                ))
+                              ) : (
+                                <div className="text-sm text-gray-500 text-center py-4">
+                                  No transactions found for this category this month
+                                </div>
+                              )}
+                            </div>
+                          </motion.div>
+                        )}
+                      </div>
                     );
                   })
               ) : (

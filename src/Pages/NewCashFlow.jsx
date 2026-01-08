@@ -490,18 +490,46 @@ const HeroCashFlowChart = ({ forecastData }) => {
         b: lerp(a.b, b.b, tt),
       });
     };
+    // Enhanced color mapping: uses three-point interpolation for more vibrant colors based on magnitude
+    const getProfitColor = (intensity) => {
+      const t = clamp01(intensity);
+      if (t < 0.5) {
+        // Small to medium profit: light to medium green
+        return lerpColor(greenLight, greenMedium, t * 2);
+      } else {
+        // Medium to large profit: medium to dark green
+        return lerpColor(greenMedium, greenDark, (t - 0.5) * 2);
+      }
+    };
+    const getLossColor = (intensity) => {
+      const t = clamp01(intensity);
+      if (t < 0.5) {
+        // Small to medium loss: light to medium red
+        return lerpColor(redLight, redMedium, t * 2);
+      } else {
+        // Medium to large loss: medium to dark red
+        return lerpColor(redMedium, redDark, (t - 0.5) * 2);
+      }
+    };
 
-    const greenLight = "#86efac"; // emerald-300
-    const greenDark = "#16a34a"; // emerald-600
-    const redLight = "#fca5a5"; // rose-300
-    const redDark = "#ef4444"; // rose-500
+    // Enhanced color ranges: more vibrant and deeper based on magnitude
+    const greenLight = "#86efac"; // emerald-300 - lightest (small profits)
+    const greenMedium = "#10b981"; // emerald-500 - medium (medium profits)
+    const greenDark = "#047857"; // emerald-700 - deepest (large profits)
+    const redLight = "#fca5a5"; // rose-300 - lightest (small losses)
+    const redMedium = "#f87171"; // red-400 - medium (medium losses)
+    const redDark = "#b91c1c"; // red-700 - deepest (large losses)
 
     return {
       clamp01,
       lerpColor,
+      getProfitColor,
+      getLossColor,
       greenLight,
+      greenMedium,
       greenDark,
       redLight,
+      redMedium,
       redDark,
     };
   }, []);
@@ -511,7 +539,42 @@ const HeroCashFlowChart = ({ forecastData }) => {
     const maxAbsNet = Math.max(1, ...base.map((d) => Math.abs(Number(d.net || 0))));
     const maxPosBal = Math.max(1, ...base.map((d) => Math.max(Number(d.balance || 0), 0)));
     const maxNegBalAbs = Math.max(1, ...base.map((d) => Math.abs(Math.min(Number(d.balance || 0), 0))));
-    return { maxAbsNet, maxPosBal, maxNegBalAbs };
+    
+    return { 
+      maxAbsNet, 
+      maxPosBal, 
+      maxNegBalAbs
+    };
+  }, [chartData]);
+
+  // Filter bar chart data to exclude crossing points and calculate balance delta (change)
+  const barChartData = useMemo(() => {
+    const filtered = chartData.filter((d) => !d.isCross);
+    return filtered.map((d, index) => {
+      const netValue = Number(d.net || 0);
+      const currentBalance = Number(d.balance || 0);
+      
+      // Calculate balance change (delta) from previous period
+      let balanceDelta = 0;
+      if (index === 0) {
+        // For first period, use net cash flow as the change
+        balanceDelta = netValue;
+      } else {
+        // For subsequent periods, calculate: current balance - previous balance
+        const previousBalance = Number(filtered[index - 1].balance || 0);
+        balanceDelta = currentBalance - previousBalance;
+      }
+      
+      return {
+        ...d,
+        net: netValue, // Keep original net for tooltip
+        balanceDelta: balanceDelta, // Balance change (delta) - this is what the bars will show
+        // Keep all original fields for tooltip
+        balance: currentBalance,
+        inflow: Number(d.inflow || 0),
+        outflow: Number(d.outflow || 0),
+      };
+    });
   }, [chartData]);
 
   const gradientStops = useMemo(() => {
@@ -527,30 +590,34 @@ const HeroCashFlowChart = ({ forecastData }) => {
       const d = chartData[i];
       const offset = `${(i / denom) * 100}%`;
 
+      // Calculate intensity based on magnitude (higher balance = more intense green, lower balance = more intense red)
       const posIntensity = colorUtils.clamp01(Math.max(0, Number(d.balance || 0)) / chartStats.maxPosBal);
       const negIntensity = colorUtils.clamp01(Math.abs(Math.min(0, Number(d.balance || 0))) / chartStats.maxNegBalAbs);
 
+      // Use enhanced color functions: more profit = deeper green, more loss = deeper red
       posLine.push({
         offset,
-        color: colorUtils.lerpColor(colorUtils.greenLight, colorUtils.greenDark, posIntensity),
+        color: colorUtils.getProfitColor(posIntensity),
         opacity: 1,
       });
       negLine.push({
         offset,
-        color: colorUtils.lerpColor(colorUtils.redLight, colorUtils.redDark, negIntensity),
+        color: colorUtils.getLossColor(negIntensity),
         opacity: 1,
       });
 
-      // Fill intensity: keep subtle overall (matches glass look)
+      // Fill intensity: use same vibrant colors as the line, with opacity that increases with magnitude
+      // Higher profit/loss = deeper color AND higher opacity for better visibility
+      // Colors exactly match the balance line colors - more vibrant green for high profits, more vibrant red for high losses
       posFill.push({
         offset,
-        color: "#22c55e",
-        opacity: 0.06 + 0.22 * posIntensity,
+        color: colorUtils.getProfitColor(posIntensity), // Same color as line: more profit = deeper green
+        opacity: 0.20 + 0.40 * posIntensity, // Increased opacity for more vibrant colors: high balance = more visible green area
       });
       negFill.push({
         offset,
-        color: "#ef4444",
-        opacity: 0.06 + 0.22 * negIntensity,
+        color: colorUtils.getLossColor(negIntensity), // Same color as line: more loss = deeper red
+        opacity: 0.20 + 0.40 * negIntensity, // Increased opacity for more vibrant colors: low balance = more visible red area
       });
     }
 
@@ -628,14 +695,91 @@ const HeroCashFlowChart = ({ forecastData }) => {
             content={({ active, payload }) => {
               if (!active || !payload || !payload.length) return null;
               const d = payload[0].payload;
+              
+              // Determine labels based on data
+              const isDangerZone = d.net < 0 || d.balance < 0;
+              const isProfit = d.net > 0;
+              const isLoss = d.net < 0;
+              const isAtRisk = d.balance < 2000 && d.net < 0;
+              const isSafe = d.balance > 5000 && d.net > 0;
+              const isGrowing = d.net > 0;
+              const isDeclining = d.net < 0 && d.balance > 0;
+              const isCritical = d.balance < 500;
+              
               return (
-                <div className="rounded-lg border border-slate-100 bg-white p-3 shadow-xl shadow-rose-500/10">
+                <div className="rounded-lg border border-slate-100 bg-white p-3 shadow-xl shadow-rose-500/10 min-w-[200px]">
                   <div className="mb-2 text-xs font-bold text-slate-800">{d.label}</div>
                   <div className="space-y-1 text-[11px]">
                     <div className="flex items-center justify-between gap-4">
                       <span className="text-slate-500">Balance:</span>
                       <span className={`font-bold ${d.balance >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
                         {formatCurrency(d.balance)}
+                      </span>
+                    </div>
+                  </div>
+                  
+                  {/* Labels/Badges Row - Below Balance */}
+                  <div className="flex flex-wrap gap-1.5 mt-3 pt-2 border-t border-slate-100">
+                    {isDangerZone && (
+                      <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[9px] font-bold uppercase tracking-wide">
+                        Danger Zone
+                      </span>
+                    )}
+                    {isProfit && (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[9px] font-bold uppercase tracking-wide">
+                        Profit
+                      </span>
+                    )}
+                    {isLoss && (
+                      <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-600 text-[9px] font-bold uppercase tracking-wide">
+                        Loss
+                      </span>
+                    )}
+                    {isAtRisk && (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[9px] font-bold uppercase tracking-wide">
+                        At Risk
+                      </span>
+                    )}
+                    {isSafe && (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[9px] font-bold uppercase tracking-wide">
+                        Safe
+                      </span>
+                    )}
+                    {isCritical && (
+                      <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[9px] font-bold uppercase tracking-wide">
+                        Critical
+                      </span>
+                    )}
+                    {isGrowing && (
+                      <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[9px] font-bold uppercase tracking-wide">
+                        Growing
+                      </span>
+                    )}
+                    {isDeclining && (
+                      <span className="px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 text-[9px] font-bold uppercase tracking-wide">
+                        Declining
+                      </span>
+                    )}
+                  </div>
+                  
+                  {/* Additional Data Values */}
+                  <div className="space-y-1 mt-2 text-[11px]">
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-slate-500">Net:</span>
+                      <span className={`font-semibold ${d.net >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                        {formatCurrency(d.net)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-slate-500">Income:</span>
+                      <span className="font-semibold text-emerald-700">
+                        {formatCurrency(d.inflow || 0)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-slate-500">Expenses:</span>
+                      <span className="font-semibold text-rose-700">
+                        {formatCurrency(d.outflow || 0)}
                       </span>
                     </div>
                   </div>
@@ -686,7 +830,7 @@ const HeroCashFlowChart = ({ forecastData }) => {
       {/* Net Bars Chart (positioned below) */}
       <ResponsiveContainer width="100%" height={140}>
         <BarChart
-          data={chartData}
+          data={barChartData}
           margin={{ top: 10, right: 20, left: 8, bottom: 20 }}
         >
           <CartesianGrid stroke="#e5e7eb" strokeDasharray="3 3" vertical={false} />
@@ -697,7 +841,7 @@ const HeroCashFlowChart = ({ forecastData }) => {
             axisLine={false}
             tickMargin={6}
             interval={0}
-            tickFormatter={(_, idx) => (chartData[idx]?.showMonthTick ? chartData[idx].monthLabel : "")}
+            tickFormatter={(_, idx) => (barChartData[idx]?.showMonthTick ? barChartData[idx].monthLabel : "")}
             angle={0}
             textAnchor="middle"
             tick={{ fontSize: 10, fontWeight: 500, fill: "#6b7280" }}
@@ -706,9 +850,39 @@ const HeroCashFlowChart = ({ forecastData }) => {
           <YAxis
             tickLine={false}
             axisLine={false}
-            tickFormatter={(v) => `$${(v / 1000).toFixed(0)}k`}
+            tickFormatter={(v) => {
+              if (Math.abs(v) >= 1000) {
+                return `$${(v / 1000).toFixed(0)}k`;
+              }
+              return `$${Math.round(v)}`;
+            }}
             tick={{ fontSize: 10, fontWeight: 400, fill: "#6b7280" }}
             tickMargin={8}
+            domain={(dataMin, dataMax) => {
+              // Get actual min/max from balance delta values in the data
+              if (!barChartData || barChartData.length === 0) {
+                return [dataMin, dataMax];
+              }
+              
+              const deltaValues = barChartData.map((d) => Number(d.balanceDelta || 0)).filter(v => !isNaN(v));
+              if (deltaValues.length === 0) {
+                return [dataMin, dataMax];
+              }
+              
+              const minDelta = Math.min(...deltaValues);
+              const maxDelta = Math.max(...deltaValues);
+              
+              // Add 10% padding on each side
+              const range = maxDelta - minDelta;
+              const padding = range > 0 ? range * 0.1 : Math.max(Math.abs(minDelta), Math.abs(maxDelta)) * 0.1 || 100;
+              
+              // Ensure zero is included if there are mixed values
+              const finalMin = minDelta < 0 ? minDelta - padding : Math.min(0, minDelta - padding);
+              const finalMax = maxDelta > 0 ? maxDelta + padding : Math.max(0, maxDelta + padding);
+              
+              return [finalMin, finalMax];
+            }}
+            allowDataOverflow={false}
           />
           {/* Subtle zero line (not highlighted) */}
           <ReferenceLine y={0} stroke="rgba(148,163,184,0.35)" strokeWidth={1} strokeDasharray="3 3" />
@@ -717,14 +891,96 @@ const HeroCashFlowChart = ({ forecastData }) => {
             content={({ active, payload }) => {
               if (!active || !payload || !payload.length) return null;
               const d = payload[0].payload;
+              
+              // Determine labels based on balance change (delta) and balance
+              const balanceDelta = Number(d.balanceDelta || 0);
+              const isDangerZone = balanceDelta < 0 || d.balance < 0;
+              const isProfit = balanceDelta > 0;
+              const isLoss = balanceDelta < 0;
+              const isAtRisk = d.balance < 2000 && balanceDelta < 0;
+              const isSafe = d.balance > 5000 && balanceDelta > 0;
+              const isGrowing = balanceDelta > 0;
+              const isDeclining = balanceDelta < 0 && d.balance > 0;
+              const isCritical = d.balance < 500;
+              
               return (
-                <div className="rounded-lg border border-slate-100 bg-white p-3 shadow-xl shadow-rose-500/10">
+                <div className="rounded-lg border border-slate-100 bg-white p-3 shadow-xl shadow-rose-500/10 min-w-[200px]">
                   <div className="mb-2 text-xs font-bold text-slate-800">{d.label}</div>
-                  <div className="space-y-1 text-[11px]">
+                  
+                  {/* Labels/Badges Row */}
+                  <div className="flex flex-wrap gap-1.5 mb-3">
+                    {isDangerZone && (
+                      <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[9px] font-bold uppercase tracking-wide">
+                        Danger Zone
+                      </span>
+                    )}
+                    {isProfit && (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[9px] font-bold uppercase tracking-wide">
+                        Profit
+                      </span>
+                    )}
+                    {isLoss && (
+                      <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-600 text-[9px] font-bold uppercase tracking-wide">
+                        Loss
+                      </span>
+                    )}
+                    {isAtRisk && (
+                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[9px] font-bold uppercase tracking-wide">
+                        At Risk
+                      </span>
+                    )}
+                    {isSafe && (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[9px] font-bold uppercase tracking-wide">
+                        Safe
+                      </span>
+                    )}
+                    {isCritical && (
+                      <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[9px] font-bold uppercase tracking-wide">
+                        Critical
+                      </span>
+                    )}
+                    {isGrowing && (
+                      <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[9px] font-bold uppercase tracking-wide">
+                        Growing
+                      </span>
+                    )}
+                    {isDeclining && (
+                      <span className="px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 text-[9px] font-bold uppercase tracking-wide">
+                        Declining
+                      </span>
+                    )}
+                  </div>
+                  
+                  {/* Data Values */}
+                  <div className="space-y-1.5 text-[11px] border-t border-slate-100 pt-2">
                     <div className="flex items-center justify-between gap-4">
-                      <span className="text-slate-500">Net:</span>
-                      <span className={`font-bold ${d.net >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                      <span className="text-slate-500">Balance Change:</span>
+                      <span className={`font-bold ${balanceDelta >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                        {balanceDelta >= 0 ? '+' : ''}{formatCurrency(balanceDelta)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-slate-500">Current Balance:</span>
+                      <span className={`font-semibold ${d.balance >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+                        {formatCurrency(d.balance)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-slate-500">Net Cash Flow:</span>
+                      <span className={`font-semibold ${d.net >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
                         {formatCurrency(d.net)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-slate-500">Income:</span>
+                      <span className="font-semibold text-emerald-700">
+                        {formatCurrency(d.inflow || 0)}
+                      </span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4">
+                      <span className="text-slate-500">Expenses:</span>
+                      <span className="font-semibold text-rose-700">
+                        {formatCurrency(d.outflow || 0)}
                       </span>
                     </div>
                   </div>
@@ -732,26 +988,24 @@ const HeroCashFlowChart = ({ forecastData }) => {
               );
             }}
           />
-          {/* Net bars (profit/loss) */}
-          <Bar dataKey="net" barSize={14} radius={[4, 4, 0, 0]}>
-            {chartData.map((d, i) => (
-              <Cell
-                key={`net-${i}`}
-                fill={
-                  d.net >= 0
-                    ? colorUtils.lerpColor(
-                        colorUtils.greenLight,
-                        colorUtils.greenDark,
-                        colorUtils.clamp01(Math.abs(Number(d.net || 0)) / chartStats.maxAbsNet)
-                      )
-                    : colorUtils.lerpColor(
-                        colorUtils.redLight,
-                        colorUtils.redDark,
-                        colorUtils.clamp01(Math.abs(Number(d.net || 0)) / chartStats.maxAbsNet)
-                      )
-                }
-              />
-            ))}
+          {/* Balance change bars (delta) */}
+          <Bar dataKey="balanceDelta" barSize={14} radius={[4, 4, 0, 0]}>
+            {barChartData.map((d, i) => {
+              const delta = Number(d.balanceDelta || 0);
+              const maxAbsDelta = Math.max(1, ...barChartData.map(d => Math.abs(Number(d.balanceDelta || 0))));
+              // Calculate intensity based on magnitude: more profit/loss = deeper color
+              const intensity = colorUtils.clamp01(Math.abs(delta) / maxAbsDelta);
+              return (
+                <Cell
+                  key={`delta-${i}`}
+                  fill={
+                    delta >= 0
+                      ? colorUtils.getProfitColor(intensity) // More profit = deeper green
+                      : colorUtils.getLossColor(intensity) // More loss = deeper red
+                  }
+                />
+              );
+            })}
           </Bar>
         </BarChart>
       </ResponsiveContainer>
@@ -759,11 +1013,11 @@ const HeroCashFlowChart = ({ forecastData }) => {
       {/* Legend */}
       <div className="flex items-center justify-center gap-6 mt-2">
         <div className="flex items-center gap-2 text-xs text-gray-600">
-          <div className="w-4 h-2 rounded-full" style={{ background: 'linear-gradient(90deg, #16a34a 0%, #ef4444 100%)' }}></div>
+          <div className="w-4 h-2 rounded-full" style={{ background: 'linear-gradient(90deg, #047857 0%, #b91c1c 100%)' }}></div>
           <span>Balance</span>
         </div>
         <div className="flex items-center gap-2 text-xs text-gray-600">
-          <div className="w-3 h-3 rounded bg-emerald-500"></div>
+          <div className="w-3 h-3 rounded" style={{ backgroundColor: '#10b981' }}></div>
           <span>Net (Income − Expense)</span>
         </div>
       </div>

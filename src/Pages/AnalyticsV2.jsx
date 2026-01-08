@@ -17,6 +17,7 @@ import {
   Scatter,
   ZAxis,
   Treemap,
+  LabelList,
 } from "recharts";
 import { Chart, ChartTooltip, ChartTooltipContent } from "../components/ui/scatter-chart";
 import * as d3 from "d3";
@@ -24,6 +25,7 @@ import { Delaunay } from "d3-delaunay";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "../components/ui/dialog";
 import { AnalyticsService } from "../services/api/analyticsService";
 import { CashFlowService } from "../services/api/cashFlowService";
 import { useAuth } from "../services/auth/AuthContext";
@@ -730,18 +732,29 @@ const TimeTrendLineChart = ({ transactions }) => {
 
 // Merchant Analysis Component
 const MerchantAnalysis = ({ transactions }) => {
+  const [timeRange, setTimeRange] = useState("30d"); // '30d' or '7d'
+  const [showAllMerchantsModal, setShowAllMerchantsModal] = useState(false);
+  const [modalTimeRange, setModalTimeRange] = useState("30d"); // '30d' or '7d'
+
+  // Calculate merchant data for the main chart (top 5)
   const { merchantData, barChartData } = useMemo(() => {
     if (!transactions || transactions.length === 0) {
       return { merchantData: [], barChartData: [] };
     }
 
     const merchantMap = new Map();
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+    const now = new Date();
+    const daysBack = timeRange === "7d" ? 7 : 30;
+    const fromDate = new Date();
+    fromDate.setDate(fromDate.getDate() - daysBack);
+    fromDate.setHours(0, 0, 0, 0);
+    const toDate = new Date();
+    toDate.setHours(23, 59, 59, 999);
 
     transactions.forEach((tx) => {
       const txDate = new Date(tx.date || tx.createdAt || tx.posted_at);
-      if (txDate < thirtyDaysAgo) return;
+      if (isNaN(txDate.getTime())) return;
+      if (txDate < fromDate || txDate > toDate) return;
 
       const amount = Math.abs(Number(tx.amount || 0));
       if (amount <= 0) return;
@@ -773,14 +786,70 @@ const MerchantAnalysis = ({ transactions }) => {
       .sort((a, b) => b.total - a.total)
       .slice(0, 10);
 
+    const topFive = sorted.slice(0, 5);
+    const maxValue = topFive.reduce((max, m) => (m.total > max ? m.total : max), 0) || 1;
+
     return {
       merchantData: sorted,
-      barChartData: sorted.slice(0, 5).map((m) => ({
-        name: m.name.length > 15 ? m.name.substring(0, 15) + "..." : m.name,
+      barChartData: topFive.map((m) => ({
+        name: m.name,
+        shortName: m.name.length > 22 ? m.name.substring(0, 22) + "..." : m.name,
         amount: Math.round(m.total),
+        value: m.total,
+        ratio: m.total / maxValue,
       })),
     };
-  }, [transactions]);
+  }, [transactions, timeRange]);
+
+  // Calculate all merchant data for modal (uses modalTimeRange)
+  const allMerchantData = useMemo(() => {
+    if (!transactions || transactions.length === 0) {
+      return [];
+    }
+
+    const merchantMap = new Map();
+    const now = new Date();
+    const daysBack = modalTimeRange === "7d" ? 7 : 30;
+    const fromDate = new Date();
+    fromDate.setDate(fromDate.getDate() - daysBack);
+    fromDate.setHours(0, 0, 0, 0);
+    const toDate = new Date();
+    toDate.setHours(23, 59, 59, 999);
+
+    transactions.forEach((tx) => {
+      const txDate = new Date(tx.date || tx.createdAt || tx.posted_at);
+      if (isNaN(txDate.getTime())) return;
+      if (txDate < fromDate || txDate > toDate) return;
+
+      const amount = Math.abs(Number(tx.amount || 0));
+      if (amount <= 0) return;
+
+      const merchant = tx.merchant_name || tx.merchant || tx.name || tx.description || "Unknown";
+      const category = tx.category || tx.personal_finance_category?.primary || "Other";
+
+      if (merchantMap.has(merchant)) {
+        const existing = merchantMap.get(merchant);
+        merchantMap.set(merchant, {
+          name: merchant,
+          total: existing.total + amount,
+          count: existing.count + 1,
+          category,
+          average: (existing.total + amount) / (existing.count + 1),
+        });
+      } else {
+        merchantMap.set(merchant, {
+          name: merchant,
+          total: amount,
+          count: 1,
+          category,
+          average: amount,
+        });
+      }
+    });
+
+    return Array.from(merchantMap.values())
+      .sort((a, b) => b.total - a.total);
+  }, [transactions, modalTimeRange]);
 
   return (
     <div
@@ -799,73 +868,145 @@ const MerchantAnalysis = ({ transactions }) => {
       <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
       <Card className="relative z-10 bg-transparent shadow-none border-0">
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between pb-2">
           <CardTitle className="flex items-center gap-2 text-lg font-bold text-gray-900">
             <Store className="w-5 h-5 text-gray-700" />
-            Merchant Analysis
+            Top Merchants
           </CardTitle>
+          <div className="flex items-center gap-2">
+            {/* Time range toggle */}
+            <div className="inline-flex rounded-full bg-gray-100 p-0.5 text-xs">
+              <button
+                type="button"
+                className={`px-3 py-1 rounded-full ${
+                  timeRange === "30d" ? "bg-white text-gray-900 shadow-sm" : "text-gray-600"
+                }`}
+                onClick={() => setTimeRange("30d")}
+              >
+                Last 30 days
+              </button>
+              <button
+                type="button"
+                className={`px-3 py-1 rounded-full ${
+                  timeRange === "7d" ? "bg-white text-gray-900 shadow-sm" : "text-gray-600"
+                }`}
+                onClick={() => setTimeRange("7d")}
+              >
+                Last 7 days
+              </button>
+            </div>
+            {/* All Merchants button */}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setShowAllMerchantsModal(true)}
+              className="text-xs"
+            >
+              All Merchants
+            </Button>
+          </div>
         </CardHeader>
         <CardContent>
-          {merchantData.length === 0 ? (
+          {barChartData.length === 0 ? (
             <div className="flex h-64 items-center justify-center text-sm text-gray-500">
               No merchant data available
             </div>
           ) : (
             <div className="space-y-6">
-              {/* Bar Chart */}
-              <div>
-                <h3 className="text-sm font-semibold text-gray-700 mb-3">Top 5 Merchants</h3>
-                <ResponsiveContainer width="100%" height={200}>
-                  <BarChart data={barChartData} margin={{ bottom: 40, left: 20 }}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                    <XAxis 
-                      dataKey="name" 
-                      stroke="#6b7280" 
-                      fontSize={11}
-                      tick={{ dy: 15 }}
-                    />
-                    <YAxis 
-                      stroke="#6b7280" 
-                      fontSize={11} 
-                      tickFormatter={(value) => `$${value}`}
-                      tick={{ dx: -10 }}
-                    />
-                    <Tooltip
-                      formatter={(value) => formatCurrency(value)}
-                      contentStyle={{ backgroundColor: "white", border: "1px solid #e5e7eb", borderRadius: "8px" }}
-                    />
-                    <Bar dataKey="amount" fill="#8b5cf6" radius={[8, 8, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
+              {/* Horizontal bar list, similar to the reference screenshot */}
+              <div className="space-y-2 pt-1">
+                {barChartData.map((m, index) => (
+                  <div key={m.name} className="flex items-center gap-3">
+                    {/* Label */}
+                    <div className="w-40 text-xs font-medium text-gray-800 truncate">
+                      {m.shortName}
+                    </div>
+                    {/* Bar */}
+                    <div className="flex-1 relative h-7">
+                      <div className="absolute inset-y-0 left-0 right-0 rounded-full bg-gray-100" />
+                      <div
+                        className={`absolute inset-y-0 left-0 rounded-full ${
+                          index % 2 === 0 ? "bg-orange-500" : "bg-teal-600"
+                        }`}
+                        style={{ width: `${Math.max(5, m.ratio * 100)}%` }}
+                      />
+                    </div>
+                    {/* Value */}
+                    <div className="w-16 text-right text-xs font-semibold text-gray-900">
+                      {Math.round(m.amount).toLocaleString()}
+                    </div>
+                  </div>
+                ))}
               </div>
 
-              {/* Merchant Table */}
-              <div>
-                <h3 className="text-sm font-semibold text-gray-700 mb-3">All Merchants</h3>
-                <div className="space-y-2 max-h-64 overflow-y-auto">
-                  {merchantData.map((merchant, index) => (
-                    <div
-                      key={index}
-                      className="flex items-center justify-between p-3 bg-gray-50/50 rounded-lg hover:bg-gray-100/50 transition-colors"
-                    >
-                      <div className="flex-1 min-w-0">
-                        <div className="font-medium text-gray-900 truncate">{merchant.name}</div>
-                        <div className="text-xs text-gray-500">
-                          {merchant.count} transaction{merchant.count !== 1 ? "s" : ""} • {merchant.category}
-                        </div>
-                      </div>
-                      <div className="text-right ml-4">
-                        <div className="font-semibold text-gray-900">{formatCurrency(merchant.total)}</div>
-                        <div className="text-xs text-gray-500">Avg: {formatCurrency(merchant.average)}</div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
             </div>
           )}
         </CardContent>
       </Card>
+
+      {/* All Merchants Modal */}
+      <Dialog open={showAllMerchantsModal} onOpenChange={setShowAllMerchantsModal}>
+        <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-xl font-bold text-gray-900">All Merchants</DialogTitle>
+            <DialogDescription className="text-sm text-gray-600">
+              View all merchants and their transaction details
+            </DialogDescription>
+          </DialogHeader>
+          <div className="mt-4">
+            {/* Time range filter in modal */}
+            <div className="flex items-center justify-between mb-4">
+              <div className="inline-flex rounded-full bg-gray-100 p-0.5 text-xs">
+                <button
+                  type="button"
+                  className={`px-3 py-1 rounded-full ${
+                    modalTimeRange === "30d" ? "bg-white text-gray-900 shadow-sm" : "text-gray-600"
+                  }`}
+                  onClick={() => setModalTimeRange("30d")}
+                >
+                  Last 30 days
+                </button>
+                <button
+                  type="button"
+                  className={`px-3 py-1 rounded-full ${
+                    modalTimeRange === "7d" ? "bg-white text-gray-900 shadow-sm" : "text-gray-600"
+                  }`}
+                  onClick={() => setModalTimeRange("7d")}
+                >
+                  Last 7 days
+                </button>
+              </div>
+            </div>
+
+            {/* Merchant List */}
+            {allMerchantData.length === 0 ? (
+              <div className="flex h-64 items-center justify-center text-sm text-gray-500">
+                No merchant data available
+              </div>
+            ) : (
+              <div className="space-y-2 max-h-[60vh] overflow-y-auto">
+                {allMerchantData.map((merchant, index) => (
+                  <div
+                    key={index}
+                    className="flex items-center justify-between p-3 bg-gray-50/50 rounded-lg hover:bg-gray-100/50 transition-colors"
+                  >
+                    <div className="flex-1 min-w-0">
+                      <div className="font-medium text-gray-900 truncate">{merchant.name}</div>
+                      <div className="text-xs text-gray-500">
+                        {merchant.count} transaction{merchant.count !== 1 ? "s" : ""} • {merchant.category}
+                      </div>
+                    </div>
+                    <div className="text-right ml-4">
+                      <div className="font-semibold text-gray-900">{formatCurrency(merchant.total)}</div>
+                      <div className="text-xs text-gray-500">Avg: {formatCurrency(merchant.average)}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 };
@@ -1557,8 +1698,6 @@ const VoronoiSpendCard = ({ spending, transactions }) => {
 // Keep existing ScatterInsightsCard component
 const ScatterInsightsCard = ({ transactions }) => {
   const [viewMode, setViewMode] = useState('scatter');
-  const xLabels = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const allYLabels = ['12a', '1a', '2a', '3a', '4a', '5a', '6a', '7a', '8a', '9a', '10a', '11a', '12p', '1p', '2p', '3p', '4p', '5p', '6p', '7p', '8p', '9p', '10p', '11p'];
 
   const scatterData = useMemo(() => {
     if (!Array.isArray(transactions) || transactions.length === 0) {
@@ -1593,64 +1732,7 @@ const ScatterInsightsCard = ({ transactions }) => {
     },
   };
 
-  const { heatmapData, yLabels } = useMemo(() => {
-    if (!Array.isArray(transactions) || transactions.length === 0) {
-      return {
-        heatmapData: [
-          new Array(7).fill(0),
-          new Array(7).fill(0),
-          new Array(7).fill(0),
-          new Array(7).fill(0),
-          new Array(7).fill(0),
-          new Array(7).fill(0),
-        ],
-        yLabels: ["12 AM", "4 AM", "8 AM", "12 PM", "4 PM", "8 PM"],
-      };
-    }
-
-    const timeframes = [0, 4, 8, 12, 16, 20];
-    const labels = ["12 AM", "4 AM", "8 AM", "12 PM", "4 PM", "8 PM"];
-    const mappedData = timeframes.map(() => new Array(7).fill(0));
-
-    const findClosestTimeframe = (hour) => {
-      let closest = 0;
-      let minDiff = Math.abs(hour - timeframes[0]);
-      
-      for (let i = 1; i < timeframes.length; i++) {
-        const diff = Math.abs(hour - timeframes[i]);
-        if (diff < minDiff) {
-          minDiff = diff;
-          closest = i;
-        }
-      }
-      
-      return closest;
-    };
-
-    transactions.forEach((tx) => {
-      const date = new Date(tx.date || tx.posted_at || tx.created_at);
-      if (Number.isNaN(date.getTime())) return;
-
-      const dayOfWeek = date.getDay();
-      const hour = date.getHours();
-      const amount = Math.abs(Number(tx.amount || 0));
-      
-      const closestIdx = findClosestTimeframe(hour);
-      mappedData[closestIdx][dayOfWeek] += amount;
-    });
-
-    return {
-      heatmapData: mappedData,
-      yLabels: labels,
-    };
-  }, [transactions]);
-
-  const maxValue = useMemo(() => {
-    if (heatmapData.length === 0) return 1;
-    return Math.max(...heatmapData.flat(), 1);
-  }, [heatmapData]);
-
-  const hasData = scatterData.length > 0 || !heatmapData.flat().every(v => v === 0);
+  const hasData = scatterData.length > 0;
 
   return (
     <div
@@ -1673,23 +1755,28 @@ const ScatterInsightsCard = ({ transactions }) => {
           <div className="flex items-center justify-between">
             <div>
               <CardTitle className="text-sm font-semibold text-slate-900">
-                {viewMode === 'scatter' ? 'Scatter Diagram' : 'Heat Map'}
+                {viewMode === 'scatter' ? 'Scatter Diagram' : 'Report Builder'}
               </CardTitle>
               <p className="mt-1 text-xs text-slate-500">
                 {viewMode === 'scatter' 
                   ? 'Days since Transaction vs. Long-term Values' 
-                  : 'Spending patterns by day of week and hour'}
+                  : 'Create custom financial reports with filters and export'}
               </p>
             </div>
-            <div className="relative inline-flex items-center bg-slate-100 rounded-lg p-1">
+            <div className="relative inline-flex items-center bg-slate-100 rounded-lg p-1 gap-1">
               <span
                 className={`absolute h-[calc(100%-8px)] bg-purple-600 rounded-md shadow-sm transition-all duration-300 ease-in-out ${
-                  viewMode === 'scatter' ? 'left-1 w-[calc(50%-4px)]' : 'left-[calc(50%+2px)] w-[calc(50%-4px)]'
+                  viewMode === 'scatter' 
+                    ? 'left-1' 
+                    : 'left-[calc(50%+4px)]'
                 }`}
+                style={{
+                  width: 'calc(50% - 6px)'
+                }}
               />
               <button
                 onClick={() => setViewMode('scatter')}
-                className={`relative px-4 py-1.5 text-xs font-medium rounded-md transition-colors duration-300 ease-in-out z-10 ${
+                className={`relative w-[120px] px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-300 ease-in-out z-10 whitespace-nowrap text-center ${
                   viewMode === 'scatter'
                     ? 'text-white'
                     : 'text-slate-600 hover:text-slate-900'
@@ -1698,148 +1785,87 @@ const ScatterInsightsCard = ({ transactions }) => {
                 Scatter
               </button>
               <button
-                onClick={() => setViewMode('heatmap')}
-                className={`relative px-4 py-1.5 text-xs font-medium rounded-md transition-colors duration-300 ease-in-out z-10 ${
-                  viewMode === 'heatmap'
+                onClick={() => setViewMode('report')}
+                className={`relative w-[120px] px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-300 ease-in-out z-10 whitespace-nowrap text-center ${
+                  viewMode === 'report'
                     ? 'text-white'
                     : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
-                Heat Map
+                Report Builder
               </button>
             </div>
           </div>
         </CardHeader>
         <CardContent className="pt-4">
-          {!hasData ? (
-            <div className="flex h-64 items-center justify-center text-xs text-slate-400">
-              No transaction data available yet.
-            </div>
-          ) : viewMode === 'scatter' ? (
-            <div className="w-full min-h-[400px] h-[450px]">
-              <Chart config={chartConfig} className="w-full !aspect-auto h-full">
-                <ScatterChart
-                  margin={{ top: 30, right: 30, bottom: 50, left: 60 }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                  <XAxis
-                    type="number"
-                    dataKey="x"
-                    name="Days Since"
-                    unit=" days"
-                    tickLine={false}
-                    axisLine={false}
-                    tick={{ fill: '#64748b', fontSize: 12, dy: 10 }}
-                    label={{ value: 'Days since Transaction', position: 'insideBottom', offset: -40, style: { fill: '#64748b', fontSize: 12 } }}
-                    domain={['dataMin', 'dataMax']}
-                  />
-                  <YAxis
-                    type="number"
-                    dataKey="y"
-                    name="Long-term Values"
-                    unit=" $"
-                    tickLine={false}
-                    axisLine={false}
-                    tick={{ fill: '#64748b', fontSize: 12, dx: -10 }}
-                    tickFormatter={(value) => value.toFixed(2)}
-                    label={{ value: 'Long-term Values', angle: -90, position: 'insideLeft', offset: -45, style: { fill: '#64748b', fontSize: 12 } }}
-                    domain={['dataMin', 'dataMax']}
-                  />
-                  <ZAxis type="number" dataKey="z" range={[60, 500]} name="Amount" unit=" $" />
-                  <ChartTooltip
-                    cursor={{ strokeDasharray: '3 3' }}
-                    content={({ active, payload }) => {
-                      if (active && payload && payload.length) {
-                        const data = payload[0].payload;
-                        return (
-                          <div className="bg-white border border-slate-200 rounded-lg p-3 shadow-lg">
-                            <p className="font-semibold text-slate-900 mb-1">{data.merchant}</p>
-                            <p className="text-xs text-slate-600 mb-1">Category: {data.category}</p>
-                            <p className="text-xs text-slate-600 mb-1">Date: {data.date}</p>
-                            <p className="text-xs font-medium text-slate-900">Amount: ${data.amount.toLocaleString()}</p>
-                            <p className="text-xs text-slate-500 mt-1">Days Since: {data.x} days</p>
-                            <p className="text-xs text-slate-500">Value Score: ${Math.round(data.y).toLocaleString()}</p>
-                          </div>
-                        );
-                      }
-                      return null;
-                    }}
-                  />
-                  <Scatter
-                    data={scatterData}
-                    fill="#a855f7"
-                    fillOpacity={0.6}
-                    stroke="#a855f7"
-                    strokeWidth={1.5}
-                  />
-                </ScatterChart>
-              </Chart>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-4">
-              <div className="overflow-x-auto">
-                <div className="min-w-max">
-                  <div className="flex gap-3 mb-3 ml-12">
-                    {xLabels.map((day) => (
-                      <div key={day} className="w-12 text-center text-xs font-semibold text-slate-600">
-                        {day}
-                      </div>
-                    ))}
-                  </div>
-                  
-                  {heatmapData.map((row, hourIdx) => (
-                    <div key={hourIdx} className="flex items-center gap-3 mb-2">
-                      <div className="w-10 text-right text-xs font-semibold text-slate-600">
-                        {yLabels[hourIdx]}
-                      </div>
-                      
-                      <div className="flex gap-3">
-                        {row.map((value, dayIdx) => {
-                          const intensity = value / maxValue;
-                          const bgColor = `rgba(168, 85, 247, ${Math.max(0.15, intensity)})`;
-                          
+          {viewMode === 'scatter' ? (
+            !hasData ? (
+              <div className="flex h-64 items-center justify-center text-xs text-slate-400">
+                No transaction data available yet.
+              </div>
+            ) : (
+              <div className="w-full min-h-[400px] h-[450px]">
+                <Chart config={chartConfig} className="w-full !aspect-auto h-full">
+                  <ScatterChart
+                    margin={{ top: 30, right: 30, bottom: 50, left: 60 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                    <XAxis
+                      type="number"
+                      dataKey="x"
+                      name="Days Since"
+                      unit=" days"
+                      tickLine={false}
+                      axisLine={false}
+                      tick={{ fill: '#64748b', fontSize: 12, dy: 10 }}
+                      label={{ value: 'Days since Transaction', position: 'insideBottom', offset: -40, style: { fill: '#64748b', fontSize: 12 } }}
+                      domain={['dataMin', 'dataMax']}
+                    />
+                    <YAxis
+                      type="number"
+                      dataKey="y"
+                      name="Long-term Values"
+                      unit=" $"
+                      tickLine={false}
+                      axisLine={false}
+                      tick={{ fill: '#64748b', fontSize: 12, dx: -10 }}
+                      tickFormatter={(value) => value.toFixed(2)}
+                      label={{ value: 'Long-term Values', angle: -90, position: 'insideLeft', offset: -45, style: { fill: '#64748b', fontSize: 12 } }}
+                      domain={['dataMin', 'dataMax']}
+                    />
+                    <ZAxis type="number" dataKey="z" range={[60, 500]} name="Amount" unit=" $" />
+                    <ChartTooltip
+                      cursor={{ strokeDasharray: '3 3' }}
+                      content={({ active, payload }) => {
+                        if (active && payload && payload.length) {
+                          const data = payload[0].payload;
                           return (
-                            <div
-                              key={`${hourIdx}-${dayIdx}`}
-                              className="rounded-lg cursor-pointer transition-all hover:shadow-md"
-                              style={{
-                                width: '48px',
-                                height: '32px',
-                                backgroundColor: bgColor,
-                                border: '1px solid rgba(168, 85, 247, 0.2)',
-                              }}
-                              title={`${yLabels[hourIdx]} on ${xLabels[dayIdx]}: $${value.toLocaleString()}`}
-                            />
+                            <div className="bg-white border border-slate-200 rounded-lg p-3 shadow-lg">
+                              <p className="font-semibold text-slate-900 mb-1">{data.merchant}</p>
+                              <p className="text-xs text-slate-600 mb-1">Category: {data.category}</p>
+                              <p className="text-xs text-slate-600 mb-1">Date: {data.date}</p>
+                              <p className="text-xs font-medium text-slate-900">Amount: ${data.amount.toLocaleString()}</p>
+                              <p className="text-xs text-slate-500 mt-1">Days Since: {data.x} days</p>
+                              <p className="text-xs text-slate-500">Value Score: ${Math.round(data.y).toLocaleString()}</p>
+                            </div>
                           );
-                        })}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                        }
+                        return null;
+                      }}
+                    />
+                    <Scatter
+                      data={scatterData}
+                      fill="#a855f7"
+                      fillOpacity={0.6}
+                      stroke="#a855f7"
+                      strokeWidth={1.5}
+                    />
+                  </ScatterChart>
+                </Chart>
               </div>
-              
-              <div className="mt-4 pt-4 border-t border-slate-200">
-                <p className="text-xs font-medium text-slate-600 mb-2">Legend:</p>
-                <div className="flex items-center gap-2">
-                  <span className="text-xs text-slate-500">Light</span>
-                  <div className="flex gap-1">
-                    {[0.15, 0.3, 0.45, 0.6, 0.75, 0.9, 1].map((intensity, i) => (
-                      <div
-                        key={i}
-                        className="rounded"
-                        style={{
-                          width: '16px',
-                          height: '16px',
-                          backgroundColor: `rgba(168, 85, 247, ${intensity})`,
-                          border: '1px solid rgba(168, 85, 247, 0.3)',
-                        }}
-                      />
-                    ))}
-                  </div>
-                  <span className="text-xs text-slate-500">Dark (higher spending)</span>
-                </div>
-              </div>
-            </div>
+            )
+          ) : (
+            <CustomReportBuilder transactions={transactions} />
           )}
         </CardContent>
       </Card>
@@ -1961,10 +1987,9 @@ export default function AnalyticsV2() {
               {/* Merchant Table + Top Merchants Bar Chart */}
               <MerchantAnalysis transactions={transactionsForScatter} />
 
-              {/* Scatter Insights and Custom Report Builder - Side by Side */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              {/* Scatter Insights / Report Builder */}
+              <div className="grid grid-cols-1 gap-6">
                 <ScatterInsightsCard transactions={transactionsForScatter} />
-                <CustomReportBuilder transactions={transactionsForScatter} />
               </div>
             </>
           )}

@@ -4155,9 +4155,6 @@ export default function Budget() {
           <Card className="relative z-10 bg-transparent border-0 shadow-none h-full">
             <CardHeader className="flex flex-row items-center justify-between">
               <CardTitle className="text-xl font-bold text-gray-900">Financial Habits</CardTitle>
-              <Button size="sm" variant="outline" className="text-xs">
-                + Create New Category
-              </Button>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="text-sm font-semibold text-gray-600">Current</div>

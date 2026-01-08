@@ -33,28 +33,33 @@ export function useBills(initialParams = {}, isAuthenticated = false) {
 	// Transform backend data to match frontend expectations
 	const transformBill = useCallback((bill) => {
 		// Normalize backend bill (per Swagger) to our UI fields
-		console.log('🔄 transformBill - Processing bill:', bill.id, 'Status from API:', bill.status);
+		const backendId = bill.id || bill.bill_id || bill._id;
+		console.log('🔄 transformBill - Processing bill:', backendId, 'Status from API:', bill.status);
+
 		const transformedBill = {
-			id: bill.id,
+			// Ensure we always have the real backend identifier that works with /bills/:id
+			id: backendId,
+			backendId,
 			userId: bill.userId,
 			name: bill.name,
 			vendor: bill.vendor || bill.merchant,
-		vendorLogoUrl: bill.vendorLogoUrl,
-		amount: typeof bill.amount === 'string' ? parseFloat(bill.amount) : bill.amount,
-		dueDate: bill.dueDate,
-		category: bill.category || 'utilities',
-		frequency: bill.frequency || bill.recurringFrequency || 'monthly',
-		autopayEnabled: bill.autopayEnabled ?? false,
-		status: bill.status || 'pending',
-		lastPaidDate: bill.lastPaidDate || null,
-		lastPaidAmount: bill.lastPaidAmount || null,
-		notificationDaysBefore: bill.notificationDaysBefore || null,
-		lateFeeAmount: bill.lateFeeAmount || null,
-		notes: bill.notes || null,
-		createdAt: bill.createdAt,
-		updatedAt: bill.updatedAt,
-		nextDueDate: bill.nextDueDate || bill.dueDate
+			vendorLogoUrl: bill.vendorLogoUrl,
+			amount: typeof bill.amount === 'string' ? parseFloat(bill.amount) : bill.amount,
+			dueDate: bill.dueDate,
+			category: bill.category || 'utilities',
+			frequency: bill.frequency || bill.recurringFrequency || 'monthly',
+			autopayEnabled: bill.autopayEnabled ?? false,
+			status: bill.status || 'pending',
+			lastPaidDate: bill.lastPaidDate || null,
+			lastPaidAmount: bill.lastPaidAmount || null,
+			notificationDaysBefore: bill.notificationDaysBefore || null,
+			lateFeeAmount: bill.lateFeeAmount || null,
+			notes: bill.notes || null,
+			createdAt: bill.createdAt,
+			updatedAt: bill.updatedAt,
+			nextDueDate: bill.nextDueDate || bill.dueDate
 		};
+
 		console.log('✅ transformBill - Transformed bill:', transformedBill.id, 'Final status:', transformedBill.status);
 		return transformedBill;
 	}, []);
