@@ -14,8 +14,9 @@ import { AnimatedRadialChart } from "../components/ui/animated-radial-chart";
 import { SavingsGraph } from "../components/ui/savings-graph";
 import { Chart, ChartTooltip, ChartTooltipContent } from "../components/ui/radar-chart";
 import { getTransactionAmountAbs, isDebitTransaction, isTransferTransaction, isCreditTransaction } from "../utils/transactionClassification";
-import { format } from "date-fns";
+import { format, addMonths, addDays, startOfWeek, endOfWeek, isSameMonth } from "date-fns";
 import { useNavigate } from "react-router-dom";
+import ModernDropdown from "../components/ui/modernDropdown";
 
 // Helper to format currency safely
 const formatCurrency = (value) => {
@@ -44,9 +45,9 @@ const CashFlowKPIStripNew = ({ forecastData }) => {
   const runwayDays = Number(runway.runwayDays ?? forecastData?.runwayDays ?? 0);
   const estimatedSavings = Number(
     summary.totalSavings ??
-      forecastData?.savingsPrediction ??
-      baseForecast?.summary?.savings ??
-      0
+    forecastData?.savingsPrediction ??
+    baseForecast?.summary?.savings ??
+    0
   );
 
   // Normalized forecast points with dates and balances for KPI logic
@@ -67,10 +68,10 @@ const CashFlowKPIStripNew = ({ forecastData }) => {
 
         const balance = Number(
           p.endingBalance ??
-            p.runningBalance ??
-            p.startingBalance ??
-            p.balance ??
-            0
+          p.runningBalance ??
+          p.startingBalance ??
+          p.balance ??
+          0
         );
 
         return {
@@ -146,18 +147,18 @@ const CashFlowKPIStripNew = ({ forecastData }) => {
   const safeToSpendToday = useMemo(() => {
     // Fallback: if no points, use summary net per day (old logic)
     if (!normalizedForecastPoints.length) {
-    if (!forecastData) return 0;
-    const period = (forecastData.period || "monthly").toLowerCase();
-    const days = period === "weekly" ? 7 : period === "yearly" ? 365 : 30;
+      if (!forecastData) return 0;
+      const period = (forecastData.period || "monthly").toLowerCase();
+      const days = period === "weekly" ? 7 : period === "yearly" ? 365 : 30;
       const income = Number(
         summary.totalIncome ?? forecastData.incomePrediction ?? 0
       );
       const expenses = Number(
         summary.totalExpenses ?? forecastData.expensePrediction ?? 0
       );
-    const dailyNet = (income - expenses) / days;
+      const dailyNet = (income - expenses) / days;
       // Never show negative safe-to-spend; clamp at 0
-    return Math.max(0, Math.round(dailyNet));
+      return Math.max(0, Math.round(dailyNet));
     }
 
     const today = new Date();
@@ -204,10 +205,10 @@ const CashFlowKPIStripNew = ({ forecastData }) => {
     status.tone === "good"
       ? { text: "text-emerald-500" }
       : status.tone === "warning"
-      ? { text: "text-amber-500" }
-      : status.tone === "bad"
-      ? { text: "text-rose-500" }
-      : { text: "text-slate-600" };
+        ? { text: "text-amber-500" }
+        : status.tone === "bad"
+          ? { text: "text-rose-500" }
+          : { text: "text-slate-600" };
 
   // Human-readable savings status line.
   // If the user has savings, show a positive message.
@@ -221,7 +222,7 @@ const CashFlowKPIStripNew = ({ forecastData }) => {
   }, [estimatedSavings]);
 
   return (
-    <div 
+    <div
       className="mb-6 relative rounded-[24px] overflow-hidden"
       style={{
         backgroundColor: 'rgba(255, 255, 255, 0.5)',
@@ -235,69 +236,69 @@ const CashFlowKPIStripNew = ({ forecastData }) => {
       <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
       <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
       <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
-      
+
       <Card className="relative z-10 bg-transparent shadow-none border-0">
         <CardContent className="flex flex-col items-stretch justify-between gap-2 px-4 py-3 md:flex-row md:items-center md:px-4 md:py-3 md:gap-10">
-        <div className="flex flex-wrap items-center gap-4 md:gap-10">
-          <div className="flex flex-col justify-center">
-            <div className="text-sm font-semibold tracking-[0.06em] text-slate-600 leading-[1.1] mb-1">
-              Cashflow Status
+          <div className="flex flex-wrap items-center gap-4 md:gap-10">
+            <div className="flex flex-col justify-center">
+              <div className="text-sm font-semibold tracking-[0.06em] text-slate-600 leading-[1.1] mb-1">
+                Cashflow Status
+              </div>
+              <div className={`mt-0 text-2xl font-extrabold leading-[1.05] ${toneClasses.text}`}>
+                {status.label}
+              </div>
             </div>
-            <div className={`mt-0 text-2xl font-extrabold leading-[1.05] ${toneClasses.text}`}>
-              {status.label}
-            </div>
-          </div>
 
-          <div className="flex flex-col justify-center">
-            <div className="text-sm font-semibold tracking-[0.06em] text-slate-600 leading-[1.1] mb-1">
-              Cushion Days
-            </div>
-            <div className="mt-0 flex items-baseline gap-1">
-              <span className="text-2xl font-extrabold text-purple-700 leading-[1.05]">
-                {runwayDays || "--"}
-              </span>
-              {runwayDays ? (
-                <span className="text-2xl font-extrabold text-purple-500 leading-[1.05]">
-                  DAYS
+            <div className="flex flex-col justify-center">
+              <div className="text-sm font-semibold tracking-[0.06em] text-slate-600 leading-[1.1] mb-1">
+                Cushion Days
+              </div>
+              <div className="mt-0 flex items-baseline gap-1">
+                <span className="text-2xl font-extrabold text-purple-700 leading-[1.05]">
+                  {runwayDays || "--"}
                 </span>
-              ) : null}
+                {runwayDays ? (
+                  <span className="text-2xl font-extrabold text-purple-500 leading-[1.05]">
+                    DAYS
+                  </span>
+                ) : null}
+              </div>
+            </div>
+
+            <div className="flex flex-col justify-center">
+              <div className="text-sm font-semibold tracking-[0.06em] text-slate-600 leading-[1.1] mb-1">
+                Next Break Point
+              </div>
+              <div className="mt-0 text-2xl font-extrabold text-purple-700 leading-[1.05]">
+                {formatShortDate(nextBreakPointDate || runway.runwayDate || forecastData?.generatedAt)}
+              </div>
+            </div>
+
+            <div className="flex flex-col justify-center">
+              <div className="text-sm font-semibold tracking-[0.06em] text-slate-600 leading-[1.1] mb-1">
+                Safe to Spend Today
+              </div>
+              <div className="mt-0 flex items-baseline gap-1">
+                <span className="text-2xl font-extrabold text-purple-700 leading-[1.05]">
+                  {formatCurrency(safeToSpendToday)}
+                </span>
+              </div>
             </div>
           </div>
 
-          <div className="flex flex-col justify-center">
-            <div className="text-sm font-semibold tracking-[0.06em] text-slate-600 leading-[1.1] mb-1">
-              Next Break Point
+          <div className="hidden min-w-[210px] items-center justify-center rounded-2xl border border-purple-200 bg-white/80 px-4 py-3 text-[11px] text-slate-600 shadow-sm md:flex">
+            <div className="mr-3 flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-purple-500 to-indigo-500 text-white shadow-md">
+              <span className="text-lg leading-none">🔒</span>
             </div>
-            <div className="mt-0 text-2xl font-extrabold text-purple-700 leading-[1.05]">
-              {formatShortDate(nextBreakPointDate || runway.runwayDate || forecastData?.generatedAt)}
-            </div>
-          </div>
-
-          <div className="flex flex-col justify-center">
-            <div className="text-sm font-semibold tracking-[0.06em] text-slate-600 leading-[1.1] mb-1">
-              Safe to Spend Today
-            </div>
-            <div className="mt-0 flex items-baseline gap-1">
-              <span className="text-2xl font-extrabold text-purple-700 leading-[1.05]">
-                {formatCurrency(safeToSpendToday)}
-              </span>
+            <div>
+              <div className="font-semibold text-slate-800">
+                At {runwayDays || "--"} Cushion Days
+              </div>
+              <div className="text-[10px] text-slate-500">
+                {savingsStatusMessage}
+              </div>
             </div>
           </div>
-        </div>
-
-        <div className="hidden min-w-[210px] items-center justify-center rounded-2xl border border-purple-200 bg-white/80 px-4 py-3 text-[11px] text-slate-600 shadow-sm md:flex">
-          <div className="mr-3 flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-purple-500 to-indigo-500 text-white shadow-md">
-            <span className="text-lg leading-none">🔒</span>
-          </div>
-          <div>
-            <div className="font-semibold text-slate-800">
-              At {runwayDays || "--"} Cushion Days
-            </div>
-            <div className="text-[10px] text-slate-500">
-              {savingsStatusMessage}
-            </div>
-          </div>
-        </div>
         </CardContent>
       </Card>
     </div>
@@ -310,76 +311,85 @@ const HeroCashFlowChart = ({ forecastData }) => {
     const points = baseForecast.forecast || forecastData?.forecast || [];
     if (!Array.isArray(points)) return [];
 
-    // Calculate week labels based on forecast data dates or current date
-    const getWeekMeta = (p, idx) => {
-      let weekStart;
-      
-      // Try to use date from forecast point if available
-      if (p.date || p.startDate || p.periodStart) {
-        const dateStr = p.date || p.startDate || p.periodStart;
-        weekStart = new Date(dateStr);
-        if (isNaN(weekStart.getTime())) {
-          weekStart = null;
+    // Filter and process points based on period
+    const getProcessedPoints = () => {
+      if (!points.length) return [];
+
+      const now = new Date();
+      // Ensure we're comparing dates correctly (ignoring time for start dates)
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+
+      // 1. Filter/Slice points based on selected period
+      // We use slicing to ensure we always show data if available, avoiding strict date filtering issues
+      let filtered = [...points];
+
+      if (forecastData?.period === 'weekly') {
+        // Show next 7 data points (Days)
+        filtered = filtered.slice(0, 7);
+      } else if (forecastData?.period === 'monthly') {
+        // Show next 30 data points (Days)
+        filtered = filtered.slice(0, 30);
+      } else if (forecastData?.period === 'half-yearly') {
+        // Show next 6 data points (Months)
+        filtered = filtered.slice(0, 6);
+      } else if (forecastData?.period === 'yearly') {
+        // Show next 12 data points (Months)
+        filtered = filtered.slice(0, 12);
+      }
+
+      // 2. Map metadata
+      return filtered.map((p, idx) => {
+        const dateObj = p.date ? new Date(p.date) : new Date();
+        let xKey, label, monthLabel;
+
+        if (forecastData?.period === 'weekly') {
+          xKey = format(dateObj, 'yyyy-MM-dd');
+          label = format(dateObj, 'EEEE, MMM d'); // Monday, Jan 12
+          monthLabel = format(dateObj, 'EEE'); // Axis: Mon
+        } else if (forecastData?.period === 'monthly') {
+          xKey = format(dateObj, 'yyyy-MM-dd');
+          label = format(dateObj, 'MMM d, yyyy'); // Jan 12, 2026
+          monthLabel = format(dateObj, 'd'); // Axis: 12
+        } else {
+          // Half-Yearly / Yearly
+          xKey = format(dateObj, 'yyyy-MM');
+          label = format(dateObj, 'MMMM yyyy'); // January 2026
+          monthLabel = format(dateObj, 'MMM'); // Axis: Jan
         }
-      }
-      
-      // If no valid date, calculate from current date
-      if (!weekStart) {
-        const now = new Date();
-        const currentWeekStart = new Date(now);
-        currentWeekStart.setDate(now.getDate() - now.getDay());
-        weekStart = new Date(currentWeekStart);
-        weekStart.setDate(currentWeekStart.getDate() + (idx * 7));
-      } else {
-        // If we have a date, find the start of that week (Sunday)
-        const dayOfWeek = weekStart.getDay();
-        weekStart.setDate(weekStart.getDate() - dayOfWeek);
-      }
-      
-      // Calculate end of week (Saturday)
-      const weekEnd = new Date(weekStart);
-      weekEnd.setDate(weekStart.getDate() + 6);
-      
-      const startMonth = weekStart.toLocaleDateString('en-US', { month: 'short' });
-      const startDay = weekStart.getDate();
-      const endMonth = weekEnd.toLocaleDateString('en-US', { month: 'short' });
-      const endDay = weekEnd.getDate();
-      
-      const rangeLabel =
-        startMonth === endMonth
-          ? `${startMonth} ${startDay}-${endDay}`
-          : `${startMonth} ${startDay} - ${endMonth} ${endDay}`;
 
-      // Month label for axis ticks (show once per month)
-      const monthLabel = weekStart.toLocaleDateString("en-US", { month: "short" });
-      const monthKey = `${weekStart.getFullYear()}-${String(weekStart.getMonth() + 1).padStart(2, "0")}`;
-
-      return { weekStart, weekEnd, rangeLabel, monthLabel, monthKey };
+        return {
+          ...p,
+          xKey,
+          label,
+          monthLabel,
+          monthKey: format(dateObj, 'yyyy-MM'),
+          date: dateObj
+        };
+      });
     };
 
-    const base = points.map((p, idx) => {
-      const meta = getWeekMeta(p, idx);
-      return {
-        // xKey used for chart axis (stable ordering)
-        xKey: meta?.weekStart ? meta.weekStart.toISOString().slice(0, 10) : String(idx),
-        date: meta?.weekStart || null,
-        monthLabel: meta?.monthLabel || "",
-        monthKey: meta?.monthKey || "",
-        // Tooltip label (can remain as week range even if axis shows months)
-        label: meta?.rangeLabel || `Week ${idx + 1}`,
-        inflow: Number(p.income ?? p.inflow ?? 0),
-        outflow: Number(p.expenses ?? p.outflow ?? 0),
-        net: Number(p.netCashFlow ?? p.net ?? 0),
-        // Try to use any balance-style field coming from the API
-        rawBalance: Number(
-          p.endingBalance ??
-          p.runningBalance ??
-          p.balance ??
-          p.startingBalance ??
-          0
-        ),
-      };
-    });
+    const processed = getProcessedPoints();
+
+    const base = processed.map((p) => ({
+      // xKey used for chart axis (stable ordering)
+      xKey: p.xKey,
+      date: p.date,
+      monthLabel: p.monthLabel,
+      monthKey: p.monthKey,
+      // Tooltip label
+      label: p.label,
+      inflow: Number(p.income ?? p.inflow ?? 0),
+      outflow: Number(p.expenses ?? p.outflow ?? 0),
+      net: Number(p.netCashFlow ?? p.net ?? 0),
+
+      rawBalance: Number(
+        p.endingBalance ??
+        p.runningBalance ??
+        p.balance ??
+        p.startingBalance ??
+        0
+      ),
+    }));
 
     // If backend didn't give us a balance series, derive a running balance
     const hasBalanceSeries = base.some(d => Number.isFinite(d.rawBalance) && d.rawBalance !== 0);
@@ -539,10 +549,10 @@ const HeroCashFlowChart = ({ forecastData }) => {
     const maxAbsNet = Math.max(1, ...base.map((d) => Math.abs(Number(d.net || 0))));
     const maxPosBal = Math.max(1, ...base.map((d) => Math.max(Number(d.balance || 0), 0)));
     const maxNegBalAbs = Math.max(1, ...base.map((d) => Math.abs(Math.min(Number(d.balance || 0), 0))));
-    
-    return { 
-      maxAbsNet, 
-      maxPosBal, 
+
+    return {
+      maxAbsNet,
+      maxPosBal,
       maxNegBalAbs
     };
   }, [chartData]);
@@ -553,7 +563,7 @@ const HeroCashFlowChart = ({ forecastData }) => {
     return filtered.map((d, index) => {
       const netValue = Number(d.net || 0);
       const currentBalance = Number(d.balance || 0);
-      
+
       // Calculate balance change (delta) from previous period
       let balanceDelta = 0;
       if (index === 0) {
@@ -564,7 +574,7 @@ const HeroCashFlowChart = ({ forecastData }) => {
         const previousBalance = Number(filtered[index - 1].balance || 0);
         balanceDelta = currentBalance - previousBalance;
       }
-      
+
       return {
         ...d,
         net: netValue, // Keep original net for tooltip
@@ -695,7 +705,7 @@ const HeroCashFlowChart = ({ forecastData }) => {
             content={({ active, payload }) => {
               if (!active || !payload || !payload.length) return null;
               const d = payload[0].payload;
-              
+
               // Determine labels based on data
               const isDangerZone = d.net < 0 || d.balance < 0;
               const isProfit = d.net > 0;
@@ -705,7 +715,7 @@ const HeroCashFlowChart = ({ forecastData }) => {
               const isGrowing = d.net > 0;
               const isDeclining = d.net < 0 && d.balance > 0;
               const isCritical = d.balance < 500;
-              
+
               return (
                 <div className="rounded-lg border border-slate-100 bg-white p-3 shadow-xl shadow-rose-500/10 min-w-[200px]">
                   <div className="mb-2 text-xs font-bold text-slate-800">{d.label}</div>
@@ -717,7 +727,7 @@ const HeroCashFlowChart = ({ forecastData }) => {
                       </span>
                     </div>
                   </div>
-                  
+
                   {/* Labels/Badges Row - Below Balance */}
                   <div className="flex flex-wrap gap-1.5 mt-3 pt-2 border-t border-slate-100">
                     {isDangerZone && (
@@ -761,7 +771,7 @@ const HeroCashFlowChart = ({ forecastData }) => {
                       </span>
                     )}
                   </div>
-                  
+
                   {/* Additional Data Values */}
                   <div className="space-y-1 mt-2 text-[11px]">
                     <div className="flex items-center justify-between gap-4">
@@ -863,23 +873,23 @@ const HeroCashFlowChart = ({ forecastData }) => {
               if (!barChartData || barChartData.length === 0) {
                 return [dataMin, dataMax];
               }
-              
+
               const deltaValues = barChartData.map((d) => Number(d.balanceDelta || 0)).filter(v => !isNaN(v));
               if (deltaValues.length === 0) {
                 return [dataMin, dataMax];
               }
-              
+
               const minDelta = Math.min(...deltaValues);
               const maxDelta = Math.max(...deltaValues);
-              
+
               // Add 10% padding on each side
               const range = maxDelta - minDelta;
               const padding = range > 0 ? range * 0.1 : Math.max(Math.abs(minDelta), Math.abs(maxDelta)) * 0.1 || 100;
-              
+
               // Ensure zero is included if there are mixed values
               const finalMin = minDelta < 0 ? minDelta - padding : Math.min(0, minDelta - padding);
               const finalMax = maxDelta > 0 ? maxDelta + padding : Math.max(0, maxDelta + padding);
-              
+
               return [finalMin, finalMax];
             }}
             allowDataOverflow={false}
@@ -891,7 +901,7 @@ const HeroCashFlowChart = ({ forecastData }) => {
             content={({ active, payload }) => {
               if (!active || !payload || !payload.length) return null;
               const d = payload[0].payload;
-              
+
               // Determine labels based on balance change (delta) and balance
               const balanceDelta = Number(d.balanceDelta || 0);
               const isDangerZone = balanceDelta < 0 || d.balance < 0;
@@ -902,11 +912,11 @@ const HeroCashFlowChart = ({ forecastData }) => {
               const isGrowing = balanceDelta > 0;
               const isDeclining = balanceDelta < 0 && d.balance > 0;
               const isCritical = d.balance < 500;
-              
+
               return (
                 <div className="rounded-lg border border-slate-100 bg-white p-3 shadow-xl shadow-rose-500/10 min-w-[200px]">
                   <div className="mb-2 text-xs font-bold text-slate-800">{d.label}</div>
-                  
+
                   {/* Labels/Badges Row */}
                   <div className="flex flex-wrap gap-1.5 mb-3">
                     {isDangerZone && (
@@ -950,7 +960,7 @@ const HeroCashFlowChart = ({ forecastData }) => {
                       </span>
                     )}
                   </div>
-                  
+
                   {/* Data Values */}
                   <div className="space-y-1.5 text-[11px] border-t border-slate-100 pt-2">
                     <div className="flex items-center justify-between gap-4">
@@ -1048,21 +1058,21 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
 
     // Group transactions by date
     const dailyMap = new Map();
-    
+
     transactions.forEach((tx) => {
       if (isTransferTransaction(tx)) return;
-      
+
       const txDate = new Date(tx.date || tx.createdAt || tx.posted_at);
       if (Number.isNaN(txDate.getTime()) || txDate < thirtyDaysAgo || txDate > now) return;
-      
+
       const dateKey = format(txDate, 'yyyy-MM-dd');
       if (!dailyMap.has(dateKey)) {
         dailyMap.set(dateKey, { income: 0, expenses: 0 });
       }
-      
+
       const dayData = dailyMap.get(dateKey);
       const amount = getTransactionAmountAbs(tx);
-      
+
       if (isCreditTransaction(tx)) {
         dayData.income += amount;
       } else if (isDebitTransaction(tx)) {
@@ -1104,53 +1114,53 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
   // Graph data for Predictive Velocity: Cash flow over last 30 days
   const predictiveVelocityData = useMemo(() => {
     const allTransactions = transactions || [];
-    
+
     const now = new Date();
     now.setHours(23, 59, 59, 999);
     const thirtyDaysAgo = new Date(now);
     thirtyDaysAgo.setDate(now.getDate() - 30);
     thirtyDaysAgo.setHours(0, 0, 0, 0);
-    
+
     // Group transactions by date for last 30 days
     const dailyMap = new Map();
-    
+
     allTransactions.forEach((tx) => {
       if (isTransferTransaction(tx)) return;
-      
+
       const txDate = new Date(tx.date || tx.createdAt || tx.posted_at);
       if (Number.isNaN(txDate.getTime()) || txDate < thirtyDaysAgo || txDate > now) return;
-      
+
       const dateKey = format(txDate, 'yyyy-MM-dd');
       if (!dailyMap.has(dateKey)) {
         dailyMap.set(dateKey, { income: 0, expenses: 0, date: new Date(txDate) });
       }
-      
+
       const dayData = dailyMap.get(dateKey);
       const amount = getTransactionAmountAbs(tx);
-      
+
       if (isCreditTransaction(tx)) {
         dayData.income += amount;
       } else if (isDebitTransaction(tx)) {
         dayData.expenses += amount;
       }
     });
-    
+
     // Generate array for all 30 days (fill missing days with 0)
     const data = [];
     for (let i = 29; i >= 0; i--) {
       const date = new Date(now);
       date.setDate(date.getDate() - i);
       date.setHours(0, 0, 0, 0);
-      
+
       const dateKey = format(date, 'yyyy-MM-dd');
       const dayData = dailyMap.get(dateKey) || { income: 0, expenses: 0, date };
-      
+
       const netCashFlow = dayData.income - dayData.expenses;
-      
+
       // Format date for display
       const dateLabel = format(date, "MMM d");
       const fullDateLabel = format(date, "EEEE, MMM d, yyyy");
-      
+
       data.push({
         day: 30 - i,
         income: dayData.income,
@@ -1165,13 +1175,13 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
         isWeekend: date.getDay() === 0 || date.getDay() === 6
       });
     }
-    
+
     // Debug: Log cash flow summary
     const totalNet = data.reduce((sum, d) => sum + d.netCashFlow, 0);
     const avgDaily = totalNet / 30;
     console.log('🔍 Cash Flow Velocity - Total net cash flow (last 30 days):', formatCurrency(totalNet));
     console.log('🔍 Cash Flow Velocity - Average daily:', formatCurrency(avgDaily));
-    
+
     return data;
   }, [transactions]);
 
@@ -1203,14 +1213,14 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
     const totalNet = last30DaysCashFlow;
     const formatted = formatCurrency(Math.abs(totalNet));
     const isPositive = totalNet >= 0;
-    
-    return isPositive 
+
+    return isPositive
       ? `Net cash flow: +${formatted} over the last 30 days`
       : `Net cash flow: -${formatted} over the last 30 days`;
   }, [last30DaysCashFlow]);
 
   return (
-    <div 
+    <div
       className="relative rounded-[24px] overflow-hidden min-w-0 h-full"
       style={{
         backgroundColor: 'rgba(255, 255, 255, 0.5)',
@@ -1260,7 +1270,7 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
                 Cash Flow (last 30 days)
               </span>
             </div>
-            
+
             {/* Interactive Predictive Velocity Chart with Smart Hover Effects */}
             <div className="h-56 w-full relative -ml-6 mt-4 mb-0">
               {loading ? (
@@ -1274,7 +1284,7 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
                   const minValue = Math.min(...allValues, 0);
                   const maxValue = Math.max(...allValues, 0);
                   const absMax = Math.max(Math.abs(minValue), Math.abs(maxValue));
-                  
+
                   // Normalize data for chart (use absolute value for display, but keep sign for tooltip)
                   const chartData = predictiveVelocityData.map(d => ({
                     ...d,
@@ -1283,7 +1293,7 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
                     // Keep original for tooltip
                     isPositive: d.netCashFlow >= 0
                   }));
-                  
+
                   return (
                     <ResponsiveContainer width="100%" height="100%">
                       <AreaChart
@@ -1296,10 +1306,10 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
                             <stop offset="100%" stopColor="#8B5CF6" stopOpacity={0} />
                           </linearGradient>
                           <filter id="glow">
-                            <feGaussianBlur stdDeviation="3" result="coloredBlur"/>
+                            <feGaussianBlur stdDeviation="3" result="coloredBlur" />
                             <feMerge>
-                              <feMergeNode in="coloredBlur"/>
-                              <feMergeNode in="SourceGraphic"/>
+                              <feMergeNode in="coloredBlur" />
+                              <feMergeNode in="SourceGraphic" />
                             </feMerge>
                           </filter>
                         </defs>
@@ -1328,9 +1338,9 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
                           }}
                           domain={[0, 'dataMax']}
                           stroke="#cbd5e1"
-                          label={{ 
-                            value: 'Cash Flow ($)', 
-                            angle: -90, 
+                          label={{
+                            value: 'Cash Flow ($)',
+                            angle: -90,
                             position: 'insideLeft',
                             style: { textAnchor: 'middle', fontSize: 11, fill: '#64748b', fontWeight: 500 }
                           }}
@@ -1341,7 +1351,7 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
                             if (!active || !payload || !payload.length) return null;
                             const data = payload[0].payload;
                             const isPositive = data.netCashFlow >= 0;
-                            
+
                             return (
                               <div className="rounded-lg border border-purple-200/80 bg-white/98 backdrop-blur-md p-2 shadow-xl shadow-purple-500/20 min-w-[160px] max-w-[200px]">
                                 {/* Date Header */}
@@ -1355,7 +1365,7 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
                                     </span>
                                   )}
                                 </div>
-                                
+
                                 {/* Net Cash Flow */}
                                 <div className="flex items-center gap-1.5 mb-1.5">
                                   <div className={`w-2 h-2 rounded-full ${isPositive ? 'bg-emerald-500' : 'bg-rose-500'}`}></div>
@@ -1363,7 +1373,7 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
                                     {formatCurrency(data.netCashFlow)}
                                   </div>
                                 </div>
-                                
+
                                 {/* Income and Expenses Breakdown */}
                                 <div className="space-y-1 mt-1.5 pt-1.5 border-t border-purple-100">
                                   <div className="flex items-center justify-between">
@@ -1396,10 +1406,10 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
                           strokeWidth={3}
                           fill="url(#predictiveVelocityGradient)"
                           dot={false}
-                          activeDot={{ 
-                            r: 6, 
-                            fill: '#8B5CF6', 
-                            stroke: '#fff', 
+                          activeDot={{
+                            r: 6,
+                            fill: '#8B5CF6',
+                            stroke: '#fff',
                             strokeWidth: 3,
                             filter: 'url(#glow)',
                             style: { transition: 'all 0.3s ease' }
@@ -1416,7 +1426,7 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
                   <div className="text-[10px] text-slate-300">Forecast data will appear here</div>
                 </div>
               )}
-              
+
               {/* Custom scrollbar and tooltip animation styles */}
               <style>{`
                 .custom-scrollbar::-webkit-scrollbar {
@@ -1444,17 +1454,17 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
                 }
               `}</style>
             </div>
-            
+
             {/* Spacer div for spacing after graph */}
             <div style={{ height: '0' }}></div>
-            
+
             <div className="text-xs text-gray-600 -mt-4">
               {last30DaysMessage}
             </div>
-            
+
             {/* Spacer div for spacing */}
             <div style={{ height: '0.5rem' }}></div>
-            
+
             {/* Set a Goal Button */}
             <button
               onClick={() => navigate('/goals')}
@@ -1641,7 +1651,7 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
     thisMonthTransactions.forEach(tx => {
       const status = (tx.status || '').toLowerCase();
       const amount = getTransactionAmountAbs(tx);
-      
+
       if (status === 'rejected' || status === 'declined' || status === 'failed') {
         rejectedCount += 1;
         rejectedAmount += amount;
@@ -1777,9 +1787,9 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
                 const fixedPct =
                   categoryData.totalExpenses > 0
                     ? Math.round(
-                        (categoryData.fixedExpenses / categoryData.totalExpenses) *
-                          100
-                      )
+                      (categoryData.fixedExpenses / categoryData.totalExpenses) *
+                      100
+                    )
                     : 0;
                 const flexiblePct = Math.max(0, 100 - fixedPct);
                 return (
@@ -1841,7 +1851,7 @@ const ByCategory = ({ transactions = [] }) => {
 
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-    
+
     // Filter transactions from last 30 days, exclude transfers
     const recentTx = transactions.filter(tx => {
       const txDate = new Date(tx.date || tx.createdAt);
@@ -1850,22 +1860,22 @@ const ByCategory = ({ transactions = [] }) => {
 
     // Group by category
     const categoryMap = new Map();
-    
+
     recentTx.forEach(tx => {
       const amount = getTransactionAmountAbs(tx);
       let categoryName = tx.category || tx.merchant_category || tx.subcategory || 'Other';
-      
+
       // Normalize category names
       if (Array.isArray(categoryName)) {
         categoryName = categoryName[0] || 'Other';
       }
-      
+
       // Format category name for display
       categoryName = categoryName
         .split(/[_\s]+/)
         .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
         .join(' ');
-      
+
       if (!categoryMap.has(categoryName)) {
         categoryMap.set(categoryName, 0);
       }
@@ -1929,7 +1939,7 @@ const ByCategory = ({ transactions = [] }) => {
 
         {/* Top 3 Categories */}
         {categoryData.length > 0 && (
-           <div className="mt-2 pt-4 border-t border-slate-200">
+          <div className="mt-2 pt-4 border-t border-slate-200">
             <div className="text-xs font-semibold text-slate-600 mb-3">Top 3 Categories</div>
             <div className="space-y-2">
               {categoryData.slice(0, 3).map((item, index) => (
@@ -2040,10 +2050,10 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
             velocityText:
               "High share of income is locked into recurring bills this month.",
             riskLabel: "Risk: Heavy fixed commitments",
-              actionLabel: "Review & reduce bills",
-              actionDetails: `Recurring bills are using about ${Math.round(
-                fixedRatio * 100
-              )}% of your monthly income.`,
+            actionLabel: "Review & reduce bills",
+            actionDetails: `Recurring bills are using about ${Math.round(
+              fixedRatio * 100
+            )}% of your monthly income.`,
           });
         }
       }
@@ -2182,7 +2192,7 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
 
     transactions.forEach((tx) => {
       if (!isCreditTransaction(tx)) return;
-      
+
       const date = new Date(tx.date || tx.createdAt || tx.posted_at);
       if (Number.isNaN(date.getTime()) || date < thirtyDaysAgo) return;
 
@@ -2219,7 +2229,7 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       {/* Left tile under graph */}
-      <div 
+      <div
         className="relative rounded-[24px] overflow-hidden"
         style={{
           backgroundColor: 'rgba(255, 255, 255, 0.5)',
@@ -2245,7 +2255,7 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
 
       {/* Middle column: Dynogress and date picker */}
       <div className="flex flex-col gap-6">
-        <div 
+        <div
           className="relative rounded-[24px] overflow-hidden"
           style={{
             backgroundColor: 'rgba(255, 255, 255, 0.5)',
@@ -2260,44 +2270,44 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
           <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
-        <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-[24px] min-h-[260px]">
-          <CardHeader className="pb-3 px-6 pt-6">
-            <CardTitle className="flex items-center justify-between text-base font-semibold text-gray-600">
-              <span>Top Income Sources</span>
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="px-6 pb-6">
-            {topIncomeSources.length > 0 ? (
-              <div className="space-y-3">
-                <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-                  Last 30 Days
+          <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-[24px] min-h-[260px]">
+            <CardHeader className="pb-3 px-6 pt-6">
+              <CardTitle className="flex items-center justify-between text-base font-semibold text-gray-600">
+                <span>Top Income Sources</span>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="px-6 pb-6">
+              {topIncomeSources.length > 0 ? (
+                <div className="space-y-3">
+                  <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                    Last 30 Days
+                  </div>
+                  <div className="space-y-2">
+                    {topIncomeSources.map((item, index) => (
+                      <div
+                        key={`${item.name}-${index}`}
+                        className="flex items-start justify-between text-[11px] gap-2"
+                      >
+                        <span className="text-slate-500 max-w-[55%] whitespace-normal break-words leading-snug pr-1">
+                          {item.name}
+                        </span>
+                        <span className="font-semibold text-slate-800 text-right whitespace-nowrap">
+                          {formatCurrency(item.amount)} ({item.pct}%)
+                        </span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-                <div className="space-y-2">
-                  {topIncomeSources.map((item, index) => (
-                    <div
-                      key={`${item.name}-${index}`}
-                      className="flex items-start justify-between text-[11px] gap-2"
-                    >
-                      <span className="text-slate-500 max-w-[55%] whitespace-normal break-words leading-snug pr-1">
-                        {item.name}
-                      </span>
-                      <span className="font-semibold text-slate-800 text-right whitespace-nowrap">
-                        {formatCurrency(item.amount)} ({item.pct}%)
-                      </span>
-                    </div>
-                  ))}
+              ) : (
+                <div className="flex items-center justify-center h-40 text-sm text-slate-400">
+                  No income data in last 30 days
                 </div>
-              </div>
-            ) : (
-              <div className="flex items-center justify-center h-40 text-sm text-slate-400">
-                No income data in last 30 days
-              </div>
-            )}
-          </CardContent>
-        </Card>
+              )}
+            </CardContent>
+          </Card>
         </div>
 
-        <div 
+        <div
           className="relative rounded-[24px] overflow-hidden"
           style={{
             backgroundColor: 'rgba(255, 255, 255, 0.5)',
@@ -2319,7 +2329,7 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
       </div>
 
       {/* Right tile under graph */}
-      <div 
+      <div
         className="relative rounded-[24px] overflow-hidden"
         style={{
           backgroundColor: 'rgba(255, 255, 255, 0.5)',
@@ -2345,6 +2355,7 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
 
 export default function NewCashFlow() {
   const { user, isAuthenticated, loading: authLoading } = useAuth();
+  const [forecastPeriod, setForecastPeriod] = useState("half-yearly"); // Default to Half-Yearly
   const [forecastData, setForecastData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -2352,6 +2363,12 @@ export default function NewCashFlow() {
   const { goals, loading: goalsLoading } = useGoals({}, isAuthenticated);
   const { transactions, loading: txLoading } = useTransactions({ limit: 300 }, isAuthenticated);
   const { bills, loading: billsLoading } = useBills({}, isAuthenticated);
+
+  // Define dropdown options
+  const dropdownOptions = useMemo(() => [
+    { value: 'half-yearly', label: 'Half-Yearly' },
+    { value: 'yearly', label: 'Yearly' }
+  ], []);
 
   useEffect(() => {
     if (!isAuthenticated || authLoading) return;
@@ -2362,9 +2379,14 @@ export default function NewCashFlow() {
       setLoading(true);
       setError(null);
       try {
-        const resp = await CashFlowService.getForecast({ period: "weekly" });
+        // Both Half-Yearly and Yearly need monthly granularity
+        const apiPeriod = 'monthly';
+
+        const resp = await CashFlowService.getForecast({ period: apiPeriod });
         if (!canceled) {
-          setForecastData(resp?.data || null);
+          // Inject the *selected* period UI state into data so Chart knows how to filter
+          const data = resp?.data || {};
+          setForecastData({ ...data, period: forecastPeriod });
         }
       } catch (err) {
         if (!canceled) {
@@ -2381,7 +2403,7 @@ export default function NewCashFlow() {
     return () => {
       canceled = true;
     };
-  }, [isAuthenticated, authLoading]);
+  }, [isAuthenticated, authLoading, forecastPeriod]);
 
   if (!isAuthenticated && !authLoading) {
     return (
@@ -2431,28 +2453,28 @@ export default function NewCashFlow() {
           </motion.div>
 
           {/* Cash Flow Page Content Container */}
-          <div 
+          <div
             className="rounded-[24px] border border-gray-200 p-6 shadow-sm"
             style={{
               backgroundColor: 'rgba(107, 114, 128, 0.05)' // Grey with 5% opacity
             }}
           >
             <div className="space-y-8">
-          <CashFlowKPIStripNew forecastData={forecastData} />
+              <CashFlowKPIStripNew forecastData={forecastData} />
 
-          <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] gap-8 items-stretch w-full">
-            <div className="w-full">
-              <GoalsAndSavings
-                goals={goals}
-                transactions={transactions}
-                forecastData={forecastData}
-                bills={bills}
-                loading={goalsLoading || txLoading || billsLoading}
-              />
-            </div>
+              <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] gap-8 items-stretch w-full">
+                <div className="w-full">
+                  <GoalsAndSavings
+                    goals={goals}
+                    transactions={transactions}
+                    forecastData={forecastData}
+                    bills={bills}
+                    loading={goalsLoading || txLoading || billsLoading}
+                  />
+                </div>
 
-            {/* Main Cash Flow Visualization - enhanced glossy effect */}
-                <div 
+                {/* Main Cash Flow Visualization - enhanced glossy effect */}
+                <div
                   className="relative rounded-[24px] overflow-hidden flex flex-col min-h-[520px]"
                   style={{
                     backgroundColor: 'rgba(255, 255, 255, 0.5)',
@@ -2462,36 +2484,47 @@ export default function NewCashFlow() {
                     boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
                   }}
                 >
-              {/* Shiny effect overlay */}
-              <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-              <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+                  {/* Shiny effect overlay */}
+                  <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+                  <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+                  <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
-              <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-[24px] flex flex-col min-h-[520px]">
-                <CardHeader className="pb-2 px-8 pt-8">
-                  <CardTitle className="text-base font-semibold text-gray-600">
-                    Cash Flow Visualization Forecast
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="pt-6 px-4 pb-4 flex-1">
-                  <motion.div
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.5, delay: 0.2 }}
-                    className="h-full min-h-[420px]"
-                  >
-                    <HeroCashFlowChart forecastData={forecastData} />
-                  </motion.div>
-                </CardContent>
-              </Card>
-            </div>
-          </div>
+                  <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-[24px] flex flex-col min-h-[520px]">
+                    <CardHeader className="pb-2 px-8 pt-8">
+                      <div className="flex items-center justify-between">
+                        <CardTitle className="text-base font-semibold text-gray-600">
+                          Cash Flow Visualization Forecast
+                        </CardTitle>
 
-          <DynogressAndImpact
-            forecastData={forecastData}
-            transactions={transactions}
-            bills={bills}
-          />
+                        {/* Forecast Period Dropdown */}
+                        <div className="w-64">
+                          <ModernDropdown
+                            value={forecastPeriod}
+                            onChange={setForecastPeriod}
+                            options={dropdownOptions}
+                          />
+                        </div>
+                      </div>
+                    </CardHeader>
+                    <CardContent className="pt-6 px-4 pb-4 flex-1">
+                      <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ duration: 0.5, delay: 0.2 }}
+                        className="h-full min-h-[420px]"
+                      >
+                        <HeroCashFlowChart forecastData={forecastData} />
+                      </motion.div>
+                    </CardContent>
+                  </Card>
+                </div>
+              </div>
+
+              <DynogressAndImpact
+                forecastData={forecastData}
+                transactions={transactions}
+                bills={bills}
+              />
             </div>
           </div>
         </div>

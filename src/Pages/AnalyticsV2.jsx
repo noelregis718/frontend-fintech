@@ -34,19 +34,232 @@ import { useGoals } from "../hooks/useGoals";
 import { useTransactions } from "../hooks/useTransactions";
 import { useReceipts } from "../hooks/useReceipts";
 import PageWrapper from "../components/layout/PageWrapper";
-import { AlertCircle, Loader2, TrendingUp, PieChart as PieChartIcon, BarChart3, Calendar, FileDown, Store } from "lucide-react";
+import "jspdf-autotable";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  ArrowUpRight,
+  ArrowDownRight,
+  Target,
+  Zap,
+  ShieldCheck,
+  Wallet,
+  Clock,
+  CheckCircle2,
+  Lock,
+  AlertCircle,
+  Loader2,
+  TrendingUp,
+  PieChart as PieChartIcon,
+  BarChart3,
+  Calendar,
+  FileDown,
+  Store
+} from "lucide-react";
 import { format } from "date-fns";
 import DatePicker from "../components/ui/datePicker";
 import jsPDF from "jspdf";
-// Import jspdf-autotable to extend jsPDF prototype
-// Using side-effect import to extend jsPDF
-import "jspdf-autotable";
 
 const formatCurrency = (value) => {
   if (value === null || value === undefined) return "$0";
   const num = Number(value) || 0;
   const sign = num < 0 ? "-" : "";
   return `${sign}$${Math.abs(num).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+};
+
+const formatCurrencyFull = (value) => {
+  if (value === null || value === undefined) return "$0";
+  const num = Number(value) || 0;
+  const sign = num < 0 ? "-" : "";
+  return `${sign}$${Math.abs(num).toLocaleString()}`;
+};
+
+// --- Financial Health Score Components ---
+
+const FinancialHealthScoreHub = ({ score, healthLevel }) => {
+  const getGradientColors = (s) => {
+    // Premium Purple/Indigo spectrum from the image
+    return {
+      primary: "#9333ea", // vibrant purple
+      secondary: "#4f46e5", // indigo
+      accent: "#c084fc" // light violet 
+    };
+  };
+
+  const colors = getGradientColors(score);
+  const size = 300; // Increased size slightly
+  const center = size / 2;
+  const radius = 95;
+  const strokeWidth = 42; // Chunkier ring like the image
+  const circumference = 2 * Math.PI * radius;
+  const strokeDashoffset = circumference - (score / 100) * circumference;
+
+  return (
+    <div className="flex flex-col items-center justify-center relative py-6 px-4">
+      <div className="relative" style={{ width: size, height: size }}>
+        {/* Main 3D Circle SVG */}
+        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="transform -rotate-90 overflow-visible">
+          <defs>
+            {/* Soft Outer Bloom */}
+            <filter id="outerBloom" x="-40%" y="-40%" width="180%" height="180%">
+              <feGaussianBlur stdDeviation="12" result="blur" />
+              <feFlood floodColor={colors.primary} floodOpacity="0.25" result="glow" />
+              <feComposite in="glow" in2="blur" operator="in" />
+              <feComposite in="SourceGraphic" operator="over" />
+            </filter>
+
+            {/* Tubular Volume Gradient */}
+            <linearGradient id="bubbleGradient" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stopColor={colors.accent} />
+              <stop offset="45%" stopColor={colors.primary} />
+              <stop offset="100%" stopColor={colors.secondary} />
+            </linearGradient>
+
+            {/* Specular Highlight (The 'Shine') */}
+            <linearGradient id="shineGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stopColor="white" stopOpacity="0.7" />
+              <stop offset="50%" stopColor="white" stopOpacity="0" />
+            </linearGradient>
+
+            {/* Inner Depth Shadow */}
+            <filter id="innerVolume">
+              <feOffset dx="-4" dy="6" />
+              <feGaussianBlur stdDeviation="8" result="blur" />
+              <feComposite operator="out" in="SourceGraphic" in2="blur" result="inverse" />
+              <feFlood floodColor="#000" floodOpacity="0.4" result="color" />
+              <feComposite operator="in" in="color" in2="inverse" result="shadow" />
+              <feComposite operator="over" in="shadow" in2="SourceGraphic" />
+            </filter>
+          </defs>
+
+          {/* Outer Boundary "Glass Tray" */}
+          <circle
+            cx={center}
+            cy={center}
+            r={radius + (strokeWidth / 2) + 6}
+            fill="rgba(147, 51, 234, 0.05)"
+            stroke="rgba(147, 51, 234, 0.2)"
+            strokeWidth="1"
+            className="drop-shadow-sm"
+          />
+
+          {/* Background Shadow */}
+          <circle
+            cx={center}
+            cy={center}
+            r={radius}
+            fill="none"
+            stroke="rgba(0,0,0,0.06)"
+            strokeWidth={strokeWidth + 4}
+            className="blur-[6px]"
+          />
+
+          {/* The Track (Empty Part of Ring) */}
+          <circle
+            cx={center}
+            cy={center}
+            r={radius}
+            fill="none"
+            stroke="#f8fafc"
+            strokeWidth={strokeWidth}
+          />
+
+          {/* The Progress Bubble (The Donut) */}
+          <motion.circle
+            cx={center}
+            cy={center}
+            r={radius}
+            fill="none"
+            stroke="url(#bubbleGradient)"
+            strokeWidth={strokeWidth}
+            strokeDasharray={circumference}
+            initial={{ strokeDashoffset: circumference }}
+            animate={{ strokeDashoffset }}
+            transition={{ duration: 2.2, ease: [0.34, 1.56, 0.64, 1] }} // Spring-y feel
+            strokeLinecap="round"
+            filter="url(#innerVolume)"
+          />
+
+          {/* Top Edge Specular Shine */}
+          <motion.circle
+            cx={center}
+            cy={center}
+            r={radius - 12}
+            fill="none"
+            stroke="white"
+            strokeWidth="3"
+            strokeDasharray={circumference * 0.25}
+            strokeDashoffset={circumference * 0.1}
+            className="opacity-40"
+            strokeLinecap="round"
+          />
+
+          {/* Radial Inner Separator Ring */}
+          <circle
+            cx={center}
+            cy={center}
+            r={radius - (strokeWidth / 2) - 8}
+            fill="white"
+            stroke="#f1f5f9"
+            strokeWidth="1"
+            className="shadow-sm"
+          />
+        </svg>
+
+        {/* Center Score Display */}
+        <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 1, duration: 0.8 }}
+            className="flex flex-col items-center"
+          >
+            <div className="flex flex-col items-center mb-0">
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-tight leading-tight">
+                Financial Health
+              </span>
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-tight leading-tight">
+                Score:
+              </span>
+            </div>
+            <span className="text-[60px] font-black text-slate-900 leading-none tracking-tight">
+              {score}
+            </span>
+          </motion.div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const KPITile = ({ title, value, subValue, icon: Icon, color, trend, iconBg }) => {
+  return (
+    <div className="relative p-4 rounded-3xl group overflow-hidden transition-all duration-300 hover:translate-y-[-2px] hover:shadow-xl"
+      style={{
+        backgroundColor: 'rgba(255, 255, 255, 0.7)',
+        border: '1px solid rgba(255, 255, 255, 0.4)',
+        boxShadow: '0 10px 30px -10px rgba(0,0,0,0.05)'
+      }}>
+      <div className="absolute top-0 right-0 w-20 h-20 bg-gradient-to-br from-white/20 to-transparent rounded-bl-full pointer-events-none" />
+
+      <div className="flex justify-between items-start mb-2 relative z-10">
+        <div className={`p-2 rounded-2xl ${iconBg} shadow-sm group-hover:scale-110 transition-transform duration-300`}>
+          <Icon className={`w-4 h-4 ${color}`} />
+        </div>
+        {trend && (
+          <span className={`flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full ${trend > 0 ? 'bg-emerald-100 text-emerald-600' : 'bg-rose-100 text-rose-600'}`}>
+            {trend > 0 ? <ArrowUpRight className="w-2.5 h-2.5" /> : <ArrowDownRight className="w-2.5 h-2.5" />}
+            {Math.abs(trend)}%
+          </span>
+        )}
+      </div>
+
+      <div className="space-y-0 relative z-10">
+        <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{title}</h3>
+        <div className="text-xl font-black text-slate-900 tracking-tight">{value}</div>
+        <div className="text-[9px] font-medium text-slate-400">{subValue}</div>
+      </div>
+    </div>
+  );
 };
 
 // Map 0–1 ratio to heat color from green → yellow → red
@@ -83,9 +296,9 @@ const CategoryPieChart = ({ transactions }) => {
       name: name.charAt(0).toUpperCase() + name.slice(1),
       value: Math.round(value),
     }));
-    
+
     const total = allCategories.reduce((sum, item) => sum + item.value, 0);
-    
+
     // Filter categories that are more than 5% of total
     const filteredCategories = allCategories.filter((item) => {
       const percentage = (item.value / total) * 100;
@@ -93,7 +306,7 @@ const CategoryPieChart = ({ transactions }) => {
     });
 
     const colors = ["#3B82F6", "#8B5CF6", "#EC4899", "#F59E0B", "#10B981", "#6366F1", "#EF4444", "#14B8A6"];
-    
+
     return filteredCategories
       .map((item, index) => ({
         ...item,
@@ -704,15 +917,15 @@ const TimeTrendLineChart = ({ transactions }) => {
             <ResponsiveContainer width="100%" height={300}>
               <LineChart data={trendData} margin={{ bottom: 40, left: 20 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                <XAxis 
-                  dataKey="month" 
-                  stroke="#6b7280" 
+                <XAxis
+                  dataKey="month"
+                  stroke="#6b7280"
                   fontSize={12}
                   tick={{ dy: 15 }}
                 />
-                <YAxis 
-                  stroke="#6b7280" 
-                  fontSize={12} 
+                <YAxis
+                  stroke="#6b7280"
+                  fontSize={12}
                   tickFormatter={(value) => `$${value}`}
                   tick={{ dx: -10 }}
                 />
@@ -878,18 +1091,16 @@ const MerchantAnalysis = ({ transactions }) => {
             <div className="inline-flex rounded-full bg-gray-100 p-0.5 text-xs">
               <button
                 type="button"
-                className={`px-3 py-1 rounded-full ${
-                  timeRange === "30d" ? "bg-white text-gray-900 shadow-sm" : "text-gray-600"
-                }`}
+                className={`px-3 py-1 rounded-full ${timeRange === "30d" ? "bg-white text-gray-900 shadow-sm" : "text-gray-600"
+                  }`}
                 onClick={() => setTimeRange("30d")}
               >
                 Last 30 days
               </button>
               <button
                 type="button"
-                className={`px-3 py-1 rounded-full ${
-                  timeRange === "7d" ? "bg-white text-gray-900 shadow-sm" : "text-gray-600"
-                }`}
+                className={`px-3 py-1 rounded-full ${timeRange === "7d" ? "bg-white text-gray-900 shadow-sm" : "text-gray-600"
+                  }`}
                 onClick={() => setTimeRange("7d")}
               >
                 Last 7 days
@@ -925,9 +1136,8 @@ const MerchantAnalysis = ({ transactions }) => {
                     <div className="flex-1 relative h-7">
                       <div className="absolute inset-y-0 left-0 right-0 rounded-full bg-gray-100" />
                       <div
-                        className={`absolute inset-y-0 left-0 rounded-full ${
-                          index % 2 === 0 ? "bg-orange-500" : "bg-teal-600"
-                        }`}
+                        className={`absolute inset-y-0 left-0 rounded-full ${index % 2 === 0 ? "bg-orange-500" : "bg-teal-600"
+                          }`}
                         style={{ width: `${Math.max(5, m.ratio * 100)}%` }}
                       />
                     </div>
@@ -959,18 +1169,16 @@ const MerchantAnalysis = ({ transactions }) => {
               <div className="inline-flex rounded-full bg-gray-100 p-0.5 text-xs">
                 <button
                   type="button"
-                  className={`px-3 py-1 rounded-full ${
-                    modalTimeRange === "30d" ? "bg-white text-gray-900 shadow-sm" : "text-gray-600"
-                  }`}
+                  className={`px-3 py-1 rounded-full ${modalTimeRange === "30d" ? "bg-white text-gray-900 shadow-sm" : "text-gray-600"
+                    }`}
                   onClick={() => setModalTimeRange("30d")}
                 >
                   Last 30 days
                 </button>
                 <button
                   type="button"
-                  className={`px-3 py-1 rounded-full ${
-                    modalTimeRange === "7d" ? "bg-white text-gray-900 shadow-sm" : "text-gray-600"
-                  }`}
+                  className={`px-3 py-1 rounded-full ${modalTimeRange === "7d" ? "bg-white text-gray-900 shadow-sm" : "text-gray-600"
+                    }`}
                   onClick={() => setModalTimeRange("7d")}
                 >
                   Last 7 days
@@ -1152,7 +1360,7 @@ const CustomReportBuilder = ({ transactions }) => {
   // Filter transactions based on date range and selected categories
   const filteredTransactions = useMemo(() => {
     if (!transactions || transactions.length === 0) return [];
-    
+
     let filtered = [...transactions];
 
     // Filter by date range
@@ -1191,7 +1399,7 @@ const CustomReportBuilder = ({ transactions }) => {
     filteredTransactions.forEach((tx) => {
       const amount = Math.abs(Number(tx.amount) || 0);
       const type = String(tx.type || tx.transaction_type || "").toLowerCase();
-      
+
       if (type === "income" || type === "credit" || (amount > 0 && type !== "debit" && type !== "expense")) {
         totalIncome += amount;
       } else {
@@ -1310,7 +1518,7 @@ const CustomReportBuilder = ({ transactions }) => {
         const amount = Number(tx.amount) || 0;
         const type = String(tx.type || tx.transaction_type || "").toLowerCase();
         const isIncome = type === "income" || type === "credit" || (amount > 0 && type !== "debit" && type !== "expense");
-        
+
         return [
           formatDate(tx.date || tx.createdAt || tx.transaction_date),
           tx.merchant || tx.merchant_name || tx.description || "N/A",
@@ -1401,7 +1609,7 @@ const CustomReportBuilder = ({ transactions }) => {
 
       // Save PDF
       doc.save(filename);
-      
+
       setIsExporting(false);
     } catch (error) {
       console.error("Error generating PDF:", error);
@@ -1478,8 +1686,8 @@ const CustomReportBuilder = ({ transactions }) => {
               </div>
             </div>
             <div className="flex gap-2 pt-10">
-              <Button 
-                onClick={handleExport} 
+              <Button
+                onClick={handleExport}
                 className="flex-1"
                 disabled={isExporting || !dateRange.start || !dateRange.end}
               >
@@ -1508,7 +1716,7 @@ const VoronoiSpendCard = ({ spending, transactions }) => {
   const [voronoiData, setVoronoiData] = useState([]);
   const [hoveredCell, setHoveredCell] = useState(null);
   const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 });
-  
+
   const categoryData = useMemo(() => {
     const data = transactions && Array.isArray(transactions) ? transactions : (spending && Array.isArray(spending) ? spending : []);
     if (!data || data.length === 0) return [];
@@ -1517,7 +1725,7 @@ const VoronoiSpendCard = ({ spending, transactions }) => {
     data.forEach((item) => {
       const amount = Math.abs(Number(item.amount ?? item.total ?? 0));
       const category = item.category || item.personal_finance_category?.primary || item.name || "Other";
-      
+
       if (!categoryTotals[category]) {
         categoryTotals[category] = { total: 0, count: 0 };
       }
@@ -1534,11 +1742,11 @@ const VoronoiSpendCard = ({ spending, transactions }) => {
 
   const voronoiPoints = useMemo(() => {
     if (categoryData.length === 0) return [];
-    
+
     const maxAmount = Math.max(...categoryData.map(d => d.amount));
     const width = 700;
     const height = 300;
-    
+
     return categoryData.map((d, i) => ({
       x: (width / (categoryData.length + 1)) * (i + 1) + (Math.random() - 0.5) * 50,
       y: height / 2 + (Math.random() - 0.5) * 100,
@@ -1558,16 +1766,16 @@ const VoronoiSpendCard = ({ spending, transactions }) => {
       const width = 700;
       const height = 300;
       const bounds = [0, 0, width, height];
-      
+
       const points = voronoiPoints.map(d => [d.x, d.y]);
       const delaunay = Delaunay.from(points);
       const voronoi = delaunay.voronoi(bounds);
-      
+
       const voronoiCells = voronoiPoints.map((d, i) => ({
         ...d,
         path: voronoi.renderCell(i),
       }));
-      
+
       setVoronoiData(voronoiCells);
     } catch (err) {
       console.error("Error generating Voronoi diagram:", err);
@@ -1578,11 +1786,11 @@ const VoronoiSpendCard = ({ spending, transactions }) => {
   const getColorFromIntensity = (intensity) => {
     const lightPurple = [200, 191, 253];
     const darkPurple = [88, 28, 135];
-    
+
     const r = Math.round(lightPurple[0] + (darkPurple[0] - lightPurple[0]) * intensity);
     const g = Math.round(lightPurple[1] + (darkPurple[1] - lightPurple[1]) * intensity);
     const b = Math.round(lightPurple[2] + (darkPurple[2] - lightPurple[2]) * intensity);
-    
+
     return `rgb(${r}, ${g}, ${b})`;
   };
 
@@ -1620,10 +1828,10 @@ const VoronoiSpendCard = ({ spending, transactions }) => {
             </div>
           ) : (
             <div className="relative">
-              <svg 
-                width={700} 
-                height={300} 
-                viewBox="0 0 700 300" 
+              <svg
+                width={700}
+                height={300}
+                viewBox="0 0 700 300"
                 className="w-full h-full"
                 onMouseMove={(e) => {
                   const rect = e.currentTarget.getBoundingClientRect();
@@ -1649,7 +1857,7 @@ const VoronoiSpendCard = ({ spending, transactions }) => {
                   </g>
                 ))}
               </svg>
-              
+
               {hoveredCell !== null && voronoiData[hoveredCell] && (
                 <div
                   className="absolute z-10 bg-white border border-slate-200 rounded-lg p-3 shadow-lg pointer-events-none"
@@ -1672,7 +1880,7 @@ const VoronoiSpendCard = ({ spending, transactions }) => {
               )}
             </div>
           )}
-          
+
           <div className="mt-4">
             <div className="text-xs font-semibold text-slate-600 mb-2">Spending Breakdown:</div>
             <div className="flex flex-wrap gap-2">
@@ -1707,12 +1915,12 @@ const ScatterInsightsCard = ({ transactions }) => {
     return transactions.map((tx) => {
       const date = new Date(tx.date || tx.posted_at || tx.created_at);
       const amount = Math.abs(Number(tx.amount || 0));
-      
+
       const daysSince = Math.floor((Date.now() - date.getTime()) / (1000 * 60 * 60 * 24));
       const category = tx.category || tx.merchant_name || 'Other';
       const baseValue = amount;
       const valueScore = baseValue * (1 / (1 + daysSince * 0.1));
-      
+
       return {
         x: daysSince,
         y: valueScore,
@@ -1758,39 +1966,36 @@ const ScatterInsightsCard = ({ transactions }) => {
                 {viewMode === 'scatter' ? 'Scatter Diagram' : 'Report Builder'}
               </CardTitle>
               <p className="mt-1 text-xs text-slate-500">
-                {viewMode === 'scatter' 
-                  ? 'Days since Transaction vs. Long-term Values' 
+                {viewMode === 'scatter'
+                  ? 'Days since Transaction vs. Long-term Values'
                   : 'Create custom financial reports with filters and export'}
               </p>
             </div>
             <div className="relative inline-flex items-center bg-slate-100 rounded-lg p-1 gap-1">
               <span
-                className={`absolute h-[calc(100%-8px)] bg-purple-600 rounded-md shadow-sm transition-all duration-300 ease-in-out ${
-                  viewMode === 'scatter' 
-                    ? 'left-1' 
-                    : 'left-[calc(50%+4px)]'
-                }`}
+                className={`absolute h-[calc(100%-8px)] bg-purple-600 rounded-md shadow-sm transition-all duration-300 ease-in-out ${viewMode === 'scatter'
+                  ? 'left-1'
+                  : 'left-[calc(50%+4px)]'
+                  }`}
                 style={{
                   width: 'calc(50% - 6px)'
                 }}
               />
               <button
                 onClick={() => setViewMode('scatter')}
-                className={`relative w-[120px] px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-300 ease-in-out z-10 whitespace-nowrap text-center ${
-                  viewMode === 'scatter'
-                    ? 'text-white'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
+                className={`relative w-[120px] px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-300 ease-in-out z-10 whitespace-nowrap text-center ${viewMode === 'scatter'
+                  ? 'text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+                  }`}
               >
                 Scatter
               </button>
               <button
                 onClick={() => setViewMode('report')}
-                className={`relative w-[120px] px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-300 ease-in-out z-10 whitespace-nowrap text-center ${
-                  viewMode === 'report'
-                    ? 'text-white'
-                    : 'text-slate-600 hover:text-slate-900'
-                }`}
+                className={`relative w-[120px] px-3 py-1.5 text-xs font-medium rounded-md transition-colors duration-300 ease-in-out z-10 whitespace-nowrap text-center ${viewMode === 'report'
+                  ? 'text-white'
+                  : 'text-slate-600 hover:text-slate-900'
+                  }`}
               >
                 Report Builder
               </button>
@@ -1880,6 +2085,7 @@ export default function AnalyticsV2() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [period, setPeriod] = useState("monthly");
+  const [forecastData, setForecastData] = useState(null);
 
   const { bills } = useBills({}, isAuthenticated);
   const { goals } = useGoals({}, isAuthenticated);
@@ -1895,10 +2101,14 @@ export default function AnalyticsV2() {
       setLoading(true);
       setError(null);
       try {
-        const spendingRes = await AnalyticsService.getSpendingAnalytics({ period });
+        const [spendingRes, forecastRes] = await Promise.all([
+          AnalyticsService.getSpendingAnalytics({ period }),
+          CashFlowService.getForecast({ period: 'monthly' })
+        ]);
 
         if (canceled) return;
         setSpending(spendingRes?.data?.data || spendingRes?.data || null);
+        setForecastData(forecastRes?.data?.data || forecastRes?.data || null);
       } catch (err) {
         if (canceled) return;
         console.error("AnalyticsV2: error loading analytics", err);
@@ -1925,6 +2135,65 @@ export default function AnalyticsV2() {
     }));
     return [...(transactions || []), ...fromReceipts];
   }, [transactions, receipts]);
+
+  // --- Financial Health Calculations ---
+  const financialMetrics = useMemo(() => {
+    // 1. Net Cash Flow
+    const baseForecast = forecastData?.forecasts?.base || {};
+    const summary = baseForecast.summary || forecastData?.summary || {};
+    const netCashFlow = Number(summary.netCashFlow ?? summary.net_change ?? 0);
+
+    // 2. Savings Rate & Budget Adherence
+    // Use the combined transactions + receipts for more accuracy
+    const txs = transactionsForScatter || [];
+
+    let monthlyIncome = 0;
+    let monthlyExpenses = 0;
+
+    txs.forEach(tx => {
+      const amount = Number(tx.amount || 0);
+      // Logic from transactionClassification: 
+      // Negative amount is usually income (credit), Positive is expense (debit)
+      // EXCEPT for receipts which are force-negated in transactionsForScatter but should be treated as expenses
+      if (tx.id?.startsWith('receipt_')) {
+        monthlyExpenses += Math.abs(amount);
+      } else if (amount < 0) {
+        monthlyIncome += Math.abs(amount);
+      } else {
+        monthlyExpenses += amount;
+      }
+    });
+
+    const savingsAmount = Math.max(0, monthlyIncome - monthlyExpenses);
+    const savingsRate = monthlyIncome > 0 ? Math.round((savingsAmount / monthlyIncome) * 100) : 0;
+
+    // 3. Budget Adherence (against bills)
+    const fixedCosts = (bills || []).reduce((sum, b) => sum + (Number(b.amount) || 0), 0);
+    const budgetUtilization = fixedCosts > 0 ? Math.min(Math.round((monthlyExpenses / fixedCosts) * 100), 100) : 0;
+
+    // 4. Runway / Cushion
+    const runwayDays = Number(baseForecast?.runway?.runwayDays ?? forecastData?.runwayDays ?? 0);
+
+    // Health Score Logic (same as BudgetDashboard)
+    const expenseRatio = monthlyIncome > 0 ? (monthlyExpenses / monthlyIncome) * 100 : 0;
+    let expenseScore = expenseRatio <= 50 ? 40 : expenseRatio <= 70 ? 30 : expenseRatio <= 90 ? 20 : expenseRatio <= 100 ? 10 : 0;
+    let savingsScore = savingsRate >= 20 ? 30 : savingsRate >= 15 ? 25 : savingsRate >= 10 ? 20 : savingsRate >= 5 ? 15 : savingsRate > 0 ? 10 : 0;
+    let budgetScore = budgetUtilization <= 80 ? 20 : budgetUtilization <= 90 ? 18 : budgetUtilization <= 100 ? 15 : budgetUtilization <= 110 ? 10 : 10; // min 10
+    let emergencyFundScore = runwayDays >= 90 ? 10 : runwayDays >= 60 ? 8 : runwayDays >= 30 ? 5 : 0;
+
+    const totalScore = expenseScore + savingsScore + budgetScore + emergencyFundScore;
+    const roundedScore = Math.round(Math.max(0, Math.min(100, totalScore)));
+    const healthLevel = roundedScore >= 80 ? 'Excellent' : roundedScore >= 65 ? 'Good' : roundedScore >= 50 ? 'Fair' : 'Poor';
+
+    return {
+      netCashFlow,
+      savingsRate,
+      budgetUtilization,
+      runwayDays,
+      score: roundedScore,
+      healthLevel
+    };
+  }, [transactionsForScatter, forecastData, bills]);
 
   if (!isAuthenticated && !authLoading) {
     return (
@@ -1955,7 +2224,7 @@ export default function AnalyticsV2() {
       </div>
 
       {/* Main Content Container */}
-      <div 
+      <div
         className="rounded-[24px] border border-gray-200 p-6 shadow-sm"
         style={{
           backgroundColor: 'rgba(107, 114, 128, 0.05)' // Grey with 5% opacity
@@ -1978,6 +2247,57 @@ export default function AnalyticsV2() {
             </div>
           ) : (
             <>
+              {/* --- New Financial Health Hub & KPIs --- */}
+              <div className="mb-10">
+                <div className="grid grid-cols-1 xl:grid-cols-[1.3fr_2fr] gap-6 items-center">
+                  {/* Left: Score Hub (No background card) */}
+                  <div className="relative flex items-center justify-center">
+                    <FinancialHealthScoreHub
+                      score={financialMetrics.score}
+                      healthLevel={financialMetrics.healthLevel}
+                    />
+                  </div>
+
+                  {/* Right: 4 Tiles Grid */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <KPITile
+                      title="Net Cash Flow"
+                      value={formatCurrencyFull(financialMetrics.netCashFlow)}
+                      subValue="Monthly Forecast"
+                      icon={Zap}
+                      color="text-orange-500"
+                      iconBg="bg-orange-500/10"
+                      trend={12}
+                    />
+                    <KPITile
+                      title="Savings Rate"
+                      value={`${financialMetrics.savingsRate}%`}
+                      subValue={`${formatCurrencyFull(Math.max(0, Math.round(financialMetrics.netCashFlow * 0.2)))} Targeted`}
+                      icon={Target}
+                      color="text-purple-500"
+                      iconBg="bg-purple-500/10"
+                      trend={5}
+                    />
+                    <KPITile
+                      title="Budget Status"
+                      value={`${financialMetrics.budgetUtilization}%`}
+                      subValue="Limit Utilization"
+                      icon={ShieldCheck}
+                      color="text-blue-500"
+                      iconBg="bg-blue-500/10"
+                    />
+                    <KPITile
+                      title="Cushion Days"
+                      value={`${financialMetrics.runwayDays} Days`}
+                      subValue="Financial Security"
+                      icon={Clock}
+                      color="text-emerald-500"
+                      iconBg="bg-emerald-500/10"
+                    />
+                  </div>
+                </div>
+              </div>
+
               {/* 2-Column: Category Pie Chart | Time Trend Line Chart */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <CategoryPieChart transactions={transactionsForScatter} />
