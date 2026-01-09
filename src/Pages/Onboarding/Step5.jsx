@@ -468,6 +468,21 @@ export default function OnboardingStep5() {
             </div>
             <button 
               onClick={async () => {
+                try {
+                  // Save allocations to backend (NEW - enables AI budget generation)
+                  await userService.updateProfile({
+                    savingsStrategy: '50/30/20',
+                    budgetPreference: 'ai-powered',
+                    budgetingMethod: 'percentage',
+                    defaultAllocations: allocations
+                  });
+                  
+                  console.log('Allocations saved to backend:', allocations);
+                } catch (error) {
+                  console.error('Error saving allocations:', error);
+                  // Continue anyway - data is in localStorage
+                }
+                
                 if (user) {
                   await trackOnboardingProgress('step6', user, false);
                 }
