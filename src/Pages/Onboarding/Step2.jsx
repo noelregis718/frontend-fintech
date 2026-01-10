@@ -59,24 +59,48 @@ export default function OnboardingStep2() {
     checkProgress();
   }, [isAuthenticated, user, navigate]);
 
-  // Save income data to localStorage when continue is clicked
+  // Save income data to backend AND localStorage when continue is clicked
   const handleContinue = async () => {
     // Convert income string to number (remove commas and dollar signs)
     const incomeValue = parseFloat(monthlyIncome.replace(/[,$]/g, ''));
     
-    // Store income data in localStorage
+    // Map risk to backend format
+    const riskMapping = {
+      'Conservative – Safety first': 'low',
+      'Moderate – Balanced approach': 'medium',
+      'Aggressive – Higher risk, higher reward': 'high'
+    };
+    
+    // Map pay frequency to backend format
+    const payFreqMapping = {
+      'Weekly': 'weekly',
+      'Bi-Weekly': 'bi-weekly',
+      'Monthly': 'monthly',
+      'Semi-Monthly': 'semi-monthly'
+    };
+    
     const incomeData = {
       monthlyIncome: incomeValue,
-      payFrequency: payFrequency,
-      riskTolerance: risk,
+      payFrequency: payFreqMapping[payFrequency] || 'bi-weekly',
+      riskTolerance: riskMapping[risk] || 'medium',
       timestamp: new Date().toISOString()
     };
     
     try {
+      // Save to localStorage (backward compatibility)
       localStorage.setItem('ankfin_user_income', JSON.stringify(incomeData));
-      console.log('Income data saved:', incomeData);
+      
+      // Save to backend (NEW - persists across devices)
+      await userService.updateProfile({
+        monthlyIncome: incomeValue,
+        payFrequency: incomeData.payFrequency,
+        riskTolerance: incomeData.riskTolerance
+      });
+      
+      console.log('Income data saved to backend:', incomeData);
     } catch (error) {
       console.error('Error saving income data:', error);
+      // Continue anyway - data is in localStorage
     }
     
     // Track progress before navigating
