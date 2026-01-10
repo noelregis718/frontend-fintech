@@ -94,6 +94,13 @@ class UserService {
         if (typeof prefs.notifications === 'boolean') prefsClean.notifications = prefs.notifications;
         if (prefs.theme) prefsClean.theme = String(prefs.theme);
         if (Object.keys(prefsClean).length > 0) payload.preferences = prefsClean;
+
+        // New Preference Fields
+        if (profileData.payFrequency) payload.payFrequency = profileData.payFrequency;
+        if (profileData.savingsStrategy) payload.savingsStrategy = profileData.savingsStrategy;
+        if (profileData.budgetPreference) payload.budgetPreference = profileData.budgetPreference;
+        if (profileData.budgetingMethod) payload.budgetingMethod = profileData.budgetingMethod;
+        if (profileData.defaultAllocations) payload.defaultAllocations = profileData.defaultAllocations;
       }
 
       console.log('🔄 UserService: Sending profile update payload:', JSON.stringify(payload, null, 2));

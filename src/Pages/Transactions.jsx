@@ -315,6 +315,16 @@ export default function TransactionsPage() {
                                   Split
                                 </Badge>
                               )}
+                              {tx.isRefund && (
+                                <Badge variant="outline" className="text-xs bg-orange-50 text-orange-700">
+                                  Refund
+                                </Badge>
+                              )}
+                              {tx.incomeType && tx.type === 'credit' && (
+                                <Badge variant="outline" className="text-xs bg-green-50 text-green-700">
+                                  {tx.incomeType.replace(/_/g, ' ')}
+                                </Badge>
+                              )}
                             </div>
                           </TableCell>
                           <TableCell>

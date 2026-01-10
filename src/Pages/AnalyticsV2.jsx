@@ -18,10 +18,15 @@ import {
   ZAxis,
   Treemap,
   LabelList,
+  AreaChart,
+  Area,
 } from "recharts";
 import { Chart, ChartTooltip, ChartTooltipContent } from "../components/ui/scatter-chart";
 import * as d3 from "d3";
 import { Delaunay } from "d3-delaunay";
+import { ParentSize } from '@visx/responsive';
+import { TreemapChart } from "../components/ui/treemap-chart";
+import { isCreditTransaction } from "../utils/transactionClassification";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
@@ -53,7 +58,8 @@ import {
   BarChart3,
   Calendar,
   FileDown,
-  Store
+  Store,
+  RotateCcw
 } from "lucide-react";
 import { format } from "date-fns";
 import DatePicker from "../components/ui/datePicker";
@@ -77,24 +83,43 @@ const formatCurrencyFull = (value) => {
 
 const FinancialHealthScoreHub = ({ score, healthLevel }) => {
   const getGradientColors = (s) => {
-    // Premium Purple/Indigo spectrum from the image
-    return {
-      primary: "#9333ea", // vibrant purple
-      secondary: "#4f46e5", // indigo
-      accent: "#c084fc" // light violet 
-    };
+    if (s < 50) {
+      // Critical Red Palette
+      return {
+        primary: "#ef4444",   // Red-500
+        secondary: "#991b1b", // Red-800
+        accent: "#f87171",    // Red-400
+        glow: "rgba(239, 68, 68, 0.25)"
+      };
+    } else if (s < 75) {
+      // Cautionary Amber/Orange Palette
+      return {
+        primary: "#f59e0b",   // Amber-500
+        secondary: "#b45309", // Amber-700
+        accent: "#fbbf24",    // Amber-400
+        glow: "rgba(245, 158, 11, 0.25)"
+      };
+    } else {
+      // Optimal Emerald Green Palette
+      return {
+        primary: "#10b981",   // Emerald-500
+        secondary: "#065f46", // Emerald-800
+        accent: "#34d399",    // Emerald-400
+        glow: "rgba(16, 185, 129, 0.25)"
+      };
+    }
   };
 
   const colors = getGradientColors(score);
-  const size = 300; // Increased size slightly
+  const size = 380; // Slightly smaller from 420
   const center = size / 2;
-  const radius = 95;
-  const strokeWidth = 42; // Chunkier ring like the image
+  const radius = 125; // Adjusted radius to match size
+  const strokeWidth = 44; // Adjusted stroke width
   const circumference = 2 * Math.PI * radius;
   const strokeDashoffset = circumference - (score / 100) * circumference;
 
   return (
-    <div className="flex flex-col items-center justify-center relative py-6 px-4">
+    <div className="flex flex-col items-center justify-center relative pb-6 pt-0 px-4">
       <div className="relative" style={{ width: size, height: size }}>
         {/* Main 3D Circle SVG */}
         <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="transform -rotate-90 overflow-visible">
@@ -136,8 +161,8 @@ const FinancialHealthScoreHub = ({ score, healthLevel }) => {
             cx={center}
             cy={center}
             r={radius + (strokeWidth / 2) + 6}
-            fill="rgba(147, 51, 234, 0.05)"
-            stroke="rgba(147, 51, 234, 0.2)"
+            fill={`${colors.primary}0D`} // 0D = 5% opacity
+            stroke={`${colors.primary}33`} // 33 = 20% opacity
             strokeWidth="1"
             className="drop-shadow-sm"
           />
@@ -214,16 +239,25 @@ const FinancialHealthScoreHub = ({ score, healthLevel }) => {
             className="flex flex-col items-center"
           >
             <div className="flex flex-col items-center mb-0">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-tight leading-tight">
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-tight leading-tight">
                 Financial Health
               </span>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-tight leading-tight">
+              <span className="text-[11px] font-bold text-slate-400 uppercase tracking-tight leading-tight">
                 Score:
               </span>
             </div>
-            <span className="text-[60px] font-black text-slate-900 leading-none tracking-tight">
+            <span className="text-[80px] font-black text-slate-900 leading-none tracking-tight">
               {score}
             </span>
+            <motion.div
+              initial={{ opacity: 0, scale: 0.8 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ delay: 1.5 }}
+              className="mt-1 px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest text-white shadow-sm"
+              style={{ backgroundColor: colors.primary }}
+            >
+              {healthLevel}
+            </motion.div>
           </motion.div>
         </div>
       </div>
@@ -231,32 +265,61 @@ const FinancialHealthScoreHub = ({ score, healthLevel }) => {
   );
 };
 
-const KPITile = ({ title, value, subValue, icon: Icon, color, trend, iconBg }) => {
+const KPITile = ({ title, value, subValue, icon: Icon, color, trend, iconBg, chartData, chartColor }) => {
   return (
-    <div className="relative p-4 rounded-3xl group overflow-hidden transition-all duration-300 hover:translate-y-[-2px] hover:shadow-xl"
+    <div className="relative p-3 rounded-2xl group overflow-hidden transition-all duration-300 hover:translate-y-[-2px] hover:shadow-lg flex items-center justify-between min-h-[100px]"
       style={{
         backgroundColor: 'rgba(255, 255, 255, 0.7)',
         border: '1px solid rgba(255, 255, 255, 0.4)',
-        boxShadow: '0 10px 30px -10px rgba(0,0,0,0.05)'
+        boxShadow: '0 8px 24px -10px rgba(0,0,0,0.04)'
       }}>
       <div className="absolute top-0 right-0 w-20 h-20 bg-gradient-to-br from-white/20 to-transparent rounded-bl-full pointer-events-none" />
 
-      <div className="flex justify-between items-start mb-2 relative z-10">
-        <div className={`p-2 rounded-2xl ${iconBg} shadow-sm group-hover:scale-110 transition-transform duration-300`}>
-          <Icon className={`w-4 h-4 ${color}`} />
+      <div className="relative z-10 flex-1 space-y-1">
+        <div className="flex items-center gap-2">
+          <div className={`p-1.5 rounded-xl ${iconBg} shadow-sm group-hover:scale-110 transition-transform duration-300`}>
+            <Icon className={`w-3.5 h-3.5 ${color}`} />
+          </div>
+          <h3 className="text-[9px] font-bold text-slate-500 uppercase tracking-wider">{title}</h3>
         </div>
-        {trend && (
-          <span className={`flex items-center gap-1 text-[9px] font-bold px-1.5 py-0.5 rounded-full ${trend > 0 ? 'bg-emerald-100 text-emerald-600' : 'bg-rose-100 text-rose-600'}`}>
-            {trend > 0 ? <ArrowUpRight className="w-2.5 h-2.5" /> : <ArrowDownRight className="w-2.5 h-2.5" />}
-            {Math.abs(trend)}%
-          </span>
-        )}
+
+        <div className="space-y-0.5">
+          <div className="text-xl font-black text-slate-900 tracking-tight flex items-baseline gap-1.5">
+            {value}
+            {trend && (
+              <span className={`flex items-center gap-0.5 text-[8px] font-bold px-1 py-0.5 rounded-full ${trend > 0 ? 'bg-emerald-100 text-emerald-600' : 'bg-rose-100 text-rose-600'}`}>
+                {trend > 0 ? <ArrowUpRight className="w-2 h-2" /> : <ArrowDownRight className="w-2 h-2" />}
+                {Math.abs(trend)}%
+              </span>
+            )}
+          </div>
+          <div className="text-[8px] font-medium text-slate-400">{subValue}</div>
+        </div>
       </div>
 
-      <div className="space-y-0 relative z-10">
-        <h3 className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">{title}</h3>
-        <div className="text-xl font-black text-slate-900 tracking-tight">{value}</div>
-        <div className="text-[9px] font-medium text-slate-400">{subValue}</div>
+      {/* Sparkline Chart on the Right */}
+      <div className="relative w-28 h-12 overflow-hidden pointer-events-none opacity-80 mr-[-8px]">
+        {chartData && chartData.length > 0 && (
+          <ResponsiveContainer width="100%" height="100%">
+            <AreaChart data={chartData}>
+              <defs>
+                <linearGradient id={`gradient-${title.replace(/\s+/g, '')}`} x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor={chartColor} stopOpacity={0.4} />
+                  <stop offset="95%" stopColor={chartColor} stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <Area
+                type="monotone"
+                dataKey="value"
+                stroke={chartColor}
+                strokeWidth={2}
+                fillOpacity={1}
+                fill={`url(#gradient-${title.replace(/\s+/g, '')})`}
+                isAnimationActive={false}
+              />
+            </AreaChart>
+          </ResponsiveContainer>
+        )}
       </div>
     </div>
   );
@@ -333,7 +396,7 @@ const CategoryPieChart = ({ transactions }) => {
       <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
       <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
-      <Card className="relative z-10 bg-transparent shadow-none border-0">
+      <Card className="relative z-10 bg-transparent shadow-none border-0 min-h-[480px]">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg font-bold text-gray-900">
             <PieChartIcon className="w-5 h-5 text-gray-700" />
@@ -347,7 +410,7 @@ const CategoryPieChart = ({ transactions }) => {
             </div>
           ) : (
             <div className="space-y-4">
-              <ResponsiveContainer width="100%" height={300}>
+              <ResponsiveContainer width="100%" height={320}>
                 <PieChart>
                   <Pie
                     data={categoryData}
@@ -417,7 +480,7 @@ const getSimpleCategory = (tx) => {
     return "Income & Refunds";
   }
 
-  // Food & dining
+  // Food & Drinks
   if (
     text.includes("food") ||
     text.includes("dining") ||
@@ -427,9 +490,14 @@ const getSimpleCategory = (tx) => {
     text.includes("grocery") ||
     text.includes("supermarket") ||
     text.includes("burger") ||
-    text.includes("pizza")
+    text.includes("pizza") ||
+    text.includes("starbucks") ||
+    text.includes("dunkin") ||
+    text.includes("doordash") ||
+    text.includes("uber eats") ||
+    text.includes("grubhub")
   ) {
-    return "Food & Dining";
+    return "Food & Drinks";
   }
 
   // Transport & travel
@@ -483,17 +551,24 @@ const getSimpleCategory = (tx) => {
     return "Health & Wellness";
   }
 
-  // Subscriptions & digital services
+  // Technology & Software
   if (
-    text.includes("subscription") ||
-    text.includes("subscrip") ||
+    text.includes("technology") ||
+    text.includes("software") ||
+    text.includes("digital") ||
     text.includes("icloud") ||
     text.includes("google") ||
     text.includes("microsoft") ||
     text.includes("apple") ||
-    text.includes("adobe")
+    text.includes("adobe") ||
+    text.includes("github") ||
+    text.includes("openai") ||
+    text.includes("aws") ||
+    text.includes("azure") ||
+    text.includes("heroku") ||
+    text.includes("tech")
   ) {
-    return "Subscriptions & Services";
+    return "Technology";
   }
 
   // Entertainment
@@ -540,10 +615,10 @@ const getSimpleCategory = (tx) => {
 
 // Category → Company/Place Spending Treemap Heatmap (TradingView-style)
 const CategoryHeatmapTreemap = ({ transactions }) => {
-  const data = useMemo(() => {
-    if (!transactions || transactions.length === 0) return [];
+  const { treemapData, grandTotal } = useMemo(() => {
+    if (!transactions || transactions.length === 0) return { treemapData: null, grandTotal: 0 };
 
-    const categoryBuckets = new Map(); // category -> { name, merchants: Map }
+    const categoryBuckets = new Map();
     const thirtyDaysAgo = new Date();
     thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
 
@@ -553,190 +628,43 @@ const CategoryHeatmapTreemap = ({ transactions }) => {
 
       const rawAmount = Number(tx.amount || 0);
       const amount = Math.abs(rawAmount);
+      // Skip positive amounts (credits/refunds/income) to only show spending/debits
+      // Note: In this app's context, spending is usually positive and credits are negative.
+      if (isCreditTransaction(tx)) return;
       if (amount <= 0) return;
 
       const simpleCategory = getSimpleCategory(tx) || "Uncategorized";
-      const merchantKey =
-        tx.merchantName ||
-        tx.vendorName ||
-        tx.name ||
-        tx.merchant ||
-        "Unknown";
+      const merchantKey = tx.merchant_name || tx.merchant || tx.name || tx.description || "Unknown";
 
       if (!categoryBuckets.has(simpleCategory)) {
-        categoryBuckets.set(simpleCategory, {
-          name: simpleCategory,
-          merchants: new Map(),
-        });
+        categoryBuckets.set(simpleCategory, new Map());
       }
 
       const bucket = categoryBuckets.get(simpleCategory);
-      const currentForMerchant = bucket.merchants.get(merchantKey) || 0;
-      bucket.merchants.set(merchantKey, currentForMerchant + amount);
+      const current = bucket.get(merchantKey) || 0;
+      bucket.set(merchantKey, current + amount);
     });
 
-    // Build hierarchical data: categories with child companies/places
-    const categories = Array.from(categoryBuckets.values())
-      .map((bucket) => {
-        const merchantsArray = Array.from(bucket.merchants.entries())
-          .filter(([name, value]) => name && value > 0)
-          .map(([name, value]) => ({ name, value }))
+    let total = 0;
+    const root = {
+      name: "Total",
+      children: Array.from(categoryBuckets.entries()).map(([catName, merchants]) => {
+        const merchantsArray = Array.from(merchants.entries())
+          .map(([name, value]) => ({ name, value, category: catName }))
           .sort((a, b) => b.value - a.value);
 
-        const total = merchantsArray.reduce((sum, m) => sum + m.value, 0);
+        const catTotal = merchantsArray.reduce((sum, m) => sum + m.value, 0);
+        total += catTotal;
 
         return {
-          name: bucket.name,
+          name: catName,
           children: merchantsArray,
-          value: total,
         };
-      })
-      .filter((cat) => cat.children.length > 0 && cat.value > 0)
-      .sort((a, b) => b.value - a.value);
-
-    // Compute global totals and per-category summaries
-    let grandTotal = 0;
-    let maxMerchantValue = 0;
-    categories.forEach((cat) => {
-      grandTotal += cat.value;
-      cat.children.forEach((m) => {
-        if (m.value > maxMerchantValue) maxMerchantValue = m.value;
-      });
-    });
-
-    const categorySummary = categories.map((cat) => ({
-      name: cat.name,
-      value: cat.value,
-      share: grandTotal > 0 ? cat.value / grandTotal : 0,
-    }));
-
-    const categoryDetails = categories.map((cat) => ({
-      name: cat.name,
-      value: cat.value,
-      companies: cat.children.slice(0, 8).map((m) => ({
-        name: m.name,
-        value: m.value,
-        shareOfCategory: cat.value > 0 ? m.value / cat.value : 0,
-      })),
-    }));
-
-    return {
-      nodes: categories,
-      total: grandTotal,
-      maxValue: maxMerchantValue,
-      categorySummary,
-      categoryDetails,
+      }),
     };
+
+    return { treemapData: root, grandTotal: total };
   }, [transactions]);
-
-  const total = data.total || 0;
-  const maxValue = data.maxValue || 0;
-  const treemapData = data.nodes || [];
-  const categorySummary = data.categorySummary || [];
-  const categoryDetails = data.categoryDetails || [];
-
-  const TreemapNode = (props) => {
-    const { depth, x, y, width, height, name, value } = props;
-    if (depth === 0 || width <= 0 || height <= 0) return null;
-
-    const ratio = maxValue > 0 ? value / maxValue : 0;
-    const color = getHeatColor(ratio);
-
-    // Render category containers with label
-    if (depth === 1) {
-      return (
-        <g>
-          <rect
-            x={x}
-            y={y}
-            width={width}
-            height={height}
-            rx={8}
-            ry={8}
-            fill="transparent"
-            stroke="rgba(15,23,42,0.8)"
-            strokeWidth={0.8}
-          />
-          {/* label chip background */}
-          <rect
-            x={x + 6}
-            y={y + 6}
-            width={Math.min(width - 12, Math.max(60, name.length * 7))}
-            height={18}
-            rx={6}
-            ry={6}
-            fill="rgba(2,6,23,0.65)"
-            stroke="rgba(15,23,42,0.4)"
-            strokeWidth={0.5}
-          />
-          <text
-            x={x + 12}
-            y={y + 19}
-            fill="#cbd5e1"
-            fontSize={12}
-            fontWeight={700}
-            textAnchor="start"
-          >
-            {name}
-          </text>
-        </g>
-      );
-    }
-
-    // Very small tiles: render as plain rect blocks
-    if (width < 60 || height < 28) {
-      return (
-        <g>
-          <rect
-            x={x}
-            y={y}
-            width={width}
-            height={height}
-            rx={4}
-            ry={4}
-            fill={color}
-            stroke="rgba(15,23,42,0.5)"
-            strokeWidth={0.5}
-          />
-        </g>
-      );
-    }
-
-    return (
-      <g>
-        <rect
-          x={x}
-          y={y}
-          width={width}
-          height={height}
-          rx={6}
-          ry={6}
-          fill={color}
-          stroke="rgba(15,23,42,0.65)"
-          strokeWidth={0.75}
-        />
-        <text
-          x={x + 6}
-          y={y + 16}
-          fill="#ffffff"
-          fontSize={11}
-          fontWeight={600}
-          textAnchor="start"
-        >
-          {name.length > 12 ? `${name.slice(0, 10)}…` : name}
-        </text>
-        <text
-          x={x + 6}
-          y={y + 30}
-          fill="rgba(255,255,255,0.9)"
-          fontSize={10}
-          textAnchor="start"
-        >
-          {formatCurrency(value)}
-        </text>
-      </g>
-    );
-  };
 
   return (
     <div
@@ -749,107 +677,61 @@ const CategoryHeatmapTreemap = ({ transactions }) => {
         boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)",
       }}
     >
-      {/* Shiny effect overlay */}
       <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
       <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
       <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
       <Card className="relative z-10 bg-transparent shadow-none border-0">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-lg font-bold text-gray-900">
-            <BarChart3 className="w-5 h-5 text-gray-700" />
-            Spending Heatmap by Category & Merchant
-          </CardTitle>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <div>
+            <CardTitle className="flex items-center gap-2 text-lg font-bold text-gray-900">
+              <BarChart3 className="w-5 h-5 text-gray-700" />
+              Advanced Portfolio Spending Heatmap
+            </CardTitle>
+            <p className="text-xs text-slate-500 mt-1 uppercase font-bold tracking-wider opacity-60">
+              Grouped by Category & Merchant
+            </p>
+          </div>
+          <div className="text-right">
+            <div className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Total Period Spend</div>
+            <div className="text-2xl font-black text-slate-900 leading-tight">
+              ${Math.round(grandTotal).toLocaleString()}
+            </div>
+          </div>
         </CardHeader>
-        <CardContent>
-          {data.length === 0 ? (
-            <div className="flex h-64 items-center justify-center text-sm text-gray-500">
-              No recent category spending data
+        <CardContent className="pb-6">
+          {!treemapData || grandTotal === 0 ? (
+            <div className="flex h-[450px] items-center justify-center text-sm text-gray-500">
+              No recent spending data available for heatmap
             </div>
           ) : (
-            <div className="space-y-4">
-              <div className="h-80 rounded-2xl overflow-hidden bg-slate-900/95 border border-slate-800">
-                <ResponsiveContainer width="100%" height="100%">
-                  <Treemap
+            <div className="h-[450px] w-full rounded-2xl overflow-hidden border border-slate-200/50 bg-slate-900/5 shadow-inner">
+              <ParentSize>
+                {({ width, height }) => (
+                  <TreemapChart
+                    width={width}
+                    height={height}
                     data={treemapData}
-                    dataKey="value"
-                    ratio={4 / 3}
-                    stroke="rgba(15,23,42,0.8)"
-                    content={<TreemapNode />}
+                    totalSpending={grandTotal}
                   />
-                </ResponsiveContainer>
-              </div>
-
-              <div className="flex flex-col gap-3 text-[11px] text-gray-600 mt-1">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="text-gray-500">Total shown:</span>
-                    <span className="font-medium text-gray-800">{formatCurrency(total)}</span>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <span className="text-gray-500">Cooler</span>
-                    <div className="flex gap-1">
-                      {[0, 0.25, 0.5, 0.75, 1].map((t) => (
-                        <div
-                          key={t}
-                          className="w-4 h-4 rounded"
-                          style={{
-                            backgroundColor: getHeatColor(t),
-                            border: "1px solid rgba(15, 23, 42, 0.15)",
-                          }}
-                        />
-                      ))}
-                    </div>
-                    <span className="text-gray-500">Hotter</span>
-                  </div>
-                </div>
-
-                {categorySummary.length > 0 && (
-                  <div className="flex flex-wrap gap-x-4 gap-y-1">
-                    {categorySummary.map((cat) => (
-                      <div key={cat.name} className="flex items-center gap-1">
-                        <span className="font-medium text-gray-800">{cat.name}:</span>
-                        <span className="text-gray-700">{formatCurrency(cat.value)}</span>
-                        <span className="text-gray-400">({(cat.share * 100).toFixed(1)}%)</span>
-                      </div>
-                    ))}
-                  </div>
                 )}
-
-                {/* Category → companies contribution list */}
-                {categoryDetails.length > 0 && (
-                  <div className="space-y-2">
-                    {categoryDetails.map((cat) => (
-                      <div key={cat.name} className="border border-gray-200 rounded-lg p-2 bg-white/70">
-                        <div className="flex items-center justify-between">
-                          <div className="text-[12px] font-semibold text-gray-800">
-                            {cat.name}
-                          </div>
-                          <div className="text-[12px] text-gray-700">
-                            {formatCurrency(cat.value)}
-                          </div>
-                        </div>
-                        <div className="mt-1 flex flex-wrap gap-2">
-                          {cat.companies.map((m) => (
-                            <div
-                              key={`${cat.name}-${m.name}`}
-                              className="px-2 py-1 rounded-md border border-gray-200 bg-white/90 text-[11px] text-gray-700"
-                              title={`${m.name}: ${formatCurrency(m.value)} (${(m.shareOfCategory * 100).toFixed(1)}% of ${cat.name})`}
-                            >
-                              <span className="font-medium">{m.name}</span>
-                              <span className="mx-1">•</span>
-                              <span>{formatCurrency(m.value)}</span>
-                              <span className="text-gray-500"> ({(m.shareOfCategory * 100).toFixed(1)}%)</span>
-                            </div>
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
+              </ParentSize>
             </div>
           )}
+
+          <div className="mt-4 flex items-center justify-between text-[11px] font-bold uppercase tracking-widest text-slate-400 opacity-60 px-2">
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-1.5">
+                <div className="w-2 h-2 rounded-full bg-green-500" />
+                <span>Lower Impact</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <div className="w-2 h-2 rounded-full bg-red-500" />
+                <span>Higher Impact</span>
+              </div>
+            </div>
+            <span>Auto-scaled Proportions</span>
+          </div>
         </CardContent>
       </Card>
     </div>
@@ -901,7 +783,7 @@ const TimeTrendLineChart = ({ transactions }) => {
       <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
       <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
-      <Card className="relative z-10 bg-transparent shadow-none border-0">
+      <Card className="relative z-10 bg-transparent shadow-none border-0 min-h-[480px]">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-lg font-bold text-gray-900">
             <TrendingUp className="w-5 h-5 text-gray-700" />
@@ -910,11 +792,11 @@ const TimeTrendLineChart = ({ transactions }) => {
         </CardHeader>
         <CardContent className="pt-6">
           {trendData.length === 0 ? (
-            <div className="flex h-64 items-center justify-center text-sm text-gray-500">
+            <div className="flex h-80 items-center justify-center text-sm text-gray-500">
               No trend data available
             </div>
           ) : (
-            <ResponsiveContainer width="100%" height={300}>
+            <ResponsiveContainer width="100%" height={320}>
               <LineChart data={trendData} margin={{ bottom: 40, left: 20 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
                 <XAxis
@@ -999,12 +881,12 @@ const MerchantAnalysis = ({ transactions }) => {
       .sort((a, b) => b.total - a.total)
       .slice(0, 10);
 
-    const topFive = sorted.slice(0, 5);
-    const maxValue = topFive.reduce((max, m) => (m.total > max ? m.total : max), 0) || 1;
+    const topItems = sorted.slice(0, 8);
+    const maxValue = topItems.reduce((max, m) => (m.total > max ? m.total : max), 0) || 1;
 
     return {
       merchantData: sorted,
-      barChartData: topFive.map((m) => ({
+      barChartData: topItems.map((m) => ({
         name: m.name,
         shortName: m.name.length > 22 ? m.name.substring(0, 22) + "..." : m.name,
         amount: Math.round(m.total),
@@ -1080,7 +962,7 @@ const MerchantAnalysis = ({ transactions }) => {
       <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
       <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
-      <Card className="relative z-10 bg-transparent shadow-none border-0">
+      <Card className="relative z-10 bg-transparent shadow-none border-0 min-h-[550px]">
         <CardHeader className="flex flex-row items-center justify-between pb-2">
           <CardTitle className="flex items-center gap-2 text-lg font-bold text-gray-900">
             <Store className="w-5 h-5 text-gray-700" />
@@ -1119,13 +1001,13 @@ const MerchantAnalysis = ({ transactions }) => {
         </CardHeader>
         <CardContent>
           {barChartData.length === 0 ? (
-            <div className="flex h-64 items-center justify-center text-sm text-gray-500">
+            <div className="flex h-[400px] items-center justify-center text-sm text-gray-500">
               No merchant data available
             </div>
           ) : (
-            <div className="space-y-6">
+            <div className="space-y-4">
               {/* Horizontal bar list, similar to the reference screenshot */}
-              <div className="space-y-2 pt-1">
+              <div className="space-y-6 pt-1">
                 {barChartData.map((m, index) => (
                   <div key={m.name} className="flex items-center gap-3">
                     {/* Label */}
@@ -1133,7 +1015,7 @@ const MerchantAnalysis = ({ transactions }) => {
                       {m.shortName}
                     </div>
                     {/* Bar */}
-                    <div className="flex-1 relative h-7">
+                    <div className="flex-1 relative h-8">
                       <div className="absolute inset-y-0 left-0 right-0 rounded-full bg-gray-100" />
                       <div
                         className={`absolute inset-y-0 left-0 rounded-full ${index % 2 === 0 ? "bg-orange-500" : "bg-teal-600"
@@ -1958,17 +1840,17 @@ const ScatterInsightsCard = ({ transactions }) => {
       <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
       <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
-      <Card className="relative z-10 bg-transparent shadow-none border-0">
+      <Card className="relative z-10 bg-transparent shadow-none border-0 min-h-[550px]">
         <CardHeader className="pb-2">
-          <div className="flex items-center justify-between">
-            <div>
+          <div className="flex items-start justify-between">
+            <div className="max-w-[180px]">
               <CardTitle className="text-sm font-semibold text-slate-900">
                 {viewMode === 'scatter' ? 'Scatter Diagram' : 'Report Builder'}
               </CardTitle>
-              <p className="mt-1 text-xs text-slate-500">
+              <p className="mt-1 text-[11px] leading-tight text-slate-500">
                 {viewMode === 'scatter'
                   ? 'Days since Transaction vs. Long-term Values'
-                  : 'Create custom financial reports with filters and export'}
+                  : <>Custom financial reports<br />with filters and export</>}
               </p>
             </div>
             <div className="relative inline-flex items-center bg-slate-100 rounded-lg p-1 gap-1">
@@ -2005,14 +1887,14 @@ const ScatterInsightsCard = ({ transactions }) => {
         <CardContent className="pt-4">
           {viewMode === 'scatter' ? (
             !hasData ? (
-              <div className="flex h-64 items-center justify-center text-xs text-slate-400">
+              <div className="flex h-[400px] items-center justify-center text-xs text-slate-400">
                 No transaction data available yet.
               </div>
             ) : (
-              <div className="w-full min-h-[400px] h-[450px]">
+              <div className="w-full h-[400px]">
                 <Chart config={chartConfig} className="w-full !aspect-auto h-full">
                   <ScatterChart
-                    margin={{ top: 30, right: 30, bottom: 50, left: 60 }}
+                    margin={{ top: 30, right: 30, bottom: 50, left: 80 }}
                   >
                     <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                     <XAxis
@@ -2024,18 +1906,18 @@ const ScatterInsightsCard = ({ transactions }) => {
                       axisLine={false}
                       tick={{ fill: '#64748b', fontSize: 12, dy: 10 }}
                       label={{ value: 'Days since Transaction', position: 'insideBottom', offset: -40, style: { fill: '#64748b', fontSize: 12 } }}
-                      domain={['dataMin', 'dataMax']}
+                      domain={[0, 'auto']}
+                      tickCount={6}
                     />
                     <YAxis
                       type="number"
                       dataKey="y"
                       name="Long-term Values"
-                      unit=" $"
                       tickLine={false}
                       axisLine={false}
                       tick={{ fill: '#64748b', fontSize: 12, dx: -10 }}
-                      tickFormatter={(value) => value.toFixed(2)}
-                      label={{ value: 'Long-term Values', angle: -90, position: 'insideLeft', offset: -45, style: { fill: '#64748b', fontSize: 12 } }}
+                      tickFormatter={(value) => `$${value.toFixed(2)}`}
+                      label={{ value: 'Long-term Values', angle: -90, position: 'insideLeft', offset: -60, style: { fill: '#64748b', fontSize: 12 } }}
                       domain={['dataMin', 'dataMax']}
                     />
                     <ZAxis type="number" dataKey="z" range={[60, 500]} name="Amount" unit=" $" />
@@ -2149,7 +2031,7 @@ export default function AnalyticsV2() {
 
     let monthlyIncome = 0;
     let monthlyExpenses = 0;
-
+    let totalRefunds = 0;
     txs.forEach(tx => {
       const amount = Number(tx.amount || 0);
       // Logic from transactionClassification: 
@@ -2157,6 +2039,8 @@ export default function AnalyticsV2() {
       // EXCEPT for receipts which are force-negated in transactionsForScatter but should be treated as expenses
       if (tx.id?.startsWith('receipt_')) {
         monthlyExpenses += Math.abs(amount);
+      } else if (tx.isRefund) {
+        totalRefunds += Math.abs(amount);
       } else if (amount < 0) {
         monthlyIncome += Math.abs(amount);
       } else {
@@ -2185,13 +2069,71 @@ export default function AnalyticsV2() {
     const roundedScore = Math.round(Math.max(0, Math.min(100, totalScore)));
     const healthLevel = roundedScore >= 80 ? 'Excellent' : roundedScore >= 65 ? 'Good' : roundedScore >= 50 ? 'Fair' : 'Poor';
 
+    // --- Trend Data Generation ---
+    const generateTrendData = () => {
+      const days = 30;
+      const trendData = {
+        netFlow: [],
+        savingsRate: [],
+        budget: [],
+        refunds: []
+      };
+
+      const now = new Date();
+      const thirtyDaysAgo = new Date(now.getTime() - (days * 24 * 60 * 60 * 1000));
+
+      const dailyMap = new Map();
+      for (let i = 0; i < days; i++) {
+        const date = new Date(thirtyDaysAgo.getTime() + (i * 24 * 60 * 60 * 1000)).toISOString().split('T')[0];
+        dailyMap.set(date, { income: 0, expense: 0, refunds: 0 });
+      }
+
+      txs.forEach(tx => {
+        const dateStr = new Date(tx.date || tx.createdAt || tx.posted_at).toISOString().split('T')[0];
+        if (dailyMap.has(dateStr)) {
+          const day = dailyMap.get(dateStr);
+          const amount = Number(tx.amount || 0);
+          if (tx.id?.startsWith('receipt_')) {
+            day.expense += Math.abs(amount);
+          } else if (tx.isRefund) {
+            day.refunds += Math.abs(amount);
+          } else if (amount < 0) {
+            day.income += Math.abs(amount);
+          } else {
+            day.expense += amount;
+          }
+        }
+      });
+
+      let cumulativeRefunds = 0;
+      let cumulativeNetFlow = 0;
+      dailyMap.forEach((vals, date) => {
+        const dailyNet = vals.income - vals.expense;
+        const dailySavings = vals.income > 0 ? (Math.max(0, vals.income - vals.expense) / vals.income) * 100 : 0;
+        const dailyUtilization = fixedCosts > 0 ? (vals.expense / (fixedCosts / 30)) * 100 : 0;
+
+        cumulativeRefunds += vals.refunds;
+        cumulativeNetFlow += Math.abs(dailyNet);
+
+
+        trendData.netFlow.push({ value: cumulativeNetFlow });
+        trendData.savingsRate.push({ value: dailySavings });
+        trendData.budget.push({ value: Math.min(100, dailyUtilization) });
+        trendData.refunds.push({ value: cumulativeRefunds });
+      });
+
+      return trendData;
+    };
+
     return {
       netCashFlow,
       savingsRate,
       budgetUtilization,
       runwayDays,
+      totalRefunds,
       score: roundedScore,
-      healthLevel
+      healthLevel,
+      trends: generateTrendData()
     };
   }, [transactionsForScatter, forecastData, bills]);
 
@@ -2230,7 +2172,7 @@ export default function AnalyticsV2() {
           backgroundColor: 'rgba(107, 114, 128, 0.05)' // Grey with 5% opacity
         }}
       >
-        <div className="space-y-6">
+        <div className="space-y-4">
           {loading ? (
             <div className="flex h-72 items-center justify-center">
               <div className="text-center text-slate-500">
@@ -2248,8 +2190,8 @@ export default function AnalyticsV2() {
           ) : (
             <>
               {/* --- New Financial Health Hub & KPIs --- */}
-              <div className="mb-10">
-                <div className="grid grid-cols-1 xl:grid-cols-[1.3fr_2fr] gap-6 items-center">
+              <div className="mb-2">
+                <div className="grid grid-cols-1 xl:grid-cols-[1.3fr_2fr] gap-4 items-center">
                   {/* Left: Score Hub (No background card) */}
                   <div className="relative flex items-center justify-center">
                     <FinancialHealthScoreHub
@@ -2267,7 +2209,8 @@ export default function AnalyticsV2() {
                       icon={Zap}
                       color="text-orange-500"
                       iconBg="bg-orange-500/10"
-                      trend={12}
+                      chartData={financialMetrics.trends.netFlow}
+                      chartColor="#f97316"
                     />
                     <KPITile
                       title="Savings Rate"
@@ -2276,7 +2219,8 @@ export default function AnalyticsV2() {
                       icon={Target}
                       color="text-purple-500"
                       iconBg="bg-purple-500/10"
-                      trend={5}
+                      chartData={financialMetrics.trends.savingsRate}
+                      chartColor="#a855f7"
                     />
                     <KPITile
                       title="Budget Status"
@@ -2285,31 +2229,38 @@ export default function AnalyticsV2() {
                       icon={ShieldCheck}
                       color="text-blue-500"
                       iconBg="bg-blue-500/10"
+                      chartData={financialMetrics.trends.budget}
+                      chartColor="#3b82f6"
                     />
                     <KPITile
-                      title="Cushion Days"
-                      value={`${financialMetrics.runwayDays} Days`}
-                      subValue="Financial Security"
-                      icon={Clock}
-                      color="text-emerald-500"
-                      iconBg="bg-emerald-500/10"
+                      title="Refunds"
+                      value={formatCurrencyFull(financialMetrics.totalRefunds)}
+                      subValue="Recovered Funds"
+                      icon={RotateCcw}
+                      color="text-indigo-500"
+                      iconBg="bg-indigo-500/10"
+                      chartData={financialMetrics.trends.refunds}
+                      chartColor="#6366f1"
                     />
                   </div>
                 </div>
               </div>
 
-              {/* 2-Column: Category Pie Chart | Time Trend Line Chart */}
+              {/* Row 1: Category Pie Chart & Spending Trends */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <CategoryPieChart transactions={transactionsForScatter} />
                 <TimeTrendLineChart transactions={transactionsForScatter} />
               </div>
 
-              {/* Merchant Table + Top Merchants Bar Chart */}
-              <MerchantAnalysis transactions={transactionsForScatter} />
-
-              {/* Scatter Insights / Report Builder */}
-              <div className="grid grid-cols-1 gap-6">
+              {/* Row 2: Scatter Insights & Merchant Analysis */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <ScatterInsightsCard transactions={transactionsForScatter} />
+                <MerchantAnalysis transactions={transactionsForScatter} />
+              </div>
+
+              {/* Full Width Portfolio Heatmap */}
+              <div className="mt-2">
+                <CategoryHeatmapTreemap transactions={transactionsForScatter} />
               </div>
             </>
           )}

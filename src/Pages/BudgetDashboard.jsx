@@ -51,6 +51,7 @@ import {
   Activity,
   X,
   Plus,
+  Sparkles,
   Lock,
   Home,
   ShoppingBag,
@@ -61,7 +62,10 @@ import {
   ArrowRight,
   Store,
   PieChart as PieChartIcon,
-  ChevronDown
+  ChevronDown,
+  CheckSquare,
+  Square,
+  Trash2
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../components/ui/dialog';
 import { TransactionService } from '../services/api/transactionService';
@@ -137,6 +141,36 @@ export default function BudgetDashboard() {
     priority: "medium"
   });
   const [goalFormError, setGoalFormError] = useState('');
+  const [isAIGenerating, setIsAIGenerating] = useState(false);
+  const [aiRecommendations, setAiRecommendations] = useState(null);
+  const [showAIModal, setShowAIModal] = useState(false);
+  const [aiConfig, setAiConfig] = useState({
+    method: 'ml_forecast',
+    lookbackDays: 90,
+    autoCreate: false
+  });
+  const [agendaItems, setAgendaItems] = useState([
+    { id: 1, text: "Review weekly budget", completed: false },
+    { id: 2, text: "Categorize new transactions", completed: false }
+  ]);
+  const [newTodo, setNewTodo] = useState('');
+
+  const toggleTodo = (id) => {
+    setAgendaItems(items => items.map(item =>
+      item.id === id ? { ...item, completed: !item.completed } : item
+    ));
+  };
+
+  const deleteTodo = (id) => {
+    setAgendaItems(items => items.filter(item => item.id !== id));
+  };
+
+  const addTodo = (e) => {
+    if (e.key === 'Enter' && newTodo.trim()) {
+      setAgendaItems([...agendaItems, { id: Date.now(), text: newTodo.trim(), completed: false }]);
+      setNewTodo('');
+    }
+  };
 
   const goalCategories = [
     { value: "emergency", label: "Emergency Fund", icon: AlertTriangle, iconColor: "text-red-500" },
@@ -156,6 +190,27 @@ export default function BudgetDashboard() {
     }
   }, [user?.id, fetchBudget]);
 
+  const handleGenerateAIBudget = async () => {
+    if (!user?.id) return;
+
+    setIsAIGenerating(true);
+    try {
+      const response = await BudgetService.generateAIBudget(user.id, aiConfig);
+      if (response.success) {
+        setAiRecommendations(response.data);
+        setShowAIModal(true);
+        toast.success("AI budget recommendations generated!");
+      } else {
+        toast.error(response.error || "Failed to generate AI budget");
+      }
+    } catch (error) {
+      console.error("Error generating AI budget:", error);
+      toast.error("An error occurred while generating AI budget");
+    } finally {
+      setIsAIGenerating(false);
+    }
+  };
+
   // Get current date formatted
   const currentDate = useMemo(() => {
     return format(new Date(), 'MMM dd, yyyy');
@@ -163,33 +218,43 @@ export default function BudgetDashboard() {
 
   // Calculate date range based on time period
   const getDateRange = useMemo(() => {
+    const referenceDate = new Date(selectedMonth);
     const now = new Date();
-    now.setHours(23, 59, 59, 999);
+
+    // Set reference to end of day
+    referenceDate.setHours(23, 59, 59, 999);
 
     switch (timePeriod) {
       case 'day':
-        const startOfDay = new Date(now);
+        const startOfDay = new Date(referenceDate);
         startOfDay.setHours(0, 0, 0, 0);
-        return { start: startOfDay, end: now };
+        return { start: startOfDay, end: referenceDate };
       case 'week':
-        const startOfWeek = new Date(now);
+        const startOfWeek = new Date(referenceDate);
         startOfWeek.setDate(startOfWeek.getDate() - 6);
         startOfWeek.setHours(0, 0, 0, 0);
-        return { start: startOfWeek, end: now };
+        return { start: startOfWeek, end: referenceDate };
       case 'month':
-        const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+        const startOfMonth = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), 1);
         startOfMonth.setHours(0, 0, 0, 0);
-        return { start: startOfMonth, end: now };
+        const endOfMonth = new Date(referenceDate.getFullYear(), referenceDate.getMonth() + 1, 0);
+        endOfMonth.setHours(23, 59, 59, 999);
+        return { start: startOfMonth, end: endOfMonth };
       case 'year':
-        const startOfYear = new Date(now.getFullYear(), 0, 1);
+        const startOfYear = new Date(referenceDate.getFullYear(), 0, 1);
         startOfYear.setHours(0, 0, 0, 0);
-        return { start: startOfYear, end: now };
+        const endOfYear = new Date(referenceDate.getFullYear(), 11, 31, 23, 59, 59, 999);
+        return { start: startOfYear, end: endOfYear };
       case 'all':
         return { start: new Date(0), end: now };
       default:
-        return { start: new Date(now.getFullYear(), now.getMonth(), 1), end: now };
+        const defStart = new Date(referenceDate.getFullYear(), referenceDate.getMonth(), 1);
+        defStart.setHours(0, 0, 0, 0);
+        const defEnd = new Date(referenceDate.getFullYear(), referenceDate.getMonth() + 1, 0);
+        defEnd.setHours(23, 59, 59, 999);
+        return { start: defStart, end: defEnd };
     }
-  }, [timePeriod]);
+  }, [timePeriod, selectedMonth]);
 
   // Fetch spending by category
   useEffect(() => {
@@ -1776,16 +1841,6 @@ export default function BudgetDashboard() {
       return txDate >= start && txDate <= end;
     });
 
-    const categorySpendingMap = new Map();
-    filteredTransactions.forEach(tx => {
-      if (isTransferTransaction(tx)) return;
-      if (!isDebitTransaction(tx)) return;
-      const amountAbs = getTransactionAmountAbs(tx);
-      const txCategory = (tx.category || 'Uncategorized').toLowerCase();
-      const currentSpent = categorySpendingMap.get(txCategory) || 0;
-      categorySpendingMap.set(txCategory, currentSpent + amountAbs);
-    });
-
     // Get icon based on category name
     const getCategoryIcon = (categoryName) => {
       const name = categoryName.toLowerCase();
@@ -1798,10 +1853,48 @@ export default function BudgetDashboard() {
 
     const allCategories = categories
       .map(cat => {
-        const categoryName = (cat.name || cat.category || 'Uncategorized').toLowerCase();
+        const categoryName = (cat.name || cat.category || 'Uncategorized').toLowerCase().trim();
         const budgetAmount = parseFloat(cat.budgetAmount || cat.budget || cat.allocated || 0);
-        const spentAmount = categorySpendingMap.get(categoryName) || 0;
-        const percentage = budgetAmount > 0 ? Math.min((spentAmount / budgetAmount) * 100, 100) : 0;
+
+        // Calculate spent amount using same robust matching logic as the modal
+        const spentAmount = filteredTransactions.reduce((total, tx) => {
+          if (isTransferTransaction(tx)) return total;
+          if (!isDebitTransaction(tx)) return total;
+
+          const txCategory = (tx.category || tx.merchantCategory || 'Uncategorized').toLowerCase().trim();
+          const txDescription = (tx.description || tx.merchant || tx.name || '').toLowerCase();
+
+          // Robust matching
+          let isMatch = false;
+          if (txCategory === categoryName || txCategory.includes(categoryName) || categoryName.includes(txCategory)) {
+            isMatch = true;
+          } else if (txDescription.includes(categoryName)) {
+            isMatch = true;
+          } else {
+            const commonMatches = {
+              'food': ['dining', 'restaurant', 'groceries', 'supermarket', 'eats', 'grubhub', 'doordash', 'uber eats'],
+              'drinks': ['starbucks', 'coffee', 'cafe', 'bar', 'pub', 'dunkin'],
+              'clothes': ['clothing', 'apparel', 'fashion', 'zara', 'h&m', 'nike', 'adidas', 'shopping'],
+              'subscription': ['subscrip', 'netflix', 'spotify', 'icloud', 'prime', 'apple', 'google'],
+              'transport': ['uber', 'lyft', 'taxi', 'metro', 'train', 'bus', 'fuel', 'gas'],
+              'housing': ['rent', 'mortgage', 'airbnb', 'hotel'],
+              'tech': ['laptop', 'computer', 'software', 'digital', 'electronics', 'best buy', 'apple']
+            };
+
+            for (const [key, values] of Object.entries(commonMatches)) {
+              if (categoryName.includes(key)) {
+                if (values.some(v => txCategory.includes(v) || txDescription.includes(v))) {
+                  isMatch = true;
+                  break;
+                }
+              }
+            }
+          }
+
+          return isMatch ? total + getTransactionAmountAbs(tx) : total;
+        }, 0);
+
+        const percentage = budgetAmount > 0 ? (spentAmount / budgetAmount) * 100 : 0;
 
         return {
           name: cat.name || cat.category || 'Uncategorized',
@@ -2372,7 +2465,18 @@ export default function BudgetDashboard() {
                 </div>
 
                 {/* Create a New Budget Button */}
-                <div className="flex justify-end -mt-6">
+                <div className="flex justify-end -mt-6 gap-2">
+                  <Button
+                    variant="outline"
+                    className="border-indigo-200 text-indigo-700 hover:bg-indigo-50 flex items-center gap-2"
+                    onClick={() => {
+                      setAiRecommendations(null);
+                      setShowAIModal(true);
+                    }}
+                  >
+                    <Sparkles className="w-4 h-4" />
+                    AI Assistant
+                  </Button>
                   <Button
                     className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 flex items-center gap-2"
                     onClick={() => setShowBudgetModal(true)}
@@ -2412,37 +2516,48 @@ export default function BudgetDashboard() {
 
             <Card className="relative z-10 bg-transparent border-0 shadow-none h-auto">
               <CardHeader className="flex flex-row items-center justify-between pb-0">
-                <CardTitle className="text-sm font-medium text-gray-700 tracking-tight">Financial Habits</CardTitle>
+                <CardTitle className="text-sm font-medium text-gray-700 tracking-tight">Agenda</CardTitle>
               </CardHeader>
               <CardContent className="space-y-1 pt-4" style={{ maxHeight: '300px', overflowY: 'auto' }}>
-                <div className="flex items-start gap-8">
-                  <div className="w-36 h-36 flex-shrink-0">
-                    <CircularProgressbarWithChildren
-                      value={financialHealthScore.score}
-                      styles={{
-                        path: {
-                          stroke: financialHealthScore.score >= 80 ? '#10b981' :
-                            financialHealthScore.score >= 65 ? '#3b82f6' :
-                              financialHealthScore.score >= 50 ? '#f59e0b' : '#ef4444'
-                        },
-                        trail: { stroke: '#e5e7eb' }
-                      }}
-                    >
-                      <div className="text-center">
-                        {financialHealthScore.hasData ? (
-                          <>
-                            <div className="text-base font-semibold text-gray-900">{financialHealthScore.score}</div>
-                            <div className="text-xs text-gray-500">out of 100</div>
-                          </>
-                        ) : (
-                          <>
-                            <div className="text-base font-semibold text-gray-900">--</div>
-                            <div className="text-xs text-gray-500">No data available</div>
-                          </>
-                        )}
-                      </div>
-                    </CircularProgressbarWithChildren>
-                    <div className="text-xs font-semibold text-gray-700 mt-2 text-center">Financial Health Score</div>
+                <div className="flex items-start gap-1">
+                  {/* Agenda Section */}
+                  <div className="w-48 flex-shrink-0 space-y-3">
+                    <div className="space-y-2">
+                      {agendaItems.map((item) => (
+                        <div key={item.id} className="flex items-center justify-between group">
+                          <div className="flex items-center gap-2 cursor-pointer flex-1" onClick={() => toggleTodo(item.id)}>
+                            <div className="flex-shrink-0">
+                              {item.completed ? (
+                                <CheckSquare className="w-4 h-4 text-blue-600" />
+                              ) : (
+                                <Square className="w-4 h-4 text-gray-400 group-hover:text-blue-400" />
+                              )}
+                            </div>
+                            <span className={`text-sm text-gray-700 select-none ${item.completed ? 'line-through text-gray-400' : ''}`}>
+                              {item.text}
+                            </span>
+                          </div>
+                          <button
+                            onClick={(e) => { e.stopPropagation(); deleteTodo(item.id); }}
+                            className="opacity-0 group-hover:opacity-100 p-1 text-gray-400 hover:text-red-500 transition-all rounded-md hover:bg-red-50"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="flex items-center gap-2 pt-1 border-t border-gray-100">
+                      <Square className="w-4 h-4 text-gray-300" />
+                      <input
+                        type="text"
+                        placeholder="Add a new to-do"
+                        className="text-sm text-gray-400 bg-transparent border-none outline-none focus:ring-0 placeholder:text-gray-300 w-full"
+                        value={newTodo}
+                        onChange={(e) => setNewTodo(e.target.value)}
+                        onKeyDown={addTodo}
+                      />
+                    </div>
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="text-sm font-semibold text-gray-900 mb-0.5">
@@ -3565,20 +3680,19 @@ export default function BudgetDashboard() {
                     const budgetFormatted = formatCurrency(cat.budget);
                     const percentage = cat.percentage || 0;
 
-                    // Get current month date range
-                    const now = new Date();
-                    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-                    const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+                    // Get selected month date range
+                    const startOfMonth = new Date(selectedMonth.getFullYear(), selectedMonth.getMonth(), 1);
+                    const endOfMonth = new Date(selectedMonth.getFullYear(), selectedMonth.getMonth() + 1, 0);
+                    startOfMonth.setHours(0, 0, 0, 0);
+                    endOfMonth.setHours(23, 59, 59, 999);
 
                     // Get category name and transactionCategory for matching
                     const categoryName = cat.name || 'Uncategorized';
-                    const transactionCategory = cat.originalCategory?.transactionCategory || categoryName;
                     const categoryNameLower = categoryName.toLowerCase().trim();
-                    const transactionCategoryLower = transactionCategory.toLowerCase().trim();
 
-                    // Filter transactions for this category in current month
+                    // Filter transactions for this category in selected month
                     const categoryTransactions = (transactions || []).filter(tx => {
-                      // Filter by date (current month)
+                      // Filter by date (selected month)
                       const txDate = new Date(tx.date || tx.createdAt);
                       if (txDate < startOfMonth || txDate > endOfMonth) return false;
 
@@ -3590,27 +3704,28 @@ export default function BudgetDashboard() {
                       const txCategory = (tx.category || tx.merchantCategory || 'Uncategorized').toLowerCase().trim();
                       const txDescription = (tx.description || tx.merchant || tx.name || '').toLowerCase();
 
-                      // Exact match
-                      if (txCategory === categoryNameLower || txCategory === transactionCategoryLower) return true;
+                      // Robust matching logic
+                      // 1. Exact or partial category match
+                      if (txCategory === categoryNameLower || txCategory.includes(categoryNameLower) || categoryNameLower.includes(txCategory)) return true;
 
-                      // Partial match
-                      if (txCategory.includes(categoryNameLower) || categoryNameLower.includes(txCategory)) return true;
-                      if (txCategory.includes(transactionCategoryLower) || transactionCategoryLower.includes(txCategory)) return true;
+                      // 2. Description/Merchant contains category name
+                      if (txDescription.includes(categoryNameLower)) return true;
 
-                      // Description match
-                      if (txDescription.includes(categoryNameLower) || txDescription.includes(transactionCategoryLower)) return true;
-
-                      // Common variations
+                      // 3. Common variations and synonyms
                       const commonMatches = {
-                        'food': ['dining', 'restaurant', 'groceries', 'food'],
-                        'coffee': ['cafe', 'coffee', 'beverage'],
-                        'travel': ['travel', 'trip', 'hotel', 'flight'],
-                        'taxi': ['taxi', 'uber', 'lyft', 'transport', 'ride'],
+                        'food': ['dining', 'restaurant', 'groceries', 'supermarket', 'eats', 'grubhub', 'doordash', 'uber eats'],
+                        'drinks': ['starbucks', 'coffee', 'cafe', 'bar', 'pub', 'dunkin'],
+                        'clothes': ['clothing', 'apparel', 'fashion', 'zara', 'h&m', 'nike', 'adidas', 'shopping'],
+                        'subscription': ['subscrip', 'netflix', 'spotify', 'icloud', 'prime', 'apple', 'google'],
+                        'transport': ['uber', 'lyft', 'taxi', 'metro', 'train', 'bus', 'fuel', 'gas'],
+                        'housing': ['rent', 'mortgage', 'airbnb', 'hotel'],
+                        'tech': ['laptop', 'computer', 'software', 'digital', 'electronics', 'best buy', 'apple']
                       };
 
                       for (const [key, values] of Object.entries(commonMatches)) {
-                        if (categoryNameLower.includes(key) && values.some(v => txCategory.includes(v))) return true;
-                        if (txCategory.includes(key) && values.some(v => categoryNameLower.includes(v))) return true;
+                        if (categoryNameLower.includes(key)) {
+                          if (values.some(v => txCategory.includes(v) || txDescription.includes(v))) return true;
+                        }
                       }
 
                       return false;
@@ -3752,6 +3867,156 @@ export default function BudgetDashboard() {
               )}
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* AI Budget Recommendations Dialog */}
+      <Dialog open={showAIModal} onOpenChange={setShowAIModal}>
+        <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-indigo-600" />
+              AI Budget Assistant
+            </DialogTitle>
+            <DialogDescription>
+              {aiRecommendations
+                ? `Based on your ${aiConfig.method === 'ml_forecast' ? 'spending patterns' : 'financial goals'}, we recommend the following monthly allocations.`
+                : "Configure how you want AI to generate your budget recommendations."}
+            </DialogDescription>
+          </DialogHeader>
+
+          {!aiRecommendations ? (
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">Generation Method</Label>
+                <div className="grid grid-cols-1 gap-2">
+                  {[
+                    { id: 'ml_forecast', label: 'AI-Powered', desc: 'Intelligent optimization based on your deep spending patterns' },
+                    { id: 'rule_based', label: '50/30/20 Rule', desc: 'The gold standard of budgeting: 50% Needs, 30% Wants, 20% Savings' },
+                    { id: 'zero-based', label: 'Zero-Based', desc: 'Every dollar has a job: meticulous allocation based on historical trends' },
+                    { id: 'hybrid', label: 'Hybrid Strategy', desc: 'The best of both worlds: AI optimization with standard financial safety rails' }
+                  ].map((m) => (
+                    <button
+                      key={m.id}
+                      onClick={() => setAiConfig({ ...aiConfig, method: m.id })}
+                      className={`text-left p-3 rounded-lg border transition-all ${aiConfig.method === m.id
+                        ? 'border-indigo-600 bg-indigo-50 ring-1 ring-indigo-600'
+                        : 'border-gray-200 hover:border-indigo-300 hover:bg-gray-50'
+                        }`}
+                    >
+                      <div className="font-semibold text-sm text-gray-900">{m.label}</div>
+                      <div className="text-xs text-gray-500">{m.desc}</div>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-sm font-medium">Lookback Period (Days)</Label>
+                <div className="flex items-center gap-4">
+                  <input
+                    type="range"
+                    min="30"
+                    max="180"
+                    step="30"
+                    value={aiConfig.lookbackDays}
+                    onChange={(e) => setAiConfig({ ...aiConfig, lookbackDays: parseInt(e.target.value) })}
+                    className="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-indigo-600"
+                  />
+                  <span className="text-sm font-bold text-indigo-600 w-12 text-right">{aiConfig.lookbackDays}d</span>
+                </div>
+              </div>
+
+              <Button
+                className="w-full bg-indigo-600 hover:bg-indigo-700 text-white mt-4 flex items-center justify-center gap-2 h-11"
+                onClick={handleGenerateAIBudget}
+                disabled={isAIGenerating}
+              >
+                {isAIGenerating ? (
+                  <>
+                    <Sparkles className="w-4 h-4 animate-spin" />
+                    Analyzing Patterns...
+                  </>
+                ) : (
+                  <>
+                    <Sparkles className="w-4 h-4" />
+                    Generate AI Budget
+                  </>
+                )}
+              </Button>
+            </div>
+          ) : (
+            <div className="space-y-6 py-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="p-3 bg-indigo-50 rounded-lg border border-indigo-100">
+                  <div className="text-xs text-indigo-600 font-medium uppercase">Generation Method</div>
+                  <div className="text-sm font-bold text-indigo-900 capitalize">
+                    {aiRecommendations.generationMethod?.replace(/_/g, ' ') || 'ML Forecast'}
+                  </div>
+                </div>
+                <div className="p-3 bg-green-50 rounded-lg border border-green-100">
+                  <div className="text-xs text-green-600 font-medium uppercase">Total Recommended</div>
+                  <div className="text-sm font-bold text-green-900">
+                    {formatCurrency(aiRecommendations.totalBudget)}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-3">
+                <div className="flex items-center justify-between border-b pb-1">
+                  <h3 className="text-sm font-semibold text-gray-700">Category Recommendations</h3>
+                  <button
+                    onClick={() => setAiRecommendations(null)}
+                    className="text-xs text-indigo-600 hover:underline"
+                  >
+                    Adjust Settings
+                  </button>
+                </div>
+                <div className="space-y-2">
+                  {aiRecommendations.categories?.map((cat, idx) => (
+                    <div key={idx} className="flex items-center justify-between p-2 hover:bg-gray-50 rounded-md transition-colors border border-transparent hover:border-gray-200">
+                      <div className="flex flex-col">
+                        <span className="text-sm font-medium text-gray-900">{cat.category}</span>
+                        <span className="text-xs text-gray-500 italic">{cat.reasoning}</span>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-sm font-bold text-gray-900">{formatCurrency(cat.recommendedAmount)}</div>
+                        <div className="text-[10px] text-gray-400">confidence: {Math.round(cat.confidenceScore * 100)}%</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-3 pt-4 border-t">
+                <Button variant="outline" onClick={() => setShowAIModal(false)}>
+                  Close
+                </Button>
+                <Button
+                  className="bg-indigo-600 hover:bg-indigo-700 text-white"
+                  onClick={() => {
+                    // Update budget with recommendations
+                    if (aiRecommendations.categories) {
+                      const updatedCategories = aiRecommendations.categories.map(c => ({
+                        name: c.category,
+                        budget: c.recommendedAmount, // Service expects 'budget' for category amount in addCategory, but here we're passing to createOrUpdate
+                        categoryType: 'discretionary'
+                      }));
+                      saveBudget({
+                        amount: aiRecommendations.totalBudget,
+                        categories: updatedCategories,
+                        generationMethod: aiRecommendations.generationMethod
+                      });
+                      setShowAIModal(false);
+                      toast.success("Budget updated with AI recommendations!");
+                    }
+                  }}
+                >
+                  Apply Recommendations
+                </Button>
+              </div>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </PageWrapper>

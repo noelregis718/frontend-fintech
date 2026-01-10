@@ -35,7 +35,7 @@ export default function RecentTransactions({ transactions }) {
     // Determine status based on transaction data
     const isCompleted = transaction?.status === 'completed' || transaction?.status === 'posted';
     const isPending = transaction?.status === 'pending';
-    
+
     if (isCompleted) {
       return <Badge className="bg-green-100 text-green-700 border-green-200">Completed</Badge>;
     } else if (isPending) {
@@ -60,20 +60,20 @@ export default function RecentTransactions({ transactions }) {
     }
 
     // Fallback to other possible fields
-    return transaction?.bank_name || 
-           transaction?.account?.institution_name ||
-           transaction?.account?.name ||
-           transaction?.account_name ||
-           'Bank Account';
+    return transaction?.bank_name ||
+      transaction?.account?.institution_name ||
+      transaction?.account?.name ||
+      transaction?.account_name ||
+      'Bank Account';
   };
 
   // Filter transactions based on selected timeframe using consistent date ranges
   const filteredTransactions = useMemo(() => {
     if (!transactions || transactions.length === 0) return [];
-    
+
     const now = new Date();
     let startDate;
-    
+
     if (timeframe === 'week') {
       // Current week: Sunday to today (ongoing week)
       const dayOfWeek = now.getDay(); // 0 = Sunday, 6 = Saturday
@@ -92,7 +92,7 @@ export default function RecentTransactions({ transactions }) {
     } else {
       return transactions;
     }
-    
+
     return transactions.filter(tx => {
       const txDate = new Date(tx?.date || tx?.createdAt);
       return txDate >= startDate && txDate <= now;
@@ -108,40 +108,40 @@ export default function RecentTransactions({ transactions }) {
 
   if (!transactions || transactions.length === 0) {
     return (
-        <div 
-          className="rounded-[24px] relative overflow-hidden h-full flex flex-col"
-          style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.5)',
-            backdropFilter: 'blur(10px)',
-            WebkitBackdropFilter: 'blur(10px)',
-            border: '1px solid rgba(255, 255, 255, 0.3)',
-            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-          }}
-        >
+      <div
+        className="rounded-[24px] relative overflow-hidden h-full flex flex-col"
+        style={{
+          backgroundColor: 'rgba(255, 255, 255, 0.5)',
+          backdropFilter: 'blur(10px)',
+          WebkitBackdropFilter: 'blur(10px)',
+          border: '1px solid rgba(255, 255, 255, 0.3)',
+          boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+        }}
+      >
         {/* Shiny effect overlay */}
         <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
         <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
-        
+
         {/* Content */}
         <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
-        <CardHeader className="flex-shrink-0">
+          <CardHeader className="flex-shrink-0">
             <CardTitle className="text-gray-600 text-sm font-medium">Recent Transactions</CardTitle>
-        </CardHeader>
-        <CardContent className="flex-1 flex items-center justify-center">
-          <div className="text-center py-12">
-            <CreditCard className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-            <h3 className="text-sm font-semibold text-gray-600 mb-2">No Transactions Yet</h3>
-            <p className="text-gray-500">Your transactions will appear here once connected</p>
-          </div>
-        </CardContent>
-      </Card>
+          </CardHeader>
+          <CardContent className="flex-1 flex items-center justify-center">
+            <div className="text-center py-12">
+              <CreditCard className="w-16 h-16 text-gray-300 mx-auto mb-4" />
+              <h3 className="text-sm font-semibold text-gray-600 mb-2">No Transactions Yet</h3>
+              <p className="text-gray-500">Your transactions will appear here once connected</p>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     );
   }
 
   return (
-    <div 
+    <div
       className="rounded-[24px] relative overflow-hidden h-full flex flex-col"
       style={{
         backgroundColor: 'rgba(255, 255, 255, 0.5)',
@@ -155,29 +155,30 @@ export default function RecentTransactions({ transactions }) {
       <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
       <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
       <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
-      
+
       {/* Content */}
       <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
-      <CardHeader className="flex-shrink-0">
-        <div className="flex items-center justify-between w-full">
-          <CardTitle className="text-gray-600 text-sm font-medium">Recent Transactions</CardTitle>
-          <div className="ml-auto">
-            <Select value={timeframe} onValueChange={setTimeframe}>
-              <SelectTrigger className="w-[140px] h-9 text-sm border-gray-300">
-                <SelectValue placeholder="Select timeframe" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="week">This Week</SelectItem>
-                <SelectItem value="month">This Month</SelectItem>
-                <SelectItem value="year">This Year</SelectItem>
-                <SelectItem value="all">All Time</SelectItem>
-              </SelectContent>
-            </Select>
+        <CardHeader className="flex-shrink-0">
+          <div className="flex items-center justify-between w-full">
+            <CardTitle className="text-gray-600 text-sm font-medium">Recent Transactions</CardTitle>
+            <div className="ml-auto">
+              <Select value={timeframe} onValueChange={setTimeframe}>
+                <SelectTrigger className="w-[140px] h-9 text-sm border-gray-300">
+                  <SelectValue placeholder="Select timeframe" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="week">This Week</SelectItem>
+                  <SelectItem value="month">This Month</SelectItem>
+                  <SelectItem value="year">This Year</SelectItem>
+                  <SelectItem value="all">All Time</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
           </div>
-        </div>
-      </CardHeader>
-      <CardContent className="flex-1 overflow-hidden flex flex-col min-h-0">
-        <style dangerouslySetInnerHTML={{__html: `
+        </CardHeader>
+        <CardContent className="flex-1 overflow-hidden flex flex-col min-h-0">
+          <style dangerouslySetInnerHTML={{
+            __html: `
           .recent-transactions-scroll::-webkit-scrollbar {
             width: 10px;
             height: 10px;
@@ -205,111 +206,111 @@ export default function RecentTransactions({ transactions }) {
             background: #f9fafb;
           }
         `}} />
-        <div 
-          className="recent-transactions-scroll overflow-x-hidden overflow-y-auto flex-1 min-h-0 w-full"
-          style={{
-            maxHeight: '230px',
-            scrollbarWidth: 'thin',
-            scrollbarColor: '#9ca3af transparent',
-            // Let the scrollbar sit in the right padding so content width stays constant
-            marginRight: '-12px',
-            paddingRight: '12px'
-          }}
-        >
-          <Table>
-            <TableHeader className="sticky top-0 z-10">
-              <TableRow className="bg-gray-50 rounded-lg">
-                <TableHead className="text-sm font-semibold text-gray-900 bg-gray-50 rounded-tl-lg py-3">Merchant</TableHead>
-                <TableHead className="text-sm font-semibold text-gray-900 bg-gray-50 py-3">Bank Name</TableHead>
-                <TableHead className="text-sm font-semibold text-gray-900 bg-gray-50 py-3">Date</TableHead>
-                <TableHead className="text-sm font-semibold text-gray-900 bg-gray-50 py-3">Amount</TableHead>
-                <TableHead className="text-sm font-semibold text-gray-900 bg-gray-50 rounded-tr-lg py-3">Status</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {recentTransactions.map((transaction, index) => {
-                const txDate = new Date(transaction?.date || transaction?.createdAt);
-                const isValidDate = !isNaN(txDate.getTime());
-                const dateStr = isValidDate ? format(txDate, "dd MMM, yyyy") : '-';
-                const timeStr = isValidDate ? format(txDate, "hh:mm a") : '-';
-                const amount = getTransactionAmountAbs(transaction);
-                const isIncome = isCreditTransaction(transaction);
+          <div
+            className="recent-transactions-scroll overflow-x-hidden overflow-y-auto flex-1 min-h-0 w-full"
+            style={{
+              maxHeight: '230px',
+              scrollbarWidth: 'thin',
+              scrollbarColor: '#9ca3af transparent',
+              // Let the scrollbar sit in the right padding so content width stays constant
+              marginRight: '-12px',
+              paddingRight: '12px'
+            }}
+          >
+            <Table>
+              <TableHeader className="sticky top-0 z-10">
+                <TableRow className="bg-gray-50 rounded-lg">
+                  <TableHead className="text-sm font-semibold text-gray-900 bg-gray-50 rounded-tl-lg py-3">Merchant</TableHead>
+                  <TableHead className="text-sm font-semibold text-gray-900 bg-gray-50 py-3">Bank Name</TableHead>
+                  <TableHead className="text-sm font-semibold text-gray-900 bg-gray-50 py-3">Date</TableHead>
+                  <TableHead className="text-sm font-semibold text-gray-900 bg-gray-50 py-3">Amount</TableHead>
+                  <TableHead className="text-sm font-semibold text-gray-900 bg-gray-50 rounded-tr-lg py-3">Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {recentTransactions.map((transaction, index) => {
+                  const txDate = new Date(transaction?.date || transaction?.createdAt);
+                  const isValidDate = !isNaN(txDate.getTime());
+                  const dateStr = isValidDate ? format(txDate, "dd MMM, yyyy") : '-';
+                  const timeStr = isValidDate ? format(txDate, "hh:mm a") : '-';
+                  const amount = getTransactionAmountAbs(transaction);
+                  const isIncome = isCreditTransaction(transaction);
 
-                // Get merchant logo URL from transaction (Plaid sends it as merchantLogoUrl at root level)
-                const merchantLogoUrl = transaction?.merchantLogoUrl || null;
-                
-                // Debug: Log first few transactions to verify merchantLogoUrl is present
-                if (index < 3) {
-                  console.log(`🔍 RecentTransactions - Transaction ${index}:`, {
-                    id: transaction?.id,
-                    description: transaction?.description,
-                    merchant: transaction?.merchant,
-                    merchantLogoUrl: transaction?.merchantLogoUrl,
-                    hasLogo: !!transaction?.merchantLogoUrl,
-                    allKeys: Object.keys(transaction || {})
-                  });
-                }
+                  // Get merchant logo URL from transaction (Plaid sends it as merchantLogoUrl at root level)
+                  const merchantLogoUrl = transaction?.merchantLogoUrl || null;
 
-                return (
-                  <motion.tr
-                    key={transaction.id || index}
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.2, delay: index * 0.05 }}
-                    className="border-b border-gray-100 hover:bg-gray-50 transition-colors"
-                  >
-                    <TableCell className="font-medium text-gray-900">
-                      <div className="flex items-center gap-3">
-                        {merchantLogoUrl ? (
-                          <img
-                            src={merchantLogoUrl}
-                            alt={transaction?.merchant || transaction?.description || 'Merchant'}
-                            className="w-8 h-8 rounded object-cover flex-shrink-0"
-                            style={{ 
-                              minWidth: '32px', 
-                              minHeight: '32px',
-                              display: 'block',
-                              visibility: 'visible'
-                            }}
-                            onError={(e) => {
-                              console.log('❌ Merchant logo failed to load:', merchantLogoUrl, 'Transaction ID:', transaction?.id);
-                              e.target.style.display = 'none';
-                            }}
-                            onLoad={() => {
-                              console.log('✅ Merchant logo loaded successfully:', merchantLogoUrl, 'Transaction ID:', transaction?.id);
-                            }}
-                          />
-                        ) : (
-                          // Temporary debug: Show indicator when logo URL is missing
-                          index < 3 && (
-                            <div className="w-8 h-8 rounded bg-red-100 border border-red-300 flex items-center justify-center flex-shrink-0" title="No logo URL">
-                              <span className="text-xs text-red-600">!</span>
-                            </div>
-                          )
-                        )}
-                        <span>{transaction?.description || transaction?.merchant || transaction?.name || 'Transaction'}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-gray-600 text-sm">
-                      {getBankName(transaction)}
-                    </TableCell>
-                    <TableCell className="text-gray-600 text-sm">
-                      {dateStr}
-                    </TableCell>
-                    <TableCell className={`text-sm font-bold ${isIncome ? 'text-green-600' : 'text-gray-900'}`}>
-                      {isIncome ? '+' : '-'}${amount.toFixed(2)}
-                    </TableCell>
-                    <TableCell>
-                      {getStatusBadge(transaction)}
-                    </TableCell>
-                  </motion.tr>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
-      </CardContent>
-    </Card>
+                  // Debug: Log first few transactions to verify merchantLogoUrl is present
+                  if (index < 3) {
+                    console.log(`🔍 RecentTransactions - Transaction ${index}:`, {
+                      id: transaction?.id,
+                      description: transaction?.description,
+                      merchant: transaction?.merchant,
+                      merchantLogoUrl: transaction?.merchantLogoUrl,
+                      hasLogo: !!transaction?.merchantLogoUrl,
+                      allKeys: Object.keys(transaction || {})
+                    });
+                  }
+
+                  return (
+                    <motion.tr
+                      key={transaction.id || index}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.2, delay: index * 0.05 }}
+                      className="border-b border-gray-100 hover:bg-gray-50 transition-colors"
+                    >
+                      <TableCell className="font-medium text-gray-900">
+                        <div className="flex items-center gap-3">
+                          {merchantLogoUrl ? (
+                            <img
+                              src={merchantLogoUrl}
+                              alt={transaction?.merchant || transaction?.description || 'Merchant'}
+                              className="w-8 h-8 rounded object-cover flex-shrink-0"
+                              style={{
+                                minWidth: '32px',
+                                minHeight: '32px',
+                                display: 'block',
+                                visibility: 'visible'
+                              }}
+                              onError={(e) => {
+                                console.log('❌ Merchant logo failed to load:', merchantLogoUrl, 'Transaction ID:', transaction?.id);
+                                e.target.style.display = 'none';
+                              }}
+                              onLoad={() => {
+                                console.log('✅ Merchant logo loaded successfully:', merchantLogoUrl, 'Transaction ID:', transaction?.id);
+                              }}
+                            />
+                          ) : (
+                            // Temporary debug: Show indicator when logo URL is missing
+                            index < 3 && (
+                              <div className="w-8 h-8 rounded bg-red-100 border border-red-300 flex items-center justify-center flex-shrink-0" title="No logo URL">
+                                <span className="text-xs text-red-600">!</span>
+                              </div>
+                            )
+                          )}
+                          <span>{transaction?.description || transaction?.merchant || transaction?.name || 'Transaction'}</span>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-gray-600 text-sm">
+                        {getBankName(transaction)}
+                      </TableCell>
+                      <TableCell className="text-gray-600 text-sm">
+                        {dateStr}
+                      </TableCell>
+                      <TableCell className={`text-sm font-bold ${isIncome ? 'text-green-600' : 'text-red-600'}`}>
+                        {isIncome ? '+' : '-'}${amount.toFixed(2)}
+                      </TableCell>
+                      <TableCell>
+                        {getStatusBadge(transaction)}
+                      </TableCell>
+                    </motion.tr>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 }

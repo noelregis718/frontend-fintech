@@ -71,7 +71,8 @@ export class BudgetService {
                     ? budgetData.endDate.toISOString().split('T')[0]
                     : budgetData.endDate,
                 autoRollover: budgetData.autoRollover !== undefined ? budgetData.autoRollover : true,
-                notes: budgetData.notes || null
+                notes: budgetData.notes || null,
+                categories: budgetData.categories || undefined
             };
 
             const response = await apiClient.post('/budgets', formattedData);
@@ -400,56 +401,35 @@ export class BudgetService {
     }
 
     /**
-     * Get spending breakdown by category
+     * Generate AI-powered budget recommendations
      * @param {string} userId - User ID
-     * @param {Object} options - Query options
-     * @param {Date|string} options.startDate - Start date for analysis (ISO string or Date)
-     * @param {Date|string} options.endDate - End date for analysis (ISO string or Date)
-     * @returns {Promise<Object>} Category spending breakdown
+     * @param {Object} options - Generation options
+     * @param {string} options.method - Method (ai-powered, 50/30/20, zero-based)
+     * @param {number} options.transactionDays - Lookback period (e.g., 90)
+     * @param {boolean} options.useOnboardingAllocations - Whether to use saved preferences
+     * @param {boolean} options.autoCreate - Whether to directly create the budget
+     * @returns {Promise<Object>} Budget recommendations or created budget
      */
-    static async getSpendingByCategory(userId, options = {}) {
-        console.log('🚀 BudgetService.getSpendingByCategory - Fetching spending:', { userId, options });
+    static async generateAIBudget(userId, options = {}) {
+        console.log('🚀 BudgetService.generateAIBudget - Generating budget for user:', userId);
 
         try {
-            const params = new URLSearchParams();
-            
-            // Format dates to ISO string (YYYY-MM-DD) if they are Date objects
-            if (options.startDate) {
-                const startDate = options.startDate instanceof Date
-                    ? options.startDate.toISOString().split('T')[0]
-                    : options.startDate;
-                params.append('startDate', startDate);
-            }
-            if (options.endDate) {
-                const endDate = options.endDate instanceof Date
-                    ? options.endDate.toISOString().split('T')[0]
-                    : options.endDate;
-                params.append('endDate', endDate);
-            }
+            const response = await apiClient.post(`/budgets/${userId}/ai-generate`, options);
 
-            const queryString = params.toString() ? `?${params.toString()}` : '';
-            const response = await apiClient.get(`/budgets/${userId}/spending-by-category${queryString}`);
-
-            console.log('✅ BudgetService.getSpendingByCategory - Success:', response.data);
-
-            // Handle nested response structure: { success: true, data: {...} }
-            let spendingData = response.data;
-            if (response.data && response.data.success && response.data.data) {
-                spendingData = response.data.data;
-            }
+            console.log('✅ BudgetService.generateAIBudget - Success:', response.data);
 
             return {
                 success: true,
-                data: spendingData,
-                message: 'Spending breakdown retrieved successfully'
+                data: response.data.data || response.data,
+                message: response.data?.message || 'Budget recommendations generated successfully'
             };
         } catch (error) {
-            console.error('❌ BudgetService.getSpendingByCategory - Error:', error.response?.data || error.message);
+            console.error('❌ BudgetService.generateAIBudget - Error:', error.response?.data || error.message);
 
             return {
                 success: false,
                 data: null,
-                error: error.response?.data?.error || error.message || 'Failed to fetch spending breakdown'
+                error: error.response?.data?.error || error.message || 'Failed to generate AI budget'
             };
         }
     }
