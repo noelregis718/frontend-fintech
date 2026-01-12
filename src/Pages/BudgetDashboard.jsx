@@ -145,7 +145,7 @@ export default function BudgetDashboard() {
   const [aiRecommendations, setAiRecommendations] = useState(null);
   const [showAIModal, setShowAIModal] = useState(false);
   const [aiConfig, setAiConfig] = useState({
-    method: 'ml_forecast',
+    method: 'ai-powered',
     lookbackDays: 90,
     autoCreate: false
   });
@@ -3880,7 +3880,7 @@ export default function BudgetDashboard() {
             </DialogTitle>
             <DialogDescription>
               {aiRecommendations
-                ? `Based on your ${aiConfig.method === 'ml_forecast' ? 'spending patterns' : 'financial goals'}, we recommend the following monthly allocations.`
+                ? `Based on your ${aiConfig.method === 'ai-powered' ? 'spending patterns' : 'financial goals'}, we recommend the following monthly allocations.`
                 : "Configure how you want AI to generate your budget recommendations."}
             </DialogDescription>
           </DialogHeader>
@@ -3891,10 +3891,9 @@ export default function BudgetDashboard() {
                 <Label className="text-sm font-medium">Generation Method</Label>
                 <div className="grid grid-cols-1 gap-2">
                   {[
-                    { id: 'ml_forecast', label: 'AI-Powered', desc: 'Intelligent optimization based on your deep spending patterns' },
-                    { id: 'rule_based', label: '50/30/20 Rule', desc: 'The gold standard of budgeting: 50% Needs, 30% Wants, 20% Savings' },
-                    { id: 'zero-based', label: 'Zero-Based', desc: 'Every dollar has a job: meticulous allocation based on historical trends' },
-                    { id: 'hybrid', label: 'Hybrid Strategy', desc: 'The best of both worlds: AI optimization with standard financial safety rails' }
+                    { id: 'ai-powered', label: 'AI-Powered', desc: 'Intelligent optimization based on your deep spending patterns' },
+                    { id: '50/30/20', label: '50/30/20 Rule', desc: 'The gold standard of budgeting: 50% Needs, 30% Wants, 20% Savings' },
+                    { id: 'zero-based', label: 'Zero-Based', desc: 'Every dollar has a job: meticulous allocation based on historical trends' }
                   ].map((m) => (
                     <button
                       key={m.id}
@@ -3951,7 +3950,7 @@ export default function BudgetDashboard() {
                 <div className="p-3 bg-indigo-50 rounded-lg border border-indigo-100">
                   <div className="text-xs text-indigo-600 font-medium uppercase">Generation Method</div>
                   <div className="text-sm font-bold text-indigo-900 capitalize">
-                    {aiRecommendations.generationMethod?.replace(/_/g, ' ') || 'ML Forecast'}
+                    {aiRecommendations.method?.replace(/-/g, ' ') || 'AI-Powered'}
                   </div>
                 </div>
                 <div className="p-3 bg-green-50 rounded-lg border border-green-100">
@@ -3976,12 +3975,14 @@ export default function BudgetDashboard() {
                   {aiRecommendations.categories?.map((cat, idx) => (
                     <div key={idx} className="flex items-center justify-between p-2 hover:bg-gray-50 rounded-md transition-colors border border-transparent hover:border-gray-200">
                       <div className="flex flex-col">
-                        <span className="text-sm font-medium text-gray-900">{cat.category}</span>
-                        <span className="text-xs text-gray-500 italic">{cat.reasoning}</span>
+                        <span className="text-sm font-medium text-gray-900">{cat.name}</span>
+                        <span className="text-xs text-gray-500 italic">{cat.description}</span>
                       </div>
                       <div className="text-right">
-                        <div className="text-sm font-bold text-gray-900">{formatCurrency(cat.recommendedAmount)}</div>
-                        <div className="text-[10px] text-gray-400">confidence: {Math.round(cat.confidenceScore * 100)}%</div>
+                        <div className="text-sm font-bold text-gray-900">{formatCurrency(cat.budgetAmount)}</div>
+                        {cat.confidenceScore && (
+                          <div className="text-[10px] text-gray-400">confidence: {Math.round(cat.confidenceScore * 100)}%</div>
+                        )}
                       </div>
                     </div>
                   ))}
@@ -3998,14 +3999,14 @@ export default function BudgetDashboard() {
                     // Update budget with recommendations
                     if (aiRecommendations.categories) {
                       const updatedCategories = aiRecommendations.categories.map(c => ({
-                        name: c.category,
-                        budget: c.recommendedAmount, // Service expects 'budget' for category amount in addCategory, but here we're passing to createOrUpdate
+                        name: c.name,
+                        budget: c.budgetAmount,
                         categoryType: 'discretionary'
                       }));
                       saveBudget({
                         amount: aiRecommendations.totalBudget,
                         categories: updatedCategories,
-                        generationMethod: aiRecommendations.generationMethod
+                        generationMethod: aiRecommendations.method
                       });
                       setShowAIModal(false);
                       toast.success("Budget updated with AI recommendations!");
