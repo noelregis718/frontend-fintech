@@ -18,7 +18,9 @@ import {
   ChevronRight,
   Square,
   Mic,
-  MicOff
+  MicOff,
+  Copy,
+  Check
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "react-hot-toast";
@@ -52,6 +54,7 @@ export default function Chat() {
   }
   const { isAuthenticated, user: authUser } = authContext || {};
   const [messages, setMessages] = useState([]);
+  const [copiedIndex, setCopiedIndex] = useState(null);
   const [conversations, setConversations] = useState([]);
   const [selectedConversation, setSelectedConversation] = useState(null);
   const [inputMessage, setInputMessage] = useState("");
@@ -606,6 +609,39 @@ export default function Chat() {
     } catch (_e) {
       console.error('Failed to stop speech recognition:', _e);
     }
+  };
+
+  const handleCopy = (text, index) => {
+    if (!text) return;
+
+    const copyToClipboard = (str) => {
+      if (navigator.clipboard && window.isSecureContext) {
+        return navigator.clipboard.writeText(str);
+      } else {
+        // Fallback for non-secure contexts (HTTP)
+        const textArea = document.createElement("textarea");
+        textArea.value = str;
+        textArea.style.position = "fixed";
+        textArea.style.left = "-999999px";
+        textArea.style.top = "-999999px";
+        document.body.appendChild(textArea);
+        textArea.focus();
+        textArea.select();
+        return new Promise((res, rej) => {
+          document.execCommand('copy') ? res() : rej();
+          textArea.remove();
+        });
+      }
+    };
+
+    copyToClipboard(text).then(() => {
+      setCopiedIndex(index);
+      toast.success('Query copied to clipboard');
+      setTimeout(() => setCopiedIndex(null), 2000);
+    }).catch(err => {
+      console.error('Failed to copy text: ', err);
+      toast.error('Failed to copy query');
+    });
   };
 
   // Function to start a new chat
@@ -2240,9 +2276,8 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                           className={`flex ${message.sender === 'user' ? 'justify-end' : 'justify-start'}`}
                         >
                           <div
-                            className={`flex flex-col max-w-full ${
-                              message.sender === 'user' ? 'items-end' : 'items-start'
-                            }`}
+                            className={`flex flex-col max-w-full ${message.sender === 'user' ? 'items-end' : 'items-start'
+                              }`}
                           >
                             <div className="mb-1">
                               {message.sender === 'ai' ? (
@@ -2270,12 +2305,25 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                               )}
                             </div>
                             <div
-                              className={`inline-block p-3 rounded-2xl ${
-                                message.sender === 'user'
-                                  ? 'bg-indigo-600 text-white rounded-br-lg max-w-[40ch]'
-                                  : 'bg-slate-100 text-gray-800 rounded-bl-lg max-w-[80%]'
-                              }`}
+                              className={`group relative inline-block p-3 rounded-2xl ${message.sender === 'user'
+                                ? 'bg-indigo-600 text-white rounded-br-lg max-w-[40ch]'
+                                : 'bg-slate-100 text-gray-800 rounded-bl-lg max-w-[80%]'
+                                }`}
                             >
+                              {message.sender === 'user' && (
+                                <div className="absolute left-0 -translate-x-full pr-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity flex items-center">
+                                  <button
+                                    onClick={() => handleCopy(message.message, index)}
+                                    className="p-1.5 rounded-full bg-slate-200 hover:bg-slate-300 text-gray-600 transition-colors shadow-sm"
+                                  >
+                                    {copiedIndex === index ? (
+                                      <Check className="w-3.5 h-3.5 text-green-600" />
+                                    ) : (
+                                      <Copy className="w-3.5 h-3.5" />
+                                    )}
+                                  </button>
+                                </div>
+                              )}
                               {message.sender === 'user' ? (
                                 <p className="whitespace-pre-wrap text-sm">{message.message}</p>
                               ) : (
@@ -2313,7 +2361,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                         animate={{ opacity: 1, y: 0 }}
                         className="flex justify-start"
                       >
-                          <div className="flex flex-col items-start max-w-full">
+                        <div className="flex flex-col items-start max-w-full">
                           <div className="mb-1">
                             <div className="w-8 h-8 rounded-full bg-white border border-gray-200 shadow-sm flex items-center justify-center">
                               <img

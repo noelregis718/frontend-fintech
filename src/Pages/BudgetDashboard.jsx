@@ -1536,9 +1536,19 @@ export default function BudgetDashboard() {
       maximumFractionDigits: 0
     }).format(dailyBurnRate);
 
+    const dailyLimit = monthlyBudget / daysWorked.total;
+    const formattedLimit = new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: 'USD',
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 0
+    }).format(dailyLimit);
+
     return {
       daily: dailyBurnRate,
       formatted: `${formatted}/day`,
+      dailyLimit,
+      formattedLimit: `${formattedLimit}/day`,
       monthlyExpenses,
       monthlyBudget
     };
@@ -2111,41 +2121,42 @@ export default function BudgetDashboard() {
             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
             <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
-            {/* Left Section - Budget Details */}
-            <div>
-              <h1 className="text-sm font-medium text-gray-700 tracking-tight">BUDGET DETAILS</h1>
-              <p className="text-sm text-gray-500 mt-1">{format(selectedMonth, 'MMMM yyyy').toUpperCase()}</p>
+            {/* Left Section - Budget Details & Daily Spending Limit */}
+            <div className="flex items-center gap-24">
+              <div>
+                <h1 className="text-sm font-medium text-gray-700 tracking-tight">BUDGET DETAILS</h1>
+                <p className="text-sm text-gray-500 mt-1">{format(selectedMonth, 'MMMM yyyy').toUpperCase()}</p>
+              </div>
+
+              <div className="flex flex-col">
+                <div className="text-sm font-medium text-gray-500">Daily Spending Limit</div>
+                <div className="text-sm font-medium text-gray-700">{budgetBurnRate.formattedLimit}</div>
+              </div>
             </div>
 
-            {/* Middle Section - Budget Burn Rate and Date Selector */}
-            <div className="flex items-center gap-24">
-              <div className="flex flex-col">
-                <div className="text-sm font-medium text-gray-500">Budget Burn Rate</div>
-                <div className="text-sm font-medium text-gray-700">{budgetBurnRate.formatted}</div>
-              </div>
-              <div
-                className="relative flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-200 overflow-hidden"
-                style={{
-                  backgroundColor: 'rgba(255, 255, 255, 1)',
-                  boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15), 0 2px 4px rgba(0, 0, 0, 0.1)'
-                }}
-              >
-                {/* Shiny effect overlay */}
-                <div className="absolute inset-0 bg-gradient-to-b from-white/30 via-transparent to-transparent rounded-lg pointer-events-none" />
-                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/15 to-transparent rounded-lg pointer-events-none" />
-                <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/50 to-transparent pointer-events-none" />
+            {/* Middle Section - Date Selector */}
+            <div
+              className="relative flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-200 overflow-hidden"
+              style={{
+                backgroundColor: 'rgba(255, 255, 255, 1)',
+                boxShadow: '0 4px 12px rgba(0, 0, 0, 0.15), 0 2px 4px rgba(0, 0, 0, 0.1)'
+              }}
+            >
+              {/* Shiny effect overlay */}
+              <div className="absolute inset-0 bg-gradient-to-b from-white/30 via-transparent to-transparent rounded-lg pointer-events-none" />
+              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/15 to-transparent rounded-lg pointer-events-none" />
+              <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/50 to-transparent pointer-events-none" />
 
-                <span className="relative z-10 text-sm font-medium text-gray-700">
-                  {format(selectedMonth, 'MMMM yyyy').toUpperCase()}
-                </span>
-                <Button
-                  size="sm"
-                  className="relative z-10 w-8 h-8 p-0 bg-gray-500 hover:bg-gray-600 text-white rounded-lg"
-                  onClick={() => setShowBudgetModal(true)}
-                >
-                  <Plus className="w-4 h-4" />
-                </Button>
-              </div>
+              <span className="relative z-10 text-sm font-medium text-gray-700">
+                {format(selectedMonth, 'MMMM yyyy').toUpperCase()}
+              </span>
+              <Button
+                size="sm"
+                className="relative z-10 w-8 h-8 p-0 bg-gray-500 hover:bg-gray-600 text-white rounded-lg"
+                onClick={() => setShowBudgetModal(true)}
+              >
+                <Plus className="w-4 h-4" />
+              </Button>
             </div>
 
             {/* Right Section - User Greeting Card */}
@@ -2943,50 +2954,50 @@ export default function BudgetDashboard() {
             <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
             <Card className="relative z-20 bg-transparent border-0 shadow-none h-full" style={{ isolation: 'isolate' }}>
-              <CardContent className="px-3 pt-3 pb-3" style={{ position: 'relative', zIndex: 20, height: '100%', display: 'flex', flexDirection: 'column', paddingTop: '12px', paddingBottom: '12px' }}>
-                <div className="text-sm font-medium text-gray-700 tracking-tight mb-1" style={{ flexShrink: 0, height: '18px' }}>SPENDING VS. INCOME</div>
-                <div className="flex-1 -mx-3 mt-4" style={{ position: 'relative', zIndex: 30, minHeight: 0, flex: '1 1 auto' }}>
-                  <ResponsiveContainer width="100%" height={240}>
-                    <BarChart
-                      data={spendingVsIncomeData}
-                      barSize={14}
-                      barCategoryGap="5%"
-                      barGap={4}
-                      margin={{ top: 5, right: 20, bottom: 5, left: 0 }}
-                    >
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                      <XAxis
-                        dataKey="name"
-                        tick={{ fontSize: 16 }}
-                        stroke="#6b7280"
-                      />
-                      <YAxis
-                        tick={{ fontSize: 16 }}
-                        stroke="#6b7280"
-                        tickFormatter={(v) => `${v}%`}
-                        domain={[0, 50]}
-                      />
-                      <Tooltip
-                        contentStyle={{
-                          backgroundColor: 'white',
-                          border: '1px solid #e5e7eb',
-                          borderRadius: '8px'
-                        }}
-                      />
-                      <Bar
-                        dataKey="income"
-                        fill="#8b5cf6"
-                        radius={[4, 4, 0, 0]}
-                        cursor="pointer"
-                      />
-                      <Bar
-                        dataKey="spending"
-                        fill="#3b82f6"
-                        radius={[4, 4, 0, 0]}
-                        cursor="pointer"
-                      />
-                    </BarChart>
-                  </ResponsiveContainer>
+              <CardContent className="px-5 pt-6 pb-6" style={{ position: 'relative', zIndex: 20, height: '100%', display: 'flex', flexDirection: 'column' }}>
+                <div className="text-base font-semibold text-gray-800 tracking-tight mb-6">Forecast & Pressure Panel</div>
+
+                {/* Forecast Section */}
+                <div className="space-y-1 mb-4">
+                  <div className="text-sm text-gray-600">Left to spend right now:</div>
+                  <div className={`text-xl font-bold ${budgetBurnRate.monthlyBudget - budgetBurnRate.monthlyExpenses >= 0 ? 'text-gray-800' : 'text-red-600'}`}>
+                    {(() => {
+                      const actualRemaining = budgetBurnRate.monthlyBudget - budgetBurnRate.monthlyExpenses;
+                      return `${actualRemaining >= 0 ? '+' : ''}${formatCurrency(actualRemaining)} left in budget`;
+                    })()}
+                  </div>
+                </div>
+
+                {/* Visual Timeline - Dots */}
+                <div className="mb-2 pl-1">
+                  <div className="flex items-center gap-6 mb-2">
+                    <div className="w-[3px] h-14 bg-indigo-400 rounded-full" />
+                    <div className="flex gap-5">
+                      {[1, 2, 3, 4, 5, 6, 7, 8].map((dot, i) => (
+                        <div
+                          key={i}
+                          className={`w-4 h-4 rounded-full ${i === 0 || i === 4 ? 'bg-indigo-400' : 'bg-gray-200'} border-2 border-white`}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                  <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest pl-8">
+                    Spending Radar / Days
+                  </div>
+                </div>
+
+                {/* Pressure Section */}
+                <div className="mt-2">
+                  <div className="text-sm font-semibold text-gray-800 mb-1">Upcoming Spending Pressure (Next 7-10 Days)</div>
+                  <div className="text-sm text-gray-500">
+                    {(() => {
+                      const avgDaily = budgetBurnRate.monthlyExpenses / Math.max(1, daysWorked.days);
+                      const next7 = avgDaily * 7;
+                      const remaining = Math.max(1, budgetBurnRate.monthlyBudget - budgetBurnRate.monthlyExpenses);
+                      const pressure = Math.round((next7 / remaining) * 100);
+                      return `Next 7 days will use ${pressure}% of remaining budget`;
+                    })()}
+                  </div>
                 </div>
               </CardContent>
             </Card>
@@ -3949,14 +3960,14 @@ export default function BudgetDashboard() {
               <div className="grid grid-cols-2 gap-4">
                 <div className="p-3 bg-indigo-50 rounded-lg border border-indigo-100">
                   <div className="text-xs text-indigo-600 font-medium uppercase">Generation Method</div>
-                  <div className="text-sm font-bold text-indigo-900 capitalize">
-                    {aiRecommendations.method?.replace(/-/g, ' ') || 'AI-Powered'}
+                  <div className="text-sm font-bold text-indigo-900">
+                    {(aiRecommendations.method?.replace(/-/g, ' ') || 'AI Powered').toUpperCase()}
                   </div>
                 </div>
                 <div className="p-3 bg-green-50 rounded-lg border border-green-100">
                   <div className="text-xs text-green-600 font-medium uppercase">Total Recommended</div>
                   <div className="text-sm font-bold text-green-900">
-                    {formatCurrency(aiRecommendations.totalBudget)}
+                    {formatCurrency(Math.abs(aiRecommendations.totalBudget))}
                   </div>
                 </div>
               </div>
@@ -3979,7 +3990,7 @@ export default function BudgetDashboard() {
                         <span className="text-xs text-gray-500 italic">{cat.description}</span>
                       </div>
                       <div className="text-right">
-                        <div className="text-sm font-bold text-gray-900">{formatCurrency(cat.budgetAmount)}</div>
+                        <div className="text-sm font-bold text-gray-900">{formatCurrency(Math.abs(cat.budgetAmount))}</div>
                         {cat.confidenceScore && (
                           <div className="text-[10px] text-gray-400">confidence: {Math.round(cat.confidenceScore * 100)}%</div>
                         )}
@@ -4000,11 +4011,11 @@ export default function BudgetDashboard() {
                     if (aiRecommendations.categories) {
                       const updatedCategories = aiRecommendations.categories.map(c => ({
                         name: c.name,
-                        budget: c.budgetAmount,
+                        budget: Math.abs(c.budgetAmount),
                         categoryType: 'discretionary'
                       }));
                       saveBudget({
-                        amount: aiRecommendations.totalBudget,
+                        amount: Math.abs(aiRecommendations.totalBudget),
                         categories: updatedCategories,
                         generationMethod: aiRecommendations.method
                       });
