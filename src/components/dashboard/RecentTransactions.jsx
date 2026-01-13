@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -11,15 +11,22 @@ import { format } from "date-fns";
 import { motion } from "framer-motion";
 import { useFinancialDataContext } from "@/contexts/FinancialDataContext";
 import { isCreditTransaction, getTransactionAmountAbs } from "@/utils/transactionClassification";
+import { PlaidService } from "@/services/api/plaidService";
 
 export default function RecentTransactions({ transactions }) {
   const [timeframe, setTimeframe] = useState('month');
+  const [selectedAccountId, setSelectedAccountId] = useState('all');
   const { plaidAccounts } = useFinancialDataContext();
 
   // Create account lookup map to match transaction accountId with institutionName
   const accountLookupMap = useMemo(() => {
     const map = new Map();
-    (plaidAccounts || []).forEach((account) => {
+    // Ensure accounts is always an array, defaulting to empty array if valid data is missing
+    const accounts = (plaidAccounts && Array.isArray(plaidAccounts)) ? plaidAccounts : [];
+
+    accounts.forEach((account) => {
+      if (!account) return;
+
       const accountId = account.accountId || account.id;
       if (accountId) {
         map.set(accountId, {
@@ -30,6 +37,90 @@ export default function RecentTransactions({ transactions }) {
     });
     return map;
   }, [plaidAccounts]);
+
+  // Get unique accounts from the transactions list for the dropdown
+  // Fetch accounts directly from PlaidService to ensure name consistency with Connected Accounts page
+  const [fetchedAccounts, setFetchedAccounts] = useState([]);
+
+  useEffect(() => {
+    const fetchAccounts = async () => {
+      try {
+        const response = await PlaidService.getItems();
+        if (response.success) {
+          // Flatten the items->accounts structure
+          const allAccounts = [];
+          const items = response.data.items || response.data.data || (Array.isArray(response.data) ? response.data : []);
+
+          if (Array.isArray(items)) {
+            items.forEach(item => {
+              const institutionName = item.institutionName || item.institution?.name || item.name || 'Bank';
+              if (item.accounts && Array.isArray(item.accounts)) {
+                item.accounts.forEach(acc => {
+                  allAccounts.push({
+                    id: acc.id || acc.account_id,
+                    name: acc.name || acc.officialName || acc.accountName || 'Unknown Account',
+                    institution: institutionName,
+                    mask: acc.mask || acc.accountNumber?.slice(-4)
+                  });
+                });
+              }
+            });
+          }
+          setFetchedAccounts(allAccounts);
+        }
+      } catch (error) {
+        console.error('Failed to fetch accounts in RecentTransactions:', error);
+      }
+    };
+
+    fetchAccounts();
+  }, []);
+
+  // Get unique accounts for the dropdown, using the directly fetched accounts
+  const uniqueAccounts = useMemo(() => {
+    const accountMap = new Map();
+
+    // 1. Populate from fetchedAccounts (Primary Source)
+    fetchedAccounts.forEach(acc => {
+      if (acc.id) {
+        accountMap.set(acc.id, acc);
+      }
+    });
+
+    // 2. Fallback: Context data
+    if (accountMap.size === 0 && Array.isArray(plaidAccounts)) {
+      plaidAccounts.forEach(acc => {
+        const id = acc.accountId || acc.id;
+        if (id && !accountMap.has(id)) {
+          accountMap.set(id, {
+            id,
+            name: acc.name || acc.accountName || acc.officialName || 'Unknown Account',
+            institution: acc.institutionName || 'Bank',
+          });
+        }
+      });
+    }
+
+    // 3. Fallback: Transactions (for orphaned accounts)
+    (transactions || []).forEach(tx => {
+      const accountId = tx.account_id || tx.accountId || tx.persistent_account_id || tx.account?.account_id || tx.account?.id;
+      if (!accountId) return;
+
+      if (!accountMap.has(accountId)) {
+        const accountName = tx.account_name || tx.account?.name || tx.name || 'Unknown Account';
+        const institutionName = tx.institution_name || tx.bank_name || 'Bank';
+
+        accountMap.set(accountId, {
+          id: accountId,
+          name: accountName,
+          institution: institutionName
+        });
+      }
+    });
+
+    const result = Array.from(accountMap.values()).sort((a, b) => a.name.localeCompare(b.name));
+    return result;
+  }, [fetchedAccounts, plaidAccounts, transactions]);
 
   const getStatusBadge = (transaction) => {
     // Determine status based on transaction data
@@ -67,6 +158,21 @@ export default function RecentTransactions({ transactions }) {
       'Bank Account';
   };
 
+  const formatTransactionName = (name) => {
+    if (!name) return 'Transaction';
+    const words = name.split(' ');
+    const lines = [];
+    for (let i = 0; i < words.length; i += 5) {
+      lines.push(words.slice(i, i + 5).join(' '));
+    }
+    return lines.map((line, i) => (
+      <React.Fragment key={i}>
+        {line}
+        {i < lines.length - 1 && <br />}
+      </React.Fragment>
+    ));
+  };
+
   // Filter transactions based on selected timeframe using consistent date ranges
   const filteredTransactions = useMemo(() => {
     if (!transactions || transactions.length === 0) return [];
@@ -95,14 +201,19 @@ export default function RecentTransactions({ transactions }) {
 
     return transactions.filter(tx => {
       const txDate = new Date(tx?.date || tx?.createdAt);
-      return txDate >= startDate && txDate <= now;
+      const inTimeframe = txDate >= startDate && txDate <= now;
+
+      const txAccountId = tx?.account_id || tx?.accountId || tx?.persistent_account_id || tx?.account?.account_id || tx?.account?.id;
+      const matchesAccount = selectedAccountId === 'all' || txAccountId === selectedAccountId;
+
+      return inTimeframe && matchesAccount;
     }).sort((a, b) => {
       // Sort by date descending (most recent first)
       const dateA = new Date(a?.date || a?.createdAt);
       const dateB = new Date(b?.date || b?.createdAt);
       return dateB - dateA;
     });
-  }, [transactions, timeframe]);
+  }, [transactions, timeframe, selectedAccountId]);
 
   const recentTransactions = Array.isArray(filteredTransactions) ? filteredTransactions : [];
 
@@ -142,7 +253,7 @@ export default function RecentTransactions({ transactions }) {
 
   return (
     <div
-      className="rounded-[24px] relative overflow-hidden h-full flex flex-col"
+      className="rounded-[24px] relative overflow-hidden h-full flex flex-col w-full"
       style={{
         backgroundColor: 'rgba(255, 255, 255, 0.5)',
         backdropFilter: 'blur(10px)',
@@ -157,13 +268,34 @@ export default function RecentTransactions({ transactions }) {
       <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
       {/* Content */}
-      <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
+      <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col w-full">
         <CardHeader className="flex-shrink-0">
-          <div className="flex items-center justify-between w-full">
+          <div className="flex items-center justify-between w-full pr-4">
             <CardTitle className="text-gray-600 text-sm font-medium">Recent Transactions</CardTitle>
-            <div className="ml-auto">
+            <div className="flex items-center gap-3 ml-auto">
+              <Select value={selectedAccountId} onValueChange={setSelectedAccountId}>
+                <SelectTrigger className="w-[180px] h-9 text-sm border-gray-300 bg-white/50 backdrop-blur-sm">
+                  <span className="truncate text-left">
+                    {selectedAccountId === 'all'
+                      ? 'All Accounts'
+                      : (uniqueAccounts.find(a => a.id === selectedAccountId)?.name || 'All Accounts')}
+                  </span>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Accounts</SelectItem>
+                  {uniqueAccounts.map((acc) => (
+                    <SelectItem key={acc.id} value={acc.id}>
+                      <div className="flex flex-col items-start py-0.5">
+                        <span className="font-medium text-[13px]">{acc.name}</span>
+                        <span className="text-[10px] text-gray-500 leading-tight">{acc.institution}</span>
+                      </div>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
               <Select value={timeframe} onValueChange={setTimeframe}>
-                <SelectTrigger className="w-[140px] h-9 text-sm border-gray-300">
+                <SelectTrigger className="w-[140px] h-9 text-sm border-gray-300 bg-white/50 backdrop-blur-sm">
                   <SelectValue placeholder="Select timeframe" />
                 </SelectTrigger>
                 <SelectContent>
@@ -212,19 +344,17 @@ export default function RecentTransactions({ transactions }) {
               maxHeight: '230px',
               scrollbarWidth: 'thin',
               scrollbarColor: '#9ca3af transparent',
-              // Let the scrollbar sit in the right padding so content width stays constant
-              marginRight: '-12px',
               paddingRight: '12px'
             }}
           >
-            <Table>
+            <Table className="w-full">
               <TableHeader className="sticky top-0 z-10">
                 <TableRow className="bg-gray-50 rounded-lg">
-                  <TableHead className="text-sm font-semibold text-gray-900 bg-gray-50 rounded-tl-lg py-3">Merchant</TableHead>
-                  <TableHead className="text-sm font-semibold text-gray-900 bg-gray-50 py-3">Bank Name</TableHead>
-                  <TableHead className="text-sm font-semibold text-gray-900 bg-gray-50 py-3">Date</TableHead>
-                  <TableHead className="text-sm font-semibold text-gray-900 bg-gray-50 py-3">Amount</TableHead>
-                  <TableHead className="text-sm font-semibold text-gray-900 bg-gray-50 rounded-tr-lg py-3">Status</TableHead>
+                  <TableHead className="text-[14px] font-bold text-gray-900 bg-gray-50 rounded-tl-lg py-2.5 px-3">Merchant</TableHead>
+                  <TableHead className="text-[14px] font-bold text-gray-900 bg-gray-50 py-2.5 px-2">Bank Name</TableHead>
+                  <TableHead className="text-[14px] font-bold text-gray-900 bg-gray-50 py-2.5 px-2 text-center">Date</TableHead>
+                  <TableHead className="text-[14px] font-bold text-gray-900 bg-gray-50 py-2.5 px-2 text-right">Amount</TableHead>
+                  <TableHead className="text-[14px] font-bold text-gray-900 bg-gray-50 rounded-tr-lg py-2.5 pl-2 pr-6 text-right">Status</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -259,7 +389,7 @@ export default function RecentTransactions({ transactions }) {
                       transition={{ duration: 0.2, delay: index * 0.05 }}
                       className="border-b border-gray-100 hover:bg-gray-50 transition-colors"
                     >
-                      <TableCell className="font-medium text-gray-900">
+                      <TableCell className="font-semibold text-gray-900 py-2.5 px-3">
                         <div className="flex items-center gap-3">
                           {merchantLogoUrl ? (
                             <img
@@ -281,27 +411,29 @@ export default function RecentTransactions({ transactions }) {
                               }}
                             />
                           ) : (
-                            // Temporary debug: Show indicator when logo URL is missing
-                            index < 3 && (
-                              <div className="w-8 h-8 rounded bg-red-100 border border-red-300 flex items-center justify-center flex-shrink-0" title="No logo URL">
-                                <span className="text-xs text-red-600">!</span>
-                              </div>
-                            )
+                            // Default icon for all transactions without logos to maintain clean layout
+                            <div className="w-8 h-8 rounded bg-gray-50 border border-gray-100 flex items-center justify-center flex-shrink-0">
+                              <CreditCard className="w-4 h-4 text-gray-400" />
+                            </div>
                           )}
-                          <span>{transaction?.description || transaction?.merchant || transaction?.name || 'Transaction'}</span>
+                          <span className="text-[14px] leading-tight font-medium text-gray-900">
+                            {formatTransactionName(transaction?.description || transaction?.merchant || transaction?.name)}
+                          </span>
                         </div>
                       </TableCell>
-                      <TableCell className="text-gray-600 text-sm">
+                      <TableCell className="text-gray-600 text-[14px] py-2.5 px-2 whitespace-nowrap">
                         {getBankName(transaction)}
                       </TableCell>
-                      <TableCell className="text-gray-600 text-sm">
+                      <TableCell className="text-gray-600 text-[14px] py-2.5 px-2 whitespace-nowrap text-center">
                         {dateStr}
                       </TableCell>
-                      <TableCell className={`text-sm font-bold ${isIncome ? 'text-green-600' : 'text-red-600'}`}>
+                      <TableCell className={`text-[14px] font-bold py-2.5 px-2 whitespace-nowrap text-right ${isIncome ? 'text-green-600' : 'text-red-600'}`}>
                         {isIncome ? '+' : '-'}${amount.toFixed(2)}
                       </TableCell>
-                      <TableCell>
-                        {getStatusBadge(transaction)}
+                      <TableCell className="py-2.5 pl-2 pr-6 text-right">
+                        <div className="scale-90 origin-right">
+                          {getStatusBadge(transaction)}
+                        </div>
                       </TableCell>
                     </motion.tr>
                   );

@@ -2185,8 +2185,16 @@ export default function BudgetDashboard() {
                 </div>
 
                 {/* User Avatar */}
-                <div className="w-10 h-10 rounded-full bg-gray-400 border border-gray-300 flex items-center justify-center text-white font-bold text-sm flex-shrink-0">
-                  {(user?.firstName || user?.name || 'K')[0].toUpperCase()}
+                <div className="w-10 h-10 rounded-full bg-gray-400 border border-gray-300 flex items-center justify-center text-white font-bold text-sm flex-shrink-0 overflow-hidden">
+                  {user?.profilePhoto || user?.profilePicture || user?.avatar || user?.photo ? (
+                    <img
+                      src={user?.profilePhoto || user?.profilePicture || user?.avatar || user?.photo}
+                      alt={user?.firstName || user?.name || 'User'}
+                      className="w-full h-full object-cover"
+                    />
+                  ) : (
+                    <span>{(user?.firstName || user?.name || 'K')[0].toUpperCase()}</span>
+                  )}
                 </div>
               </div>
             </div>
@@ -2194,7 +2202,7 @@ export default function BudgetDashboard() {
         </motion.div>
 
         {/* Top Row Cards */}
-        <div className="grid grid-cols-1 md:grid-cols-10 gap-x-2 gap-y-0 mb-0" style={{ gridAutoRows: 'min-content', alignItems: 'start', gridTemplateRows: 'min-content min-content' }}>
+        <div className="grid grid-cols-1 md:grid-cols-10 gap-x-8 gap-y-0 mb-0" style={{ gridAutoRows: 'min-content', alignItems: 'start', gridTemplateRows: 'min-content min-content' }}>
           {/* Merged Available Budget and Progress/Trend Card */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -2505,10 +2513,9 @@ export default function BudgetDashboard() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.8 }}
-            className="relative rounded-[24px] overflow-hidden md:col-span-5 md:col-start-6 md:row-start-2 md:self-start"
+            className="relative rounded-[24px] overflow-hidden md:col-span-7 md:col-start-4 md:row-start-2 md:self-start"
             style={{
-              marginTop: '1rem',
-              marginLeft: '-11rem',
+              marginTop: '1.5rem',
               position: 'relative',
               top: 0,
               transform: 'translateY(0)',
@@ -2571,12 +2578,6 @@ export default function BudgetDashboard() {
                     </div>
                   </div>
                   <div className="flex-1 min-w-0">
-                    <div className="text-sm font-semibold text-gray-900 mb-0.5">
-                      {budgetStatusSummary.total > 0
-                        ? `${budgetStatusSummary.status}`
-                        : 'No Budget Categories'
-                      }
-                    </div>
                     <div className="flex items-start gap-0 mb-0.5">
                       <div className="flex-1">
                         <div className="text-sm text-gray-600 mb-1.5">Budget Status Summary</div>
@@ -2898,14 +2899,14 @@ export default function BudgetDashboard() {
                         <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/50 to-transparent pointer-events-none" />
 
                         <div className="relative z-10 text-[10px] font-medium text-gray-700 tracking-tight">Budget Progress</div>
-                        <div className="relative z-10 space-y-1">
+                        <div className="relative z-10 space-y-3">
                           <div className="relative">
                             <Progress
                               value={Math.round(monthlyBudgetPercentage)}
-                              className="h-3 bg-gray-200 border border-gray-300"
+                              className="h-4 bg-gray-200 border border-gray-300"
                             />
                             <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                              <span className="text-[9px] font-bold text-gray-900">{Math.round(monthlyBudgetPercentage)}%</span>
+                              <span className="text-[10px] font-bold text-gray-900">{Math.round(monthlyBudgetPercentage)}%</span>
                             </div>
                           </div>
                           <div className="flex items-center justify-between text-[9px] text-gray-600">
@@ -2934,9 +2935,7 @@ export default function BudgetDashboard() {
             transition={{ duration: 0.5, delay: 0.5 }}
             className="relative rounded-[24px] overflow-hidden md:col-span-3 md:col-start-1 md:row-start-2 md:self-start"
             style={{
-              marginTop: '1rem',
-              marginLeft: '0',
-              marginRight: '-2rem',
+              marginTop: '1.5rem',
               position: 'relative',
               top: 0,
               transform: 'translateY(0)',
@@ -2955,12 +2954,12 @@ export default function BudgetDashboard() {
 
             <Card className="relative z-20 bg-transparent border-0 shadow-none h-full" style={{ isolation: 'isolate' }}>
               <CardContent className="px-5 pt-6 pb-6" style={{ position: 'relative', zIndex: 20, height: '100%', display: 'flex', flexDirection: 'column' }}>
-                <div className="text-base font-semibold text-gray-800 tracking-tight mb-6">Forecast & Pressure Panel</div>
+                <div className="text-base font-bold text-gray-800 tracking-tight mb-2">Forecast & Pressure Panel</div>
 
                 {/* Forecast Section */}
-                <div className="space-y-1 mb-4">
-                  <div className="text-sm text-gray-600">Left to spend right now:</div>
-                  <div className={`text-xl font-bold ${budgetBurnRate.monthlyBudget - budgetBurnRate.monthlyExpenses >= 0 ? 'text-gray-800' : 'text-red-600'}`}>
+                <div className="mb-7">
+                  <div className="text-xs text-gray-500 mb-2">Left to spend right now:</div>
+                  <div className={`text-xl font-bold ${budgetBurnRate.monthlyBudget - budgetBurnRate.monthlyExpenses >= 0 ? 'text-gray-900' : 'text-red-800'} tracking-tight`}>
                     {(() => {
                       const actualRemaining = budgetBurnRate.monthlyBudget - budgetBurnRate.monthlyExpenses;
                       return `${actualRemaining >= 0 ? '+' : ''}${formatCurrency(actualRemaining)} left in budget`;
@@ -2970,26 +2969,26 @@ export default function BudgetDashboard() {
 
                 {/* Visual Timeline - Dots */}
                 <div className="mb-2 pl-1">
-                  <div className="flex items-center gap-6 mb-2">
+                  <div className="flex items-center gap-6 mb-3">
                     <div className="w-[3px] h-14 bg-indigo-400 rounded-full" />
-                    <div className="flex gap-5">
+                    <div className="flex gap-4">
                       {[1, 2, 3, 4, 5, 6, 7, 8].map((dot, i) => (
                         <div
                           key={i}
-                          className={`w-4 h-4 rounded-full ${i === 0 || i === 4 ? 'bg-indigo-400' : 'bg-gray-200'} border-2 border-white`}
+                          className={`w-4 h-4 rounded-full ${i === 0 || i === 4 ? 'bg-indigo-400' : 'bg-gray-200'} border-2 border-white shadow-sm`}
                         />
                       ))}
                     </div>
                   </div>
-                  <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest pl-8">
+                  <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest pl-10">
                     Spending Radar / Days
                   </div>
                 </div>
 
                 {/* Pressure Section */}
-                <div className="mt-2">
-                  <div className="text-sm font-semibold text-gray-800 mb-1">Upcoming Spending Pressure (Next 7-10 Days)</div>
-                  <div className="text-sm text-gray-500">
+                <div className="mt-auto space-y-1">
+                  <div className="text-xs font-bold text-gray-900">Upcoming Spending Pressure (Next 7-10 Days)</div>
+                  <div className="text-[12px] text-gray-500">
                     {(() => {
                       const avgDaily = budgetBurnRate.monthlyExpenses / Math.max(1, daysWorked.days);
                       const next7 = avgDaily * 7;

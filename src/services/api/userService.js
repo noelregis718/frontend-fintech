@@ -77,11 +77,25 @@ class UserService {
           }
         }
 
-        // Address: include only if any subfield present
-        const addr = profileData.address || {};
-        const addrClean = ['street', 'city', 'state', 'zipCode', 'country']
-          .reduce((acc, k) => { if (addr && addr[k]) acc[k] = addr[k]; return acc; }, {});
-        if (Object.keys(addrClean).length > 0) payload.address = addrClean;
+        // Address: include if present and has at least one non-empty field
+      // IMPORTANT: Preserve the complete address structure from User.jsx
+      if (profileData.address && typeof profileData.address === 'object') {
+        const addr = profileData.address;
+        // Check if at least one field has a value
+        const hasAddressData = Object.values(addr).some(v => v && String(v).trim() !== '');
+        
+        if (hasAddressData) {
+          // Send the complete address object with all fields
+          payload.address = {
+            street: addr.street || '',
+            city: addr.city || '',
+            state: addr.state || '',
+            zipCode: addr.zipCode || '',
+            country: addr.country || 'US'
+          };
+          console.log('📍 UserService: Sending address to backend:', payload.address);
+        }
+      }
 
         // Avatar: include if present
         if (profileData.avatar !== undefined) {

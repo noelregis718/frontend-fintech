@@ -898,6 +898,7 @@ const HeroCashFlowChart = ({ forecastData }) => {
           <ReferenceLine y={0} stroke="rgba(148,163,184,0.35)" strokeWidth={1} strokeDasharray="3 3" />
           <Tooltip
             cursor={{ fill: "rgba(148, 163, 184, 0.08)" }}
+            position={{ y: -190 }}
             content={({ active, payload }) => {
               if (!active || !payload || !payload.length) return null;
               const d = payload[0].payload;

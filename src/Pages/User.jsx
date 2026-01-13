@@ -1147,19 +1147,23 @@ export default function User() {
       }
 
       // address: include only if has non-empty subfields
+      // IMPORTANT: Always structure address as a complete object with all fields
       if (
         profileData.address &&
         Object.values(profileData.address).some((v) => v && String(v).trim() !== '')
       ) {
-        const sanitizedAddress = {};
-        Object.entries(profileData.address).forEach(([key, value]) => {
-          if (value && String(value).trim() !== '') {
-            const trimmedValue = String(value).trim();
-            sanitizedAddress[key] = trimmedValue;
-          }
-        });
-        if (Object.keys(sanitizedAddress).length > 0) {
+        const sanitizedAddress = {
+          street: profileData.address.street ? String(profileData.address.street).trim() : '',
+          city: profileData.address.city ? String(profileData.address.city).trim() : '',
+          state: profileData.address.state ? String(profileData.address.state).trim() : '',
+          zipCode: profileData.address.zipCode ? String(profileData.address.zipCode).trim() : '',
+          country: profileData.address.country ? String(profileData.address.country).trim() : 'US'
+        };
+
+        // Only include address if at least one field (other than country) has a value
+        if (sanitizedAddress.street || sanitizedAddress.city || sanitizedAddress.state || sanitizedAddress.zipCode) {
           basePayload.address = sanitizedAddress;
+          console.log('📍 Address being sent to backend:', sanitizedAddress);
         }
       }
 
@@ -2960,9 +2964,22 @@ export default function User() {
                                 ) : (
                                   <div className="grid grid-cols-3 gap-3 mt-2">
                                     {Object.entries(profileData.defaultAllocations || {}).map(([key, data]) => (
-                                      <div key={key} className={`p-3 rounded-lg ${key === 'bills' ? 'bg-rose-50' : key === 'savings' ? 'bg-emerald-50' : 'bg-indigo-50'}`}>
+                                      <div
+                                        key={key}
+                                        className={`p-3 rounded-lg cursor-pointer transition-all duration-300 ease-in-out hover:scale-105 hover:shadow-lg ${key === 'bills'
+                                          ? 'bg-rose-50 hover:bg-rose-100'
+                                          : key === 'savings'
+                                            ? 'bg-emerald-50 hover:bg-emerald-100'
+                                            : 'bg-indigo-50 hover:bg-indigo-100'
+                                          }`}
+                                      >
                                         <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">{key}</p>
-                                        <p className={`text-xl font-black ${key === 'bills' ? 'text-rose-600' : key === 'savings' ? 'text-emerald-500' : 'text-indigo-600'}`}>
+                                        <p className={`text-xl font-black transition-colors duration-300 ${key === 'bills'
+                                          ? 'text-rose-600 group-hover:text-rose-700'
+                                          : key === 'savings'
+                                            ? 'text-emerald-500 group-hover:text-emerald-600'
+                                            : 'text-indigo-600 group-hover:text-indigo-700'
+                                          }`}>
                                           {data.percent}%
                                         </p>
                                       </div>
@@ -3589,7 +3606,7 @@ export default function User() {
                       <div className="space-y-6">
                         <div className="space-y-3">
                           {/* Last Login Card */}
-                          <div className="bg-purple-50 border border-purple-200 rounded-xl p-3">
+                          <div className="bg-purple-50 border border-purple-200 rounded-xl p-3 cursor-pointer transition-all duration-300 ease-in-out hover:scale-105 hover:shadow-lg hover:bg-purple-100">
                             <div className="flex items-center justify-between">
                               <div>
                                 <div className="font-semibold text-gray-900 text-sm">Last Login</div>
@@ -3614,7 +3631,7 @@ export default function User() {
                           </div>
 
                           {/* Password Reset Card */}
-                          <div className="bg-blue-50 border border-blue-200 rounded-xl p-3">
+                          <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 cursor-pointer transition-all duration-300 ease-in-out hover:scale-105 hover:shadow-lg hover:bg-blue-100">
                             <div className="flex items-center justify-between">
                               <div>
                                 <div className="font-semibold text-gray-900 text-sm">Password</div>
@@ -3645,7 +3662,7 @@ export default function User() {
                           </div>
 
                           {/* Two-Factor Authentication */}
-                          <div className="bg-gray-100 rounded-xl p-3">
+                          <div className="bg-gray-100 rounded-xl p-3 cursor-pointer transition-all duration-300 ease-in-out hover:scale-105 hover:shadow-lg hover:bg-gray-200">
                             <div className="flex items-center gap-3">
                               <div className="w-7 h-7 bg-purple-600 rounded-full flex items-center justify-center">
                                 <Shield className="w-3.5 h-3.5 text-white" />
@@ -3674,7 +3691,7 @@ export default function User() {
                           </div>
 
                           {/* Delete Account Card */}
-                          <div className="bg-red-50 border border-red-200 rounded-xl p-3">
+                          <div className="bg-red-50 border border-red-200 rounded-xl p-3 cursor-pointer transition-all duration-300 ease-in-out hover:scale-105 hover:shadow-lg hover:bg-red-100">
                             <div className="flex items-center justify-between">
                               <div>
                                 <div className="font-semibold text-gray-900 text-sm">Delete Account</div>

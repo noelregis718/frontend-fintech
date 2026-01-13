@@ -1,10 +1,10 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 
-export default function DashboardGreeting({ 
-  user = null, 
+export default function DashboardGreeting({
+  user = null,
   timePeriod = 'month',
-  onTimePeriodChange 
+  onTimePeriodChange
 }) {
   const getGreeting = () => {
     const hour = new Date().getHours();
@@ -16,7 +16,7 @@ export default function DashboardGreeting({
   const getUserName = () => {
     const fullName = user?.fullName || user?.full_name || '';
     const firstName = user?.firstName || '';
-    
+
     if (firstName) return firstName;
     if (fullName) return fullName.split(' ')[0];
     if (user?.email) return user.email.split('@')[0];
@@ -25,8 +25,8 @@ export default function DashboardGreeting({
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: -20 }}
-      animate={{ opacity: 1, y: 0 }}
+      initial={{ opacity: 0, x: -20 }}
+      animate={{ opacity: 1, x: 0 }}
       transition={{ duration: 0.4 }}
       className="mb-0"
     >

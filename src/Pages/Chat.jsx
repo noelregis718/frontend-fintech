@@ -20,8 +20,19 @@ import {
   Mic,
   MicOff,
   Copy,
-  Check
+  Check,
+  Share2,
+  Download,
+  RotateCcw,
+  FileText,
+  FileJson,
+  Type,
+  Paperclip,
+  X,
+  File,
+  Image as ImageIcon
 } from "lucide-react";
+import { jsPDF } from "jspdf";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "react-hot-toast";
 import { useAuth } from "../services/auth/AuthContext";
@@ -59,8 +70,11 @@ export default function Chat() {
   const [selectedConversation, setSelectedConversation] = useState(null);
   const [inputMessage, setInputMessage] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [activeDownloadMenu, setActiveDownloadMenu] = useState(null);
+  const [attachments, setAttachments] = useState([]);
   const [user, setUser] = useState(null);
   const messagesEndRef = useRef(null);
+  const fileInputRef = useRef(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [currentChatId, setCurrentChatId] = useState(null);
 
@@ -642,6 +656,109 @@ export default function Chat() {
       console.error('Failed to copy text: ', err);
       toast.error('Failed to copy query');
     });
+  };
+
+  const downloadAs = (content, format, filename = "ankfin-insight") => {
+    if (!content) return;
+
+    if (format === 'md') {
+      const blob = new Blob([content], { type: 'text/markdown' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${filename}.md`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success('Downloaded as Markdown');
+    } else if (format === 'doc') {
+      const blob = new Blob([content], { type: 'application/msword' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${filename}.doc`;
+      a.click();
+      URL.revokeObjectURL(url);
+      toast.success('Downloaded as Word doc');
+    } else if (format === 'pdf') {
+      try {
+        const doc = new jsPDF();
+        // Add branding
+        doc.setFontSize(10);
+        doc.setTextColor(150);
+        doc.text('Ankfin AI Financial Insight', 15, 12);
+
+        doc.setFontSize(12);
+        doc.setTextColor(0);
+        const splitText = doc.splitTextToSize(content, 180);
+        doc.text(splitText, 15, 25);
+        doc.save(`${filename}.pdf`);
+        toast.success('Downloaded as PDF');
+      } catch (err) {
+        console.error('PDF Generation Error:', err);
+        toast.error('Failed to generate PDF');
+      }
+    }
+  };
+
+  const handleRegenerate = (index) => {
+    // Find the last user message before this AI response
+    const previousMessages = [...messages].slice(0, index);
+    const lastUserMessage = previousMessages.reverse().find(m => m.sender === 'user');
+    if (lastUserMessage) {
+      console.log('🔄 Regenerating response for:', lastUserMessage.message);
+      handleSendMessage(lastUserMessage.message);
+    } else {
+      toast.error('Could not find original query to regenerate');
+    }
+  };
+
+  const handleShare = (text) => {
+    if (navigator.share) {
+      navigator.share({
+        title: 'Financial Insight from Ankfin',
+        text: text.substring(0, 100) + '...',
+        url: window.location.href,
+      }).catch(err => {
+        if (err.name !== 'AbortError') {
+          console.error('Share failed:', err);
+        }
+      });
+    } else {
+      // Fallback: Copy share link
+      navigator.clipboard.writeText(window.location.href).then(() => {
+        toast.success('Share link copied to clipboard');
+      }).catch(() => {
+        toast.error('Failed to copy share link');
+      });
+    }
+  };
+
+  const handleFileChange = (e) => {
+    const files = Array.from(e.target.files);
+    if (files.length === 0) return;
+
+    // Limit to 5 files
+    if (attachments.length + files.length > 5) {
+      toast.error('Maximum 5 files allowed');
+      return;
+    }
+
+    const newAttachments = files.map(file => ({
+      file,
+      id: Math.random().toString(36).substr(2, 9),
+      name: file.name,
+      size: (file.size / 1024).toFixed(1) + ' KB',
+      type: file.type
+    }));
+
+    setAttachments(prev => [...prev, ...newAttachments]);
+    // Reset file input so same file can be chosen again if removed
+    if (fileInputRef.current) fileInputRef.current.value = '';
+    toast.success(`${files.length} file(s) attached`);
+  };
+
+  const removeAttachment = (id) => {
+    setAttachments(prev => prev.filter(a => a.id !== id));
   };
 
   // Function to start a new chat
@@ -1270,8 +1387,14 @@ export default function Chat() {
     // Add user message to chat immediately
     setMessages(prev => [...prev, userMessage]);
     const currentMessage = toSend;
-    // Clear input immediately for better UX
+    // Clear input
     setInputMessage("");
+    // Clear attachments for now since backend won't process them
+    if (attachments.length > 0) {
+      toast.info('File analysis is in preview (UI only)');
+      setAttachments([]);
+    }
+    setLastInputMethod('text');
     // Set loading state
     setIsLoading(true);
 
@@ -2276,7 +2399,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                           className={`flex ${message.sender === 'user' ? 'justify-end' : 'justify-start'}`}
                         >
                           <div
-                            className={`flex flex-col max-w-full ${message.sender === 'user' ? 'items-end' : 'items-start'
+                            className={`group flex flex-col max-w-full ${message.sender === 'user' ? 'items-end' : 'items-start'
                               }`}
                           >
                             <div className="mb-1">
@@ -2311,17 +2434,22 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                                 }`}
                             >
                               {message.sender === 'user' && (
-                                <div className="absolute left-0 -translate-x-full pr-2 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity flex items-center">
-                                  <button
-                                    onClick={() => handleCopy(message.message, index)}
-                                    className="p-1.5 rounded-full bg-slate-200 hover:bg-slate-300 text-gray-600 transition-colors shadow-sm"
-                                  >
-                                    {copiedIndex === index ? (
-                                      <Check className="w-3.5 h-3.5 text-green-600" />
-                                    ) : (
-                                      <Copy className="w-3.5 h-3.5" />
-                                    )}
-                                  </button>
+                                <div className="absolute left-0 -translate-x-full pr-3 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-all duration-200 flex items-center justify-center group/copybtn">
+                                  <div className="relative flex items-center justify-center">
+                                    <span className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 text-[10px] font-medium text-gray-500 bg-white/90 backdrop-blur-sm px-2 py-1 rounded-md border border-gray-100 shadow-sm opacity-0 group-hover/copybtn:opacity-100 transition-all duration-200 pointer-events-none whitespace-nowrap scale-95 group-hover/copybtn:scale-100">
+                                      Copy Query
+                                    </span>
+                                    <button
+                                      onClick={() => handleCopy(message.message, index)}
+                                      className="p-1.5 rounded-full bg-slate-200 hover:bg-slate-300 text-gray-600 transition-colors shadow-sm"
+                                    >
+                                      {copiedIndex === index ? (
+                                        <Check className="w-3.5 h-3.5 text-green-600" />
+                                      ) : (
+                                        <Copy className="w-3.5 h-3.5" />
+                                      )}
+                                    </button>
+                                  </div>
                                 </div>
                               )}
                               {message.sender === 'user' ? (
@@ -2350,6 +2478,95 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                                 </div>
                               )}
                             </div>
+
+                            {/* Response Action Bar for AI messages */}
+                            {message.sender === 'ai' && (
+                              <div className="flex items-center gap-1 mt-1.5 ml-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200 relative">
+                                {/* Download Button with Dropdown */}
+                                <div className="relative">
+                                  <button
+                                    onClick={() => setActiveDownloadMenu(activeDownloadMenu === index ? null : index)}
+                                    className={`p-1.5 rounded-md transition-all flex items-center gap-1 ${activeDownloadMenu === index
+                                      ? 'bg-indigo-600 text-white'
+                                      : 'text-gray-400 hover:text-indigo-600 hover:bg-white'}`}
+                                    title="Download insight"
+                                  >
+                                    <Download className="w-3.5 h-3.5" />
+                                  </button>
+
+                                  <AnimatePresence>
+                                    {activeDownloadMenu === index && (
+                                      <>
+                                        {/* Invisible backdrop to close on click outside */}
+                                        <div
+                                          className="fixed inset-0 z-40"
+                                          onClick={() => setActiveDownloadMenu(null)}
+                                        />
+                                        <motion.div
+                                          initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                                          exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                                          className="absolute bottom-full mb-2 left-0 z-50 min-w-[140px] bg-white border border-gray-200 rounded-xl shadow-xl overflow-hidden py-1.5"
+                                        >
+                                          <button
+                                            onClick={() => {
+                                              downloadAs(message.message, 'pdf');
+                                              setActiveDownloadMenu(null);
+                                            }}
+                                            className="w-full text-left px-3 py-2 text-xs text-gray-700 hover:bg-red-50 hover:text-red-700 flex items-center gap-2 transition-colors"
+                                          >
+                                            <FileText className="w-3.5 h-3.5" />
+                                            Download PDF
+                                          </button>
+                                          <button
+                                            onClick={() => {
+                                              downloadAs(message.message, 'md');
+                                              setActiveDownloadMenu(null);
+                                            }}
+                                            className="w-full text-left px-3 py-2 text-xs text-gray-700 hover:bg-gray-50 hover:text-gray-900 flex items-center gap-2 transition-colors"
+                                          >
+                                            <FileJson className="w-3.5 h-3.5" />
+                                            Markdown (.md)
+                                          </button>
+                                          <button
+                                            onClick={() => {
+                                              downloadAs(message.message, 'doc');
+                                              setActiveDownloadMenu(null);
+                                            }}
+                                            className="w-full text-left px-3 py-2 text-xs text-gray-700 hover:bg-blue-50 hover:text-blue-700 flex items-center gap-2 transition-colors"
+                                          >
+                                            <Type className="w-3.5 h-3.5" />
+                                            Word Doc (.doc)
+                                          </button>
+                                        </motion.div>
+                                      </>
+                                    )}
+                                  </AnimatePresence>
+                                </div>
+
+                                {/* Copy Button */}
+                                <button
+                                  onClick={() => handleCopy(message.message, index)}
+                                  className="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-white rounded-md transition-all"
+                                  title="Copy response"
+                                >
+                                  {copiedIndex === index ? (
+                                    <Check className="w-3.5 h-3.5 text-green-600" />
+                                  ) : (
+                                    <Copy className="w-3.5 h-3.5" />
+                                  )}
+                                </button>
+
+                                {/* Regenerate Button */}
+                                <button
+                                  onClick={() => handleRegenerate(index)}
+                                  className="p-1.5 text-gray-400 hover:text-emerald-600 hover:bg-white rounded-md transition-all"
+                                  title="Regenerate"
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            )}
                           </div>
                         </motion.div>
                       ))}
@@ -2408,7 +2625,66 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
 
                   {/* Input Area */}
                   <div className="border-t bg-white p-4">
+                    {/* File Attachment Previews */}
+                    <AnimatePresence>
+                      {attachments.length > 0 && (
+                        <motion.div
+                          initial={{ opacity: 0, y: 10 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: 10 }}
+                          className="flex flex-wrap gap-2 mb-3"
+                        >
+                          {attachments.map((file) => (
+                            <motion.div
+                              key={file.id}
+                              className="flex items-center gap-2 bg-indigo-50 border border-indigo-100 rounded-lg px-2 py-1.5"
+                            >
+                              {file.type.includes('image') ? (
+                                <ImageIcon className="w-3.5 h-3.5 text-indigo-600" />
+                              ) : (
+                                <File className="w-3.5 h-3.5 text-indigo-600" />
+                              )}
+                              <div className="flex flex-col">
+                                <span className="text-[10px] font-medium text-gray-700 max-w-[100px] truncate">
+                                  {file.name}
+                                </span>
+                                <span className="text-[9px] text-gray-500">{file.size}</span>
+                              </div>
+                              <button
+                                onClick={() => removeAttachment(file.id)}
+                                className="p-0.5 hover:bg-indigo-100 rounded-full text-indigo-400 hover:text-indigo-600 transition-colors"
+                              >
+                                <X className="w-3 h-3" />
+                              </button>
+                            </motion.div>
+                          ))}
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+
                     <div className="flex gap-3 items-center bg-slate-100 rounded-lg p-2">
+                      {/* Hidden File Input */}
+                      <input
+                        type="file"
+                        multiple
+                        ref={fileInputRef}
+                        onChange={handleFileChange}
+                        className="hidden"
+                        accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
+                      />
+
+                      {/* Attachment Button */}
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        className="rounded-md text-gray-500 hover:text-indigo-600 hover:bg-white"
+                        title="Attach files (PDF, Image, Word)"
+                      >
+                        <Paperclip className="w-4 h-4" />
+                      </Button>
+
                       <Input
                         value={inputMessage}
                         onChange={(e) => setInputMessage(e.target.value)}
@@ -2469,7 +2745,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                           console.log('Send button clicked, input:', inputMessage);
                           handleSendMessage();
                         }}
-                        disabled={!inputMessage.trim() || isLoading}
+                        disabled={(!inputMessage.trim() && attachments.length === 0) || isLoading}
                         className={`rounded-md transition-all duration-200 ${isLoading
                           ? 'bg-gray-400 cursor-not-allowed'
                           : 'bg-indigo-600 hover:bg-indigo-700'
