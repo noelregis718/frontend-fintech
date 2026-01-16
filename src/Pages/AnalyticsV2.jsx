@@ -61,7 +61,8 @@ import {
   FileDown,
   Store,
   RotateCcw,
-  FileText
+  FileText,
+  ChevronRight
 } from "lucide-react";
 import { format } from "date-fns";
 import DatePicker from "../components/ui/datePicker";
@@ -396,57 +397,74 @@ const CategoryPieChart = ({ transactions }) => {
     <div
       className="relative rounded-[32px] h-full overflow-hidden"
       style={{
-        backgroundColor: "rgba(255, 255, 255, 0.7)",
-        backdropFilter: "blur(20px)",
-        WebkitBackdropFilter: "blur(20px)",
-        border: "1px solid rgba(255, 255, 255, 0.4)",
-        boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.025)",
+        backgroundColor: "rgba(100, 116, 180, 0.25)", // Lightened background
+        backdropFilter: "blur(15px) saturate(130%)",
+        WebkitBackdropFilter: "blur(15px) saturate(130%)",
+        border: "1px solid rgba(255, 255, 255, 0.6)",
+        boxShadow: "0 8px 32px 0 rgba(0, 0, 0, 0.2)",
       }}
     >
       {/* Shiny effect overlay */}
-      <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[32px] pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[32px] pointer-events-none" />
-      <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[32px] pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-br from-white/10 via-transparent to-transparent rounded-[32px] pointer-events-none" />
+      <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent rounded-t-[32px] pointer-events-none" />
 
       <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
         <CardHeader className="p-6 pb-2">
-          <div className="flex items-center justify-between">
+          <div className="flex items-start justify-between">
             <div>
-              <CardTitle className="text-xl font-bold text-slate-900 tracking-tight">
+              <CardTitle className="text-[15px] font-black text-white tracking-tight whitespace-nowrap drop-shadow-md">
                 Category Analysis
               </CardTitle>
-              <p className="text-xs text-slate-500 font-medium">Spending by major categories</p>
+              <p className="text-[10px] text-white font-bold drop-shadow-sm">Spending by major categories</p>
             </div>
             <Button
               variant="outline"
               size="sm"
-              className="rounded-full bg-white/50 backdrop-blur-sm border-slate-200/60 hover:bg-white transition-all shadow-sm group"
+              className="h-6 px-2.5 rounded-full bg-white border-slate-200 hover:bg-white/90 text-slate-900 transition-all shadow-sm group mt-0.5 mr-[-12px]"
               onClick={() => setShowTrends(true)}
             >
-              <TrendingUp className="w-4 h-4 text-purple-600 group-hover:scale-110 transition-transform" />
-              <span className="ml-2 text-xs font-bold text-slate-600">Trends</span>
+              <TrendingUp className="w-2.5 h-2.5 text-purple-600 group-hover:scale-110 transition-transform" />
+              <span className="ml-1 text-[9px] font-bold">Trends</span>
             </Button>
           </div>
         </CardHeader>
         <CardContent className="p-6 pt-0 flex-1 flex flex-col justify-between">
           {categoryData.length === 0 ? (
-            <div className="flex h-64 items-center justify-center text-sm text-gray-500">
+            <div className="flex h-64 items-center justify-center text-sm text-white/50">
               No category data available
             </div>
           ) : (
             <>
               <div className="flex-1 flex items-center justify-center min-h-[260px]">
                 <ResponsiveContainer width="100%" height={260}>
-                  <PieChart>
+                  <PieChart margin={{ top: 20, right: 70, left: 70, bottom: 20 }}>
                     <Pie
                       data={categoryData}
                       cx="50%"
                       cy="50%"
-                      innerRadius={65}
-                      outerRadius={95}
+                      innerRadius={60}
+                      outerRadius={70}
                       paddingAngle={5}
                       labelLine={false}
-                      label={({ name, percent }) => `${(percent * 100).toFixed(0)}%`}
+                      label={({ cx, cy, midAngle, innerRadius, outerRadius, percent, index }) => {
+                        const RADIAN = Math.PI / 180;
+                        const radius = outerRadius + 15;
+                        const x = cx + radius * Math.cos(-midAngle * RADIAN);
+                        const y = cy + radius * Math.sin(-midAngle * RADIAN);
+
+                        return (
+                          <text
+                            x={x}
+                            y={y}
+                            fill={categoryData[index].color}
+                            textAnchor={x > cx ? "start" : "end"}
+                            dominantBaseline="central"
+                            className="text-[12px] font-black"
+                          >
+                            {`${(percent * 100).toFixed(0)}%`}
+                          </text>
+                        );
+                      }}
                       fill="#8884d8"
                       dataKey="value"
                     >
@@ -455,23 +473,40 @@ const CategoryPieChart = ({ transactions }) => {
                       ))}
                     </Pie>
                     <Tooltip
-                      formatter={(value) => formatCurrency(value)}
-                      contentStyle={{ backgroundColor: "white", border: "1px solid #e5e7eb", borderRadius: "12px", boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.1)" }}
+                      offset={-10}
+                      content={({ active, payload }) => {
+                        if (active && payload && payload.length) {
+                          return (
+                            <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-2xl transform -translate-y-full pointer-events-none">
+                              <div className="flex items-center gap-2 mb-1">
+                                <div className="w-2 h-2 rounded-full" style={{ backgroundColor: payload[0].payload.color }} />
+                                <p className="text-[12px] font-black text-slate-900 uppercase tracking-tight">{payload[0].name}</p>
+                              </div>
+                              <p className="text-[14px] font-black text-slate-700 tracking-tighter pl-4">
+                                {formatCurrency(payload[0].value)}
+                              </p>
+                            </div>
+                          );
+                        }
+                        return null;
+                      }}
                     />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
 
-              <div className="space-y-3 mt-4">
-                {categoryData.slice(0, 4).map((item, index) => (
-                  <div key={index} className="flex items-center gap-3">
-                    <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }} />
-                    <span className="text-sm font-medium text-slate-600 truncate max-w-[140px]">{item.name}</span>
-                    <span className="ml-auto text-sm font-bold text-slate-900">
-                      {formatCurrency(item.value)}
-                    </span>
-                  </div>
-                ))}
+              <div className="mt-4 mx-[-12px] bg-white/95 rounded-xl p-5 shadow-xl border border-white/20">
+                <div className="space-y-3.5">
+                  {categoryData.slice(0, 4).map((item, index) => (
+                    <div key={index} className="flex items-center gap-3">
+                      <div className="w-2.5 h-2.5 rounded-full shadow-sm brightness-[0.85]" style={{ backgroundColor: item.color }} />
+                      <span className="text-[12px] font-bold text-slate-700">{item.name}</span>
+                      <span className="ml-auto text-sm font-black text-slate-900 tabular-nums">
+                        {formatCurrency(item.value)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
               </div>
             </>
           )}
@@ -957,16 +992,21 @@ const SpendingHabits = ({ transactions }) => {
 
 // Time Trend Line Chart Component (Modified for Modal use)
 const TimeTrendLineChart = ({ transactions, isModal = false }) => {
+  const [timeSpan, setTimeSpan] = useState(6); // Default to 6 months
+
   const trendData = useMemo(() => {
     if (!transactions || transactions.length === 0) return [];
 
     const monthlyMap = new Map();
-    const sixMonthsAgo = new Date();
-    sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+    const startDate = new Date();
+    startDate.setMonth(startDate.getMonth() - timeSpan);
 
     transactions.forEach((tx) => {
       const txDate = new Date(tx.date || tx.createdAt || tx.posted_at);
-      if (txDate < sixMonthsAgo) return;
+      if (txDate < startDate) return;
+
+      // ONLY show debit transactions (spending)
+      if (isCreditTransaction(tx)) return;
 
       const monthKey = format(txDate, "MMM yyyy");
       const amount = Math.abs(Number(tx.amount || 0));
@@ -982,54 +1022,91 @@ const TimeTrendLineChart = ({ transactions, isModal = false }) => {
         amount: Math.round(value),
       }))
       .sort((a, b) => new Date(a.month) - new Date(b.month));
-  }, [transactions]);
+  }, [transactions, timeSpan]);
 
   if (isModal) {
     return (
-      <ResponsiveContainer width="100%" height={380}>
-        <LineChart data={trendData} margin={{ top: 10, bottom: 60, left: 40, right: 20 }}>
-          <defs>
-            <linearGradient id="lineGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.1} />
-              <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(0,0,0,0.05)" />
-          <XAxis
-            dataKey="month"
-            stroke="#94a3b8"
-            fontSize={11}
-            tickLine={false}
-            axisLine={{ stroke: '#cbd5e1', strokeWidth: 1 }}
-            tick={{ dy: 15 }}
-          />
-          <YAxis
-            stroke="#94a3b8"
-            fontSize={11}
-            tickLine={false}
-            axisLine={{ stroke: '#cbd5e1', strokeWidth: 1 }}
-            tickFormatter={(value) => `$${value}`}
-            tick={{ dx: -10 }}
-          />
-          <Tooltip
-            formatter={(value) => formatCurrency(value)}
-            contentStyle={{
-              backgroundColor: "white",
-              border: "none",
-              borderRadius: "12px",
-              boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.1)"
-            }}
-          />
-          <Line
-            type="monotone"
-            dataKey="amount"
-            stroke="#8b5cf6"
-            strokeWidth={4}
-            dot={{ fill: "#8b5cf6", r: 4, strokeWidth: 2, stroke: "#fff" }}
-            activeDot={{ r: 6, strokeWidth: 0 }}
-          />
-        </LineChart>
-      </ResponsiveContainer>
+      <div className="space-y-6">
+        <div className="flex items-center justify-end px-2">
+          <div className="flex bg-slate-100 p-1 rounded-xl shadow-inner border border-slate-200">
+            {[
+              { label: '3M', value: 3 },
+              { label: '6M', value: 6 },
+              { label: '1Y', value: 12 }
+            ].map((span) => (
+              <button
+                key={span.value}
+                onClick={() => setTimeSpan(span.value)}
+                className={`px-4 py-1.5 rounded-lg text-xs font-bold transition-all ${timeSpan === span.value
+                  ? 'bg-white text-purple-600 shadow-sm'
+                  : 'text-slate-500 hover:text-slate-700'
+                  }`}
+              >
+                {span.label}
+              </button>
+            ))}
+          </div>
+        </div>
+        <ResponsiveContainer width="100%" height={380}>
+          <LineChart data={trendData} margin={{ top: 20, bottom: 80, left: 80, right: 30 }}>
+            <defs>
+              <linearGradient id="lineGradient" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.1} />
+                <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(0,0,0,0.05)" />
+            <XAxis
+              dataKey="month"
+              stroke="#94a3b8"
+              fontSize={11}
+              tickLine={false}
+              axisLine={{ stroke: '#cbd5e1', strokeWidth: 1 }}
+              tick={{ dy: 20 }}
+            >
+              <Label
+                value="Timeline (Month)"
+                offset={45}
+                position="bottom"
+                style={{ fill: '#64748b', fontSize: 13, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}
+              />
+            </XAxis>
+            <YAxis
+              stroke="#94a3b8"
+              fontSize={11}
+              tickLine={false}
+              axisLine={{ stroke: '#cbd5e1', strokeWidth: 1 }}
+              tickFormatter={(value) => `$${value}`}
+              tick={{ dx: -20 }}
+            >
+              <Label
+                value="Spending Amount ($)"
+                angle={-90}
+                position="left"
+                offset={50}
+                style={{ textAnchor: 'middle', fill: '#64748b', fontSize: 13, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}
+              />
+            </YAxis>
+            <Tooltip
+              formatter={(value) => formatCurrency(value)}
+              contentStyle={{
+                backgroundColor: "white",
+                border: "none",
+                borderRadius: "12px",
+                boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.1)"
+              }}
+            />
+            <Line
+              type="monotone"
+              dataKey="amount"
+              stroke="#8b5cf6"
+              strokeWidth={4}
+              dot={{ fill: "#8b5cf6", r: 4, strokeWidth: 2, stroke: "#fff" }}
+              activeDot={{ r: 6, strokeWidth: 0 }}
+            />
+          </LineChart>
+        </ResponsiveContainer>
+      </div>
     );
   }
 
@@ -1074,7 +1151,7 @@ const TimeTrendLineChart = ({ transactions, isModal = false }) => {
                 >
                   <Label
                     value="Timeline (Month)"
-                    offset={-55}
+                    offset={40}
                     position="bottom"
                     style={{ fill: '#64748b', fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}
                   />
@@ -1091,7 +1168,7 @@ const TimeTrendLineChart = ({ transactions, isModal = false }) => {
                     value="Spending Amount"
                     angle={-90}
                     position="left"
-                    offset={-60}
+                    offset={55}
                     style={{ textAnchor: 'middle', fill: '#64748b', fontSize: 12, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.05em' }}
                   />
                 </YAxis>
@@ -1182,160 +1259,223 @@ const SpendingHabitsContainer = ({ transactions }) => {
       <div className="absolute -bottom-24 -left-24 w-64 h-64 bg-orange-500/10 rounded-full blur-[100px] pointer-events-none" />
 
       {/* List Column - Left Section */}
-      <div className="xl:w-[60%] flex flex-col border-r border-white/20 relative z-10">
+      <div className="xl:w-[420px] flex flex-col border-r border-white/20 relative z-10 shrink-0">
         <div className="p-6 pb-2">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-purple-600/10 rounded-lg">
-              <Zap className="w-5 h-5 text-purple-600" />
-            </div>
-            <h3 className="text-lg font-bold text-slate-800 tracking-tight">
-              Spending Habits
+          <div className="flex flex-col gap-1">
+            <h3 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
+              Spending Habits <span className="text-[13px] font-medium text-slate-500 mt-1">(Last 30 Days)</span>
             </h3>
+            <p className="text-[13px] text-slate-600 font-medium">Patterns we've noticed based on your behavior</p>
           </div>
         </div>
 
-        <div className="p-6 pt-4 space-y-3 flex-1 overflow-y-auto">
+        <div className="p-5 pt-3 space-y-3.5 flex-1 overflow-y-auto">
           {habits.map((habit) => (
             <button
               key={habit.id}
               onClick={() => setSelectedHabit(habit)}
-              className={`w-full text-left p-4 rounded-2xl transition-all duration-300 group border ${selectedHabit?.id === habit.id
-                ? 'bg-white shadow-md border-purple-200'
-                : 'bg-white/40 border-transparent hover:bg-white/60'
+              className={`w-full text-left p-4 rounded-[14px] transition-all duration-300 group border-2 ${selectedHabit?.id === habit.id
+                ? 'bg-white shadow-2xl border-white translate-x-1 ring-4 ring-white/20'
+                : 'bg-white/95 border-transparent hover:bg-white shadow-lg'
                 }`}
             >
-              <div className="flex items-start gap-3">
-                <div className={`w-9 h-9 rounded-xl flex items-center justify-center text-lg ${habit.color} shadow-sm group-hover:scale-110 transition-transform`}>
+              <div className="flex items-start gap-4">
+                <div className="w-8 h-8 flex items-center justify-center text-xl drop-shadow-sm group-hover:scale-110 transition-transform">
                   {habit.icon}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <h4 className="font-bold text-slate-800 text-sm truncate">{habit.title}</h4>
-                  <div className="flex items-center gap-2 mt-0.5">
-                    <span className="text-[10px] font-semibold text-slate-500">
-                      {habit.count} times this month
+                  <h4 className="font-bold text-slate-800 text-[14px] mb-1">{habit.title}</h4>
+                  <div className="flex items-center gap-x-1.5 text-[11px] whitespace-nowrap">
+                    <span className="font-black text-slate-900">
+                      {habit.count} {habit.id === 'weekend_rides' ? 'trips' : 'times'} this month
                     </span>
-                    <span className="text-slate-900 font-bold text-[11px]">${habit.total} total</span>
-                    <span className="text-[10px] text-rose-500 font-bold flex items-center gap-0.5">
-                      <ArrowUpRight className="w-2.5 h-2.5" /> +{habit.trend}% vs usual
+                    <span className="text-slate-400">-</span>
+                    <span className="text-slate-900 font-bold">${habit.total} total</span>
+                    <span className="text-slate-400">-</span>
+                    <span className="text-rose-500 font-bold flex items-center gap-0.5">
+                      <span className="text-sm font-black">↑</span>
+                      {typeof habit.trend === 'number' ? `+${habit.trend}% vs usual` : habit.trend}
                     </span>
                   </div>
-                  <div className="text-[10px] text-slate-500 mt-1 font-medium">
+                  <div className="text-[10.5px] text-slate-500 mt-2 font-medium">
                     {habit.timeframe}
                   </div>
                 </div>
               </div>
             </button>
           ))}
+
+          <div className="pt-2 flex justify-center pb-2">
+            <Button
+              variant="custom"
+              className="bg-white/95 text-slate-800 font-bold text-[14px] px-10 py-3 rounded-[12px] shadow-xl border border-white/60 hover:bg-white hover:shadow-2xl transition-all group flex items-center gap-2"
+            >
+              View Details
+              <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
+            </Button>
+          </div>
         </div>
       </div>
 
       {/* Detail Column - Right Section */}
       <div
-        className="xl:w-[40%] flex flex-col relative z-10"
+        className="flex-1 flex flex-col relative z-10"
         style={{
-          backgroundColor: "rgba(255, 255, 255, 0.4)",
-          backdropFilter: "blur(24px)",
-          WebkitBackdropFilter: "blur(24px)",
+          background: "linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.95))",
+          backdropFilter: "blur(40px)",
+          WebkitBackdropFilter: "blur(40px)",
+          boxShadow: "inset 0 0 100px rgba(59, 130, 246, 0.1)"
         }}
       >
-        <div className="p-5 h-full flex flex-col text-slate-800">
-          <div className="flex items-center gap-4 mb-4">
-            <div className={`w-12 h-12 rounded-[18px] flex items-center justify-center text-2xl shadow-lg ${selectedHabit.color} ring-4 ring-white/20`}>
-              {selectedHabit.icon}
+        <div className="p-6 h-full flex flex-col text-white">
+          <div className="flex flex-col items-center mb-6">
+            <div className="flex items-center gap-3 mb-2">
+              <span className="text-2xl drop-shadow-md">{selectedHabit.icon}</span>
+              <h2 className="text-lg font-bold tracking-tight text-white">{selectedHabit.title}</h2>
             </div>
-            <div className="flex-1">
-              <div className="flex items-center justify-between mb-1">
-                <h2 className="text-lg font-black tracking-tight leading-tight">{selectedHabit.title}</h2>
-                <div className="px-2 py-0.5 bg-rose-500/10 rounded-full border border-rose-500/20">
-                  <span className="text-[8px] font-black text-rose-500 uppercase tracking-tighter">Trend Alert</span>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 text-slate-500">
-                <div className="flex items-center gap-1">
-                  <Calendar className="w-3 h-3" />
-                  <span className="text-[10px] font-bold">{selectedHabit.count} Times / Mo</span>
-                </div>
-                <div className="w-1 h-1 bg-slate-300 rounded-full" />
-                <span className="text-[10px] font-bold text-slate-600">Total: ${selectedHabit.total}</span>
-              </div>
+            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-300">
+              <span className="font-bold text-white">{selectedHabit.count} {selectedHabit.id === 'weekend_rides' ? 'trips' : 'orders'} this month</span>
+              <span className="opacity-50">•</span>
+              <span className="font-bold text-white">${selectedHabit.total} total</span>
+              <span className="opacity-50">•</span>
+              <span className="text-orange-400 font-bold flex items-center gap-0.5">
+                <span className="text-sm">↑</span>
+                {typeof selectedHabit.trend === 'number' ? `+${selectedHabit.trend}% vs usual` : selectedHabit.trend}
+              </span>
             </div>
           </div>
 
-          {/* Timing Analysis Visualization */}
-          <div className="flex-1 flex flex-col justify-between pt-4 pb-2">
-            <div className="p-4 rounded-[20px] bg-white/60 border border-white relative overflow-hidden shadow-sm">
-              <div className="flex justify-between items-center text-[8px] font-black text-slate-400 uppercase tracking-widest mb-4">
-                <span className="flex items-center gap-1"><Clock className="w-2.5 h-2.5" /> Behavior Timeline</span>
-                <span className="text-orange-500 font-bold">Peak Activity</span>
-              </div>
+          {/* Behavior Timeline Visualization */}
+          <div className="flex-1 flex flex-col justify-start gap-12 pt-4">
+            <div className="relative px-2 h-20">
+              <svg className="absolute inset-0 w-full h-full overflow-visible" preserveAspectRatio="none">
+                <defs>
+                  <filter id="glow">
+                    <feGaussianBlur stdDeviation="1.5" result="coloredBlur" />
+                    <feMerge>
+                      <feMergeNode in="coloredBlur" />
+                      <feMergeNode in="SourceGraphic" />
+                    </feMerge>
+                  </filter>
+                </defs>
+                {/* Connecting Line and Dots */}
+                {(() => {
+                  const points = [...Array(24)].map((_, i) => {
+                    const x = (i / 23) * 100;
 
-              {/* Visual Density Map */}
-              <div className="flex justify-between gap-1.5 h-6 mb-2 items-end">
-                {[...Array(24)].map((_, i) => {
-                  const isPeak = (selectedHabit.id === 'late_night' && i > 17 && i < 23) ||
-                    (selectedHabit.id === 'coffee' && i > 6 && i < 10) ||
-                    (selectedHabit.id === 'weekend_rides' && (i > 19 || i < 2));
+                    // Logic to follow heatmap height: peak during active periods
+                    let heightFactor = 0;
+                    const isActive = (selectedHabit.id === 'late_night' && i > 15 && i < 23) ||
+                      (selectedHabit.id === 'coffee' && i > 5 && i < 11) ||
+                      (selectedHabit.id === 'weekend_rides' && (i > 18 || i < 3));
+
+                    if (isActive) {
+                      if (selectedHabit.id === 'late_night') heightFactor = 1 - Math.abs(i - 20) / 4;
+                      else if (selectedHabit.id === 'coffee') heightFactor = 1 - Math.abs(i - 8) / 3;
+                      else if (selectedHabit.id === 'weekend_rides') {
+                        const dist = i > 12 ? Math.abs(i - 23) : Math.abs(i + 1);
+                        heightFactor = 1 - dist / 4;
+                      }
+                    } else {
+                      heightFactor = Math.sin(i * 0.5) * 0.1; // Subtle wave for background
+                    }
+
+                    const y = 65 - (Math.max(0, heightFactor) * 50);
+                    return { x, y };
+                  });
+
                   return (
-                    <div
-                      key={i}
-                      className={`flex-1 rounded-full transition-all duration-1000 ${isPeak
-                        ? 'bg-orange-500 shadow-[0_0_15px_rgba(249,115,22,0.3)] h-full'
-                        : 'bg-slate-200 h-1.5'
-                        }`}
-                      style={{ transitionDelay: `${i * 20}ms` }}
-                    />
+                    <>
+                      <path
+                        d={`M ${points.map(p => `${p.x}% ${p.y}%`).join(' L ')}`}
+                        fill="none"
+                        stroke="rgba(255,255,255,0.3)"
+                        strokeWidth="1.5"
+                        style={{ transition: 'all 0.8s ease-in-out' }}
+                      />
+                      {points.map((p, i) => (
+                        <circle
+                          key={i}
+                          cx={`${p.x}%`}
+                          cy={`${p.y}%`}
+                          r={3.5}
+                          fill="white"
+                          filter="url(#glow)"
+                          style={{ transition: 'all 0.8s ease-in-out' }}
+                        />
+                      ))}
+                    </>
                   );
-                })}
+                })()}
+              </svg>
+
+              <div className="absolute bottom-0 left-0 right-0 border-t border-white/20 flex justify-between items-center text-[10px] font-bold text-white pt-2 px-1">
+                <span className="opacity-90">JAN</span>
+                <span className="opacity-90">12 AM</span>
+              </div>
+            </div>
+
+            <div className="flex flex-col items-center">
+              <div className="w-full flex items-center gap-3 mb-8">
+                <div className="flex-1 h-[0.5px] bg-white/20" />
+                <span className="text-[11px] font-bold text-white uppercase tracking-widest whitespace-nowrap">Peak Times</span>
+                <div className="flex-1 h-[0.5px] bg-white/20" />
               </div>
 
-              {/* Timeline Labels */}
-              <div className="flex justify-between items-center text-[7px] font-bold text-slate-400 uppercase tracking-widest mb-4 px-1">
-                <span>JAN</span>
-                <span>12 AM</span>
-              </div>
-
-              <div className="relative mt-2">
-                <div className="absolute inset-x-0 -top-3 flex justify-between items-center text-[7px] font-bold text-slate-400/60 uppercase tracking-tight">
-                  <div className="w-full text-center">Peak Times</div>
+              <div className="w-full">
+                <div className="flex justify-between gap-1 h-10 items-end mb-3">
+                  {[...Array(14)].map((_, i) => {
+                    const colors = [
+                      'rgba(71, 85, 105, 0.4)', // 6 PM
+                      'rgba(71, 85, 105, 0.5)',
+                      'rgba(148, 163, 184, 0.6)',
+                      'rgba(203, 213, 225, 0.7)',
+                      '#e2e8f0', // 8 PM
+                      '#fde68a', // Transition to yellow
+                      '#fbbf24',
+                      '#f59e0b', // 9 PM Peak start
+                      '#ea580c', // Bright Orange
+                      '#c2410c', // Darker Orange
+                      '#9a3412', // Brown/Red
+                      '#7c2d12',
+                      'rgba(71, 85, 105, 0.6)',
+                      'rgba(71, 85, 105, 0.4)'  // 12 AM
+                    ];
+                    return (
+                      <div
+                        key={i}
+                        className={`flex-1 rounded-sm transition-all duration-700 shadow-sm`}
+                        style={{
+                          height: `${30 + (i > 6 && i < 11 ? 70 : Math.sin(i * 0.5) * 20 + 20)}%`,
+                          backgroundColor: colors[i] || 'rgba(255, 255, 255, 0.1)',
+                          boxShadow: i > 6 && i < 10 ? '0 0 15px rgba(234, 88, 12, 0.4)' : 'none'
+                        }}
+                      />
+                    );
+                  })}
                 </div>
-                <div className="flex items-center justify-between px-3 py-2 bg-white/80 rounded-lg border border-slate-100 shadow-sm">
-                  <span className="text-[9px] font-bold text-slate-400">Peak Window:</span>
-                  <span className="text-xs font-black text-slate-800 flex items-center gap-1.5">
-                    <div className="w-1.5 h-1.5 rounded-full bg-orange-500 animate-pulse" />
-                    {selectedHabit.peakRange}
-                  </span>
-                </div>
-                <div className="flex justify-between items-center text-[7px] font-bold text-slate-400 uppercase tracking-tighter mt-1 px-4">
+                <div className="flex justify-between items-center text-[10px] font-bold text-white px-1 mt-1 opacity-90">
                   <span>6 PM</span>
                   <span>9 PM</span>
                   <span>12 AM</span>
                 </div>
               </div>
             </div>
+          </div>
 
-            {/* Financial Impact Footer */}
-            <div className="mt-6">
-              <div className="flex items-center justify-between mb-1.5 px-2">
-                <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wide">Financial Impact</span>
-                <span className="text-[9px] font-bold text-slate-500">{selectedHabit.impact}% Calculation</span>
-              </div>
-              <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden p-0.5 border border-slate-200/50">
+          {/* Financial Impact Footer */}
+          <div className="mt-auto pt-6 pb-2">
+            <p className="text-[13px] text-white/80 leading-relaxed text-center max-w-[300px] mx-auto font-medium">
+              This habit made up <span className="font-bold text-white">{selectedHabit.impact}%</span> of your discretionary<br />spending this month.
+            </p>
+
+            <div className="mt-8 flex justify-center gap-2">
+              {habits.map((h, k) => (
                 <div
-                  className="h-full rounded-full bg-gradient-to-r from-purple-500 to-orange-500 transition-all duration-1000 shadow-[0_0_10px_rgba(168,85,247,0.2)]"
-                  style={{ width: `${selectedHabit.impact}%` }}
+                  key={k}
+                  className={`w-1.5 h-1.5 rounded-full transition-all duration-300 ${h.id === selectedHabit.id ? 'bg-white' : 'bg-white/20'}`}
                 />
-              </div>
-              <p className="mt-4 text-slate-500 text-[10px] font-medium text-center italic leading-relaxed">
-                This habit made up <span className="text-slate-900 font-black text-xs mx-0.5">{selectedHabit.impact}%</span> of your discretionary spending this month.
-              </p>
-              <div className="mt-4 flex justify-center gap-1.5">
-                {habits.map((h, k) => (
-                  <div
-                    key={k}
-                    className={`w-1.5 h-1.5 rounded-full transition-all duration-300 ${h.id === selectedHabit.id ? 'w-6 bg-orange-500' : 'bg-slate-300'}`}
-                  />
-                ))}
-              </div>
+              ))}
             </div>
           </div>
         </div>
@@ -1392,7 +1532,7 @@ const TopMerchantsList = ({ transactions, timeRange, setTimeRange, onViewAll }) 
     return {
       barChartData: sorted.map((m) => ({
         name: m.name,
-        shortName: m.name.length > 22 ? m.name.substring(0, 22) + "..." : m.name,
+        shortName: m.name,
         amount: Math.round(m.total),
         ratio: m.total / maxValue,
       })),
@@ -1401,7 +1541,7 @@ const TopMerchantsList = ({ transactions, timeRange, setTimeRange, onViewAll }) 
 
   return (
     <div className="flex flex-col h-full">
-      <div className="flex items-center justify-between mb-4 px-2">
+      <div className="flex items-center justify-between mb-4 px-6 mt-2">
         <div className="inline-flex rounded-lg bg-slate-100/80 p-1 scale-90 origin-left">
           <button
             onClick={() => setTimeRange("30d")}
@@ -1426,7 +1566,7 @@ const TopMerchantsList = ({ transactions, timeRange, setTimeRange, onViewAll }) 
         </Button>
       </div>
 
-      <div className="flex-1 overflow-y-auto pr-1">
+      <div className="flex-1 overflow-y-auto px-6 custom-scrollbar">
         {barChartData.length === 0 ? (
           <div className="flex h-40 items-center justify-center text-xs text-slate-400">
             No merchant data available
@@ -1435,7 +1575,7 @@ const TopMerchantsList = ({ transactions, timeRange, setTimeRange, onViewAll }) 
           <div className="space-y-4">
             {barChartData.map((m, index) => (
               <div key={m.name} className="flex items-center gap-3">
-                <div className="w-32 text-[11px] font-medium text-slate-700 truncate">
+                <div className="w-84 text-[11px] font-medium text-slate-700 truncate">
                   {m.shortName}
                 </div>
                 <div className="flex-1 relative h-6">
@@ -1445,7 +1585,7 @@ const TopMerchantsList = ({ transactions, timeRange, setTimeRange, onViewAll }) 
                     style={{ width: `${Math.max(8, m.ratio * 100)}%` }}
                   />
                 </div>
-                <div className="w-12 text-right text-[11px] font-black text-slate-900">
+                <div className="w-16 text-right text-[11px] font-black text-slate-900 pr-2">
                   {m.amount.toLocaleString()}
                 </div>
               </div>
@@ -1504,9 +1644,18 @@ const SpendingVelocityChart = ({ transactions }) => {
     return ticks.filter(Boolean);
   }, [velocityData]);
 
+  const velocityConfig = useMemo(() => ({
+    amount: { label: "Spending", color: "#3b82f6" },
+    baseline: { label: "Baseline", color: "#cbd5e1" },
+  }), []);
+
+  const baselineConfig = useMemo(() => ({
+    baseline: { label: "Baseline", color: "#64748b" },
+  }), []);
+
   return (
     <div className="h-full flex flex-col pt-2">
-      <div className="flex items-center justify-between mb-4">
+      <div className="flex items-center gap-24 mb-4 pl-6">
         <div>
           <h3 className="text-base font-black text-slate-700 tracking-tight">Spending Velocity</h3>
           <p className="text-[11px] text-slate-400 font-bold uppercase tracking-tight">Daily spending trend</p>
@@ -1518,17 +1667,8 @@ const SpendingVelocityChart = ({ transactions }) => {
 
       {/* Main Chart Section */}
       <div className="relative h-[220px] w-full mt-2">
-        {/* Floating Value Badge */}
-        <div className="absolute right-4 top-4 z-20">
-          <div className="relative bg-white border border-slate-100 px-3 py-1 rounded-lg shadow-xl shadow-slate-200/50 flex flex-col items-center">
-            <span className="text-[11px] font-black text-slate-800">$125<span className="text-slate-400 font-bold">/day</span></span>
-            {/* Tail */}
-            <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-white border-b border-r border-slate-100 rotate-45" />
-          </div>
-        </div>
-
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={velocityData} margin={{ top: 10, right: 35, left: 10, bottom: 20 }}>
+        <Chart config={velocityConfig} className="h-full w-full">
+          <AreaChart data={velocityData} margin={{ top: 10, right: 20, left: 40, bottom: 55 }}>
             <defs>
               <linearGradient id="velocityGradient" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.2} />
@@ -1539,20 +1679,40 @@ const SpendingVelocityChart = ({ transactions }) => {
             <XAxis
               dataKey="date"
               ticks={xTicks}
-              axisLine={false}
-              tickLine={false}
-              tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 'bold' }}
-              dy={10}
-            />
+              axisLine={true}
+              tickLine={true}
+              stroke="#94a3b8"
+              tick={{ fill: '#64748b', fontSize: 10, fontWeight: 600 }}
+              tickMargin={8}
+              dy={0}
+            >
+              <Label
+                value="Date"
+                offset={-25}
+                position="insideBottom"
+                className="text-[9px] font-black uppercase tracking-tighter fill-slate-400"
+                style={{ textAnchor: 'middle' }}
+              />
+            </XAxis>
             <YAxis
-              domain={[0, 150]}
-              ticks={[0, 50, 100, 150]}
-              axisLine={false}
-              tickLine={false}
-              tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 'bold' }}
-              tickFormatter={(val) => `$${val}`}
-            />
-            <Tooltip hide />
+              domain={[0, 'auto']}
+              axisLine={true}
+              tickLine={true}
+              stroke="#94a3b8"
+              tick={{ fill: '#64748b', fontSize: 10, fontWeight: 600 }}
+              tickFormatter={(val) => `$${Math.round(val)}`}
+              tickMargin={8}
+            >
+              <Label
+                value="Amount ($)"
+                angle={-90}
+                position="insideLeft"
+                offset={-15}
+                className="text-[9px] font-black uppercase tracking-tighter fill-slate-400"
+                style={{ textAnchor: 'middle' }}
+              />
+            </YAxis>
+            <ChartTooltip content={<ChartTooltipContent formatter={(value) => Number(value).toFixed(2)} />} />
             {/* Dashed Baseline Line inside main chart */}
             <Area
               type="monotone"
@@ -1581,21 +1741,21 @@ const SpendingVelocityChart = ({ transactions }) => {
               }}
             />
           </AreaChart>
-        </ResponsiveContainer>
+        </Chart>
       </div>
 
-      <div className="h-px w-full bg-slate-100 my-4" />
+      <div className="h-px w-full bg-slate-100 my-1" />
 
       {/* Bottom Baseline Section */}
       <div className="flex-1 flex flex-col">
-        <div className="flex items-center gap-2 mb-2">
+        <div className="flex items-center justify-end gap-2 mb-2 pr-4">
           <div className="h-1.5 w-6 bg-slate-500 rounded-full" />
           <span className="text-[11px] font-black text-slate-500 uppercase tracking-widest">Baseline Spending</span>
         </div>
 
         <div className="h-[80px] w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={velocityData} margin={{ top: 5, right: 35, left: 10, bottom: 15 }}>
+          <Chart config={baselineConfig} className="h-full w-full">
+            <AreaChart data={velocityData} margin={{ top: 5, right: 20, left: 40, bottom: 20 }}>
               <defs>
                 <linearGradient id="baselineBottomGradient" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.25} />
@@ -1607,12 +1767,13 @@ const SpendingVelocityChart = ({ transactions }) => {
                 ticks={xTicks}
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 'bold' }}
+                tick={{ fill: '#64748b', fontSize: 10, fontWeight: 600 }}
                 dy={5}
               />
+              <ChartTooltip content={<ChartTooltipContent formatter={(value) => Number(value).toFixed(2)} />} />
               <Area
                 type="monotone"
-                dataKey="amount"
+                dataKey="baseline"
                 stroke="#64748b"
                 strokeWidth={1.5}
                 fill="url(#baselineBottomGradient)"
@@ -1627,7 +1788,7 @@ const SpendingVelocityChart = ({ transactions }) => {
                 }}
               />
             </AreaChart>
-          </ResponsiveContainer>
+          </Chart>
         </div>
       </div>
     </div>
@@ -1676,28 +1837,23 @@ const FixedVsDiscretionaryChart = ({ transactions }) => {
     return ticks.filter(Boolean);
   }, [splitData]);
 
+  const splitConfig = useMemo(() => ({
+    fixed: { label: "Fixed", color: "#3b82f6" },
+    discretionary: { label: "Discretionary", color: "#f59e0b" },
+  }), []);
+
   return (
     <div className="h-full flex flex-col pt-2">
       <div className="flex items-center justify-between mb-4">
-        <div>
+        <div className="pl-6">
           <h3 className="text-base font-black text-slate-700 tracking-tight">Discretionary vs Fixed Spend</h3>
           <p className="text-[11px] text-slate-400 font-bold uppercase tracking-tight">Spending split</p>
         </div>
       </div>
 
       <div className="relative h-[220px] w-full mt-2">
-        {/* Floating Discretionary Badge */}
-        <div className="absolute right-6 top-10 z-20">
-          <div className="relative bg-white/90 backdrop-blur-sm border border-slate-100 px-3 py-1.5 rounded-xl shadow-xl shadow-slate-200/40 flex items-center gap-1.5">
-            <span className="text-[12px] font-black text-amber-600">$140</span>
-            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">Discretionary</span>
-            {/* Tail */}
-            <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-white border-b border-r border-slate-100 rotate-45" />
-          </div>
-        </div>
-
-        <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={splitData} margin={{ top: 10, right: 35, left: 10, bottom: 20 }}>
+        <Chart config={splitConfig} className="h-full w-full">
+          <AreaChart data={splitData} margin={{ top: 10, right: 20, left: 40, bottom: 55 }}>
             <defs>
               <linearGradient id="discGradientFull" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.6} />
@@ -1712,20 +1868,40 @@ const FixedVsDiscretionaryChart = ({ transactions }) => {
             <XAxis
               dataKey="date"
               ticks={xTicks}
-              axisLine={false}
-              tickLine={false}
-              tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 'bold' }}
-              dy={10}
-            />
+              axisLine={true}
+              tickLine={true}
+              stroke="#94a3b8"
+              tick={{ fill: '#64748b', fontSize: 10, fontWeight: 600 }}
+              tickMargin={8}
+              dy={0}
+            >
+              <Label
+                value="Date"
+                offset={-25}
+                position="insideBottom"
+                className="text-[9px] font-black uppercase tracking-tighter fill-slate-400"
+                style={{ textAnchor: 'middle' }}
+              />
+            </XAxis>
             <YAxis
-              domain={[0, 200]}
-              ticks={[0, 50, 100, 140, 200]}
-              axisLine={false}
-              tickLine={false}
-              tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 'bold' }}
-              tickFormatter={(val) => `$${val}`}
-            />
-            <Tooltip hide />
+              domain={[0, 'auto']}
+              axisLine={true}
+              tickLine={true}
+              stroke="#94a3b8"
+              tick={{ fill: '#64748b', fontSize: 10, fontWeight: 600 }}
+              tickFormatter={(val) => `$${Math.round(val)}`}
+              tickMargin={6}
+            >
+              <Label
+                value="Amount ($)"
+                angle={-90}
+                position="insideLeft"
+                offset={-10}
+                className="text-[9px] font-black uppercase tracking-tighter fill-slate-400"
+                style={{ textAnchor: 'middle' }}
+              />
+            </YAxis>
+            <ChartTooltip content={<ChartTooltipContent formatter={(val) => Number(val).toFixed(2)} />} />
             <Area
               type="monotone"
               dataKey="fixed"
@@ -1751,13 +1927,13 @@ const FixedVsDiscretionaryChart = ({ transactions }) => {
               }}
             />
           </AreaChart>
-        </ResponsiveContainer>
+        </Chart>
       </div>
 
-      <div className="h-px w-full bg-slate-100 my-4" />
+      <div className="h-px w-full bg-slate-100 my-2" />
 
       {/* Legend & Details Section */}
-      <div className="flex-1 space-y-4">
+      <div className="flex-1 space-y-2">
         <div className="flex items-center justify-around px-2">
           <div className="flex flex-col items-start gap-1">
             <div className="flex items-center gap-2">
@@ -1778,13 +1954,7 @@ const FixedVsDiscretionaryChart = ({ transactions }) => {
 
         {/* Action List Section */}
         <div className="mt-4 px-2 space-y-2">
-          <div className="flex items-center justify-between p-3 bg-slate-50/50 rounded-[20px] border border-slate-100/50">
-            <div className="flex items-center gap-3">
-              <div className="w-3 h-3 rounded-full bg-blue-600 shadow-sm" />
-              <span className="text-[11px] font-black text-slate-800 uppercase tracking-tight">Fixed</span>
-            </div>
-            <span className="text-[12px] font-black text-slate-900">$100</span>
-          </div>
+
         </div>
       </div>
     </div>
@@ -2579,7 +2749,7 @@ const CashFlowForecastCard = ({ transactions }) => {
       // Base sine wave + trend
       const base = 600 + Math.sin(i / 3) * 200 + i * 10;
       data.push({
-        date: i === 0 ? "Today" : i === 7 ? "+7 Days" : i === 14 ? "+14 Days" : i === 21 ? "+21 Today" : i === 29 ? "End" : `Day ${i}`,
+        date: i === 0 ? "Today" : i === 7 ? "+7 Days" : i === 14 ? "+14 Days" : i === 21 ? "+21 Days" : i === 29 ? "End" : `Day ${i}`,
         value: base,
         danger: 400, // Danger zone threshold
       });
@@ -2587,7 +2757,7 @@ const CashFlowForecastCard = ({ transactions }) => {
     return data;
   }, [transactions]);
 
-  const xTicks = ["Today", "+7 Days", "+14 Days", "+21 Today"];
+  const xTicks = ["Today", "+7 Days", "+14 Days", "+21 Days"];
 
   return (
     <Card className="rounded-[32px] overflow-hidden border-slate-200/50 bg-white/70 backdrop-blur-xl shadow-xl shadow-slate-200/50 h-full">
@@ -2595,58 +2765,73 @@ const CashFlowForecastCard = ({ transactions }) => {
         <CardTitle className="text-base font-black text-slate-700 tracking-tight">Cash Flow Forecast</CardTitle>
         <p className="text-[11px] text-slate-400 font-bold uppercase tracking-tight">Next 30 Days</p>
       </CardHeader>
-      <CardContent className="pt-2 px-6 pb-6">
-        <div className="relative h-[200px] w-full">
+      <CardContent className="pt-6 px-6 pb-6">
+        <div className="relative h-[250px] w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={forecastData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+            <AreaChart data={forecastData} margin={{ top: 10, right: 10, left: 10, bottom: 10 }}>
               <defs>
                 <linearGradient id="forecastGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.2} />
-                  <stop offset="95%" stopColor="#2dd4bf" stopOpacity={0.1} />
+                  <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
+                  <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.05} />
+                </linearGradient>
+                <linearGradient id="dangerGradient" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#ef4444" stopOpacity={0.3} />
+                  <stop offset="95%" stopColor="#ef4444" stopOpacity={0.05} />
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
               <XAxis
                 dataKey="date"
                 ticks={xTicks}
-                axisLine={false}
-                tickLine={false}
-                tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 'bold' }}
+                axisLine={true}
+                tickLine={true}
+                stroke="#94a3b8"
+                tick={{ fill: '#64748b', fontSize: 10, fontWeight: 'bold' }}
+                tickMargin={16}
               />
               <YAxis
                 domain={[0, 1200]}
                 ticks={[0, 400, 800, 1200]}
-                axisLine={false}
-                tickLine={false}
-                tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 'bold' }}
+                axisLine={true}
+                tickLine={true}
+                stroke="#94a3b8"
+                tick={{ fill: '#64748b', fontSize: 10, fontWeight: 'bold' }}
                 tickFormatter={(val) => `$${val.toLocaleString()}`}
+                width={35}
               />
-              <Tooltip hide />
+              <Tooltip
+                formatter={(value, name) => {
+                  if (name === 'Danger Zone') return [null, null]; // Hide Danger Zone from tooltip
+                  return [`$${Number(value).toFixed(2)}`, "Balance"];
+                }}
+                labelStyle={{ fontWeight: 'bold', color: '#1e293b' }}
+                contentStyle={{ borderRadius: '12px', borderColor: '#e2e8f0', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)' }}
+                itemStyle={{ color: '#3b82f6', fontWeight: 'bold' }}
+                filterNull={true}
+              />
               {/* Danger Zone Rendering as an Area */}
               <Area
                 type="monotone"
                 dataKey="danger"
+                name="Danger Zone"
                 stroke="none"
-                fill="#fef2f2"
+                fill="url(#dangerGradient)"
                 fillOpacity={1}
                 animationDuration={0}
               />
+              {/* Main Forecast Line */}
               <Area
                 type="monotone"
                 dataKey="value"
+                name="Balance"
                 stroke="#3b82f6"
                 strokeWidth={2}
                 fill="url(#forecastGradient)"
                 animationDuration={2000}
-                dot={(props) => {
-                  if (props.payload.date === "Today" || props.payload.date === "+21 Today") {
-                    return <circle cx={props.cx} cy={props.cy} r={4} fill="white" stroke="#3b82f6" strokeWidth={2} />;
-                  }
-                  return null;
-                }}
+                dot={false}
               />
               {/* Danger Zone Label */}
-              <text x="70%" y="85%" fill="#ef4444" fontSize="10" fontWeight="bold" textAnchor="middle">Danger Zone</text>
+              <text x="95%" y="75%" fill="#ef4444" fontSize="10" fontWeight="bold" textAnchor="end">Danger Zone</text>
             </AreaChart>
           </ResponsiveContainer>
         </div>
@@ -2732,9 +2917,9 @@ const DebtCreditUtilizationCard = () => {
           ))}
         </div>
 
-        <div className="mt-6 pt-6 border-t border-slate-100/50">
+        <div className="mt-3 pt-3 border-t border-slate-100/50">
           <div className="bg-amber-50/50 rounded-xl p-3 border border-amber-100/50 mb-6">
-            <p className="text-[11px] font-bold text-slate-600 tracking-tight">
+            <p className="text-xs font-bold text-slate-600 tracking-tight">
               Attention: <span className="text-amber-700 font-black">Pay $400</span> to reduce high interest risk.
             </p>
           </div>
@@ -2777,7 +2962,15 @@ const DebtCreditUtilizationCard = () => {
 };
 
 // Savings & Investment Contributions Component
-const SavingsInvestmentCard = () => {
+const SavingsInvestmentCard = ({ goals = [] }) => {
+  const goalMetrics = useMemo(() => {
+    if (!goals || goals.length === 0) return { percent: 0, current: 0, target: 0 };
+    const totalCurrent = goals.reduce((sum, g) => sum + (Number(g.currentAmount || g.current_amount || 0)), 0);
+    const totalTarget = goals.reduce((sum, g) => sum + (Number(g.targetAmount || g.target_amount || 0)), 0);
+    const percent = totalTarget > 0 ? Math.min(Math.round((totalCurrent / totalTarget) * 100), 100) : 0;
+    return { percent, current: totalCurrent, target: totalTarget };
+  }, [goals]);
+
   const data = [
     { month: "May", retirement: 1500, brokerage: 1200, emergency: 800 },
     { month: "Jun", retirement: 1800, brokerage: 1100, emergency: 900 },
@@ -2789,25 +2982,22 @@ const SavingsInvestmentCard = () => {
     { month: "Apr", retirement: 4000, brokerage: 2800, emergency: 1500 },
   ];
 
+  const savingsConfig = useMemo(() => ({
+    retirement: { label: "Retirement", color: "#f59e0b" },
+    brokerage: { label: "Brokerage", color: "#fbbf24" },
+    emergency: { label: "Emergency Fund", color: "#3b82f6" },
+  }), []);
+
   return (
     <Card className="rounded-[32px] overflow-hidden border-slate-200/50 bg-white/70 backdrop-blur-xl shadow-xl shadow-slate-200/50 h-full">
       <CardHeader className="p-6 pb-2">
         <CardTitle className="text-base font-black text-slate-700 tracking-tight">Savings & Investment Contributions</CardTitle>
         <p className="text-[11px] text-slate-400 font-bold uppercase tracking-tight">Last 12 Months</p>
       </CardHeader>
-      <CardContent className="pt-2 px-6 pb-6">
-        <div className="relative h-[200px] w-full">
-          {/* Floating Badge */}
-          <div className="absolute right-4 top-4 z-20">
-            <div className="relative bg-white/90 backdrop-blur-sm border border-slate-100 px-3 py-1.5 rounded-xl shadow-xl shadow-slate-200/40 flex items-center gap-1.5">
-              <span className="text-[12px] font-black text-amber-600">$6,150</span>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter">Retirement</span>
-              <div className="absolute -bottom-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-white border-b border-r border-slate-100 rotate-45" />
-            </div>
-          </div>
-
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={data} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
+      <CardContent className="pt-6 px-6 pb-6">
+        <div className="relative h-[250px] w-full">
+          <Chart config={savingsConfig} className="h-full w-full">
+            <AreaChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
               <defs>
                 <linearGradient id="retGradient" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.4} />
@@ -2823,9 +3013,25 @@ const SavingsInvestmentCard = () => {
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-              <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 'bold' }} />
-              <YAxis domain={[0, 7500]} ticks={[0, 2500, 5000, 7500]} axisLine={false} tickLine={false} tick={{ fill: '#94a3b8', fontSize: 10, fontWeight: 'bold' }} tickFormatter={(val) => `$${val.toLocaleString()}`} />
-              <Tooltip hide />
+              <XAxis
+                dataKey="month"
+                axisLine={true}
+                tickLine={true}
+                stroke="#94a3b8"
+                tick={{ fill: '#64748b', fontSize: 10, fontWeight: 'bold' }}
+                tickMargin={8}
+              />
+              <YAxis
+                domain={[0, 7500]}
+                ticks={[0, 2500, 5000, 7500]}
+                axisLine={true}
+                tickLine={true}
+                stroke="#94a3b8"
+                tick={{ fill: '#64748b', fontSize: 10, fontWeight: 'bold' }}
+                tickFormatter={(val) => `$${val.toLocaleString()}`}
+                width={45}
+              />
+              <ChartTooltip content={<ChartTooltipContent formatter={(value) => `$${Number(value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} />} />
               <Area type="monotone" dataKey="emergency" stackId="1" stroke="#3b82f6" fill="url(#emGradient)" strokeWidth={1} />
               <Area type="monotone" dataKey="brokerage" stackId="1" stroke="#fbbf24" fill="url(#brokerGradient)" strokeWidth={1} />
               <Area
@@ -2843,7 +3049,7 @@ const SavingsInvestmentCard = () => {
                 }}
               />
             </AreaChart>
-          </ResponsiveContainer>
+          </Chart>
         </div>
 
         <div className="mt-4 flex items-center justify-between px-2">
@@ -2863,7 +3069,7 @@ const SavingsInvestmentCard = () => {
           </div>
         </div>
 
-        <div className="mt-8 grid grid-cols-2 gap-8 border-t border-slate-100/50 pt-6">
+        <div className="mt-3 grid grid-cols-2 gap-8 border-t border-slate-100/50 pt-3">
           <div>
             <div className="text-xl font-black text-slate-900 tracking-tighter">$3,100</div>
             <div className="text-[10px] font-bold text-slate-400 uppercase">Saved this Year</div>
@@ -2876,12 +3082,25 @@ const SavingsInvestmentCard = () => {
           </div>
         </div>
 
-        {/* Bottom Slider/Scrollbar appearance */}
-        <div className="mt-8 flex items-center gap-2">
-          <div className="w-3 h-3 rounded-full border-2 border-slate-200" />
-          <div className="flex-1 h-1 bg-slate-100 rounded-full relative">
-            <div className="absolute top-1/2 right-1/4 -translate-y-1/2 w-4 h-4 bg-white border-2 border-blue-400 shadow-lg rounded-full" />
-            <div className="absolute top-1/2 right-0 -translate-y-1/2 w-2 h-4 bg-slate-200 rounded-sm" />
+        {/* Cumulative Goal Progress Bar */}
+        <div className="mt-8 space-y-2">
+          <div className="flex items-center justify-between text-[10px] font-black text-slate-400 uppercase tracking-widest">
+            <span>Overall Goal Progress</span>
+            <span className="text-blue-500">{goalMetrics.percent}%</span>
+          </div>
+          <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden relative shadow-inner">
+            <motion.div
+              initial={{ width: 0 }}
+              animate={{ width: `${goalMetrics.percent}%` }}
+              transition={{ duration: 1.5, ease: "easeOut" }}
+              className="h-full bg-gradient-to-r from-blue-400 to-blue-600 rounded-full relative"
+            >
+              <div className="absolute inset-0 bg-white/20 animate-pulse" />
+            </motion.div>
+          </div>
+          <div className="flex items-center justify-between text-[9px] font-bold text-slate-400">
+            <span>${goalMetrics.current.toLocaleString()}</span>
+            <span>Target: ${goalMetrics.target.toLocaleString()}</span>
           </div>
         </div>
       </CardContent>
@@ -2948,7 +3167,7 @@ const ScatterInsightsCard = ({ transactions }) => {
       <Card className="relative z-10 bg-transparent shadow-none border-0 h-full">
         <CardHeader className="p-6 pb-2">
           <div className="flex items-start justify-between gap-4">
-            <div className="max-w-[180px]">
+            <div className="max-w-[280px]">
               <CardTitle className="text-sm font-black text-slate-900 uppercase tracking-tight">
                 {viewMode === 'scatter' ? 'Scatter Diagram' : 'Top Merchants'}
               </CardTitle>
@@ -2994,7 +3213,7 @@ const ScatterInsightsCard = ({ transactions }) => {
             </div>
           </div>
         </CardHeader>
-        <CardContent className="pt-4 h-[420px]">
+        <CardContent className="p-0 pt-4 h-[420px]">
           {viewMode === 'scatter' ? (
             !hasData ? (
               <div className="flex h-full items-center justify-center text-xs text-slate-400 font-bold uppercase">
@@ -3003,18 +3222,49 @@ const ScatterInsightsCard = ({ transactions }) => {
             ) : (
               <div className="w-full h-full">
                 <Chart config={chartConfig} className="w-full h-full">
-                  <ScatterChart margin={{ top: 20, right: 20, bottom: 40, left: 20 }}>
+                  <ScatterChart margin={{ top: 20, right: 45, bottom: 60, left: 35 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                     <XAxis
                       type="number"
                       dataKey="x"
-                      hide
-                    />
+                      name="Days Since"
+                      stroke="#94a3b8"
+                      fontSize={10}
+                      tickLine={true}
+                      axisLine={true}
+                      tick={{ fill: '#64748b', fontWeight: 600 }}
+                      tickMargin={8}
+                    >
+                      <Label
+                        value="Days since Transaction"
+                        offset={-20}
+                        position="insideBottom"
+                        className="text-[9px] font-black uppercase tracking-tighter fill-slate-400"
+                        style={{ textAnchor: 'middle' }}
+                      />
+                    </XAxis>
                     <YAxis
                       type="number"
-                      dataKey="y"
-                      hide
-                    />
+                      dataKey="amount"
+                      name="Value"
+                      stroke="#94a3b8"
+                      fontSize={10}
+                      tickLine={true}
+                      axisLine={true}
+                      tick={{ fill: '#64748b', fontWeight: 600 }}
+                      tickFormatter={(value) => `$${value}`}
+                      tickMargin={8}
+                      dx={-5}
+                    >
+                      <Label
+                        value="Value ($)"
+                        angle={-90}
+                        position="insideLeft"
+                        offset={-10}
+                        className="text-[9px] font-black uppercase tracking-tighter fill-slate-400"
+                        style={{ textAnchor: 'middle' }}
+                      />
+                    </YAxis>
                     <ZAxis type="number" dataKey="z" range={[50, 400]} />
                     <ChartTooltip
                       cursor={{ strokeDasharray: '3 3' }}
@@ -3106,53 +3356,62 @@ const TimeOfDaySpendDistribution = ({ transactions }) => {
   };
 
   return (
-    <div className="h-full flex flex-col pt-2">
-      <div className="flex items-start justify-between mb-8">
-        <div>
-          <h3 className="text-base font-black text-slate-700 tracking-tight text-lg">Time-of-Day Spend Distribution</h3>
-          <p className="text-[12px] text-slate-400 font-bold tracking-tight mt-0.5">When do you spend the most?</p>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="text-[10px] font-bold text-slate-400 uppercase">Less</span>
-          <div className="flex gap-1">
-            <div className="w-3.5 h-2.5 rounded-sm bg-blue-100/50" />
-            <div className="w-3.5 h-2.5 rounded-sm bg-blue-200/60" />
-            <div className="w-3.5 h-2.5 rounded-sm bg-amber-100" />
-            <div className="w-3.5 h-2.5 rounded-sm bg-amber-400/70" />
-            <div className="w-3.5 h-2.5 rounded-sm bg-orange-500/80" />
+    <div className="h-full flex flex-col pt-2 px-6 pb-6">
+      <div className="mb-4">
+        <h3 className="text-sm font-black text-slate-700 tracking-tight mb-1">Time-of-Day Spend Distribution</h3>
+        <div className="flex flex-col gap-1">
+          <p className="text-[10px] text-slate-400 font-bold tracking-tight">When do you spend the most?</p>
+          <div className="flex items-center gap-2 self-end">
+            <span className="text-[9px] font-bold text-slate-400 uppercase">Less</span>
+            <div className="flex gap-1">
+              <div className="w-3 h-2 rounded-sm bg-blue-100/50" />
+              <div className="w-3 h-2 rounded-sm bg-blue-200/60" />
+              <div className="w-3 h-2 rounded-sm bg-amber-100" />
+              <div className="w-3 h-2 rounded-sm bg-amber-400/70" />
+              <div className="w-3 h-2 rounded-sm bg-orange-500/80" />
+            </div>
+            <span className="text-[9px] font-bold text-slate-400 uppercase">More</span>
           </div>
-          <span className="text-[10px] font-bold text-slate-400 uppercase">More</span>
         </div>
       </div>
 
       <div className="flex-1 w-full overflow-hidden">
-        <div className="grid grid-cols-[80px_1fr] h-full gap-y-2">
-          {/* Header Spacer */}
-          <div></div>
-          {/* Period Headers */}
-          <div className="grid grid-cols-4 gap-2 text-center mb-2 px-1">
-            {periods.map(p => (
-              <span key={p} className="text-[14px] font-black text-slate-600 tracking-tight">{p}</span>
-            ))}
+        <div className="w-full border border-slate-200 rounded-3xl overflow-hidden">
+          <div className="grid grid-cols-[80px_1fr] divide-x divide-slate-200 bg-slate-50/50">
+            {/* Corner Header */}
+            <div className="h-11"></div>
+            {/* Period Headers */}
+            <div className="grid grid-cols-4 divide-x divide-slate-200">
+              {periods.map(p => (
+                <div key={p} className="flex items-center justify-center h-11 text-[12px] font-black text-slate-600 tracking-tight">
+                  {p}
+                </div>
+              ))}
+            </div>
           </div>
 
-          {/* Rows */}
-          {days.map((day, dIdx) => (
-            <React.Fragment key={day}>
-              <div className="flex items-center text-[12px] font-black text-slate-500 uppercase tracking-tighter">
-                {day}
+          <div className="divide-y divide-slate-200">
+            {days.map((day, dIdx) => (
+              <div key={day} className="grid grid-cols-[80px_1fr] divide-x divide-slate-200 h-11">
+                <div className="flex items-center justify-center text-[12px] font-black text-slate-500 uppercase tracking-tighter bg-slate-50/30">
+                  {day}
+                </div>
+                <div className="grid grid-cols-4 divide-x divide-slate-200">
+                  {[0, 1, 2, 3].map((groupIndex) => (
+                    <div key={groupIndex} className="flex p-1 gap-1">
+                      {heatData[dIdx].slice(groupIndex * 2, groupIndex * 2 + 2).map((val, subIndex) => (
+                        <div
+                          key={subIndex}
+                          className={`flex-1 rounded-sm ${getColor(val)} transition-all duration-1000`}
+                          style={{ transitionDelay: `${(dIdx * 8 + (groupIndex * 2 + subIndex)) * 20}ms` }}
+                        />
+                      ))}
+                    </div>
+                  ))}
+                </div>
               </div>
-              <div className="grid grid-cols-8 gap-1.5 h-10 px-1">
-                {heatData[dIdx].map((val, pIdx) => (
-                  <div
-                    key={pIdx}
-                    className={`rounded-md transition-all duration-1000 ${getColor(val)} border border-white/40 shadow-sm`}
-                    style={{ transitionDelay: `${(dIdx * 8 + pIdx) * 20}ms` }}
-                  />
-                ))}
-              </div>
-            </React.Fragment>
-          ))}
+            ))}
+          </div>
         </div>
       </div>
     </div>
@@ -3184,29 +3443,29 @@ const AdvancedInsightsToggleCard = ({ transactions }) => {
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter mt-1 line-clamp-1">Dynamic behavior tracking</p>
             </div>
 
-            <div className="relative inline-flex items-center bg-slate-100 rounded-lg p-0.5 gap-0.5 border border-slate-200 shadow-inner">
+            <div className="relative inline-flex items-center bg-slate-100 rounded-lg p-0.5 gap-0.5 border border-slate-200 shadow-inner scale-90 origin-right">
               <button
                 onClick={() => setInsightMode('velocity')}
-                className={`px-3 py-1.5 text-[9px] font-black uppercase rounded-md transition-all duration-300 ${insightMode === 'velocity' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
+                className={`px-2 py-1 text-[8px] font-black uppercase rounded-md transition-all duration-300 ${insightMode === 'velocity' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
               >
                 Velocity
               </button>
               <button
                 onClick={() => setInsightMode('split')}
-                className={`px-3 py-1.5 text-[9px] font-black uppercase rounded-md transition-all duration-300 ${insightMode === 'split' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
+                className={`px-2 py-1 text-[8px] font-black uppercase rounded-md transition-all duration-300 ${insightMode === 'split' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
               >
                 Split
               </button>
               <button
                 onClick={() => setInsightMode('time')}
-                className={`px-3 py-1.5 text-[9px] font-black uppercase rounded-md transition-all duration-300 ${insightMode === 'time' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
+                className={`px-2 py-1 text-[8px] font-black uppercase rounded-md transition-all duration-300 ${insightMode === 'time' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-400 hover:text-slate-600'}`}
               >
                 Time
               </button>
             </div>
           </div>
         </CardHeader>
-        <CardContent className="pt-2 h-[420px]">
+        <CardContent className="p-0 pt-2 h-[420px]">
           {insightMode === 'velocity' ? (
             <SpendingVelocityChart transactions={transactions} />
           ) : insightMode === 'split' ? (
@@ -3280,10 +3539,13 @@ export default function AnalyticsV2() {
 
   // --- Financial Health Calculations ---
   const financialMetrics = useMemo(() => {
-    // 1. Net Cash Flow
+    // 1. Wealth Velocity (Progress Acceleration)
     const baseForecast = forecastData?.forecasts?.base || {};
     const summary = baseForecast.summary || forecastData?.summary || {};
     const netCashFlow = Number(summary.netCashFlow ?? summary.net_change ?? 0);
+
+    // We'll define Wealth Velocity as the speed of asset accumulation: (Savings + Investments) / Income
+    // This is more actionable than raw cash flow.
 
     // 2. Savings Rate & Budget Adherence
     // Use the combined transactions + receipts for more accuracy
@@ -3294,12 +3556,16 @@ export default function AnalyticsV2() {
     let totalRefunds = 0;
     txs.forEach(tx => {
       const amount = Number(tx.amount || 0);
+      const type = String(tx.type || '').toLowerCase();
+      const category = String(tx.category || '').toLowerCase();
+      const isRefund = tx.isRefund || type === 'refund' || category.includes('refund');
+
       // Logic from transactionClassification: 
       // Negative amount is usually income (credit), Positive is expense (debit)
       // EXCEPT for receipts which are force-negated in transactionsForScatter but should be treated as expenses
       if (tx.id?.startsWith('receipt_')) {
         monthlyExpenses += Math.abs(amount);
-      } else if (tx.isRefund) {
+      } else if (isRefund) {
         totalRefunds += Math.abs(amount);
       } else if (amount < 0) {
         monthlyIncome += Math.abs(amount);
@@ -3308,8 +3574,9 @@ export default function AnalyticsV2() {
       }
     });
 
-    const savingsAmount = Math.max(0, monthlyIncome - monthlyExpenses);
-    const savingsRate = monthlyIncome > 0 ? Math.round((savingsAmount / monthlyIncome) * 100) : 0;
+    const totalInflow = monthlyIncome + totalRefunds;
+    const savingsAmount = Math.max(0, totalInflow - monthlyExpenses);
+    const savingsRate = totalInflow > 0 ? Math.round((savingsAmount / totalInflow) * 100) : 0;
 
     // 3. Budget Adherence (against bills)
     const fixedCosts = (bills || []).reduce((sum, b) => sum + (Number(b.amount) || 0), 0);
@@ -3328,6 +3595,11 @@ export default function AnalyticsV2() {
     const totalScore = expenseScore + savingsScore + budgetScore + emergencyFundScore;
     const roundedScore = Math.round(Math.max(0, Math.min(100, totalScore)));
     const healthLevel = roundedScore >= 80 ? 'Excellent' : roundedScore >= 65 ? 'Good' : roundedScore >= 50 ? 'Fair' : 'Poor';
+
+    // 5. Wealth Velocity Calculation
+    // We'll define this as the "Rate of Wealth Accumulation"
+    const wealthAccumulation = savingsAmount + (totalRefunds * 0.5); // Refunds are "found" wealth
+    const wealthVelocity = totalInflow > 0 ? ((wealthAccumulation / totalInflow) * 100).toFixed(1) : 0;
 
     // --- Trend Data Generation ---
     const generateTrendData = () => {
@@ -3353,9 +3625,13 @@ export default function AnalyticsV2() {
         if (dailyMap.has(dateStr)) {
           const day = dailyMap.get(dateStr);
           const amount = Number(tx.amount || 0);
+          const type = String(tx.type || '').toLowerCase();
+          const category = String(tx.category || '').toLowerCase();
+          const isRefund = tx.isRefund || type === 'refund' || category.includes('refund');
+
           if (tx.id?.startsWith('receipt_')) {
             day.expense += Math.abs(amount);
-          } else if (tx.isRefund) {
+          } else if (isRefund) {
             day.refunds += Math.abs(amount);
           } else if (amount < 0) {
             day.income += Math.abs(amount);
@@ -3366,18 +3642,24 @@ export default function AnalyticsV2() {
       });
 
       let cumulativeRefunds = 0;
-      let cumulativeNetFlow = 0;
       dailyMap.forEach((vals, date) => {
-        const dailyNet = vals.income - vals.expense;
-        const dailySavings = vals.income > 0 ? (Math.max(0, vals.income - vals.expense) / vals.income) * 100 : 0;
+        const dailyInflow = vals.income + vals.refunds;
+        const dailyNet = dailyInflow - vals.expense;
         const dailyUtilization = fixedCosts > 0 ? (vals.expense / (fixedCosts / 30)) * 100 : 0;
 
         cumulativeRefunds += vals.refunds;
-        cumulativeNetFlow += Math.abs(dailyNet);
 
+        // Calculate Daily Wealth Velocity % (Efficiency)
+        const dailyVelocity = dailyInflow > 0 ? (Math.max(0, dailyNet) / dailyInflow) * 100 : 0;
 
-        trendData.netFlow.push({ value: cumulativeNetFlow });
-        trendData.savingsRate.push({ value: dailySavings });
+        // Use a simple 3-day moving average for smoothing if there's enough data
+        const prevValues = trendData.netFlow.slice(-2).map(v => v.value);
+        const smoothedValue = prevValues.length > 0
+          ? (prevValues.reduce((a, b) => a + b, 0) + dailyVelocity) / (prevValues.length + 1)
+          : dailyVelocity;
+
+        trendData.netFlow.push({ value: smoothedValue });
+        trendData.savingsRate.push({ value: dailyVelocity });
         trendData.budget.push({ value: Math.min(100, dailyUtilization) });
         trendData.refunds.push({ value: cumulativeRefunds });
       });
@@ -3387,6 +3669,7 @@ export default function AnalyticsV2() {
 
     return {
       netCashFlow,
+      wealthVelocity,
       savingsRate,
       budgetUtilization,
       runwayDays,
@@ -3463,14 +3746,14 @@ export default function AnalyticsV2() {
                   {/* Right: 4 Tiles Grid */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-16">
                     <KPITile
-                      title="Net Cash Flow"
-                      value={formatCurrencyFull(financialMetrics.netCashFlow)}
-                      subValue="Monthly Forecast"
-                      icon={Zap}
-                      color="text-orange-500"
-                      iconBg="bg-orange-500/10"
+                      title="Wealth Velocity"
+                      value={`${financialMetrics.wealthVelocity}%`}
+                      subValue="How your wealth moves"
+                      icon={TrendingUp}
+                      color="text-emerald-500"
+                      iconBg="bg-emerald-500/10"
                       chartData={financialMetrics.trends.netFlow}
-                      chartColor="#f97316"
+                      chartColor="#10b981"
                       isGlassy={true}
                     />
                     <KPITile
@@ -3531,7 +3814,7 @@ export default function AnalyticsV2() {
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
                 <CashFlowForecastCard transactions={transactionsForScatter} />
                 <DebtCreditUtilizationCard />
-                <SavingsInvestmentCard />
+                <SavingsInvestmentCard goals={goals} />
               </div>
             </>
           )}
