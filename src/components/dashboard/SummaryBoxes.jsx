@@ -18,7 +18,8 @@ export default function SummaryBoxes({
   plaidTotalBalance = 0,
   transactions = [],
   plaidDerivedData = null,
-  timePeriod = 'month'
+  timePeriod = 'month',
+  onTimePeriodChange
 }) {
   // Calculate totals based on time period
   const financialData = useMemo(() => {
@@ -221,12 +222,12 @@ export default function SummaryBoxes({
           <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
           <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
-          
+
           {/* Content */}
           <div className="relative z-10 flex flex-col h-full">
             <h3 className="text-gray-600 text-sm font-medium mb-4">Total Balance</h3>
-            <div className="mt-2 flex items-baseline gap-2 mb-3">
-              <span className="text-base font-bold text-gray-900">
+            <div className="mt-4 flex items-baseline gap-2 mb-3">
+              <span className="text-xl font-bold text-gray-900">
                 {formatCurrency(financialData.totalBalance)}
               </span>
               <span className="text-gray-500 text-sm font-normal">USD</span>
@@ -266,75 +267,91 @@ export default function SummaryBoxes({
           <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
           <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
-          
+
           {/* Content */}
           <div className="relative z-10">
             {/* Summary Header */}
-            <div className="mb-3 flex-shrink-0">
+            <div className="mb-3 flex-shrink-0 flex items-center justify-between">
               <h3 className="text-gray-600 text-sm font-medium">Summary</h3>
+
+              {/* Time Period Selector inside Summary Box */}
+              <div className="flex items-center gap-1 bg-gray-100/30 p-1 rounded-xl border border-gray-200/50">
+                {['week', 'month', 'year'].map((period) => (
+                  <button
+                    key={period}
+                    onClick={() => onTimePeriodChange && onTimePeriodChange(period)}
+                    className={`px-3 py-1.5 rounded-lg text-[10px] font-bold transition-all capitalize ${timePeriod === period
+                      ? 'bg-purple-600 text-white shadow-md'
+                      : 'text-gray-500 hover:text-gray-700 hover:bg-gray-100'
+                      }`}
+                  >
+                    {period}
+                  </button>
+                ))}
+              </div>
             </div>
 
             {/* Three boxes in a row */}
             <div className="grid grid-cols-3 gap-3 flex-1">
-            {/* Income Card */}
-            <div className="bg-white rounded-lg p-3 border border-gray-200 flex flex-col">
-              <div className="flex items-center gap-2 mb-2">
-                <TrendingUp className="w-5 h-5 text-gray-600" />
-                <p className="text-gray-600 text-sm font-medium">Income</p>
-              </div>
+              {/* Income Card */}
+              <div className="bg-white rounded-lg p-3 border border-gray-200 flex flex-col">
+                <div className="flex items-center gap-2 mb-2">
+                  <TrendingUp className="w-5 h-5 text-gray-600" />
+                  <p className="text-gray-600 text-sm font-medium">Income</p>
+                </div>
 
-              <div className="flex-1 flex flex-col justify-end">
-                <div className="flex items-baseline gap-1.5 flex-wrap">
-                  <p className="text-base font-bold text-gray-900">
-                    {formatCurrency(financialData.income)}
-                  </p>
-                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${financialData.incomeChange >= 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
-                    }`}>
-                    {financialData.incomeChange >= 0 ? '+' : '-'}{Math.abs(financialData.incomeChange).toFixed(2)}%
-                  </span>
+                <div className="flex-1 flex flex-col justify-end">
+                  <div className="flex items-baseline gap-1.5 flex-wrap">
+                    <p className="text-base font-bold text-gray-900">
+                      {formatCurrency(financialData.income)}
+                    </p>
+                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${financialData.incomeChange >= 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                      }`}>
+                      {financialData.incomeChange >= 0 ? '+' : '-'}{Math.abs(financialData.incomeChange).toFixed(2)}%
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {/* Expense Card */}
-            <div className="bg-white rounded-lg p-3 border border-gray-200 flex flex-col">
-              <div className="flex items-center gap-2 mb-2">
-                <TrendingDown className="w-5 h-5 text-gray-600" />
-                <p className="text-gray-600 text-sm font-medium">Expense</p>
-              </div>
+              {/* Expense Card */}
+              <div className="bg-white rounded-lg p-3 border border-gray-200 flex flex-col">
+                <div className="flex items-center gap-2 mb-2">
+                  <TrendingDown className="w-5 h-5 text-gray-600" />
+                  <p className="text-gray-600 text-sm font-medium">Expense</p>
+                </div>
 
-              <div className="flex-1 flex flex-col justify-end">
-                <div className="flex items-baseline gap-1.5 flex-wrap">
-                  <p className="text-base font-bold text-gray-900">
-                    {formatCurrency(financialData.expenses)}
-                  </p>
-                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${financialData.expenseChange <= 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
-                    }`}>
-                    {financialData.expenseChange >= 0 ? '+' : ''}{financialData.expenseChange.toFixed(2)}%
-                  </span>
+                <div className="flex-1 flex flex-col justify-end">
+                  <div className="flex items-baseline gap-1.5 flex-wrap">
+                    <p className="text-base font-bold text-gray-900">
+                      {formatCurrency(financialData.expenses)}
+                    </p>
+                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${financialData.expenseChange <= 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                      }`}>
+                      {financialData.expenseChange >= 0 ? '+' : ''}{financialData.expenseChange.toFixed(2)}%
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {/* Cash Flow Card */}
-            <div className="bg-white rounded-lg p-3 border border-gray-200 flex flex-col">
-              <div className="flex items-center gap-2 mb-2">
-                <ArrowUpDown className="w-5 h-5 text-gray-600" />
-                <p className="text-gray-600 text-sm font-medium">Cash Flow</p>
-              </div>
+              {/* Cash Flow Card */}
+              <div className="bg-white rounded-lg p-3 border border-gray-200 flex flex-col">
+                <div className="flex items-center gap-2 mb-2">
+                  <ArrowUpDown className="w-5 h-5 text-gray-600" />
+                  <p className="text-gray-600 text-sm font-medium">Cash Flow</p>
+                </div>
 
-              <div className="flex-1 flex flex-col justify-end">
-                <div className="flex items-baseline gap-1.5 flex-wrap">
-                  <p className="text-base font-bold text-gray-900">
-                    {formatCurrency(financialData.savings)}
-                  </p>
-                  <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${financialData.savingsChange >= 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
-                    }`}>
-                    {financialData.savingsChange >= 0 ? '+' : '-'}{Math.abs(financialData.savingsChange).toFixed(2)}%
-                  </span>
+                <div className="flex-1 flex flex-col justify-end">
+                  <div className="flex items-baseline gap-1.5 flex-wrap">
+                    <p className="text-base font-bold text-gray-900">
+                      {formatCurrency(financialData.savings)}
+                    </p>
+                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${financialData.savingsChange >= 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                      }`}>
+                      {financialData.savingsChange >= 0 ? '+' : '-'}{Math.abs(financialData.savingsChange).toFixed(2)}%
+                    </span>
+                  </div>
                 </div>
               </div>
-            </div>
             </div>
           </div>
         </motion.div>
@@ -357,7 +374,7 @@ export default function SummaryBoxes({
           <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
           <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
-          
+
           {/* Content */}
           <div className="relative z-10">
             {/* Header */}
@@ -366,15 +383,15 @@ export default function SummaryBoxes({
             </div>
 
             {/* Finance Quality */}
-            <div className="mt-2 mb-3">
+            <div className="mt-8 mb-3">
               <div className="flex items-baseline justify-between mb-1">
-                <p className="text-lg font-bold text-gray-900">{financialData.qualityLabel}</p>
-                <span className="text-base font-bold text-gray-700">{financialData.financeScore}%</span>
+                <p className="text-2xl font-bold text-gray-900">{financialData.qualityLabel}</p>
+                <span className="text-lg font-bold text-gray-700">{financialData.financeScore}%</span>
               </div>
             </div>
 
             {/* Progress Bar */}
-            <div className="relative w-full h-2 bg-purple-200 rounded-full overflow-hidden mt-7">
+            <div className="relative w-full h-2 bg-purple-200 rounded-full overflow-hidden mt-9">
               <motion.div
                 initial={{ width: 0 }}
                 animate={{ width: `${financialData.financeScore}%` }}

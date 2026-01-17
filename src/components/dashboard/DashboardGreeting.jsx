@@ -30,12 +30,12 @@ export default function DashboardGreeting({
       transition={{ duration: 0.4 }}
       className="mb-0"
     >
-      <div>
-        <h1 className="text-lg font-bold text-gray-900 mb-1">
+      <div className="flex flex-col">
+        <h1 className="text-lg font-bold text-gray-900 leading-tight">
           {getGreeting()}, {getUserName()}!
         </h1>
-        <p className="text-gray-600 text-sm mb-0">
-          Here's a summary of your financial status and recent transactions.
+        <p className="text-gray-600 text-sm font-medium leading-tight">
+          Here's your financial summary
         </p>
       </div>
     </motion.div>

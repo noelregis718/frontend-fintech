@@ -1,13 +1,13 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { ChevronDown, Check } from 'lucide-react';
 
-export default function ModernDropdown({ 
-  value, 
-  onChange, 
-  options = [], 
-  placeholder = "Select an option", 
+export default function ModernDropdown({
+  value,
+  onChange,
+  options = [],
+  placeholder = "Select an option",
   triggerClassName = "",
-  disabled = false 
+  disabled = false
 }) {
   const [open, setOpen] = useState(false);
   const dropdownRef = useRef(null);
@@ -58,25 +58,23 @@ export default function ModernDropdown({
         <span className={`${selectedOption ? 'text-gray-900' : 'text-gray-500'}`}>
           {selectedOption ? selectedOption.label : placeholder}
         </span>
-        <ChevronDown 
-          className={`w-4 h-4 text-gray-500 transition-transform duration-200 ${open ? 'rotate-180' : ''}`} 
+        <ChevronDown
+          className={`w-4 h-4 text-gray-500 transition-transform duration-200 ${open ? 'rotate-180' : ''}`}
         />
       </button>
 
-      <div className={`absolute top-full left-0 right-0 mt-2 z-50 rounded-xl border border-gray-200 bg-white/95 backdrop-blur-sm shadow-lg ring-1 ring-black/5 transition-all duration-200 ${
-        open ? 'opacity-100 visible translate-y-0' : 'opacity-0 invisible translate-y-2'
-      }`}>
+      <div className={`absolute top-full left-0 right-0 mt-2 z-[9999] rounded-xl border border-gray-200 bg-white shadow-xl ring-1 ring-black/5 transition-all duration-200 ${open ? 'opacity-100 visible translate-y-0' : 'opacity-0 invisible translate-y-2'
+        }`}>
         <div className={`p-2 ${options.length > 5 ? 'max-h-64 overflow-y-auto modern-dropdown-scroll' : ''}`}>
           {options.map((option, index) => (
             <button
               key={option.value}
               type="button"
               onClick={() => handleSelect(option)}
-              className={`w-full flex items-center justify-between px-3 py-3 rounded-lg text-left text-sm transition-all duration-150 hover:bg-purple-50 hover:text-purple-700 ${
-                value === option.value 
-                  ? 'bg-purple-100 text-purple-700' 
-                  : 'text-gray-700 hover:bg-gray-50'
-              }`}
+              className={`w-full flex items-center justify-between px-3 py-3 rounded-lg text-left text-sm transition-all duration-150 hover:bg-purple-50 hover:text-purple-700 ${value === option.value
+                ? 'bg-purple-100 text-purple-700'
+                : 'text-gray-700 hover:bg-gray-50'
+                }`}
             >
               <div className="flex items-center gap-3">
                 {option.icon && (

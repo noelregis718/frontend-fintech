@@ -21,6 +21,8 @@ import {
   AreaChart,
   Area,
   Label,
+  ReferenceLine,
+  ComposedChart,
 } from "recharts";
 import { Chart, ChartTooltip, ChartTooltipContent } from "../components/ui/scatter-chart";
 import * as d3 from "d3";
@@ -32,13 +34,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card"
 import { Badge } from "../components/ui/badge";
 import { Button } from "../components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "../components/ui/dialog";
-import { AnalyticsService } from "../services/api/analyticsService";
-import { CashFlowService } from "../services/api/cashFlowService";
 import { useAuth } from "../services/auth/AuthContext";
 import { useBills } from "../hooks/useBills";
 import { useGoals } from "../hooks/useGoals";
-import { useTransactions } from "../hooks/useTransactions";
-import { useReceipts } from "../hooks/useReceipts";
+import { useFinancialDataContext } from "../contexts/FinancialDataContext";
 import PageWrapper from "../components/layout/PageWrapper";
 import "jspdf-autotable";
 import { motion, AnimatePresence } from "framer-motion";
@@ -394,19 +393,15 @@ const CategoryPieChart = ({ transactions }) => {
   const total = categoryData.reduce((sum, item) => sum + item.value, 0);
 
   return (
-    <div
-      className="relative rounded-[32px] h-full overflow-hidden"
-      style={{
-        backgroundColor: "rgba(100, 116, 180, 0.25)", // Lightened background
-        backdropFilter: "blur(15px) saturate(130%)",
-        WebkitBackdropFilter: "blur(15px) saturate(130%)",
-        border: "1px solid rgba(255, 255, 255, 0.6)",
-        boxShadow: "0 8px 32px 0 rgba(0, 0, 0, 0.2)",
-      }}
-    >
-      {/* Shiny effect overlay */}
-      <div className="absolute inset-0 bg-gradient-to-br from-white/10 via-transparent to-transparent rounded-[32px] pointer-events-none" />
-      <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent rounded-t-[32px] pointer-events-none" />
+    <div className="relative rounded-[32px] h-full overflow-hidden border border-white/20 shadow-2xl bg-white/10 backdrop-blur-2xl">
+      {/* 1. Vibrant Backdrop (Gradient Blobs) */}
+      <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-purple-500/30 blur-[80px]" />
+      <div className="absolute bottom-[-20%] right-[-20%] w-[80%] h-[80%] rounded-full bg-blue-500/30 blur-[80px]" />
+      <div className="absolute top-[20%] right-[10%] w-[40%] h-[40%] rounded-full bg-pink-500/30 blur-[60px]" />
+
+      {/* 2. Frosted Glass Texture (Noise/Sheen) */}
+      <div className="absolute inset-0 bg-white/5" />
+      <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent pointer-events-none" />
 
       <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
         <CardHeader className="p-6 pb-2">
@@ -1575,7 +1570,7 @@ const TopMerchantsList = ({ transactions, timeRange, setTimeRange, onViewAll }) 
           <div className="space-y-4">
             {barChartData.map((m, index) => (
               <div key={m.name} className="flex items-center gap-3">
-                <div className="w-84 text-[11px] font-medium text-slate-700 truncate">
+                <div className="w-[220px] text-[11px] font-medium text-slate-700 truncate">
                   {m.shortName}
                 </div>
                 <div className="flex-1 relative h-6">
@@ -1603,33 +1598,109 @@ const SpendingVelocityChart = ({ transactions }) => {
     if (!transactions || transactions.length === 0) return Array.from({ length: 30 }, (_, i) => ({
       date: `4/${i + 1}`,
       amount: 40 + Math.random() * 60,
-      baseline: 80 + i * 1.5
+      baseline: 80 + i * 1.5,
+      merchants: []
     }));
 
-    const dailyMap = new Map();
+    // Group all expenses (debits) by date for efficient lookup
+    const expensesByDate = new Map();
+    transactions.forEach(tx => {
+      if (isCreditTransaction(tx)) return;
+      const date = new Date(tx.date || tx.createdAt || tx.posted_at);
+      const key = format(date, "yyyy-MM-dd");
+      expensesByDate.set(key, (expensesByDate.get(key) || 0) + Math.abs(Number(tx.amount || 0)));
+    });
+
     const now = new Date();
+    const data = [];
+
+    // We build 30 days of data
     for (let i = 29; i >= 0; i--) {
       const d = new Date(now);
       d.setDate(d.getDate() - i);
-      const isToday = i === 0;
-      dailyMap.set(format(d, "M/d"), {
-        date: isToday ? "Today" : format(d, "M/d"),
-        amount: 0,
-        baseline: 50 + (30 - i) * 1.2 // Mocked dashed line growth
+      const key = format(d, "yyyy-MM-dd");
+      const shortKey = i === 0 ? "Today" : format(d, "M/d");
+
+      // 1. Calculate Daily Amount
+      const amount = expensesByDate.get(key) || 0;
+
+      // 2. Calculate 7-Day Rolling Baseline (Average of previous 7 days)
+      let sevenDayTotal = 0;
+      for (let j = 1; j <= 7; j++) {
+        const prevD = new Date(d);
+        prevD.setDate(prevD.getDate() - j);
+        const prevKey = format(prevD, "yyyy-MM-dd");
+        sevenDayTotal += expensesByDate.get(prevKey) || 0;
+      }
+      const rollingBaseline = sevenDayTotal / 7;
+
+      // 3. Collect Merchants for this day
+      const dailyMerchants = transactions
+        .filter(tx => {
+          if (isCreditTransaction(tx)) return false;
+          const txDate = new Date(tx.date || tx.createdAt || tx.posted_at);
+          return format(txDate, "yyyy-MM-dd") === key;
+        })
+        .map(tx => ({
+          name: tx.merchant_name || tx.name || tx.description || "Unknown",
+          amount: Math.abs(Number(tx.amount || 0))
+        }))
+        .sort((a, b) => b.amount - a.amount);
+
+      data.push({
+        date: shortKey,
+        amount,
+        baseline: rollingBaseline,
+        merchants: dailyMerchants
       });
     }
 
-    transactions.forEach(tx => {
-      const date = new Date(tx.date || tx.createdAt || tx.posted_at);
-      const key = format(date, "M/d");
-      if (dailyMap.has(key)) {
-        const existing = dailyMap.get(key);
-        existing.amount += Math.abs(Number(tx.amount || 0));
-      }
-    });
-
-    return Array.from(dailyMap.values());
+    return data;
   }, [transactions]);
+
+  // Custom Tooltip for Velocity Chart
+  const VelocityTooltip = ({ active, payload }) => {
+    if (active && payload && payload.length) {
+      const data = payload[0].payload;
+      const spending = data.amount || 0;
+      const baseline = data.baseline || 0;
+      const topMerchants = (data.merchants || []).slice(0, 3);
+
+      return (
+        <div className="bg-white/95 backdrop-blur-md border border-slate-200 rounded-xl p-3 shadow-2xl min-w-[200px] pointer-events-none z-50">
+          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 pb-1 border-b border-slate-100">
+            {data.date}
+          </p>
+
+          <div className="space-y-3">
+            <div>
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-[11px] font-bold text-slate-500 uppercase">Spending</span>
+                <span className="text-[13px] font-black text-blue-600">${spending.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              </div>
+
+              {topMerchants.length > 0 && (
+                <div className="mt-1.5 space-y-1 pl-2 border-l-2 border-blue-100">
+                  {topMerchants.map((m, i) => (
+                    <div key={i} className="flex justify-between text-[9px] font-medium text-slate-400">
+                      <span className="truncate max-w-[120px]">{m.name}</span>
+                      <span className="tabular-nums font-bold text-slate-500">${m.amount.toLocaleString()}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="flex items-center justify-between gap-4 pt-1.5 border-t border-slate-50">
+              <span className="text-[10px] font-bold text-slate-400 uppercase">Baseline</span>
+              <span className="text-[11px] font-bold text-slate-500 tabular-nums">${baseline.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return null;
+  };
 
   // Specific ticks for X-Axis to match image (every ~7 days)
   const xTicks = useMemo(() => {
@@ -1712,7 +1783,7 @@ const SpendingVelocityChart = ({ transactions }) => {
                 style={{ textAnchor: 'middle' }}
               />
             </YAxis>
-            <ChartTooltip content={<ChartTooltipContent formatter={(value) => Number(value).toFixed(2)} />} />
+            <ChartTooltip content={<VelocityTooltip />} />
             {/* Dashed Baseline Line inside main chart */}
             <Area
               type="monotone"
@@ -1770,7 +1841,10 @@ const SpendingVelocityChart = ({ transactions }) => {
                 tick={{ fill: '#64748b', fontSize: 10, fontWeight: 600 }}
                 dy={5}
               />
-              <ChartTooltip content={<ChartTooltipContent formatter={(value) => Number(value).toFixed(2)} />} />
+              <ChartTooltip
+                content={<VelocityTooltip />}
+                position={{ y: -130 }} // Push tooltip above the graph to prevent clipping
+              />
               <Area
                 type="monotone"
                 dataKey="baseline"
@@ -1802,28 +1876,137 @@ const FixedVsDiscretionaryChart = ({ transactions }) => {
       return Array.from({ length: 30 }, (_, i) => ({
         date: `4/${i + 1}`,
         fixed: 70 + Math.random() * 10,
-        discretionary: 30 + i * 2 + Math.random() * 20
+        discretionary: 30 + i * 2 + Math.random() * 20,
+        fixedMerchants: [],
+        discMerchants: []
       }));
     }
 
+    // Helper to classify as Fixed (Essential)
+    const isFixed = (tx) => {
+      const cat = (tx.category || tx.merchant_category || "").toLowerCase();
+      const name = (tx.merchant_name || tx.name || tx.description || "").toLowerCase();
+
+      // Essential fixed cost keywords
+      const fixedKeywords = ['housing', 'rent', 'mortgage', 'utility', 'utilities', 'bill', 'insurance', 'subscription', 'tax payment', 'loan', 'education', 'health', 'medical', 'netflix', 'spotify', 'icloud', 'google one', 'amazon prime', 'internet', 'phone', 'electric', 'water', 'gas'];
+      const matchesFixed = fixedKeywords.some(kw => cat.includes(kw) || name.includes(kw));
+
+      // Exclude things that might accidentally match (like taxi matching tax)
+      const discretionaryExclusions = ['taxi', 'uber', 'lyft', 'dining', 'restaurant', 'shopping'];
+      const matchesExclusion = discretionaryExclusions.some(kw => cat.includes(kw) || name.includes(kw));
+
+      return matchesFixed && !matchesExclusion;
+    };
+
+    const dailyMap = new Map();
     const now = new Date();
-    const data = [];
     for (let i = 29; i >= 0; i--) {
       const d = new Date(now);
       d.setDate(d.getDate() - i);
       const isToday = i === 0;
-      // Mock logic for stacking: Fixed is the base, Discretionary sits on top
-      const baseFixed = 65 + Math.random() * 5;
-      const baseDisc = 20 + (30 - i) * 1.5 + Math.random() * 15;
-
-      data.push({
+      const key = format(d, "yyyy-MM-dd");
+      dailyMap.set(key, {
         date: isToday ? "Today" : format(d, "M/d"),
-        fixed: baseFixed,
-        discretionary: baseDisc
+        fixed: 0,
+        discretionary: 0,
+        fixedMerchants: [],
+        discMerchants: []
       });
     }
-    return data;
+
+    transactions.forEach(tx => {
+      if (isCreditTransaction(tx)) return; // Skip income
+
+      const date = new Date(tx.date || tx.createdAt || tx.posted_at);
+      const key = format(date, "yyyy-MM-dd");
+
+      if (dailyMap.has(key)) {
+        const amount = Math.abs(Number(tx.amount || 0));
+        const record = dailyMap.get(key);
+        const name = tx.merchant_name || tx.name || tx.description || "Unknown";
+
+        if (isFixed(tx)) {
+          record.fixed += amount;
+          record.fixedMerchants.push({ name, amount });
+        } else {
+          record.discretionary += amount;
+          record.discMerchants.push({ name, amount });
+        }
+      }
+    });
+
+    // Sort merchants for each day
+    dailyMap.forEach(day => {
+      day.fixedMerchants.sort((a, b) => b.amount - a.amount);
+      day.discMerchants.sort((a, b) => b.amount - a.amount);
+    });
+
+    return Array.from(dailyMap.values());
   }, [transactions]);
+
+  // Custom Tooltip for Split Chart
+  const SplitTooltip = ({ active, payload }) => {
+    if (active && payload && payload.length) {
+      const data = payload[0].payload;
+      // Pull values directly from series payload for guaranteed accuracy
+      const fixed = payload.find(p => p.dataKey === "fixed")?.value || 0;
+      const discretionary = payload.find(p => p.dataKey === "discretionary")?.value || 0;
+      const topFixed = (data.fixedMerchants || []).slice(0, 2);
+      const topDisc = (data.discMerchants || []).slice(0, 2);
+
+      return (
+        <div className="bg-white/95 backdrop-blur-md border border-slate-200 rounded-xl p-3 shadow-2xl min-w-[200px] pointer-events-none z-50">
+          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 pb-1 border-b border-slate-100">
+            {data.date}
+          </p>
+
+          <div className="space-y-3">
+            {/* Fixed Section */}
+            <div>
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-[11px] font-bold text-slate-500 uppercase">Fixed (Essen.)</span>
+                <span className="text-[12px] font-black text-blue-600">${fixed.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              </div>
+              {topFixed.length > 0 && (
+                <div className="mt-1 space-y-0.5 pl-2 border-l-2 border-blue-100">
+                  {topFixed.map((m, i) => (
+                    <div key={i} className="flex justify-between text-[8px] font-medium text-slate-400">
+                      <span className="truncate max-w-[100px]">{m.name}</span>
+                      <span className="tabular-nums">${m.amount.toLocaleString()}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Discretionary Section */}
+            <div>
+              <div className="flex items-center justify-between gap-4">
+                <span className="text-[11px] font-bold text-slate-500 uppercase">Discretionary</span>
+                <span className="text-[12px] font-black text-amber-600">${discretionary.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+              </div>
+              {topDisc.length > 0 && (
+                <div className="mt-1 space-y-0.5 pl-2 border-l-2 border-amber-100">
+                  {topDisc.map((m, i) => (
+                    <div key={i} className="flex justify-between text-[8px] font-medium text-slate-400">
+                      <span className="truncate max-w-[100px]">{m.name}</span>
+                      <span className="tabular-nums">${m.amount.toLocaleString()}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="pt-1.5 border-t border-slate-50 flex justify-between items-center text-[10px] font-black">
+              <span className="text-slate-400 uppercase">Total Day</span>
+              <span className="text-slate-700">${(fixed + discretionary).toLocaleString()}</span>
+            </div>
+          </div>
+        </div>
+      );
+    }
+    return null;
+  };
 
   const xTicks = useMemo(() => {
     const ticks = [];
@@ -1901,7 +2084,7 @@ const FixedVsDiscretionaryChart = ({ transactions }) => {
                 style={{ textAnchor: 'middle' }}
               />
             </YAxis>
-            <ChartTooltip content={<ChartTooltipContent formatter={(val) => Number(val).toFixed(2)} />} />
+            <ChartTooltip content={<SplitTooltip />} position={{ y: -130 }} />
             <Area
               type="monotone"
               dataKey="fixed"
@@ -1946,7 +2129,7 @@ const FixedVsDiscretionaryChart = ({ transactions }) => {
           <div className="flex flex-col items-start gap-1">
             <div className="flex items-center gap-2">
               <div className="w-2.5 h-2.5 rounded-full bg-blue-300 shadow-sm shadow-blue-100" />
-              <span className="text-[12px] font-black text-slate-500 tracking-tight">Fixed</span>
+              <span className="text-[12px] font-black text-blue-600 tracking-tight">Fixed</span>
             </div>
             <span className="text-[10px] text-slate-400 font-bold tracking-tight lowercase ml-4.5">(rent, bills, essentials)</span>
           </div>
@@ -2737,38 +2920,149 @@ const VoronoiSpendCard = ({ spending, transactions }) => {
     </div>
   );
 };
-// Cash Flow Forecast Card Component
-const CashFlowForecastCard = ({ transactions }) => {
-  const forecastData = useMemo(() => {
-    // Mocking 30 days forecast based on simple logic
-    const data = [];
+const CashFlowForecastCard = ({ transactions, apiForecast, realBalance }) => {
+  const { forecastData, totals } = useMemo(() => {
+    const items = [];
     const now = new Date();
+    const thirtyDaysAgo = new Date(now.getTime() - (30 * 24 * 60 * 60 * 1000));
+
+    // 1. Process 30-Day History (Factual)
+    const sortedTxs = [...(transactions || [])]
+      .filter(tx => {
+        const d = new Date(tx.date || tx.createdAt);
+        return d >= thirtyDaysAgo && d <= now;
+      })
+      .sort((a, b) => new Date(a.date || a.createdAt) - new Date(b.date || b.createdAt));
+
+    let startPointBalance = realBalance || 2500;
+    // Adjust startPointBalance to reflect the balance *before* the 30-day history period
+    sortedTxs.forEach(tx => {
+      const amt = Math.abs(Number(tx.amount || 0));
+      if (isCreditTransaction(tx)) startPointBalance -= amt;
+      else startPointBalance += amt;
+    });
+
+    let runningBal = startPointBalance;
+    let histInTotal = 0, histOutTotal = 0;
+
     for (let i = 0; i < 30; i++) {
-      const d = new Date(now);
-      d.setDate(d.getDate() + i);
-      // Base sine wave + trend
-      const base = 600 + Math.sin(i / 3) * 200 + i * 10;
-      data.push({
-        date: i === 0 ? "Today" : i === 7 ? "+7 Days" : i === 14 ? "+14 Days" : i === 21 ? "+21 Days" : i === 29 ? "End" : `Day ${i}`,
-        value: base,
-        danger: 400, // Danger zone threshold
+      const targetDate = new Date(thirtyDaysAgo.getTime() + i * 86400000);
+      const dayTxs = sortedTxs.filter(tx => {
+        const txd = new Date(tx.date || tx.createdAt);
+        return txd.getFullYear() === targetDate.getFullYear() &&
+          txd.getMonth() === targetDate.getMonth() &&
+          txd.getDate() === targetDate.getDate();
+      });
+
+      let dIn = 0, dOut = 0;
+      const names = [];
+      dayTxs.forEach(tx => {
+        const amt = Math.abs(Number(tx.amount || 0));
+        const sign = isCreditTransaction(tx) ? "+" : "-";
+        names.push(`${tx.merchantName || tx.title || "Transaction"}: ${sign}$${amt.toLocaleString()}`);
+        if (isCreditTransaction(tx)) dIn += amt;
+        else dOut += amt;
+      });
+
+      runningBal += (dIn - dOut);
+      histInTotal += dIn;
+      histOutTotal += dOut;
+
+      items.push({
+        date: targetDate.toLocaleDateString('en-US', { day: 'numeric', month: 'short' }),
+        value: runningBal,
+        in: dIn,
+        out: dOut,
+        names: names.join(", "),
+        isForecast: false,
+        danger: (realBalance || 2500) * 0.2
       });
     }
-    return data;
-  }, [transactions]);
 
-  const xTicks = ["Today", "+7 Days", "+14 Days", "+21 Days"];
+    // 2. Process 30-Day Future (Smart Recurring Forecast)
+    let projBal = realBalance || runningBal;
+
+    // Create a 'lookup' for history to project future recurrences
+    const futureEvents = sortedTxs.map(tx => ({
+      // Shift by exactly 30 days
+      date: new Date(new Date(tx.date || tx.createdAt).getTime() + (30 * 24 * 60 * 60 * 1000)),
+      amount: Math.abs(Number(tx.amount || 0)),
+      isCredit: isCreditTransaction(tx),
+      name: tx.merchantName || tx.title || "Transaction"
+    }));
+
+    for (let i = 1; i <= 30; i++) {
+      const targetDate = new Date(now.getTime() + i * 86400000);
+
+      // Find projected events for this specific day
+      const dayEvents = futureEvents.filter(e =>
+        e.date.getFullYear() === targetDate.getFullYear() &&
+        e.date.getMonth() === targetDate.getMonth() &&
+        e.date.getDate() === targetDate.getDate()
+      );
+
+      let pIn = 0, pOut = 0;
+      const pNames = [];
+      dayEvents.forEach(e => {
+        const sign = e.isCredit ? "+" : "-";
+        pNames.push(`${e.name}: ${sign}$${e.amount.toLocaleString()}`);
+        if (e.isCredit) pIn += e.amount;
+        else pOut += e.amount;
+      });
+
+      // Add a small daily drift for random spending (10% of history avg)
+      const dailyDrift = (histOutTotal / 30) * 0.1;
+      pOut += dailyDrift;
+
+      projBal += (pIn - pOut);
+
+      items.push({
+        date: i === 7 ? "+7d" : i === 14 ? "+14d" : i === 21 ? "+21d" : i === 30 ? "+30d" : `d${i}`,
+        value: Math.max(0, projBal),
+        in: pIn,
+        out: pOut,
+        names: pNames.join(", "),
+        isForecast: true,
+        danger: (realBalance || 2500) * 0.2
+      });
+    }
+
+    return {
+      forecastData: items,
+      totals: {
+        in: histInTotal / 30,
+        out: histOutTotal / 30,
+        rec: (histOutTotal * 0.45) / 30 // Approx recurring portion
+      }
+    };
+  }, [transactions, apiForecast, realBalance]);
+
+  // Dynamic Y-Axis scale
+  // Dynamic Y-Axis scale - Stack danger + out for max height calculation
+  const xTicks = [
+    forecastData[0]?.date,
+    forecastData[15]?.date,
+    forecastData[30]?.date, // Approximately Today
+    forecastData[45]?.date,
+    forecastData[59]?.date
+  ];
+  const maxValue = Math.max(...forecastData.map(d => Math.max(d.value, (d.danger || 0) + (d.out || 0))), 2000) * 1.2;
 
   return (
     <Card className="rounded-[32px] overflow-hidden border-slate-200/50 bg-white/70 backdrop-blur-xl shadow-xl shadow-slate-200/50 h-full">
       <CardHeader className="p-6 pb-2">
-        <CardTitle className="text-base font-black text-slate-700 tracking-tight">Cash Flow Forecast</CardTitle>
-        <p className="text-[11px] text-slate-400 font-bold uppercase tracking-tight">Next 30 Days</p>
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-xl font-black text-slate-800 tracking-tight">Financial Performance & Forecast</CardTitle>
+          <div className="w-10 h-10 rounded-2xl bg-blue-50 flex items-center justify-center">
+            <TrendingUp className="w-5 h-5 text-blue-600" />
+          </div>
+        </div>
+        <p className="text-[11px] text-slate-400 font-bold uppercase tracking-tight">Unified Cash Flow</p>
       </CardHeader>
       <CardContent className="pt-6 px-6 pb-6">
         <div className="relative h-[250px] w-full">
           <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={forecastData} margin={{ top: 10, right: 10, left: 10, bottom: 10 }}>
+            <ComposedChart data={forecastData} margin={{ top: 10, right: 10, left: 35, bottom: 65 }}>
               <defs>
                 <linearGradient id="forecastGradient" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
@@ -2777,6 +3071,14 @@ const CashFlowForecastCard = ({ transactions }) => {
                 <linearGradient id="dangerGradient" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#ef4444" stopOpacity={0.3} />
                   <stop offset="95%" stopColor="#ef4444" stopOpacity={0.05} />
+                </linearGradient>
+                <linearGradient id="inflowGradient" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#2dd4bf" stopOpacity={0.3} />
+                  <stop offset="95%" stopColor="#2dd4bf" stopOpacity={0.05} />
+                </linearGradient>
+                <linearGradient id="outflowGradient" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#fb7185" stopOpacity={0.3} />
+                  <stop offset="95%" stopColor="#fb7185" stopOpacity={0.05} />
                 </linearGradient>
               </defs>
               <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
@@ -2788,36 +3090,89 @@ const CashFlowForecastCard = ({ transactions }) => {
                 stroke="#94a3b8"
                 tick={{ fill: '#64748b', fontSize: 10, fontWeight: 'bold' }}
                 tickMargin={16}
-              />
+              >
+                <Label value="Timeline" offset={-25} position="insideBottom" fill="#94a3b8" fontSize={9} fontWeight="bold" />
+              </XAxis>
               <YAxis
-                domain={[0, 1200]}
-                ticks={[0, 400, 800, 1200]}
+                domain={[0, maxValue]}
+                ticks={[0, Math.round(maxValue * 0.33), Math.round(maxValue * 0.66), Math.round(maxValue)]}
                 axisLine={true}
                 tickLine={true}
                 stroke="#94a3b8"
                 tick={{ fill: '#64748b', fontSize: 10, fontWeight: 'bold' }}
                 tickFormatter={(val) => `$${val.toLocaleString()}`}
-                width={35}
-              />
+                width={65}
+              >
+                <Label value="Projected Balance ($)" angle={-90} offset={-15} position="insideLeft" style={{ textAnchor: 'middle', fill: '#94a3b8', fontSize: 9, fontWeight: 'bold' }} />
+              </YAxis>
               <Tooltip
-                formatter={(value, name) => {
-                  if (name === 'Danger Zone') return [null, null]; // Hide Danger Zone from tooltip
-                  return [`$${Number(value).toFixed(2)}`, "Balance"];
+                content={({ active, payload }) => {
+                  if (active && payload && payload.length) {
+                    const data = payload[0].payload;
+                    return (
+                      <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xl min-w-[180px]">
+                        <p className="text-[11px] font-black text-slate-400 uppercase mb-2">
+                          {data.date} {data.isForecast ? "(Predicted)" : "(Actual)"}
+                        </p>
+                        <div className="space-y-1.5">
+                          <div className="flex justify-between items-center">
+                            <span className="text-[10px] font-bold text-slate-500 uppercase">Balance</span>
+                            <span className="text-[11px] font-black text-blue-600">${Number(data.value).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                          </div>
+                          {(data.in > 0) && (
+                            <div className="flex justify-between items-center">
+                              <span className="text-[10px] font-bold text-slate-500 uppercase">{data.isForecast ? "Predicted In" : "Actual In"}</span>
+                              <span className="text-[11px] font-black text-teal-600">+${Number(data.in).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                            </div>
+                          )}
+                          {(data.out > 0) && (
+                            <div className="flex justify-between items-center">
+                              <span className="text-[10px] font-bold text-slate-500 uppercase">{data.isForecast ? "Predicted Out" : "Actual Out"}</span>
+                              <span className="text-[11px] font-black text-rose-600">-${Number(data.out).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                            </div>
+                          )}
+                        </div>
+                        {data.names && (
+                          <div className="mt-2 pt-2 border-t border-slate-100">
+                            <p className="text-[9px] font-medium text-slate-500 italic leading-tight">{data.names}</p>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  }
+                  return null;
                 }}
-                labelStyle={{ fontWeight: 'bold', color: '#1e293b' }}
-                contentStyle={{ borderRadius: '12px', borderColor: '#e2e8f0', boxShadow: '0 10px 15px -3px rgba(0, 0, 0, 0.1)' }}
-                itemStyle={{ color: '#3b82f6', fontWeight: 'bold' }}
-                filterNull={true}
               />
-              {/* Danger Zone Rendering as an Area */}
               <Area
                 type="monotone"
                 dataKey="danger"
+                stackId="unavailable"
                 name="Danger Zone"
                 stroke="none"
-                fill="url(#dangerGradient)"
-                fillOpacity={1}
+                fill="#ef4444"
+                fillOpacity={0.1}
                 animationDuration={0}
+              />
+              <Area
+                type="monotone"
+                dataKey="out"
+                stackId="unavailable"
+                name="out"
+                stroke="#fb7185"
+                strokeWidth={2}
+                fill="url(#outflowGradient)"
+                fillOpacity={1}
+                animationDuration={2000}
+              />
+              <Area
+                type="monotone"
+                dataKey="in"
+                name="in"
+                stroke="#2dd4bf"
+                strokeWidth={2}
+                fill="url(#inflowGradient)"
+                fillOpacity={0.8}
+                animationDuration={2000}
               />
               {/* Main Forecast Line */}
               <Area
@@ -2825,49 +3180,69 @@ const CashFlowForecastCard = ({ transactions }) => {
                 dataKey="value"
                 name="Balance"
                 stroke="#3b82f6"
-                strokeWidth={2}
+                strokeWidth={3}
                 fill="url(#forecastGradient)"
                 animationDuration={2000}
                 dot={false}
               />
-              {/* Danger Zone Label */}
-              <text x="95%" y="75%" fill="#ef4444" fontSize="10" fontWeight="bold" textAnchor="end">Danger Zone</text>
-            </AreaChart>
+              {/* Danger Zone Reference Line & Label */}
+              <ReferenceLine
+                y={forecastData[0]?.danger || 0}
+                stroke="#ef4444"
+                strokeDasharray="3 3"
+                strokeOpacity={0.3}
+              />
+            </ComposedChart>
           </ResponsiveContainer>
         </div>
 
-        <div className="mt-4 pt-4 border-t border-slate-100/50">
-          <div className="flex flex-wrap gap-x-4 gap-y-2 mb-6">
+        <div className="mt-1 pt-2 border-t border-slate-100/50">
+          <div className="grid grid-cols-2 gap-x-8 gap-y-4 mb-6">
             <div className="flex items-center gap-2">
-              <div className="w-4 h-1.5 rounded-full bg-teal-400" />
-              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-tight">Expected Inflows</span>
+              <div className="w-4 h-1.5 rounded-full bg-teal-400 shrink-0" />
+              <div className="flex flex-col min-w-0">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-tight truncate">Daily In (Actual)</span>
+                <span className="text-[10px] font-black text-slate-900">${Math.round(totals.in).toLocaleString()}</span>
+              </div>
             </div>
             <div className="flex items-center gap-2">
-              <div className="w-4 h-1.5 rounded-full bg-rose-400" />
-              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-tight">Expected Outflows</span>
+              <div className="w-4 h-1.5 rounded-full bg-rose-400 shrink-0" />
+              <div className="flex flex-col min-w-0">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-tight truncate">Daily Out (Actual)</span>
+                <span className="text-[10px] font-black text-slate-900">${Math.round(totals.out).toLocaleString()}</span>
+              </div>
             </div>
             <div className="flex items-center gap-2">
-              <div className="w-4 h-1.5 rounded-full bg-teal-200" />
-              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-tight">Recurring Payments</span>
+              <div className="w-4 h-1.5 rounded-full bg-blue-200 shrink-0" />
+              <div className="flex flex-col min-w-0">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-tight truncate">Safety Floor</span>
+                <span className="text-[10px] font-black text-slate-900">${Math.round(forecastData[0]?.danger || 0).toLocaleString()}</span>
+              </div>
             </div>
             <div className="flex items-center gap-2">
-              <div className="w-4 h-1.5 rounded-full bg-blue-200" />
-              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-tight">Minimum Safe Balance</span>
+              <div className="w-4 h-1.5 rounded-full bg-teal-200 shrink-0" />
+              <div className="flex flex-col min-w-0">
+                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-tight truncate">Est. Recurring</span>
+                <span className="text-[10px] font-black text-slate-900">${Math.round(totals.rec).toLocaleString()}</span>
+              </div>
             </div>
           </div>
 
           <div className="space-y-3">
-            <div className="flex items-center gap-3">
-              <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center">
-                <div className="w-2 h-2 rounded-full bg-blue-600" />
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center">
+                  <div className="w-2 h-2 rounded-full bg-blue-600" />
+                </div>
+                <span className="text-[11px] font-black text-slate-800 uppercase tracking-tight">Consolidated Daily Risk</span>
               </div>
-              <span className="text-[11px] font-black text-slate-800 uppercase tracking-tight">Minimum Safe Balance</span>
+              <span className="text-[11px] font-black text-rose-600">${Math.round(forecastData[0]?.danger + totals.out).toLocaleString()}</span>
             </div>
             <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden flex">
-              <div className="h-full bg-blue-400" style={{ width: '40%' }} />
-              <div className="h-full bg-teal-400" style={{ width: '30%' }} />
-              <div className="h-full bg-teal-200" style={{ width: '20%' }} />
-              <div className="h-full bg-slate-300" style={{ width: '10%' }} />
+              <div className="h-full bg-blue-400" style={{ width: `${Math.min(100, (forecastData[0]?.danger / maxValue) * 100)}%` }} />
+              <div className="h-full bg-rose-400" style={{ width: `${Math.min(100, (totals.out / maxValue) * 100)}%` }} />
+              <div className="h-full bg-teal-400" style={{ width: `${Math.min(100, (totals.in / maxValue) * 100)}%` }} />
+              <div className="h-full bg-slate-200 flex-1" />
             </div>
           </div>
         </div>
@@ -2962,145 +3337,203 @@ const DebtCreditUtilizationCard = () => {
 };
 
 // Savings & Investment Contributions Component
+// Savings & Investment Contributions Component
 const SavingsInvestmentCard = ({ goals = [] }) => {
-  const goalMetrics = useMemo(() => {
-    if (!goals || goals.length === 0) return { percent: 0, current: 0, target: 0 };
-    const totalCurrent = goals.reduce((sum, g) => sum + (Number(g.currentAmount || g.current_amount || 0)), 0);
-    const totalTarget = goals.reduce((sum, g) => sum + (Number(g.targetAmount || g.target_amount || 0)), 0);
-    const percent = totalTarget > 0 ? Math.min(Math.round((totalCurrent / totalTarget) * 100), 100) : 0;
-    return { percent, current: totalCurrent, target: totalTarget };
+  const { chartData, chartConfig, metrics, activeGoals } = useMemo(() => {
+    // 1. Safe Processing of Goals
+    const validGoals = (goals || []).filter(g => g.currentAmount > 0 || g.targetAmount > 0);
+
+    // Default metrics if no goals
+    if (validGoals.length === 0) {
+      return {
+        chartData: [],
+        chartConfig: {},
+        metrics: { totalSaved: 0, totalTarget: 0, monthlyRate: 0, projectedYearly: 0 },
+        activeGoals: []
+      };
+    }
+
+    // 2. Select Top 3 Goals for Visualization (to keep chart clean)
+    const topGoals = validGoals
+      .sort((a, b) => (Number(b.currentAmount) || 0) - (Number(a.currentAmount) || 0))
+      .slice(0, 3);
+
+    const goalColors = ["#ef4444", "#3b82f6", "#22c55e", "#8b5cf6", "#f97316"];
+
+    // 3. Configure Chart Keys & Colors
+    const config = {};
+    topGoals.forEach((g, idx) => {
+      // Create a unique safe key for the chart data
+      const key = `goal_${idx}`;
+      config[key] = {
+        label: g.title || g.name || "Goal",
+        color: goalColors[idx % goalColors.length],
+        id: g.id
+      };
+    });
+
+    // 4. Generate 12-Month History (Reconstructed)
+    // We assume linear growth based on monthlyContribution for existing goals
+    const months = [];
+    const today = new Date();
+    for (let i = 11; i >= 0; i--) {
+      const d = new Date(today.getFullYear(), today.getMonth() - i, 1);
+      months.push({
+        date: d,
+        monthLabel: d.toLocaleDateString('en-US', { month: 'short' }),
+        idx: i // 0 is oldest, 11 is now
+      });
+    }
+
+    const data = months.map(m => {
+      const point = { month: m.monthLabel };
+      topGoals.forEach((g, i) => {
+        const key = `goal_${i}`;
+        const current = Number(g.currentAmount || g.current_amount || 0);
+        const monthly = Number(g.monthlyContribution || g.monthly_contribution || 0);
+
+        // Reconstruct: Value = Current - (Monthly * MonthsAgo)
+        // MonthsAgo = 11 - m.idx (0 for current month, 11 for 11 months ago)
+        const monthsAgo = 11 - m.idx;
+        let estimatedVal = current - (monthly * monthsAgo);
+
+        // Clamp to 0 (goals didn't exist or were < 0)
+        point[key] = Math.max(0, estimatedVal);
+      });
+      return point;
+    });
+
+    // 5. Calculate Metrics
+    const totalSaved = validGoals.reduce((sum, g) => sum + (Number(g.currentAmount || 0)), 0);
+    const monthlyRate = validGoals.reduce((sum, g) => sum + (Number(g.monthlyContribution || 0)), 0);
+
+    return {
+      chartData: data,
+      chartConfig: config,
+      metrics: {
+        totalSaved,
+        totalTarget: validGoals.reduce((sum, g) => sum + (Number(g.targetAmount || 0)), 0),
+        monthlyRate,
+        projectedYearly: monthlyRate * 12
+      },
+      activeGoals: topGoals
+    };
   }, [goals]);
 
-  const data = [
-    { month: "May", retirement: 1500, brokerage: 1200, emergency: 800 },
-    { month: "Jun", retirement: 1800, brokerage: 1100, emergency: 900 },
-    { month: "Jul", retirement: 1600, brokerage: 1400, emergency: 700 },
-    { month: "Aug", retirement: 2000, brokerage: 1300, emergency: 1000 },
-    { month: "Sep", retirement: 2200, brokerage: 1500, emergency: 950 },
-    { month: "Oct", retirement: 2800, brokerage: 1800, emergency: 1100 },
-    { month: "Jan", retirement: 3200, brokerage: 2200, emergency: 1300 },
-    { month: "Apr", retirement: 4000, brokerage: 2800, emergency: 1500 },
-  ];
-
-  const savingsConfig = useMemo(() => ({
-    retirement: { label: "Retirement", color: "#f59e0b" },
-    brokerage: { label: "Brokerage", color: "#fbbf24" },
-    emergency: { label: "Emergency Fund", color: "#3b82f6" },
-  }), []);
-
   return (
-    <Card className="rounded-[32px] overflow-hidden border-slate-200/50 bg-white/70 backdrop-blur-xl shadow-xl shadow-slate-200/50 h-full">
+    <Card className="rounded-[32px] overflow-hidden border-slate-200/50 bg-white/70 backdrop-blur-xl shadow-xl shadow-slate-200/50 h-full flex flex-col">
       <CardHeader className="p-6 pb-2">
         <CardTitle className="text-base font-black text-slate-700 tracking-tight">Savings & Investment Contributions</CardTitle>
         <p className="text-[11px] text-slate-400 font-bold uppercase tracking-tight">Last 12 Months</p>
       </CardHeader>
-      <CardContent className="pt-6 px-6 pb-6">
-        <div className="relative h-[250px] w-full">
-          <Chart config={savingsConfig} className="h-full w-full">
-            <AreaChart data={data} margin={{ top: 10, right: 10, left: 0, bottom: 10 }}>
-              <defs>
-                <linearGradient id="retGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.4} />
-                  <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.1} />
-                </linearGradient>
-                <linearGradient id="brokerGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#fbbf24" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="#fbbf24" stopOpacity={0.05} />
-                </linearGradient>
-                <linearGradient id="emGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.2} />
-                  <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.05} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-              <XAxis
-                dataKey="month"
-                axisLine={true}
-                tickLine={true}
-                stroke="#94a3b8"
-                tick={{ fill: '#64748b', fontSize: 10, fontWeight: 'bold' }}
-                tickMargin={8}
-              />
-              <YAxis
-                domain={[0, 7500]}
-                ticks={[0, 2500, 5000, 7500]}
-                axisLine={true}
-                tickLine={true}
-                stroke="#94a3b8"
-                tick={{ fill: '#64748b', fontSize: 10, fontWeight: 'bold' }}
-                tickFormatter={(val) => `$${val.toLocaleString()}`}
-                width={45}
-              />
-              <ChartTooltip content={<ChartTooltipContent formatter={(value) => `$${Number(value).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} />} />
-              <Area type="monotone" dataKey="emergency" stackId="1" stroke="#3b82f6" fill="url(#emGradient)" strokeWidth={1} />
-              <Area type="monotone" dataKey="brokerage" stackId="1" stroke="#fbbf24" fill="url(#brokerGradient)" strokeWidth={1} />
-              <Area
-                type="monotone"
-                dataKey="retirement"
-                stackId="1"
-                stroke="#f59e0b"
-                fill="url(#retGradient)"
-                strokeWidth={2}
-                dot={(props) => {
-                  if (props.payload.month === "Apr") {
-                    return <circle cx={props.cx} cy={props.cy} r={4} fill="white" stroke="#f59e0b" strokeWidth={2} />;
-                  }
-                  return null;
-                }}
-              />
-            </AreaChart>
-          </Chart>
+      <CardContent className="pt-6 px-6 pb-6 flex-1 flex flex-col">
+        <div className="relative flex-1 w-full min-h-[200px]">
+          {chartData.length > 0 ? (
+            <Chart config={chartConfig} className="h-full w-full">
+              <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                <defs>
+                  {Object.entries(chartConfig).map(([key, cfg], i) => (
+                    <linearGradient key={key} id={`grad_${key}`} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor={cfg.color} stopOpacity={0.4} />
+                      <stop offset="95%" stopColor={cfg.color} stopOpacity={0.1} />
+                    </linearGradient>
+                  ))}
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                <XAxis
+                  dataKey="month"
+                  axisLine={true}
+                  tickLine={true}
+                  stroke="#94a3b8"
+                  tick={{ fill: '#64748b', fontSize: 10, fontWeight: 'bold' }}
+                  tickMargin={8}
+                />
+                <YAxis
+                  axisLine={true}
+                  tickLine={true}
+                  stroke="#94a3b8"
+                  tick={{ fill: '#64748b', fontSize: 10, fontWeight: 'bold' }}
+                  tickFormatter={(val) => `$${val >= 1000 ? (val / 1000).toFixed(1) + 'k' : val}`}
+                  width={35}
+                />
+                <ChartTooltip content={<ChartTooltipContent formatter={(value, name, item) => {
+                  // Find the label from config matching the key
+                  const cfg = chartConfig[name];
+                  return (
+                    <div className="flex items-center gap-2">
+                      <div className="w-2 h-2 rounded-full" style={{ background: cfg?.color }} />
+                      <span className="text-slate-500 font-medium">{cfg?.label}:</span>
+                      <span className="text-slate-900 font-bold">${Number(value || 0).toLocaleString()}</span>
+                    </div>
+                  );
+                }} />} />
+
+                {Object.keys(chartConfig).map((key, index) => (
+                  <Area
+                    key={key}
+                    type="monotone"
+                    dataKey={key}
+                    stackId="1"
+                    stroke={chartConfig[key].color}
+                    fill={`url(#grad_${key})`}
+                    strokeWidth={2}
+                  />
+                ))}
+              </AreaChart>
+            </Chart>
+          ) : (
+            <div className="h-full w-full flex flex-col items-center justify-center text-slate-400">
+              <Target className="w-12 h-12 mb-2 opacity-20" />
+              <p className="text-xs font-bold uppercase tracking-widest">No Active Savings Goals</p>
+              <Button variant="link" className="text-emerald-500 text-xs mt-2">Create a Goal</Button>
+            </div>
+          )}
         </div>
 
-        <div className="mt-4 flex items-center justify-between px-2">
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-1.5">
-              <div className="w-2.5 h-2.5 rounded-full bg-amber-500 shadow-sm" />
-              <span className="text-[10px] font-black text-slate-400 uppercase">Retirement</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <div className="w-2.5 h-2.5 rounded-full bg-amber-300 shadow-sm" />
-              <span className="text-[10px] font-black text-slate-400 uppercase">Brokerage</span>
-            </div>
-            <div className="flex items-center gap-1.5">
-              <div className="w-2.5 h-2.5 rounded-full bg-blue-300 shadow-sm" />
-              <span className="text-[10px] font-black text-slate-400 uppercase">Emergency Fund</span>
-            </div>
+        {/* Dynamic Legend / Status */}
+        <div className="mt-4">
+          <div className="flex flex-wrap gap-4 mb-6">
+            {activeGoals.map((g, i) => (
+              <div key={i} className="flex items-center gap-1.5">
+                <div className="w-2.5 h-2.5 rounded-full shadow-sm" style={{ backgroundColor: chartConfig[`goal_${i}`]?.color }} />
+                <span className="text-[10px] font-black text-slate-400 uppercase truncate max-w-[100px]">{g.title}</span>
+              </div>
+            ))}
           </div>
-        </div>
 
-        <div className="mt-3 grid grid-cols-2 gap-8 border-t border-slate-100/50 pt-3">
-          <div>
-            <div className="text-xl font-black text-slate-900 tracking-tighter">$3,100</div>
-            <div className="text-[10px] font-bold text-slate-400 uppercase">Saved this Year</div>
-          </div>
-          <div>
-            <div className="text-xl font-black text-slate-900 tracking-tighter flex items-baseline gap-1">
-              $6,000<span className="text-xs text-slate-400">/mo</span>
+          <div className="grid grid-cols-2 gap-8 border-t border-slate-100/50 pt-3">
+            <div>
+              <div className="text-xl font-black text-slate-900 tracking-tighter">${(metrics.totalSaved || 0).toLocaleString()}</div>
+              <div className="text-[10px] font-bold text-slate-400 uppercase">Total Saved</div>
             </div>
-            <div className="text-[10px] font-bold text-slate-400 uppercase">Target Savings</div>
+            <div>
+              <div className="text-xl font-black text-slate-900 tracking-tighter flex items-baseline gap-1">
+                ${(metrics.monthlyRate || 0).toLocaleString()}<span className="text-xs text-slate-400">/mo</span>
+              </div>
+              <div className="text-[10px] font-bold text-slate-400 uppercase">Contribution Rate</div>
+            </div>
           </div>
-        </div>
 
-        {/* Cumulative Goal Progress Bar */}
-        <div className="mt-8 space-y-2">
-          <div className="flex items-center justify-between text-[10px] font-black text-slate-400 uppercase tracking-widest">
-            <span>Overall Goal Progress</span>
-            <span className="text-blue-500">{goalMetrics.percent}%</span>
-          </div>
-          <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden relative shadow-inner">
-            <motion.div
-              initial={{ width: 0 }}
-              animate={{ width: `${goalMetrics.percent}%` }}
-              transition={{ duration: 1.5, ease: "easeOut" }}
-              className="h-full bg-gradient-to-r from-blue-400 to-blue-600 rounded-full relative"
-            >
-              <div className="absolute inset-0 bg-white/20 animate-pulse" />
-            </motion.div>
-          </div>
-          <div className="flex items-center justify-between text-[9px] font-bold text-slate-400">
-            <span>${goalMetrics.current.toLocaleString()}</span>
-            <span>Target: ${goalMetrics.target.toLocaleString()}</span>
+          {/* New: Total Goals Progress Bar */}
+          <div className="mt-6 pt-2">
+            <div className="flex justify-between items-center mb-2">
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Total Goal Progress</span>
+              <span className="text-[10px] font-bold text-slate-700">
+                {Math.round((metrics.totalSaved / (metrics.totalTarget || 1)) * 100)}%
+              </span>
+            </div>
+            <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+              <motion.div
+                initial={{ width: 0 }}
+                animate={{ width: `${Math.min(100, (metrics.totalSaved / (metrics.totalTarget || 1)) * 100)}%` }}
+                transition={{ duration: 1, ease: "easeOut" }}
+                className="h-full bg-emerald-500 rounded-full shadow-sm"
+              />
+            </div>
+            <div className="flex justify-between mt-1.5 text-[9px] font-bold text-slate-400">
+              <span>${(metrics.totalSaved || 0).toLocaleString()}</span>
+              <span>Target: ${(metrics.totalTarget || 0).toLocaleString()}</span>
+            </div>
           </div>
         </div>
       </CardContent>
@@ -3331,81 +3764,240 @@ const ScatterInsightsCard = ({ transactions }) => {
 
 // Time-of-Day Spend Distribution Component
 const TimeOfDaySpendDistribution = ({ transactions }) => {
-  const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const days = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   const periods = ["Morning", "Day", "Evening", "Night"];
 
-  // Mocking heatmap data: [dayIndex][periodIndex]
-  // 4 columns (Morning, Day, Evening, Night) -> but wait, image shows more than 4 cells per row.
-  // Actually, the image shows 8 cells per row, but only 4 column headers. 
-  // It looks like each period has 2 sub-cells.
-  const heatData = [
-    [1, 2, 1, 3, 5, 4, 7, 6], // Mon
-    [1, 1, 2, 2, 6, 8, 9, 8], // Tue
-    [2, 3, 3, 4, 7, 9, 10, 9], // Wed
-    [2, 2, 4, 3, 8, 10, 8, 5], // Thu
-    [1, 2, 3, 4, 9, 8, 5, 3], // Fri
-    [1, 1, 2, 2, 7, 5, 3, 2], // Sat
-  ];
+  const { heatData, maxIntensity } = useMemo(() => {
+    // Initial 7x8 grid (7 days, 8 cells/day)
+    // Structure: dayIndex -> cellIndex -> { value, merchants: [] }
+    const grid = Array.from({ length: 7 }, () =>
+      Array.from({ length: 8 }, () => ({ value: 0, merchants: [] }))
+    );
+
+    if (!transactions || transactions.length === 0) {
+      return { heatData: grid, maxIntensity: 1 };
+    }
+
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    transactions.forEach(tx => {
+      if (isCreditTransaction(tx)) return; // Skip income
+
+      // Prioritize timestamped dates
+      const dateStr = tx.createdAt || tx.posted_at || tx.date;
+      const date = new Date(dateStr);
+
+      // Only show spending for the current month
+      if (date < startOfMonth || date > now) return;
+
+      const day = date.getDay(); // 0-6 (Sun-Sat)
+
+      let hour = date.getHours();
+      const mins = date.getMinutes();
+      const secs = date.getSeconds();
+
+      // Fallback: If time is exactly 0:00:00, it's likely a date-only record.
+      // Distribute to 12 PM (Day) so it's not lumped in 'Night'
+      if (hour === 0 && mins === 0 && secs === 0) {
+        hour = 12;
+      }
+
+      const amount = Math.abs(Number(tx.amount || 0));
+      const name = tx.merchant_name || tx.name || tx.description || "Unknown";
+
+      // Cell Mapping:
+      // Morning (6-9, 9-12): Cells 0, 1
+      // Day (12-15, 15-18): Cells 2, 3
+      // Evening (18-21, 21-00): Cells 4, 5
+      // Night (00-03, 03-06): Cells 6, 7
+
+      let cellIdx;
+      if (hour >= 6 && hour < 12) {
+        cellIdx = hour < 9 ? 0 : 1;
+      } else if (hour >= 12 && hour < 18) {
+        cellIdx = hour < 15 ? 2 : 3;
+      } else if (hour >= 18 && hour <= 23) {
+        cellIdx = hour < 21 ? 4 : 5;
+      } else {
+        cellIdx = hour < 3 ? 6 : 7;
+      }
+
+      const cell = grid[day][cellIdx];
+      cell.value += amount;
+      cell.merchants.push({ name, amount });
+    });
+
+    // Sort and find max for normalization
+    let max = 1;
+    grid.forEach(row => {
+      row.forEach(cell => {
+        if (cell.value > max) max = cell.value;
+        // Sort merchants per cell
+        cell.merchants.sort((a, b) => b.amount - a.amount);
+      });
+    });
+
+    return { heatData: grid, maxIntensity: max };
+  }, [transactions]);
 
   const getColor = (val) => {
-    if (val <= 2) return "bg-blue-100/50";
-    if (val <= 4) return "bg-blue-200/60";
-    if (val <= 6) return "bg-amber-100";
-    if (val <= 8) return "bg-amber-400/70";
-    return "bg-orange-500/80";
+    if (val === 0) return "bg-slate-100/30";
+    const ratio = Math.sqrt(val / maxIntensity);
+    if (ratio < 0.25) return "bg-amber-100/40";
+    if (ratio < 0.45) return "bg-amber-200";
+    if (ratio < 0.65) return "bg-amber-400";
+    if (ratio < 0.85) return "bg-orange-500";
+    return "bg-orange-700";
   };
 
+  const getDynamicColor = (val) => {
+    if (!val || val === 0) return {};
+    const ratio = Math.sqrt(val / maxIntensity);
+    // Transitioning from light yellow-gold (55) to deep orange-red (15)
+    const hue = 50 - ratio * 35;
+    const saturation = 70 + ratio * 30; // Get more vibrant as it heats up
+    const lightness = 95 - ratio * 40;
+    return { backgroundColor: `hsl(${hue}, ${Math.min(100, saturation)}%, ${lightness}%)` };
+  };
+
+  const getTimeRange = (groupIndex, subIndex) => {
+    const hours = [
+      "6 AM - 9 AM", "9 AM - 12 PM",
+      "12 PM - 3 PM", "3 PM - 6 PM",
+      "6 PM - 9 PM", "9 PM - 12 AM",
+      "12 AM - 3 AM", "3 AM - 6 AM"
+    ];
+    return hours[groupIndex * 2 + subIndex];
+  };
+
+  // Custom Local Tooltip Component
+  const HeatTooltip = ({ day, groupIndex, subIndex, data, dayIdx, colIdx }) => {
+    if (!data || data.value === 0) return null;
+    const topMerchants = data.merchants.slice(0, 3);
+
+    // Dynamic Positioning Logic
+    let positionClass = "";
+
+    // For Wednesday (the middle row) or when specifically tight, show to the side
+    if (dayIdx === 3) {
+      // User specifically wants "Day" (colIdx 2, 3) to show ABOVE
+      if (colIdx === 2 || colIdx === 3) {
+        positionClass = "bottom-full mb-2 left-1/2 -translate-x-1/2";
+      } else {
+        // Others on Wed show to the side
+        positionClass = colIdx < 4
+          ? "left-full ml-4 top-1/2 -translate-y-1/2"
+          : "right-full mr-4 top-1/2 -translate-y-1/2";
+      }
+    } else {
+      // Standard Flip Logic
+      const vertical = dayIdx < 3 ? "top-full mt-2" : "bottom-full mb-2";
+      let horizontal = "left-1/2 -translate-x-1/2";
+      if (colIdx < 2) horizontal = "left-0";
+      if (colIdx >= 4) horizontal = "right-0";
+      positionClass = `${vertical} ${horizontal}`;
+    }
+
+    return (
+      <div className={`absolute ${positionClass} p-3 bg-white/95 backdrop-blur-md border border-slate-200 rounded-xl shadow-2xl min-w-[180px] z-[100] animate-in fade-in zoom-in duration-200 pointer-events-none`}>
+        <div className="flex items-center justify-between mb-2 pb-1 border-b border-slate-100">
+          <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{day}</span>
+          <span className="text-[10px] font-bold text-slate-500">{getTimeRange(groupIndex, subIndex)}</span>
+        </div>
+
+        <div className="mb-2">
+          <div className="text-[14px] font-black text-slate-900">${data.value.toLocaleString(undefined, { minimumFractionDigits: 2 })}</div>
+          <div className="text-[9px] font-bold text-slate-400 uppercase tracking-tight italic">Total Spent</div>
+        </div>
+
+        {topMerchants.length > 0 && (
+          <div className="space-y-1">
+            <div className="text-[9px] font-black text-slate-400 uppercase border-b border-slate-50 pb-0.5">Top Spends</div>
+            {topMerchants.map((m, i) => (
+              <div key={i} className="flex justify-between items-center gap-2">
+                <span className="text-[9px] font-bold text-slate-600 truncate max-w-[100px]">{m.name}</span>
+                <span className="text-[9px] font-bold text-slate-400 tabular-nums">${m.amount.toLocaleString()}</span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  const [hoveredCell, setHoveredCell] = useState(null); // { dayIdx, groupIdx, subIdx }
+
   return (
-    <div className="h-full flex flex-col pt-2 px-6 pb-6">
-      <div className="mb-4">
-        <h3 className="text-sm font-black text-slate-700 tracking-tight mb-1">Time-of-Day Spend Distribution</h3>
-        <div className="flex flex-col gap-1">
-          <p className="text-[10px] text-slate-400 font-bold tracking-tight">When do you spend the most?</p>
+    <div className="h-full flex flex-col pt-1 px-6 pb-0">
+      <div className="mb-3.5">
+        <h3 className="text-sm font-black text-slate-700 tracking-tight mb-0">Monthly Activity Distribution</h3>
+        <div className="flex flex-col gap-0">
+          <p className="text-[10px] text-slate-400 font-bold tracking-tight">Spending patterns for {format(new Date(), 'MMMM yyyy')}</p>
           <div className="flex items-center gap-2 self-end">
-            <span className="text-[9px] font-bold text-slate-400 uppercase">Less</span>
+            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-tighter">Quiet</span>
             <div className="flex gap-1">
-              <div className="w-3 h-2 rounded-sm bg-blue-100/50" />
-              <div className="w-3 h-2 rounded-sm bg-blue-200/60" />
-              <div className="w-3 h-2 rounded-sm bg-amber-100" />
-              <div className="w-3 h-2 rounded-sm bg-amber-400/70" />
-              <div className="w-3 h-2 rounded-sm bg-orange-500/80" />
+              <div className="w-3 h-2 rounded-sm bg-amber-100/40" />
+              <div className="w-3 h-2 rounded-sm bg-amber-200" />
+              <div className="w-3 h-2 rounded-sm bg-amber-400" />
+              <div className="w-3 h-2 rounded-sm bg-orange-500" />
+              <div className="w-3 h-2 rounded-sm bg-orange-700" />
             </div>
-            <span className="text-[9px] font-bold text-slate-400 uppercase">More</span>
+            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-tighter">Peak</span>
           </div>
         </div>
       </div>
 
       <div className="flex-1 w-full overflow-hidden">
-        <div className="w-full border border-slate-200 rounded-3xl overflow-hidden">
-          <div className="grid grid-cols-[80px_1fr] divide-x divide-slate-200 bg-slate-50/50">
+        <div className="w-full border border-slate-300 rounded-xl overflow-hidden bg-white shadow-sm transition-all duration-300 hover:shadow-md">
+          <div className="grid grid-cols-[60px_1fr] divide-x divide-slate-300 bg-slate-50/50 border-b border-slate-300">
             {/* Corner Header */}
-            <div className="h-11"></div>
+            <div className="h-10 flex items-center justify-center">
+            </div>
             {/* Period Headers */}
-            <div className="grid grid-cols-4 divide-x divide-slate-200">
+            <div className="grid grid-cols-4 divide-x divide-slate-300">
               {periods.map(p => (
-                <div key={p} className="flex items-center justify-center h-11 text-[12px] font-black text-slate-600 tracking-tight">
-                  {p}
+                <div key={p} className="flex flex-col items-center justify-center h-10">
+                  <span className="text-[12px] font-black text-slate-700 tracking-tight leading-none uppercase">{p}</span>
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="divide-y divide-slate-200">
+          <div className="divide-y divide-slate-300">
             {days.map((day, dIdx) => (
-              <div key={day} className="grid grid-cols-[80px_1fr] divide-x divide-slate-200 h-11">
-                <div className="flex items-center justify-center text-[12px] font-black text-slate-500 uppercase tracking-tighter bg-slate-50/30">
+              <div key={day} className="grid grid-cols-[60px_1fr] divide-x divide-slate-300 h-10">
+                <div className="flex items-center justify-center text-[10px] font-black text-slate-500 uppercase tracking-tighter bg-slate-50/30">
                   {day}
                 </div>
-                <div className="grid grid-cols-4 divide-x divide-slate-200">
+                <div className="grid grid-cols-4 divide-x divide-slate-300">
                   {[0, 1, 2, 3].map((groupIndex) => (
                     <div key={groupIndex} className="flex p-1 gap-1">
-                      {heatData[dIdx].slice(groupIndex * 2, groupIndex * 2 + 2).map((val, subIndex) => (
-                        <div
-                          key={subIndex}
-                          className={`flex-1 rounded-sm ${getColor(val)} transition-all duration-1000`}
-                          style={{ transitionDelay: `${(dIdx * 8 + (groupIndex * 2 + subIndex)) * 20}ms` }}
-                        />
-                      ))}
+                      {[0, 1].map((subIndex) => {
+                        const cellData = heatData[dIdx][groupIndex * 2 + subIndex];
+                        const isHovered = hoveredCell?.dayIdx === dIdx && hoveredCell?.groupIdx === groupIndex && hoveredCell?.subIdx === subIndex;
+
+                        return (
+                          <div
+                            key={subIndex}
+                            className={`relative flex-1 rounded-md transition-all duration-300 cursor-pointer hover:scale-105 hover:ring-2 hover:ring-slate-400 hover:z-20`}
+                            style={getDynamicColor(cellData.value)}
+                            onMouseEnter={() => setHoveredCell({ dayIdx: dIdx, groupIdx: groupIndex, subIdx: subIndex })}
+                            onMouseLeave={() => setHoveredCell(null)}
+                          >
+                            {isHovered && (
+                              <HeatTooltip
+                                day={day}
+                                groupIndex={groupIndex}
+                                subIndex={subIndex}
+                                data={cellData}
+                                dayIdx={dIdx}
+                                colIdx={groupIndex * 2 + subIndex}
+                              />
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   ))}
                 </div>
@@ -3436,11 +4028,11 @@ const AdvancedInsightsToggleCard = ({ transactions }) => {
       <div className="absolute inset-0 bg-gradient-to-br from-white/10 via-transparent to-transparent pointer-events-none" />
 
       <Card className="relative z-10 bg-transparent shadow-none border-0 h-full">
-        <CardHeader className="p-6 pb-2">
+        <CardHeader className="p-6 pb-1">
           <div className="flex items-center justify-between">
             <div className="max-w-[150px]">
-              <CardTitle className="text-sm font-black text-slate-900 uppercase tracking-tight">Advanced Trends</CardTitle>
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter mt-1 line-clamp-1">Dynamic behavior tracking</p>
+              <CardTitle className="text-sm font-black text-slate-900 uppercase tracking-tight mb-0">Advanced Trends</CardTitle>
+              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter mt-0 line-clamp-1">Dynamic behavior tracking</p>
             </div>
 
             <div className="relative inline-flex items-center bg-slate-100 rounded-lg p-0.5 gap-0.5 border border-slate-200 shadow-inner scale-90 origin-right">
@@ -3465,7 +4057,7 @@ const AdvancedInsightsToggleCard = ({ transactions }) => {
             </div>
           </div>
         </CardHeader>
-        <CardContent className="p-0 pt-2 h-[420px]">
+        <CardContent className="p-0 pt-1 h-[400px]">
           {insightMode === 'velocity' ? (
             <SpendingVelocityChart transactions={transactions} />
           ) : insightMode === 'split' ? (
@@ -3481,61 +4073,37 @@ const AdvancedInsightsToggleCard = ({ transactions }) => {
 
 export default function AnalyticsV2() {
   const { isAuthenticated, loading: authLoading } = useAuth();
-
-  const [spending, setSpending] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
   const [period, setPeriod] = useState("monthly");
-  const [forecastData, setForecastData] = useState(null);
+
+  // Refactored to use shared context for instant loading
+  const {
+    spendingData: spending,
+    forecastData: rawForecastData,
+    plaidTotalBalance: currentBalance,
+    isLoading: contextLoading,
+    errorMessage: contextError,
+    transactions: contextTransactions,
+    receipts: contextReceipts
+  } = useFinancialDataContext();
 
   const { bills } = useBills({}, isAuthenticated);
   const { goals } = useGoals({}, isAuthenticated);
-  const { transactions } = useTransactions({ limit: 500 }, isAuthenticated);
-  const { receipts } = useReceipts({}, isAuthenticated);
 
-  useEffect(() => {
-    if (!isAuthenticated || authLoading) return;
+  const forecastData = rawForecastData;
+  const loading = (contextLoading && !spending) || (authLoading && !isAuthenticated);
+  const error = contextError;
 
-    let canceled = false;
-
-    const load = async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const [spendingRes, forecastRes] = await Promise.all([
-          AnalyticsService.getSpendingAnalytics({ period }),
-          CashFlowService.getForecast({ period: 'monthly' })
-        ]);
-
-        if (canceled) return;
-        setSpending(spendingRes?.data?.data || spendingRes?.data || null);
-        setForecastData(forecastRes?.data?.data || forecastRes?.data || null);
-      } catch (err) {
-        if (canceled) return;
-        console.error("AnalyticsV2: error loading analytics", err);
-        setError("Unable to load analytics from the server.");
-      } finally {
-        if (!canceled) setLoading(false);
-      }
-    };
-
-    load();
-
-    return () => {
-      canceled = true;
-    };
-  }, [isAuthenticated, authLoading, period]);
 
   const transactionsForScatter = useMemo(() => {
-    const fromReceipts = (receipts || []).map((receipt) => ({
+    const fromReceipts = (contextReceipts || []).map((receipt) => ({
       id: `receipt_${receipt.id || receipt._id}`,
       amount: -(Math.abs(typeof receipt.amount === "string" ? parseFloat(receipt.amount) : receipt.amount || 0)),
       date: receipt.date || receipt.uploadDate || receipt.createdAt,
       category: receipt.category || "Other",
       merchant: receipt.vendorName || receipt.merchant || "Receipt",
     }));
-    return [...(transactions || []), ...fromReceipts];
-  }, [transactions, receipts]);
+    return [...(contextTransactions || []), ...fromReceipts];
+  }, [contextTransactions, contextReceipts]);
 
   // --- Financial Health Calculations ---
   const financialMetrics = useMemo(() => {
@@ -3812,7 +4380,11 @@ export default function AnalyticsV2() {
 
               {/* Row 3: Cash Flow, Debt Utilization, and Savings Contributions */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
-                <CashFlowForecastCard transactions={transactionsForScatter} />
+                <CashFlowForecastCard
+                  transactions={transactionsForScatter}
+                  apiForecast={forecastData}
+                  realBalance={currentBalance}
+                />
                 <DebtCreditUtilizationCard />
                 <SavingsInvestmentCard goals={goals} />
               </div>

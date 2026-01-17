@@ -4,6 +4,8 @@ import { BalanceService } from '../services/api/balanceService';
 import { PlaidService } from '../services/api/plaidService';
 import { TransactionService } from '../services/api/transactionService';
 import { ReceiptService } from '../services/api/receiptService';
+import { CashFlowService } from '../services/api/cashFlowService';
+import { AnalyticsService } from '../services/api/analyticsService';
 import { toLocalYMD } from '../utils/dateParams';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -247,6 +249,30 @@ const fetchRecurringTransactions = async () => {
   }
 };
 
+const fetchForecast = async () => {
+  try {
+    const response = await CashFlowService.getForecast({ period: 'monthly' });
+    if (response?.success && response.data) {
+      return response.data;
+    }
+    return null;
+  } catch (error) {
+    throw normalizeError(error, 'Failed to fetch cash flow forecast');
+  }
+};
+
+const fetchSpendingAnalytics = async () => {
+  try {
+    const response = await AnalyticsService.getSpendingAnalytics({ period: 'monthly' });
+    if (response?.data?.success || response?.success) {
+      return response.data?.data || response.data || null;
+    }
+    return null;
+  } catch (error) {
+    throw normalizeError(error, 'Failed to fetch spending analytics');
+  }
+};
+
 const FinancialDataContext = createContext();
 
 export function useFinancialDataContext() {
@@ -315,6 +341,22 @@ export const FinancialDataProvider = ({ children }) => {
     cacheTime: 10 * 60 * 1000
   });
 
+  const forecastQuery = useQuery({
+    queryKey: ['financial', 'forecast'],
+    queryFn: fetchForecast,
+    enabled: queriesEnabled,
+    staleTime: 2 * 60 * 1000, // 2 minutes
+    cacheTime: 10 * 60 * 1000
+  });
+
+  const spendingAnalyticsQuery = useQuery({
+    queryKey: ['financial', 'spending-analytics'],
+    queryFn: fetchSpendingAnalytics,
+    enabled: queriesEnabled,
+    staleTime: 5 * 60 * 1000,
+    cacheTime: 15 * 60 * 1000
+  });
+
   const allTransactions = useMemo(() => {
     const plaidTransactions = plaidTransactionsQuery.data || [];
     const receipts = receiptsQuery.data || [];
@@ -353,7 +395,7 @@ export const FinancialDataProvider = ({ children }) => {
         seen.add(`plaid:${tx.plaidTransactionId}`);
         return true;
       }
-      
+
       // For receipts/manual transactions: use id as primary key
       if (tx.id) {
         if (seen.has(`id:${tx.id}`)) {
@@ -363,7 +405,7 @@ export const FinancialDataProvider = ({ children }) => {
         seen.add(`id:${tx.id}`);
         return true;
       }
-      
+
       // Fallback: if no unique ID exists, include the transaction
       return true;
     }).sort((a, b) => new Date(b.date || b.createdAt) - new Date(a.date || a.createdAt));
@@ -434,6 +476,22 @@ export const FinancialDataProvider = ({ children }) => {
     recurringError: recurringQuery.error?.message || null,
     refetchRecurring: () => invalidate(['financial', 'recurring']),
 
+    forecastData: forecastQuery.data || null,
+    forecastLoading: forecastQuery.isFetching,
+    forecastError: forecastQuery.error?.message || null,
+    refetchForecast: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['financial', 'forecast'] });
+      await forecastQuery.refetch();
+    },
+
+    spendingData: spendingAnalyticsQuery.data || null,
+    spendingLoading: spendingAnalyticsQuery.isFetching,
+    spendingError: spendingAnalyticsQuery.error?.message || null,
+    refetchSpending: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['financial', 'spending-analytics'] });
+      await spendingAnalyticsQuery.refetch();
+    },
+
     refetchAll: async () => {
       // Invalidate all financial queries and refetch balances
       await queryClient.invalidateQueries({ queryKey: ['financial'] });
@@ -444,14 +502,22 @@ export const FinancialDataProvider = ({ children }) => {
       plaidBalanceQuery.isFetching,
       plaidTransactionsQuery.isFetching,
       receiptsQuery.isFetching,
-      plaidItemsQuery.isFetching
+      plaidItemsQuery.isFetching,
+      forecastQuery.isFetching,
+      spendingAnalyticsQuery.isFetching
     ].some(Boolean),
     hasError: Boolean(
       plaidBalanceQuery.error ||
       plaidTransactionsQuery.error ||
       receiptsQuery.error ||
-      plaidItemsQuery.error
-    )
+      plaidItemsQuery.error ||
+      forecastQuery.error ||
+      spendingAnalyticsQuery.error
+    ),
+    errorMessage: plaidTransactionsQuery.error?.message ||
+      spendingAnalyticsQuery.error?.message ||
+      forecastQuery.error?.message ||
+      plaidBalanceQuery.error?.message || null
   };
 
   return (

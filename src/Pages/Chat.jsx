@@ -30,7 +30,8 @@ import {
   Paperclip,
   X,
   File,
-  Image as ImageIcon
+  Image as ImageIcon,
+  Pencil
 } from "lucide-react";
 import { jsPDF } from "jspdf";
 import { motion, AnimatePresence } from "framer-motion";
@@ -77,6 +78,8 @@ export default function Chat() {
   const fileInputRef = useRef(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [currentChatId, setCurrentChatId] = useState(null);
+  const [editingIndex, setEditingIndex] = useState(null);
+  const [editingText, setEditingText] = useState("");
 
   // Write tools confirmation state
   const [pendingOperation, setPendingOperation] = useState(null);
@@ -731,6 +734,37 @@ export default function Chat() {
         toast.error('Failed to copy share link');
       });
     }
+  };
+
+  const handleStartEdit = (index, text) => {
+    setEditingIndex(index);
+    setEditingText(text);
+  };
+
+  const handleCancelEdit = () => {
+    setEditingIndex(null);
+    setEditingText("");
+  };
+
+  const handleSaveEdit = async (index) => {
+    if (!editingText.trim()) {
+      toast.error("Message cannot be empty");
+      return;
+    }
+
+    const newText = editingText.trim();
+
+    // Branching logic: Remove all messages after this one
+    const truncatedMessages = messages.slice(0, index);
+    setMessages(truncatedMessages);
+
+    // Clear editing state
+    setEditingIndex(null);
+    setEditingText("");
+
+    // Send the new message
+    console.log('📝 Editing message at index', index, '- sending new query:', newText);
+    handleSendMessage(newText);
   };
 
   const handleFileChange = (e) => {
@@ -2266,7 +2300,6 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                           }}
                           isActive={isVoiceAgentOpen}
                           size="sm"
-                          showAIPowered={true}
                         />
 
                         {/* New Chat Plus Button */}
@@ -2428,14 +2461,30 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                               )}
                             </div>
                             <div
-                              className={`group relative inline-block p-3 rounded-2xl ${message.sender === 'user'
-                                ? 'bg-indigo-600 text-white rounded-br-lg max-w-[40ch]'
-                                : 'bg-slate-100 text-gray-800 rounded-bl-lg max-w-[80%]'
-                                }`}
+                              className={`group relative inline-block rounded-2xl ${message.sender === 'user'
+                                ? editingIndex === index
+                                  ? 'w-full max-w-[90vw]' // Expand to wide box while editing
+                                  : 'p-3 bg-indigo-600 text-white rounded-br-lg max-w-[40ch]'
+                                : 'p-3 bg-slate-100 text-gray-800 rounded-bl-lg max-w-[80%]'
+                                } transition-all duration-300 ease-in-out`}
                             >
                               {message.sender === 'user' && (
-                                <div className="absolute left-0 -translate-x-full pr-3 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-all duration-200 flex items-center justify-center group/copybtn">
-                                  <div className="relative flex items-center justify-center">
+                                <div className="absolute left-0 -translate-x-full pr-3 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-all duration-200 flex items-center gap-2">
+                                  {/* Pencil/Edit Button */}
+                                  <div className="relative flex items-center justify-center group/editbtn">
+                                    <span className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 text-[10px] font-medium text-gray-500 bg-white/90 backdrop-blur-sm px-2 py-1 rounded-md border border-gray-100 shadow-sm opacity-0 group-hover/editbtn:opacity-100 transition-all duration-200 pointer-events-none whitespace-nowrap scale-95 group-hover/editbtn:scale-100">
+                                      Edit Query
+                                    </span>
+                                    <button
+                                      onClick={() => handleStartEdit(index, message.message)}
+                                      className="p-1.5 rounded-full bg-slate-200 hover:bg-slate-300 text-gray-600 transition-colors shadow-sm"
+                                    >
+                                      <Pencil className="w-3.5 h-3.5" />
+                                    </button>
+                                  </div>
+
+                                  {/* Copy Button */}
+                                  <div className="relative flex items-center justify-center group/copybtn">
                                     <span className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 text-[10px] font-medium text-gray-500 bg-white/90 backdrop-blur-sm px-2 py-1 rounded-md border border-gray-100 shadow-sm opacity-0 group-hover/copybtn:opacity-100 transition-all duration-200 pointer-events-none whitespace-nowrap scale-95 group-hover/copybtn:scale-100">
                                       Copy Query
                                     </span>
@@ -2453,7 +2502,41 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                                 </div>
                               )}
                               {message.sender === 'user' ? (
-                                <p className="whitespace-pre-wrap text-sm">{message.message}</p>
+                                editingIndex === index ? (
+                                  <div className="flex flex-col gap-3 w-full bg-indigo-700/90 text-white p-4 rounded-xl border border-white/20 shadow-2xl backdrop-blur-sm">
+                                    <textarea
+                                      autoFocus
+                                      value={editingText}
+                                      onChange={(e) => setEditingText(e.target.value)}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter' && !e.shiftKey) {
+                                          e.preventDefault();
+                                          handleSaveEdit(index);
+                                        } else if (e.key === 'Escape') {
+                                          handleCancelEdit();
+                                        }
+                                      }}
+                                      className="bg-slate-900/40 border border-white/10 text-white text-base focus:ring-1 focus:ring-white/30 rounded-lg resize-none w-full p-3 min-h-[60px] placeholder-white/40"
+                                      placeholder="Edit your message..."
+                                    />
+                                    <div className="flex justify-end gap-3 mt-1">
+                                      <button
+                                        onClick={handleCancelEdit}
+                                        className="text-sm px-4 py-2 font-medium text-white/80 hover:text-white hover:bg-white/10 rounded-lg border border-white/10 transition-all"
+                                      >
+                                        Cancel
+                                      </button>
+                                      <button
+                                        onClick={() => handleSaveEdit(index)}
+                                        className="text-sm px-6 py-2 bg-white hover:bg-gray-100 text-slate-900 font-bold rounded-lg transition-all shadow-lg active:scale-95"
+                                      >
+                                        Done
+                                      </button>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <p className="whitespace-pre-wrap text-sm">{message.message}</p>
+                                )
                               ) : (
                                 <div className="text-sm">
                                   <MarkdownRenderer content={message.message} />
@@ -2574,7 +2657,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
 
                     {isLoading && (
                       <motion.div
-                        initial={{ opacity: 0, y: 20 }}
+                        initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
                         className="flex justify-start"
                       >
@@ -2588,14 +2671,14 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                               />
                             </div>
                           </div>
-                          <div className="max-w-[80%] p-3 rounded-2xl bg-slate-100">
-                            <div className="flex items-center gap-2">
-                              <div className="flex gap-1">
-                                <div className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce" />
-                                <div className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce [animation-delay:0.1s]" />
-                                <div className="w-2 h-2 bg-indigo-600 rounded-full animate-bounce [animation-delay:0.2s]" />
-                              </div>
-                            </div>
+                          <div className="mt-1 ml-1">
+                            <motion.span
+                              animate={{ opacity: [0.4, 1, 0.4] }}
+                              transition={{ duration: 1.5, repeat: Infinity, ease: "easeInOut" }}
+                              className="text-base font-medium text-indigo-500/80 tracking-wide"
+                            >
+                              Thinking...
+                            </motion.span>
                           </div>
                         </div>
                       </motion.div>

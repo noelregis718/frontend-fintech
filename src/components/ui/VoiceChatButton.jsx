@@ -1,14 +1,13 @@
 import React, { useEffect, useState } from 'react';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, Zap } from 'lucide-react';
 import { motion } from 'framer-motion';
 import { cn } from '../../lib/utils';
 
-const VoiceChatButton = ({ 
-  onClick, 
-  isActive = false, 
+const VoiceChatButton = ({
+  onClick,
+  isActive = false,
   className = "",
-  size = "default",
-  showAIPowered = true 
+  size = "default"
 }) => {
   const sizeClasses = {
     sm: "h-8 px-3 text-xs",
@@ -39,15 +38,15 @@ const VoiceChatButton = ({
       {/* Main Voice Chat Button */}
       <motion.button
         onClick={onClick}
-        whileHover={{ 
+        whileHover={{
           scale: 1.02,
           boxShadow: "0 10px 30px rgba(99, 102, 241, 0.35)"
         }}
         whileTap={{ scale: 0.98 }}
-        transition={{ 
-          type: "spring", 
-          stiffness: 400, 
-          damping: 25 
+        transition={{
+          type: "spring",
+          stiffness: 400,
+          damping: 25
         }}
         className={cn(
           "relative inline-flex items-center gap-3 font-semibold rounded-full",
@@ -63,7 +62,7 @@ const VoiceChatButton = ({
         )}
       >
         <span>{isConnected ? (isSpeaking ? 'Speaking' : isListening ? 'Listening' : 'Connected') : 'Voice Chat'}</span>
-        
+
         {/* Active indicator dot */}
         {isActive && (
           <motion.div
@@ -72,11 +71,11 @@ const VoiceChatButton = ({
             className="absolute -top-1 -right-1 w-3 h-3 bg-green-500 rounded-full border-2 border-white"
           >
             <motion.div
-              animate={{ 
+              animate={{
                 scale: [1, 1.2, 1],
                 opacity: [1, 0.7, 1]
               }}
-              transition={{ 
+              transition={{
                 duration: 1.5,
                 repeat: Infinity,
                 ease: "easeInOut"
@@ -86,37 +85,6 @@ const VoiceChatButton = ({
           </motion.div>
         )}
       </motion.button>
-
-      {/* AI Powered Badge */}
-      {showAIPowered && (
-        <motion.div
-          initial={{ opacity: 0, x: -10 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ delay: 0.1 }}
-          className={cn(
-            "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full",
-            "bg-gradient-to-r from-gray-100 to-gray-200",
-            "border border-gray-300 text-gray-700",
-            "text-xs font-medium shadow-sm"
-          )}
-        >
-          {/* Animated Sparkle Icon */}
-          <motion.div
-            animate={{ 
-              rotate: [0, 180, 360],
-              scale: [1, 1.1, 1]
-            }}
-            transition={{ 
-              duration: 3,
-              repeat: Infinity,
-              ease: "linear"
-            }}
-          >
-            <Sparkles className="w-3 h-3" />
-          </motion.div>
-          <span>AI Powered</span>
-        </motion.div>
-      )}
     </div>
   );
 };

@@ -99,22 +99,22 @@ export default function DatePicker({ value, onChange, placeholder = "Select date
         <span className="text-gray-900">{value ? formatDisplayDate(value) : placeholder}</span>
         <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-gray-500">
           <svg className="w-4 h-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2">
-            <rect x="3" y="4" width="14" height="14" rx="2" ry="2"/>
-            <line x1="3" y1="8" x2="17" y2="8"/>
-            <line x1="7" y1="4" x2="7" y2="8"/>
-            <line x1="13" y1="4" x2="13" y2="8"/>
+            <rect x="3" y="4" width="14" height="14" rx="2" ry="2" />
+            <line x1="3" y1="8" x2="17" y2="8" />
+            <line x1="7" y1="4" x2="7" y2="8" />
+            <line x1="13" y1="4" x2="13" y2="8" />
           </svg>
         </span>
       </button>
 
-      <div className={`absolute top-full left-0 right-0 mt-1 z-50 rounded-lg border border-gray-200 bg-white/95 backdrop-blur-sm shadow-lg ring-1 ring-black/5 ${open ? 'block' : 'hidden'}`}>
+      <div className={`absolute top-full left-0 mt-2 z-[9999] w-72 rounded-lg border border-gray-200 bg-white shadow-xl ring-1 ring-black/5 ${open ? 'block' : 'hidden'}`}>
         <div className="p-3">
           {!showYearPicker ? (
             <>
               <div className="flex items-center justify-between mb-2">
                 <button type="button" onClick={() => setView(new Date(view.getFullYear(), view.getMonth() - 1, 1))} className="p-1 rounded hover:bg-gray-100">‹</button>
-                <button 
-                  type="button" 
+                <button
+                  type="button"
                   onClick={handleMonthYearClick}
                   className="text-sm font-medium text-gray-900 hover:text-indigo-600 hover:bg-gray-50 px-2 py-1 rounded transition-colors"
                 >
@@ -123,7 +123,7 @@ export default function DatePicker({ value, onChange, placeholder = "Select date
                 <button type="button" onClick={() => setView(new Date(view.getFullYear(), view.getMonth() + 1, 1))} className="p-1 rounded hover:bg-gray-100">›</button>
               </div>
               <div className="grid grid-cols-7 gap-1 text-center text-[11px] text-gray-500 mb-1">
-                {['Su','Mo','Tu','We','Th','Fr','Sa'].map(d => (<div key={d}>{d}</div>))}
+                {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(d => (<div key={d}>{d}</div>))}
               </div>
               <div className="grid grid-cols-7 gap-1">
                 {days.map((d, idx) => {
@@ -145,8 +145,8 @@ export default function DatePicker({ value, onChange, placeholder = "Select date
           ) : (
             <>
               <div className="flex items-center justify-between mb-4">
-                <button 
-                  type="button" 
+                <button
+                  type="button"
                   onClick={handleMonthYearClick}
                   className="text-sm font-medium text-gray-900 hover:text-indigo-600 hover:bg-gray-50 px-2 py-1 rounded transition-colors"
                 >
@@ -156,7 +156,7 @@ export default function DatePicker({ value, onChange, placeholder = "Select date
                   Select Year & Month
                 </div>
               </div>
-              
+
               {/* Year Selection */}
               <div className="mb-4">
                 <div className="text-xs font-medium text-gray-700 mb-2">Year</div>
@@ -167,11 +167,10 @@ export default function DatePicker({ value, onChange, placeholder = "Select date
                         key={year}
                         type="button"
                         onClick={() => handleYearSelect(year)}
-                        className={`h-8 rounded text-sm hover:bg-gray-100 ${
-                          year === view.getFullYear() 
-                            ? 'bg-indigo-600 text-white hover:bg-indigo-600' 
+                        className={`h-8 rounded text-sm hover:bg-gray-100 ${year === view.getFullYear()
+                            ? 'bg-indigo-600 text-white hover:bg-indigo-600'
                             : 'text-gray-700'
-                        }`}
+                          }`}
                       >
                         {year}
                       </button>
@@ -189,11 +188,10 @@ export default function DatePicker({ value, onChange, placeholder = "Select date
                       key={month}
                       type="button"
                       onClick={() => handleMonthSelect(index)}
-                      className={`h-8 rounded text-sm hover:bg-gray-100 ${
-                        index === view.getMonth() 
-                          ? 'bg-indigo-600 text-white hover:bg-indigo-600' 
+                      className={`h-8 rounded text-sm hover:bg-gray-100 ${index === view.getMonth()
+                          ? 'bg-indigo-600 text-white hover:bg-indigo-600'
                           : 'text-gray-700'
-                      }`}
+                        }`}
                     >
                       {month.substring(0, 3)}
                     </button>

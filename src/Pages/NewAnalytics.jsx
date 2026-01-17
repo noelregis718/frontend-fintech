@@ -34,7 +34,6 @@ import { useReceipts } from '../hooks/useReceipts';
 import { useDataRefresh } from '../hooks/useDataRefresh';
 import { toast } from 'react-hot-toast';
 import PageWrapper from '../components/layout/PageWrapper';
-import { CategoryHeatmapTreemap } from './AnalyticsV2';
 import {
   getTransactionAmountAbs,
   isCreditTransaction,

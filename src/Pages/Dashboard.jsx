@@ -173,108 +173,88 @@ export default function Dashboard() {
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4 }}
-        className="mb-2"
+        className="mb-6 pb-0 border-b border-gray-300 -mx-6 px-6"
       >
-        <div className="flex flex-col gap-4 w-full">
-          {/* Top Row: Greeting and Profile Pill */}
-          <div className="flex items-center justify-between w-full">
+        <div className="flex items-center justify-between w-full">
+          {/* Left Side: Greeting and Subtext */}
+          <div className="flex items-center gap-6">
             <DashboardGreeting
               user={user}
               timePeriod={timePeriod}
               onTimePeriodChange={setTimePeriod}
             />
-
-            {/* Top Row: Profile Pill */}
-            <div className="flex items-center gap-3">
-              {/* Profile Pill */}
-              <div className="flex items-center gap-3 bg-white border border-gray-100 rounded-xl p-1 pr-6 shadow-sm hover:shadow-md transition-all cursor-pointer group">
-                <div className="w-10 h-10 rounded-lg bg-gradient-to-r from-purple-500 to-indigo-500 flex items-center justify-center text-white font-bold text-base overflow-hidden shadow-inner group-hover:scale-105 transition-transform">
-                  {user?.profilePicture || user?.avatarUrl || user?.avatar ? (
-                    <img src={user.profilePicture || user.avatarUrl || user.avatar} alt="Profile" className="w-full h-full object-cover" />
-                  ) : (
-                    user?.firstName ? user.firstName[0].toUpperCase() : 'U'
-                  )}
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-sm font-bold text-gray-900 leading-tight">
-                    {user?.fullName || user?.full_name || 'User Name'}
-                  </span>
-                  <span className="text-[10px] text-gray-400 font-medium">
-                    {user?.email || 'user@example.com'}
-                  </span>
-                </div>
-              </div>
-            </div>
           </div>
 
-          {/* Bottom Row: Search, Notifications (Left) and Time Period Selector (Right) */}
-          <div className="flex items-center justify-between w-full">
-            <div className="flex items-center gap-4 flex-1">
-              {/* Search Bar */}
-              <div className="relative w-full max-w-[320px]">
-                <div className="absolute inset-y-0 left-3 flex items-center pointer-events-none">
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-gray-400">
-                    <circle cx="11" cy="11" r="8"></circle>
-                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                  </svg>
-                </div>
-                <input
-                  type="text"
-                  placeholder="Type 'Bills', 'Goals' or search..."
-                  value={searchKeyword}
-                  onChange={(e) => setSearchKeyword(e.target.value)}
-                  onKeyPress={handleSimpleSearch}
-                  className="w-full bg-white border border-gray-200 rounded-xl py-2 pl-10 pr-4 text-xs font-medium text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all shadow-sm"
-                />
+          {/* Right Side: Search, Notifications, Profile, and Time Selector */}
+          <div className="flex items-center gap-4">
+            {/* Notification Bell */}
+            <button className="relative w-9 h-9 flex-shrink-0 flex items-center justify-center rounded-xl bg-white border border-gray-200 hover:bg-gray-50 transition-all shadow-sm group">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-500 group-hover:text-gray-700">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+              </svg>
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 w-4.5 h-4.5 bg-indigo-600 text-white text-[9px] font-bold rounded-full flex items-center justify-center border-2 border-white shadow-sm">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
+            </button>
 
-                {/* Command Feedback Badge */}
-                <AnimatePresence>
-                  {activeCommand && (
-                    <motion.div
-                      initial={{ opacity: 0, scale: 0.8, x: 10 }}
-                      animate={{ opacity: 1, scale: 1, x: 0 }}
-                      exit={{ opacity: 0, scale: 0.8, x: 10 }}
-                      className="absolute right-3 inset-y-0 flex items-center pointer-events-none"
-                    >
-                      <span className="bg-purple-100 text-purple-700 text-[10px] font-bold px-2 py-1 rounded-md border border-purple-200 shadow-sm flex items-center gap-1">
-                        <span className="w-1.5 h-1.5 bg-purple-500 rounded-full animate-pulse" />
-                        Command: {activeCommand.charAt(0).toUpperCase() + activeCommand.slice(1)}
-                      </span>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
-
-              {/* Notification Bell */}
-              <button className="relative w-9 h-9 flex items-center justify-center rounded-xl bg-white border border-gray-200 hover:bg-gray-50 transition-all shadow-sm group">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-500 group-hover:text-gray-700">
-                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                  <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+            {/* Search Bar */}
+            <div className="relative w-full max-w-[160px]">
+              <div className="absolute inset-y-0 left-3 flex items-center pointer-events-none">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="text-gray-400">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                 </svg>
-                {unreadCount > 0 && (
-                  <span className="absolute -top-1 -right-1 w-4.5 h-4.5 bg-indigo-600 text-white text-[9px] font-bold rounded-full flex items-center justify-center border-2 border-white shadow-sm">
-                    {unreadCount > 99 ? '99+' : unreadCount}
-                  </span>
+              </div>
+              <input
+                type="text"
+                placeholder="Search..."
+                value={searchKeyword}
+                onChange={(e) => setSearchKeyword(e.target.value)}
+                onKeyPress={handleSimpleSearch}
+                className="w-full bg-white border border-gray-200 rounded-xl py-2 pl-9 pr-4 text-[11px] font-medium text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all shadow-sm"
+              />
+
+              <AnimatePresence>
+                {activeCommand && (
+                  <motion.div
+                    initial={{ opacity: 0, scale: 0.8, x: 10 }}
+                    animate={{ opacity: 1, scale: 1, x: 0 }}
+                    exit={{ opacity: 0, scale: 0.8, x: 10 }}
+                    className="absolute right-2 inset-y-0 flex items-center pointer-events-none"
+                  >
+                    <span className="bg-purple-100 text-purple-700 text-[9px] font-bold px-1.5 py-0.5 rounded-md border border-purple-200 shadow-sm flex items-center gap-1">
+                      <span className="w-1.2 h-1.2 bg-purple-500 rounded-full animate-pulse" />
+                      {activeCommand.charAt(0).toUpperCase() + activeCommand.slice(1)}
+                    </span>
+                  </motion.div>
                 )}
-              </button>
+              </AnimatePresence>
             </div>
 
-            {/* Compact Time Period Selector (Right) */}
-            <div className="flex items-center gap-1 bg-gray-100/30 backdrop-blur-sm p-1 rounded-xl border border-gray-200/50 shadow-sm">
-              {['week', 'month', 'year'].map((period) => (
-                <button
-                  key={period}
-                  onClick={() => setTimePeriod(period)}
-                  className={`px-4 py-1.5 rounded-lg text-[11px] font-bold transition-all capitalize ${timePeriod === period
-                    ? 'bg-white text-gray-900 shadow-sm border border-gray-100'
-                    : 'text-gray-500 hover:text-gray-700'
-                    }`}
-                >
-                  {period}
-                </button>
-              ))}
+            {/* Profile Pill */}
+            <div className="flex items-center gap-3 bg-white border border-gray-100 rounded-xl p-1 pr-4 shadow-sm hover:shadow-md transition-all cursor-pointer group">
+              <div className="w-9 h-9 rounded-lg bg-gradient-to-r from-purple-500 to-indigo-500 flex items-center justify-center text-white font-bold text-sm overflow-hidden shadow-inner group-hover:scale-105 transition-transform">
+                {user?.profilePicture || user?.avatarUrl || user?.avatar ? (
+                  <img src={user.profilePicture || user.avatarUrl || user.avatar} alt="Profile" className="w-full h-full object-cover" />
+                ) : (
+                  user?.firstName ? user.firstName[0].toUpperCase() : 'U'
+                )}
+              </div>
+              <div className="flex flex-col hidden sm:flex">
+                <span className="text-xs font-bold text-gray-900 leading-tight">
+                  {user?.fullName || user?.full_name || 'User Name'}
+                </span>
+                <span className="text-[9px] text-gray-400 font-medium">
+                  {user?.email || 'user@example.com'}
+                </span>
+              </div>
             </div>
           </div>
+        </div>
+        <div className="mt-3">
           <RateLimitIndicator showDetails={false} />
         </div>
       </motion.div>
@@ -293,6 +273,7 @@ export default function Dashboard() {
             transactions={realTransactions || []}
             plaidDerivedData={plaidDerivedData || {}}
             timePeriod={timePeriod}
+            onTimePeriodChange={setTimePeriod}
           />
 
           {/* Main Content Grid: Graph + Summary */}

@@ -1,9 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { cn } from '../../lib/utils';
 import { createPortal } from 'react-dom';
 import { Mic, MicOff, Phone, PhoneOff, Volume2, VolumeX, Activity, Sparkles, Zap, Loader2, Clock, MessageSquare } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { getToken } from '../../services/storage/tokenStorage';
 import VoiceService from '../../services/api/voiceService';
+import { SiriOrb } from '../ui/siri-orb';
 
 const API_URL = (
     import.meta.env.VITE_API_URL ||
@@ -27,7 +29,7 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
     // Past session information
     const [pastSessionInfo, setPastSessionInfo] = useState(null);
     const [isLoadingPastSession, setIsLoadingPastSession] = useState(false);
-    
+
     // Session end confirmation
     const [sessionEnded, setSessionEnded] = useState(false);
 
@@ -38,8 +40,8 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
     const [uiLevel, setUiLevel] = useState(0); // UI-only mic level (0..1)
     // Eye animation state (pupil offsets and overall eye roll)
     const [eyeState, setEyeState] = useState({ dx: 0, dy: 0, roll: 0 });
-  // Intro wave state for mascot
-  const [waveIntro, setWaveIntro] = useState(true);
+    // Intro wave state for mascot
+    const [waveIntro, setWaveIntro] = useState(true);
 
     // Transcripts
     const [transcripts, setTranscripts] = useState([]);
@@ -68,6 +70,15 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
 
             // Request microphone access
             console.log('Requesting microphone access...');
+
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                const isLocal = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+                if (!isLocal && window.location.protocol !== 'https:') {
+                    throw new Error('Microphone access is only available over HTTPS or localhost. Please use a secure connection.');
+                }
+                throw new Error('Your browser does not support audio recording or it is disabled.');
+            }
+
             const stream = await navigator.mediaDevices.getUserMedia({
                 audio: {
                     echoCancellation: true,
@@ -99,7 +110,7 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
                     // Broadcast UI level for mascot animation (0..1)
                     try {
                         window.dispatchEvent(new CustomEvent('voice-level', { detail: { level: Math.min(1, maxAmplitude * 2) } }));
-                    } catch {}
+                    } catch { }
                     // Local UI level with light smoothing
                     setUiLevel(prev => {
                         const target = Math.min(1, maxAmplitude * 2);
@@ -152,7 +163,7 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
             return true;
         } catch (err) {
             console.error('Failed to initialize audio:', err);
-            setError('Microphone access denied. Please allow microphone access to use voice chat.');
+            setError(err.message || 'Microphone access denied. Please allow microphone access to use voice chat.');
             return false;
         }
     };
@@ -236,7 +247,7 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
                 setIsConnected(true);
                 setIsConnecting(false);
                 setIsListening(true);
-                try { window.dispatchEvent(new CustomEvent('voice-state', { detail: { connected: true, listening: true, speaking: false } })); } catch {}
+                try { window.dispatchEvent(new CustomEvent('voice-state', { detail: { connected: true, listening: true, speaking: false } })); } catch { }
             };
 
             ws.onmessage = (event) => {
@@ -248,13 +259,13 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
                 console.error('WebSocket readyState:', ws.readyState);
                 console.error('WebSocket URL:', wsUrl);
                 setError('Voice connection error occurred. Please check your internet connection and try again.');
-                try { window.dispatchEvent(new CustomEvent('voice-state', { detail: { connected: false } })); } catch {}
+                try { window.dispatchEvent(new CustomEvent('voice-state', { detail: { connected: false } })); } catch { }
             };
 
             ws.onclose = (event) => {
                 console.log('🔌 Voice agent WebSocket disconnected');
                 console.log('📊 Close code:', event.code, 'Reason:', event.reason);
-                
+
                 // Handle different close codes
                 if (event.code === 1006) {
                     console.warn('⚠️ Abnormal closure - connection lost unexpectedly');
@@ -265,11 +276,11 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
                     console.error('❌ Authentication failed');
                     setError('Authentication failed. Please sign in again.');
                 }
-                
+
                 setIsConnected(false);
                 setIsListening(false);
                 cleanupAudio();
-                try { window.dispatchEvent(new CustomEvent('voice-state', { detail: { connected: false, listening: false, speaking: false } })); } catch {}
+                try { window.dispatchEvent(new CustomEvent('voice-state', { detail: { connected: false, listening: false, speaking: false } })); } catch { }
             };
 
         } catch (err) {
@@ -303,14 +314,14 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
                 setIsSpeaking(true);
                 // Eyes look up with a slight roll while the assistant speaks
                 setEyeState({ dx: 1.5, dy: -3, roll: 8 });
-                try { window.dispatchEvent(new CustomEvent('voice-state', { detail: { speaking: true, listening: false } })); } catch {}
+                try { window.dispatchEvent(new CustomEvent('voice-state', { detail: { speaking: true, listening: false } })); } catch { }
                 break;
 
             case 'audio.done':
                 setIsSpeaking(false);
                 // Return to listening look
                 setEyeState({ dx: -1, dy: 2.5, roll: -6 });
-                try { window.dispatchEvent(new CustomEvent('voice-state', { detail: { speaking: false, listening: true } })); } catch {}
+                try { window.dispatchEvent(new CustomEvent('voice-state', { detail: { speaking: false, listening: true } })); } catch { }
                 break;
 
             case 'transcript.user':
@@ -375,6 +386,11 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
 
             case 'error':
                 console.error('Voice agent error:', message.message);
+                // Filter out "active response in progress" errors to avoid breaking the UI
+                if (message.message && message.message.includes('Conversation already has an active response in progress')) {
+                    console.warn('Ignored concurrent response error to maintain UI stability');
+                    break;
+                }
                 setError(message.message);
                 break;
 
@@ -482,7 +498,7 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
             setIsConnected(false);
             setIsListening(false);
             setSessionEnded(true);
-            
+
             // Show success message briefly
             setTimeout(() => {
                 setSessionEnded(false);
@@ -550,7 +566,7 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
         };
 
         window.addEventListener('start-voice-session', handleStartVoiceSession);
-        
+
         return () => {
             window.removeEventListener('start-voice-session', handleStartVoiceSession);
         };
@@ -585,11 +601,11 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
         };
     }, []);
 
-  // End wave intro after a short time
-  useEffect(() => {
-    const timer = setTimeout(() => setWaveIntro(false), 2200);
-    return () => clearTimeout(timer);
-  }, []);
+    // End wave intro after a short time
+    useEffect(() => {
+        const timer = setTimeout(() => setWaveIntro(false), 2200);
+        return () => clearTimeout(timer);
+    }, []);
 
     if (!isOpen) return null;
 
@@ -601,90 +617,102 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
             className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
             onClick={onClose}
         >
-                <motion.div 
-                    initial={{ scale: 0.9, opacity: 0, y: 20 }}
-                    animate={{ scale: 1, opacity: 1, y: 0 }}
-                    exit={{ scale: 0.9, opacity: 0, y: 20 }}
-                    transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                    className="bg-white/95 backdrop-blur-lg rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col border border-white/20 overflow-hidden"
-                    onClick={(e) => e.stopPropagation()}
-                >
+            <motion.div
+                initial={{ scale: 0.9, opacity: 0, y: 20 }}
+                animate={{ scale: 1, opacity: 1, y: 0 }}
+                exit={{ scale: 0.9, opacity: 0, y: 20 }}
+                transition={{ type: "spring", stiffness: 300, damping: 30 }}
+                className="bg-white/95 backdrop-blur-lg rounded-2xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col border border-white/20 overflow-hidden"
+                onClick={(e) => e.stopPropagation()}
+            >
                 {/* Header */}
-                    <motion.div 
-                        initial={{ y: -20, opacity: 0 }}
-                        animate={{ y: 0, opacity: 1 }}
-                        transition={{ delay: 0.1 }}
-                        className="p-6 border-b border-gray-200/50 flex items-center justify-between bg-gradient-to-r from-blue-50/50 to-purple-50/50"
-                    >
-                        <div className="flex items-center gap-3">
-                            <motion.div
-                                animate={isConnected ? { 
-                                    scale: [1, 1.1, 1],
-                                    rotate: [0, 5, -5, 0]
-                                } : {}}
-                                transition={{ 
-                                    duration: 2,
-                                    repeat: isConnected ? Infinity : 0,
-                                    repeatDelay: 1
-                                }}
-                                className="relative"
+                <motion.div
+                    initial={{ y: -20, opacity: 0 }}
+                    animate={{ y: 0, opacity: 1 }}
+                    transition={{ delay: 0.1 }}
+                    className="p-6 border-b border-gray-200/50 flex items-center justify-between bg-gradient-to-r from-blue-50/50 to-purple-50/50"
+                >
+                    <div className="flex items-center gap-3">
+                        <motion.div
+                            animate={isConnected ? {
+                                scale: [1, 1.1, 1],
+                            } : {}}
+                            transition={{
+                                duration: 2,
+                                repeat: isConnected ? Infinity : 0,
+                                ease: "easeInOut"
+                            }}
+                            className="relative flex items-center justify-center"
+                        >
+                            <svg
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                className="w-8 h-8"
+                                xmlns="http://www.w3.org/2000/svg"
                             >
-                                <Volume2 className="w-6 h-6 text-blue-600" />
-                                {isConnected && (
-                                    <motion.div
-                                        initial={{ scale: 0 }}
-                                        animate={{ scale: 1 }}
-                                        className="absolute -top-1 -right-1 w-3 h-3 bg-green-500 rounded-full"
-                                    />
-                                )}
-                            </motion.div>
-                            <div>
-                                <h2 className="text-xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
-                                    Voice Assistant
-                                </h2>
-                                <p className="text-sm text-gray-600">AI-powered conversation</p>
-                            </div>
+                                <rect x="12" y="2" width="14" height="14" rx="2" transform="rotate(45 12 2)" className="stroke-indigo-600" strokeWidth="2" />
+                                <motion.circle
+                                    cx="12" cy="12" r="3.5"
+                                    className="fill-indigo-600"
+                                    animate={{ opacity: [0.4, 1, 0.4], scale: [0.9, 1.1, 0.9] }}
+                                    transition={{ duration: 2, repeat: Infinity }}
+                                />
+                            </svg>
+                            {isConnected && (
+                                <motion.div
+                                    initial={{ scale: 0 }}
+                                    animate={{ scale: 1 }}
+                                    className="absolute -top-1 -right-1 w-3 h-3 bg-green-500 rounded-full border-2 border-white shadow-sm"
+                                />
+                            )}
+                        </motion.div>
+                        <div>
+                            <h2 className="text-xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
+                                Voice Assistant
+                            </h2>
+                            <p className="text-sm text-gray-600">AI-powered conversation</p>
                         </div>
-                        
-                        <div className="flex items-center gap-3">
-                            <AnimatePresence>
-                        {isConnected && (
+                    </div>
+
+                    <div className="flex items-center gap-3">
+                        <AnimatePresence>
+                            {isConnected && (
+                                <motion.div
+                                    initial={{ scale: 0, opacity: 0 }}
+                                    animate={{ scale: 1, opacity: 1 }}
+                                    exit={{ scale: 0, opacity: 0 }}
+                                    className="flex items-center gap-2 px-3 py-1.5 bg-green-100 text-green-700 rounded-full text-sm font-medium"
+                                >
                                     <motion.div
-                                        initial={{ scale: 0, opacity: 0 }}
-                                        animate={{ scale: 1, opacity: 1 }}
-                                        exit={{ scale: 0, opacity: 0 }}
-                                        className="flex items-center gap-2 px-3 py-1.5 bg-green-100 text-green-700 rounded-full text-sm font-medium"
+                                        animate={{ scale: [1, 1.2, 1] }}
+                                        transition={{
+                                            duration: 1.5,
+                                            repeat: Infinity,
+                                            ease: "easeInOut"
+                                        }}
                                     >
-                                        <motion.div
-                                            animate={{ scale: [1, 1.2, 1] }}
-                                            transition={{ 
-                                                duration: 1.5,
-                                                repeat: Infinity,
-                                                ease: "easeInOut"
-                                            }}
-                                        >
-                                            <Activity className="w-4 h-4" />
-                                        </motion.div>
-                                Connected
+                                        <Activity className="w-4 h-4" />
                                     </motion.div>
-                                )}
-                            </AnimatePresence>
-                            
-                            <motion.button
-                                whileHover={{ scale: 1.1, rotate: 90 }}
-                                whileTap={{ scale: 0.9 }}
-                        onClick={onClose}
-                                className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500 hover:text-gray-700 transition-colors"
-                    >
-                        ✕
-                            </motion.button>
-                </div>
-                    </motion.div>
+                                    Connected
+                                </motion.div>
+                            )}
+                        </AnimatePresence>
+
+                        <motion.button
+                            whileHover={{ scale: 1.1, rotate: 90 }}
+                            whileTap={{ scale: 0.9 }}
+                            onClick={onClose}
+                            className="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center text-gray-500 hover:text-gray-700 transition-colors"
+                        >
+                            ✕
+                        </motion.button>
+                    </div>
+                </motion.div>
 
                 {/* Content */}
                 <div className="flex-1 overflow-y-hidden px-6 pt-6 pb-2">
                     <AnimatePresence>
-                    {error && (
+                        {error && (
                             <motion.div
                                 initial={{ opacity: 0, y: -10, scale: 0.95 }}
                                 animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -694,130 +722,48 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
                                 <div className="flex items-center gap-2">
                                     <div className="w-2 h-2 bg-red-500 rounded-full animate-pulse" />
                                     <p className="text-red-800 text-sm font-medium">{error}</p>
-                        </div>
+                                </div>
                             </motion.div>
                         )}
                     </AnimatePresence>
 
-                    {/* Mascot Animation (refined neutral bot) */}
-                    <motion.div 
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ delay: 0.2 }}
-                        className="flex flex-col items-center justify-center py-8 mb-6 bg-white border border-gray-200 rounded-2xl shadow-sm"
-                    >
-                        <motion.div
-                            animate={{ 
-                                scale: isSpeaking 
-                                    ? [1, 1.1, 1] 
-                                    : isListening 
-                                        ? 1 + (0.15 * Math.min(1, uiLevel))
-                                        : 1,
-                                opacity: isConnected ? 1 : 0.6
-                            }}
-                            transition={{ 
-                                type: 'spring', 
-                                stiffness: 320, 
-                                damping: 16,
-                                scale: isSpeaking 
-                                    ? { duration: 1.5, repeat: Infinity, ease: "easeInOut" }
-                                    : { duration: 0.3 }
-                            }}
-                            className="relative flex items-center justify-center"
-                            aria-hidden
-                        >
-                            {/* Purple Gradient Circle (Sciphi) */}
-                            <motion.div
-                                className="relative w-48 h-48 rounded-full"
-                                style={{
-                                    background: isSpeaking
-                                        ? 'radial-gradient(circle at 30% 30%, rgba(168, 85, 247, 0.9), rgba(139, 92, 246, 0.7), rgba(124, 58, 237, 0.5))'
-                                        : isListening
-                                            ? 'radial-gradient(circle at 30% 30%, rgba(168, 85, 247, 0.8), rgba(139, 92, 246, 0.6), rgba(124, 58, 237, 0.4))'
-                                            : 'radial-gradient(circle at 30% 30%, rgba(168, 85, 247, 0.6), rgba(139, 92, 246, 0.4), rgba(124, 58, 237, 0.3))',
-                                    filter: 'blur(1px)',
-                                    boxShadow: isSpeaking || isListening
-                                        ? '0 0 40px rgba(168, 85, 247, 0.5), 0 0 80px rgba(139, 92, 246, 0.3)'
-                                        : '0 0 20px rgba(168, 85, 247, 0.3)'
-                                }}
-                                animate={{
-                                    scale: isSpeaking 
-                                        ? [1, 1.05, 1] 
-                                        : isListening 
-                                            ? 1 + (0.08 * Math.min(1, uiLevel))
-                                            : 1
-                                }}
-                                transition={{
-                                    duration: isSpeaking ? 1.5 : 0.3,
-                                    repeat: isSpeaking ? Infinity : 0,
-                                    ease: "easeInOut"
-                                }}
-                            />
-                            
-                            {/* Inner glow effect */}
-                            <motion.div
-                                className="absolute inset-0 rounded-full"
-                                style={{
-                                    background: 'radial-gradient(circle at 40% 40%, rgba(255, 255, 255, 0.3), transparent 70%)',
-                                    mixBlendMode: 'overlay'
-                                }}
-                                animate={{
-                                    opacity: isSpeaking || isListening ? [0.5, 0.8, 0.5] : 0.3
-                                }}
-                                transition={{
-                                    duration: 2,
-                                    repeat: isSpeaking || isListening ? Infinity : 0,
-                                    ease: "easeInOut"
-                                }}
-                            />
-                            
-                            {/* Outer ring pulse when active */}
-                            {(isSpeaking || isListening) && (
-                                <motion.div
-                                    className="absolute inset-0 rounded-full border-2 border-purple-400"
-                                    initial={{ scale: 1, opacity: 0.6 }}
-                                    animate={{ 
-                                        scale: [1, 1.3, 1],
-                                        opacity: [0.6, 0, 0.6]
-                                    }}
-                                    transition={{
-                                        duration: 2,
-                                        repeat: Infinity,
-                                        ease: "easeOut"
-                                    }}
-                                />
+                    {/* Siri-style Voice Assistant Orb */}
+                    <div className="flex flex-col items-center justify-center py-6">
+                        <SiriOrb
+                            size="220px"
+                            animationDuration={isSpeaking ? 5 : isListening ? 12 : 30}
+                            className={cn(
+                                "drop-shadow-2xl transition-all duration-700",
+                                isConnected ? "opacity-100 scale-100" : "opacity-40 scale-90"
                             )}
-                        </motion.div>
+                            colors={isSpeaking ? {
+                                c1: "oklch(70% 0.2 350)", // More intense pink/red
+                                c2: "oklch(75% 0.18 200)", // Vibrant teal
+                                c3: "oklch(70% 0.2 280)", // Stronger purple
+                            } : {}}
+                        />
+                    </div>
 
-                        {/* Status Text */}
-                        <motion.div
-                            key={isListening ? 'listening' : isSpeaking ? 'speaking' : isConnected ? 'connected' : 'disconnected'}
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            className="text-center mt-4"
-                        >
-                            <p className="text-lg font-semibold text-gray-800 mb-1">
-                                {isListening ? 'Listening...' : 
-                                    isSpeaking ? 'Speaking...' : 
+                    {/* Status Text */}
+                    <motion.div
+                        key={isListening ? 'listening' : isSpeaking ? 'speaking' : isConnected ? 'connected' : 'disconnected'}
+                        initial={{ opacity: 0, y: 10 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        className="text-center mt-4"
+                    >
+                        <p className="text-lg font-semibold text-gray-800 mb-1">
+                            {isListening ? 'Listening...' :
+                                isSpeaking ? 'Speaking...' :
                                     isConnected ? 'Ready to chat' : 'Not connected'}
-                            </p>
-                            <p className="text-sm text-gray-600">
-                                {isListening ? 'Speak naturally into your microphone' :
-                                    isSpeaking ? 'AI is responding to your message' :
+                        </p>
+                        <p className="text-sm text-gray-600">
+                            {isListening ? 'Speak naturally into your microphone' :
+                                isSpeaking ? 'AI is responding to your message' :
                                     isConnected ? 'Click the microphone to start talking' : 'Click connect to start'}
-                            </p>
-                        </motion.div>
+                        </p>
                     </motion.div>
 
-                    {/* Function Call Indicator */}
-                    {currentFunction && (
-                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-3 mb-4">
-                            <p className="text-sm text-blue-800">
-                                <span className="font-semibold">Calling function:</span> {currentFunction.name}
-                                {currentFunction.status === 'completed' && ' ✓'}
-                            </p>
-                        </div>
-                    )}
+
 
                     {/* Past Session Information */}
                     {pastSessionInfo && (
@@ -835,7 +781,7 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
                                     <p className="text-sm text-gray-600">Session ID: {pastSessionInfo.sessionId}</p>
                                 </div>
                             </div>
-                            
+
                             <div className="grid grid-cols-2 gap-4 text-sm">
                                 <div>
                                     <span className="font-medium text-gray-700">Created:</span>
@@ -873,11 +819,10 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
                                         {pastSessionInfo.transcripts.map((transcript, index) => (
                                             <div
                                                 key={index}
-                                                className={`text-xs p-2 rounded ${
-                                                    transcript.role === 'user' 
-                                                        ? 'bg-blue-100 text-blue-800' 
-                                                        : 'bg-purple-100 text-purple-800'
-                                                }`}
+                                                className={`text-xs p-2 rounded ${transcript.role === 'user'
+                                                    ? 'bg-blue-100 text-blue-800'
+                                                    : 'bg-purple-100 text-purple-800'
+                                                    }`}
                                             >
                                                 <span className="font-medium">{transcript.role}:</span> {transcript.text}
                                             </div>
@@ -931,8 +876,8 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
                             >
                                 <div
                                     className={`max-w-[80%] rounded-lg px-4 py-2 ${transcript.role === 'user'
-                                            ? 'bg-blue-600 text-white'
-                                            : 'bg-gray-100 text-gray-800'
+                                        ? 'bg-blue-600 text-white'
+                                        : 'bg-gray-100 text-gray-800'
                                         }`}
                                 >
                                     <p className="text-sm">{transcript.text}</p>
@@ -956,13 +901,13 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
                 </div>
 
                 {/* Controls */}
-                <motion.div 
+                <motion.div
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: 0.3 }}
                     className="px-6 pb-6 pt-2 border-t border-gray-200/50 bg-gradient-to-r from-gray-50/50 to-blue-50/30"
                 >
-                    {!isConnected ? (
+                    {isConnected === false ? (
                         <motion.button
                             whileHover={{ scale: 1.02 }}
                             whileTap={{ scale: 0.98 }}
@@ -985,8 +930,8 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
                                     <motion.div
                                         whileHover={{ rotate: [0, -10, 10, 0] }}
                                         transition={{ duration: 0.3 }}
-                        >
-                            <Phone className="w-5 h-5" />
+                                    >
+                                        <Phone className="w-5 h-5" />
                                     </motion.div>
                                     Start Voice Chat
                                 </>
@@ -999,21 +944,20 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
                                 whileHover={{ scale: 1.02 }}
                                 whileTap={{ scale: 0.98 }}
                                 onClick={toggleMute}
-                                className={`flex-1 py-4 px-4 rounded-xl font-semibold flex items-center justify-center gap-3 transition-all duration-200 shadow-md hover:shadow-lg ${
-                                    isMuted 
-                                        ? 'bg-red-100 text-red-700 hover:bg-red-200 border border-red-200' 
-                                        : 'bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-200'
-                                }`}
+                                className={`flex-1 py-4 px-4 rounded-xl font-semibold flex items-center justify-center gap-3 transition-all duration-200 shadow-md hover:shadow-lg ${isMuted
+                                    ? 'bg-red-100 text-red-700 hover:bg-red-200 border border-red-200'
+                                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200 border border-gray-200'
+                                    }`}
                             >
                                 <motion.div
                                     animate={isMuted ? { scale: [1, 1.2, 1] } : {}}
                                     transition={{ duration: 0.5, repeat: isMuted ? Infinity : 0 }}
-                            >
-                                {isMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
+                                >
+                                    {isMuted ? <MicOff className="w-5 h-5" /> : <Mic className="w-5 h-5" />}
                                 </motion.div>
                                 {isMuted ? 'Unmute' : 'Mute'}
                             </motion.button>
-                            
+
                             {/* End Call Button */}
                             <motion.button
                                 whileHover={{ scale: 1.02 }}
@@ -1024,8 +968,8 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
                                 <motion.div
                                     whileHover={{ rotate: [0, -15, 15, 0] }}
                                     transition={{ duration: 0.3 }}
-                            >
-                                <PhoneOff className="w-5 h-5" />
+                                >
+                                    <PhoneOff className="w-5 h-5" />
                                 </motion.div>
                                 End Call
                             </motion.button>

@@ -1,10 +1,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
 import { useAuth } from "../services/auth/AuthContext";
+import { useFinancialDataContext } from "../contexts/FinancialDataContext";
 import PageWrapper from "../components/layout/PageWrapper";
 import { CashFlowService } from "../services/api/cashFlowService";
 import { useGoals } from "../hooks/useGoals";
-import { useTransactions } from "../hooks/useTransactions";
+// import { useTransactions } from "../hooks/useTransactions"; // Removed in favor of context
 import { useBills } from "../hooks/useBills";
 import { motion } from "framer-motion";
 import { Loader2, AlertCircle, TrendingUp, ArrowUpRight, ArrowDownRight, Clock, CheckCircle2, XCircle } from "lucide-react";
@@ -223,7 +224,7 @@ const CashFlowKPIStripNew = ({ forecastData }) => {
 
   return (
     <div
-      className="mb-6 relative rounded-[24px] overflow-hidden"
+      className="relative rounded-[24px] overflow-hidden"
       style={{
         backgroundColor: 'rgba(255, 255, 255, 0.5)',
         backdropFilter: 'blur(10px)',
@@ -416,8 +417,8 @@ const HeroCashFlowChart = ({ forecastData }) => {
       ...d,
       // keep bars on absolute values, line on a normalised path
       forecastPath: 0.15 + 0.7 * ((d.balance - minBalance) / span),
-      balancePos: Math.max(d.balance, 0),
-      balanceNeg: Math.min(d.balance, 0),
+      balancePos: d.balance >= 0 ? d.balance : null,
+      balanceNeg: d.balance < 0 ? d.balance : null,
       // Single-looking line that changes color (we'll render 2 lines from the SAME dataset)
       balanceLinePos: d.balance >= 0 ? d.balance : null,
       balanceLineNeg: d.balance < 0 ? d.balance : null,
@@ -801,7 +802,8 @@ const HeroCashFlowChart = ({ forecastData }) => {
           <Area
             type="monotone"
             dataKey="balancePos"
-            stroke="none"
+            stroke="url(#posBalanceLineX)"
+            strokeWidth={1}
             fill="url(#posBalanceFillX)"
             connectNulls
             dot={false}
@@ -810,7 +812,8 @@ const HeroCashFlowChart = ({ forecastData }) => {
           <Area
             type="monotone"
             dataKey="balanceNeg"
-            stroke="none"
+            stroke="url(#negBalanceLineX)"
+            strokeWidth={1}
             fill="url(#negBalanceFillX)"
             connectNulls
             dot={false}
@@ -1241,7 +1244,7 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
           <CardTitle className="text-base font-semibold text-gray-600">
             Savings & Goals Overview
           </CardTitle>
-          <div className="text-[10px] font-medium text-slate-400 mb-16">Savings Insights</div>
+          <div className="text-[10px] font-medium text-slate-400 mb-4">Savings Insights</div>
         </CardHeader>
         <CardContent className="space-y-4 px-5 pb-5">
           {/* Savings Section */}
@@ -1684,7 +1687,7 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
 
   return (
     <Card className="bg-transparent border-0 shadow-none rounded-[24px]">
-      <CardHeader className="pb-3 px-6 pt-6">
+      <CardHeader className="pb-2 px-4 pt-4">
         <div className="flex items-center justify-between">
           <CardTitle className="text-base font-semibold text-gray-600">
             Transaction Status
@@ -2255,7 +2258,7 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
       </div>
 
       {/* Middle column: Dynogress and date picker */}
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-8">
         <div
           className="relative rounded-[24px] overflow-hidden"
           style={{
@@ -2271,25 +2274,25 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
           <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
-          <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-[24px] min-h-[260px]">
+          <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-[24px] min-h-[300px]">
             <CardHeader className="pb-3 px-6 pt-6">
-              <CardTitle className="flex items-center justify-between text-base font-semibold text-gray-600">
+              <CardTitle className="flex items-center justify-between text-lg font-semibold text-gray-600">
                 <span>Top Income Sources</span>
               </CardTitle>
             </CardHeader>
             <CardContent className="px-6 pb-6">
               {topIncomeSources.length > 0 ? (
-                <div className="space-y-3">
-                  <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
+                <div className="space-y-5">
+                  <div className="text-sm font-bold text-slate-400 uppercase tracking-wider">
                     Last 30 Days
                   </div>
-                  <div className="space-y-2">
+                  <div className="space-y-4">
                     {topIncomeSources.map((item, index) => (
                       <div
                         key={`${item.name}-${index}`}
-                        className="flex items-start justify-between text-[11px] gap-2"
+                        className="flex items-start justify-between text-sm gap-2"
                       >
-                        <span className="text-slate-500 max-w-[55%] whitespace-normal break-words leading-snug pr-1">
+                        <span className="text-slate-500 max-w-[60%] whitespace-normal break-words leading-snug pr-1">
                           {item.name}
                         </span>
                         <span className="font-semibold text-slate-800 text-right whitespace-nowrap">
@@ -2357,13 +2360,31 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
 export default function NewCashFlow() {
   const { user, isAuthenticated, loading: authLoading } = useAuth();
   const [forecastPeriod, setForecastPeriod] = useState("half-yearly"); // Default to Half-Yearly
-  const [forecastData, setForecastData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
 
   const { goals, loading: goalsLoading } = useGoals({}, isAuthenticated);
-  const { transactions, loading: txLoading } = useTransactions({ limit: 300 }, isAuthenticated);
+  // Using shared context for instant loading of both transactions and forecast
+  const {
+    transactions,
+    transactionsLoading: txLoading,
+    forecastData: rawForecastData,
+    forecastLoading,
+    refetchForecast,
+    error: contextError
+  } = useFinancialDataContext();
   const { bills, loading: billsLoading } = useBills({}, isAuthenticated);
+
+  const [error, setError] = useState(null);
+
+  // Inject the *selected* period UI state into data so Chart knows how to filter
+  const forecastData = useMemo(() => {
+    if (!rawForecastData) return null;
+    return { ...rawForecastData, period: forecastPeriod };
+  }, [rawForecastData, forecastPeriod]);
+
+  // Loading state management
+  // We only show a major loading state if we have absolutely no data yet
+  const loading = (forecastLoading && !rawForecastData) || (authLoading && !user);
+  const graphLoading = forecastLoading && !!rawForecastData;
 
   // Define dropdown options
   const dropdownOptions = useMemo(() => [
@@ -2371,40 +2392,10 @@ export default function NewCashFlow() {
     { value: 'yearly', label: 'Yearly' }
   ], []);
 
+  // Update error from context or local
   useEffect(() => {
-    if (!isAuthenticated || authLoading) return;
-
-    let canceled = false;
-
-    const load = async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        // Both Half-Yearly and Yearly need monthly granularity
-        const apiPeriod = 'monthly';
-
-        const resp = await CashFlowService.getForecast({ period: apiPeriod });
-        if (!canceled) {
-          // Inject the *selected* period UI state into data so Chart knows how to filter
-          const data = resp?.data || {};
-          setForecastData({ ...data, period: forecastPeriod });
-        }
-      } catch (err) {
-        if (!canceled) {
-          console.error("NewCashFlow: error loading forecast", err);
-          setError("Unable to load cash flow forecast.");
-        }
-      } finally {
-        if (!canceled) setLoading(false);
-      }
-    };
-
-    load();
-
-    return () => {
-      canceled = true;
-    };
-  }, [isAuthenticated, authLoading, forecastPeriod]);
+    if (contextError) setError(contextError);
+  }, [contextError]);
 
   if (!isAuthenticated && !authLoading) {
     return (
@@ -2423,113 +2414,120 @@ export default function NewCashFlow() {
 
   return (
     <PageWrapper contentClassName="space-y-6 w-full">
-      {loading ? (
-        <div className="flex items-center justify-center h-64">
-          <Loader2 className="w-6 h-6 animate-spin text-purple-500" />
-        </div>
-      ) : error ? (
-        <div className="flex items-center justify-center h-64">
+      <div className="space-y-6">
+        {/* Page Header */}
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4 }}
+          className="mb-0"
+        >
+          <div>
+            <h1 className="text-lg font-bold text-gray-900 mb-1">
+              Cash Flow
+            </h1>
+            <p className="text-gray-600 text-sm mb-0">
+              Track your income, expenses, and forecast your financial future.
+            </p>
+          </div>
+        </motion.div>
+
+        {error && (
           <div className="flex items-center gap-3 rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
             <AlertCircle className="h-4 w-4" />
             <span>{error}</span>
           </div>
-        </div>
-      ) : (
-        <div className="space-y-6">
-          {/* Page Header */}
-          <motion.div
-            initial={{ opacity: 0, y: -20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4 }}
-            className="mb-0"
-          >
-            <div>
-              <h1 className="text-lg font-bold text-gray-900 mb-1">
-                Cash Flow
-              </h1>
-              <p className="text-gray-600 text-sm mb-0">
-                Track your income, expenses, and forecast your financial future.
-              </p>
-            </div>
-          </motion.div>
+        )}
 
-          {/* Cash Flow Page Content Container */}
-          <div
-            className="rounded-[24px] border border-gray-200 p-6 shadow-sm"
-            style={{
-              backgroundColor: 'rgba(107, 114, 128, 0.05)' // Grey with 5% opacity
-            }}
-          >
-            <div className="space-y-8">
+        {/* Cash Flow Page Content Container */}
+        <div
+          className="rounded-[24px] border border-gray-200 p-4 shadow-sm"
+          style={{
+            backgroundColor: 'rgba(107, 114, 128, 0.05)' // Grey with 5% opacity
+          }}
+        >
+          <div className="space-y-6">
+            {/* KPI Strip - Shows loading state or data */}
+            <div className="relative">
+              {loading && !forecastData ? (
+                <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/50 backdrop-blur-sm rounded-[24px]">
+                  <Loader2 className="w-8 h-8 animate-spin text-purple-500" />
+                </div>
+              ) : null}
               <CashFlowKPIStripNew forecastData={forecastData} />
+            </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] gap-8 items-stretch w-full">
-                <div className="w-full">
-                  <GoalsAndSavings
-                    goals={goals}
-                    transactions={transactions}
-                    forecastData={forecastData}
-                    bills={bills}
-                    loading={goalsLoading || txLoading || billsLoading}
-                  />
-                </div>
-
-                {/* Main Cash Flow Visualization - enhanced glossy effect */}
-                <div
-                  className="relative rounded-[24px] overflow-hidden flex flex-col min-h-[520px]"
-                  style={{
-                    backgroundColor: 'rgba(255, 255, 255, 0.5)',
-                    backdropFilter: 'blur(10px)',
-                    WebkitBackdropFilter: 'blur(10px)',
-                    border: '1px solid rgba(255, 255, 255, 0.3)',
-                    boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-                  }}
-                >
-                  {/* Shiny effect overlay */}
-                  <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-                  <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-                  <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
-
-                  <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-[24px] flex flex-col min-h-[520px]">
-                    <CardHeader className="pb-2 px-8 pt-8">
-                      <div className="flex items-center justify-between">
-                        <CardTitle className="text-base font-semibold text-gray-600">
-                          Cash Flow Visualization Forecast
-                        </CardTitle>
-
-                        {/* Forecast Period Dropdown */}
-                        <div className="w-64">
-                          <ModernDropdown
-                            value={forecastPeriod}
-                            onChange={setForecastPeriod}
-                            options={dropdownOptions}
-                          />
-                        </div>
-                      </div>
-                    </CardHeader>
-                    <CardContent className="pt-6 px-4 pb-4 flex-1">
-                      <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.5, delay: 0.2 }}
-                        className="h-full min-h-[420px]"
-                      >
-                        <HeroCashFlowChart forecastData={forecastData} />
-                      </motion.div>
-                    </CardContent>
-                  </Card>
-                </div>
+            <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] gap-8 items-stretch w-full">
+              <div className="w-full">
+                <GoalsAndSavings
+                  goals={goals}
+                  transactions={transactions}
+                  forecastData={forecastData}
+                  bills={bills}
+                  loading={goalsLoading || txLoading || billsLoading}
+                />
               </div>
 
-              <DynogressAndImpact
-                forecastData={forecastData}
-                transactions={transactions}
-                bills={bills}
-              />
+              {/* Main Cash Flow Visualization - enhanced glossy effect */}
+              <div
+                className="relative rounded-[24px] overflow-hidden flex flex-col min-h-[520px]"
+                style={{
+                  backgroundColor: 'rgba(255, 255, 255, 0.5)',
+                  backdropFilter: 'blur(10px)',
+                  WebkitBackdropFilter: 'blur(10px)',
+                  border: '1px solid rgba(255, 255, 255, 0.3)',
+                  boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+                }}
+              >
+                {/* Shiny effect overlay */}
+                <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
+                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
+                <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+
+                <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-[24px] flex flex-col min-h-[520px]">
+                  <CardHeader className="pb-2 px-4 pt-2">
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="text-base font-semibold text-gray-600">
+                        Cash Flow Visualization Forecast
+                      </CardTitle>
+
+                      {/* Forecast Period Dropdown */}
+                      <div className="w-64">
+                        <ModernDropdown
+                          value={forecastPeriod}
+                          onChange={setForecastPeriod}
+                          options={dropdownOptions}
+                        />
+                      </div>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="pt-6 px-4 pb-4 flex-1 relative">
+                    {(loading || graphLoading) && (
+                      <div className="absolute inset-0 z-20 flex items-center justify-center bg-white/30 backdrop-blur-[2px] rounded-b-[24px]">
+                        <Loader2 className="w-8 h-8 animate-spin text-purple-500" />
+                      </div>
+                    )}
+                    <motion.div
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.5, delay: 0.2 }}
+                      className="h-full min-h-[420px]"
+                    >
+                      <HeroCashFlowChart forecastData={forecastData} />
+                    </motion.div>
+                  </CardContent>
+                </Card>
+              </div>
             </div>
+
+            <DynogressAndImpact
+              forecastData={forecastData}
+              transactions={transactions}
+              bills={bills}
+            />
           </div>
         </div>
-      )}
+      </div>
     </PageWrapper>
   );
 }
