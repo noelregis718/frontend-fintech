@@ -46,14 +46,14 @@ const menuItems = [
 
 function MenuItemsList({ menuItems, location, navigate }) {
   const { isOpen } = useSidebar();
-  
+
   return (
     <>
       {menuItems.map((item) => {
         const Icon = item.icon;
-        const isActive = location.pathname === item.path || 
+        const isActive = location.pathname === item.path ||
           (item.path === '/app' && location.pathname === '/');
-        
+
         return (
           <SidebarMenuItem key={item.path}>
             <SidebarMenuButton
@@ -74,17 +74,17 @@ function MenuItemsList({ menuItems, location, navigate }) {
 
 function SidebarHeaderContent() {
   const { isOpen, setIsOpen } = useSidebar();
-  
+
   return (
     <div className="flex items-center justify-between w-full gap-2">
       {isOpen && (
         <>
-          <div className="w-10 h-10 rounded-lg bg-gray-100 flex items-center justify-center flex-shrink-0">
-            <img src="/ankfin-logo.png" alt="Ankfin" className="w-6 h-6 object-contain" />
+          <div className="flex items-center justify-center flex-shrink-0 ml-[-12px]">
+            <img src="/ankfin-logo.png" alt="AnkFin" className="w-10 h-10 object-contain" />
           </div>
           <button
             onClick={() => setIsOpen(false)}
-            className="ml-auto flex items-center justify-center rounded-lg px-3 py-2 hover:bg-gray-50 transition-colors"
+            className="ml-auto flex items-center justify-center rounded-lg px-3 py-2 hover:bg-gray-50 transition-colors mr-[-20px]"
             aria-label="Minimize sidebar"
           >
             <PanelLeft className="w-4 h-4 text-gray-600" />
@@ -106,7 +106,7 @@ function SidebarHeaderContent() {
 
 function SidebarLogoutSection({ onLogout, isLoggingOut }) {
   const { isOpen } = useSidebar();
-  
+
   return (
     <div className={cn("border-t border-gray-200", isOpen ? "p-4" : "p-2")}>
       <button

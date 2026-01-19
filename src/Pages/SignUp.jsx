@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { 
-  ArrowLeft, 
-  Shield, 
-  Lock, 
-  Globe, 
+import {
+  ArrowLeft,
+  Shield,
+  Lock,
+  Globe,
   Eye,
   EyeOff,
   CheckCircle,
@@ -28,7 +28,7 @@ export default function SignUp() {
   const [loading, setLoading] = useState(false);
   const [forgotPasswordLoading, setForgotPasswordLoading] = useState(false);
   const [resendVerificationLoading, setResendVerificationLoading] = useState(false);
-  
+
   // Check if user came from sign in button or signup button
   useEffect(() => {
     const searchParams = new URLSearchParams(location.search);
@@ -39,7 +39,7 @@ export default function SignUp() {
     }
     // Default is already set to 'signin' in useState
   }, [location]);
-  
+
   const [formData, setFormData] = useState({
     firstName: '',
     lastName: '',
@@ -106,22 +106,22 @@ export default function SignUp() {
     const hasUpper = /[A-Z]/.test(password);
     const hasNumber = /\d/.test(password);
     const hasSpecial = /[!@#$%^&*(),.?":{}|<>]/.test(password);
-    
+
     return minLength && hasLower && hasUpper && hasNumber && hasSpecial;
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
-            try {
-          console.log('🔍 SignUp Component - Starting authentication:', {
-            activeTab,
-            email: formData.email,
-            apiUrl: process.env.REACT_APP_API_URL,
-            msw: process.env.REACT_APP_MSW
-          });
-          
-          if (activeTab === 'signup') {
+    try {
+      console.log('🔍 SignUp Component - Starting authentication:', {
+        activeTab,
+        email: formData.email,
+        apiUrl: process.env.REACT_APP_API_URL,
+        msw: process.env.REACT_APP_MSW
+      });
+
+      if (activeTab === 'signup') {
         // Validate password for signup
         if (!validatePassword(formData.password)) {
           toast.error('Password must be at least 8 characters with uppercase, lowercase, number, and special character');
@@ -136,20 +136,20 @@ export default function SignUp() {
           password: formData.password,
           acceptTerms: true
         };
-        
+
         console.log('🔄 Attempting signup with:', signupData.email);
         const response = await AuthService.register(signupData);
-        
+
         // Extract token and user data from response for new users
         const { accessToken: token, refreshToken, user } = extractTokensFromResponse(response);
-        
+
         console.log('🔄 SignUp - Token extraction result:', {
           hasAccessToken: !!token,
           hasRefreshToken: !!refreshToken,
           accessTokenLength: token?.length || 0,
           refreshTokenLength: refreshToken?.length || 0
         });
-        
+
         if (token) {
           // Store tokens and update auth context for new user
           persistToken(token);
@@ -164,14 +164,14 @@ export default function SignUp() {
           if (user) {
             setStoredUser(user);
           }
-          
+
           toast.success('Account created successfully! Welcome to AnkFin!');
-          
+
           // Show email verification message
           setTimeout(() => {
             toast.success('Please check your email to verify your account');
           }, 2000);
-          
+
           // New users ALWAYS go through onboarding flow
           console.log('🆕 New user signup - directing to onboarding');
           navigate('/onboarding/step-1');
@@ -180,43 +180,43 @@ export default function SignUp() {
           toast.success('Account created successfully! Please sign in.');
           setActiveTab('signin');
         }
-        
-                } else {
-            // Handle signin
-            const loginData = {
-              email: formData.email,
-              password: formData.password
-            };
 
-            console.log('🔄 Attempting login with:', loginData.email);
-            console.log('🔍 Login data:', loginData);
-            console.log('🔍 AuthService.login about to be called');
-            
-            const response = await AuthService.login(loginData);
-            console.log('🔍 AuthService.login response:', response);
-        
+      } else {
+        // Handle signin
+        const loginData = {
+          email: formData.email,
+          password: formData.password
+        };
+
+        console.log('🔄 Attempting login with:', loginData.email);
+        console.log('🔍 Login data:', loginData);
+        console.log('🔍 AuthService.login about to be called');
+
+        const response = await AuthService.login(loginData);
+        console.log('🔍 AuthService.login response:', response);
+
         // Check if 2FA is required
         const responseData = response?.data?.data || response?.data;
         const requires2FA = responseData?.requires2FA || responseData?.requires_2fa || responseData?.sessionToken;
         const sessionTokenFromResponse = responseData?.sessionToken || responseData?.session_token;
-        
+
         if (requires2FA && sessionTokenFromResponse) {
           // Navigate to OTP verification page with session token
           setLoading(false);
           navigate(`/verify-otp?sessionToken=${encodeURIComponent(sessionTokenFromResponse)}`);
           return;
         }
-        
+
         // Extract token and user data from response
         const { accessToken: token, refreshToken, user } = extractTokensFromResponse(response);
-        
+
         console.log('🔄 Login - Token extraction result:', {
           hasAccessToken: !!token,
           hasRefreshToken: !!refreshToken,
           accessTokenLength: token?.length || 0,
           refreshTokenLength: refreshToken?.length || 0
         });
-        
+
         if (token) {
           // Store tokens and update auth context
           persistToken(token);
@@ -231,30 +231,30 @@ export default function SignUp() {
           if (user) {
             setStoredUser(user);
           }
-          
+
           toast.success('Login successful!');
-          
+
           // Check onboarding progress and redirect accordingly
           try {
             // Fetch onboarding progress from backend
             const progressResponse = await userService.getOnboardingProgress();
-            
+
             console.log('🔄 Onboarding progress check:', {
               currentStep: progressResponse.data?.currentStep,
               completed: progressResponse.data?.completed,
               emailVerified: progressResponse.data?.emailVerified
             });
-            
+
             // If onboarding is completed, always go to dashboard
             if (progressResponse.data?.completed === true) {
               console.log('✅ Onboarding completed - redirecting to dashboard');
               navigate('/app');
               return;
             }
-            
+
             // Otherwise, determine the correct route based on progress
             const redirectRoute = getOnboardingRedirectRoute(user, progressResponse.data);
-            
+
             console.log('🔄 Redirecting to:', redirectRoute);
             navigate(redirectRoute);
           } catch (error) {
@@ -272,54 +272,54 @@ export default function SignUp() {
           throw new Error('No token received from server');
         }
       }
-            } catch (error) {
-          // Check if error indicates 2FA is required
-          const errorData = error?.response?.data;
-          const requires2FA = errorData?.requires2FA || errorData?.requires_2fa;
-          const sessionTokenFromError = errorData?.sessionToken || errorData?.session_token;
-          
-          if (requires2FA && sessionTokenFromError) {
-            // Navigate to OTP verification page with session token
-            setLoading(false);
-            navigate(`/verify-otp?sessionToken=${encodeURIComponent(sessionTokenFromError)}`);
-            return;
-          }
-          
-          console.error('❌ Authentication error:', error);
-          console.error('❌ Error details:', {
-            message: error.message,
-            status: error.response?.status,
-            statusText: error.response?.statusText,
-            data: error.response?.data,
-            config: error.config
-          });
-          
-          const backendMessage =
-            error.response?.data?.error?.message ||
-            error.response?.data?.message ||
-            error.message;
-          
-          // Handle specific error cases for login
-          if (activeTab === 'signin') {
-            const status = error.response?.status;
-            let messageToShow = backendMessage;
+    } catch (error) {
+      // Check if error indicates 2FA is required
+      const errorData = error?.response?.data;
+      const requires2FA = errorData?.requires2FA || errorData?.requires_2fa;
+      const sessionTokenFromError = errorData?.sessionToken || errorData?.session_token;
 
-            if (!messageToShow) {
-              if (status === 401) {
-                messageToShow = 'Invalid email or password. Please check your credentials.';
-              } else if (status === 404) {
-                messageToShow = 'No account found with this email address.';
-              } else {
-                messageToShow = error?.message || 'Login failed. Please try again.';
-              }
-            }
+      if (requires2FA && sessionTokenFromError) {
+        // Navigate to OTP verification page with session token
+        setLoading(false);
+        navigate(`/verify-otp?sessionToken=${encodeURIComponent(sessionTokenFromError)}`);
+        return;
+      }
 
-            toast.error(messageToShow);
+      console.error('❌ Authentication error:', error);
+      console.error('❌ Error details:', {
+        message: error.message,
+        status: error.response?.status,
+        statusText: error.response?.statusText,
+        data: error.response?.data,
+        config: error.config
+      });
+
+      const backendMessage =
+        error.response?.data?.error?.message ||
+        error.response?.data?.message ||
+        error.message;
+
+      // Handle specific error cases for login
+      if (activeTab === 'signin') {
+        const status = error.response?.status;
+        let messageToShow = backendMessage;
+
+        if (!messageToShow) {
+          if (status === 401) {
+            messageToShow = 'Invalid email or password. Please check your credentials.';
+          } else if (status === 404) {
+            messageToShow = 'No account found with this email address.';
           } else {
-            // For signup errors, use toast
-            const errorMessage = backendMessage || 'Authentication failed';
-            toast.error(errorMessage);
+            messageToShow = error?.message || 'Login failed. Please try again.';
           }
+        }
+
+        toast.error(messageToShow);
+      } else {
+        // For signup errors, use toast
+        const errorMessage = backendMessage || 'Authentication failed';
+        toast.error(errorMessage);
+      }
     } finally {
       setLoading(false);
     }
@@ -334,7 +334,7 @@ export default function SignUp() {
         <div className="hidden lg:flex lg:w-1/2 bg-white p-12">
           <div className="max-w-md ml-auto">
             {/* Back to Home Link */}
-            <button 
+            <button
               onClick={() => navigate('/')}
               className="flex items-center space-x-2 text-gray-600 hover:text-gray-900 transition-colors mb-6"
             >
@@ -344,9 +344,9 @@ export default function SignUp() {
 
             {/* Brand Identity */}
             <div className="flex items-center space-x-2 mb-6">
-              <img src="/ankfin-logo.png" alt="Ankfin" className="w-16 h-16 object-contain" />
+              <img src="/ankfin-logo.png" alt="AnkFin" className="w-16 h-16 object-contain" />
               <div>
-                <h1 className="text-2xl font-bold" style={{color: '#5E4184'}}>Ankfin</h1>
+                <h1 className="text-2xl font-bold" style={{ color: '#5E4184' }}>AnkFin</h1>
                 <p className="text-xs text-gray-500 text-left">AI CFO</p>
               </div>
             </div>
@@ -410,23 +410,21 @@ export default function SignUp() {
             <div className="bg-white rounded-2xl shadow-2xl border border-gray-200 p-6">
               {/* Top Navigation/Toggle */}
               <div className="flex mb-6 bg-gray-100 rounded-xl p-1">
-                <button 
+                <button
                   onClick={() => setActiveTab('signup')}
-                  className={`flex-1 py-3 px-4 text-base font-semibold rounded-lg transition-all duration-300 ${
-                    activeTab === 'signup' 
-                      ? 'bg-gradient-to-r from-purple-600 to-purple-800 text-white shadow-lg' 
+                  className={`flex-1 py-3 px-4 text-base font-semibold rounded-lg transition-all duration-300 ${activeTab === 'signup'
+                      ? 'bg-gradient-to-r from-purple-600 to-purple-800 text-white shadow-lg'
                       : 'text-gray-700 hover:text-gray-900'
-                  }`}
+                    }`}
                 >
                   Create Account
                 </button>
-                <button 
+                <button
                   onClick={() => setActiveTab('signin')}
-                  className={`flex-1 py-3 px-4 text-base font-semibold rounded-lg transition-all duration-300 ${
-                    activeTab === 'signin' 
-                      ? 'bg-gradient-to-r from-purple-600 to-purple-800 text-white shadow-lg' 
+                  className={`flex-1 py-3 px-4 text-base font-semibold rounded-lg transition-all duration-300 ${activeTab === 'signin'
+                      ? 'bg-gradient-to-r from-purple-600 to-purple-800 text-white shadow-lg'
                       : 'text-gray-700 hover:text-gray-900'
-                  }`}
+                    }`}
                 >
                   Sign In
                 </button>
@@ -568,7 +566,7 @@ export default function SignUp() {
                         name="email"
                         value={formData.email}
                         onChange={handleInputChange}
-                    className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm border-gray-300"
+                        className="w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm border-gray-300"
                         required
                       />
                     </div>
@@ -585,7 +583,7 @@ export default function SignUp() {
                           value={formData.password}
                           onChange={handleInputChange}
                           placeholder="Enter your password"
-                    className="w-full px-3 py-2 pr-10 border rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm border-gray-300"
+                          className="w-full px-3 py-2 pr-10 border rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent text-sm border-gray-300"
                           required
                         />
                         <button

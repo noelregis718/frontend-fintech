@@ -1,4 +1,4 @@
-# Ankfin – Personal CFO 
+# AnkFin – Personal CFO 
 
 A lightweight React app that showcases a Personal CFO experience: AI assistant, cash‑flow insights, smart automations, bills & auto‑pay, goals, marketplace, and receipt OCR.
 

@@ -21,7 +21,7 @@ This guide combines all technical documentation for the AnkFin personal finance 
 
 ### Overview
 
-A production-ready Node.js backend for the Ankfin personal finance management application with PostgreSQL, JWT authentication, Plaid integration, and comprehensive financial features.
+A production-ready Node.js backend for the AnkFin personal finance management application with PostgreSQL, JWT authentication, Plaid integration, and comprehensive financial features.
 
 ### Technology Stack
 
@@ -336,7 +336,7 @@ REACT_APP_API_BASE_URL=https://ankfin.com/api
 {
   client_id: "your_client_id",
   secret: "your_secret",
-  client_name: "Ankfin",
+  client_name: "AnkFin",
   products: ["transactions"],
   country_codes: ["US"],
   language: "en",

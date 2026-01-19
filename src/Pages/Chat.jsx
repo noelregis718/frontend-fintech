@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { ChatService } from "../services/api/chatService";
 import { Card, CardContent, CardHeader, CardTitle } from "../components/ui/card";
@@ -80,6 +80,15 @@ export default function Chat() {
   const [currentChatId, setCurrentChatId] = useState(null);
   const [editingIndex, setEditingIndex] = useState(null);
   const [editingText, setEditingText] = useState("");
+
+  // Memoize sorted conversations for performance
+  const sortedConversations = useMemo(() => {
+    return [...conversations].sort((a, b) => {
+      const dateA = new Date(a.updatedAt || a.createdAt || 0);
+      const dateB = new Date(b.updatedAt || b.createdAt || 0);
+      return dateB - dateA; // Most recent first
+    });
+  }, [conversations]);
 
   // Write tools confirmation state
   const [pendingOperation, setPendingOperation] = useState(null);
@@ -688,7 +697,7 @@ export default function Chat() {
         // Add branding
         doc.setFontSize(10);
         doc.setTextColor(150);
-        doc.text('Ankfin AI Financial Insight', 15, 12);
+        doc.text('AnkFin AI Financial Insight', 15, 12);
 
         doc.setFontSize(12);
         doc.setTextColor(0);
@@ -718,7 +727,7 @@ export default function Chat() {
   const handleShare = (text) => {
     if (navigator.share) {
       navigator.share({
-        title: 'Financial Insight from Ankfin',
+        title: 'Financial Insight from AnkFin',
         text: text.substring(0, 100) + '...',
         url: window.location.href,
       }).catch(err => {
@@ -982,7 +991,8 @@ export default function Chat() {
       console.log("🔄 Loading ALL chat conversations...");
 
       // Load ALL conversations (both active and inactive) to show all history
-      const res = await ChatService.getConversations({ limit: 100 }); // Get up to 100 conversations
+      // Load a subset of conversations initially for speed (pagination ready)
+      const res = await ChatService.getConversations({ limit: 25 }); // Reduced from 100 for performance
       console.log("📥 Raw response from getConversations:", res);
       console.log("📥 Response data:", res?.data);
       console.log("📥 Conversations array:", res?.data?.conversations);
@@ -1169,17 +1179,21 @@ export default function Chat() {
           // Fetch messages from all conversation IDs in the group
           console.log(`🔄 Loading messages from ${firstConversation.conversationIds.length} conversations in group`);
 
-          for (const convId of firstConversation.conversationIds) {
-            if (convId === firstConversation.id) continue; // Already have messages from first
+          // Parallelize fetching messages from all conversation IDs in the group
+          const threadPromises = firstConversation.conversationIds
+            .filter(id => id !== firstConversation.id)
+            .map(convId => ChatService.getConversation(convId, { includeMetadata: true })
+              .then(thread => thread?.data?.messages || thread?.data?.conversation?.messages || [])
+              .catch(e => {
+                console.warn(`⚠️ Could not fetch messages for conversation ${convId}`);
+                return [];
+              })
+            );
 
-            try {
-              const thread = await ChatService.getConversation(convId, { includeMetadata: true });
-              const threadMessages = thread?.data?.messages || thread?.data?.conversation?.messages || [];
-              allGroupMessages = [...allGroupMessages, ...threadMessages];
-            } catch (e) {
-              console.warn(`⚠️ Could not fetch messages for conversation ${convId}`);
-            }
-          }
+          const results = await Promise.all(threadPromises);
+          results.forEach(threadMessages => {
+            allGroupMessages = [...allGroupMessages, ...threadMessages];
+          });
 
           // Deduplicate and sort
           const uniqueMessages = allGroupMessages.filter((msg, index, self) =>
@@ -1272,26 +1286,33 @@ export default function Chat() {
         console.log(`🔄 Loading messages from ${conversation.conversationIds.length} conversations in group`);
 
         // Load messages from all conversation IDs in the group
-        for (const convId of conversation.conversationIds) {
+        // Parallelize fetching messages from all conversation IDs in the group
+        const threadPromises = conversation.conversationIds.map(async (convId) => {
           try {
             const alt = await ChatService.getConversationById(convId, {
               includeMessages: true,
               messageLimit: 1000
             });
             const threadMessages = alt?.data?.messages || alt?.data?.conversation?.messages || alt?.data?.data?.messages || [];
-            allMessages = [...allMessages, ...threadMessages];
             console.log(`✅ Loaded ${threadMessages.length} messages from conversation ${convId}`);
+            return threadMessages;
           } catch (e1) {
             try {
               const thread = await ChatService.getConversation(convId, { includeMetadata: true });
               const threadMessages = thread?.data?.messages || thread?.data?.conversation?.messages || [];
-              allMessages = [...allMessages, ...threadMessages];
               console.log(`✅ Loaded ${threadMessages.length} messages from conversation ${convId} (alt method)`);
+              return threadMessages;
             } catch (e2) {
               console.warn(`⚠️ Could not load messages for conversation ${convId}`);
+              return [];
             }
           }
-        }
+        });
+
+        const results = await Promise.all(threadPromises);
+        results.forEach(threadMessages => {
+          allMessages = [...allMessages, ...threadMessages];
+        });
       } else {
         // Single conversation - try to load messages
         try {
@@ -2364,11 +2385,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                     </div>
                     <div className="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-gray-300 scrollbar-track-gray-100">
                       {/* Show ALL conversations including the currently selected one, sorted by most recent */}
-                      {[...conversations].sort((a, b) => {
-                        const dateA = new Date(a.updatedAt || a.createdAt || 0);
-                        const dateB = new Date(b.updatedAt || b.createdAt || 0);
-                        return dateB - dateA; // Most recent first
-                      }).map((conversation) => (
+                      {sortedConversations.map((conversation) => (
                         <div
                           key={conversation.id}
                           onClick={() => handleConversationSelect(conversation)}
@@ -2429,18 +2446,18 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0, y: -20 }}
                           transition={{ duration: 0.3 }}
-                          className={`flex ${message.sender === 'user' ? 'justify-end' : 'justify-start'}`}
+                          className={`flex w-full ${message.sender === 'user' && editingIndex !== index ? 'justify-end' : 'justify-start'} transition-all duration-200 ease-in-out`}
                         >
                           <div
-                            className={`group flex flex-col max-w-full ${message.sender === 'user' ? 'items-end' : 'items-start'
-                              }`}
+                            className={`group flex flex-col w-full ${message.sender === 'user' && editingIndex !== index ? 'items-end' : 'items-start'
+                              } transition-all duration-200 ease-in-out`}
                           >
                             <div className="mb-1">
                               {message.sender === 'ai' ? (
                                 <div className="w-8 h-8 rounded-full bg-white border border-gray-200 shadow-sm flex items-center justify-center">
                                   <img
                                     src="/ankfin-logo.png"
-                                    alt="Ankfin"
+                                    alt="AnkFin"
                                     className="w-5 h-5 object-contain"
                                   />
                                 </div>
@@ -2461,14 +2478,14 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                               )}
                             </div>
                             <div
-                              className={`group relative inline-block rounded-2xl ${message.sender === 'user'
+                              className={`group relative inline-block rounded-2xl transition-all duration-200 ease-in-out ${message.sender === 'user'
                                 ? editingIndex === index
-                                  ? 'w-full max-w-[90vw]' // Expand to wide box while editing
+                                  ? 'w-full max-w-full' // Gemini Spec: Override Fit-content/70%
                                   : 'p-3 bg-indigo-600 text-white rounded-br-lg max-w-[40ch]'
                                 : 'p-3 bg-slate-100 text-gray-800 rounded-bl-lg max-w-[80%]'
-                                } transition-all duration-300 ease-in-out`}
+                                }`}
                             >
-                              {message.sender === 'user' && (
+                              {message.sender === 'user' && editingIndex !== index && (
                                 <div className="absolute left-0 -translate-x-full pr-3 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-all duration-200 flex items-center gap-2">
                                   {/* Pencil/Edit Button */}
                                   <div className="relative flex items-center justify-center group/editbtn">
@@ -2503,11 +2520,16 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                               )}
                               {message.sender === 'user' ? (
                                 editingIndex === index ? (
-                                  <div className="flex flex-col gap-3 w-full bg-indigo-700/90 text-white p-4 rounded-xl border border-white/20 shadow-2xl backdrop-blur-sm">
+                                  <div className="flex flex-col w-full bg-transparent p-0">
                                     <textarea
                                       autoFocus
                                       value={editingText}
-                                      onChange={(e) => setEditingText(e.target.value)}
+                                      onChange={(e) => {
+                                        setEditingText(e.target.value);
+                                        // Gemini Spec: Auto-growing height
+                                        e.target.style.height = 'auto';
+                                        e.target.style.height = e.target.scrollHeight + 'px';
+                                      }}
                                       onKeyDown={(e) => {
                                         if (e.key === 'Enter' && !e.shiftKey) {
                                           e.preventDefault();
@@ -2516,21 +2538,22 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                                           handleCancelEdit();
                                         }
                                       }}
-                                      className="bg-slate-900/40 border border-white/10 text-white text-base focus:ring-1 focus:ring-white/30 rounded-lg resize-none w-full p-3 min-h-[60px] placeholder-white/40"
+                                      className="bg-indigo-600 border-2 border-white/20 text-white text-base focus:ring-1 focus:ring-white/30 rounded-[24px] resize-none w-full p-4 min-h-[80px] placeholder-white/60 overflow-hidden"
+                                      style={{ height: 'auto' }}
                                       placeholder="Edit your message..."
                                     />
-                                    <div className="flex justify-end gap-3 mt-1">
+                                    <div className="flex justify-end gap-4 mt-2 pr-2">
                                       <button
                                         onClick={handleCancelEdit}
-                                        className="text-sm px-4 py-2 font-medium text-white/80 hover:text-white hover:bg-white/10 rounded-lg border border-white/10 transition-all"
+                                        className="text-sm px-4 py-2 font-semibold text-indigo-400 hover:text-indigo-300 transition-all"
                                       >
                                         Cancel
                                       </button>
                                       <button
                                         onClick={() => handleSaveEdit(index)}
-                                        className="text-sm px-6 py-2 bg-white hover:bg-gray-100 text-slate-900 font-bold rounded-lg transition-all shadow-lg active:scale-95"
+                                        className="text-sm px-8 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-full transition-all shadow-lg active:scale-95"
                                       >
-                                        Done
+                                        Update
                                       </button>
                                     </div>
                                   </div>
@@ -2666,7 +2689,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                             <div className="w-8 h-8 rounded-full bg-white border border-gray-200 shadow-sm flex items-center justify-center">
                               <img
                                 src="/ankfin-logo.png"
-                                alt="Ankfin"
+                                alt="AnkFin"
                                 className="w-5 h-5 object-contain"
                               />
                             </div>
@@ -2842,23 +2865,25 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
               </CardContent>
             </div>
           </Card>
-        </motion.div>
-      </div>
+        </motion.div >
+      </div >
 
       {/* Voice Agent Modal */}
-      <VoiceAgent
+      < VoiceAgent
         isOpen={isVoiceAgentOpen}
         onClose={() => {
           setIsVoiceAgentOpen(false);
           setSelectedVoiceSessionId(null);
-        }}
+        }
+        }
         userId={authUser?.id}
         conversationId={currentChatId}
         sessionId={selectedVoiceSessionId}
       />
 
       {/* Credits Analytics Modal */}
-      {isCreditsAnalyticsOpen &&
+      {
+        isCreditsAnalyticsOpen &&
         createPortal(
           <div
             className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
@@ -3038,10 +3063,12 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
             </div>
           </div>,
           document.body
-        )}
+        )
+      }
 
       {/* Credit Packages Modal */}
-      {showCreditPackages &&
+      {
+        showCreditPackages &&
         createPortal(
           <div
             className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
@@ -3119,10 +3146,12 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
             </div>
           </div>,
           document.body
-        )}
+        )
+      }
 
       {/* Credit History Modal */}
-      {showCreditHistory &&
+      {
+        showCreditHistory &&
         createPortal(
           <div
             className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
@@ -3246,17 +3275,20 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
             </div>
           </div>,
           document.body
-        )}
+        )
+      }
 
       {/* Confirmation Prompt for Write Operations */}
-      {pendingOperation && (
-        <ConfirmationPrompt
-          operation={pendingOperation}
-          onConfirm={handleConfirmOperation}
-          onCancel={handleCancelOperation}
-          isExecuting={isExecutingOperation}
-        />
-      )}
-    </PageWrapper>
+      {
+        pendingOperation && (
+          <ConfirmationPrompt
+            operation={pendingOperation}
+            onConfirm={handleConfirmOperation}
+            onCancel={handleCancelOperation}
+            isExecuting={isExecutingOperation}
+          />
+        )
+      }
+    </PageWrapper >
   );
 }

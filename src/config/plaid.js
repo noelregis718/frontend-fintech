@@ -16,7 +16,7 @@ export const PLAID_CONFIG = {
   defaultLanguage: 'en',
   
   // Client name
-  clientName: 'Ankfin'
+  clientName: 'AnkFin'
 };
 
 // Default payload for link token creation (backend handles credentials)

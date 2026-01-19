@@ -1441,7 +1441,7 @@ export default function User() {
       
       // Use proper Plaid API payload according to documentation
       const payload = {
-        client_name: 'Ankfin',
+        client_name: 'AnkFin',
         products: ['transactions'],
         country_codes: ['US'],
         language: 'en',

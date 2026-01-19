@@ -41,7 +41,7 @@ export default function OnboardingStep1() {
       try {
         // Fetch current onboarding progress from backend
         const progressResponse = await userService.getOnboardingProgress();
-        
+
         if (progressResponse.success && progressResponse.data) {
           const { currentStep: step, completed } = progressResponse.data;
           setCurrentStep(step || 'step1');
@@ -110,7 +110,7 @@ export default function OnboardingStep1() {
         <div className="rounded-2xl border border-gray-200 bg-white shadow-sm">
           <div className="px-8 py-12 text-center">
             <p className="text-base text-gray-600 max-w-3xl mx-auto">
-              Ankfin is designed to think with you by forecasting cash flow, automating savings, and
+              AnkFin is designed to think with you by forecasting cash flow, automating savings, and
               managing money proactively.
             </p>
 
@@ -173,17 +173,17 @@ export default function OnboardingStep1() {
 
       {/* Email Verification Modal */}
       {showVerificationModal && typeof document !== 'undefined' && createPortal(
-        <div 
+        <div
           className="fixed inset-0 z-[10000] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4 animate-in fade-in duration-200"
           onClick={() => setShowVerificationModal(false)}
         >
-          <div 
+          <div
             className="bg-white rounded-3xl shadow-2xl w-full max-w-md relative border border-gray-100 animate-in zoom-in-95 duration-200 overflow-hidden"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Decorative gradient background */}
             <div className="absolute top-0 left-0 right-0 h-32 bg-gradient-to-br from-purple-50 via-indigo-50 to-purple-50 opacity-50"></div>
-            
+
             {/* Close Button */}
             <button
               onClick={() => setShowVerificationModal(false)}
@@ -211,7 +211,7 @@ export default function OnboardingStep1() {
               {/* Description */}
               <div className="bg-gray-50 rounded-xl p-4 mb-6 border border-gray-100">
                 <p className="text-sm text-gray-700 leading-relaxed">
-                  We&apos;ve sent a verification link to your email. Click the button inside that email to activate your Ankfin account.
+                  We&apos;ve sent a verification link to your email. Click the button inside that email to activate your AnkFin account.
                   You&apos;ll need to verify before continuing with onboarding.
                 </p>
               </div>
@@ -251,7 +251,7 @@ export default function OnboardingStep1() {
                     </>
                   )}
                 </button>
-                
+
                 <p className="text-xs text-gray-500 text-center">
                   Didn&apos;t get the email? Check spam or promotions folders.
                 </p>

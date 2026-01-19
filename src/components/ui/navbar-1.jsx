@@ -25,25 +25,25 @@ const Navbar1 = () => {
 
   return (
     <div className="flex justify-center w-full py-6 px-4">
-      <div className="flex items-center px-6 py-3 bg-white rounded-2xl shadow-md border border-gray-100 w-full max-w-4xl relative z-10">
+      <div className="flex items-center pl-2 pr-3 py-3 bg-white rounded-2xl shadow-md border border-gray-100 w-full max-w-[55.5rem] relative z-10 translate-x-[0.25rem]">
         <button
           type="button"
           onClick={() => handleNavigate("/")}
           className="flex items-center focus:outline-none flex-shrink-0"
         >
           <motion.div
-            className="w-10 h-10 rounded-full flex items-center justify-center mr-3 overflow-hidden"
+            className="w-12 h-12 rounded-full flex items-center justify-center mr-1.5 overflow-hidden"
             initial={{ scale: 0.9 }}
             animate={{ scale: 1 }}
             whileHover={{ scale: 1.05 }}
             transition={{ duration: 0.25 }}
           >
-            <img src="/ankfin-logo.png" alt="Ankfin" className="w-8 h-8 object-contain" />
+            <img src="/ankfin-logo.png" alt="AnkFin" className="w-10 h-10 object-contain" />
           </motion.div>
-          <span className="text-lg font-semibold bg-gradient-to-r from-purple-600 to-purple-800 bg-clip-text text-transparent">Ankfin</span>
+          <span className="text-3xl font-semibold bg-gradient-to-r from-purple-600 to-purple-800 bg-clip-text text-transparent">AnkFin</span>
         </button>
 
-        <nav className="hidden md:flex items-center space-x-8 absolute left-[45%] transform -translate-x-1/2">
+        <nav className="hidden md:flex items-center space-x-8 absolute left-[calc(50%-0.25rem)] transform -translate-x-1/2">
           {navItems.map((item) => {
             const isActive = currentPath === item.path;
             return (
@@ -51,11 +51,10 @@ const Navbar1 = () => {
                 key={item.label}
                 type="button"
                 onClick={() => handleNavigate(item.path)}
-                className={`text-sm font-medium transition-colors ${
-                  isActive 
-                    ? "text-purple-600 font-semibold" 
-                    : "text-gray-800 hover:text-purple-600"
-                }`}
+                className={`text-sm font-medium transition-colors ${isActive
+                  ? "text-purple-600 font-semibold"
+                  : "text-gray-800 hover:text-purple-600"
+                  }`}
                 initial={{ opacity: 0, y: -10 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.25 }}
@@ -67,7 +66,7 @@ const Navbar1 = () => {
           })}
         </nav>
 
-        <div className="hidden md:flex items-center space-x-3 ml-auto">
+        <div className="hidden md:flex items-center space-x-1 ml-auto">
           <motion.button
             type="button"
             onClick={() => handleNavigate("/signup?tab=signin")}
@@ -132,11 +131,10 @@ const Navbar1 = () => {
                     key={item.label}
                     type="button"
                     onClick={() => handleNavigate(item.path)}
-                    className={`text-base font-medium text-left ${
-                      isActive 
-                        ? "text-purple-600 font-semibold" 
-                        : "text-gray-900"
-                    }`}
+                    className={`text-base font-medium text-left ${isActive
+                      ? "text-purple-600 font-semibold"
+                      : "text-gray-900"
+                      }`}
                     initial={{ opacity: 0, x: 20 }}
                     animate={{ opacity: 1, x: 0 }}
                     exit={{ opacity: 0, x: 20 }}

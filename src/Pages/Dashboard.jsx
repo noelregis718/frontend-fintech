@@ -11,6 +11,7 @@ import TransactionsOverviewGraph from "../components/dashboard/TransactionsOverv
 import Budget from "../components/dashboard/Budget";
 import RecentTransactions from "../components/dashboard/RecentTransactions";
 import SavingGoalsOverview from "../components/dashboard/SavingGoalsOverview";
+import UserAvatar from "../components/common/UserAvatar";
 
 // Keep these for future use (calendar, split, goals) - not imported in main view
 // import AIInsights from "../components/dashboard/AIInsights";
@@ -235,14 +236,16 @@ export default function Dashboard() {
             </div>
 
             {/* Profile Pill */}
-            <div className="flex items-center gap-3 bg-white border border-gray-100 rounded-xl p-1 pr-4 shadow-sm hover:shadow-md transition-all cursor-pointer group">
-              <div className="w-9 h-9 rounded-lg bg-gradient-to-r from-purple-500 to-indigo-500 flex items-center justify-center text-white font-bold text-sm overflow-hidden shadow-inner group-hover:scale-105 transition-transform">
-                {user?.profilePicture || user?.avatarUrl || user?.avatar ? (
-                  <img src={user.profilePicture || user.avatarUrl || user.avatar} alt="Profile" className="w-full h-full object-cover" />
-                ) : (
-                  user?.firstName ? user.firstName[0].toUpperCase() : 'U'
-                )}
-              </div>
+            <div
+              className="flex items-center gap-3 bg-white border border-gray-100 rounded-xl p-1 pr-4 shadow-sm hover:shadow-md transition-all cursor-pointer group"
+              onClick={() => navigate('/user')}
+            >
+              <UserAvatar
+                user={user}
+                size="md"
+                className="w-9 h-9 rounded-lg overflow-hidden shadow-inner group-hover:scale-105 transition-transform"
+                showBorder={false}
+              />
               <div className="flex flex-col hidden sm:flex">
                 <span className="text-xs font-bold text-gray-900 leading-tight">
                   {user?.fullName || user?.full_name || 'User Name'}

@@ -25,7 +25,7 @@ export const ENV = {
 	plaidClientName:
 		(typeof import.meta !== 'undefined' ? import.meta.env.VITE_PLAID_CLIENT_NAME : undefined) ||
 		process.env.VITE_PLAID_CLIENT_NAME ||
-		'Ankfin',
+		'AnkFin',
 	// Voice Agent Configuration
 	voiceAgentSilenceThreshold:
 		(typeof import.meta !== 'undefined' ? import.meta.env.VITE_VOICE_AGENT_SILENCE_THRESHOLD : undefined) ||

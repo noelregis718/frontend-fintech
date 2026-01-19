@@ -404,13 +404,13 @@ const CategoryPieChart = ({ transactions }) => {
       <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent pointer-events-none" />
 
       <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
-        <CardHeader className="p-6 pb-2">
+        <CardHeader className="pl-4 pr-6 pb-2 pt-6">
           <div className="flex items-start justify-between">
             <div>
-              <CardTitle className="text-[15px] font-black text-white tracking-tight whitespace-nowrap drop-shadow-md">
+              <CardTitle className="text-[16px] font-black text-slate-900 tracking-tight whitespace-nowrap">
                 Category Analysis
               </CardTitle>
-              <p className="text-[10px] text-white font-bold drop-shadow-sm">Spending by major categories</p>
+              <p className="text-[9px] text-slate-800 font-bold">Spending by major categories</p>
             </div>
             <Button
               variant="outline"

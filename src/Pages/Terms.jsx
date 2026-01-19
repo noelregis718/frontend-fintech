@@ -11,7 +11,7 @@ export default function Terms() {
 
   useEffect(() => {
     if (isPaused) return;
-    
+
     const interval = setInterval(() => {
       setIsAnimating(true);
       setTimeout(() => {
@@ -31,7 +31,7 @@ export default function Terms() {
       color: 'from-emerald-500 to-emerald-600',
       bgColor: 'from-emerald-50 to-emerald-100',
       borderColor: 'border-emerald-200',
-      content: "By accessing and using Ankfin's services, you accept and agree to be bound by the terms and provision of this agreement. If you do not agree to abide by the above, please do not use this service."
+      content: "By accessing and using AnkFin's services, you accept and agree to be bound by the terms and provision of this agreement. If you do not agree to abide by the above, please do not use this service."
     },
     {
       id: 'description',
@@ -40,7 +40,7 @@ export default function Terms() {
       color: 'from-blue-500 to-blue-600',
       bgColor: 'from-blue-50 to-blue-100',
       borderColor: 'border-blue-200',
-      content: "Ankfin provides AI-powered financial management services including but not limited to:",
+      content: "AnkFin provides AI-powered financial management services including but not limited to:",
       list: [
         'Automated savings and bill payment services',
         'Cash flow forecasting and financial analytics',
@@ -101,7 +101,7 @@ export default function Terms() {
       color: 'from-red-500 to-red-600',
       bgColor: 'from-red-50 to-red-100',
       borderColor: 'border-red-200',
-      content: "To the maximum extent permitted by law, Ankfin shall not be liable for any indirect, incidental, special, consequential, or punitive damages, including without limitation, loss of profits, data, use, goodwill, or other intangible losses."
+      content: "To the maximum extent permitted by law, AnkFin shall not be liable for any indirect, incidental, special, consequential, or punitive damages, including without limitation, loss of profits, data, use, goodwill, or other intangible losses."
     },
     {
       id: 'termination',
@@ -134,8 +134,8 @@ export default function Terms() {
         <div className="relative max-w-7xl mx-auto px-6 py-8">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-6">
-              <button 
-                onClick={() => navigate(-1)} 
+              <button
+                onClick={() => navigate(-1)}
                 className="flex items-center space-x-2 text-white/80 hover:text-white transition-all duration-200 hover:bg-white/10 px-4 py-2 rounded-xl backdrop-blur-sm"
               >
                 <ArrowLeft className="w-5 h-5" />
@@ -161,9 +161,9 @@ export default function Terms() {
         {/* Animated Background */}
         <div className="absolute inset-0">
           <div className="absolute top-1/4 left-1/4 w-64 h-64 bg-purple-100 rounded-full opacity-20 blur-3xl animate-pulse"></div>
-          <div className="absolute bottom-1/4 right-1/4 w-48 h-48 bg-purple-100 rounded-full opacity-15 blur-3xl animate-pulse" style={{animationDelay: '1.5s'}}></div>
+          <div className="absolute bottom-1/4 right-1/4 w-48 h-48 bg-purple-100 rounded-full opacity-15 blur-3xl animate-pulse" style={{ animationDelay: '1.5s' }}></div>
         </div>
-        
+
         <div className="relative max-w-7xl mx-auto">
           {/* Progress Indicator */}
           <div className="text-center mb-16">
@@ -176,13 +176,12 @@ export default function Terms() {
               {termsSteps.map((_, index) => (
                 <div
                   key={index}
-                  className={`w-3 h-3 rounded-full transition-all duration-300 ${
-                    index === currentStep 
-                      ? 'bg-purple-600 scale-125' 
-                      : index < currentStep 
-                        ? 'bg-purple-300' 
+                  className={`w-3 h-3 rounded-full transition-all duration-300 ${index === currentStep
+                      ? 'bg-purple-600 scale-125'
+                      : index < currentStep
+                        ? 'bg-purple-300'
                         : 'bg-gray-200'
-                  }`}
+                    }`}
                 />
               ))}
             </div>
@@ -196,7 +195,7 @@ export default function Terms() {
                   key={step.id}
                   className={`${index === currentStep ? 'block' : 'hidden'}`}
                 >
-                  <div 
+                  <div
                     className="bg-white rounded-3xl shadow-2xl border border-gray-100 overflow-hidden cursor-pointer transition-all duration-300 hover:shadow-3xl hover:scale-[1.02]"
                     onClick={() => setIsPaused(!isPaused)}
                   >
@@ -256,7 +255,7 @@ export default function Terms() {
                                   <span className="text-gray-700">{item}</span>
                                 </li>
                               ))}
-            </ul>
+                            </ul>
                           </div>
                         )}
                       </div>
@@ -282,7 +281,7 @@ export default function Terms() {
               <ArrowLeft className="w-5 h-5" />
               <span>Previous</span>
             </button>
-            
+
             <div className="flex space-x-2">
               {termsSteps.map((_, index) => (
                 <button
@@ -294,15 +293,14 @@ export default function Terms() {
                       setIsAnimating(false);
                     }, 300);
                   }}
-                  className={`w-3 h-3 rounded-full transition-all duration-300 ${
-                    index === currentStep 
-                      ? 'bg-purple-600 scale-125' 
+                  className={`w-3 h-3 rounded-full transition-all duration-300 ${index === currentStep
+                      ? 'bg-purple-600 scale-125'
                       : 'bg-gray-300 hover:bg-purple-400'
-                  }`}
+                    }`}
                 />
               ))}
             </div>
-            
+
             <button
               onClick={() => {
                 setIsAnimating(true);
@@ -325,19 +323,19 @@ export default function Terms() {
         {/* Background Elements */}
         <div className="absolute inset-0">
           <div className="absolute top-20 left-10 w-32 h-32 bg-purple-100 rounded-full opacity-30 blur-2xl animate-pulse"></div>
-          <div className="absolute bottom-20 right-10 w-40 h-40 bg-purple-100 rounded-full opacity-20 blur-2xl animate-pulse" style={{animationDelay: '1s'}}></div>
+          <div className="absolute bottom-20 right-10 w-40 h-40 bg-purple-100 rounded-full opacity-20 blur-2xl animate-pulse" style={{ animationDelay: '1s' }}></div>
         </div>
-        
+
         <div className="relative max-w-6xl mx-auto">
           <div className="grid lg:grid-cols-2 gap-16 items-center">
             {/* Contact Information */}
-              <div>
+            <div>
               <div className="inline-flex items-center space-x-2 bg-purple-50 text-purple-700 px-4 py-2 rounded-full text-sm font-medium mb-6 shadow-sm border border-purple-100 transition-all duration-300 hover:bg-purple-100 hover:shadow-md hover:scale-105 cursor-pointer">
                 <Mail className="w-4 h-4" />
                 <span>Contact Information</span>
               </div>
               <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-6 leading-tight">
-                Questions About Our 
+                Questions About Our
                 <span className="bg-gradient-to-r from-purple-600 to-purple-800 bg-clip-text text-transparent"> Terms?</span>
               </h2>
               <p className="text-lg text-gray-600 leading-relaxed mb-8">
@@ -354,10 +352,10 @@ export default function Terms() {
                     <MapPin className="w-5 h-5 text-purple-600 group-hover:scale-110 transition-transform duration-300" />
                     <span className="text-gray-700 group-hover:text-purple-600 transition-colors duration-300">New York, USA</span>
                   </div>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-            
+
             {/* Summary Card */}
             <div className="bg-gradient-to-br from-amber-50 to-orange-50 rounded-3xl p-8 shadow-2xl border border-amber-200 relative overflow-hidden transition-all duration-300 hover:shadow-3xl hover:-translate-y-3 hover:border-amber-300 cursor-pointer group">
               <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-amber-500 to-orange-500 group-hover:from-orange-500 group-hover:to-red-500 transition-all duration-300"></div>
@@ -367,8 +365,8 @@ export default function Terms() {
                 </div>
                 <h3 className="text-2xl font-bold text-gray-900 mb-4 group-hover:text-amber-700 transition-colors duration-300">Important Notice</h3>
                 <p className="text-gray-600 leading-relaxed mb-6 group-hover:text-gray-700 transition-colors duration-300">
-                  These terms constitute a legal agreement between you and Ankfin. Please read them 
-                  carefully if you have any questions 
+                  These terms constitute a legal agreement between you and AnkFin. Please read them
+                  carefully if you have any questions
                   about your rights and obligations under this agreement.
                 </p>
                 <div className="bg-white/60 backdrop-blur-sm rounded-xl p-4 border border-amber-200 group-hover:bg-white/80 group-hover:border-amber-300 transition-all duration-300">

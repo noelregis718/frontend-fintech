@@ -56,7 +56,7 @@ export default function LandingPage() {
             `}
           ></div>
         </div>
-        
+
         {/* Navbar */}
         <div className="relative z-10">
           <Navbar1 />
@@ -81,7 +81,7 @@ export default function LandingPage() {
 
             {/* Description - Three Lines */}
             <p className="text-base md:text-lg text-gray-600 mb-12 max-w-3xl mx-auto leading-relaxed text-center">
-              Ankfin isn't just another money app. It's a Financial Operating System<br />
+              AnkFin isn't just another money app. It's a Financial Operating System<br />
               that thinks with you by forecasting cash flow, automating savings,<br />
               and managing money proactively.
             </p>
@@ -171,9 +171,9 @@ export default function LandingPage() {
             {/* Right Column - Image */}
             <div className="relative">
               <div className="relative rounded-xl overflow-hidden shadow-lg">
-                <img 
-                  src="/5.png" 
-                  alt="Expense Tracking Dashboard" 
+                <img
+                  src="/5.png"
+                  alt="Expense Tracking Dashboard"
                   className="w-full h-auto object-contain"
                 />
               </div>
@@ -189,9 +189,9 @@ export default function LandingPage() {
             {/* Left Column - Image */}
             <div className="relative order-2 lg:order-1">
               <div className="relative rounded-xl overflow-hidden shadow-lg">
-                <img 
-                  src="/7.png" 
-                  alt="Multi-Account Sync Dashboard" 
+                <img
+                  src="/7.png"
+                  alt="Multi-Account Sync Dashboard"
                   className="w-full h-auto object-contain"
                 />
               </div>
@@ -319,9 +319,9 @@ export default function LandingPage() {
             {/* Right Column - Image */}
             <div className="relative">
               <div className="relative rounded-xl overflow-hidden shadow-lg">
-                <img 
-                  src="/9.png" 
-                  alt="Custom Budgets Dashboard" 
+                <img
+                  src="/9.png"
+                  alt="Custom Budgets Dashboard"
                   className="w-full h-auto object-contain"
                 />
               </div>

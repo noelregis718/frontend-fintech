@@ -1,4 +1,4 @@
-# Ankfin Design System & Application Architecture
+# AnkFin Design System & Application Architecture
 
 ## Table of Contents
 
@@ -20,7 +20,7 @@
 
 ## Introduction
 
-Ankfin is a Personal CFO platform that empowers users to take control of their finances through intelligent insights, automated tracking, and AI-powered recommendations. This design system ensures consistency, scalability, and exceptional user experience across the entire application.
+AnkFin is a Personal CFO platform that empowers users to take control of their finances through intelligent insights, automated tracking, and AI-powered recommendations. This design system ensures consistency, scalability, and exceptional user experience across the entire application.
 
 ### Vision
 

@@ -72,10 +72,10 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 				};
 
 				const syncResults = await Promise.allSettled(Array.from(itemIds).map(itemId => PlaidService.syncItemTransactions(itemId, payload)));
-				
+
 				// Check if any sync was successful
 				const hasSuccessfulSync = syncResults.some(result => result.status === 'fulfilled' && result.value?.success);
-				
+
 				// Auto-refresh balances after successful sync
 				if (hasSuccessfulSync) {
 					try {
@@ -117,13 +117,13 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 			toast.error('Please log in to connect your bank.');
 			return;
 		}
-		
+
 		// Prevent multiple simultaneous token creation requests
 		if (isCreatingToken) {
 			console.log('🚫 PlaidLink: Token creation already in progress, ignoring duplicate request');
 			return;
 		}
-		
+
 		// Debounce rapid API calls (prevent calls within 2 seconds)
 		const now = Date.now();
 		if (now - lastApiCall < 2000) {
@@ -131,7 +131,7 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 			return;
 		}
 		setLastApiCall(now);
-		
+
 		setIsCreatingToken(true);
 
 		try {
@@ -259,7 +259,7 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 		onSuccess: onPlaidSuccess,
 		onExit: onPlaidExit,
 		env: import.meta.env.VITE_PLAID_ENV || import.meta.env.REACT_APP_PLAID_ENV || 'sandbox',
-		clientName: import.meta.env.VITE_PLAID_CLIENT_NAME || import.meta.env.REACT_APP_PLAID_CLIENT_NAME || 'Ankfin'
+		clientName: import.meta.env.VITE_PLAID_CLIENT_NAME || import.meta.env.REACT_APP_PLAID_CLIENT_NAME || 'AnkFin'
 	});
 
 	// Auto-open Plaid when token becomes ready after user interaction
@@ -280,7 +280,7 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 			console.log('🚫 PlaidLink: Retry already in progress, ignoring duplicate retry');
 			return;
 		}
-		
+
 		setHasFailed(false);
 		setRetryCount(prev => prev + 1);
 		setLinkToken(null);

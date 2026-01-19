@@ -2,7 +2,7 @@
 
 ## Overview
 
-This document outlines all available budget generation strategies in Ankfin, including currently implemented methods and proposed strategies for future development.
+This document outlines all available budget generation strategies in AnkFin, including currently implemented methods and proposed strategies for future development.
 
 ---
 

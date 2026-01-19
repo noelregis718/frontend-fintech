@@ -6,8 +6,8 @@ const Footer7 = ({
   logo = {
     url: "/",
     src: "/ankfin-logo.png",
-    alt: "Ankfin Logo",
-    title: "Ankfin",
+    alt: "AnkFin Logo",
+    title: "AnkFin",
   },
   sections = [
     {
@@ -37,7 +37,7 @@ const Footer7 = ({
   socialLinks = [
     { icon: <FaInstagram className="size-5" />, href: "https://www.instagram.com/ankfin.ai/", label: "Instagram" },
     { icon: <FaFacebook className="size-5" />, href: "#", label: "Facebook" },
-    { icon: <FaTwitter className="size-5" />, href: "https://x.com/Ankfin_?s=20", label: "Twitter" },
+    { icon: <FaTwitter className="size-5" />, href: "https://x.com/AnkFin_?s=20", label: "Twitter" },
     { icon: <FaLinkedin className="size-5" />, href: "https://www.linkedin.com/company/ankfin/", label: "LinkedIn" },
   ],
   copyright = "© 2025 AnkFin. All rights reserved.",

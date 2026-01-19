@@ -1,10 +1,10 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-import { 
-  ArrowRight, 
-  Zap, 
-  Shield, 
-  CheckCircle, 
+import {
+  ArrowRight,
+  Zap,
+  Shield,
+  CheckCircle,
   Users,
   Wallet,
   Lightbulb,
@@ -54,7 +54,7 @@ export default function Features() {
             `}
           ></div>
         </div>
-        
+
         {/* Navbar */}
         <div className="relative z-10">
           <Navbar1 />
@@ -73,7 +73,7 @@ export default function Features() {
 
               {/* Description */}
               <p className="text-base md:text-lg text-gray-600 mb-8 leading-relaxed max-w-2xl mx-auto">
-                Explore Ankfin's powerful features designed to make financial
+                Explore AnkFin's powerful features designed to make financial
                 <br />
                 management simple, intuitive, and user-friendly.
               </p>
@@ -106,35 +106,35 @@ export default function Features() {
           <h2 className="text-center text-3xl md:text-4xl lg:text-5xl font-bold leading-tight mb-12" style={{ color: 'rgb(11, 7, 7)' }}>
             Making Finance simple & accessible.<br />Fewer tools. Better results.
           </h2>
-          
+
           {/* Image Grid */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-6xl mx-auto items-start">
             {/* Image 1 */}
             <div className="w-full flex flex-col pt-4 md:pt-6 pb-8 md:pb-12">
-              <img 
+              <img
                 decoding="auto"
-                src="/1.png" 
-                alt="Feature Image" 
+                src="/1.png"
+                alt="Feature Image"
                 className="w-full h-auto rounded-xl hover:scale-105 transition-transform duration-300 cursor-pointer"
               />
             </div>
-            
+
             {/* Image 2 - 4.png in center */}
             <div className="w-full rounded-xl overflow-hidden flex items-center justify-center" style={{ aspectRatio: 'auto' }}>
-              <img 
+              <img
                 decoding="auto"
-                src="/4.png" 
-                alt="Feature Image" 
+                src="/4.png"
+                alt="Feature Image"
                 className="w-full h-auto rounded-xl hover:scale-105 transition-transform duration-300 cursor-pointer object-contain max-h-full"
               />
             </div>
-            
+
             {/* Image 3 */}
             <div className="w-full flex flex-col pt-4 md:pt-6 pb-8 md:pb-12">
-              <img 
+              <img
                 decoding="auto"
-                src="/2.png" 
-                alt="Feature Image" 
+                src="/2.png"
+                alt="Feature Image"
                 className="w-full h-auto rounded-xl hover:scale-105 transition-transform duration-300 cursor-pointer"
               />
             </div>
@@ -182,9 +182,9 @@ export default function Features() {
               Smart savings made simple.
             </h2>
             <p className="text-base md:text-lg text-gray-600 mb-6">
-              Try Ankfin on your next financial goal today.
+              Try AnkFin on your next financial goal today.
             </p>
-            <button 
+            <button
               onClick={() => navigate('/signup')}
               className="px-6 py-3 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-xl font-semibold text-sm md:text-base hover:from-purple-700 hover:to-purple-900 transition-all shadow-lg hover:shadow-xl"
             >

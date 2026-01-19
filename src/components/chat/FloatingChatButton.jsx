@@ -108,17 +108,17 @@ const FloatingChatButton = () => {
         className="fixed z-[9000] w-14 h-14 rounded-2xl transition-all duration-200 flex items-center justify-center cursor-grab active:cursor-grabbing bg-transparent ring-2 ring-gray-300/70 shadow-[0_6px_18px_rgba(0,0,0,0.12)]"
         style={{ left: btnPos.x, top: btnPos.y }}
       >
-        <img src="/ankfin-logo.png" alt="Ankfin" className="w-10 h-10 object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.25)]" />
+        <img src="/ankfin-logo.png" alt="AnkFin" className="w-10 h-10 object-contain drop-shadow-[0_2px_6px_rgba(0,0,0,0.25)]" />
       </button>
 
       {open && (
         <div className="fixed inset-0 z-[9001] bg-transparent">
           <div
             className="fixed w-[380px] sm:w-[440px] h-[560px] bg-white/90 backdrop-blur rounded-3xl shadow-[0_20px_60px_-10px_rgba(99,102,241,0.35)] border border-white/40 overflow-hidden flex flex-col"
-            style={ panelPos ? { left: panelPos.x, top: panelPos.y } : ( () => {
+            style={panelPos ? { left: panelPos.x, top: panelPos.y } : (() => {
               const p = computePanelPosNearButton();
               return { left: p.x, top: p.y };
-            })() }
+            })()}
           >
             <div
               className="flex items-center justify-between px-5 py-4 border-b bg-gradient-to-r from-white to-white/70 cursor-move select-none"
@@ -126,7 +126,7 @@ const FloatingChatButton = () => {
               onTouchStart={startPanelDrag}
             >
               <div className="flex items-center gap-3">
-                <img src="/ankfin-logo.png" alt="Ankfin" className="w-12 h-12 object-contain" />
+                <img src="/ankfin-logo.png" alt="AnkFin" className="w-12 h-12 object-contain" />
                 <div>
                   <div className="text-2xl font-extrabold text-gray-900">Hi there! 👋</div>
                   <div className="text-gray-600 text-base">How can we help?</div>
