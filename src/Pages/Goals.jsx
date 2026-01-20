@@ -132,15 +132,15 @@ export default function Goals() {
   const navigate = useNavigate();
 
   // Use the hook instead of Redux
-  const { 
-    goals, 
-    loading, 
-    error, 
-    createGoal, 
+  const {
+    goals,
+    loading,
+    error,
+    createGoal,
     updateGoal,
     deleteGoal,
     contributeToGoal,
-    refetch 
+    refetch
   } = useGoals({ is_active: true }, isAuthenticated);
   const goalList = Array.isArray(goals) ? goals : [];
 
@@ -175,7 +175,7 @@ export default function Goals() {
         refetch();
         fetchAnalytics();
       }, 2000);
-      
+
       return () => clearTimeout(timeoutId);
     }
   }, [isAuthenticated, authLoading, refetch]);
@@ -196,7 +196,7 @@ export default function Goals() {
     } else {
       document.body.style.overflow = 'unset';
     }
-    
+
     // Cleanup on unmount
     return () => {
       document.body.style.overflow = 'unset';
@@ -207,7 +207,7 @@ export default function Goals() {
   useEffect(() => {
     if (error) {
       console.error('🔍 Goals Error Details:', error);
-      
+
       if (error.status === 403) {
         setAccessError(error.message || 'Bank account setup incomplete. Please contact support.');
         return;
@@ -296,27 +296,27 @@ export default function Goals() {
 
         // Refresh the goals list to get the updated data
         await refetch();
-        
+
         // Wait a moment for the state to update, then find and open the goal
         setTimeout(() => {
           // Try to get goal data from response first
           let newlyCreatedGoal = null;
-          
+
           if (createResponse?.data?.success && createResponse?.data?.data) {
             newlyCreatedGoal = createResponse.data.data;
           } else if (createResponse?.data?.goal) {
             newlyCreatedGoal = createResponse.data.goal;
           }
-          
+
           // If not in response, find it in the refreshed list
           if (!newlyCreatedGoal && goalId) {
             const currentGoalList = Array.isArray(goals) ? goals : [];
-            newlyCreatedGoal = currentGoalList.find(g => 
+            newlyCreatedGoal = currentGoalList.find(g =>
               (g.id === goalId || g._id === goalId) ||
               (g.title === goalData.title && Math.abs(g.target_amount - parseFloat(goalData.target_amount)) < 0.01)
             );
           }
-          
+
           if (newlyCreatedGoal) {
             // Open the modal with the newly created goal
             setSelectedGoal(newlyCreatedGoal);
@@ -379,16 +379,16 @@ export default function Goals() {
   const handleDelete = async (goalId) => {
     try {
       const response = await deleteGoal(goalId);
-      
+
       // Show success message from API response or default message
       const successMessage = response?.message || 'Goal deleted successfully!';
       toast.success(successMessage);
-      
+
       // Log the deleted goal details if available
       if (response?.data?.goal) {
         console.log('✅ Goal deleted:', response.data.goal);
       }
-      
+
       // Refresh analytics data
       fetchAnalytics();
     } catch (error) {
@@ -468,571 +468,445 @@ export default function Goals() {
 
   return (
     <PageWrapper contentClassName="space-y-6">
-        {/* Page Header */}
-        <div className="flex items-end justify-between gap-4 w-full">
-          <div>
-            <h1 className="text-lg font-bold text-gray-900 mb-1">Goal Buckets</h1>
-            <p className="text-gray-600 text-sm mb-0">
-              {user?.firstName || user?.fullName?.split(' ')[0] || user?.email?.split('@')[0] || 'User'}, track and manage your financial goal buckets.
-            </p>
+      {/* Page Header */}
+      <div className="flex items-end justify-between gap-4 w-full">
+        <div>
+          <h1 className="text-lg font-bold text-gray-900 mb-1">Goal Buckets</h1>
+          <p className="text-gray-600 text-sm mb-0">
+            {user?.firstName || user?.fullName?.split(' ')[0] || user?.email?.split('@')[0] || 'User'}, track and manage your financial goal buckets.
+          </p>
+        </div>
+        <div className="flex gap-3">
+          <Button
+            onClick={() => setShowHistoryModal(true)}
+            variant="outline"
+            className="bg-white text-gray-800 border-gray-300 hover:bg-gray-50"
+          >
+            <Clock className="w-4 h-4 mr-2" />
+            Progress History
+          </Button>
+          <Button
+            onClick={() => setShowForm(true)}
+            className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white"
+            disabled={Boolean(accessError)}
+            title={accessError || undefined}
+          >
+            <Plus className="w-4 h-4 mr-2" />
+            Add Goal
+          </Button>
+        </div>
+      </div>
+
+
+      {accessError && (
+        <div className="flex flex-col gap-3 rounded-2xl border border-yellow-200 bg-yellow-50 p-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="mt-1 h-5 w-5 text-yellow-600" />
+            <div>
+              <p className="text-sm font-semibold text-yellow-800">Unit account required for savings goals</p>
+              <p className="text-sm text-yellow-700">
+                Complete your Unit account setup so we can enable goal funding. {accessError && (
+                  <span className="block text-xs text-yellow-800/80 mt-1">{accessError}</span>
+                )}
+              </p>
+            </div>
           </div>
-          <div className="flex gap-3">
-            <Button 
-              onClick={() => setShowHistoryModal(true)}
+          <div className="flex gap-2">
+            <Button
               variant="outline"
-              className="bg-white text-gray-800 border-gray-300 hover:bg-gray-50"
+              onClick={() => navigate('/user')}
+              className="border-yellow-300 text-yellow-800 hover:bg-yellow-100"
             >
-              <Clock className="w-4 h-4 mr-2" />
-              Progress History
-            </Button>
-            <Button 
-              onClick={() => setShowForm(true)}
-              className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white"
-              disabled={Boolean(accessError)}
-              title={accessError || undefined}
-            >
-              <Plus className="w-4 h-4 mr-2" />
-              Add Goal
+              Review Unit Account Setup
             </Button>
           </div>
         </div>
+      )}
 
-        {/* Goals Page Content Container */}
-        <div 
-          className="rounded-[24px] border border-gray-200 p-6 shadow-sm"
-          style={{
-            backgroundColor: 'rgba(107, 114, 128, 0.05)' // Grey with 5% opacity
-          }}
-        >
-          <div className="space-y-6">
-        {accessError && (
-          <div className="flex flex-col gap-3 rounded-2xl border border-yellow-200 bg-yellow-50 p-4 md:flex-row md:items-center md:justify-between">
-            <div className="flex items-start gap-3">
-              <AlertTriangle className="mt-1 h-5 w-5 text-yellow-600" />
-              <div>
-                <p className="text-sm font-semibold text-yellow-800">Unit account required for savings goals</p>
-                <p className="text-sm text-yellow-700">
-                  Complete your Unit account setup so we can enable goal funding. {accessError && (
-                    <span className="block text-xs text-yellow-800/80 mt-1">{accessError}</span>
-                  )}
+      {/* Goal Overview Section */}
+      <div
+        className="relative rounded-[32px] overflow-hidden border border-white/20 shadow-xl p-5"
+        style={{ backgroundColor: 'rgba(255, 255, 255, 0.1)', backdropFilter: 'blur(40px)' }}
+      >
+        {/* Vibrant Gradient Blobs */}
+        <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
+          <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-purple-500/20 rounded-full blur-[100px]" />
+          <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-indigo-500/20 rounded-full blur-[100px]" />
+          <div className="absolute top-[40%] left-[30%] w-[40%] h-[40%] bg-blue-500/20 rounded-full blur-[100px]" />
+        </div>
+
+        {/* Frosted Glass Overlay */}
+        <div className="absolute inset-0 bg-white/5 pointer-events-none" />
+
+        <div className="relative z-10">
+          <h2 className="text-lg font-black text-slate-900 mb-4 tracking-tight flex items-center gap-2">
+            <Target className="w-5 h-5 text-slate-900" />
+            Goal Overview
+          </h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* Total Saved Card */}
+            <div className="bg-white/95 rounded-[16px] p-5 shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 group flex flex-col justify-between min-h-[110px]">
+              <p className="text-xs font-medium text-slate-600 mb-0.5">Total Saved</p>
+              <div className="flex items-center justify-between mb-1">
+                <p className="text-2xl font-black text-slate-900 tracking-tight">
+                  ${analyticsData?.totalCurrentAmount?.toLocaleString() || 0}
                 </p>
+                <Wallet className="w-5 h-5 text-slate-900" />
               </div>
+              <p className="text-[10px] font-medium text-slate-500">
+                {analyticsData?.activeGoals || 0} active goals
+              </p>
             </div>
-            <div className="flex gap-2">
+
+            {/* Total Target Card */}
+            <div className="bg-white/95 rounded-[16px] p-5 shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 group flex flex-col justify-between min-h-[110px]">
+              <p className="text-xs font-medium text-slate-600 mb-0.5">Total Target</p>
+              <div className="flex items-center justify-between mb-1">
+                <p className="text-2xl font-black text-slate-900 tracking-tight">
+                  ${analyticsData?.totalTargetAmount?.toLocaleString() || 0}
+                </p>
+                <Target className="w-5 h-5 text-slate-900" />
+              </div>
+              <p className="text-[10px] font-medium text-slate-500">
+                {analyticsData?.averageProgress ? Number(analyticsData.averageProgress).toFixed(0) : 0}% complete
+              </p>
+            </div>
+
+            {/* Monthly Auto-Save Card */}
+            <div className="bg-white/95 rounded-[16px] p-5 shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 group flex flex-col justify-between min-h-[110px]">
+              <p className="text-xs font-medium text-slate-600 mb-0.5">Monthly Auto-Save</p>
+              <div className="flex items-center justify-between mb-1">
+                <p className="text-2xl font-black text-slate-900 tracking-tight">
+                  ${analyticsData?.totalMonthlyContributions?.toLocaleString() || 0}
+                </p>
+                <Zap className="w-5 h-5 text-slate-900" />
+              </div>
+              <p className="text-[10px] font-medium text-slate-500">
+                AI optimized
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+
+      {/* Goals Grid Section */}
+      <div
+        className="relative rounded-[32px] overflow-hidden border border-white/20 shadow-xl p-5"
+        style={{ backgroundColor: 'rgba(255, 255, 255, 0.1)', backdropFilter: 'blur(40px)' }}
+      >
+        {/* Vibrant Gradient Blobs */}
+        <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
+          <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-purple-500/20 rounded-full blur-[100px]" />
+          <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-indigo-500/20 rounded-full blur-[100px]" />
+          <div className="absolute top-[40%] left-[30%] w-[40%] h-[40%] bg-blue-500/20 rounded-full blur-[100px]" />
+        </div>
+
+        {/* Frosted Glass Overlay */}
+        <div className="absolute inset-0 bg-white/5 pointer-events-none" />
+
+        <div className="relative z-10">
+          <h2 className="text-lg font-black text-slate-900 mb-4 tracking-tight flex items-center gap-2">
+            <CheckCircle className="w-5 h-5 text-slate-900" />
+            Your Goals
+          </h2>
+
+          {loading ? (
+            <SkeletonList rows={6} />
+          ) : goalList.length === 0 ? (
+            <div className="bg-white/95 rounded-2xl p-8 text-center shadow-xl border border-white/20">
+              <Target className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+              <h3 className="text-lg font-black text-slate-900 mb-2 uppercase tracking-tight">No goals found</h3>
+              <p className="text-slate-500 mb-4 font-medium text-sm">Get started by creating your first savings goal.</p>
               <Button
-                variant="outline"
-                onClick={() => navigate('/user')}
-                className="border-yellow-300 text-yellow-800 hover:bg-yellow-100"
+                onClick={() => setShowForm(true)}
+                className="bg-slate-900 text-white hover:bg-slate-800 rounded-xl px-6 font-bold uppercase tracking-wide text-xs"
+                disabled={Boolean(accessError)}
               >
-                Review Unit Account Setup
+                <Plus className="w-3 h-3 mr-2" />
+                Create Your First Goal
               </Button>
             </div>
-          </div>
-        )}
+          ) : (
+            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+              {goalList.map((goal) => {
+                const progress = (goal.current_amount / goal.target_amount) * 100;
+                const daysRemaining = Math.ceil((new Date(goal.target_date) - new Date()) / (1000 * 60 * 60 * 24));
+                const categoryInfo = resolveCategoryInfo(goal);
 
-        {/* Summary Cards (mirroring Smart Savings Buckets) */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-          {/* Total Saved Card */}
-          <motion.div
-            whileHover={{ 
-              scale: 1.02,
-              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
-            }}
-            transition={{ 
-              duration: 0.2,
-              ease: "easeInOut"
-            }}
-            className="h-full"
-          >
-            <div 
-              className="rounded-[24px] relative overflow-hidden h-full flex flex-col"
-              style={{
-                backgroundColor: 'rgba(255, 255, 255, 0.5)',
-                backdropFilter: 'blur(10px)',
-                WebkitBackdropFilter: 'blur(10px)',
-                border: '1px solid rgba(255, 255, 255, 0.3)',
-                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-              }}
-            >
-              {/* Shiny effect overlay */}
-              <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-              <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
-              
-              <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
-                <CardHeader className="pb-3 pt-4 px-4 flex-shrink-0">
-                  <CardTitle className="text-gray-600 text-sm font-medium">
-                    Total Saved
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="pt-2 pb-4 px-4 flex-1 flex flex-col">
-                  <div className="flex items-center justify-between mb-2">
-                    <p className="text-2xl font-bold text-gray-900">
-                      ${analyticsData?.totalCurrentAmount?.toLocaleString() || 0}
-                    </p>
-                    <Wallet className="w-6 h-6 text-gray-900" />
-                  </div>
-                  <p className="text-xs text-gray-600">
-                    {analyticsData?.activeGoals || 0} active goals
-                  </p>
-                </CardContent>
-              </Card>
-            </div>
-          </motion.div>
-
-          {/* Total Target Card */}
-          <motion.div
-            whileHover={{ 
-              scale: 1.02,
-              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
-            }}
-            transition={{ 
-              duration: 0.2,
-              ease: "easeInOut"
-            }}
-            className="h-full"
-          >
-            <div 
-              className="rounded-[24px] relative overflow-hidden h-full flex flex-col"
-              style={{
-                backgroundColor: 'rgba(255, 255, 255, 0.5)',
-                backdropFilter: 'blur(10px)',
-                WebkitBackdropFilter: 'blur(10px)',
-                border: '1px solid rgba(255, 255, 255, 0.3)',
-                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-              }}
-            >
-              {/* Shiny effect overlay */}
-              <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-              <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
-              
-              <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
-                <CardHeader className="pb-3 pt-4 px-4 flex-shrink-0">
-                  <CardTitle className="text-gray-600 text-sm font-medium">
-                    Total Target
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="pt-2 pb-4 px-4 flex-1 flex flex-col">
-                  <div className="flex items-center justify-between mb-2">
-                    <p className="text-2xl font-bold text-gray-900">
-                      ${analyticsData?.totalTargetAmount?.toLocaleString() || 0}
-                    </p>
-                    <Target className="w-6 h-6 text-gray-900" />
-                  </div>
-                  <p className="text-xs text-gray-600">
-                    {analyticsData?.averageProgress ? Number(analyticsData.averageProgress).toFixed(2) : 0}% complete
-                  </p>
-                </CardContent>
-              </Card>
-            </div>
-          </motion.div>
-
-          {/* Monthly Auto-Save Card */}
-          <motion.div
-            whileHover={{ 
-              scale: 1.02,
-              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
-            }}
-            transition={{ 
-              duration: 0.2,
-              ease: "easeInOut"
-            }}
-            className="h-full"
-          >
-            <div 
-              className="rounded-[24px] relative overflow-hidden h-full flex flex-col"
-              style={{
-                backgroundColor: 'rgba(255, 255, 255, 0.5)',
-                backdropFilter: 'blur(10px)',
-                WebkitBackdropFilter: 'blur(10px)',
-                border: '1px solid rgba(255, 255, 255, 0.3)',
-                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-              }}
-            >
-              {/* Shiny effect overlay */}
-              <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-              <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-              <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
-              
-              <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
-                <CardHeader className="pb-3 pt-4 px-4 flex-shrink-0">
-                  <CardTitle className="text-gray-600 text-sm font-medium">
-                    Monthly Auto-Save
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="pt-2 pb-4 px-4 flex-1 flex flex-col">
-                  <div className="flex items-center justify-between mb-2">
-                    <p className="text-2xl font-bold text-gray-900">
-                      ${analyticsData?.totalMonthlyContributions?.toLocaleString() || 0}
-                    </p>
-                    <Zap className="w-6 h-6 text-gray-900" />
-                  </div>
-                  <p className="text-xs text-gray-600">AI optimized</p>
-                </CardContent>
-              </Card>
-            </div>
-          </motion.div>
-        </div>
-
-
-        {/* Goals Grid */}
-        {loading ? (
-          <SkeletonList rows={6} />
-        ) : goalList.length === 0 ? (
-              <div 
-                className="relative rounded-[24px] overflow-hidden"
-                style={{
-                  backgroundColor: 'rgba(255, 255, 255, 0.5)',
-                  backdropFilter: 'blur(10px)',
-                  WebkitBackdropFilter: 'blur(10px)',
-                  border: '1px solid rgba(255, 255, 255, 0.3)',
-                  boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-                }}
-              >
-                {/* Shiny effect overlay */}
-                <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-                <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-                <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
-            
-          <Card className="relative z-10 bg-transparent shadow-none border-0">
-            <CardContent className="text-center py-12">
-              <Target className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-              <h3 className="text-lg font-medium text-gray-900 mb-2">No goals found</h3>
-              <p className="text-gray-500 mb-4">Get started by creating your first savings goal.</p>
-              <div className="space-y-2">
-                <Button
-                  onClick={() => setShowForm(true)}
-                  className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white"
-                  disabled={Boolean(accessError)}
-                  title={accessError || undefined}
-                >
-                  <Plus className="w-4 h-4 mr-2" />
-                  Create Your First Goal
-                </Button>
-                {accessError && (
-                  <p className="text-sm text-yellow-700">
-                    Complete your account setup to start creating savings goals.
-                  </p>
-                )}
-              </div>
-            </CardContent>
-          </Card>
-          </div>
-        ) : (
-          <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {goalList.map((goal) => {
-              const progress = (goal.current_amount / goal.target_amount) * 100;
-              const daysRemaining = Math.ceil((new Date(goal.target_date) - new Date()) / (1000 * 60 * 60 * 24));
-              const categoryInfo = resolveCategoryInfo(goal);
-
-              return (
-                <motion.div
-                  key={goal.id}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  whileHover={{ 
-                    scale: 1.02,
-                    boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
-                  }}
-                  transition={{ 
-                    duration: 0.2,
-                    ease: "easeInOut"
-                  }}
-                  className="h-full"
-                  onClick={() => openGoalModal(goal)}
-                >
-                  <div 
-                    className="rounded-[24px] relative overflow-hidden h-full flex flex-col cursor-pointer"
-                    style={{
-                      backgroundColor: 'rgba(255, 255, 255, 0.5)',
-                      backdropFilter: 'blur(10px)',
-                      WebkitBackdropFilter: 'blur(10px)',
-                      border: '1px solid rgba(255, 255, 255, 0.3)',
-                      boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-                    }}
+                return (
+                  <motion.div
+                    key={goal.id}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    whileHover={{ scale: 1.02, y: -5 }}
+                    className="cursor-pointer group"
+                    onClick={() => openGoalModal(goal)}
                   >
-                    {/* Shiny effect overlay */}
-                    <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-                    <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-                    <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
-                    
-                    <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
-                      <CardHeader className="pb-2 pt-4 px-4 flex-shrink-0">
-                        <div className="flex items-start justify-between gap-3">
-                          <CardTitle className="text-gray-600 text-sm font-medium flex-1 min-w-0">
-                            {goal.title}
-                          </CardTitle>
-                          <Badge className={`${categoryInfo?.color} whitespace-nowrap flex-shrink-0 px-3 max-w-[140px] overflow-hidden text-ellipsis`}
-                            title={categoryInfo?.label}
-                          >
-                            {categoryInfo?.label}
-                          </Badge>
-                        </div>
-                        <div className="mt-1 min-h-[1rem]">
-                          {goal.description && (
-                            <p className="text-xs text-gray-500">{goal.description}</p>
-                          )}
-                        </div>
-                      </CardHeader>
-                      <CardContent className="pt-2 pb-4 px-4 flex-1 flex flex-col">
-                        <div className="space-y-3 flex-1">
-                          <div className="flex items-center justify-between text-xs text-gray-600">
+                    <div className="bg-white/95 rounded-[16px] p-6 shadow-lg hover:shadow-2xl border border-white/20 transition-all duration-300 h-full flex flex-col">
+                      <div className="flex items-start justify-between gap-3 mb-4">
+                        <h3 className="text-lg font-black text-slate-900 tracking-tight leading-tight line-clamp-2">
+                          {goal.title}
+                        </h3>
+                        <Badge className={`${categoryInfo?.color} font-bold uppercase tracking-wider text-[9px] px-2 py-0.5 rounded-md border-0 shadow-sm`}>
+                          {categoryInfo?.label}
+                        </Badge>
+                      </div>
+
+                      {goal.description && (
+                        <p className="text-[11px] text-slate-500 font-medium mb-3 line-clamp-2">{goal.description}</p>
+                      )}
+
+                      {!goal.description && <div className="mb-2"></div>}
+
+                      <div className="mt-auto space-y-3">
+                        <div>
+                          <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase tracking-wide mb-1.5">
                             <span>Progress</span>
-                            <span className="font-semibold text-gray-900">
-                              ${goal.current_amount.toLocaleString()} / ${goal.target_amount.toLocaleString()}
-                            </span>
+                            <span className="text-slate-900 tracking-tight">${goal.current_amount.toLocaleString()} / ${goal.target_amount.toLocaleString()}</span>
                           </div>
-                          <Progress value={progress} className="h-2" />
-                          <div className="text-[11px] text-gray-500 text-center">
+                          <Progress value={progress} className="h-2 bg-slate-100" indicatorClassName="bg-slate-900" />
+                          <div className="text-[10px] text-slate-400 font-medium text-center mt-1.5">
                             {progress.toFixed(2)}% complete
                           </div>
-                          
-                          <div className="flex items-center justify-between text-xs text-gray-600 pt-1">
-                            <span>Monthly Contribution</span>
-                            <span className="font-semibold text-gray-900">
-                              ${goal.monthly_contribution.toLocaleString()}
-                            </span>
+                        </div>
+
+                        <div className="space-y-2 pt-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] text-slate-500 font-medium">Monthly Contribution</span>
+                            <span className="text-[11px] font-black text-slate-900">${goal.monthly_contribution.toLocaleString()}</span>
                           </div>
-                          
-                          <div className="flex items-center justify-between text-xs text-gray-600">
-                            <span>Target Date</span>
-                            <span className="text-gray-900">
-                              {format(new Date(goal.target_date), 'MMM d, yyyy')}
-                            </span>
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] text-slate-500 font-medium">Target Date</span>
+                            <span className="text-[11px] font-black text-slate-900">{format(new Date(goal.target_date), 'MMM d, yyyy')}</span>
                           </div>
-                          
                           {daysRemaining > 0 && (
-                            <div className="flex items-center justify-between text-[11px] text-gray-600">
-                              <span>Days Remaining</span>
-                              <span className="font-medium text-gray-900">
-                                {daysRemaining} days
-                              </span>
+                            <div className="flex items-center justify-between">
+                              <span className="text-[11px] text-slate-500 font-medium">Days Remaining</span>
+                              <span className="text-[11px] font-black text-slate-900">{daysRemaining} days</span>
                             </div>
                           )}
                         </div>
 
-                        <div className="flex items-center justify-between pt-3 mt-auto">
-                          <Button 
-                            size="sm" 
+                        <div className="flex gap-2 pt-1">
+                          <Button
+                            size="sm"
                             variant="outline"
-                            className="text-xs"
+                            className="flex-1 bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-bold text-[10px] h-8 rounded-lg"
                             onClick={(e) => { e.stopPropagation(); handleEdit(goal); }}
                           >
-                            <Edit className="w-3 h-3 mr-1" />
                             Edit
                           </Button>
-                          <Button 
-                            size="sm" 
+                          <Button
+                            size="sm"
                             variant="outline"
-                            className="text-xs text-red-600 hover:text-red-700"
+                            className="flex-1 bg-rose-50 border-rose-100 text-rose-600 hover:bg-rose-100 hover:text-rose-700 font-bold text-[10px] h-8 rounded-lg"
                             onClick={(e) => { e.stopPropagation(); handleDelete(goal.id); }}
                           >
-                            <Trash2 className="w-3 h-3 mr-1" />
                             Delete
                           </Button>
                         </div>
-                      </CardContent>
-                    </Card>
-                  </div>
-                </motion.div>
-              );
-            })}
-          </div>
-        )}
-          </div>
+                      </div>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </div>
+          )}
         </div>
+      </div>
 
-        {/* Add/Edit Goal Form */}
-        {showForm && createPortal(
-          <AnimatePresence>
+
+      {/* Add/Edit Goal Form */}
+      {showForm && createPortal(
+        <AnimatePresence>
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
+            onClick={resetForm}
+          >
             <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
-              onClick={resetForm}
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl p-6"
+              onClick={(e) => e.stopPropagation()}
             >
-              <motion.div
-                initial={{ scale: 0.95, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                exit={{ scale: 0.95, opacity: 0 }}
-                className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl p-6"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <h2 className="text-xl font-semibold mb-4">
-                  {editingGoal ? 'Edit Goal' : 'Add New Goal'}
-                </h2>
-                <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  <div>
-                    <Label htmlFor="title">Goal Title</Label>
-                    <Input
-                      id="title"
-                      value={formData.title}
-                      onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                      placeholder="Emergency Fund"
-                      required
-                    />
-                  </div>
-                  <div className="relative">
-                    <Label>Category</Label>
-                    <button
-                      type="button"
-                      onClick={() => setShowCategoryDropdownForm(prev => !prev)}
-                      className="w-full flex items-center justify-between h-10 px-3 py-2 text-sm bg-white border border-gray-200 rounded-md focus:outline-none focus:border-gray-400"
-                    >
-                      <span className="flex items-center gap-2">
-                        {(() => {
-                          const cat = categories.find(c => c.value === formData.category) || categories[0];
-                          const IconComp = cat.icon || DollarSign;
-                          return <IconComp className={`w-4 h-4 ${cat.iconColor || 'text-gray-500'}`} />;
-                        })()}
-                        {categories.find(c => c.value === formData.category)?.label || 'Select category'}
-                      </span>
-                      <span className="text-gray-400">▼</span>
-                    </button>
-                    {showCategoryDropdownForm && (
-                      <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg">
-                        {categories.map((cat) => (
-                          <button
-                            key={cat.value}
-                            type="button"
-                            onClick={() => { setFormData({ ...formData, category: cat.value }); setShowCategoryDropdownForm(false); }}
-                            className={`w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-gray-50 ${formData.category === cat.value ? 'bg-gray-50' : ''}`}
-                          >
-                            <span className="flex items-center gap-2">
-                              {React.createElement(cat.icon || DollarSign, { className: `w-4 h-4 ${cat.iconColor || 'text-gray-500'}` })}
-                              {cat.label}
-                            </span>
-                            {formData.category === cat.value && (
-                              <CheckCircle className="w-4 h-4 text-black" />
-                            )}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  <div>
-                    <Label htmlFor="target_amount">Target Amount</Label>
-                    <Input
-                      id="target_amount"
-                      type="number"
-                      step="0.01"
-                      value={formData.target_amount}
-                      onChange={(e) => setFormData({ ...formData, target_amount: e.target.value })}
-                      placeholder="5000"
-                      required
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="target_date">Target Date</Label>
-                    <DatePicker
-                      value={formData.target_date}
-                      onChange={(val) => setFormData({ ...formData, target_date: val })}
-                      placeholder="Select target date"
-                      triggerClassName="w-full"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="monthly_contribution">Monthly Contribution</Label>
-                    <Input
-                      id="monthly_contribution"
-                      type="number"
-                      step="0.01"
-                      value={formData.monthly_contribution}
-                      onChange={(e) => setFormData({ ...formData, monthly_contribution: e.target.value })}
-                      placeholder="500"
-                      required
-                    />
-                  </div>
-                  <div className="relative">
-                    <Label>Priority</Label>
-                    <button
-                      type="button"
-                      onClick={() => setShowPriorityDropdownForm(prev => !prev)}
-                      className="w-full flex items-center justify-between h-10 px-3 py-2 text-sm bg-white border border-gray-200 rounded-md focus:outline-none focus:border-gray-400"
-                    >
-                      <span className="flex items-center gap-2">
-                        <span className={`w-2.5 h-2.5 rounded-full ${formData.priority === 'high' ? 'bg-red-500' : formData.priority === 'medium' ? 'bg-yellow-500' : 'bg-green-500'}`}></span>
-                        {formData.priority.charAt(0).toUpperCase() + formData.priority.slice(1)}
-                      </span>
-                      <span className="text-gray-400">▼</span>
-                    </button>
-                    {showPriorityDropdownForm && (
-                      <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg">
-                        {['low','medium','high'].map((p) => (
-                          <button
-                            key={p}
-                            type="button"
-                            onClick={() => { setFormData({ ...formData, priority: p }); setShowPriorityDropdownForm(false); }}
-                            className={`w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-gray-50 ${formData.priority === p ? 'bg-gray-50' : ''}`}
-                          >
-                            <span className="flex items-center gap-2">
-                              <span className={`w-2.5 h-2.5 rounded-full ${p === 'high' ? 'bg-red-500' : p === 'medium' ? 'bg-yellow-500' : 'bg-green-500'}`}></span>
-                              {p.charAt(0).toUpperCase() + p.slice(1)}
-                            </span>
-                            {formData.priority === p && (
-                              <CheckCircle className="w-4 h-4 text-black" />
-                            )}
-                          </button>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  
-                  <div className="col-span-1">
-                    <Label htmlFor="description">Description</Label>
-                    <Textarea
-                      id="description"
-                      value={formData.description}
-                      onChange={(e) => {
-                        const next = (e.target.value || '').slice(0, 20);
-                        setFormData({ ...formData, description: next });
-                      }}
-                      placeholder="Save for unexpected expenses"
-                      maxLength={20}
-                    />
-                    <div className="text-xs text-gray-500 mt-1">{(formData.description || '').length}/20</div>
-                  </div>
-                  
-                  {formError && <FormError message={formError} />}
-                  
-                  <div className="flex gap-3 pt-4 col-span-1 md:col-span-2 justify-end">
-                    <Button 
-                      type="button" 
-                      variant="outline" 
-                      onClick={resetForm}
-                      className="flex-1"
-                    >
-                      Cancel
-                    </Button>
-                    <Button type="submit" className="flex-1">
-                      {editingGoal ? 'Update Goal' : 'Add Goal'}
-                    </Button>
-                  </div>
-                </form>
-              </motion.div>
+              <h2 className="text-xl font-semibold mb-4">
+                {editingGoal ? 'Edit Goal' : 'Add New Goal'}
+              </h2>
+              <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <div>
+                  <Label htmlFor="title">Goal Title</Label>
+                  <Input
+                    id="title"
+                    value={formData.title}
+                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                    placeholder="Emergency Fund"
+                    required
+                  />
+                </div>
+                <div className="relative">
+                  <Label>Category</Label>
+                  <button
+                    type="button"
+                    onClick={() => setShowCategoryDropdownForm(prev => !prev)}
+                    className="w-full flex items-center justify-between h-10 px-3 py-2 text-sm bg-white border border-gray-200 rounded-md focus:outline-none focus:border-gray-400"
+                  >
+                    <span className="flex items-center gap-2">
+                      {(() => {
+                        const cat = categories.find(c => c.value === formData.category) || categories[0];
+                        const IconComp = cat.icon || DollarSign;
+                        return <IconComp className={`w-4 h-4 ${cat.iconColor || 'text-gray-500'}`} />;
+                      })()}
+                      {categories.find(c => c.value === formData.category)?.label || 'Select category'}
+                    </span>
+                    <span className="text-gray-400">▼</span>
+                  </button>
+                  {showCategoryDropdownForm && (
+                    <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg">
+                      {categories.map((cat) => (
+                        <button
+                          key={cat.value}
+                          type="button"
+                          onClick={() => { setFormData({ ...formData, category: cat.value }); setShowCategoryDropdownForm(false); }}
+                          className={`w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-gray-50 ${formData.category === cat.value ? 'bg-gray-50' : ''}`}
+                        >
+                          <span className="flex items-center gap-2">
+                            {React.createElement(cat.icon || DollarSign, { className: `w-4 h-4 ${cat.iconColor || 'text-gray-500'}` })}
+                            {cat.label}
+                          </span>
+                          {formData.category === cat.value && (
+                            <CheckCircle className="w-4 h-4 text-black" />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <Label htmlFor="target_amount">Target Amount</Label>
+                  <Input
+                    id="target_amount"
+                    type="number"
+                    step="0.01"
+                    value={formData.target_amount}
+                    onChange={(e) => setFormData({ ...formData, target_amount: e.target.value })}
+                    placeholder="5000"
+                    required
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="target_date">Target Date</Label>
+                  <DatePicker
+                    value={formData.target_date}
+                    onChange={(val) => setFormData({ ...formData, target_date: val })}
+                    placeholder="Select target date"
+                    triggerClassName="w-full"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="monthly_contribution">Monthly Contribution</Label>
+                  <Input
+                    id="monthly_contribution"
+                    type="number"
+                    step="0.01"
+                    value={formData.monthly_contribution}
+                    onChange={(e) => setFormData({ ...formData, monthly_contribution: e.target.value })}
+                    placeholder="500"
+                    required
+                  />
+                </div>
+                <div className="relative">
+                  <Label>Priority</Label>
+                  <button
+                    type="button"
+                    onClick={() => setShowPriorityDropdownForm(prev => !prev)}
+                    className="w-full flex items-center justify-between h-10 px-3 py-2 text-sm bg-white border border-gray-200 rounded-md focus:outline-none focus:border-gray-400"
+                  >
+                    <span className="flex items-center gap-2">
+                      <span className={`w-2.5 h-2.5 rounded-full ${formData.priority === 'high' ? 'bg-red-500' : formData.priority === 'medium' ? 'bg-yellow-500' : 'bg-green-500'}`}></span>
+                      {formData.priority.charAt(0).toUpperCase() + formData.priority.slice(1)}
+                    </span>
+                    <span className="text-gray-400">▼</span>
+                  </button>
+                  {showPriorityDropdownForm && (
+                    <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-md shadow-lg">
+                      {['low', 'medium', 'high'].map((p) => (
+                        <button
+                          key={p}
+                          type="button"
+                          onClick={() => { setFormData({ ...formData, priority: p }); setShowPriorityDropdownForm(false); }}
+                          className={`w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-gray-50 ${formData.priority === p ? 'bg-gray-50' : ''}`}
+                        >
+                          <span className="flex items-center gap-2">
+                            <span className={`w-2.5 h-2.5 rounded-full ${p === 'high' ? 'bg-red-500' : p === 'medium' ? 'bg-yellow-500' : 'bg-green-500'}`}></span>
+                            {p.charAt(0).toUpperCase() + p.slice(1)}
+                          </span>
+                          {formData.priority === p && (
+                            <CheckCircle className="w-4 h-4 text-black" />
+                          )}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+                <div className="col-span-1">
+                  <Label htmlFor="description">Description</Label>
+                  <Textarea
+                    id="description"
+                    value={formData.description}
+                    onChange={(e) => {
+                      const next = (e.target.value || '').slice(0, 20);
+                      setFormData({ ...formData, description: next });
+                    }}
+                    placeholder="Save for unexpected expenses"
+                    maxLength={20}
+                  />
+                  <div className="text-xs text-gray-500 mt-1">{(formData.description || '').length}/20</div>
+                </div>
+
+                {formError && <FormError message={formError} />}
+
+                <div className="flex gap-3 pt-4 col-span-1 md:col-span-2 justify-end">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={resetForm}
+                    className="flex-1"
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" className="flex-1">
+                    {editingGoal ? 'Update Goal' : 'Add Goal'}
+                  </Button>
+                </div>
+              </form>
             </motion.div>
-          </AnimatePresence>,
-          document.body
-        )}
+          </motion.div>
+        </AnimatePresence>,
+        document.body
+      )}
       {/* Goal Detail Modal */}
-      {console.log('🔄 Rendering GoalDetailModal with:', { 
-        goal: selectedGoal, 
+      {console.log('🔄 Rendering GoalDetailModal with:', {
+        goal: selectedGoal,
         isOpen: isGoalModalOpen
       })}
-      <GoalDetailModal 
-        goal={selectedGoal} 
-        isOpen={isGoalModalOpen} 
-        onClose={closeGoalModal} 
+      <GoalDetailModal
+        goal={selectedGoal}
+        isOpen={isGoalModalOpen}
+        onClose={closeGoalModal}
       />
-      
+
       {/* Progress History Modal */}
-      <ProgressHistoryModal 
-        isOpen={showHistoryModal} 
-        onClose={() => setShowHistoryModal(false)} 
+      <ProgressHistoryModal
+        isOpen={showHistoryModal}
+        onClose={() => setShowHistoryModal(false)}
       />
-      
+
       {/* Legacy Goal Detail Modal (Smart Buckets-style) - Keep for fallback */}
       <AnimatePresence>
         {false && isGoalModalOpen && selectedGoal && (
@@ -1059,7 +933,7 @@ export default function Goals() {
                   })()}
                   <div>
                     <h3 className="text-lg font-bold text-gray-900">{selectedGoal.title}</h3>
-                      <span className="inline-block rounded-full bg-red-100 text-red-700 border border-red-200 text-xs px-2 py-1 transition-transform hover:scale-105">
+                    <span className="inline-block rounded-full bg-red-100 text-red-700 border border-red-200 text-xs px-2 py-1 transition-transform hover:scale-105">
                       {resolveCategoryInfo(selectedGoal)?.label || 'Goal'}
                     </span>
                   </div>
@@ -1126,7 +1000,7 @@ export default function Goals() {
                   <ArrowUp className="w-4 h-4 mr-2" />
                   Add Money
                 </Button>
-                <Button 
+                <Button
                   className={`flex-1 ${isWithdrawLocked ? 'bg-gray-300 text-gray-500 cursor-not-allowed' : 'bg-gray-400 hover:bg-gray-500 text-white'}`}
                   disabled={isWithdrawLocked}
                 >

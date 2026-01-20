@@ -423,7 +423,7 @@ const CategoryPieChart = ({ transactions }) => {
             </Button>
           </div>
         </CardHeader>
-        <CardContent className="p-6 pt-0 flex-1 flex flex-col justify-between">
+        <CardContent className="px-2 pt-0 pb-6 flex-1 flex flex-col justify-between">
           {categoryData.length === 0 ? (
             <div className="flex h-64 items-center justify-center text-sm text-white/50">
               No category data available
@@ -432,18 +432,30 @@ const CategoryPieChart = ({ transactions }) => {
             <>
               <div className="flex-1 flex items-center justify-center min-h-[260px]">
                 <ResponsiveContainer width="100%" height={260}>
-                  <PieChart margin={{ top: 20, right: 70, left: 70, bottom: 20 }}>
+                  <PieChart margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
+                    <defs>
+                      <filter id="pieDropShadow" x="-50%" y="-50%" width="200%" height="200%">
+                        <feGaussianBlur in="SourceAlpha" stdDeviation="5" result="blur" />
+                        <feOffset dx="0" dy="10" result="offsetblur" />
+                        <feFlood floodColor="rgba(0,0,0,0.4)" result="color" />
+                        <feComposite in="color" in2="offsetblur" operator="in" result="shadow" />
+                        <feMerge>
+                          <feMergeNode in="shadow" />
+                          <feMergeNode in="SourceGraphic" />
+                        </feMerge>
+                      </filter>
+                    </defs>
                     <Pie
                       data={categoryData}
                       cx="50%"
                       cy="50%"
-                      innerRadius={60}
-                      outerRadius={70}
-                      paddingAngle={5}
+                      innerRadius={65}
+                      outerRadius={95}
+                      paddingAngle={4}
                       labelLine={false}
                       label={({ cx, cy, midAngle, innerRadius, outerRadius, percent, index }) => {
                         const RADIAN = Math.PI / 180;
-                        const radius = outerRadius + 15;
+                        const radius = outerRadius + 10;
                         const x = cx + radius * Math.cos(-midAngle * RADIAN);
                         const y = cy + radius * Math.sin(-midAngle * RADIAN);
 
@@ -462,6 +474,7 @@ const CategoryPieChart = ({ transactions }) => {
                       }}
                       fill="#8884d8"
                       dataKey="value"
+                      filter="url(#pieDropShadow)"
                     >
                       {categoryData.map((entry, index) => (
                         <Cell key={`cell-${index}`} fill={entry.color} stroke="none" />
@@ -490,7 +503,7 @@ const CategoryPieChart = ({ transactions }) => {
                 </ResponsiveContainer>
               </div>
 
-              <div className="mt-4 mx-[-12px] bg-white/95 rounded-xl p-5 shadow-xl border border-white/20">
+              <div className="mt-4 mx-2 bg-white/95 rounded-xl p-5 shadow-xl border border-white/20">
                 <div className="space-y-3.5">
                   {categoryData.slice(0, 4).map((item, index) => (
                     <div key={index} className="flex items-center gap-3">
@@ -1241,58 +1254,55 @@ const SpendingHabitsContainer = ({ transactions }) => {
   const [selectedHabit, setSelectedHabit] = useState(habits[0]);
 
   return (
-    <div
-      className="relative rounded-[32px] overflow-hidden border border-white/40 shadow-2xl h-full flex flex-col xl:flex-row"
-      style={{
-        backgroundColor: "rgba(255, 255, 255, 0.2)",
-        backdropFilter: "blur(24px) saturate(140%)",
-        WebkitBackdropFilter: "blur(24px) saturate(140%)",
-      }}
-    >
-      {/* Decorative ambient light for the whole box */}
-      <div className="absolute -top-24 -right-24 w-64 h-64 bg-purple-500/10 rounded-full blur-[100px] pointer-events-none" />
-      <div className="absolute -bottom-24 -left-24 w-64 h-64 bg-orange-500/10 rounded-full blur-[100px] pointer-events-none" />
+    <div className="relative rounded-[32px] overflow-hidden border border-white/20 shadow-2xl h-full flex flex-col xl:flex-row bg-white/10 backdrop-blur-2xl">
+      {/* Vibrant Backdrop (Gradient Blobs) */}
+      <div className="absolute top-[-20%] left-[-20%] w-[60%] h-[60%] rounded-full bg-purple-500/20 blur-[80px]" />
+      <div className="absolute bottom-[-20%] right-[10%] w-[50%] h-[50%] rounded-full bg-orange-500/20 blur-[80px]" />
+
+      {/* Frosted Glass Texture */}
+      <div className="absolute inset-0 bg-white/5" />
 
       {/* List Column - Left Section */}
-      <div className="xl:w-[420px] flex flex-col border-r border-white/20 relative z-10 shrink-0">
+      <div className="xl:w-[420px] flex flex-col border-r border-white/10 relative z-10 shrink-0">
         <div className="p-6 pb-2">
           <div className="flex flex-col gap-1">
-            <h3 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2">
-              Spending Habits <span className="text-[13px] font-medium text-slate-500 mt-1">(Last 30 Days)</span>
+            <h3 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2 uppercase">
+              Spending Habits
             </h3>
-            <p className="text-[13px] text-slate-600 font-medium">Patterns we've noticed based on your behavior</p>
+            <p className="text-[10px] text-slate-500 font-bold uppercase tracking-tight">Pattern recognition engine</p>
           </div>
         </div>
 
-        <div className="p-5 pt-3 space-y-3.5 flex-1 overflow-y-auto">
+        <div className="p-5 pt-3 space-y-3.5 flex-1 overflow-y-auto custom-scrollbar">
           {habits.map((habit) => (
             <button
               key={habit.id}
               onClick={() => setSelectedHabit(habit)}
-              className={`w-full text-left p-4 rounded-[14px] transition-all duration-300 group border-2 ${selectedHabit?.id === habit.id
+              className={`w-full text-left p-4 rounded-2xl transition-all duration-300 group border ${selectedHabit?.id === habit.id
                 ? 'bg-white shadow-2xl border-white translate-x-1 ring-4 ring-white/20'
-                : 'bg-white/95 border-transparent hover:bg-white shadow-lg'
+                : 'bg-white/60 border-white/40 hover:bg-white/80 shadow-md'
                 }`}
             >
               <div className="flex items-start gap-4">
-                <div className="w-8 h-8 flex items-center justify-center text-xl drop-shadow-sm group-hover:scale-110 transition-transform">
+                <div className="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-xl shadow-inner border border-slate-100 group-hover:scale-110 transition-transform">
                   {habit.icon}
                 </div>
                 <div className="flex-1 min-w-0">
-                  <h4 className="font-bold text-slate-800 text-[14px] mb-1">{habit.title}</h4>
-                  <div className="flex items-center gap-x-1.5 text-[11px] whitespace-nowrap">
-                    <span className="font-black text-slate-900">
-                      {habit.count} {habit.id === 'weekend_rides' ? 'trips' : 'times'} this month
-                    </span>
-                    <span className="text-slate-400">-</span>
-                    <span className="text-slate-900 font-bold">${habit.total} total</span>
-                    <span className="text-slate-400">-</span>
-                    <span className="text-rose-500 font-bold flex items-center gap-0.5">
-                      <span className="text-sm font-black">↑</span>
-                      {typeof habit.trend === 'number' ? `+${habit.trend}% vs usual` : habit.trend}
+                  <div className="flex items-center justify-between mb-0.5">
+                    <h4 className="font-black text-slate-900 text-[13px] uppercase tracking-tight">{habit.title}</h4>
+                    <span className="text-[10px] font-black text-rose-600 flex items-center gap-0.5">
+                      <span className="text-xs">↑</span>
+                      {typeof habit.trend === 'number' ? `${habit.trend}%` : 'High'}
                     </span>
                   </div>
-                  <div className="text-[10.5px] text-slate-500 mt-2 font-medium">
+                  <div className="flex items-center gap-x-1.5 text-[11px]">
+                    <span className="font-bold text-slate-500 uppercase tracking-tighter">
+                      {habit.count} {habit.id === 'weekend_rides' ? 'trips' : 'times'}
+                    </span>
+                    <span className="text-slate-300">•</span>
+                    <span className="text-slate-900 font-black">${habit.total} total</span>
+                  </div>
+                  <div className="text-[9px] text-slate-400 mt-2 font-bold uppercase tracking-tight">
                     {habit.timeframe}
                   </div>
                 </div>
@@ -1303,9 +1313,9 @@ const SpendingHabitsContainer = ({ transactions }) => {
           <div className="pt-2 flex justify-center pb-2">
             <Button
               variant="custom"
-              className="bg-white/95 text-slate-800 font-bold text-[14px] px-10 py-3 rounded-[12px] shadow-xl border border-white/60 hover:bg-white hover:shadow-2xl transition-all group flex items-center gap-2"
+              className="bg-white/95 text-slate-900 font-black text-[12px] uppercase tracking-wider px-8 py-3 rounded-xl shadow-xl border border-white hover:bg-white hover:shadow-2xl transition-all group flex items-center gap-2"
             >
-              View Details
+              Expand Logic
               <ChevronRight className="w-4 h-4 text-slate-400 group-hover:translate-x-0.5 transition-transform" />
             </Button>
           </div>
@@ -1316,27 +1326,25 @@ const SpendingHabitsContainer = ({ transactions }) => {
       <div
         className="flex-1 flex flex-col relative z-10"
         style={{
-          background: "linear-gradient(135deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 59, 0.95))",
+          background: "linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(30, 41, 59, 0.92))",
           backdropFilter: "blur(40px)",
           WebkitBackdropFilter: "blur(40px)",
-          boxShadow: "inset 0 0 100px rgba(59, 130, 246, 0.1)"
+          boxShadow: "inset 0 0 100px rgba(59, 130, 246, 0.05)"
         }}
       >
-        <div className="p-6 h-full flex flex-col text-white">
-          <div className="flex flex-col items-center mb-6">
-            <div className="flex items-center gap-3 mb-2">
-              <span className="text-2xl drop-shadow-md">{selectedHabit.icon}</span>
-              <h2 className="text-lg font-bold tracking-tight text-white">{selectedHabit.title}</h2>
+        <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-[0.03] pointer-events-none" />
+        <div className="p-8 h-full flex flex-col text-white relative z-10">
+          <div className="flex flex-col items-center mb-10">
+            <div className="w-16 h-16 rounded-[24px] bg-white/10 flex items-center justify-center mb-4 border border-white/20 shadow-2xl backdrop-blur-md">
+              <span className="text-3xl drop-shadow-lg">{selectedHabit.icon}</span>
             </div>
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-300">
-              <span className="font-bold text-white">{selectedHabit.count} {selectedHabit.id === 'weekend_rides' ? 'trips' : 'orders'} this month</span>
-              <span className="opacity-50">•</span>
-              <span className="font-bold text-white">${selectedHabit.total} total</span>
-              <span className="opacity-50">•</span>
-              <span className="text-orange-400 font-bold flex items-center gap-0.5">
-                <span className="text-sm">↑</span>
-                {typeof selectedHabit.trend === 'number' ? `+${selectedHabit.trend}% vs usual` : selectedHabit.trend}
-              </span>
+            <h2 className="text-xl font-black tracking-tight text-white uppercase mb-2">{selectedHabit.title}</h2>
+            <div className="flex items-center gap-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+              <span className="text-white">{selectedHabit.count} occurrences</span>
+              <span className="opacity-30">•</span>
+              <span className="text-white">${selectedHabit.total} spent</span>
+              <span className="opacity-30">•</span>
+              <span className="text-orange-400">Trend +{selectedHabit.trend}%</span>
             </div>
           </div>
 
@@ -1357,8 +1365,6 @@ const SpendingHabitsContainer = ({ transactions }) => {
                 {(() => {
                   const points = [...Array(24)].map((_, i) => {
                     const x = (i / 23) * 100;
-
-                    // Logic to follow heatmap height: peak during active periods
                     let heightFactor = 0;
                     const isActive = (selectedHabit.id === 'late_night' && i > 15 && i < 23) ||
                       (selectedHabit.id === 'coffee' && i > 5 && i < 11) ||
@@ -1372,7 +1378,7 @@ const SpendingHabitsContainer = ({ transactions }) => {
                         heightFactor = 1 - dist / 4;
                       }
                     } else {
-                      heightFactor = Math.sin(i * 0.5) * 0.1; // Subtle wave for background
+                      heightFactor = Math.sin(i * 0.5) * 0.1;
                     }
 
                     const y = 65 - (Math.max(0, heightFactor) * 50);
@@ -1384,7 +1390,7 @@ const SpendingHabitsContainer = ({ transactions }) => {
                       <path
                         d={`M ${points.map(p => `${p.x}% ${p.y}%`).join(' L ')}`}
                         fill="none"
-                        stroke="rgba(255,255,255,0.3)"
+                        stroke="rgba(255,255,255,0.2)"
                         strokeWidth="1.5"
                         style={{ transition: 'all 0.8s ease-in-out' }}
                       />
@@ -1393,9 +1399,9 @@ const SpendingHabitsContainer = ({ transactions }) => {
                           key={i}
                           cx={`${p.x}%`}
                           cy={`${p.y}%`}
-                          r={3.5}
-                          fill="white"
-                          filter="url(#glow)"
+                          r={i % 3 === 0 ? 3 : 1.5}
+                          fill={i % 3 === 0 ? "white" : "rgba(255,255,255,0.4)"}
+                          filter={i % 3 === 0 ? "url(#glow)" : "none"}
                           style={{ transition: 'all 0.8s ease-in-out' }}
                         />
                       ))}
@@ -1404,71 +1410,77 @@ const SpendingHabitsContainer = ({ transactions }) => {
                 })()}
               </svg>
 
-              <div className="absolute bottom-0 left-0 right-0 border-t border-white/20 flex justify-between items-center text-[10px] font-bold text-white pt-2 px-1">
-                <span className="opacity-90">JAN</span>
-                <span className="opacity-90">12 AM</span>
+              <div className="absolute bottom-0 left-0 right-0 border-t border-white/10 flex justify-between items-center text-[10px] font-black text-white/50 pt-2 px-1 tracking-widest uppercase">
+                <span>Morning</span>
+                <span>Active Period</span>
+                <span>Night</span>
               </div>
             </div>
 
             <div className="flex flex-col items-center">
               <div className="w-full flex items-center gap-3 mb-8">
-                <div className="flex-1 h-[0.5px] bg-white/20" />
-                <span className="text-[11px] font-bold text-white uppercase tracking-widest whitespace-nowrap">Peak Times</span>
-                <div className="flex-1 h-[0.5px] bg-white/20" />
+                <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
+                <span className="text-[10px] font-black text-white uppercase tracking-[0.2em] whitespace-nowrap opacity-60">Peak Intensity</span>
+                <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
               </div>
 
               <div className="w-full">
-                <div className="flex justify-between gap-1 h-10 items-end mb-3">
+                <div className="flex justify-between gap-1.5 h-12 items-end mb-4">
                   {[...Array(14)].map((_, i) => {
                     const colors = [
-                      'rgba(71, 85, 105, 0.4)', // 6 PM
+                      'rgba(71, 85, 105, 0.4)',
                       'rgba(71, 85, 105, 0.5)',
                       'rgba(148, 163, 184, 0.6)',
                       'rgba(203, 213, 225, 0.7)',
-                      '#e2e8f0', // 8 PM
-                      '#fde68a', // Transition to yellow
+                      '#e2e8f0',
+                      '#fde68a',
                       '#fbbf24',
-                      '#f59e0b', // 9 PM Peak start
-                      '#ea580c', // Bright Orange
-                      '#c2410c', // Darker Orange
-                      '#9a3412', // Brown/Red
+                      '#f59e0b',
+                      '#ea580c',
+                      '#c2410c',
+                      '#9a3412',
                       '#7c2d12',
                       'rgba(71, 85, 105, 0.6)',
-                      'rgba(71, 85, 105, 0.4)'  // 12 AM
+                      'rgba(71, 85, 105, 0.4)'
                     ];
                     return (
                       <div
                         key={i}
-                        className={`flex-1 rounded-sm transition-all duration-700 shadow-sm`}
+                        className={`flex-1 rounded-sm transition-all duration-700 shadow-lg`}
                         style={{
-                          height: `${30 + (i > 6 && i < 11 ? 70 : Math.sin(i * 0.5) * 20 + 20)}%`,
+                          height: `${20 + (i > 6 && i < 11 ? 80 : Math.sin(i * 0.5) * 20 + 20)}%`,
                           backgroundColor: colors[i] || 'rgba(255, 255, 255, 0.1)',
-                          boxShadow: i > 6 && i < 10 ? '0 0 15px rgba(234, 88, 12, 0.4)' : 'none'
+                          boxShadow: i > 6 && i < 10 ? '0 0 20px rgba(234, 88, 12, 0.4)' : 'none'
                         }}
                       />
                     );
                   })}
                 </div>
-                <div className="flex justify-between items-center text-[10px] font-bold text-white px-1 mt-1 opacity-90">
-                  <span>6 PM</span>
-                  <span>9 PM</span>
-                  <span>12 AM</span>
+                <div className="flex justify-between items-center text-[9px] font-black text-white/40 px-1 mt-1 tracking-widest uppercase">
+                  <span>Start (6 PM)</span>
+                  <span className="text-orange-400 opacity-100">Peak Window</span>
+                  <span>End (12 AM)</span>
                 </div>
               </div>
             </div>
           </div>
 
           {/* Financial Impact Footer */}
-          <div className="mt-auto pt-6 pb-2">
-            <p className="text-[13px] text-white/80 leading-relaxed text-center max-w-[300px] mx-auto font-medium">
-              This habit made up <span className="font-bold text-white">{selectedHabit.impact}%</span> of your discretionary<br />spending this month.
-            </p>
+          <div className="mt-auto pt-8 border-t border-white/10">
+            <div className="flex items-center gap-4">
+              <div className="p-3 rounded-2xl bg-white/5 border border-white/10 shrink-0">
+                <span className="text-xl font-black text-white">{selectedHabit.impact}%</span>
+              </div>
+              <p className="text-[12px] text-white/70 leading-relaxed font-bold uppercase tracking-tight">
+                This habit represents <span className="text-white">significant discretionary leverage</span> against your monthly cash flow.
+              </p>
+            </div>
 
-            <div className="mt-8 flex justify-center gap-2">
+            <div className="mt-8 flex justify-center gap-3">
               {habits.map((h, k) => (
                 <div
                   key={k}
-                  className={`w-1.5 h-1.5 rounded-full transition-all duration-300 ${h.id === selectedHabit.id ? 'bg-white' : 'bg-white/20'}`}
+                  className={`h-1 rounded-full transition-all duration-300 ${h.id === selectedHabit.id ? 'w-8 bg-white' : 'w-2 bg-white/20'}`}
                 />
               ))}
             </div>
@@ -3049,205 +3061,218 @@ const CashFlowForecastCard = ({ transactions, apiForecast, realBalance }) => {
   const maxValue = Math.max(...forecastData.map(d => Math.max(d.value, (d.danger || 0) + (d.out || 0))), 2000) * 1.2;
 
   return (
-    <Card className="rounded-[32px] overflow-hidden border-slate-200/50 bg-white/70 backdrop-blur-xl shadow-xl shadow-slate-200/50 h-full">
-      <CardHeader className="p-6 pb-2">
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-xl font-black text-slate-800 tracking-tight">Financial Performance & Forecast</CardTitle>
-          <div className="w-10 h-10 rounded-2xl bg-blue-50 flex items-center justify-center">
-            <TrendingUp className="w-5 h-5 text-blue-600" />
+    <div className="relative rounded-[32px] h-full overflow-hidden border border-white/20 shadow-2xl bg-white/10 backdrop-blur-2xl">
+      {/* Vibrant Backdrop (Gradient Blobs) */}
+      <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-blue-500/20 blur-[80px]" />
+      <div className="absolute bottom-[-20%] right-[-20%] w-[80%] h-[80%] rounded-full bg-indigo-500/20 blur-[80px]" />
+      <div className="absolute top-[20%] right-[10%] w-[40%] h-[40%] rounded-full bg-cyan-500/20 blur-[60px]" />
+
+      {/* Frosted Glass Texture */}
+      <div className="absolute inset-0 bg-white/5" />
+      <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent pointer-events-none" />
+
+      <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
+        <CardHeader className="p-6 pb-2">
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle className="text-sm font-black text-slate-900 uppercase tracking-tight">Financial Forecast</CardTitle>
+              <p className="text-[10px] text-slate-500 font-bold uppercase tracking-tighter mt-1">Projected net cash position</p>
+            </div>
+            <div className="w-8 h-8 rounded-xl bg-blue-500/10 flex items-center justify-center border border-blue-500/20">
+              <TrendingUp className="w-4 h-4 text-blue-600" />
+            </div>
           </div>
-        </div>
-        <p className="text-[11px] text-slate-400 font-bold uppercase tracking-tight">Unified Cash Flow</p>
-      </CardHeader>
-      <CardContent className="pt-6 px-6 pb-6">
-        <div className="relative h-[250px] w-full">
-          <ResponsiveContainer width="100%" height="100%">
-            <ComposedChart data={forecastData} margin={{ top: 10, right: 10, left: 35, bottom: 65 }}>
-              <defs>
-                <linearGradient id="forecastGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.05} />
-                </linearGradient>
-                <linearGradient id="dangerGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#ef4444" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="#ef4444" stopOpacity={0.05} />
-                </linearGradient>
-                <linearGradient id="inflowGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#2dd4bf" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="#2dd4bf" stopOpacity={0.05} />
-                </linearGradient>
-                <linearGradient id="outflowGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#fb7185" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="#fb7185" stopOpacity={0.05} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-              <XAxis
-                dataKey="date"
-                ticks={xTicks}
-                axisLine={true}
-                tickLine={true}
-                stroke="#94a3b8"
-                tick={{ fill: '#64748b', fontSize: 10, fontWeight: 'bold' }}
-                tickMargin={16}
-              >
-                <Label value="Timeline" offset={-25} position="insideBottom" fill="#94a3b8" fontSize={9} fontWeight="bold" />
-              </XAxis>
-              <YAxis
-                domain={[0, maxValue]}
-                ticks={[0, Math.round(maxValue * 0.33), Math.round(maxValue * 0.66), Math.round(maxValue)]}
-                axisLine={true}
-                tickLine={true}
-                stroke="#94a3b8"
-                tick={{ fill: '#64748b', fontSize: 10, fontWeight: 'bold' }}
-                tickFormatter={(val) => `$${val.toLocaleString()}`}
-                width={65}
-              >
-                <Label value="Projected Balance ($)" angle={-90} offset={-15} position="insideLeft" style={{ textAnchor: 'middle', fill: '#94a3b8', fontSize: 9, fontWeight: 'bold' }} />
-              </YAxis>
-              <Tooltip
-                content={({ active, payload }) => {
-                  if (active && payload && payload.length) {
-                    const data = payload[0].payload;
-                    return (
-                      <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xl min-w-[180px]">
-                        <p className="text-[11px] font-black text-slate-400 uppercase mb-2">
-                          {data.date} {data.isForecast ? "(Predicted)" : "(Actual)"}
-                        </p>
-                        <div className="space-y-1.5">
-                          <div className="flex justify-between items-center">
-                            <span className="text-[10px] font-bold text-slate-500 uppercase">Balance</span>
-                            <span className="text-[11px] font-black text-blue-600">${Number(data.value).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
-                          </div>
-                          {(data.in > 0) && (
+        </CardHeader>
+        <CardContent className="pt-2 px-6 pb-6 flex-1 flex flex-col">
+          <div className="relative h-[240px] w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <ComposedChart data={forecastData} margin={{ top: 10, right: 10, left: 35, bottom: 45 }}>
+                <defs>
+                  <linearGradient id="forecastGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.05} />
+                  </linearGradient>
+                  <linearGradient id="dangerGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#ef4444" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="#ef4444" stopOpacity={0.05} />
+                  </linearGradient>
+                  <linearGradient id="inflowGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#2dd4bf" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="#2dd4bf" stopOpacity={0.05} />
+                  </linearGradient>
+                  <linearGradient id="outflowGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#fb7185" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="#fb7185" stopOpacity={0.05} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                <XAxis
+                  dataKey="date"
+                  ticks={xTicks}
+                  axisLine={true}
+                  tickLine={true}
+                  stroke="#94a3b8"
+                  tick={{ fill: '#64748b', fontSize: 10, fontWeight: 'bold' }}
+                  tickMargin={12}
+                >
+                  <Label value="Timeline" offset={-15} position="insideBottom" fill="#94a3b8" fontSize={9} fontWeight="bold" />
+                </XAxis>
+                <YAxis
+                  domain={[0, maxValue]}
+                  ticks={[0, Math.round(maxValue * 0.33), Math.round(maxValue * 0.66), Math.round(maxValue)]}
+                  axisLine={true}
+                  tickLine={true}
+                  stroke="#94a3b8"
+                  tick={{ fill: '#64748b', fontSize: 10, fontWeight: 'bold' }}
+                  tickFormatter={(val) => `$${val.toLocaleString()}`}
+                  width={65}
+                >
+                  <Label value="Projected Balance ($)" angle={-90} offset={-15} position="insideLeft" style={{ textAnchor: 'middle', fill: '#94a3b8', fontSize: 9, fontWeight: 'bold' }} />
+                </YAxis>
+                <Tooltip
+                  content={({ active, payload }) => {
+                    if (active && payload && payload.length) {
+                      const data = payload[0].payload;
+                      return (
+                        <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-xl min-w-[180px]">
+                          <p className="text-[11px] font-black text-slate-400 uppercase mb-2">
+                            {data.date} {data.isForecast ? "(Predicted)" : "(Actual)"}
+                          </p>
+                          <div className="space-y-1.5">
                             <div className="flex justify-between items-center">
-                              <span className="text-[10px] font-bold text-slate-500 uppercase">{data.isForecast ? "Predicted In" : "Actual In"}</span>
-                              <span className="text-[11px] font-black text-teal-600">+${Number(data.in).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                              <span className="text-[10px] font-bold text-slate-500 uppercase">Balance</span>
+                              <span className="text-[11px] font-black text-blue-600">${Number(data.value).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
                             </div>
-                          )}
-                          {(data.out > 0) && (
-                            <div className="flex justify-between items-center">
-                              <span className="text-[10px] font-bold text-slate-500 uppercase">{data.isForecast ? "Predicted Out" : "Actual Out"}</span>
-                              <span className="text-[11px] font-black text-rose-600">-${Number(data.out).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                            {(data.in > 0) && (
+                              <div className="flex justify-between items-center">
+                                <span className="text-[10px] font-bold text-slate-500 uppercase">{data.isForecast ? "Predicted In" : "Actual In"}</span>
+                                <span className="text-[11px] font-black text-teal-600">+${Number(data.in).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                              </div>
+                            )}
+                            {(data.out > 0) && (
+                              <div className="flex justify-between items-center">
+                                <span className="text-[10px] font-bold text-slate-500 uppercase">{data.isForecast ? "Predicted Out" : "Actual Out"}</span>
+                                <span className="text-[11px] font-black text-rose-600">-${Number(data.out).toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>
+                              </div>
+                            )}
+                          </div>
+                          {data.names && (
+                            <div className="mt-2 pt-2 border-t border-slate-100">
+                              <p className="text-[9px] font-medium text-slate-500 italic leading-tight">{data.names}</p>
                             </div>
                           )}
                         </div>
-                        {data.names && (
-                          <div className="mt-2 pt-2 border-t border-slate-100">
-                            <p className="text-[9px] font-medium text-slate-500 italic leading-tight">{data.names}</p>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  }
-                  return null;
-                }}
-              />
-              <Area
-                type="monotone"
-                dataKey="danger"
-                stackId="unavailable"
-                name="Danger Zone"
-                stroke="none"
-                fill="#ef4444"
-                fillOpacity={0.1}
-                animationDuration={0}
-              />
-              <Area
-                type="monotone"
-                dataKey="out"
-                stackId="unavailable"
-                name="out"
-                stroke="#fb7185"
-                strokeWidth={2}
-                fill="url(#outflowGradient)"
-                fillOpacity={1}
-                animationDuration={2000}
-              />
-              <Area
-                type="monotone"
-                dataKey="in"
-                name="in"
-                stroke="#2dd4bf"
-                strokeWidth={2}
-                fill="url(#inflowGradient)"
-                fillOpacity={0.8}
-                animationDuration={2000}
-              />
-              {/* Main Forecast Line */}
-              <Area
-                type="monotone"
-                dataKey="value"
-                name="Balance"
-                stroke="#3b82f6"
-                strokeWidth={3}
-                fill="url(#forecastGradient)"
-                animationDuration={2000}
-                dot={false}
-              />
-              {/* Danger Zone Reference Line & Label */}
-              <ReferenceLine
-                y={forecastData[0]?.danger || 0}
-                stroke="#ef4444"
-                strokeDasharray="3 3"
-                strokeOpacity={0.3}
-              />
-            </ComposedChart>
-          </ResponsiveContainer>
-        </div>
-
-        <div className="mt-1 pt-2 border-t border-slate-100/50">
-          <div className="grid grid-cols-2 gap-x-8 gap-y-4 mb-6">
-            <div className="flex items-center gap-2">
-              <div className="w-4 h-1.5 rounded-full bg-teal-400 shrink-0" />
-              <div className="flex flex-col min-w-0">
-                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-tight truncate">Daily In (Actual)</span>
-                <span className="text-[10px] font-black text-slate-900">${Math.round(totals.in).toLocaleString()}</span>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-4 h-1.5 rounded-full bg-rose-400 shrink-0" />
-              <div className="flex flex-col min-w-0">
-                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-tight truncate">Daily Out (Actual)</span>
-                <span className="text-[10px] font-black text-slate-900">${Math.round(totals.out).toLocaleString()}</span>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-4 h-1.5 rounded-full bg-blue-200 shrink-0" />
-              <div className="flex flex-col min-w-0">
-                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-tight truncate">Safety Floor</span>
-                <span className="text-[10px] font-black text-slate-900">${Math.round(forecastData[0]?.danger || 0).toLocaleString()}</span>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-4 h-1.5 rounded-full bg-teal-200 shrink-0" />
-              <div className="flex flex-col min-w-0">
-                <span className="text-[10px] font-bold text-slate-500 uppercase tracking-tight truncate">Est. Recurring</span>
-                <span className="text-[10px] font-black text-slate-900">${Math.round(totals.rec).toLocaleString()}</span>
-              </div>
-            </div>
+                      );
+                    }
+                    return null;
+                  }}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="danger"
+                  stackId="unavailable"
+                  name="Danger Zone"
+                  stroke="none"
+                  fill="#ef4444"
+                  fillOpacity={0.1}
+                  animationDuration={0}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="out"
+                  stackId="unavailable"
+                  name="out"
+                  stroke="#fb7185"
+                  strokeWidth={2}
+                  fill="url(#outflowGradient)"
+                  fillOpacity={1}
+                  animationDuration={2000}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="in"
+                  name="in"
+                  stroke="#2dd4bf"
+                  strokeWidth={2}
+                  fill="url(#inflowGradient)"
+                  fillOpacity={0.8}
+                  animationDuration={2000}
+                />
+                {/* Main Forecast Line */}
+                <Area
+                  type="monotone"
+                  dataKey="value"
+                  name="Balance"
+                  stroke="#3b82f6"
+                  strokeWidth={3}
+                  fill="url(#forecastGradient)"
+                  animationDuration={2000}
+                  dot={false}
+                />
+                <ReferenceLine
+                  y={forecastData[0]?.danger || 0}
+                  stroke="#ef4444"
+                  strokeDasharray="3 3"
+                  strokeOpacity={0.3}
+                />
+              </ComposedChart>
+            </ResponsiveContainer>
           </div>
 
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center">
-                  <div className="w-2 h-2 rounded-full bg-blue-600" />
+          {/* Unified White Legend & Risk Box */}
+          <div className="mt-6 mx-0 bg-white/95 rounded-xl p-5 shadow-xl border border-white/20">
+            <div className="grid grid-cols-2 gap-x-8 gap-y-4 mb-5 pb-5 border-b border-slate-100">
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full bg-teal-400 shrink-0 shadow-sm" />
+                <div className="flex flex-col min-w-0">
+                  <span className="text-[9px] font-black text-slate-400 uppercase tracking-tighter truncate leading-none mb-1">Daily Inflow</span>
+                  <span className="text-[11px] font-black text-slate-900">${Math.round(totals.in).toLocaleString()}</span>
                 </div>
-                <span className="text-[11px] font-black text-slate-800 uppercase tracking-tight">Consolidated Daily Risk</span>
               </div>
-              <span className="text-[11px] font-black text-rose-600">${Math.round(forecastData[0]?.danger + totals.out).toLocaleString()}</span>
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full bg-rose-400 shrink-0 shadow-sm" />
+                <div className="flex flex-col min-w-0">
+                  <span className="text-[9px] font-black text-slate-400 uppercase tracking-tighter truncate leading-none mb-1">Daily Outflow</span>
+                  <span className="text-[11px] font-black text-slate-900">${Math.round(totals.out).toLocaleString()}</span>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full bg-blue-200 shrink-0 shadow-sm" />
+                <div className="flex flex-col min-w-0">
+                  <span className="text-[9px] font-black text-slate-400 uppercase tracking-tighter truncate leading-none mb-1">Safety Floor</span>
+                  <span className="text-[11px] font-black text-slate-900">${Math.round(forecastData[0]?.danger || 0).toLocaleString()}</span>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-3 h-3 rounded-full bg-teal-200 shrink-0 shadow-sm" />
+                <div className="flex flex-col min-w-0">
+                  <span className="text-[9px] font-black text-slate-400 uppercase tracking-tighter truncate leading-none mb-1">Recurring</span>
+                  <span className="text-[11px] font-black text-slate-900">${Math.round(totals.rec).toLocaleString()}</span>
+                </div>
+              </div>
             </div>
-            <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden flex">
-              <div className="h-full bg-blue-400" style={{ width: `${Math.min(100, (forecastData[0]?.danger / maxValue) * 100)}%` }} />
-              <div className="h-full bg-rose-400" style={{ width: `${Math.min(100, (totals.out / maxValue) * 100)}%` }} />
-              <div className="h-full bg-teal-400" style={{ width: `${Math.min(100, (totals.in / maxValue) * 100)}%` }} />
-              <div className="h-full bg-slate-200 flex-1" />
+
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-6 h-6 rounded-full bg-rose-100 flex items-center justify-center">
+                    <div className="w-2 h-2 rounded-full bg-rose-600" />
+                  </div>
+                  <span className="text-[11px] font-black text-slate-900 uppercase tracking-tight">Daily Cash Risk</span>
+                </div>
+                <span className="text-[12px] font-black text-rose-600">${Math.round(forecastData[0]?.danger + totals.out).toLocaleString()}</span>
+              </div>
+              <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden flex">
+                <div className="h-full bg-blue-400 shadow-[inset_-1px_0_0_rgba(255,255,255,0.2)]" style={{ width: `${Math.min(100, (forecastData[0]?.danger / maxValue) * 100)}%` }} />
+                <div className="h-full bg-rose-400 shadow-[inset_-1px_0_0_rgba(255,255,255,0.2)]" style={{ width: `${Math.min(100, (totals.out / maxValue) * 100)}%` }} />
+                <div className="h-full bg-teal-400 shadow-[inset_-1px_0_0_rgba(255,255,255,0.2)]" style={{ width: `${Math.min(100, (totals.in / maxValue) * 100)}%` }} />
+                <div className="h-full bg-slate-200 flex-1" />
+              </div>
             </div>
           </div>
-        </div>
-      </CardContent>
-    </Card>
+        </CardContent>
+      </Card>
+    </div>
   );
 };
 
@@ -3260,79 +3285,93 @@ const DebtCreditUtilizationCard = () => {
   ];
 
   return (
-    <Card className="rounded-[32px] overflow-hidden border-slate-200/50 bg-white/70 backdrop-blur-xl shadow-xl shadow-slate-200/50 h-full">
-      <CardHeader className="p-6 pb-2">
-        <CardTitle className="text-base font-black text-slate-700 tracking-tight">Debt & Credit Utilization</CardTitle>
-        <p className="text-[11px] text-slate-400 font-bold uppercase tracking-tight">Current Overview</p>
-      </CardHeader>
-      <CardContent className="pt-2 px-6 pb-6">
-        <div className="space-y-6">
-          {cards.map((card, i) => (
-            <div key={i} className="space-y-2">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className={`w-2 h-2 rounded-full ${card.color}`} />
-                  <span className="text-[12px] font-black text-slate-800 tracking-tight">{card.name}</span>
-                </div>
-                <div className="text-[11px] font-bold text-slate-500 uppercase">
-                  <span className="text-slate-800 font-black">${card.current}</span> of ${card.limit.toLocaleString()}
-                </div>
-              </div>
-              <div className="relative h-2 w-full bg-slate-100 rounded-full overflow-hidden">
-                <div className={`h-full ${card.color} transition-all duration-1000`} style={{ width: `${card.pct}%` }} />
-              </div>
-              <div className="flex items-center justify-between text-[10px] font-bold text-slate-400 uppercase tracking-tighter">
-                <div className="flex items-center gap-1">
-                  <div className={`w-1 h-1 rounded-full ${card.color}`} />
-                  <span>{card.pct}%</span>
-                </div>
-                <span>Limit: ${card.subLimit}</span>
-              </div>
-            </div>
-          ))}
-        </div>
+    <div className="relative rounded-[32px] h-full overflow-hidden border border-white/20 shadow-2xl bg-white/10 backdrop-blur-2xl">
+      {/* Vibrant Backdrop (Gradient Blobs) */}
+      <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-rose-500/20 blur-[80px]" />
+      <div className="absolute bottom-[-20%] right-[-20%] w-[80%] h-[80%] rounded-full bg-orange-500/20 blur-[80px]" />
+      <div className="absolute top-[20%] right-[10%] w-[40%] h-[40%] rounded-full bg-purple-500/20 blur-[60px]" />
 
-        <div className="mt-3 pt-3 border-t border-slate-100/50">
-          <div className="bg-amber-50/50 rounded-xl p-3 border border-amber-100/50 mb-6">
-            <p className="text-xs font-bold text-slate-600 tracking-tight">
-              Attention: <span className="text-amber-700 font-black">Pay $400</span> to reduce high interest risk.
-            </p>
+      {/* Frosted Glass Texture */}
+      <div className="absolute inset-0 bg-white/5" />
+      <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent pointer-events-none" />
+
+      <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
+        <CardHeader className="p-6 pb-2">
+          <CardTitle className="text-sm font-black text-slate-900 uppercase tracking-tight">Debt & Credit Utilization</CardTitle>
+          <p className="text-[10px] text-slate-500 font-bold uppercase tracking-tighter mt-1">Real-time exposure overview</p>
+        </CardHeader>
+        <CardContent className="pt-2 px-6 pb-6 flex-1 flex flex-col">
+          <div className="space-y-6 flex-1">
+            {cards.map((card, i) => (
+              <div key={i} className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <div className={`w-2.5 h-2.5 rounded-full ${card.color} shadow-sm`} />
+                    <span className="text-[12px] font-black text-slate-900 tracking-tight">{card.name}</span>
+                  </div>
+                  <div className="text-[11px] font-bold text-slate-500 uppercase">
+                    <span className="text-slate-900 font-black">${card.current}</span> / ${card.limit.toLocaleString()}
+                  </div>
+                </div>
+                <div className="relative h-2.5 w-full bg-white/20 rounded-full overflow-hidden border border-white/10">
+                  <div className={`h-full ${card.color} transition-all duration-1000 shadow-sm`} style={{ width: `${card.pct}%` }} />
+                </div>
+                <div className="flex items-center justify-between text-[10px] font-black text-slate-900 uppercase tracking-tighter">
+                  <div className="flex items-center gap-1">
+                    <span>{card.pct}% utilization</span>
+                  </div>
+                  <span className="text-slate-500 font-bold">Limit: ${card.subLimit}</span>
+                </div>
+              </div>
+            ))}
           </div>
 
-          <div className="grid grid-cols-2 gap-4 mb-6">
-            <div className="space-y-1">
-              <div className="text-[10px] font-bold text-slate-400 uppercase">Avg. Utilization</div>
-              <div className="flex items-baseline gap-2">
-                <span className="text-base font-black text-slate-800">55%</span>
-                <span className="text-[11px] font-bold text-slate-500">$155</span>
+          {/* Unified White Legend & Summary Box */}
+          <div className="mt-6 mx-0 bg-white/95 rounded-xl p-5 shadow-xl border border-white/20">
+            <div className="bg-amber-50 rounded-lg p-3 border border-amber-200 mb-6 flex items-center gap-3">
+              <div className="w-8 h-8 rounded-full bg-amber-200 flex items-center justify-center shrink-0">
+                <span className="text-amber-700 font-black text-xs">!</span>
               </div>
+              <p className="text-[11px] font-bold text-slate-700 leading-tight">
+                Attention: <span className="text-amber-800 font-black">Pay $400</span> by EOM to reduce high interest interest risk.
+              </p>
             </div>
-            <div className="space-y-1">
-              <div className="text-[10px] font-bold text-slate-400 uppercase">Est. Interest this Month</div>
-              <div className="flex items-baseline gap-2">
-                <span className="text-base font-black text-slate-800">$280</span>
-                <span className="text-[11px] font-bold text-slate-400">$280</span>
-              </div>
-            </div>
-          </div>
 
-          <div className="flex items-center justify-between px-2">
-            <div className="flex items-center gap-2">
-              <div className="w-2 h-2 rounded-full bg-teal-400 shadow-sm" />
-              <span className="text-[10px] font-black text-slate-400 uppercase">Low</span>
+            <div className="grid grid-cols-2 gap-4 mb-6 pt-1 leading-none">
+              <div className="space-y-1.5">
+                <div className="text-[9px] font-black text-slate-400 uppercase tracking-tighter">Avg. Utilization</div>
+                <div className="flex items-baseline gap-1">
+                  <span className="text-lg font-black text-slate-900">55%</span>
+                  <span className="text-[10px] font-bold text-emerald-600">Healthy</span>
+                </div>
+              </div>
+              <div className="space-y-1.5 text-right">
+                <div className="text-[9px] font-black text-slate-400 uppercase tracking-tighter">Est. Interest</div>
+                <div className="flex items-baseline justify-end gap-1">
+                  <span className="text-lg font-black text-slate-900">$280</span>
+                  <span className="text-[10px] font-bold text-slate-400">/mo</span>
+                </div>
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <div className="w-2 h-2 rounded-full bg-amber-400 shadow-sm" />
-              <span className="text-[10px] font-black text-slate-400 uppercase">Moderate</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="w-2 h-2 rounded-full bg-rose-400 shadow-sm" />
-              <span className="text-[10px] font-black text-slate-400 uppercase">High</span>
+
+            <div className="flex items-center justify-between px-1 pt-3 border-t border-slate-100">
+              <div className="flex items-center gap-2">
+                <div className="w-2 h-2 rounded-full bg-teal-400" />
+                <span className="text-[9px] font-black text-slate-900 uppercase tracking-tighter">Low</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-2 h-2 rounded-full bg-amber-400" />
+                <span className="text-[9px] font-black text-slate-900 uppercase tracking-tighter">Moderate</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <div className="w-2 h-2 rounded-full bg-rose-400" />
+                <span className="text-[9px] font-black text-slate-900 uppercase tracking-tighter">High</span>
+              </div>
             </div>
           </div>
-        </div>
-      </CardContent>
-    </Card>
+        </CardContent>
+      </Card>
+    </div>
   );
 };
 
@@ -3421,123 +3460,137 @@ const SavingsInvestmentCard = ({ goals = [] }) => {
   }, [goals]);
 
   return (
-    <Card className="rounded-[32px] overflow-hidden border-slate-200/50 bg-white/70 backdrop-blur-xl shadow-xl shadow-slate-200/50 h-full flex flex-col">
-      <CardHeader className="p-6 pb-2">
-        <CardTitle className="text-base font-black text-slate-700 tracking-tight">Savings & Investment Contributions</CardTitle>
-        <p className="text-[11px] text-slate-400 font-bold uppercase tracking-tight">Last 12 Months</p>
-      </CardHeader>
-      <CardContent className="pt-6 px-6 pb-6 flex-1 flex flex-col">
-        <div className="relative flex-1 w-full min-h-[200px]">
-          {chartData.length > 0 ? (
-            <Chart config={chartConfig} className="h-full w-full">
-              <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                <defs>
-                  {Object.entries(chartConfig).map(([key, cfg], i) => (
-                    <linearGradient key={key} id={`grad_${key}`} x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor={cfg.color} stopOpacity={0.4} />
-                      <stop offset="95%" stopColor={cfg.color} stopOpacity={0.1} />
-                    </linearGradient>
-                  ))}
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                <XAxis
-                  dataKey="month"
-                  axisLine={true}
-                  tickLine={true}
-                  stroke="#94a3b8"
-                  tick={{ fill: '#64748b', fontSize: 10, fontWeight: 'bold' }}
-                  tickMargin={8}
-                />
-                <YAxis
-                  axisLine={true}
-                  tickLine={true}
-                  stroke="#94a3b8"
-                  tick={{ fill: '#64748b', fontSize: 10, fontWeight: 'bold' }}
-                  tickFormatter={(val) => `$${val >= 1000 ? (val / 1000).toFixed(1) + 'k' : val}`}
-                  width={35}
-                />
-                <ChartTooltip content={<ChartTooltipContent formatter={(value, name, item) => {
-                  // Find the label from config matching the key
-                  const cfg = chartConfig[name];
-                  return (
-                    <div className="flex items-center gap-2">
-                      <div className="w-2 h-2 rounded-full" style={{ background: cfg?.color }} />
-                      <span className="text-slate-500 font-medium">{cfg?.label}:</span>
-                      <span className="text-slate-900 font-bold">${Number(value || 0).toLocaleString()}</span>
-                    </div>
-                  );
-                }} />} />
+    <div className="relative rounded-[32px] h-full overflow-hidden border border-white/20 shadow-2xl bg-white/10 backdrop-blur-2xl">
+      {/* Vibrant Backdrop (Gradient Blobs) */}
+      <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-emerald-500/20 blur-[80px]" />
+      <div className="absolute bottom-[-20%] right-[-20%] w-[80%] h-[80%] rounded-full bg-blue-500/20 blur-[80px]" />
+      <div className="absolute top-[20%] right-[10%] w-[40%] h-[40%] rounded-full bg-purple-500/20 blur-[60px]" />
 
-                {Object.keys(chartConfig).map((key, index) => (
-                  <Area
-                    key={key}
-                    type="monotone"
-                    dataKey={key}
-                    stackId="1"
-                    stroke={chartConfig[key].color}
-                    fill={`url(#grad_${key})`}
-                    strokeWidth={2}
-                  />
-                ))}
-              </AreaChart>
-            </Chart>
-          ) : (
-            <div className="h-full w-full flex flex-col items-center justify-center text-slate-400">
-              <Target className="w-12 h-12 mb-2 opacity-20" />
-              <p className="text-xs font-bold uppercase tracking-widest">No Active Savings Goals</p>
-              <Button variant="link" className="text-emerald-500 text-xs mt-2">Create a Goal</Button>
+      {/* Frosted Glass Texture */}
+      <div className="absolute inset-0 bg-white/5" />
+      <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent pointer-events-none" />
+
+      <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
+        <CardHeader className="p-6 pb-2">
+          <CardTitle className="text-sm font-black text-slate-900 uppercase tracking-tight">Savings & Investment Contributions</CardTitle>
+          <p className="text-[10px] font-bold text-slate-500 uppercase tracking-tighter mt-1">Goal tracking & progress</p>
+        </CardHeader>
+        <CardContent className="pt-2 px-6 pb-6 flex-1 flex flex-col">
+          {/* 1. White Elevated Box for Graph and Goal Legend */}
+          <div className="bg-white/95 rounded-2xl p-5 shadow-xl border border-white/20">
+            <div className="relative w-full h-[200px]">
+              {chartData.length > 0 ? (
+                <Chart config={chartConfig} className="h-full w-full">
+                  <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                    <defs>
+                      {Object.entries(chartConfig).map(([key, cfg], i) => (
+                        <linearGradient key={key} id={`grad_${key}`} x1="0" y1="0" x2="0" y2="1">
+                          <stop offset="5%" stopColor={cfg.color} stopOpacity={0.4} />
+                          <stop offset="95%" stopColor={cfg.color} stopOpacity={0.1} />
+                        </linearGradient>
+                      ))}
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                    <XAxis
+                      dataKey="month"
+                      axisLine={true}
+                      tickLine={true}
+                      stroke="#94a3b8"
+                      tick={{ fill: '#64748b', fontSize: 10, fontWeight: 'bold' }}
+                      tickMargin={8}
+                    />
+                    <YAxis
+                      axisLine={true}
+                      tickLine={true}
+                      stroke="#94a3b8"
+                      tick={{ fill: '#64748b', fontSize: 10, fontWeight: 'bold' }}
+                      tickFormatter={(val) => `$${val >= 1000 ? (val / 1000).toFixed(1) + 'k' : val}`}
+                      width={35}
+                    />
+                    <ChartTooltip content={<ChartTooltipContent formatter={(value, name, item) => {
+                      const cfg = chartConfig[name];
+                      return (
+                        <div className="flex items-center gap-2">
+                          <div className="w-2 h-2 rounded-full" style={{ background: cfg?.color }} />
+                          <span className="text-slate-500 font-medium">{cfg?.label}:</span>
+                          <span className="text-slate-900 font-bold">${Number(value || 0).toLocaleString()}</span>
+                        </div>
+                      );
+                    }} />} />
+
+                    {Object.keys(chartConfig).map((key, index) => (
+                      <Area
+                        key={key}
+                        type="monotone"
+                        dataKey={key}
+                        stackId="1"
+                        stroke={chartConfig[key].color}
+                        fill={`url(#grad_${key})`}
+                        strokeWidth={2}
+                      />
+                    ))}
+                  </AreaChart>
+                </Chart>
+              ) : (
+                <div className="h-full w-full flex flex-col items-center justify-center text-slate-400">
+                  <Target className="w-12 h-12 mb-2 opacity-20" />
+                  <p className="text-xs font-bold uppercase tracking-widest">No Active Savings Goals</p>
+                  <Button variant="link" className="text-emerald-500 text-xs mt-2">Create a Goal</Button>
+                </div>
+              )}
             </div>
-          )}
-        </div>
 
-        {/* Dynamic Legend / Status */}
-        <div className="mt-4">
-          <div className="flex flex-wrap gap-4 mb-6">
-            {activeGoals.map((g, i) => (
-              <div key={i} className="flex items-center gap-1.5">
-                <div className="w-2.5 h-2.5 rounded-full shadow-sm" style={{ backgroundColor: chartConfig[`goal_${i}`]?.color }} />
-                <span className="text-[10px] font-black text-slate-400 uppercase truncate max-w-[100px]">{g.title}</span>
+            {/* Goal Legend (Inside White Box) */}
+            <div className="flex flex-wrap gap-x-4 gap-y-2 mt-4 pt-4 border-t border-slate-100">
+              {activeGoals.map((g, i) => (
+                <div key={i} className="flex items-center gap-1.5">
+                  <div className="w-2.5 h-2.5 rounded-full shadow-sm" style={{ backgroundColor: chartConfig[`goal_${i}`]?.color }} />
+                  <span className="text-[10px] font-black text-slate-900 uppercase truncate max-w-[100px]">{g.title}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* 2. Global Progress & Metrics (Outside on Glass - "As it is" but with Black Text) */}
+          <div className="mt-8 px-1">
+            <div className="grid grid-cols-2 gap-8 mb-6">
+              <div>
+                <div className="text-2xl font-black text-slate-900 tracking-tighter">${(metrics.totalSaved || 0).toLocaleString()}</div>
+                <div className="text-[10px] font-black text-slate-900 uppercase tracking-tighter">Total Saved</div>
               </div>
-            ))}
-          </div>
-
-          <div className="grid grid-cols-2 gap-8 border-t border-slate-100/50 pt-3">
-            <div>
-              <div className="text-xl font-black text-slate-900 tracking-tighter">${(metrics.totalSaved || 0).toLocaleString()}</div>
-              <div className="text-[10px] font-bold text-slate-400 uppercase">Total Saved</div>
-            </div>
-            <div>
-              <div className="text-xl font-black text-slate-900 tracking-tighter flex items-baseline gap-1">
-                ${(metrics.monthlyRate || 0).toLocaleString()}<span className="text-xs text-slate-400">/mo</span>
+              <div>
+                <div className="text-2xl font-black text-slate-900 tracking-tighter flex items-baseline gap-1">
+                  ${(metrics.monthlyRate || 0).toLocaleString()}<span className="text-xs text-slate-900/60 font-black">/mo</span>
+                </div>
+                <div className="text-[10px] font-black text-slate-900 uppercase tracking-tighter">Contribution Rate</div>
               </div>
-              <div className="text-[10px] font-bold text-slate-400 uppercase">Contribution Rate</div>
             </div>
-          </div>
 
-          {/* New: Total Goals Progress Bar */}
-          <div className="mt-6 pt-2">
-            <div className="flex justify-between items-center mb-2">
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Total Goal Progress</span>
-              <span className="text-[10px] font-bold text-slate-700">
-                {Math.round((metrics.totalSaved / (metrics.totalTarget || 1)) * 100)}%
-              </span>
-            </div>
-            <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
-              <motion.div
-                initial={{ width: 0 }}
-                animate={{ width: `${Math.min(100, (metrics.totalSaved / (metrics.totalTarget || 1)) * 100)}%` }}
-                transition={{ duration: 1, ease: "easeOut" }}
-                className="h-full bg-emerald-500 rounded-full shadow-sm"
-              />
-            </div>
-            <div className="flex justify-between mt-1.5 text-[9px] font-bold text-slate-400">
-              <span>${(metrics.totalSaved || 0).toLocaleString()}</span>
-              <span>Target: ${(metrics.totalTarget || 0).toLocaleString()}</span>
+            {/* Global Goal Progress Bar */}
+            <div className="mt-1">
+              <div className="flex justify-between items-center mb-1.5">
+                <span className="text-[10px] font-black text-slate-900 uppercase tracking-widest">Global Goal Progress</span>
+                <span className="text-[12px] font-black text-slate-900">
+                  {Math.round((metrics.totalSaved / (metrics.totalTarget || 1)) * 100)}%
+                </span>
+              </div>
+              <div className="h-2.5 w-full bg-white/20 rounded-full overflow-hidden border border-white/10 shadow-inner">
+                <motion.div
+                  initial={{ width: 0 }}
+                  animate={{ width: `${Math.min(100, (metrics.totalSaved / (metrics.totalTarget || 1)) * 100)}%` }}
+                  transition={{ duration: 1, ease: "easeOut" }}
+                  className="h-full bg-gradient-to-r from-emerald-500 to-emerald-600 rounded-full shadow-[0_0_15px_rgba(16,185,129,0.4)]"
+                />
+              </div>
+              <div className="flex justify-between mt-2 text-[10px] font-black text-slate-900 uppercase tracking-tighter">
+                <span>${(metrics.totalSaved || 0).toLocaleString()} saved</span>
+                <span>Target: ${(metrics.totalTarget || 0).toLocaleString()}</span>
+              </div>
             </div>
           </div>
-        </div>
-      </CardContent>
-    </Card>
+        </CardContent>
+      </Card>
+    </div>
   );
 };
 
@@ -3584,20 +3637,17 @@ const ScatterInsightsCard = ({ transactions }) => {
   const hasData = scatterData.length > 0;
 
   return (
-    <div
-      className="relative rounded-[32px] h-full overflow-hidden"
-      style={{
-        backgroundColor: "rgba(255, 255, 255, 0.7)",
-        backdropFilter: "blur(20px)",
-        WebkitBackdropFilter: "blur(20px)",
-        border: "1px solid rgba(255, 255, 255, 0.4)",
-        boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.025)",
-      }}
-    >
-      <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[32px] pointer-events-none" />
-      <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[32px] pointer-events-none" />
+    <div className="relative rounded-[32px] h-full overflow-hidden border border-white/20 shadow-2xl bg-white/10 backdrop-blur-2xl">
+      {/* Vibrant Backdrop (Gradient Blobs) */}
+      <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-purple-500/20 blur-[80px]" />
+      <div className="absolute bottom-[-20%] right-[-20%] w-[80%] h-[80%] rounded-full bg-blue-500/20 blur-[80px]" />
+      <div className="absolute top-[20%] right-[10%] w-[40%] h-[40%] rounded-full bg-pink-500/20 blur-[60px]" />
 
-      <Card className="relative z-10 bg-transparent shadow-none border-0 h-full">
+      {/* Frosted Glass Texture */}
+      <div className="absolute inset-0 bg-white/5" />
+      <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent pointer-events-none" />
+
+      <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
         <CardHeader className="p-6 pb-2">
           <div className="flex items-start justify-between gap-4">
             <div className="max-w-[280px]">
@@ -3646,96 +3696,99 @@ const ScatterInsightsCard = ({ transactions }) => {
             </div>
           </div>
         </CardHeader>
-        <CardContent className="p-0 pt-4 h-[420px]">
-          {viewMode === 'scatter' ? (
-            !hasData ? (
-              <div className="flex h-full items-center justify-center text-xs text-slate-400 font-bold uppercase">
-                No transaction data available.
-              </div>
-            ) : (
-              <div className="w-full h-full">
-                <Chart config={chartConfig} className="w-full h-full">
-                  <ScatterChart margin={{ top: 20, right: 45, bottom: 60, left: 35 }}>
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                    <XAxis
-                      type="number"
-                      dataKey="x"
-                      name="Days Since"
-                      stroke="#94a3b8"
-                      fontSize={10}
-                      tickLine={true}
-                      axisLine={true}
-                      tick={{ fill: '#64748b', fontWeight: 600 }}
-                      tickMargin={8}
-                    >
-                      <Label
-                        value="Days since Transaction"
-                        offset={-20}
-                        position="insideBottom"
-                        className="text-[9px] font-black uppercase tracking-tighter fill-slate-400"
-                        style={{ textAnchor: 'middle' }}
-                      />
-                    </XAxis>
-                    <YAxis
-                      type="number"
-                      dataKey="amount"
-                      name="Value"
-                      stroke="#94a3b8"
-                      fontSize={10}
-                      tickLine={true}
-                      axisLine={true}
-                      tick={{ fill: '#64748b', fontWeight: 600 }}
-                      tickFormatter={(value) => `$${value}`}
-                      tickMargin={8}
-                      dx={-5}
-                    >
-                      <Label
-                        value="Value ($)"
-                        angle={-90}
-                        position="insideLeft"
-                        offset={-10}
-                        className="text-[9px] font-black uppercase tracking-tighter fill-slate-400"
-                        style={{ textAnchor: 'middle' }}
-                      />
-                    </YAxis>
-                    <ZAxis type="number" dataKey="z" range={[50, 400]} />
-                    <ChartTooltip
-                      cursor={{ strokeDasharray: '3 3' }}
-                      content={({ active, payload }) => {
-                        if (active && payload && payload.length) {
-                          const data = payload[0].payload;
-                          return (
-                            <div className="bg-white/95 backdrop-blur-md border border-slate-200 rounded-xl p-3 shadow-2xl scale-90">
-                              <p className="font-black text-slate-900 text-xs mb-1 truncate max-w-[150px]">{data.merchant}</p>
-                              <div className="space-y-0.5 text-[10px] font-bold text-slate-500 uppercase tracking-tighter">
-                                <p>Amt: <span className="text-slate-900">${data.amount.toLocaleString()}</span></p>
-                                <p>Date: <span className="text-slate-900">{data.date}</span></p>
+        <CardContent className="px-6 pt-2 pb-6 flex-1 flex flex-col">
+          <div className="flex-1 overflow-visible">
+            {viewMode === 'scatter' ? (
+              !hasData ? (
+                <div className="flex h-full items-center justify-center text-xs text-slate-400 font-bold uppercase">
+                  No transaction data available.
+                </div>
+              ) : (
+                <div className="w-full h-[380px]">
+                  <Chart config={chartConfig} className="w-full h-full">
+                    <ScatterChart margin={{ top: 20, right: 45, bottom: 40, left: 35 }}>
+                      <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                      <XAxis
+                        type="number"
+                        dataKey="x"
+                        name="Days Since"
+                        stroke="#94a3b8"
+                        fontSize={10}
+                        tickLine={true}
+                        axisLine={true}
+                        tick={{ fill: '#64748b', fontWeight: 600 }}
+                        tickMargin={8}
+                      >
+                        <Label
+                          value="Days since Transaction"
+                          offset={-15}
+                          position="insideBottom"
+                          className="text-[9px] font-black uppercase tracking-tighter fill-slate-400"
+                          style={{ textAnchor: 'middle' }}
+                        />
+                      </XAxis>
+                      <YAxis
+                        type="number"
+                        dataKey="amount"
+                        name="Value"
+                        stroke="#94a3b8"
+                        fontSize={10}
+                        tickLine={true}
+                        axisLine={true}
+                        tick={{ fill: '#64748b', fontWeight: 600 }}
+                        tickFormatter={(value) => `$${value}`}
+                        tickMargin={8}
+                        dx={-5}
+                      >
+                        <Label
+                          value="Value ($)"
+                          angle={-90}
+                          position="insideLeft"
+                          offset={-10}
+                          className="text-[9px] font-black uppercase tracking-tighter fill-slate-400"
+                          style={{ textAnchor: 'middle' }}
+                        />
+                      </YAxis>
+                      <ZAxis type="number" dataKey="z" range={[50, 400]} />
+                      <ChartTooltip
+                        cursor={{ strokeDasharray: '3 3' }}
+                        content={({ active, payload }) => {
+                          if (active && payload && payload.length) {
+                            const data = payload[0].payload;
+                            return (
+                              <div className="bg-white/95 backdrop-blur-md border border-slate-200 rounded-xl p-3 shadow-2xl scale-90">
+                                <p className="font-black text-slate-900 text-xs mb-1 truncate max-w-[150px]">{data.merchant}</p>
+                                <div className="space-y-0.5 text-[10px] font-bold text-slate-500 uppercase tracking-tighter">
+                                  <p>Amt: <span className="text-slate-900">${data.amount.toLocaleString()}</span></p>
+                                  <p>Date: <span className="text-slate-900">{data.date}</span></p>
+                                </div>
                               </div>
-                            </div>
-                          );
-                        }
-                        return null;
-                      }}
-                    />
-                    <Scatter
-                      data={scatterData}
-                      fill="#9333ea"
-                      fillOpacity={0.6}
-                      stroke="#9333ea"
-                      strokeWidth={1}
-                    />
-                  </ScatterChart>
-                </Chart>
-              </div>
-            )
-          ) : (
-            <TopMerchantsList
-              transactions={transactions}
-              timeRange={merchantTimeRange}
-              setTimeRange={setMerchantTimeRange}
-              onViewAll={() => setShowAllMerchantsModal(true)}
-            />
-          )}
+                            );
+                          }
+                          return null;
+                        }}
+                      />
+                      <Scatter
+                        data={scatterData}
+                        fill="#9333ea"
+                        fillOpacity={0.6}
+                        stroke="#9333ea"
+                        strokeWidth={1}
+                      />
+                    </ScatterChart>
+                  </Chart>
+                </div>
+              )
+            ) : (
+              <TopMerchantsList
+                transactions={transactions}
+                timeRange={merchantTimeRange}
+                setTimeRange={setMerchantTimeRange}
+                onViewAll={() => setShowAllMerchantsModal(true)}
+              />
+            )}
+          </div>
+
         </CardContent>
       </Card>
 
@@ -4015,19 +4068,17 @@ const AdvancedInsightsToggleCard = ({ transactions }) => {
   const [insightMode, setInsightMode] = useState('velocity'); // 'velocity', 'split', or 'time'
 
   return (
-    <div
-      className="relative rounded-[32px] h-full overflow-hidden"
-      style={{
-        backgroundColor: "rgba(255, 255, 255, 0.7)",
-        backdropFilter: "blur(20px)",
-        WebkitBackdropFilter: "blur(20px)",
-        border: "1px solid rgba(255, 255, 255, 0.4)",
-        boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.025)",
-      }}
-    >
-      <div className="absolute inset-0 bg-gradient-to-br from-white/10 via-transparent to-transparent pointer-events-none" />
+    <div className="relative rounded-[32px] h-full overflow-hidden border border-white/20 shadow-2xl bg-white/10 backdrop-blur-2xl">
+      {/* Vibrant Backdrop (Gradient Blobs) */}
+      <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-blue-500/20 blur-[80px]" />
+      <div className="absolute bottom-[-20%] right-[-20%] w-[80%] h-[80%] rounded-full bg-emerald-500/20 blur-[80px]" />
+      <div className="absolute top-[20%] right-[10%] w-[40%] h-[40%] rounded-full bg-indigo-500/20 blur-[60px]" />
 
-      <Card className="relative z-10 bg-transparent shadow-none border-0 h-full">
+      {/* Frosted Glass Texture */}
+      <div className="absolute inset-0 bg-white/5" />
+      <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent pointer-events-none" />
+
+      <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
         <CardHeader className="p-6 pb-1">
           <div className="flex items-center justify-between">
             <div className="max-w-[150px]">

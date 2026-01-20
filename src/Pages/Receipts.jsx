@@ -40,7 +40,7 @@ const UnifiedReceiptSearch = ({ onSearchResults }) => {
     }
 
     const query = searchQuery.trim();
-    
+
     // If it looks like a receipt ID, open it directly
     if (isReceiptId(query)) {
       window.open(`/receipt/${encodeURIComponent(query)}`, '_blank');
@@ -50,11 +50,11 @@ const UnifiedReceiptSearch = ({ onSearchResults }) => {
     // Otherwise, search by vendor name
     setIsSearching(true);
     try {
-      const result = await ReceiptService.searchReceipts({ 
+      const result = await ReceiptService.searchReceipts({
         vendorName: query,
-        limit: 50 
+        limit: 50
       });
-      
+
       if (result.success && result.data && result.data.length > 0) {
         onSearchResults(result.data, result.message);
         toast.success(result.message || `Found ${result.data.length} receipts`);
@@ -79,53 +79,59 @@ const UnifiedReceiptSearch = ({ onSearchResults }) => {
   };
 
   return (
-    <div 
-      className="relative rounded-[24px] overflow-hidden"
-      style={{
-        backgroundColor: 'rgba(255, 255, 255, 0.5)',
-        backdropFilter: 'blur(10px)',
-        WebkitBackdropFilter: 'blur(10px)',
-        border: '1px solid rgba(255, 255, 255, 0.3)',
-        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-      }}
+    <div
+      className="relative rounded-[32px] overflow-hidden border border-white/20 shadow-xl p-6 transform transition-all duration-300 hover:shadow-2xl"
+      style={{ backgroundColor: 'rgba(255, 255, 255, 0.1)', backdropFilter: 'blur(40px)' }}
     >
-      {/* Shiny effect overlay */}
-      <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-      <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
-      
-    <Card className="relative z-10 bg-transparent shadow-none border-0">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-2xl font-medium text-gray-700 tracking-tight">
-          <Search className="w-5 h-5 text-gray-700" />
-          Search Receipts
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="flex gap-3 items-center">
-          <Input
-            placeholder="Enter receipt ID or vendor name"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            onKeyDown={onKeyDown}
-            disabled={isSearching}
-          />
-          <Button 
-            onClick={handleSearch} 
-            variant="outline"
-            className="bg-gray-100 text-gray-800 border-gray-300 hover:bg-gray-200"
-            disabled={isSearching}
-          >
-            {isSearching ? (
-              <Loader2 className="w-4 h-4 mr-2 animate-spin text-gray-500" />
-            ) : (
-              <Search className="w-4 h-4 mr-2 text-gray-500" />
-            )}
-            {isSearching ? 'Searching...' : 'Search'}
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
+      {/* Vibrant Gradient Blobs */}
+      <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
+        <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-purple-500/20 rounded-full blur-[100px]" />
+        <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-indigo-500/20 rounded-full blur-[100px]" />
+        <div className="absolute top-[40%] left-[30%] w-[40%] h-[40%] bg-blue-500/20 rounded-full blur-[100px]" />
+      </div>
+
+      {/* Frosted Glass Overlay */}
+      <div className="absolute inset-0 bg-white/5 pointer-events-none" />
+
+      <Card className="relative z-10 bg-transparent shadow-none border-0">
+        <CardHeader className="p-0 mb-5">
+          <CardTitle className="flex items-center gap-3 text-lg font-black text-slate-900 tracking-tight uppercase">
+            <div className="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center border border-slate-200 shadow-inner">
+              <Search className="w-4 h-4 text-slate-600" />
+            </div>
+            Search Receipts
+          </CardTitle>
+          <p className="mt-1 text-[10px] text-slate-500 font-bold uppercase tracking-widest">
+            Locate files by ID or vendor
+          </p>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div className="flex gap-3 items-center">
+            <div className="relative flex-1 group">
+              <Input
+                placeholder="Enter receipt ID or vendor name"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={onKeyDown}
+                disabled={isSearching}
+                className="bg-slate-50 border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 rounded-xl h-11 text-slate-900 font-medium transition-all"
+              />
+            </div>
+            <Button
+              onClick={handleSearch}
+              disabled={isSearching}
+              className="bg-slate-900 hover:bg-slate-800 text-white border-0 h-11 px-6 rounded-xl font-black uppercase text-[10px] tracking-widest transition-all shadow-lg hover:shadow-slate-900/20 active:scale-95"
+            >
+              {isSearching ? (
+                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+              ) : (
+                <Search className="w-4 h-4 mr-2" />
+              )}
+              {isSearching ? 'Searching' : 'Search'}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 };
@@ -161,72 +167,62 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
   // All hooks are now called before any conditional returns
   if (loading) {
     return (
-      <div 
-        className="relative rounded-[24px] overflow-hidden"
-        style={{
-          backgroundColor: 'rgba(255, 255, 255, 0.5)',
-          backdropFilter: 'blur(10px)',
-          WebkitBackdropFilter: 'blur(10px)',
-          border: '1px solid rgba(255, 255, 255, 0.3)',
-          boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-        }}
-      >
-        {/* Shiny effect overlay */}
-        <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-        <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
-        
-      <Card className="relative z-10 bg-transparent shadow-none border-0">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-2xl font-medium text-gray-700 tracking-tight">
-            <BarChart3 className="w-5 h-5 text-gray-700" />
-            Receipt Analytics
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="flex items-center justify-center py-8">
-            <Loader2 className="w-6 h-6 animate-spin text-indigo-600" />
-            <span className="ml-2 text-gray-600">Loading analytics...</span>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="relative rounded-[32px] overflow-hidden border border-white/20 shadow-xl bg-white/95 p-6">
+        <Card className="bg-transparent shadow-none border-0">
+          <CardHeader className="p-0 mb-6">
+            <div className="flex items-center justify-between">
+              <div className="flex flex-col">
+                <CardTitle className="flex items-center gap-3 text-lg font-black text-slate-900 tracking-tight uppercase">
+                  <div className="w-8 h-8 rounded-xl bg-indigo-50 flex items-center justify-center border border-indigo-100 shadow-inner">
+                    <BarChart3 className="w-4 h-4 text-indigo-600" />
+                  </div>
+                  Receipt Analytics
+                </CardTitle>
+                <p className="mt-1 text-[10px] text-slate-500 font-bold uppercase tracking-widest">
+                  Data extraction performance
+                </p>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="p-0">
+            <div className="flex items-center justify-center py-12">
+              <Loader2 className="w-8 h-8 animate-spin text-indigo-600" />
+              <span className="ml-3 text-sm font-bold text-slate-600 uppercase tracking-wider">Loading analytics...</span>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     );
   }
 
   if (error) {
     return (
-      <div 
-        className="relative rounded-[24px] overflow-hidden"
-        style={{
-          backgroundColor: 'rgba(255, 255, 255, 0.5)',
-          backdropFilter: 'blur(10px)',
-          WebkitBackdropFilter: 'blur(10px)',
-          border: '1px solid rgba(255, 255, 255, 0.3)',
-          boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-        }}
-      >
-        {/* Shiny effect overlay */}
-        <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-        <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
-        
-      <Card className="relative z-10 bg-transparent shadow-none border-0">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-2xl font-medium text-gray-700 tracking-tight">
-            <BarChart3 className="w-5 h-5 text-gray-700" />
-            Receipt Analytics
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="text-center py-8">
-            <p className="text-red-500 mb-4">{error}</p>
-            <Button onClick={fetchAnalytics} variant="outline">
-              Retry
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="relative rounded-[32px] overflow-hidden border border-white/20 shadow-xl bg-white/95 p-6">
+        <Card className="bg-transparent shadow-none border-0">
+          <CardHeader className="p-0 mb-6">
+            <div className="flex items-center justify-between">
+              <div className="flex flex-col">
+                <CardTitle className="flex items-center gap-3 text-lg font-black text-slate-900 tracking-tight uppercase">
+                  <div className="w-8 h-8 rounded-xl bg-red-50 flex items-center justify-center border border-red-100 shadow-inner">
+                    <BarChart3 className="w-4 h-4 text-red-600" />
+                  </div>
+                  Receipt Analytics
+                </CardTitle>
+                <p className="mt-1 text-[10px] text-slate-500 font-bold uppercase tracking-widest">
+                  System Error
+                </p>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="p-0">
+            <div className="text-center py-8">
+              <p className="text-red-500 font-bold mb-4">{error}</p>
+              <Button onClick={fetchAnalytics} className="bg-slate-900 text-white hover:bg-slate-800 rounded-xl px-6">
+                Retry Connection
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
       </div>
     );
   }
@@ -236,279 +232,153 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
   }
 
   return (
-    <div 
-      className="relative rounded-[24px] overflow-hidden"
-      style={{
-        backgroundColor: 'rgba(255, 255, 255, 0.5)',
-        backdropFilter: 'blur(10px)',
-        WebkitBackdropFilter: 'blur(10px)',
-        border: '1px solid rgba(255, 255, 255, 0.3)',
-        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-      }}
+    <div
+      className="relative rounded-[32px] overflow-hidden border border-white/20 shadow-xl p-6"
+      style={{ backgroundColor: 'rgba(255, 255, 255, 0.1)', backdropFilter: 'blur(40px)' }}
     >
-      {/* Shiny effect overlay */}
-      <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-      <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
-      
-    <Card className="relative z-10 bg-transparent shadow-none border-0">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-2xl font-medium text-gray-700 tracking-tight">
-          <BarChart3 className="w-5 h-5 text-gray-700" />
-          Receipt Analytics
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          {/* Total Receipts */}
-          <motion.div
-            whileHover={{ 
-              scale: 1.02,
-              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
-            }}
-            transition={{ 
-              duration: 0.2,
-              ease: "easeInOut"
-            }}
-            className="relative rounded-[24px] overflow-hidden"
-            style={{
-              backgroundColor: 'rgba(255, 255, 255, 0.5)',
-              backdropFilter: 'blur(10px)',
-              WebkitBackdropFilter: 'blur(10px)',
-              border: '1px solid rgba(255, 255, 255, 0.3)',
-              boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-            }}
-          >
-            {/* Shiny effect overlay */}
-            <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-            <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+      {/* Vibrant Gradient Blobs */}
+      <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
+        <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-purple-500/20 rounded-full blur-[100px]" />
+        <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-indigo-500/20 rounded-full blur-[100px]" />
+        <div className="absolute top-[40%] left-[30%] w-[40%] h-[40%] bg-blue-500/20 rounded-full blur-[100px]" />
+      </div>
 
-            <div className="relative z-10 p-4 flex items-start justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-700">Total Receipts</p>
-                <p className="text-2xl font-bold text-gray-900">{analytics.totalReceipts || 0}</p>
-              </div>
-              <FileText className="w-6 h-6 text-gray-900" />
+      {/* Frosted Glass Overlay */}
+      <div className="absolute inset-0 bg-white/5 pointer-events-none" />
+
+      <Card className="relative z-10 bg-transparent shadow-none border-0">
+        <CardHeader className="p-0 mb-6">
+          <div className="flex items-center justify-between">
+            <div className="flex flex-col">
+              <CardTitle className="flex items-center gap-3 text-lg font-black text-slate-900 tracking-tight uppercase">
+                <div className="w-8 h-8 rounded-xl bg-indigo-50 flex items-center justify-center border border-indigo-100 shadow-inner">
+                  <BarChart3 className="w-4 h-4 text-indigo-600" />
+                </div>
+                Receipt Analytics
+              </CardTitle>
+              <p className="mt-1 text-[10px] text-slate-500 font-bold uppercase tracking-widest">
+                Data extraction performance
+              </p>
             </div>
-          </motion.div>
-
-          {/* Total Amount */}
-          <motion.div
-            whileHover={{ 
-              scale: 1.02,
-              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
-            }}
-            transition={{ 
-              duration: 0.2,
-              ease: "easeInOut"
-            }}
-            className="relative rounded-[24px] overflow-hidden"
-            style={{
-              backgroundColor: 'rgba(255, 255, 255, 0.5)',
-              backdropFilter: 'blur(10px)',
-              WebkitBackdropFilter: 'blur(10px)',
-              border: '1px solid rgba(255, 255, 255, 0.3)',
-              boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-            }}
-          >
-            {/* Shiny effect overlay */}
-            <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-            <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
-
-            <div className="relative z-10 p-4 flex items-start justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-700">Total Amount</p>
-                <p className="text-2xl font-bold text-gray-900">${analytics.totalAmount || 0}</p>
-              </div>
-              <DollarSign className="w-6 h-6 text-gray-900" />
-            </div>
-          </motion.div>
-
-          {/* Average Amount */}
-          <motion.div
-            whileHover={{ 
-              scale: 1.02,
-              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
-            }}
-            transition={{ 
-              duration: 0.2,
-              ease: "easeInOut"
-            }}
-            className="relative rounded-[24px] overflow-hidden"
-            style={{
-              backgroundColor: 'rgba(255, 255, 255, 0.5)',
-              backdropFilter: 'blur(10px)',
-              WebkitBackdropFilter: 'blur(10px)',
-              border: '1px solid rgba(255, 255, 255, 0.3)',
-              boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-            }}
-          >
-            {/* Shiny effect overlay */}
-            <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-            <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
-
-            <div className="relative z-10 p-4 flex items-start justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-700">Average Amount</p>
-                <p className="text-2xl font-bold text-gray-900">${analytics.averageAmount || 0}</p>
-              </div>
-              <TrendingUp className="w-6 h-6 text-gray-900" />
-            </div>
-          </motion.div>
-
-          {/* Matched Transactions */}
-          <div 
-            className="relative rounded-[24px] overflow-hidden"
-            style={{
-              backgroundColor: 'rgba(255, 255, 255, 0.5)',
-              backdropFilter: 'blur(10px)',
-              WebkitBackdropFilter: 'blur(10px)',
-              border: '1px solid rgba(255, 255, 255, 0.3)',
-              boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-            }}
-          >
-            {/* Shiny effect overlay */}
-            <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-            <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
-
-            <div className="relative z-10 p-4 flex items-start justify-between">
-              <div>
-                <p className="text-sm font-medium text-gray-700">Matched Transactions</p>
-                <p className="text-2xl font-bold text-gray-900">{analytics.matchedTransactions || 0}</p>
-              </div>
-              <Target className="w-6 h-6 text-gray-900" />
+            <div className="flex items-center gap-2">
+              <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              <span className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Live Monitor</span>
             </div>
           </div>
-        </div>
-
-        {/* Processing Stats */}
-        <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
-          {/* Successful */}
-          <motion.div
-            whileHover={{ 
-              scale: 1.02,
-              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
-            }}
-            transition={{ 
-              duration: 0.2,
-              ease: "easeInOut"
-            }}
-            className="relative rounded-[24px] overflow-hidden"
-            style={{
-              backgroundColor: 'rgba(255, 255, 255, 0.5)',
-              backdropFilter: 'blur(10px)',
-              WebkitBackdropFilter: 'blur(10px)',
-              border: '1px solid rgba(255, 255, 255, 0.3)',
-              boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-            }}
-          >
-            {/* Shiny effect overlay */}
-            <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-            <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
-
-            <div className="relative z-10 p-4">
-            <div className="flex items-center gap-2 mb-2">
-              <CheckCircle className="w-5 h-5 text-gray-900" />
-              <span className="font-medium text-gray-900">Successful</span>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            {/* Total Receipts */}
+            <div className="group relative p-4 rounded-2xl bg-slate-50 border border-slate-100 transition-all duration-300 hover:bg-white hover:shadow-xl hover:border-slate-200">
+              <div className="flex items-start justify-between">
+                <div className="space-y-1">
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Total FileCount</p>
+                  <p className="text-2xl font-black text-slate-900 tabular-nums leading-none">{analytics.totalReceipts || 0}</p>
+                </div>
+                <div className="p-2 rounded-lg bg-white shadow-sm border border-slate-100 group-hover:bg-slate-50 transition-colors">
+                  <FileText className="w-4 h-4 text-slate-600" />
+                </div>
+              </div>
             </div>
-              <p className="text-2xl font-bold text-gray-900">
+
+            {/* Total Amount */}
+            <div className="group relative p-4 rounded-2xl bg-slate-50 border border-slate-100 transition-all duration-300 hover:bg-white hover:shadow-xl hover:border-slate-200">
+              <div className="flex items-start justify-between">
+                <div className="space-y-1">
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Gross Volume</p>
+                  <p className="text-2xl font-black text-slate-900 tabular-nums leading-none">${(analytics.totalAmount || 0).toLocaleString()}</p>
+                </div>
+                <div className="p-2 rounded-lg bg-white shadow-sm border border-slate-100 group-hover:bg-slate-50 transition-colors">
+                  <DollarSign className="w-4 h-4 text-slate-600" />
+                </div>
+              </div>
+            </div>
+
+            {/* Average Amount */}
+            <div className="group relative p-4 rounded-2xl bg-slate-50 border border-slate-100 transition-all duration-300 hover:bg-white hover:shadow-xl hover:border-slate-200">
+              <div className="flex items-start justify-between">
+                <div className="space-y-1">
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Average Value</p>
+                  <p className="text-2xl font-black text-slate-900 tabular-nums leading-none">${(analytics.averageAmount || 0).toLocaleString()}</p>
+                </div>
+                <div className="p-2 rounded-lg bg-white shadow-sm border border-slate-100 group-hover:bg-slate-50 transition-colors">
+                  <TrendingUp className="w-4 h-4 text-slate-600" />
+                </div>
+              </div>
+            </div>
+
+            {/* Matched Transactions */}
+            <div className="group relative p-4 rounded-2xl bg-slate-50 border border-slate-100 transition-all duration-300 hover:bg-white hover:shadow-xl hover:border-slate-200">
+              <div className="flex items-start justify-between">
+                <div className="space-y-1">
+                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Matched Rate</p>
+                  <p className="text-2xl font-black text-slate-900 tabular-nums leading-none">{analytics.matchedTransactions || 0}</p>
+                </div>
+                <div className="p-2 rounded-lg bg-white shadow-sm border border-slate-100 group-hover:bg-slate-50 transition-colors">
+                  <Target className="w-4 h-4 text-slate-600" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Processing Stats */}
+          <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
+            {/* Successful */}
+            <div className="p-4 rounded-2xl bg-emerald-50/50 border border-emerald-100/50 transition-all duration-300 hover:bg-emerald-50 group">
+              <div className="flex items-center gap-3 mb-2">
+                <div className="w-8 h-8 rounded-lg bg-white shadow-sm flex items-center justify-center">
+                  <CheckCircle className="w-4 h-4 text-emerald-600" />
+                </div>
+                <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Successful</span>
+              </div>
+              <p className="text-2xl font-black text-slate-900 tabular-nums leading-none">
                 {analytics.processingStats?.successful || 0}
               </p>
             </div>
-          </motion.div>
-          
-          {/* Pending */}
-          <motion.div
-            whileHover={{ 
-              scale: 1.02,
-              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
-            }}
-            transition={{ 
-              duration: 0.2,
-              ease: "easeInOut"
-            }}
-            className="relative rounded-[24px] overflow-hidden"
-            style={{
-              backgroundColor: 'rgba(255, 255, 255, 0.5)',
-              backdropFilter: 'blur(10px)',
-              WebkitBackdropFilter: 'blur(10px)',
-              border: '1px solid rgba(255, 255, 255, 0.3)',
-              boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-            }}
-          >
-            {/* Shiny effect overlay */}
-            <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-            <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
-            <div className="relative z-10 p-4">
-              <div className="flex items-center gap-2 mb-2">
-                <Loader2 className="w-5 h-5 text-gray-900" />
-                <span className="font-medium text-gray-900">Pending</span>
+            {/* Pending */}
+            <div className="p-4 rounded-2xl bg-indigo-50/50 border border-indigo-100/50 transition-all duration-300 hover:bg-indigo-50 group">
+              <div className="flex items-center gap-3 mb-2">
+                <div className="w-8 h-8 rounded-lg bg-white shadow-sm flex items-center justify-center">
+                  <Loader2 className="w-4 h-4 text-indigo-600 animate-spin" />
+                </div>
+                <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Pending</span>
               </div>
-              <p className="text-2xl font-bold text-gray-900">
+              <p className="text-2xl font-black text-slate-900 tabular-nums leading-none">
                 {analytics.processingStats?.pending || 0}
               </p>
             </div>
-          </motion.div>
-          
-          {/* Failed */}
-          <motion.div
-            whileHover={{ 
-              scale: 1.02,
-              boxShadow: "0 8px 25px rgba(0, 0, 0, 0.1)"
-            }}
-            transition={{ 
-              duration: 0.2,
-              ease: "easeInOut"
-            }}
-            className="relative rounded-[24px] overflow-hidden"
-            style={{
-              backgroundColor: 'rgba(255, 255, 255, 0.5)',
-              backdropFilter: 'blur(10px)',
-              WebkitBackdropFilter: 'blur(10px)',
-              border: '1px solid rgba(255, 255, 255, 0.3)',
-              boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-            }}
-          >
-            {/* Shiny effect overlay */}
-            <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-            <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
 
-            <div className="relative z-10 p-4">
-              <div className="flex items-center gap-2 mb-2">
-                <Trash2 className="w-5 h-5 text-gray-900" />
-                <span className="font-medium text-gray-900">Failed</span>
+            {/* Failed */}
+            <div className="p-4 rounded-2xl bg-rose-50/50 border border-rose-100/50 transition-all duration-300 hover:bg-rose-50 group">
+              <div className="flex items-center gap-3 mb-2">
+                <div className="w-8 h-8 rounded-lg bg-white shadow-sm flex items-center justify-center">
+                  <AlertTriangle className="w-4 h-4 text-rose-600" />
+                </div>
+                <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Failed</span>
               </div>
-              <p className="text-2xl font-bold text-gray-900">
+              <p className="text-2xl font-black text-slate-900 tabular-nums leading-none">
                 {analytics.processingStats?.failed || 0}
               </p>
             </div>
-          </motion.div>
-        </div>
-
-        {/* Top Merchants */}
-        {analytics.merchants && Object.keys(analytics.merchants).length > 0 && (
-          <div className="mt-6">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Top Merchants</h3>
-            <div className="space-y-2">
-              {Object.entries(analytics.merchants).map(([merchant, amount]) => (
-                <div key={merchant} className="flex items-center justify-between p-3 bg-transparent rounded-lg">
-                  <span className="font-medium text-gray-900">{merchant}</span>
-                  <span className="font-bold text-indigo-600">${amount}</span>
-                </div>
-              ))}
-            </div>
           </div>
-        )}
-      </CardContent>
-    </Card>
+
+          {/* Top Merchants */}
+          {analytics.merchants && Object.keys(analytics.merchants).length > 0 && (
+            <div className="mt-6">
+              <h3 className="text-lg font-semibold text-gray-900 mb-4">Top Merchants</h3>
+              <div className="space-y-2">
+                {Object.entries(analytics.merchants).map(([merchant, amount]) => (
+                  <div key={merchant} className="flex items-center justify-between p-3 bg-transparent rounded-lg">
+                    <span className="font-medium text-gray-900">{merchant}</span>
+                    <span className="font-bold text-indigo-600">${amount}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 };
@@ -540,21 +410,21 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
   const handleFileChange = (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    
+
     // Validate file type
     const allowedTypes = ['image/png', 'image/jpeg', 'application/pdf'];
     if (!allowedTypes.includes(file.type)) {
       toast.error('Please select a PNG, JPG, or PDF file.');
       return;
     }
-    
+
     // Validate file size (10MB limit)
     const maxSize = 10 * 1024 * 1024; // 10MB in bytes
     if (file.size > maxSize) {
       toast.error('File size must be less than 10MB.');
       return;
     }
-    
+
     setSelectedFile(file);
     setFileName(file.name);
     const url = URL.createObjectURL(file);
@@ -595,23 +465,23 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
     console.log('🔄 Starting OCR polling for receipt:', receiptId);
     let attempts = 0;
     const maxAttempts = 30; // Poll for up to 30 seconds (every 1 second)
-    
+
     const interval = setInterval(async () => {
       attempts++;
       console.log(`🔄 OCR polling attempt ${attempts}/${maxAttempts} for receipt:`, receiptId);
-      
+
       try {
         const response = await ReceiptService.getReceiptById(receiptId);
         console.log('📋 Polling response (raw):', response);
-        
+
         const receipt = response?.data || response;
         console.log('📋 Polling response (receipt):', receipt);
-        
+
         if (receipt && receipt.processingStatus === 'completed') {
           console.log('✅ OCR processing completed!', receipt);
           clearInterval(interval);
           setPollingInterval(null);
-          
+
           // Only update form if user hasn't made manual edits
           if (!hasUserEditsRef.current) {
             // Update form with extracted data
@@ -625,11 +495,11 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
               payment_method: receipt.payment_method || 'cash',
               receiptId: receipt.id
             };
-            
+
             console.log('🔄 Updating form with completed OCR data:', extractedInfo);
             setExtractedData(extractedInfo);
             setIsDataExtracted(true);
-            
+
             // Set confidence
             let confidence = 0.8;
             if (receipt.confidence !== undefined) {
@@ -638,7 +508,7 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
               confidence = receipt.ocrConfidence;
             }
             setConfidence(confidence);
-            
+
             toast.success('Data extraction completed!');
           } else {
             console.log('⚠️ User has made manual edits - preserving user changes');
@@ -666,7 +536,7 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
         }
       }
     }, 1000); // Poll every second
-    
+
     setPollingInterval(interval);
     console.log('✅ Polling interval started:', interval);
   };
@@ -687,24 +557,24 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
         currency: 'USD',
         mimeType: selectedFile.type || 'image/jpeg'
       };
-      
+
       console.log('🔄 Uploading receipt for OCR processing...');
       const response = await ReceiptService.uploadReceipt(selectedFile, metadata);
       console.log('📋 Raw upload response:', JSON.stringify(response, null, 2));
-      
+
       // Now response should be { success: true, data: {...} }
       const receipt = response?.data || {};
       console.log('📋 Extracted receipt data:', JSON.stringify(receipt, null, 2));
-      
+
       if (receipt && receipt.id) {
         console.log('📋 Processing receipt data:', receipt);
         setFileUrl(receipt.imageUrl || '');
-        
+
         // Handle both raw DB record and formatted response
         const vendorName = receipt.vendorName || receipt.vendor_name || '';
         const amount = receipt.amount || 0;
         const uploadDate = receipt.uploadDate || receipt.createdAt || receipt.created_at;
-        
+
         // Set initial extracted data from upload response
         const initialData = {
           vendor_name: vendorName,
@@ -716,15 +586,15 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
           payment_method: receipt.payment_method || 'cash',
           receiptId: receipt.id
         };
-        
+
         console.log('🔄 Setting initial extracted data:', initialData);
         setExtractedData(initialData);
-        
+
         // Check if OCR is already completed (synchronous processing)
         if (receipt.processingStatus === 'completed') {
           console.log('✅ OCR already completed synchronously');
           setIsDataExtracted(true);
-          
+
           // Set confidence
           let confidence = 0.8;
           if (receipt.confidence !== undefined) {
@@ -733,12 +603,12 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
             confidence = receipt.ocrConfidence;
           }
           setConfidence(confidence);
-          
+
           toast.success('Receipt uploaded and data extracted successfully!');
         } else {
           console.log('🔄 OCR processing in progress, starting polling...');
           toast('Receipt uploaded. Extracting data...', { icon: 'ℹ️' });
-          
+
           // Start polling for OCR completion
           pollForOCRCompletion(receipt.id);
         }
@@ -753,17 +623,17 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
 
   const saveReceipt = async () => {
     if (!extractedData) return;
-    
+
     // If we already have a receiptId, update the existing receipt
     if (extractedData.receiptId) {
       console.log('🔄 Updating existing receipt:', extractedData.receiptId);
       setIsProcessing(true);
-      
+
       try {
         const safeDate = extractedData.date && !isNaN(Date.parse(extractedData.date))
           ? extractedData.date
           : new Date().toISOString().slice(0, 10);
-        
+
         const updateData = {
           vendorName: extractedData.vendor_name,
           amount: extractedData.amount,
@@ -774,14 +644,14 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
           payment_method: extractedData.payment_method || 'cash',
           currency: 'USD'
         };
-        
+
         console.log('💾 Updating receipt with data:', updateData);
-        
+
         const response = await ReceiptService.updateReceipt(extractedData.receiptId, updateData);
 
         // Handle response - updateReceipt returns the data directly or wrapped in response.data
         const updated = response?.data || response;
-        
+
         toast.success('Receipt updated successfully!');
 
         // Reset selection so upload area shows Choose file
@@ -799,7 +669,7 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
       }
       return;
     }
-    
+
     // If no receiptId, upload as new receipt
     if (!selectedFile) return;
     setIsProcessing(true);
@@ -807,7 +677,7 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
       const safeDate = extractedData.date && !isNaN(Date.parse(extractedData.date))
         ? extractedData.date
         : new Date().toISOString().slice(0, 10);
-      
+
       const metadata = {
         vendorName: extractedData.vendor_name,
         amount: extractedData.amount,
@@ -819,12 +689,12 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
         currency: 'USD',
         mimeType: selectedFile.type || 'image/jpeg'
       };
-      
+
       console.log('💾 Saving receipt with metadata:', metadata);
       console.log('💾 Extracted data being saved:', extractedData);
-      
+
       const response = await ReceiptService.uploadReceipt(selectedFile, metadata);
-      
+
       if (response?.data) {
         onUploadSuccess(response.data);
         resetSelection();
@@ -839,190 +709,189 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
   };
 
   return (
-    <div 
-      className="relative rounded-[24px] overflow-hidden"
-      style={{
-        backgroundColor: 'rgba(255, 255, 255, 0.5)',
-        backdropFilter: 'blur(10px)',
-        WebkitBackdropFilter: 'blur(10px)',
-        border: '1px solid rgba(255, 255, 255, 0.3)',
-        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-      }}
+    <div
+      className="relative rounded-[32px] overflow-hidden border border-white/20 shadow-xl p-6"
+      style={{ backgroundColor: 'rgba(255, 255, 255, 0.1)', backdropFilter: 'blur(40px)' }}
     >
-      {/* Shiny effect overlay */}
-      <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-      <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
-      
-    <Card className="relative z-10 bg-transparent rounded-2xl shadow-none border-0">
-      <CardHeader className="pb-0">
-        <CardTitle className="flex items-center gap-3 text-2xl font-medium text-gray-700 tracking-tight">
-          <Camera className="w-6 h-6 text-gray-700" />
-          Upload Receipt
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="pt-4">
-        {!selectedFile ? (
-          <label htmlFor="receipt-upload" className="block cursor-pointer">
-            <div className="w-full">
-              <div
-                className="border-2 border-dashed border-gray-300 rounded-lg p-12 text-center bg-white min-h-[360px] w-full flex flex-col items-center justify-center"
-                style={{ borderStyle: 'dashed', borderWidth: 2, borderColor: '#cbd5e1' }}
-              >
-                <div className="p-4">
-                  <Upload className="w-16 h-16 text-gray-400" />
-                </div>
-                <div className="space-y-2">
-                  <p className="text-xl font-semibold text-gray-800">Upload Receipt</p>
-                  <p className="text-sm text-gray-500">PNG, JPG, PDF up to 10MB</p>
-                </div>
-                <div className="mt-4">
-                  <span className="inline-block">
-                    <span className="inline-flex items-center justify-center h-10 px-5 rounded-md bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-sm font-medium">Choose File</span>
-                  </span>
-                </div>
-                <input id="receipt-upload" type="file" className="hidden" onChange={handleFileChange} accept="image/png, image/jpeg, application/pdf" />
-              </div>
-            </div>
-          </label>
-        ) : (
-          <div className="space-y-6">
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-              <div>
-                <div className="text-gray-700 font-semibold mb-3">Receipt Preview</div>
-                <div className="border rounded-xl bg-gray-50 p-6">
-                  {selectedFile?.type === 'application/pdf' ? (
-                    <div className="flex flex-col items-center justify-center h-[440px] text-center">
-                      <FileText className="w-16 h-16 text-gray-400 mb-4" />
-                      <p className="text-lg font-semibold text-gray-700 mb-2">PDF Document</p>
-                      <p className="text-sm text-gray-500 mb-4">{fileName}</p>
-                      <a 
-                        href={previewUrl} 
-                        target="_blank" 
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 transition-colors"
-                      >
-                        <FileText className="w-4 h-4 mr-2" />
-                        Open PDF
-                      </a>
-                    </div>
-                  ) : (
-                    <img src={previewUrl} alt="Receipt preview" className="mx-auto max-h-[440px] object-contain" />
-                  )}
-                </div>
-              </div>
+      {/* Vibrant Gradient Blobs */}
+      <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
+        <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-purple-500/20 rounded-full blur-[100px]" />
+        <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-indigo-500/20 rounded-full blur-[100px]" />
+        <div className="absolute top-[40%] left-[30%] w-[40%] h-[40%] bg-blue-500/20 rounded-full blur-[100px]" />
+      </div>
 
-              <div>
-                <div className="flex items-center justify-between mb-3">
-                  <div className="text-gray-700 font-semibold">Extracted Data</div>
-                  {pollingInterval ? (
-                    <Badge className="bg-blue-100 text-blue-800">
-                      <Loader2 className="w-3 h-3 mr-1 animate-spin" />
-                      Extracting...
-                    </Badge>
-                  ) : confidence != null ? (
-                    <Badge className="bg-yellow-100 text-gray-800">{Math.round((confidence || 0.8) * 100)}% Confidence</Badge>
-                  ) : null}
-                </div>
+      {/* Frosted Glass Overlay */}
+      <div className="absolute inset-0 bg-white/5 pointer-events-none" />
 
-                <div className="space-y-5">
+      <Card className="relative z-10 bg-transparent rounded-2xl shadow-none border-0">
+        <CardHeader className="pb-0">
+          <CardTitle className="flex items-center gap-3 text-2xl font-medium text-gray-700 tracking-tight">
+            <Camera className="w-6 h-6 text-gray-700" />
+            Upload Receipt
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="pt-4">
+          {!selectedFile ? (
+            <label htmlFor="receipt-upload" className="block cursor-pointer">
+              <div className="w-full">
+                <div
+                  className="border-2 border-dashed border-gray-300 rounded-lg p-12 text-center bg-white min-h-[360px] w-full flex flex-col items-center justify-center"
+                  style={{ borderStyle: 'dashed', borderWidth: 2, borderColor: '#cbd5e1' }}
+                >
+                  <div className="p-4">
+                    <Upload className="w-16 h-16 text-gray-400" />
+                  </div>
                   <div className="space-y-2">
-                    <Label>Vendor</Label>
-                    <Input
-                      value={extractedData?.vendor_name || ''}
-                      onChange={(e) => handleFormFieldChange('vendor_name', e.target.value)}
-                      className="bg-gray-100 border-gray-200 focus:border-gray-200 focus:ring-0"
-                    />
+                    <p className="text-xl font-semibold text-gray-800">Upload Receipt</p>
+                    <p className="text-sm text-gray-500">PNG, JPG, PDF up to 10MB</p>
+                  </div>
+                  <div className="mt-4">
+                    <span className="inline-block">
+                      <span className="inline-flex items-center justify-center h-10 px-5 rounded-md bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white text-sm font-medium">Choose File</span>
+                    </span>
+                  </div>
+                  <input id="receipt-upload" type="file" className="hidden" onChange={handleFileChange} accept="image/png, image/jpeg, application/pdf" />
+                </div>
+              </div>
+            </label>
+          ) : (
+            <div className="space-y-6">
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <div>
+                  <div className="text-gray-700 font-semibold mb-3">Receipt Preview</div>
+                  <div className="border rounded-xl bg-gray-50 p-6">
+                    {selectedFile?.type === 'application/pdf' ? (
+                      <div className="flex flex-col items-center justify-center h-[440px] text-center">
+                        <FileText className="w-16 h-16 text-gray-400 mb-4" />
+                        <p className="text-lg font-semibold text-gray-700 mb-2">PDF Document</p>
+                        <p className="text-sm text-gray-500 mb-4">{fileName}</p>
+                        <a
+                          href={previewUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 transition-colors"
+                        >
+                          <FileText className="w-4 h-4 mr-2" />
+                          Open PDF
+                        </a>
+                      </div>
+                    ) : (
+                      <img src={previewUrl} alt="Receipt preview" className="mx-auto max-h-[440px] object-contain" />
+                    )}
+                  </div>
+                </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="text-gray-700 font-semibold">Extracted Data</div>
+                    {pollingInterval ? (
+                      <Badge className="bg-blue-100 text-blue-800">
+                        <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                        Extracting...
+                      </Badge>
+                    ) : confidence != null ? (
+                      <Badge className="bg-yellow-100 text-gray-800">{Math.round((confidence || 0.8) * 100)}% Confidence</Badge>
+                    ) : null}
                   </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div className="space-y-5">
                     <div className="space-y-2">
-                      <Label>Amount ($)</Label>
+                      <Label>Vendor</Label>
                       <Input
-                        type="number"
-                        value={extractedData?.amount ?? 0}
-                        onChange={(e) => handleFormFieldChange('amount', parseFloat(e.target.value || '0'))}
+                        value={extractedData?.vendor_name || ''}
+                        onChange={(e) => handleFormFieldChange('vendor_name', e.target.value)}
                         className="bg-gray-100 border-gray-200 focus:border-gray-200 focus:ring-0"
                       />
                     </div>
-                    <div className="space-y-2">
-                      <Label>Date</Label>
-                      <DatePicker
-                        value={extractedData?.date || ''}
-                        onChange={(val) => handleFormFieldChange('date', val)}
-                        placeholder="Select date"
-                        className="bg-gray-100 border-gray-200 focus:border-gray-200 focus:ring-0"
-                      />
-                    </div>
-                  </div>
 
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    <div className="space-y-2">
-                      <Label>Category</Label>
-                      <Select
-                        value={extractedData?.category || 'other'}
-                        onValueChange={(v) => handleFormFieldChange('category', v)}
-                      >
-                        <SelectTrigger className="bg-gray-100 border-gray-200 focus:!ring-0 focus:!outline-none">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {['other','food','transport','entertainment','bills','shopping','health','education'].map((c) => (
-                            <SelectItem key={c} value={c}>{c.charAt(0).toUpperCase() + c.slice(1)}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label>Amount ($)</Label>
+                        <Input
+                          type="number"
+                          value={extractedData?.amount ?? 0}
+                          onChange={(e) => handleFormFieldChange('amount', parseFloat(e.target.value || '0'))}
+                          className="bg-gray-100 border-gray-200 focus:border-gray-200 focus:ring-0"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Date</Label>
+                        <DatePicker
+                          value={extractedData?.date || ''}
+                          onChange={(val) => handleFormFieldChange('date', val)}
+                          placeholder="Select date"
+                          className="bg-gray-100 border-gray-200 focus:border-gray-200 focus:ring-0"
+                        />
+                      </div>
                     </div>
-                    <div className="space-y-2">
-                      <Label>Payment Method</Label>
-                      <Select
-                        value={extractedData?.payment_method || 'cash'}
-                        onValueChange={(v) => handleFormFieldChange('payment_method', v)}
-                      >
-                        <SelectTrigger className="bg-gray-100 border-gray-200 focus:!ring-0 focus:!outline-none">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {['cash','card','digital'].map((m) => (
-                            <SelectItem key={m} value={m}>{m.charAt(0).toUpperCase() + m.slice(1)}</SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label>Category</Label>
+                        <Select
+                          value={extractedData?.category || 'other'}
+                          onValueChange={(v) => handleFormFieldChange('category', v)}
+                        >
+                          <SelectTrigger className="bg-gray-100 border-gray-200 focus:!ring-0 focus:!outline-none">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {['other', 'food', 'transport', 'entertainment', 'bills', 'shopping', 'health', 'education'].map((c) => (
+                              <SelectItem key={c} value={c}>{c.charAt(0).toUpperCase() + c.slice(1)}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                      <div className="space-y-2">
+                        <Label>Payment Method</Label>
+                        <Select
+                          value={extractedData?.payment_method || 'cash'}
+                          onValueChange={(v) => handleFormFieldChange('payment_method', v)}
+                        >
+                          <SelectTrigger className="bg-gray-100 border-gray-200 focus:!ring-0 focus:!outline-none">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {['cash', 'card', 'digital'].map((m) => (
+                              <SelectItem key={m} value={m}>{m.charAt(0).toUpperCase() + m.slice(1)}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
                     </div>
                   </div>
                 </div>
               </div>
-            </div>
 
-            <div className="flex items-center gap-4">
-              <Button 
-                onClick={extractData} 
-                disabled={isProcessing || isDataExtracted || pollingInterval} 
-                variant="secondary" 
-                className="bg-gray-200 hover:bg-gray-300 text-gray-900"
-              >
-                {isProcessing && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                {pollingInterval && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                {isDataExtracted ? 'Data Extracted' : 
-                 pollingInterval ? 'Extracting...' : 
-                 'Extract Data'}
-              </Button>
-              <Button type="button" onClick={resetSelection} variant="secondary" className="bg-gray-200 hover:bg-gray-300 text-gray-900">
-                Cancel
-              </Button>
-              <Button 
-                onClick={saveReceipt} 
-                disabled={isProcessing || !selectedFile} 
-                variant="secondary" 
-                className="bg-gray-200 hover:bg-gray-300 text-gray-900 ml-auto"
-              >
-                {isDataExtracted ? 'Update Receipt' : 'Save Receipt & Create Transaction'}
-              </Button>
+              <div className="flex items-center gap-4">
+                <Button
+                  onClick={extractData}
+                  disabled={isProcessing || isDataExtracted || pollingInterval}
+                  variant="secondary"
+                  className="bg-gray-200 hover:bg-gray-300 text-gray-900"
+                >
+                  {isProcessing && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                  {pollingInterval && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+                  {isDataExtracted ? 'Data Extracted' :
+                    pollingInterval ? 'Extracting...' :
+                      'Extract Data'}
+                </Button>
+                <Button type="button" onClick={resetSelection} variant="secondary" className="bg-gray-200 hover:bg-gray-300 text-gray-900">
+                  Cancel
+                </Button>
+                <Button
+                  onClick={saveReceipt}
+                  disabled={isProcessing || !selectedFile}
+                  variant="secondary"
+                  className="bg-gray-200 hover:bg-gray-300 text-gray-900 ml-auto"
+                >
+                  {isDataExtracted ? 'Update Receipt' : 'Save Receipt & Create Transaction'}
+                </Button>
+              </div>
             </div>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 };
@@ -1030,10 +899,10 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
 export default function ReceiptsPage() {
   // Get authentication state from AuthContext
   const { user, isAuthenticated, loading: authLoading } = useAuth();
-  
+
   // Add error boundary state
   const [hasError, setHasError] = useState(false);
-  
+
   // Search state management
   const [searchResults, setSearchResults] = useState([]);
   const [isSearchMode, setIsSearchMode] = useState(false);
@@ -1041,32 +910,32 @@ export default function ReceiptsPage() {
   const [tempReceipts, setTempReceipts] = useState(null);
   const [lastUpdatedReceiptId, setLastUpdatedReceiptId] = useState(null);
   const [analyticsRefreshKey, setAnalyticsRefreshKey] = useState(0);
-  
+
   // Delete confirmation dialog state
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [receiptToDelete, setReceiptToDelete] = useState(null);
   const [isDeleting, setIsDeleting] = useState(false);
-  
-  
+
+
   // Use the hook for backend integration - call unconditionally at top level
-  const receiptsHookData = useReceipts({ 
+  const receiptsHookData = useReceipts({
     limit: 10, // 10 receipts per page as requested
     page: 1
   }, isAuthenticated);
 
   // Safely destructure with fallbacks
-  const { 
-    receipts = [], 
+  const {
+    receipts = [],
     allReceipts = [], // Get all receipts for total count
-    loading: receiptsLoading = false, 
-    error: receiptsError = null, 
-    uploadReceipt = () => Promise.resolve(), 
+    loading: receiptsLoading = false,
+    error: receiptsError = null,
+    uploadReceipt = () => Promise.resolve(),
     refetch = () => Promise.resolve(),
     // Pagination state and functions
     currentPage = 1,
     totalPages = 1,
-    goToNextPage = () => {},
-    goToPrevPage = () => {},
+    goToNextPage = () => { },
+    goToPrevPage = () => { },
     hasNextPage = false,
     hasPrevPage = false
   } = receiptsHookData || {};
@@ -1084,11 +953,11 @@ export default function ReceiptsPage() {
     if (receiptsError) {
       console.error('❌ Receipts error detected:', receiptsError);
       // Only set hasError for critical errors, not for search or network issues
-      if (receiptsError.message?.includes('Authentication failed') || 
-          receiptsError.message?.includes('401') || 
-          receiptsError?.status === 401 ||
-          receiptsError.message?.includes('500') ||
-          receiptsError?.status === 500) {
+      if (receiptsError.message?.includes('Authentication failed') ||
+        receiptsError.message?.includes('401') ||
+        receiptsError?.status === 401 ||
+        receiptsError.message?.includes('500') ||
+        receiptsError?.status === 500) {
         setHasError(true);
       } else {
         // For other errors (like 404, network issues), don't trigger error boundary
@@ -1115,7 +984,7 @@ export default function ReceiptsPage() {
       hasError,
       receipts: receipts?.slice(0, 2) // Log first 2 receipts for debugging
     });
-    
+
     // Log detailed receipt data for debugging
     if (receipts && receipts.length > 0) {
       console.log('📋 First receipt detailed data:', receipts[0]);
@@ -1149,7 +1018,7 @@ export default function ReceiptsPage() {
   // Listen for receipt update events from ReceiptViewer or other components
   useEffect(() => {
     let lastTriggerTime = 0;
-    
+
     const handleReceiptUpdate = (event) => {
       console.log('🔄 Receipt updated event received:', event.detail);
       const now = Date.now();
@@ -1159,7 +1028,7 @@ export default function ReceiptsPage() {
         return;
       }
       lastTriggerTime = now;
-      
+
       if (isAuthenticated && !authLoading) {
         console.log('✅ Triggering receipts list refresh...');
         // Clear temp receipts to show fresh data
@@ -1186,7 +1055,7 @@ export default function ReceiptsPage() {
     window.addEventListener('receiptUpdated', handleReceiptUpdate, true);
     // Listen for storage events (cross-tab communication)
     window.addEventListener('storage', handleStorageChange);
-    
+
     // Also check localStorage periodically for same-tab updates (more aggressive)
     const checkInterval = setInterval(() => {
       const trigger = localStorage.getItem('receipts_refresh_trigger');
@@ -1227,7 +1096,7 @@ export default function ReceiptsPage() {
     if (receiptsError) {
       console.error('❌ Receipts Error:', receiptsError.message);
       console.error('❌ Status:', receiptsError?.status || 'No status');
-      
+
       // Check for different types of errors
       if (receiptsError.message?.includes('Authentication failed') || receiptsError.message?.includes('401') || receiptsError?.status === 401) {
         toast.error('Authentication expired. Please refresh the page or log in again.');
@@ -1319,7 +1188,7 @@ export default function ReceiptsPage() {
   const onDeleteClick = (e, receipt) => {
     e.stopPropagation();
     if (!receipt?.id) return;
-    
+
     // Open the delete confirmation dialog
     setReceiptToDelete(receipt);
     setDeleteDialogOpen(true);
@@ -1327,7 +1196,7 @@ export default function ReceiptsPage() {
 
   const handleDeleteConfirm = async () => {
     if (!receiptToDelete?.id) return;
-    
+
     setIsDeleting(true);
     try {
       const res = await ReceiptService.deleteReceipt(receiptToDelete.id);
@@ -1338,7 +1207,7 @@ export default function ReceiptsPage() {
       await refetch();
       // Refresh analytics without page reload
       setAnalyticsRefreshKey(k => k + 1);
-      
+
       // Close dialog and reset state
       setDeleteDialogOpen(false);
       setReceiptToDelete(null);
@@ -1380,22 +1249,17 @@ export default function ReceiptsPage() {
 
   return (
     <PageWrapper contentClassName="space-y-6 w-full">
-        {/* Page Header */}
-        <div>
-          <h1 className="text-lg font-bold text-gray-900 mb-1">Receipt Capture</h1>
-          <p className="text-gray-600 text-sm mb-0">
-            Upload and manage your receipts with AI-powered extraction
-          </p>
-        </div>
+      {/* Page Header */}
+      <div>
+        <h1 className="text-lg font-bold text-gray-900 mb-1">Receipt Capture</h1>
+        <p className="text-gray-600 text-sm mb-0">
+          Upload and manage your receipts with AI-powered extraction
+        </p>
+      </div>
 
-        {/* Receipts Page Content Container */}
-        <div 
-          className="rounded-[24px] border border-gray-200 p-6 shadow-sm"
-          style={{
-            backgroundColor: 'rgba(107, 114, 128, 0.05)' // Grey with 5% opacity
-          }}
-        >
-          <div className="space-y-6">
+      {/* Receipts Page Content Container */}
+      {/* Receipts Page Content Container */}
+      <div className="space-y-6">
         {/* Unified search for both receipt ID and vendor name */}
         <UnifiedReceiptSearch onSearchResults={handleSearchResults} />
 
@@ -1404,336 +1268,335 @@ export default function ReceiptsPage() {
 
         <ReceiptUploader onUploadSuccess={handleReceiptSaved} />
 
-            <div 
-              className="relative rounded-[24px] overflow-hidden"
-              style={{
-                backgroundColor: 'rgba(255, 255, 255, 0.5)',
-                backdropFilter: 'blur(10px)',
-                WebkitBackdropFilter: 'blur(10px)',
-                border: '1px solid rgba(255, 255, 255, 0.3)',
-                boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-              }}
-            >
-          {/* Shiny effect overlay */}
-          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
-          
-        <Card className="relative z-10 bg-transparent shadow-none border-0">
-          <CardHeader>
-            <CardTitle className="flex items-center justify-between text-2xl font-medium text-gray-700 tracking-tight">
-              <div className="flex items-center gap-3">
-                <FileText className="w-5 h-5 text-gray-700" />
-                {isSearchMode ? 'Search Results' : 'Recent Receipts'}
-                {isSearchMode && (
-                  <Button 
-                    onClick={clearSearch} 
-                    variant="outline" 
-                    size="sm"
-                    className="ml-2"
-                  >
-                    Clear Search
-                  </Button>
-                )}
-              </div>
-              {isSearchMode ? (
-                <div className="text-sm text-gray-500">
-                  {searchResults.length} results • {searchMessage}
-                </div>
-              ) : (
-                allReceipts && allReceipts.length > 0 && (
-                <div className="text-sm text-gray-500">
-                  Page {currentPage} of {totalPages} • {allReceipts.length} receipts
-                </div>
-                )
-              )}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2.5">
-              {isSearchMode ? (
-                // Display search results
-                searchResults.length === 0 ? (
-                  <div className="text-center py-8">
-                    <p className="text-gray-500 mb-4">No receipts found matching your search.</p>
-                    <p className="text-sm text-gray-400">Try a different vendor name or check your spelling.</p>
-                  </div>
-                ) : (
-                  <AnimatePresence>
-                    {searchResults.map(receipt => (
-                      <motion.div
-                        key={receipt.id}
-                        initial={{ opacity: 0, y: 20 }}
-                        animate={{ opacity: 1, y: 0 }}
-                        exit={{ opacity: 0 }}
-                        className="flex items-center justify-between p-2.5 border rounded-lg hover:bg-slate-50 cursor-pointer transition-colors"
-                        onClick={() => handleReceiptClick(receipt)}
+        <div
+          className="relative rounded-[32px] overflow-hidden border border-white/20 shadow-xl p-6"
+          style={{ backgroundColor: 'rgba(255, 255, 255, 0.1)', backdropFilter: 'blur(40px)' }}
+        >
+          {/* Vibrant Gradient Blobs */}
+          <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
+            <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-purple-500/20 rounded-full blur-[100px]" />
+            <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-indigo-500/20 rounded-full blur-[100px]" />
+            <div className="absolute top-[40%] left-[30%] w-[40%] h-[40%] bg-blue-500/20 rounded-full blur-[100px]" />
+          </div>
+
+          {/* Frosted Glass Overlay */}
+          <div className="absolute inset-0 bg-white/5 pointer-events-none" />
+
+          <div className="relative z-10">
+            <Card className="bg-transparent shadow-none border-0">
+              <CardHeader>
+                <CardTitle className="flex items-center justify-between text-2xl font-medium text-gray-700 tracking-tight">
+                  <div className="flex items-center gap-3">
+                    <FileText className="w-5 h-5 text-gray-700" />
+                    {isSearchMode ? 'Search Results' : 'Recent Receipts'}
+                    {isSearchMode && (
+                      <Button
+                        onClick={clearSearch}
+                        variant="outline"
+                        size="sm"
+                        className="ml-2"
                       >
-                        <div className="flex items-center gap-3">
-                          <div className="p-2 bg-slate-100 rounded-lg">
-                            <FileText className="w-4 h-4 text-gray-600" />
-                          </div>
-                          <div className="flex-1">
-                            <div className="flex items-center gap-2 mb-0.5">
-                              <h3 className="font-medium text-gray-900">{receipt.vendorName || 'Unknown Vendor'}</h3>
-                              <Badge variant={receipt.processingStatus === 'completed' ? 'default' : 'secondary'}>
-                                {receipt.processingStatus || 'pending'}
-                              </Badge>
-                            </div>
-                            <div className="flex items-center gap-3 text-sm text-gray-500">
-                              <span className="flex items-center gap-1">
-                                <DollarSign className="w-3.5 h-3.5" />
-                                ${receipt.amount || '0.00'} {receipt.currency || 'USD'}
-                              </span>
-                              <span className="flex items-center gap-1">
-                                <Calendar className="w-3.5 h-3.5" />
-                                {receipt.uploadDate ? format(new Date(receipt.uploadDate), 'MMM dd, yyyy') : 'Unknown date'}
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-1.5">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={(e) => handleReceiptOpen(e, receipt)}
-                            className="text-gray-500 hover:text-gray-700"
-                          >
-                            <Download className="w-3.5 h-3.5" />
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={(e) => onDeleteClick(e, receipt)}
-                            className="text-red-500 hover:text-red-700"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </Button>
-                        </div>
-                      </motion.div>
-                    ))}
-                  </AnimatePresence>
-                )
-              ) : receiptsLoading ? (
-                <SkeletonList rows={6} />
-              ) : receiptsError ? (
-                <div className="text-center py-8">
-                  <div className="text-red-500 mb-4">
-                    <FileText className="w-12 h-12 mx-auto" />
+                        Clear Search
+                      </Button>
+                    )}
                   </div>
-                  <p className="text-gray-600 mb-4">Failed to load receipts</p>
-                  <Button onClick={refetch} variant="outline">
-                    Retry
-                  </Button>
-                </div>
-              ) : !(tempReceipts || receipts)?.length ? (
-                <div className="text-center py-8">
-                  <p className="text-gray-500 mb-4">No receipts processed yet.</p>
-                  <p className="text-sm text-gray-400">Upload your first receipt to get started!</p>
-                </div>
-              ) : (
-                <AnimatePresence>
-                  {(tempReceipts || receipts).map(receipt => (
-                    <motion.div
-                      key={receipt.id}
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      exit={{ opacity: 0 }}
-                      className="flex items-center justify-between p-2.5 border rounded-lg hover:bg-slate-50 cursor-pointer transition-colors"
-                      onClick={() => handleReceiptClick(receipt)}
-                    >
-                      <div className="flex items-center gap-3">
-                        <div className="p-2 bg-slate-100 rounded-lg">
-                          <FileText className="w-4 h-4 text-gray-600" />
-                        </div>
-                        <div className="flex items-center gap-3 text-sm">
-                          <span className="text-gray-500">{receipt.currency || 'USD'}</span>
-                          {(receipt.amount ?? 0) > 0 && (
-                            <span className="text-gray-900 font-semibold">{(receipt.amount).toFixed(2)}</span>
-                          )}
-                          {receipt.taxAmount > 0 && (
-                            <>
-                              <span className="text-gray-400">|</span>
-                              <span className="text-xs text-gray-500">Tax: {(receipt.taxAmount).toFixed(2)}</span>
-                            </>
-                          )}
-                          {receipt.tipAmount > 0 && (
-                            <>
-                              <span className="text-gray-400">|</span>
-                              <span className="text-xs text-gray-500">Tip: {(receipt.tipAmount).toFixed(2)}</span>
-                            </>
-                          )}
-                          <span className="text-gray-400">|</span>
-                          <span className="text-gray-600 line-clamp-1 max-w-[26ch]">{receipt.vendorName || 'Unknown Vendor'}</span>
-                          <span className="text-gray-400">|</span>
-                          <span className="text-gray-600">{(() => { const d = new Date(receipt.date); return isNaN(d.getTime()) ? '-' : format(d, 'MMM d, yyyy'); })()}</span>
-                          <span className="text-gray-400">|</span>
-                          <span className="text-gray-600 capitalize">
-                            {receipt.payment_method || 'cash'}
-                          </span>
-                          <span className="text-gray-400">|</span>
-                          <span className="text-gray-600 capitalize">
-                            {receipt.category || 'other'}
-                          </span>
-                        </div>
+                  {isSearchMode ? (
+                    <div className="text-sm text-gray-500">
+                      {searchResults.length} results • {searchMessage}
+                    </div>
+                  ) : (
+                    allReceipts && allReceipts.length > 0 && (
+                      <div className="text-sm text-gray-500">
+                        Page {currentPage} of {totalPages} • {allReceipts.length} receipts
                       </div>
-                      <div className="flex items-center gap-2">
-                        <span className={`text-sm rounded-full px-3 py-1 ${
-                          receipt.processingStatus === 'completed' ? 'bg-green-100 text-green-800' :
-                          receipt.processingStatus === 'processing' ? 'bg-blue-100 text-blue-800' :
-                          receipt.processingStatus === 'failed' ? 'bg-red-100 text-red-800' :
-                          receipt.processingStatus === 'reviewed' ? 'bg-purple-100 text-purple-800' :
-                          'bg-yellow-100 text-yellow-800'
-                        }`}>
-                          {receipt.processingStatus || 'pending'}
-                        </span>
-                        {receipt.imageUrl && (
-                          <button
-                            onClick={(e) => handleReceiptOpen(e, receipt)}
-                            className="p-1 hover:bg-gray-100 rounded transition-colors"
-                            title="Open Receipt"
+                    )
+                  )}
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-2.5">
+                  {isSearchMode ? (
+                    // Display search results
+                    searchResults.length === 0 ? (
+                      <div className="text-center py-8">
+                        <p className="text-gray-500 mb-4">No receipts found matching your search.</p>
+                        <p className="text-sm text-gray-400">Try a different vendor name or check your spelling.</p>
+                      </div>
+                    ) : (
+                      <AnimatePresence>
+                        {searchResults.map(receipt => (
+                          <motion.div
+                            key={receipt.id}
+                            initial={{ opacity: 0, y: 20 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            exit={{ opacity: 0 }}
+                            className="flex items-center justify-between p-2.5 border rounded-lg hover:bg-white/50 cursor-pointer transition-colors"
+                            onClick={() => handleReceiptClick(receipt)}
                           >
-                  <FileText className="w-3.5 h-3.5 text-gray-500 hover:text-gray-700" />
-                          </button>
-                        )}
-                        <button
-                          onClick={(e) => onDeleteClick(e, receipt)}
-                          className="p-1 hover:bg-red-50 rounded transition-colors"
-                          title="Delete Receipt"
-                        >
-                          <Trash2 className="w-3.5 h-3.5 text-red-500 hover:text-red-600" />
-                        </button>
+                            <div className="flex items-center gap-3">
+                              <div className="p-2 bg-slate-100 rounded-lg">
+                                <FileText className="w-4 h-4 text-gray-600" />
+                              </div>
+                              <div className="flex-1">
+                                <div className="flex items-center gap-2 mb-0.5">
+                                  <h3 className="font-medium text-gray-900">{receipt.vendorName || 'Unknown Vendor'}</h3>
+                                  <Badge variant={receipt.processingStatus === 'completed' ? 'default' : 'secondary'}>
+                                    {receipt.processingStatus || 'pending'}
+                                  </Badge>
+                                </div>
+                                <div className="flex items-center gap-3 text-sm text-gray-500">
+                                  <span className="flex items-center gap-1">
+                                    <DollarSign className="w-3.5 h-3.5" />
+                                    ${receipt.amount || '0.00'} {receipt.currency || 'USD'}
+                                  </span>
+                                  <span className="flex items-center gap-1">
+                                    <Calendar className="w-3.5 h-3.5" />
+                                    {receipt.uploadDate ? format(new Date(receipt.uploadDate), 'MMM dd, yyyy') : 'Unknown date'}
+                                  </span>
+                                </div>
+                              </div>
+                            </div>
+                            <div className="flex items-center gap-1.5">
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={(e) => handleReceiptOpen(e, receipt)}
+                                className="text-gray-500 hover:text-gray-700"
+                              >
+                                <Download className="w-3.5 h-3.5" />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={(e) => onDeleteClick(e, receipt)}
+                                className="text-red-500 hover:text-red-700"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </Button>
+                            </div>
+                          </motion.div>
+                        ))}
+                      </AnimatePresence>
+                    )
+                  ) : receiptsLoading ? (
+                    <SkeletonList rows={6} />
+                  ) : receiptsError ? (
+                    <div className="text-center py-8">
+                      <div className="text-red-500 mb-4">
+                        <FileText className="w-12 h-12 mx-auto" />
                       </div>
-                    </motion.div>
-                  ))}
-                </AnimatePresence>
-              )}
-              {receipts && receipts.length > 0 && (
-                <div className="pt-2">
-                  <Pagination 
-                    page={currentPage}
-                    onPrev={goToPrevPage}
-                    onNext={goToNextPage}
-                    disabledPrev={!hasPrevPage}
-                    disabledNext={!hasNextPage}
-                  />
+                      <p className="text-gray-600 mb-4">Failed to load receipts</p>
+                      <Button onClick={refetch} variant="outline">
+                        Retry
+                      </Button>
+                    </div>
+                  ) : !(tempReceipts || receipts)?.length ? (
+                    <div className="text-center py-8">
+                      <p className="text-gray-500 mb-4">No receipts processed yet.</p>
+                      <p className="text-sm text-gray-400">Upload your first receipt to get started!</p>
+                    </div>
+                  ) : (
+                    <AnimatePresence>
+                      {(tempReceipts || receipts).map(receipt => (
+                        <motion.div
+                          key={receipt.id}
+                          initial={{ opacity: 0, y: 20 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0 }}
+                          className="flex items-center justify-between p-2.5 border rounded-lg hover:bg-white/50 cursor-pointer transition-colors"
+                          onClick={() => handleReceiptClick(receipt)}
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="p-2 bg-slate-100 rounded-lg">
+                              <FileText className="w-4 h-4 text-gray-600" />
+                            </div>
+                            <div className="flex items-center gap-3 text-sm">
+                              <span className="text-gray-500">{receipt.currency || 'USD'}</span>
+                              {(receipt.amount ?? 0) > 0 && (
+                                <span className="text-gray-900 font-semibold">{(receipt.amount).toFixed(2)}</span>
+                              )}
+                              {receipt.taxAmount > 0 && (
+                                <>
+                                  <span className="text-gray-400">|</span>
+                                  <span className="text-xs text-gray-500">Tax: {(receipt.taxAmount).toFixed(2)}</span>
+                                </>
+                              )}
+                              {receipt.tipAmount > 0 && (
+                                <>
+                                  <span className="text-gray-400">|</span>
+                                  <span className="text-xs text-gray-500">Tip: {(receipt.tipAmount).toFixed(2)}</span>
+                                </>
+                              )}
+                              <span className="text-gray-400">|</span>
+                              <span className="text-gray-600 line-clamp-1 max-w-[26ch]">{receipt.vendorName || 'Unknown Vendor'}</span>
+                              <span className="text-gray-400">|</span>
+                              <span className="text-gray-600">{(() => { const d = new Date(receipt.date); return isNaN(d.getTime()) ? '-' : format(d, 'MMM d, yyyy'); })()}</span>
+                              <span className="text-gray-400">|</span>
+                              <span className="text-gray-600 capitalize">
+                                {receipt.payment_method || 'cash'}
+                              </span>
+                              <span className="text-gray-400">|</span>
+                              <span className="text-gray-600 capitalize">
+                                {receipt.category || 'other'}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className={`text-sm rounded-full px-3 py-1 ${receipt.processingStatus === 'completed' ? 'bg-green-100 text-green-800' :
+                              receipt.processingStatus === 'processing' ? 'bg-blue-100 text-blue-800' :
+                                receipt.processingStatus === 'failed' ? 'bg-red-100 text-red-800' :
+                                  receipt.processingStatus === 'reviewed' ? 'bg-purple-100 text-purple-800' :
+                                    'bg-yellow-100 text-yellow-800'
+                              }`}>
+                              {receipt.processingStatus || 'pending'}
+                            </span>
+                            {receipt.imageUrl && (
+                              <button
+                                onClick={(e) => handleReceiptOpen(e, receipt)}
+                                className="p-1 hover:bg-gray-100 rounded transition-colors"
+                                title="Open Receipt"
+                              >
+                                <FileText className="w-3.5 h-3.5 text-gray-500 hover:text-gray-700" />
+                              </button>
+                            )}
+                            <button
+                              onClick={(e) => onDeleteClick(e, receipt)}
+                              className="p-1 hover:bg-red-50 rounded transition-colors"
+                              title="Delete Receipt"
+                            >
+                              <Trash2 className="w-3.5 h-3.5 text-red-500 hover:text-red-600" />
+                            </button>
+                          </div>
+                        </motion.div>
+                      ))}
+                    </AnimatePresence>
+                  )}
+                  {receipts && receipts.length > 0 && (
+                    <div className="pt-2">
+                      <Pagination
+                        page={currentPage}
+                        onPrev={goToPrevPage}
+                        onNext={goToNextPage}
+                        disabledPrev={!hasPrevPage}
+                        disabledNext={!hasNextPage}
+                      />
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-        </div>
+              </CardContent>
+            </Card>
           </div>
         </div>
+      </div>
 
-        {/* Delete Confirmation Dialog */}
-        <Dialog open={deleteDialogOpen} onOpenChange={(open) => {
-          setDeleteDialogOpen(open);
-          if (!open) {
-            setReceiptToDelete(null);
-            setIsDeleting(false);
-          }
-        }}>
-          <DialogContent className="max-w-md bg-white rounded-2xl shadow-2xl border-0 p-0 overflow-hidden" showCloseButton={true}>
-            {/* Header Section with Icon */}
-            <div className="bg-gradient-to-br from-red-50 to-red-100/50 px-6 pt-8 pb-6">
-              <div className="flex flex-col items-center text-center">
-                <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-lg mb-4 ring-4 ring-red-100/50">
-                  <AlertTriangle className="w-8 h-8 text-red-600" />
-                </div>
-                <DialogTitle className="text-2xl font-bold text-gray-900 mb-2">
-                  Delete Receipt?
-                </DialogTitle>
-                <DialogDescription className="text-gray-600 text-base">
-                  This action cannot be undone
-                </DialogDescription>
+      {/* Delete Confirmation Dialog */}
+      <Dialog open={deleteDialogOpen} onOpenChange={(open) => {
+        setDeleteDialogOpen(open);
+        if (!open) {
+          setReceiptToDelete(null);
+          setIsDeleting(false);
+        }
+      }}>
+        <DialogContent className="max-w-md bg-white rounded-2xl shadow-2xl border-0 p-0 overflow-hidden" showCloseButton={true}>
+          {/* Header Section with Icon */}
+          <div className="bg-gradient-to-br from-red-50 to-red-100/50 px-6 pt-8 pb-6">
+            <div className="flex flex-col items-center text-center">
+              <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-lg mb-4 ring-4 ring-red-100/50">
+                <AlertTriangle className="w-8 h-8 text-red-600" />
               </div>
+              <DialogTitle className="text-2xl font-bold text-gray-900 mb-2">
+                Delete Receipt?
+              </DialogTitle>
+              <DialogDescription className="text-gray-600 text-base">
+                This action cannot be undone
+              </DialogDescription>
             </div>
+          </div>
 
-            {/* Content Section */}
-            <div className="px-6 py-6 bg-white">
-              <p className="text-gray-700 text-center mb-6">
-                Are you sure you want to delete this receipt? All associated data will be permanently removed.
-              </p>
-              
-              {/* Receipt Details Card */}
-              {receiptToDelete && (
-                <div className="bg-gradient-to-br from-gray-50 to-white border border-gray-200 rounded-xl p-5 mb-6 shadow-sm">
-                  <div className="flex items-start gap-4">
-                    <div className="w-12 h-12 bg-indigo-100 rounded-lg flex items-center justify-center flex-shrink-0">
-                      <FileText className="w-6 h-6 text-indigo-600" />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <h4 className="text-lg font-semibold text-gray-900 mb-2 truncate">
-                        {receiptToDelete.vendorName || 'Unknown Vendor'}
-                      </h4>
-                      <div className="space-y-1.5">
-                        {receiptToDelete.amount && (
-                          <div className="flex items-center gap-2">
-                            <DollarSign className="w-4 h-4 text-gray-400" />
-                            <span className="text-base font-semibold text-gray-900">
-                              {receiptToDelete.currency || 'USD'} {typeof receiptToDelete.amount === 'number' ? receiptToDelete.amount.toFixed(2) : receiptToDelete.amount}
-                            </span>
-                          </div>
-                        )}
-                        {receiptToDelete.date && (
-                          <div className="flex items-center gap-2">
-                            <Calendar className="w-4 h-4 text-gray-400" />
-                            <span className="text-sm text-gray-600">
-                              {(() => {
-                                const d = new Date(receiptToDelete.date);
-                                return isNaN(d.getTime()) ? 'Unknown date' : format(d, 'MMM d, yyyy');
-                              })()}
-                            </span>
-                          </div>
-                        )}
-                        {receiptToDelete.category && (
-                          <div className="flex items-center gap-2">
-                            <Tag className="w-4 h-4 text-gray-400" />
-                            <span className="text-sm text-gray-600 capitalize">
-                              {receiptToDelete.category}
-                            </span>
-                          </div>
-                        )}
-                      </div>
+          {/* Content Section */}
+          <div className="px-6 py-6 bg-white">
+            <p className="text-gray-700 text-center mb-6">
+              Are you sure you want to delete this receipt? All associated data will be permanently removed.
+            </p>
+
+            {/* Receipt Details Card */}
+            {receiptToDelete && (
+              <div className="bg-gradient-to-br from-gray-50 to-white border border-gray-200 rounded-xl p-5 mb-6 shadow-sm">
+                <div className="flex items-start gap-4">
+                  <div className="w-12 h-12 bg-indigo-100 rounded-lg flex items-center justify-center flex-shrink-0">
+                    <FileText className="w-6 h-6 text-indigo-600" />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <h4 className="text-lg font-semibold text-gray-900 mb-2 truncate">
+                      {receiptToDelete.vendorName || 'Unknown Vendor'}
+                    </h4>
+                    <div className="space-y-1.5">
+                      {receiptToDelete.amount && (
+                        <div className="flex items-center gap-2">
+                          <DollarSign className="w-4 h-4 text-gray-400" />
+                          <span className="text-base font-semibold text-gray-900">
+                            {receiptToDelete.currency || 'USD'} {typeof receiptToDelete.amount === 'number' ? receiptToDelete.amount.toFixed(2) : receiptToDelete.amount}
+                          </span>
+                        </div>
+                      )}
+                      {receiptToDelete.date && (
+                        <div className="flex items-center gap-2">
+                          <Calendar className="w-4 h-4 text-gray-400" />
+                          <span className="text-sm text-gray-600">
+                            {(() => {
+                              const d = new Date(receiptToDelete.date);
+                              return isNaN(d.getTime()) ? 'Unknown date' : format(d, 'MMM d, yyyy');
+                            })()}
+                          </span>
+                        </div>
+                      )}
+                      {receiptToDelete.category && (
+                        <div className="flex items-center gap-2">
+                          <Tag className="w-4 h-4 text-gray-400" />
+                          <span className="text-sm text-gray-600 capitalize">
+                            {receiptToDelete.category}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
-              )}
-            </div>
-
-            {/* Footer with Buttons */}
-            <div className="px-6 pb-6 pt-4 bg-gray-50/50 border-t border-gray-100">
-              <div className="flex flex-col-reverse sm:flex-row gap-3 sm:justify-end">
-                <Button
-                  variant="outline"
-                  onClick={handleDeleteCancel}
-                  disabled={isDeleting}
-                  className="bg-white hover:bg-gray-50 text-gray-700 border-gray-300 hover:border-gray-400 font-medium px-6 py-2.5 rounded-lg transition-all duration-200 shadow-sm hover:shadow"
-                >
-                  Cancel
-                </Button>
-                <Button
-                  onClick={handleDeleteConfirm}
-                  disabled={isDeleting}
-                  className="bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-medium px-6 py-2.5 rounded-lg transition-all duration-200 shadow-md hover:shadow-lg disabled:opacity-70 disabled:cursor-not-allowed"
-                >
-                  {isDeleting ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Deleting...
-                    </>
-                  ) : (
-                    <>
-                      <Trash2 className="w-4 h-4 mr-2" />
-                      Delete Receipt
-                    </>
-                  )}
-                </Button>
               </div>
+            )}
+          </div>
+
+          {/* Footer with Buttons */}
+          <div className="px-6 pb-6 pt-4 bg-gray-50/50 border-t border-gray-100">
+            <div className="flex flex-col-reverse sm:flex-row gap-3 sm:justify-end">
+              <Button
+                variant="outline"
+                onClick={handleDeleteCancel}
+                disabled={isDeleting}
+                className="bg-white hover:bg-gray-50 text-gray-700 border-gray-300 hover:border-gray-400 font-medium px-6 py-2.5 rounded-lg transition-all duration-200 shadow-sm hover:shadow"
+              >
+                Cancel
+              </Button>
+              <Button
+                onClick={handleDeleteConfirm}
+                disabled={isDeleting}
+                className="bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-medium px-6 py-2.5 rounded-lg transition-all duration-200 shadow-md hover:shadow-lg disabled:opacity-70 disabled:cursor-not-allowed"
+              >
+                {isDeleting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                    Deleting...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-4 h-4 mr-2" />
+                    Delete Receipt
+                  </>
+                )}
+              </Button>
             </div>
-          </DialogContent>
-        </Dialog>
+          </div>
+        </DialogContent>
+      </Dialog>
 
     </PageWrapper>
   );
