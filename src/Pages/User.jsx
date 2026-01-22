@@ -2079,46 +2079,17 @@ export default function User() {
   const fetchRecurringData = async () => {
     setRecurringLoading(true);
     try {
-      console.log('🔄 Fetching recurring transactions data...');
+      // Recurring transactions endpoint is currently not supported by backend
+      console.log('ℹ️ Recurring transactions feature is coming soon');
 
-      // Get Plaid items to get the item IDs
-      const itemsResponse = await PlaidService.getItems();
-      if (!itemsResponse.success || !itemsResponse.data) {
-        throw new Error('No connected Plaid accounts found. Please connect a bank account first.');
-      }
+      setRecurringData({
+        message: 'Recurring transactions data is not yet available. This feature will be added soon.',
+        available: false,
+        description: 'This feature will analyze your transaction history to identify recurring bills, subscriptions, and salary payments.'
+      });
 
-      const items = itemsResponse.data.items || itemsResponse.data.data || itemsResponse.data || [];
-      if (items.length === 0) {
-        throw new Error('No connected Plaid accounts found. Please connect a bank account first.');
-      }
-
-      // Use the first Plaid item ID for now (can be enhanced to show data for all items)
-      const plaidItemId = items[0].item_id || items[0].id;
-      if (!plaidItemId) {
-        throw new Error('No valid Plaid item ID found.');
-      }
-
-      console.log('🔄 Fetching recurring transactions data for item:', plaidItemId);
-      const response = await PlaidService.getRecurringTransactions(plaidItemId);
-
-      if (response.success) {
-        setRecurringData({
-          ...response.data,
-          available: true,
-          plaidItemId: plaidItemId
-        });
-        console.log('✅ Recurring transactions data fetched successfully:', response.data);
-        toast.success('Recurring transactions loaded successfully!');
-      } else {
-        // If recurring transactions endpoint doesn't exist, show a message that this feature is not yet available
-        console.warn('⚠️ Recurring transactions endpoint not available:', response.error);
-        setRecurringData({
-          message: 'Recurring transactions data is not yet available. This feature will be added soon.',
-          available: false,
-          description: 'This feature will analyze your transaction history to identify recurring bills, subscriptions, and salary payments.'
-        });
-        toast.success('Recurring transactions feature is coming soon!');
-      }
+      // Removed API call as it's not implemented on the backend
+      // const response = await PlaidService.getRecurringTransactions(plaidItemId);
     } catch (error) {
       console.error('❌ Error fetching recurring transactions data:', error);
       toast.error(error.message || 'Failed to fetch recurring transactions data');

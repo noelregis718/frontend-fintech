@@ -2303,7 +2303,7 @@ function Bills() {
               <div className="absolute bottom-[-20%] right-[-10%] w-[60%] h-[60%] rounded-full bg-indigo-400/30 blur-[100px] pointer-events-none" />
             </div>
 
-            <div className="relative z-10 p-5 space-y-6">
+            <div className="relative z-50 p-5 space-y-6">
               {/* Filters Section (Moved here) */}
               <div className="flex flex-wrap items-center gap-3">
                 <div className="w-44" key={`category-wrapper-${filterResetKey}`}>

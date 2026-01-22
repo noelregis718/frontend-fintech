@@ -120,7 +120,7 @@ const UnifiedReceiptSearch = ({ onSearchResults }) => {
             <Button
               onClick={handleSearch}
               disabled={isSearching}
-              className="bg-slate-900 hover:bg-slate-800 text-white border-0 h-11 px-6 rounded-xl font-black uppercase text-[10px] tracking-widest transition-all shadow-lg hover:shadow-slate-900/20 active:scale-95"
+              className="bg-white hover:bg-slate-50 text-slate-900 border border-slate-200 h-11 px-6 rounded-xl font-black uppercase text-[10px] tracking-widest transition-all shadow-lg hover:shadow-indigo-500/10 active:scale-95"
             >
               {isSearching ? (
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />

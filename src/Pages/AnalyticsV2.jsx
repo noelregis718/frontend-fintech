@@ -423,15 +423,15 @@ const CategoryPieChart = ({ transactions }) => {
             </Button>
           </div>
         </CardHeader>
-        <CardContent className="px-2 pt-0 pb-6 flex-1 flex flex-col justify-between">
+        <CardContent className="px-2 pt-0 pb-6 flex-1 flex flex-col">
           {categoryData.length === 0 ? (
             <div className="flex h-64 items-center justify-center text-sm text-white/50">
               No category data available
             </div>
           ) : (
             <>
-              <div className="flex-1 flex items-center justify-center min-h-[260px]">
-                <ResponsiveContainer width="100%" height={260}>
+              <div className="flex items-center justify-center min-h-[250px]">
+                <ResponsiveContainer width="100%" height={250}>
                   <PieChart margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
                     <defs>
                       <filter id="pieDropShadow" x="-50%" y="-50%" width="200%" height="200%">
@@ -449,8 +449,8 @@ const CategoryPieChart = ({ transactions }) => {
                       data={categoryData}
                       cx="50%"
                       cy="50%"
-                      innerRadius={65}
-                      outerRadius={95}
+                      innerRadius={60}
+                      outerRadius={80}
                       paddingAngle={4}
                       labelLine={false}
                       label={({ cx, cy, midAngle, innerRadius, outerRadius, percent, index }) => {
@@ -1254,7 +1254,7 @@ const SpendingHabitsContainer = ({ transactions }) => {
   const [selectedHabit, setSelectedHabit] = useState(habits[0]);
 
   return (
-    <div className="relative rounded-[32px] overflow-hidden border border-white/20 shadow-2xl h-full flex flex-col xl:flex-row bg-white/10 backdrop-blur-2xl">
+    <div className="relative rounded-[32px] h-full overflow-hidden border border-white/20 shadow-2xl flex flex-col xl:flex-row bg-white/10 backdrop-blur-2xl">
       {/* Vibrant Backdrop (Gradient Blobs) */}
       <div className="absolute top-[-20%] left-[-20%] w-[60%] h-[60%] rounded-full bg-purple-500/20 blur-[80px]" />
       <div className="absolute bottom-[-20%] right-[10%] w-[50%] h-[50%] rounded-full bg-orange-500/20 blur-[80px]" />
@@ -1264,7 +1264,7 @@ const SpendingHabitsContainer = ({ transactions }) => {
 
       {/* List Column - Left Section */}
       <div className="xl:w-[420px] flex flex-col border-r border-white/10 relative z-10 shrink-0">
-        <div className="p-6 pb-2">
+        <div className="p-4 pl-5 pb-2">
           <div className="flex flex-col gap-1">
             <h3 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2 uppercase">
               Spending Habits
@@ -1273,7 +1273,7 @@ const SpendingHabitsContainer = ({ transactions }) => {
           </div>
         </div>
 
-        <div className="p-5 pt-3 space-y-3.5 flex-1 overflow-y-auto custom-scrollbar">
+        <div className="p-4 pt-4 space-y-4 flex-1 overflow-y-auto custom-scrollbar">
           {habits.map((habit) => (
             <button
               key={habit.id}
@@ -1310,7 +1310,7 @@ const SpendingHabitsContainer = ({ transactions }) => {
             </button>
           ))}
 
-          <div className="pt-2 flex justify-center pb-2">
+          <div className="pt-6 flex justify-center pb-2">
             <Button
               variant="custom"
               className="bg-white/95 text-slate-900 font-black text-[12px] uppercase tracking-wider px-8 py-3 rounded-xl shadow-xl border border-white hover:bg-white hover:shadow-2xl transition-all group flex items-center gap-2"
@@ -1326,31 +1326,31 @@ const SpendingHabitsContainer = ({ transactions }) => {
       <div
         className="flex-1 flex flex-col relative z-10"
         style={{
-          background: "linear-gradient(135deg, rgba(15, 23, 42, 0.9), rgba(30, 41, 59, 0.92))",
-          backdropFilter: "blur(40px)",
-          WebkitBackdropFilter: "blur(40px)",
-          boxShadow: "inset 0 0 100px rgba(59, 130, 246, 0.05)"
+          backgroundColor: 'rgba(255, 255, 255, 0.45)',
+          backdropFilter: 'blur(12px) saturate(120%)',
+          WebkitBackdropFilter: 'blur(12px) saturate(120%)',
+          boxShadow: 'inset 1px 0 0 rgba(255, 255, 255, 0.6)'
         }}
       >
-        <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-[0.03] pointer-events-none" />
-        <div className="p-8 h-full flex flex-col text-white relative z-10">
-          <div className="flex flex-col items-center mb-10">
-            <div className="w-16 h-16 rounded-[24px] bg-white/10 flex items-center justify-center mb-4 border border-white/20 shadow-2xl backdrop-blur-md">
+        <div className="absolute inset-0 bg-gradient-to-br from-white/40 via-transparent to-transparent pointer-events-none" />
+        <div className="p-4 h-full flex flex-col text-slate-900 relative z-10">
+          <div className="flex flex-col items-center mb-2">
+            <div className="w-16 h-16 rounded-[24px] bg-white/60 flex items-center justify-center mb-4 border border-white/60 shadow-xl backdrop-blur-md">
               <span className="text-3xl drop-shadow-lg">{selectedHabit.icon}</span>
             </div>
-            <h2 className="text-xl font-black tracking-tight text-white uppercase mb-2">{selectedHabit.title}</h2>
-            <div className="flex items-center gap-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-              <span className="text-white">{selectedHabit.count} occurrences</span>
+            <h2 className="text-xl font-black tracking-tight text-slate-900 uppercase mb-2">{selectedHabit.title}</h2>
+            <div className="flex items-center gap-2 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
+              <span className="text-slate-700">{selectedHabit.count} occurrences</span>
               <span className="opacity-30">•</span>
-              <span className="text-white">${selectedHabit.total} spent</span>
+              <span className="text-slate-700">${selectedHabit.total} spent</span>
               <span className="opacity-30">•</span>
-              <span className="text-orange-400">Trend +{selectedHabit.trend}%</span>
+              <span className="text-orange-600 bg-orange-100 px-1.5 py-0.5 rounded-md">Trend +{selectedHabit.trend}%</span>
             </div>
           </div>
 
           {/* Behavior Timeline Visualization */}
-          <div className="flex-1 flex flex-col justify-start gap-12 pt-4">
-            <div className="relative px-2 h-20">
+          <div className="flex-1 flex flex-col justify-start gap-2 pt-1">
+            <div className="relative px-2 h-16">
               <svg className="absolute inset-0 w-full h-full overflow-visible" preserveAspectRatio="none">
                 <defs>
                   <filter id="glow">
@@ -1390,7 +1390,7 @@ const SpendingHabitsContainer = ({ transactions }) => {
                       <path
                         d={`M ${points.map(p => `${p.x}% ${p.y}%`).join(' L ')}`}
                         fill="none"
-                        stroke="rgba(255,255,255,0.2)"
+                        stroke="rgba(148, 163, 184, 0.5)"
                         strokeWidth="1.5"
                         style={{ transition: 'all 0.8s ease-in-out' }}
                       />
@@ -1400,8 +1400,8 @@ const SpendingHabitsContainer = ({ transactions }) => {
                           cx={`${p.x}%`}
                           cy={`${p.y}%`}
                           r={i % 3 === 0 ? 3 : 1.5}
-                          fill={i % 3 === 0 ? "white" : "rgba(255,255,255,0.4)"}
-                          filter={i % 3 === 0 ? "url(#glow)" : "none"}
+                          fill={i % 3 === 0 ? "#0f172a" : "rgba(148, 163, 184, 0.6)"}
+                          filter={i % 3 === 0 ? "none" : "none"}
                           style={{ transition: 'all 0.8s ease-in-out' }}
                         />
                       ))}
@@ -1410,7 +1410,7 @@ const SpendingHabitsContainer = ({ transactions }) => {
                 })()}
               </svg>
 
-              <div className="absolute bottom-0 left-0 right-0 border-t border-white/10 flex justify-between items-center text-[10px] font-black text-white/50 pt-2 px-1 tracking-widest uppercase">
+              <div className="absolute bottom-0 left-0 right-0 border-t border-slate-200 flex justify-between items-center text-[10px] font-black text-slate-400 pt-2 px-1 tracking-widest uppercase">
                 <span>Morning</span>
                 <span>Active Period</span>
                 <span>Night</span>
@@ -1419,9 +1419,9 @@ const SpendingHabitsContainer = ({ transactions }) => {
 
             <div className="flex flex-col items-center">
               <div className="w-full flex items-center gap-3 mb-8">
-                <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
-                <span className="text-[10px] font-black text-white uppercase tracking-[0.2em] whitespace-nowrap opacity-60">Peak Intensity</span>
-                <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent via-white/20 to-transparent" />
+                <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent via-slate-300 to-transparent" />
+                <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] whitespace-nowrap">Peak Intensity</span>
+                <div className="flex-1 h-[1px] bg-gradient-to-r from-transparent via-slate-300 to-transparent" />
               </div>
 
               <div className="w-full">
@@ -1456,9 +1456,9 @@ const SpendingHabitsContainer = ({ transactions }) => {
                     );
                   })}
                 </div>
-                <div className="flex justify-between items-center text-[9px] font-black text-white/40 px-1 mt-1 tracking-widest uppercase">
+                <div className="flex justify-between items-center text-[9px] font-black text-slate-400 px-1 mt-1 tracking-widest uppercase">
                   <span>Start (6 PM)</span>
-                  <span className="text-orange-400 opacity-100">Peak Window</span>
+                  <span className="text-orange-500 opacity-100 bg-orange-50 px-1 rounded-sm">Peak Window</span>
                   <span>End (12 AM)</span>
                 </div>
               </div>
@@ -1466,21 +1466,21 @@ const SpendingHabitsContainer = ({ transactions }) => {
           </div>
 
           {/* Financial Impact Footer */}
-          <div className="mt-auto pt-8 border-t border-white/10">
-            <div className="flex items-center gap-4">
-              <div className="p-3 rounded-2xl bg-white/5 border border-white/10 shrink-0">
-                <span className="text-xl font-black text-white">{selectedHabit.impact}%</span>
+          <div className="pt-6 border-t border-slate-200 mt-4">
+            <div className="flex items-center gap-4 p-3 bg-white/60 rounded-2xl shadow-sm border border-white/50">
+              <div className="p-2.5 rounded-xl bg-slate-900 text-white shrink-0 shadow-lg">
+                <span className="text-lg font-black">{selectedHabit.impact}%</span>
               </div>
-              <p className="text-[12px] text-white/70 leading-relaxed font-bold uppercase tracking-tight">
-                This habit represents <span className="text-white">significant discretionary leverage</span> against your monthly cash flow.
+              <p className="text-[11px] text-slate-600 leading-relaxed font-bold uppercase tracking-tight">
+                This habit represents <span className="text-slate-900 font-black decoration-orange-300 decoration-2 underline-offset-2">significant discretionary leverage</span> against your monthly cash flow.
               </p>
             </div>
 
-            <div className="mt-8 flex justify-center gap-3">
+            <div className="mt-6 flex justify-center gap-3">
               {habits.map((h, k) => (
                 <div
                   key={k}
-                  className={`h-1 rounded-full transition-all duration-300 ${h.id === selectedHabit.id ? 'w-8 bg-white' : 'w-2 bg-white/20'}`}
+                  className={`h-1.5 rounded-full transition-all duration-300 ${h.id === selectedHabit.id ? 'w-8 bg-slate-900' : 'w-1.5 bg-slate-300'}`}
                 />
               ))}
             </div>
@@ -1737,8 +1737,8 @@ const SpendingVelocityChart = ({ transactions }) => {
   }), []);
 
   return (
-    <div className="h-full flex flex-col pt-2">
-      <div className="flex items-center gap-24 mb-4 pl-6">
+    <div className="h-full flex flex-col pt-0 gap-3">
+      <div className="flex items-center gap-24 mb-1 pl-6">
         <div>
           <h3 className="text-base font-black text-slate-700 tracking-tight">Spending Velocity</h3>
           <p className="text-[11px] text-slate-400 font-bold uppercase tracking-tight">Daily spending trend</p>
@@ -1748,101 +1748,109 @@ const SpendingVelocityChart = ({ transactions }) => {
         </div>
       </div>
 
-      {/* Main Chart Section */}
-      <div className="relative h-[220px] w-full mt-2">
-        <Chart config={velocityConfig} className="h-full w-full">
-          <AreaChart data={velocityData} margin={{ top: 10, right: 20, left: 40, bottom: 55 }}>
-            <defs>
-              <linearGradient id="velocityGradient" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.2} />
-                <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.01} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-            <XAxis
-              dataKey="date"
-              ticks={xTicks}
-              axisLine={true}
-              tickLine={true}
-              stroke="#94a3b8"
-              tick={{ fill: '#64748b', fontSize: 10, fontWeight: 600 }}
-              tickMargin={8}
-              dy={0}
-            >
-              <Label
-                value="Date"
-                offset={-25}
-                position="insideBottom"
-                className="text-[9px] font-black uppercase tracking-tighter fill-slate-400"
-                style={{ textAnchor: 'middle' }}
+      {/* Main Chart Section - White Box */}
+      <div className="bg-white rounded-[24px] border border-slate-100 shadow-sm pt-2 pb-2 pl-4 pr-8 relative mx-6">
+        <div className="h-[210px] w-full">
+          <Chart config={velocityConfig} className="h-full w-full">
+            <AreaChart data={velocityData} margin={{ top: 10, right: 20, left: 20, bottom: 55 }}>
+              <defs>
+                <linearGradient id="velocityGradient" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.2} />
+                  <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.01} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+              <XAxis
+                dataKey="date"
+                ticks={xTicks}
+                axisLine={false}
+                tickLine={false}
+                stroke="#94a3b8"
+                tick={{ fill: '#64748b', fontSize: 10, fontWeight: 600 }}
+                tickMargin={12}
+                dy={10}
+              >
+                <Label
+                  value="Date"
+                  offset={-20}
+                  position="insideBottom"
+                  className="text-[9px] font-black uppercase tracking-tighter fill-slate-400"
+                  style={{ textAnchor: 'middle' }}
+                />
+              </XAxis>
+              <YAxis
+                domain={[0, 'auto']}
+                axisLine={false}
+                tickLine={false}
+                stroke="#94a3b8"
+                tick={{ fill: '#64748b', fontSize: 10, fontWeight: 600 }}
+                tickFormatter={(val) => `$${Math.round(val)}`}
+                tickMargin={12}
+              >
+                <Label
+                  value="Amount ($)"
+                  angle={-90}
+                  position="insideLeft"
+                  offset={0}
+                  className="text-[9px] font-black uppercase tracking-tighter fill-slate-400"
+                  style={{ textAnchor: 'middle' }}
+                />
+              </YAxis>
+              <ChartTooltip content={<VelocityTooltip />} cursor={{ stroke: '#cbd5e1', strokeWidth: 1, strokeDasharray: '4 4' }} />
+              {/* Dashed Baseline Line inside main chart */}
+              <Area
+                type="monotone"
+                dataKey="baseline"
+                stroke="#cbd5e1"
+                strokeWidth={1.5}
+                strokeDasharray="4 4"
+                fill="transparent"
+                animationDuration={1500}
               />
-            </XAxis>
-            <YAxis
-              domain={[0, 'auto']}
-              axisLine={true}
-              tickLine={true}
-              stroke="#94a3b8"
-              tick={{ fill: '#64748b', fontSize: 10, fontWeight: 600 }}
-              tickFormatter={(val) => `$${Math.round(val)}`}
-              tickMargin={8}
-            >
-              <Label
-                value="Amount ($)"
-                angle={-90}
-                position="insideLeft"
-                offset={-15}
-                className="text-[9px] font-black uppercase tracking-tighter fill-slate-400"
-                style={{ textAnchor: 'middle' }}
+              <Area
+                type="monotone"
+                dataKey="amount"
+                stroke="#3b82f6"
+                strokeWidth={2.5}
+                fillOpacity={1}
+                fill="url(#velocityGradient)"
+                animationDuration={2000}
+                dot={(props) => {
+                  if (props.payload.date === "Today") {
+                    return (
+                      <circle cx={props.cx} cy={props.cy} r={4} fill="white" stroke="#3b82f6" strokeWidth={2} />
+                    );
+                  }
+                  return null;
+                }}
               />
-            </YAxis>
-            <ChartTooltip content={<VelocityTooltip />} />
-            {/* Dashed Baseline Line inside main chart */}
-            <Area
-              type="monotone"
-              dataKey="baseline"
-              stroke="#cbd5e1"
-              strokeWidth={1.5}
-              strokeDasharray="4 4"
-              fill="transparent"
-              animationDuration={1500}
-            />
-            <Area
-              type="monotone"
-              dataKey="amount"
-              stroke="#3b82f6"
-              strokeWidth={2.5}
-              fillOpacity={1}
-              fill="url(#velocityGradient)"
-              animationDuration={2000}
-              dot={(props) => {
-                if (props.payload.date === "Today") {
-                  return (
-                    <circle cx={props.cx} cy={props.cy} r={4} fill="white" stroke="#3b82f6" strokeWidth={2} />
-                  );
-                }
-                return null;
-              }}
-            />
-          </AreaChart>
-        </Chart>
+            </AreaChart>
+          </Chart>
+        </div>
       </div>
 
-      <div className="h-px w-full bg-slate-100 my-1" />
-
-      {/* Bottom Baseline Section */}
-      <div className="flex-1 flex flex-col">
-        <div className="flex items-center justify-end gap-2 mb-2 pr-4">
-          <div className="h-1.5 w-6 bg-slate-500 rounded-full" />
-          <span className="text-[11px] font-black text-slate-500 uppercase tracking-widest">Baseline Spending</span>
+      {/* Bottom Baseline Section - White Box */}
+      <div className="bg-white rounded-[24px] border border-slate-100 shadow-sm py-3 px-8 flex-1 flex flex-col justify-center mx-6">
+        <div className="flex items-center justify-between mb-2">
+          <div className="flex items-center gap-2">
+            <div className="w-8 h-8 rounded-full bg-slate-50 flex items-center justify-center border border-slate-100">
+              <div className="w-1.5 h-1.5 rounded-full bg-slate-400" />
+            </div>
+            <div>
+              <span className="block text-[11px] font-black text-slate-700 uppercase tracking-wide">Baseline Spend</span>
+              <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Projected Minimum</span>
+            </div>
+          </div>
+          <div className="h-1.5 w-6 bg-slate-200 rounded-full" />
         </div>
 
-        <div className="h-[80px] w-full">
+        <div className="h-[35px] w-full">
           <Chart config={baselineConfig} className="h-full w-full">
-            <AreaChart data={velocityData} margin={{ top: 5, right: 20, left: 40, bottom: 20 }}>
+            <AreaChart data={velocityData} margin={{ top: 5, right: 10, left: 10, bottom: 0 }}>
               <defs>
                 <linearGradient id="baselineBottomGradient" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.25} />
-                  <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.05} />
+                  <stop offset="5%" stopColor="#64748b" stopOpacity={0.15} />
+                  <stop offset="95%" stopColor="#64748b" stopOpacity={0.01} />
                 </linearGradient>
               </defs>
               <XAxis
@@ -1850,24 +1858,24 @@ const SpendingVelocityChart = ({ transactions }) => {
                 ticks={xTicks}
                 axisLine={false}
                 tickLine={false}
-                tick={{ fill: '#64748b', fontSize: 10, fontWeight: 600 }}
-                dy={5}
+                tick={{ fill: '#94a3b8', fontSize: 9, fontWeight: 600 }}
+                dy={10}
               />
               <ChartTooltip
                 content={<VelocityTooltip />}
-                position={{ y: -130 }} // Push tooltip above the graph to prevent clipping
+                position={{ y: -50 }}
               />
               <Area
                 type="monotone"
                 dataKey="baseline"
                 stroke="#64748b"
-                strokeWidth={1.5}
+                strokeWidth={2}
                 fill="url(#baselineBottomGradient)"
                 animationDuration={2500}
                 dot={(props) => {
                   if (props.payload.date === "Today") {
                     return (
-                      <circle cx={props.cx} cy={props.cy} r={3} fill="white" stroke="#94a3b8" strokeWidth={1.5} />
+                      <circle cx={props.cx} cy={props.cy} r={3} fill="white" stroke="#64748b" strokeWidth={1.5} />
                     );
                   }
                   return null;
@@ -2046,83 +2054,85 @@ const FixedVsDiscretionaryChart = ({ transactions }) => {
         </div>
       </div>
 
-      <div className="relative h-[220px] w-full mt-2">
-        <Chart config={splitConfig} className="h-full w-full">
-          <AreaChart data={splitData} margin={{ top: 10, right: 20, left: 40, bottom: 55 }}>
-            <defs>
-              <linearGradient id="discGradientFull" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.6} />
-                <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.1} />
-              </linearGradient>
-              <linearGradient id="fixedGradientFull" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.4} />
-                <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.1} />
-              </linearGradient>
-            </defs>
-            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-            <XAxis
-              dataKey="date"
-              ticks={xTicks}
-              axisLine={true}
-              tickLine={true}
-              stroke="#94a3b8"
-              tick={{ fill: '#64748b', fontSize: 10, fontWeight: 600 }}
-              tickMargin={8}
-              dy={0}
-            >
-              <Label
-                value="Date"
-                offset={-25}
-                position="insideBottom"
-                className="text-[9px] font-black uppercase tracking-tighter fill-slate-400"
-                style={{ textAnchor: 'middle' }}
+      <div className="bg-white rounded-[24px] border border-slate-100 shadow-sm pt-4 pb-4 pl-2 pr-6 mt-2 mx-6">
+        <div className="h-[220px] w-full">
+          <Chart config={splitConfig} className="h-full w-full">
+            <AreaChart data={splitData} margin={{ top: 10, right: 20, left: 20, bottom: 55 }}>
+              <defs>
+                <linearGradient id="discGradientFull" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.6} />
+                  <stop offset="95%" stopColor="#f59e0b" stopOpacity={0.1} />
+                </linearGradient>
+                <linearGradient id="fixedGradientFull" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.4} />
+                  <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.1} />
+                </linearGradient>
+              </defs>
+              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+              <XAxis
+                dataKey="date"
+                ticks={xTicks}
+                axisLine={false}
+                tickLine={false}
+                stroke="#94a3b8"
+                tick={{ fill: '#64748b', fontSize: 10, fontWeight: 600 }}
+                tickMargin={12}
+                dy={10}
+              >
+                <Label
+                  value="Date"
+                  offset={-20}
+                  position="insideBottom"
+                  className="text-[9px] font-black uppercase tracking-tighter fill-slate-400"
+                  style={{ textAnchor: 'middle' }}
+                />
+              </XAxis>
+              <YAxis
+                domain={[0, 'auto']}
+                axisLine={false}
+                tickLine={false}
+                stroke="#94a3b8"
+                tick={{ fill: '#64748b', fontSize: 10, fontWeight: 600 }}
+                tickFormatter={(val) => `$${Math.round(val)}`}
+                tickMargin={12}
+              >
+                <Label
+                  value="Amount ($)"
+                  angle={-90}
+                  position="insideLeft"
+                  offset={0}
+                  className="text-[9px] font-black uppercase tracking-tighter fill-slate-400"
+                  style={{ textAnchor: 'middle' }}
+                />
+              </YAxis>
+              <ChartTooltip content={<SplitTooltip />} position={{ y: -130 }} />
+              <Area
+                type="monotone"
+                dataKey="fixed"
+                stackId="1"
+                stroke="#3b82f6"
+                strokeWidth={1.5}
+                fill="url(#fixedGradientFull)"
+                animationDuration={1500}
               />
-            </XAxis>
-            <YAxis
-              domain={[0, 'auto']}
-              axisLine={true}
-              tickLine={true}
-              stroke="#94a3b8"
-              tick={{ fill: '#64748b', fontSize: 10, fontWeight: 600 }}
-              tickFormatter={(val) => `$${Math.round(val)}`}
-              tickMargin={6}
-            >
-              <Label
-                value="Amount ($)"
-                angle={-90}
-                position="insideLeft"
-                offset={-10}
-                className="text-[9px] font-black uppercase tracking-tighter fill-slate-400"
-                style={{ textAnchor: 'middle' }}
+              <Area
+                type="monotone"
+                dataKey="discretionary"
+                stackId="1"
+                stroke="#f59e0b"
+                strokeWidth={2}
+                fill="url(#discGradientFull)"
+                animationDuration={2000}
+                dot={(props) => {
+                  if (props.payload.date === "Today") {
+                    return <circle cx={props.cx} cy={props.cy} r={4} fill="white" stroke="#f59e0b" strokeWidth={2} />;
+                  }
+                  return null;
+                }}
               />
-            </YAxis>
-            <ChartTooltip content={<SplitTooltip />} position={{ y: -130 }} />
-            <Area
-              type="monotone"
-              dataKey="fixed"
-              stackId="1"
-              stroke="#3b82f6"
-              strokeWidth={1.5}
-              fill="url(#fixedGradientFull)"
-              animationDuration={1500}
-            />
-            <Area
-              type="monotone"
-              dataKey="discretionary"
-              stackId="1"
-              stroke="#f59e0b"
-              strokeWidth={2}
-              fill="url(#discGradientFull)"
-              animationDuration={2000}
-              dot={(props) => {
-                if (props.payload.date === "Today") {
-                  return <circle cx={props.cx} cy={props.cy} r={4} fill="white" stroke="#f59e0b" strokeWidth={2} />;
-                }
-                return null;
-              }}
-            />
-          </AreaChart>
-        </Chart>
+            </AreaChart>
+          </Chart>
+        </div>
       </div>
 
       <div className="h-px w-full bg-slate-100 my-2" />
@@ -4327,13 +4337,8 @@ export default function AnalyticsV2() {
         </p>
       </div>
 
-      {/* Main Content Container */}
-      <div
-        className="rounded-[24px] border border-gray-200 pt-2 pb-6 px-6 shadow-sm"
-        style={{
-          backgroundColor: 'rgba(107, 114, 128, 0.05)' // Grey with 5% opacity
-        }}
-      >
+      {/* Main Content Container - Styling Removed */}
+      <div className="">
         <div className="space-y-4">
           {loading ? (
             <div className="flex h-72 items-center justify-center">
@@ -4410,11 +4415,11 @@ export default function AnalyticsV2() {
               </div>
 
               {/* Row 1: Category Pie Chart & Spending Habits Split */}
-              <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-                <div className="xl:col-span-3 h-full">
+              <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
+                <div className="xl:col-span-3">
                   <CategoryPieChart transactions={transactionsForScatter} />
                 </div>
-                <div className="xl:col-span-9 h-full">
+                <div className="xl:col-span-9">
                   <SpendingHabitsContainer transactions={transactionsForScatter} />
                 </div>
               </div>

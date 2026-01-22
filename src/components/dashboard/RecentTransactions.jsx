@@ -220,30 +220,28 @@ export default function RecentTransactions({ transactions }) {
   if (!transactions || transactions.length === 0) {
     return (
       <div
-        className="rounded-[24px] relative overflow-hidden h-full flex flex-col"
-        style={{
-          backgroundColor: 'rgba(255, 255, 255, 0.5)',
-          backdropFilter: 'blur(10px)',
-          WebkitBackdropFilter: 'blur(10px)',
-          border: '1px solid rgba(255, 255, 255, 0.3)',
-          boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-        }}
+        className="relative rounded-[32px] h-full overflow-hidden flex flex-col w-full min-h-[400px]"
       >
-        {/* Shiny effect overlay */}
-        <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-        <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+        {/* 1. Vibrant Backdrop (Gradient Blobs) */}
+        <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-purple-500/30 blur-[80px]" />
+        <div className="absolute bottom-[-20%] right-[-20%] w-[80%] h-[80%] rounded-full bg-blue-500/30 blur-[80px]" />
+        <div className="absolute top-[20%] right-[10%] w-[40%] h-[40%] rounded-full bg-pink-500/30 blur-[60px]" />
+
+        {/* 2. Frosted Glass Texture (Noise/Sheen) */}
+        <div className="absolute inset-0 bg-white/10 backdrop-blur-2xl border border-white/20 shadow-2xl" />
+        <div className="absolute inset-0 bg-white/5" />
+        <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent pointer-events-none" />
 
         {/* Content */}
-        <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
-          <CardHeader className="flex-shrink-0">
-            <CardTitle className="text-gray-600 text-sm font-medium">Recent Transactions</CardTitle>
+        <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col w-full">
+          <CardHeader className="flex-shrink-0 pb-3 pt-6 px-6">
+            <CardTitle className="text-slate-900 text-[16px] font-black uppercase tracking-tight">Recent Transactions</CardTitle>
           </CardHeader>
           <CardContent className="flex-1 flex items-center justify-center">
             <div className="text-center py-12">
-              <CreditCard className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-              <h3 className="text-sm font-semibold text-gray-600 mb-2">No Transactions Yet</h3>
-              <p className="text-gray-500">Your transactions will appear here once connected</p>
+              <CreditCard className="w-16 h-16 text-slate-800 mx-auto mb-4 opacity-40" />
+              <h3 className="text-sm font-black text-slate-900 uppercase mb-2">No Transactions Yet</h3>
+              <p className="text-[10px] font-bold text-slate-800 uppercase tracking-tighter opacity-60">Your transactions will appear here once connected</p>
             </div>
           </CardContent>
         </Card>
@@ -253,25 +251,23 @@ export default function RecentTransactions({ transactions }) {
 
   return (
     <div
-      className="rounded-[24px] relative overflow-hidden h-full flex flex-col w-full"
-      style={{
-        backgroundColor: 'rgba(255, 255, 255, 0.5)',
-        backdropFilter: 'blur(10px)',
-        WebkitBackdropFilter: 'blur(10px)',
-        border: '1px solid rgba(255, 255, 255, 0.3)',
-        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-      }}
+      className="relative rounded-[32px] h-full overflow-hidden flex flex-col w-full min-h-[400px]"
     >
-      {/* Shiny effect overlay */}
-      <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-      <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+      {/* 1. Vibrant Backdrop (Gradient Blobs) */}
+      <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-purple-500/30 blur-[80px]" />
+      <div className="absolute bottom-[-20%] right-[-20%] w-[80%] h-[80%] rounded-full bg-blue-500/30 blur-[80px]" />
+      <div className="absolute top-[20%] right-[10%] w-[40%] h-[40%] rounded-full bg-pink-500/30 blur-[60px]" />
+
+      {/* 2. Frosted Glass Texture (Noise/Sheen) */}
+      <div className="absolute inset-0 bg-white/10 backdrop-blur-2xl border border-white/20 shadow-2xl" />
+      <div className="absolute inset-0 bg-white/5" />
+      <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent pointer-events-none" />
 
       {/* Content */}
       <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col w-full">
-        <CardHeader className="flex-shrink-0">
+        <CardHeader className="flex-shrink-0 pb-3 pt-6 px-6">
           <div className="flex items-center justify-between w-full pr-4">
-            <CardTitle className="text-gray-600 text-sm font-medium">Recent Transactions</CardTitle>
+            <CardTitle className="text-slate-900 text-[16px] font-black uppercase tracking-tight mb-0">Recent Transactions</CardTitle>
             <div className="flex items-center gap-3 ml-auto">
               <Select value={selectedAccountId} onValueChange={setSelectedAccountId}>
                 <SelectTrigger className="w-[180px] h-9 text-sm border-gray-300 bg-white/50 backdrop-blur-sm">
@@ -341,7 +337,7 @@ export default function RecentTransactions({ transactions }) {
           <div
             className="recent-transactions-scroll overflow-x-hidden overflow-y-auto flex-1 min-h-0 w-full"
             style={{
-              maxHeight: '230px',
+              maxHeight: '280px',
               scrollbarWidth: 'thin',
               scrollbarColor: '#9ca3af transparent',
               paddingRight: '12px'
@@ -349,12 +345,12 @@ export default function RecentTransactions({ transactions }) {
           >
             <Table className="w-full">
               <TableHeader className="sticky top-0 z-10">
-                <TableRow className="bg-gray-50 rounded-lg">
-                  <TableHead className="text-[14px] font-bold text-gray-900 bg-gray-50 rounded-tl-lg py-2.5 px-3">Merchant</TableHead>
-                  <TableHead className="text-[14px] font-bold text-gray-900 bg-gray-50 py-2.5 px-2">Bank Name</TableHead>
-                  <TableHead className="text-[14px] font-bold text-gray-900 bg-gray-50 py-2.5 px-2 text-center">Date</TableHead>
-                  <TableHead className="text-[14px] font-bold text-gray-900 bg-gray-50 py-2.5 px-2 text-right">Amount</TableHead>
-                  <TableHead className="text-[14px] font-bold text-gray-900 bg-gray-50 rounded-tr-lg py-2.5 pl-2 pr-6 text-right">Status</TableHead>
+                <TableRow className="bg-slate-100/50 border-b border-white/20">
+                  <TableHead className="text-[11px] font-black text-slate-900 uppercase tracking-tight py-2.5 px-3">Merchant</TableHead>
+                  <TableHead className="text-[11px] font-black text-slate-900 uppercase tracking-tight py-2.5 px-2">Bank Name</TableHead>
+                  <TableHead className="text-[11px] font-black text-slate-900 uppercase tracking-tight py-2.5 px-2 text-center">Date</TableHead>
+                  <TableHead className="text-[11px] font-black text-slate-900 uppercase tracking-tight py-2.5 px-2 text-right">Amount</TableHead>
+                  <TableHead className="text-[11px] font-black text-slate-900 uppercase tracking-tight py-2.5 pl-2 pr-6 text-right">Status</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

@@ -26,15 +26,16 @@ export default function UserAvatar({
     '2xl': 'w-20 h-20'
   };
 
+  // Get avatar URL from user object with all possible field variants
+  const avatarUrl = user?.avatar || user?.profilePicture || user?.profilePictureUrl || user?.profile_picture_url || null;
+
   // Build CSS classes
-  const baseClasses = `${sizeClasses[size] || sizeClasses.md} bg-gradient-to-r from-purple-600 to-purple-800 rounded-full flex items-center justify-center overflow-hidden`;
+  const hasRounding = className.includes('rounded-');
+  const baseClasses = `${sizeClasses[size] || sizeClasses.md} ${!avatarUrl ? 'bg-gradient-to-r from-purple-600 to-purple-800' : ''} ${!hasRounding ? 'rounded-full' : ''} flex items-center justify-center overflow-hidden`;
   const borderClasses = showBorder ? 'ring-2 ring-white shadow-lg' : 'shadow-sm';
   const interactiveClasses = onClick ? 'cursor-pointer hover:shadow-md transition-all' : '';
 
   const finalClasses = `${baseClasses} ${borderClasses} ${interactiveClasses} ${className}`;
-
-  // Get avatar URL from user object with all possible field variants
-  const avatarUrl = user?.avatar || user?.profilePicture || user?.profilePictureUrl || user?.profile_picture_url || null;
 
   // Handle click events
   const handleClick = (e) => {
@@ -50,7 +51,7 @@ export default function UserAvatar({
         <img
           src={avatarUrl}
           alt="User Avatar"
-          className="w-full h-full object-cover rounded-full"
+          className={`w-full h-full object-cover ${!hasRounding ? 'rounded-full' : ''}`}
           style={{ imageRendering: 'high-quality' }}
           onError={(e) => {
             console.warn('⚠️ UserAvatar: Image failed to load');

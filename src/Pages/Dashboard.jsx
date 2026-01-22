@@ -1,8 +1,9 @@
-import React, { useEffect, useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 import { InsightsService } from "../services/api/insightsService";
+import { AlertTriangle, Zap, TrendingUp, CheckCircle, X } from "lucide-react";
 
 // New dashboard components
 import DashboardGreeting from "../components/dashboard/DashboardGreeting";
@@ -87,21 +88,37 @@ export default function Dashboard() {
   } = useFinancialDataContext();
 
   // Fetch real unread notifications (insights)
-  const { data: notifications = [] } = useQuery({
-    queryKey: ['notifications', 'unread'],
+  const { data: notifications = [], refetch: refetchNotifications } = useQuery({
+    queryKey: ['notifications', 'unread', user?.id],
     queryFn: async () => {
       try {
-        const response = await InsightsService.getInsights({ status: 'unread' });
-        // Handle different API response shapes
-        const data = response?.data?.data || response?.data || [];
-        return Array.isArray(data) ? data : [];
+        const response = await InsightsService.getInsights({ status: 'unread', limit: 5 });
+        const payload = response?.data?.data || response?.data || {};
+        const insights = payload.insights || (Array.isArray(payload) ? payload : []);
+        return insights;
       } catch (err) {
         console.warn('⚠️ Dashboard: Failed to fetch notifications:', err);
         return [];
       }
     },
     enabled: !!isAuthenticated && !authLoading,
-    staleTime: 30000, // 30 seconds
+    staleTime: 30000,
+  });
+
+  // Fetch insights summary
+  const { data: insightsSummary = null } = useQuery({
+    queryKey: ['insights', 'summary', user?.id],
+    queryFn: async () => {
+      try {
+        const response = await InsightsService.getInsightsSummary();
+        return response?.data?.data || response?.data || null;
+      } catch (err) {
+        console.warn('⚠️ Dashboard: Failed to fetch insights summary:', err);
+        return null;
+      }
+    },
+    enabled: !!isAuthenticated && !authLoading,
+    staleTime: 60000, // 1 minute
   });
 
   const unreadCount = notifications.length;
@@ -127,6 +144,69 @@ export default function Dashboard() {
       });
     }
   }, [isAuthenticated, refetchAll]);
+
+  // Automatic insight generation on mount
+  useEffect(() => {
+    if (isAuthenticated && !authLoading) {
+      console.log('🚀 Dashboard: Triggering automatic insight generation...');
+      InsightsService.generateInsights({
+        categories: ['spending'],
+        forceRefresh: false,
+        priority: 'high'
+      }).catch(err => {
+        console.warn('⚠️ Dashboard: Insight generation trigger failed:', err);
+      });
+    }
+  }, [isAuthenticated, authLoading]);
+
+  // Notifications dropdown state
+  const [showNotifications, setShowNotifications] = useState(false);
+  const notificationRef = useRef(null);
+
+  // Close notifications when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (notificationRef.current && !notificationRef.current.contains(event.target)) {
+        setShowNotifications(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const handleMarkAsRead = async (id) => {
+    try {
+      await InsightsService.updateInsightStatus(id, 'read');
+      refetchNotifications();
+    } catch (err) {
+      console.error('Failed to mark notification as read:', err);
+    }
+  };
+
+  const handleMarkAllAsRead = async () => {
+    if (notifications.length === 0) return;
+
+    try {
+      const insightIds = notifications.map(n => n.id);
+      await InsightsService.bulkUpdateInsightsStatus({
+        insightIds,
+        status: 'read'
+      });
+      refetchNotifications();
+    } catch (err) {
+      console.error('Failed to mark all notifications as read:', err);
+    }
+  };
+
+  const handleDismissInsight = async (e, id) => {
+    e.stopPropagation();
+    try {
+      await InsightsService.updateInsightStatus(id, 'dismissed');
+      refetchNotifications();
+    } catch (err) {
+      console.error('Failed to dismiss notification:', err);
+    }
+  };
 
   // Advanced search state
   const [showAdvancedSearch, setShowAdvancedSearch] = useState(false);
@@ -168,13 +248,13 @@ export default function Dashboard() {
 
 
   return (
-    <PageWrapper wrapperClassName="overflow-hidden" contentClassName="space-y-6">
+    <PageWrapper wrapperClassName="overflow-hidden bg-[#ffffff]" contentClassName="space-y-4">
       {/* Page Header */}
       <motion.div
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4 }}
-        className="mb-6 pb-0 border-b border-gray-300 -mx-6 px-6"
+        className="mb-3 pb-0 border-b border-gray-300 -mx-6 px-6"
       >
         <div className="flex items-center justify-between w-full">
           {/* Left Side: Greeting and Subtext */}
@@ -189,17 +269,153 @@ export default function Dashboard() {
           {/* Right Side: Search, Notifications, Profile, and Time Selector */}
           <div className="flex items-center gap-4">
             {/* Notification Bell */}
-            <button className="relative w-9 h-9 flex-shrink-0 flex items-center justify-center rounded-xl bg-white border border-gray-200 hover:bg-gray-50 transition-all shadow-sm group">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-gray-500 group-hover:text-gray-700">
-                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-              </svg>
-              {unreadCount > 0 && (
-                <span className="absolute -top-1 -right-1 w-4.5 h-4.5 bg-indigo-600 text-white text-[9px] font-bold rounded-full flex items-center justify-center border-2 border-white shadow-sm">
-                  {unreadCount > 99 ? '99+' : unreadCount}
-                </span>
-              )}
-            </button>
+            <div className="relative" ref={notificationRef}>
+              <button
+                onClick={() => setShowNotifications(!showNotifications)}
+                className={`relative w-9 h-9 flex-shrink-0 flex items-center justify-center rounded-xl bg-white border border-gray-200 hover:bg-gray-50 transition-all shadow-sm group ${showNotifications ? 'ring-2 ring-indigo-500/20 border-indigo-500' : ''}`}
+              >
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`${showNotifications ? 'text-indigo-600' : 'text-gray-500'} group-hover:text-gray-700`}>
+                  <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                  <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                </svg>
+                {unreadCount > 0 && (
+                  <span className="absolute -top-1 -right-1 w-4.5 h-4.5 bg-indigo-600 text-white text-[9px] font-bold rounded-full flex items-center justify-center border-2 border-white shadow-sm">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
+              </button>
+
+              <AnimatePresence>
+                {showNotifications && (
+                  <motion.div
+                    initial={{ opacity: 0, y: 10, scale: 0.95 }}
+                    animate={{ opacity: 1, y: 0, scale: 1 }}
+                    exit={{ opacity: 0, y: 10, scale: 0.95 }}
+                    transition={{ duration: 0.2 }}
+                    className="absolute right-0 mt-2 w-80 bg-white/80 backdrop-blur-xl border border-white/40 rounded-2xl shadow-2xl z-[100] overflow-hidden origin-top-right ring-1 ring-black/5"
+                  >
+                    <div className="p-4 border-b border-gray-100 flex items-center justify-between bg-white/50">
+                      <div className="flex flex-col">
+                        <h3 className="text-sm font-bold text-gray-900">Notifications</h3>
+                        <span className="text-[10px] font-medium text-indigo-600">
+                          {unreadCount} New
+                        </span>
+                      </div>
+                      {unreadCount > 0 && (
+                        <button
+                          onClick={handleMarkAllAsRead}
+                          className="text-[10px] font-bold text-gray-400 hover:text-indigo-600 transition-colors uppercase tracking-tight"
+                        >
+                          Mark all as read
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="max-h-[420px] overflow-y-auto overflow-x-hidden py-0 custom-scrollbar">
+                      {/* Insights Summary Section */}
+                      {insightsSummary && (
+                        <div className="p-4 bg-slate-50/50 border-b border-gray-100">
+                          <h4 className="text-[10px] font-black uppercase tracking-wider text-gray-400 mb-3">Insights Overview</h4>
+                          <div className="grid grid-cols-2 gap-2">
+                            <div className="bg-white p-2.5 rounded-xl border border-gray-100 shadow-sm flex items-center gap-3 group hover:border-indigo-500/30 transition-all">
+                              <div className="w-8 h-8 rounded-lg bg-rose-50 flex items-center justify-center flex-shrink-0">
+                                <AlertTriangle className="w-4 h-4 text-rose-500" />
+                              </div>
+                              <div>
+                                <p className="text-[10px] font-bold text-gray-400 leading-none uppercase mb-1">Critical</p>
+                                <p className="text-sm font-black text-gray-900">{insightsSummary.criticalCount || 0}</p>
+                              </div>
+                            </div>
+                            <div className="bg-white p-2.5 rounded-xl border border-gray-100 shadow-sm flex items-center gap-3 group hover:border-indigo-500/30 transition-all">
+                              <div className="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center flex-shrink-0">
+                                <Zap className="w-4 h-4 text-amber-500" />
+                              </div>
+                              <div>
+                                <p className="text-[10px] font-bold text-gray-400 leading-none uppercase mb-1">Warning</p>
+                                <p className="text-sm font-black text-gray-900">{insightsSummary.warningCount || 0}</p>
+                              </div>
+                            </div>
+                            <div className="bg-white p-2.5 rounded-xl border border-gray-100 shadow-sm flex items-center gap-3 group hover:border-indigo-500/30 transition-all">
+                              <div className="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center flex-shrink-0">
+                                <TrendingUp className="w-4 h-4 text-blue-500" />
+                              </div>
+                              <div>
+                                <p className="text-[10px] font-bold text-gray-400 leading-none uppercase mb-1">Opportunities</p>
+                                <p className="text-sm font-black text-gray-900">{insightsSummary.opportunityCount || 0}</p>
+                              </div>
+                            </div>
+                            <div className="bg-white p-2.5 rounded-xl border border-gray-100 shadow-sm flex items-center gap-3 group hover:border-indigo-500/30 transition-all">
+                              <div className="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center flex-shrink-0">
+                                <CheckCircle className="w-4 h-4 text-emerald-500" />
+                              </div>
+                              <div>
+                                <p className="text-[10px] font-bold text-gray-400 leading-none uppercase mb-1">Positive</p>
+                                <p className="text-sm font-black text-gray-900">{insightsSummary.positiveCount || 0}</p>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="p-3 bg-white/30">
+                        <h4 className="text-[10px] font-black uppercase tracking-wider text-gray-400 mb-2 px-1">Recent Activity</h4>
+                        {notifications.length > 0 ? (
+                          notifications.map((n) => (
+                            <div
+                              key={n.id}
+                              className="px-4 py-3 hover:bg-indigo-50/50 transition-colors cursor-pointer group relative border-l-2 border-transparent hover:border-indigo-500"
+                              onClick={() => handleMarkAsRead(n.id)}
+                            >
+                              <div className="flex gap-3">
+                                <div className={`w-8 h-8 rounded-lg flex-shrink-0 flex items-center justify-center ${n.type === 'alert' ? 'bg-red-50 text-red-500' : n.type === 'insight' ? 'bg-amber-50 text-amber-500' : 'bg-blue-50 text-blue-500'}`}>
+                                  {n.type === 'alert' ? (
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>
+                                  ) : n.type === 'insight' ? (
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
+                                  ) : (
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
+                                  )}
+                                </div>
+                                <div className="flex flex-col min-w-0">
+                                  <span className="text-[11px] font-bold text-gray-900 leading-tight mb-0.5 truncate group-hover:text-indigo-600 transition-colors">{n.title}</span>
+                                  <p className="text-[10px] text-gray-500 leading-normal line-clamp-2">{n.message}</p>
+                                  <span className="text-[9px] text-gray-400 mt-1 font-medium">{new Date(n.createdAt).toLocaleDateString()}</span>
+                                </div>
+                                <button
+                                  onClick={(e) => handleDismissInsight(e, n.id)}
+                                  className="absolute right-2 top-2 p-1 text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                                >
+                                  <X size={12} />
+                                </button>
+                              </div>
+                            </div>
+                          ))
+                        ) : (
+                          <div className="py-12 flex flex-col items-center justify-center text-center px-6">
+                            <div className="w-12 h-12 bg-gray-50 rounded-2xl flex items-center justify-center mb-3">
+                              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-gray-300">
+                                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+                                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+                              </svg>
+                            </div>
+                            <p className="text-[11px] font-bold text-gray-900">All caught up!</p>
+                            <p className="text-[10px] text-gray-500 mt-1">No new notifications at the moment.</p>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {notifications.length > 0 && (
+                      <div className="p-3 border-t border-gray-100 bg-gray-50/50 text-center">
+                        <button className="text-[10px] font-bold text-indigo-600 hover:text-indigo-700 transition-colors">
+                          View All Activity
+                        </button>
+                      </div>
+                    )}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
 
             {/* Search Bar */}
             <div className="relative w-full max-w-[160px]">
@@ -264,12 +480,9 @@ export default function Dashboard() {
 
       {/* Dashboard Page Content Container */}
       <div
-        className="rounded-[24px] border border-gray-200 p-6 shadow-sm"
-        style={{
-          backgroundColor: 'rgba(107, 114, 128, 0.05)' // Grey with 5% opacity
-        }}
+        className="rounded-[24px] pt-2 pb-6"
       >
-        <div className="w-full space-y-6 text-[13px] leading-5 h-full flex flex-col">
+        <div className="w-full space-y-4 text-[13px] leading-5 h-full flex flex-col">
           {/* Four Summary Boxes */}
           <SummaryBoxes
             plaidTotalBalance={plaidTotalBalance || 0}
@@ -281,7 +494,7 @@ export default function Dashboard() {
 
           {/* Main Content Grid: Graph + Summary */}
           <div className="grid lg:grid-cols-3 gap-6 items-stretch">
-            {/* Transactions Overview Graph - Takes 2 columns */}
+            {/* Transactions Overview Graph - Reverted to 2/3 width */}
             <div className="lg:col-span-2 h-full min-h-[400px]">
               <TransactionsOverviewGraph
                 transactions={realTransactions || []}
@@ -289,9 +502,9 @@ export default function Dashboard() {
               />
             </div>
 
-            {/* Budget - Takes 1 column, same height as Transactions Overview */}
+            {/* Budget - Reverted to 1/3 width */}
             <div className="lg:col-span-1 flex">
-              <div className="w-full">
+              <div className="w-full h-full">
                 <Budget
                   transactions={realTransactions || []}
                 />
@@ -299,16 +512,16 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {/* Recent Transactions and Saving Goals Section - Matching sizes above */}
+          {/* Recent Transactions and Saving Goals Section - Reverted to 2/3 width */}
           <div className="mt-6 grid lg:grid-cols-3 gap-6 items-stretch">
-            {/* Recent Transactions - Takes 2 columns, same size as Transactions Overview */}
-            <div className="lg:col-span-2 flex w-full">
+            {/* Recent Transactions - Reverted to 2/3 width */}
+            <div className="lg:col-span-2 flex w-full h-full">
               <RecentTransactions transactions={realTransactions || []} />
             </div>
 
-            {/* Saving Goals - Takes 1 column, same size as Budget */}
+            {/* Saving Goals - Reverted to 1/3 width */}
             <div className="lg:col-span-1 flex">
-              <div className="w-full">
+              <div className="w-full h-full">
                 <SavingGoalsOverview />
               </div>
             </div>

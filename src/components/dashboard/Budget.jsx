@@ -244,29 +244,26 @@ export default function Budget({ transactions = [] }) {
         className="h-full"
       >
         <div
-          className="rounded-[24px] relative overflow-hidden h-full flex flex-col"
-          style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.5)',
-            backdropFilter: 'blur(10px)',
-            WebkitBackdropFilter: 'blur(10px)',
-            border: '1px solid rgba(255, 255, 255, 0.3)',
-            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-          }}
+          className="relative rounded-[32px] h-full overflow-hidden border border-white/20 shadow-2xl bg-white/10 backdrop-blur-2xl"
         >
-          {/* Shiny effect overlay */}
-          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+          {/* 1. Vibrant Backdrop (Gradient Blobs) */}
+          <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-purple-500/30 blur-[80px]" />
+          <div className="absolute bottom-[-20%] right-[-20%] w-[80%] h-[80%] rounded-full bg-blue-500/30 blur-[80px]" />
+          <div className="absolute top-[20%] right-[10%] w-[40%] h-[40%] rounded-full bg-pink-500/30 blur-[60px]" />
+
+          {/* 2. Frosted Glass Texture (Noise/Sheen) */}
+          <div className="absolute inset-0 bg-white/5" />
+          <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent pointer-events-none" />
 
           {/* Content */}
           <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
-            <CardHeader className="pb-3 pt-4 px-4 flex-shrink-0">
-              <CardTitle className="text-gray-600 text-sm font-medium">
+            <CardHeader className="pb-3 pt-6 px-6 flex-shrink-0">
+              <CardTitle className="text-slate-900 text-sm font-black uppercase tracking-tight">
                 Budget
               </CardTitle>
             </CardHeader>
-            <CardContent className="pt-2 pb-4 px-4 flex-1 flex items-center justify-center">
-              <p className="text-gray-500 text-sm">Loading budget...</p>
+            <CardContent className="pt-2 pb-6 px-6 flex-1 flex items-center justify-center">
+              <p className="text-slate-800 text-sm font-bold uppercase tracking-tight">Loading budget...</p>
             </CardContent>
           </Card>
         </div>
@@ -284,31 +281,28 @@ export default function Budget({ transactions = [] }) {
         className="h-full"
       >
         <div
-          className="rounded-[24px] relative overflow-hidden h-full flex flex-col"
-          style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.5)',
-            backdropFilter: 'blur(10px)',
-            WebkitBackdropFilter: 'blur(10px)',
-            border: '1px solid rgba(255, 255, 255, 0.3)',
-            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-          }}
+          className="relative rounded-[32px] h-full overflow-hidden border border-white/20 shadow-2xl bg-white/10 backdrop-blur-2xl"
         >
-          {/* Shiny effect overlay */}
-          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+          {/* 1. Vibrant Backdrop (Gradient Blobs) */}
+          <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-purple-500/30 blur-[80px]" />
+          <div className="absolute bottom-[-20%] right-[-20%] w-[80%] h-[80%] rounded-full bg-blue-500/30 blur-[80px]" />
+          <div className="absolute top-[20%] right-[10%] w-[40%] h-[40%] rounded-full bg-pink-500/30 blur-[60px]" />
+
+          {/* 2. Frosted Glass Texture (Noise/Sheen) */}
+          <div className="absolute inset-0 bg-white/5" />
+          <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent pointer-events-none" />
 
           {/* Content */}
           <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
-            <CardHeader className="pb-3 pt-4 px-4 flex-shrink-0">
-              <CardTitle className="text-gray-600 text-sm font-medium">
+            <CardHeader className="pb-3 pt-6 px-6 flex-shrink-0">
+              <CardTitle className="text-slate-900 text-sm font-black uppercase tracking-tight">
                 Budget
               </CardTitle>
             </CardHeader>
-            <CardContent className="pt-2 pb-4 px-4 flex-1 flex items-center justify-center">
+            <CardContent className="pt-2 pb-6 px-6 flex-1 flex items-center justify-center">
               <div className="text-center px-4">
-                <p className="text-gray-500 text-sm">No budget created yet</p>
-                <p className="text-gray-400 text-xs mt-1">Create a budget to see your spending overview</p>
+                <p className="text-slate-900 text-sm font-bold uppercase tracking-tight">No budget created yet</p>
+                <p className="text-slate-800 text-[10px] font-bold uppercase tracking-tighter mt-1 opacity-60">Create a budget to see your spending overview</p>
               </div>
             </CardContent>
           </Card>
@@ -329,57 +323,57 @@ export default function Budget({ transactions = [] }) {
       className="h-full"
     >
       <div
-        className="rounded-[24px] relative overflow-hidden h-full flex flex-col"
-        style={{
-          backgroundColor: 'rgba(255, 255, 255, 0.5)',
-          backdropFilter: 'blur(10px)',
-          WebkitBackdropFilter: 'blur(10px)',
-          border: '1px solid rgba(255, 255, 255, 0.3)',
-          boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-        }}
+        className="relative rounded-[32px] h-full overflow-hidden border border-white/20 shadow-2xl bg-white/10 backdrop-blur-2xl"
       >
-        {/* Shiny effect overlay */}
-        <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-        <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+        {/* 1. Vibrant Backdrop (Gradient Blobs) */}
+        <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-purple-500/30 blur-[80px]" />
+        <div className="absolute bottom-[-20%] right-[-20%] w-[80%] h-[80%] rounded-full bg-blue-500/30 blur-[80px]" />
+        <div className="absolute top-[20%] right-[10%] w-[40%] h-[40%] rounded-full bg-pink-500/30 blur-[60px]" />
+
+        {/* 2. Frosted Glass Texture (Noise/Sheen) */}
+        <div className="absolute inset-0 bg-white/5" />
+        <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent pointer-events-none" />
 
         {/* Content */}
         <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
           <CardHeader className="pb-3 pt-4 px-4 flex-shrink-0">
             <div className="flex items-center justify-between">
-              <CardTitle className="text-gray-600 text-sm font-medium">
-                Budget
-              </CardTitle>
-              <span className="text-xs font-medium text-gray-500">
+              <div>
+                <CardTitle className="text-slate-900 text-[14px] font-black uppercase tracking-tight mb-0">
+                  Budget
+                </CardTitle>
+                <p className="text-[9px] font-bold text-slate-800 uppercase tracking-tighter mt-0 opacity-60">Monthly spending limit</p>
+              </div>
+              <span className="text-[9px] font-black text-slate-800 uppercase tracking-tight opacity-40">
                 {getCurrentMonthYear()}
               </span>
             </div>
           </CardHeader>
 
-          <CardContent className="pt-2 pb-4 px-4 flex-1 flex flex-col gap-4">
-            {/* Top green summary banner */}
-            <div className="w-full rounded-2xl border border-emerald-100 bg-emerald-50 px-4 py-3">
-              <div className="text-[11px] font-medium uppercase tracking-wide text-emerald-700">
+          <CardContent className="pt-1 pb-4 px-4 flex-1 flex flex-col gap-3">
+            {/* Top green summary banner - Now a white frosted box */}
+            <div className="w-full rounded-2xl bg-white/80 border border-white shadow-sm px-4 py-3 transition-all duration-300">
+              <div className="text-[9px] font-black uppercase tracking-widest text-emerald-600">
                 Left to budget
               </div>
-              <div className="mt-1 flex items-baseline justify-between">
-                <span className="text-2xl font-bold text-emerald-800">
+              <div className="mt-0.5 flex items-baseline justify-between">
+                <span className="text-xl font-black text-slate-900">
                   {formatCurrency(remaining)}
                 </span>
-                <span className="text-[11px] font-medium text-emerald-700">
+                <span className="text-[10px] font-bold text-slate-800 opacity-60">
                   of {formatCurrency(totalBudget)}
                 </span>
               </div>
             </div>
 
-            {/* Tabs: Summary | Expenses */}
-            <div className="inline-flex items-center rounded-full bg-gray-100 p-1 text-xs font-medium text-gray-600">
+            {/* Tabs: Summary | Expenses - Matching the Trends switcher style */}
+            <div className="relative inline-flex items-center bg-slate-100/50 rounded-lg p-0.5 gap-0.5 border border-white/20 shadow-inner w-fit">
               <button
                 type="button"
                 onClick={() => setActiveTab('summary')}
-                className={`px-3 py-1 rounded-full transition-colors ${activeTab === 'summary'
-                  ? 'bg-white text-gray-900 shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
+                className={`px-3 py-1 text-[10px] font-black uppercase rounded-md transition-all duration-300 ${activeTab === 'summary'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-400 hover:text-slate-600'
                   }`}
               >
                 Summary
@@ -387,9 +381,9 @@ export default function Budget({ transactions = [] }) {
               <button
                 type="button"
                 onClick={() => setActiveTab('expenses')}
-                className={`px-3 py-1 rounded-full transition-colors ${activeTab === 'expenses'
-                  ? 'bg-white text-gray-900 shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900'
+                className={`px-3 py-1 text-[10px] font-black uppercase rounded-md transition-all duration-300 ${activeTab === 'expenses'
+                  ? 'bg-white text-slate-900 shadow-sm'
+                  : 'text-slate-400 hover:text-slate-600'
                   }`}
               >
                 Expenses
@@ -398,50 +392,53 @@ export default function Budget({ transactions = [] }) {
 
             {/* Tab content */}
             {activeTab === 'summary' ? (
-              <div className="flex-1 w-full space-y-3 text-xs text-gray-600">
-                <div className="flex items-center justify-between">
-                  <span>Budget</span>
-                  <span className="text-sm font-semibold text-gray-900">
-                    {formatCurrency(totalBudget)}
-                  </span>
+              <div className="flex-1 w-full space-y-3">
+                <div className="px-4 py-3 rounded-2xl bg-white/60 border border-white/50 shadow-sm space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[9px] font-black text-slate-800 uppercase tracking-tighter opacity-60">Budget</span>
+                    <span className="text-xs font-black text-slate-900">
+                      {formatCurrency(totalBudget)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[9px] font-black text-slate-800 uppercase tracking-tighter opacity-60">Spent so far</span>
+                    <span className="text-xs font-black" style={{ color: progressColor }}>
+                      {formatCurrency(spent)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between pt-1.5 border-t border-slate-200/30">
+                    <span className="text-[9px] font-black text-slate-800 uppercase tracking-tighter opacity-60">Left to spend</span>
+                    <span className="text-xs font-black text-slate-900">
+                      {formatCurrency(remaining)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between pt-1 border-t border-dashed border-slate-200/30">
+                    <span className="text-[9px] font-black text-slate-800 uppercase tracking-tighter opacity-60">Budget used</span>
+                    <span className="text-xs font-black text-slate-900">
+                      {percentage.toFixed(0)}%
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between text-[9px]">
+                    <span className="font-black text-slate-800 uppercase tracking-tighter opacity-40">Avg daily spend</span>
+                    <span className="font-black text-slate-900 uppercase">
+                      {formatCurrency(avgDailySpend)} / day
+                    </span>
+                  </div>
                 </div>
-                <div className="flex items-center justify-between">
-                  <span>Spent so far</span>
-                  <span className="text-sm font-semibold" style={{ color: progressColor }}>
-                    {formatCurrency(spent)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between pt-2 border-t border-gray-200">
-                  <span>Left to spend</span>
-                  <span className="text-sm font-semibold text-gray-900">
-                    {formatCurrency(remaining)}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between pt-1 border-t border-dashed border-gray-200">
-                  <span>Budget used</span>
-                  <span className="text-sm font-semibold text-gray-900">
-                    {percentage.toFixed(0)}%
-                  </span>
-                </div>
-                <div className="flex items-center justify-between text-[11px]">
-                  <span>Average daily spend</span>
-                  <span className="font-semibold text-gray-900">
-                    {formatCurrency(avgDailySpend)} / day
-                  </span>
-                </div>
+
                 <div
-                  className={`mt-1.5 rounded-lg border px-3 py-2 text-[11px] leading-snug ${budgetAlertTone === 'bad'
-                    ? 'bg-rose-50 border-rose-100 text-rose-700'
+                  className={`rounded-xl border p-2.5 text-[9px] font-bold uppercase tracking-tight leading-snug ${budgetAlertTone === 'bad'
+                    ? 'bg-rose-500/10 border-rose-500/20 text-rose-700'
                     : budgetAlertTone === 'warn'
-                      ? 'bg-amber-50 border-amber-100 text-amber-700'
-                      : 'bg-emerald-50 border-emerald-100 text-emerald-700'
+                      ? 'bg-amber-500/10 border-amber-500/20 text-amber-700'
+                      : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-700'
                     }`}
                 >
                   {budgetAlertMessage}
                 </div>
               </div>
             ) : (
-              <div className="flex-1 w-full space-y-4 text-xs text-gray-600">
+              <div className="flex-1 w-full space-y-2.5">
                 {(topCategories || []).slice(0, 2).map((category, index) => {
                   const categoryPercentage = category.budget > 0
                     ? Math.min((category.spent / category.budget) * 100, 100)
@@ -449,25 +446,25 @@ export default function Budget({ transactions = [] }) {
                   const remainingCategory = Math.max(0, category.budget - category.spent);
 
                   return (
-                    <div key={index} className="space-y-1.5">
+                    <div key={index} className="px-4 py-3 rounded-2xl bg-white/80 border border-white shadow-sm transition-all duration-300 hover:bg-white space-y-1.5 group">
                       <div className="flex items-center justify-between">
-                        <span className="font-medium text-gray-700">{category.name}</span>
-                        <span className="text-[11px] text-gray-500">
+                        <span className="text-xs font-black text-slate-900 uppercase tracking-tight">{category.name}</span>
+                        <span className="text-[9px] font-bold text-slate-800 opacity-40 uppercase">
                           {formatCurrency(category.budget)} budget
                         </span>
                       </div>
-                      <div className="h-2 w-full rounded-full bg-gray-100 overflow-hidden">
+                      <div className="h-1.5 w-full rounded-full bg-slate-100/50 overflow-hidden border border-white/20">
                         <div
-                          className="h-full rounded-full bg-emerald-500 transition-all"
+                          className="h-full rounded-full bg-emerald-500 transition-all duration-500"
                           style={{ width: `${categoryPercentage}%` }}
                         />
                       </div>
-                      <div className="flex items-center justify-between text-[11px]">
-                        <span className="text-gray-700">
+                      <div className="flex items-center justify-between text-[9px] font-black uppercase tracking-tighter">
+                        <span className="text-slate-800 opacity-60">
                           {formatCurrency(category.spent)} spent
                         </span>
-                        <span className="font-medium text-emerald-600">
-                          {formatCurrency(remainingCategory)} remaining
+                        <span className="text-emerald-600">
+                          {formatCurrency(remainingCategory)} left
                         </span>
                       </div>
                     </div>
@@ -475,8 +472,10 @@ export default function Budget({ transactions = [] }) {
                 })}
 
                 {(!topCategories || topCategories.length === 0) && (
-                  <div className="text-[11px] text-gray-500">
-                    No category breakdown available yet.
+                  <div className="p-8 rounded-2xl bg-white/40 border border-dashed border-white/60 text-center">
+                    <p className="text-[10px] font-black text-slate-800 uppercase tracking-tighter opacity-40">
+                      No category breakdown available yet.
+                    </p>
                   </div>
                 )}
               </div>
@@ -484,7 +483,7 @@ export default function Budget({ transactions = [] }) {
           </CardContent>
         </Card>
       </div>
-    </motion.div>
+    </motion.div >
   );
 }
 

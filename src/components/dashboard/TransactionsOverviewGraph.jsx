@@ -17,9 +17,9 @@ import {
   addDays
 } from '../../utils/dateRanges';
 
-export default function TransactionsOverviewGraph({ 
-  transactions = [], 
-  timePeriod = 'month' 
+export default function TransactionsOverviewGraph({
+  transactions = [],
+  timePeriod = 'month'
 }) {
   const [activeTab, setActiveTab] = useState('all');
 
@@ -66,7 +66,7 @@ export default function TransactionsOverviewGraph({
       const weekStart = getWeekStart(now);
       const dayOfWeek = now.getDay(); // 0 = Sunday, 6 = Saturday
       const data = [];
-      
+
       // Show each day from Sunday to today
       for (let i = 0; i <= dayOfWeek; i++) {
         const day = startOfDay(addDays(weekStart, i));
@@ -81,7 +81,7 @@ export default function TransactionsOverviewGraph({
       const monthStart = getMonthStart(now);
       const currentDay = now.getDate();
       const data = [];
-      
+
       // Show each day from 1st to today
       for (let i = 0; i < currentDay; i++) {
         const day = startOfDay(addDays(monthStart, i));
@@ -90,7 +90,7 @@ export default function TransactionsOverviewGraph({
       }
       return data;
     }
-    
+
     // Year: Rolling 365 days from today (monthly buckets for readability)
     const data = [];
     for (let i = 11; i >= 0; i--) {
@@ -181,187 +181,159 @@ export default function TransactionsOverviewGraph({
   };
 
   return (
-    <div 
-      className="rounded-[24px] relative overflow-hidden h-full flex flex-col min-h-[400px]"
-      style={{
-        backgroundColor: 'rgba(255, 255, 255, 0.5)',
-        backdropFilter: 'blur(10px)',
-        WebkitBackdropFilter: 'blur(10px)',
-        border: '1px solid rgba(255, 255, 255, 0.3)',
-        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-      }}
+    <div
+      className="relative rounded-[32px] h-full overflow-hidden flex flex-col min-h-[400px]"
     >
-      {/* Shiny effect overlay */}
-      <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-      <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
-      
+      {/* 1. Vibrant Backdrop (Gradient Blobs) - Same as Budget/SavingGoals */}
+      <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-purple-500/30 blur-[80px]" />
+      <div className="absolute bottom-[-20%] right-[-20%] w-[80%] h-[80%] rounded-full bg-blue-500/30 blur-[80px]" />
+      <div className="absolute top-[20%] right-[10%] w-[40%] h-[40%] rounded-full bg-pink-500/30 blur-[60px]" />
+
+      {/* 2. Frosted Glass Texture (Noise/Sheen) */}
+      <div className="absolute inset-0 bg-white/10 backdrop-blur-2xl border border-white/20 shadow-2xl" />
+      <div className="absolute inset-0 bg-white/5" />
+      <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent pointer-events-none" />
+
       {/* Content */}
       <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col min-h-[400px]">
-        <CardHeader className="flex-shrink-0 pb-3 pt-4 px-4">
-        <div>
-          <CardTitle className="text-gray-600 text-sm font-medium">
-            Transactions Overview
-          </CardTitle>
-          {/* Amount and Clickable Legend on same line */}
-          <div className="flex items-center justify-between mt-2">
-            <p className="text-base font-bold text-gray-900">
-              ${total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-            </p>
-            {/* Clickable Legend Buttons */}
-            <div className="flex items-center gap-6 border-b border-gray-200 pb-2">
-              <button
-                onClick={() => setActiveTab('all')}
-                className="relative px-1 text-sm font-medium transition-colors"
-              >
-                <span className={activeTab === 'all' ? 'text-purple-600' : 'text-gray-500 hover:text-gray-700'}>
+        <CardHeader className="flex-shrink-0 pb-3 pt-6 px-6">
+          <div>
+            <CardTitle className="text-slate-900 text-[16px] font-black uppercase tracking-tight mb-0">
+              Transactions Overview
+            </CardTitle>
+            {/* Amount and Clickable Legend on same line */}
+            <div className="flex items-center justify-between mt-2">
+              <p className="text-xl font-black text-slate-900 uppercase">
+                ${total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </p>
+              {/* Clickable Legend Buttons */}
+              <div className="flex items-center gap-4 bg-slate-100/50 rounded-lg p-0.5 border border-white/20 shadow-inner">
+                <button
+                  onClick={() => setActiveTab('all')}
+                  className={`px-3 py-1 text-[10px] font-black uppercase rounded-md transition-all duration-300 ${activeTab === 'all'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-600'
+                    }`}
+                >
                   All
-                </span>
-                {activeTab === 'all' && (
-                  <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: '100%' }}
-                    transition={{ duration: 0.3 }}
-                    className="absolute bottom-[-8px] left-0 right-0 h-0.5 bg-purple-600"
-                  />
-                )}
-              </button>
-              <button
-                onClick={() => setActiveTab('earnings')}
-                className="relative px-1 text-sm font-medium transition-colors"
-              >
-                <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 rounded-full bg-purple-500"></div>
-                  <span className={activeTab === 'earnings' ? 'text-purple-600' : 'text-gray-500 hover:text-gray-700'}>
-                    Earnings
-                  </span>
-                </div>
-                {activeTab === 'earnings' && (
-                  <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: '100%' }}
-                    transition={{ duration: 0.3 }}
-                    className="absolute bottom-[-8px] left-0 right-0 h-0.5 bg-purple-600"
-                  />
-                )}
-              </button>
-              <button
-                onClick={() => setActiveTab('spending')}
-                className="relative px-1 text-sm font-medium transition-colors"
-              >
-                <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 rounded-full bg-orange-500"></div>
-                  <span className={activeTab === 'spending' ? 'text-purple-600' : 'text-gray-500 hover:text-gray-700'}>
-                    Spending
-                  </span>
-                </div>
-                {activeTab === 'spending' && (
-                  <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: '100%' }}
-                    transition={{ duration: 0.3 }}
-                    className="absolute bottom-[-8px] left-0 right-0 h-0.5 bg-purple-600"
-                  />
-                )}
-              </button>
-              <button
-                onClick={() => setActiveTab('saving')}
-                className="relative px-1 text-sm font-medium transition-colors"
-              >
-                <div className="flex items-center gap-2">
-                  <div className="w-3 h-3 rounded-full bg-blue-500"></div>
-                  <span className={activeTab === 'saving' ? 'text-purple-600' : 'text-gray-500 hover:text-gray-700'}>
-                    Saving
-                  </span>
-                </div>
-                {activeTab === 'saving' && (
-                  <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: '100%' }}
-                    transition={{ duration: 0.3 }}
-                    className="absolute bottom-[-8px] left-0 right-0 h-0.5 bg-purple-600"
-                  />
-                )}
-              </button>
-            </div>
-          </div>
-        </div>
-      </CardHeader>
-      
-      <CardContent className="flex-1 overflow-hidden flex flex-col min-h-0 pt-2 pb-4 px-4">
-        <div className="h-full w-full flex-1 min-h-0" style={{ minHeight: '300px' }}>
-          {chartData.length > 0 ? (
-             <ResponsiveContainer width="100%" height="100%">
-               <AreaChart data={displayData} margin={{ top: 10, right: 10, left: -10, bottom: 30 }}>
-                <defs>
-                  <linearGradient id="earningsGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#a855f7" stopOpacity={0.8}/>
-                    <stop offset="95%" stopColor="#a855f7" stopOpacity={0.1}/>
-                  </linearGradient>
-                  <linearGradient id="spendingGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#f97316" stopOpacity={0.8}/>
-                    <stop offset="95%" stopColor="#f97316" stopOpacity={0.1}/>
-                  </linearGradient>
-                  <linearGradient id="savingGradient" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.8}/>
-                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.1}/>
-                  </linearGradient>
-                </defs>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e5e7eb" />
-                <XAxis 
-                  dataKey="label" 
-                  tick={{ fontSize: 12, fill: '#6b7280', dy: 10 }}
-                  axisLine={{ stroke: '#e5e7eb' }}
-                  tickMargin={8}
-                />
-                <YAxis 
-                  tick={{ fontSize: 12, fill: '#6b7280', dx: -10 }}
-                  axisLine={{ stroke: '#e5e7eb' }}
-                  tickFormatter={(value) => `$${(value / 1000).toFixed(0)}k`}
-                />
-                <Tooltip content={<CustomTooltip />} />
-                {activeTab === 'all' || activeTab === 'earnings' ? (
-                  <Area
-                    type="monotone"
-                    dataKey="earnings"
-                    stackId="1"
-                    stroke="#a855f7"
-                    fill="url(#earningsGradient)"
-                    strokeWidth={2}
-                  />
-                ) : null}
-                {activeTab === 'all' || activeTab === 'spending' ? (
-                  <Area
-                    type="monotone"
-                    dataKey="spending"
-                    stackId="2"
-                    stroke="#f97316"
-                    fill="url(#spendingGradient)"
-                    strokeWidth={2}
-                  />
-                ) : null}
-                {activeTab === 'all' || activeTab === 'saving' ? (
-                  <Area
-                    type="monotone"
-                    dataKey="saving"
-                    stackId="3"
-                    stroke="#3b82f6"
-                    fill="url(#savingGradient)"
-                    strokeWidth={2}
-                  />
-                ) : null}
-              </AreaChart>
-            </ResponsiveContainer>
-          ) : (
-            <div className="flex items-center justify-center h-full">
-              <div className="text-center">
-                <p className="text-gray-500 text-sm">No transaction data available</p>
-                <p className="text-gray-400 text-xs mt-1">Connect your accounts to see insights</p>
+                </button>
+                <button
+                  onClick={() => setActiveTab('earnings')}
+                  className={`px-3 py-1 text-[10px] font-black uppercase rounded-md transition-all duration-300 ${activeTab === 'earnings'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-600'
+                    }`}
+                >
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-2 h-2 rounded-full bg-purple-500"></div>
+                    <span>Earnings</span>
+                  </div>
+                </button>
+                <button
+                  onClick={() => setActiveTab('spending')}
+                  className={`px-3 py-1 text-[10px] font-black uppercase rounded-md transition-all duration-300 ${activeTab === 'spending'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-600'
+                    }`}
+                >
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-2 h-2 rounded-full bg-orange-500"></div>
+                    <span>Spending</span>
+                  </div>
+                </button>
+                <button
+                  onClick={() => setActiveTab('saving')}
+                  className={`px-3 py-1 text-[10px] font-black uppercase rounded-md transition-all duration-300 ${activeTab === 'saving'
+                    ? 'bg-white text-slate-900 shadow-sm'
+                    : 'text-slate-400 hover:text-slate-600'
+                    }`}
+                >
+                  <div className="flex items-center gap-1.5">
+                    <div className="w-2 h-2 rounded-full bg-blue-500"></div>
+                    <span>Saving</span>
+                  </div>
+                </button>
               </div>
             </div>
-          )}
-        </div>
-      </CardContent>
+          </div>
+        </CardHeader>
+
+        <CardContent className="flex-1 overflow-hidden flex flex-col min-h-0 pt-0 pb-6 px-6">
+          <div className="h-full w-full flex-1 min-h-0 p-4 rounded-2xl bg-white/80 border border-white shadow-sm" style={{ minHeight: '340px' }}>
+            {chartData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={displayData} margin={{ top: 10, right: 10, left: -20, bottom: 20 }}>
+                  <defs>
+                    <linearGradient id="earningsGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#a855f7" stopOpacity={0.8} />
+                      <stop offset="95%" stopColor="#a855f7" stopOpacity={0.1} />
+                    </linearGradient>
+                    <linearGradient id="spendingGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#f97316" stopOpacity={0.8} />
+                      <stop offset="95%" stopColor="#f97316" stopOpacity={0.1} />
+                    </linearGradient>
+                    <linearGradient id="savingGradient" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.8} />
+                      <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.1} />
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fontSize: 10, fill: '#0f172a', fontWeight: 'bold' }}
+                    axisLine={false}
+                    tickLine={false}
+                    tickMargin={12}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 10, fill: '#0f172a', fontWeight: 'bold' }}
+                    axisLine={false}
+                    tickLine={false}
+                    tickFormatter={(value) => `$${(value / 1000).toFixed(0)}k`}
+                  />
+                  <Tooltip content={<CustomTooltip />} />
+                  {activeTab === 'all' || activeTab === 'earnings' ? (
+                    <Area
+                      type="monotone"
+                      dataKey="earnings"
+                      stackId="1"
+                      stroke="#a855f7"
+                      fill="url(#earningsGradient)"
+                      strokeWidth={2}
+                    />
+                  ) : null}
+                  {activeTab === 'all' || activeTab === 'spending' ? (
+                    <Area
+                      type="monotone"
+                      dataKey="spending"
+                      stackId="2"
+                      stroke="#f97316"
+                      fill="url(#spendingGradient)"
+                      strokeWidth={2}
+                    />
+                  ) : null}
+                  {activeTab === 'all' || activeTab === 'saving' ? (
+                    <Area
+                      type="monotone"
+                      dataKey="saving"
+                      stackId="3"
+                      stroke="#3b82f6"
+                      fill="url(#savingGradient)"
+                      strokeWidth={2}
+                    />
+                  ) : null}
+                </AreaChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="flex items-center justify-center h-full">
+                <div className="text-center">
+                  <p className="text-gray-500 text-sm">No transaction data available</p>
+                  <p className="text-gray-400 text-xs mt-1">Connect your accounts to see insights</p>
+                </div>
+              </div>
+            )}
+          </div>
+        </CardContent>
       </Card>
     </div>
   );

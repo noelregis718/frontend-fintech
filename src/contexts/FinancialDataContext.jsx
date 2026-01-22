@@ -237,6 +237,8 @@ const fetchLiabilities = async () => {
   }
 };
 
+// Recurring transactions endpoint is currently not supported by backend
+/*
 const fetchRecurringTransactions = async () => {
   try {
     const response = await PlaidService.getRecurringTransactions();
@@ -248,6 +250,7 @@ const fetchRecurringTransactions = async () => {
     throw normalizeError(error, 'Failed to fetch recurring transactions');
   }
 };
+*/
 
 const fetchForecast = async () => {
   try {
@@ -333,6 +336,8 @@ export const FinancialDataProvider = ({ children }) => {
     cacheTime: 10 * 60 * 1000
   });
 
+  // Recurring transactions are currently not supported by backend
+  /*
   const recurringQuery = useQuery({
     queryKey: ['financial', 'recurring'],
     queryFn: fetchRecurringTransactions,
@@ -340,6 +345,7 @@ export const FinancialDataProvider = ({ children }) => {
     staleTime: 5 * 60 * 1000,
     cacheTime: 10 * 60 * 1000
   });
+  */
 
   const forecastQuery = useQuery({
     queryKey: ['financial', 'forecast'],
@@ -471,10 +477,10 @@ export const FinancialDataProvider = ({ children }) => {
     liabilitiesError: liabilitiesQuery.error?.message || null,
     refetchLiabilities: () => invalidate(['financial', 'liabilities']),
 
-    recurringTransactions: recurringQuery.data || [],
-    recurringLoading: recurringQuery.isFetching,
-    recurringError: recurringQuery.error?.message || null,
-    refetchRecurring: () => invalidate(['financial', 'recurring']),
+    recurringTransactions: [], // recurringQuery.data || [],
+    recurringLoading: false, // recurringQuery.isFetching,
+    recurringError: null, // recurringQuery.error?.message || null,
+    refetchRecurring: () => { }, // invalidate(['financial', 'recurring']),
 
     forecastData: forecastQuery.data || null,
     forecastLoading: forecastQuery.isFetching,

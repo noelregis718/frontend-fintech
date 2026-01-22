@@ -209,38 +209,34 @@ export default function SummaryBoxes({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3 }}
-          className="rounded-[24px] p-4 relative overflow-hidden flex flex-col h-full"
-          style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.5)',
-            backdropFilter: 'blur(10px)',
-            WebkitBackdropFilter: 'blur(10px)',
-            border: '1px solid rgba(255, 255, 255, 0.3)',
-            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-          }}
+          className="relative rounded-[32px] overflow-hidden border border-white/20 shadow-2xl bg-white/10 backdrop-blur-2xl flex flex-col h-full"
         >
-          {/* Shiny effect overlay */}
-          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+          {/* Vibrant Backdrop */}
+          <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-purple-500/10 blur-[80px] pointer-events-none" />
+          <div className="absolute bottom-[-20%] right-[-20%] w-[80%] h-[80%] rounded-full bg-blue-500/10 blur-[80px] pointer-events-none" />
+
+          {/* Surface Texture */}
+          <div className="absolute inset-0 bg-white/5 pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent pointer-events-none" />
 
           {/* Content */}
-          <div className="relative z-10 flex flex-col h-full">
-            <h3 className="text-gray-600 text-sm font-medium mb-4">Total Balance</h3>
+          <div className="relative z-10 p-4 flex flex-col h-full">
+            <h3 className="text-slate-900 text-[11px] font-black uppercase tracking-tight mb-4">Total Balance</h3>
             <div className="mt-4 flex items-baseline gap-2 mb-3">
-              <span className="text-xl font-bold text-gray-900">
+              <span className="text-2xl font-black text-slate-900">
                 {formatCurrency(financialData.totalBalance)}
               </span>
-              <span className="text-gray-500 text-sm font-normal">USD</span>
+              <span className="text-slate-800 text-[10px] font-bold uppercase">USD</span>
             </div>
             <div className="flex-1"></div>
             {(financialData.balanceChange !== 0 || financialData.balanceChangeLabel) && (
               <div className="flex items-center gap-2 mt-auto">
-                <span className={`text-base font-bold ${financialData.balanceChange > 0 ? 'text-green-700' : financialData.balanceChange < 0 ? 'text-red-700' : 'text-gray-600'
+                <span className={`text-base font-black ${financialData.balanceChange > 0 ? 'text-emerald-600' : financialData.balanceChange < 0 ? 'text-rose-600' : 'text-slate-800'
                   }`}>
                   {financialData.balanceChange > 0 ? '+' : ''}{financialData.balanceChange.toFixed(2)}%
                 </span>
                 {financialData.balanceChangeLabel && (
-                  <span className="text-gray-500 text-xs">
+                  <span className="text-slate-800 text-[10px] font-bold uppercase">
                     {financialData.balanceChangeLabel}
                   </span>
                 )}
@@ -254,35 +250,32 @@ export default function SummaryBoxes({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3, delay: 0.1 }}
-          className="md:col-span-3 rounded-[24px] p-4 relative overflow-hidden flex flex-col h-full"
-          style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.5)',
-            backdropFilter: 'blur(10px)',
-            WebkitBackdropFilter: 'blur(10px)',
-            border: '1px solid rgba(255, 255, 255, 0.3)',
-            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-          }}
+          className="md:col-span-3 relative rounded-[32px] overflow-hidden border border-white/20 shadow-2xl bg-white/10 backdrop-blur-2xl flex flex-col h-full"
         >
-          {/* Shiny effect overlay */}
-          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+          {/* Vibrant Backdrop */}
+          <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-purple-500/10 blur-[80px] pointer-events-none" />
+          <div className="absolute bottom-[-20%] right-[-20%] w-[80%] h-[80%] rounded-full bg-blue-500/10 blur-[80px] pointer-events-none" />
+          <div className="absolute top-[20%] right-[10%] w-[40%] h-[40%] rounded-full bg-pink-500/10 blur-[60px] pointer-events-none" />
+
+          {/* Surface Texture */}
+          <div className="absolute inset-0 bg-white/5 pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent pointer-events-none" />
 
           {/* Content */}
-          <div className="relative z-10">
+          <div className="relative z-10 p-4 flex flex-col h-full">
             {/* Summary Header */}
-            <div className="mb-3 flex-shrink-0 flex items-center justify-between">
-              <h3 className="text-gray-600 text-sm font-medium">Summary</h3>
+            <div className="mb-4 flex-shrink-0 flex items-start justify-between">
+              <h3 className="text-slate-900 text-[11px] font-black uppercase tracking-tight mt-[3px]">Summary</h3>
 
               {/* Time Period Selector inside Summary Box */}
-              <div className="flex items-center gap-1 bg-gray-100/30 p-1 rounded-xl border border-gray-200/50">
+              <div className="flex items-center gap-1 bg-white p-0.5 rounded-lg border border-slate-200 shadow-sm">
                 {['week', 'month', 'year'].map((period) => (
                   <button
                     key={period}
                     onClick={() => onTimePeriodChange && onTimePeriodChange(period)}
-                    className={`px-3 py-1.5 rounded-lg text-[10px] font-bold transition-all capitalize ${timePeriod === period
-                      ? 'bg-purple-600 text-white shadow-md'
-                      : 'text-gray-500 hover:text-gray-700 hover:bg-gray-100'
+                    className={`px-3 py-1 rounded-md text-[10px] font-black uppercase transition-all duration-300 ${timePeriod === period
+                      ? 'bg-white text-slate-900 shadow-sm'
+                      : 'text-slate-600 hover:text-slate-900'
                       }`}
                   >
                     {period}
@@ -294,60 +287,60 @@ export default function SummaryBoxes({
             {/* Three boxes in a row */}
             <div className="grid grid-cols-3 gap-3 flex-1">
               {/* Income Card */}
-              <div className="bg-white rounded-lg p-3 border border-gray-200 flex flex-col">
+              <div className="bg-white rounded-2xl p-3 border border-white/50 shadow-md flex flex-col group transition-all duration-300">
                 <div className="flex items-center gap-2 mb-2">
-                  <TrendingUp className="w-5 h-5 text-gray-600" />
-                  <p className="text-gray-600 text-sm font-medium">Income</p>
+                  <TrendingUp className="w-4 h-4 text-emerald-600" />
+                  <p className="text-slate-900 text-[9px] font-black uppercase tracking-tight">Income</p>
                 </div>
 
                 <div className="flex-1 flex flex-col justify-end">
                   <div className="flex items-baseline gap-1.5 flex-wrap">
-                    <p className="text-base font-bold text-gray-900">
+                    <p className="text-base font-black text-slate-900">
                       {formatCurrency(financialData.income)}
                     </p>
-                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${financialData.incomeChange >= 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                    <span className={`px-1.5 py-0.5 rounded text-[8px] font-black uppercase ${financialData.incomeChange >= 0 ? 'bg-emerald-100/50 text-emerald-700' : 'bg-rose-100/50 text-rose-700'
                       }`}>
-                      {financialData.incomeChange >= 0 ? '+' : '-'}{Math.abs(financialData.incomeChange).toFixed(2)}%
+                      {financialData.incomeChange >= 0 ? '+' : '-'}{Math.abs(financialData.incomeChange).toFixed(0)}%
                     </span>
                   </div>
                 </div>
               </div>
 
               {/* Expense Card */}
-              <div className="bg-white rounded-lg p-3 border border-gray-200 flex flex-col">
+              <div className="bg-white rounded-2xl p-3 border border-white/50 shadow-md flex flex-col group transition-all duration-300">
                 <div className="flex items-center gap-2 mb-2">
-                  <TrendingDown className="w-5 h-5 text-gray-600" />
-                  <p className="text-gray-600 text-sm font-medium">Expense</p>
+                  <TrendingDown className="w-4 h-4 text-rose-600" />
+                  <p className="text-slate-900 text-[9px] font-black uppercase tracking-tight">Expense</p>
                 </div>
 
                 <div className="flex-1 flex flex-col justify-end">
                   <div className="flex items-baseline gap-1.5 flex-wrap">
-                    <p className="text-base font-bold text-gray-900">
+                    <p className="text-base font-black text-slate-900">
                       {formatCurrency(financialData.expenses)}
                     </p>
-                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${financialData.expenseChange <= 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                    <span className={`px-1.5 py-0.5 rounded text-[8px] font-black uppercase ${financialData.expenseChange <= 0 ? 'bg-emerald-100/50 text-emerald-700' : 'bg-rose-100/50 text-rose-700'
                       }`}>
-                      {financialData.expenseChange >= 0 ? '+' : ''}{financialData.expenseChange.toFixed(2)}%
+                      {financialData.expenseChange >= 0 ? '+' : ''}{financialData.expenseChange.toFixed(0)}%
                     </span>
                   </div>
                 </div>
               </div>
 
               {/* Cash Flow Card */}
-              <div className="bg-white rounded-lg p-3 border border-gray-200 flex flex-col">
+              <div className="bg-white rounded-2xl p-3 border border-white/50 shadow-md flex flex-col group transition-all duration-300">
                 <div className="flex items-center gap-2 mb-2">
-                  <ArrowUpDown className="w-5 h-5 text-gray-600" />
-                  <p className="text-gray-600 text-sm font-medium">Cash Flow</p>
+                  <ArrowUpDown className="w-4 h-4 text-slate-600" />
+                  <p className="text-slate-900 text-[9px] font-black uppercase tracking-tight">Cash Flow</p>
                 </div>
 
                 <div className="flex-1 flex flex-col justify-end">
                   <div className="flex items-baseline gap-1.5 flex-wrap">
-                    <p className="text-base font-bold text-gray-900">
+                    <p className="text-base font-black text-slate-900">
                       {formatCurrency(financialData.savings)}
                     </p>
-                    <span className={`px-1.5 py-0.5 rounded text-[10px] font-medium ${financialData.savingsChange >= 0 ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                    <span className={`px-1.5 py-0.5 rounded text-[8px] font-black uppercase ${financialData.savingsChange >= 0 ? 'bg-emerald-100/50 text-emerald-700' : 'bg-rose-100/50 text-rose-700'
                       }`}>
-                      {financialData.savingsChange >= 0 ? '+' : '-'}{Math.abs(financialData.savingsChange).toFixed(2)}%
+                      {financialData.savingsChange >= 0 ? '+' : '-'}{Math.abs(financialData.savingsChange).toFixed(0)}%
                     </span>
                   </div>
                 </div>
@@ -361,42 +354,38 @@ export default function SummaryBoxes({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3, delay: 0.2 }}
-          className="rounded-[24px] p-4 relative overflow-hidden flex flex-col h-full"
-          style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.5)',
-            backdropFilter: 'blur(10px)',
-            WebkitBackdropFilter: 'blur(10px)',
-            border: '1px solid rgba(255, 255, 255, 0.3)',
-            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
-          }}
+          className="relative rounded-[32px] overflow-hidden border border-white/20 shadow-2xl bg-white/10 backdrop-blur-2xl flex flex-col h-full"
         >
-          {/* Shiny effect overlay */}
-          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+          {/* Vibrant Backdrop */}
+          <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-purple-500/10 blur-[80px] pointer-events-none" />
+          <div className="absolute bottom-[-20%] right-[-20%] w-[80%] h-[80%] rounded-full bg-blue-500/10 blur-[80px] pointer-events-none" />
+
+          {/* Surface Texture */}
+          <div className="absolute inset-0 bg-white/5 pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent pointer-events-none" />
 
           {/* Content */}
-          <div className="relative z-10">
+          <div className="relative z-10 p-4">
             {/* Header */}
             <div className="mb-6">
-              <h3 className="text-gray-600 text-sm font-medium">Financial Quality</h3>
+              <h3 className="text-slate-900 text-[11px] font-black uppercase tracking-tight">Financial Quality</h3>
             </div>
 
             {/* Finance Quality */}
             <div className="mt-8 mb-3">
               <div className="flex items-baseline justify-between mb-1">
-                <p className="text-2xl font-bold text-gray-900">{financialData.qualityLabel}</p>
-                <span className="text-lg font-bold text-gray-700">{financialData.financeScore}%</span>
+                <p className="text-2xl font-black text-slate-900 uppercase">{financialData.qualityLabel}</p>
+                <span className="text-lg font-black text-slate-800 uppercase tracking-tighter">{financialData.financeScore.toFixed(0)}%</span>
               </div>
             </div>
 
             {/* Progress Bar */}
-            <div className="relative w-full h-2 bg-purple-200 rounded-full overflow-hidden mt-9">
+            <div className="relative w-full h-2 bg-slate-200 rounded-full overflow-hidden mt-9 border border-slate-200/50">
               <motion.div
                 initial={{ width: 0 }}
                 animate={{ width: `${financialData.financeScore}%` }}
                 transition={{ duration: 1, delay: 0.5, ease: "easeOut" }}
-                className="absolute top-0 left-0 h-full bg-purple-600 rounded-full"
+                className="absolute top-0 left-0 h-full bg-purple-600 rounded-full shadow-[0_0_10px_rgba(147,51,234,0.5)]"
               />
             </div>
           </div>

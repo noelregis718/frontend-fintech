@@ -5,7 +5,7 @@ const SidebarContext = createContext();
 
 const SidebarProvider = ({ children }) => {
   const [isOpen, setIsOpen] = useState(true);
-  
+
   return (
     <SidebarContext.Provider value={{ isOpen, setIsOpen }}>
       {children}
@@ -23,7 +23,7 @@ const useSidebar = () => {
 
 const Sidebar = React.forwardRef(({ className, children, ...props }, ref) => {
   const { isOpen } = useSidebar();
-  
+
   return (
     <aside
       ref={ref}
@@ -33,17 +33,17 @@ const Sidebar = React.forwardRef(({ className, children, ...props }, ref) => {
         isOpen ? "w-64 px-3 py-5" : "w-16 px-2 py-5",
         className
       )}
-      style={{ 
-        backgroundColor: 'rgba(255, 255, 255, 1)',
+      style={{
+        backgroundColor: '#ffffff',
         boxShadow: '4px 0 12px rgba(0, 0, 0, 0.08), 2px 0 4px rgba(0, 0, 0, 0.05), 1px 0 2px rgba(0, 0, 0, 0.03)'
       }}
       {...props}
     >
       {/* Elevated border line with shadow effect */}
-      <div 
+      <div
         className="absolute top-0 right-0 bottom-0 w-[1px] pointer-events-none"
         style={{
-          backgroundColor: 'rgba(156, 163, 175, 0.4)',
+          backgroundColor: 'rgba(255, 255, 255, 0.2)',
           boxShadow: '2px 0 8px rgba(0, 0, 0, 0.08), 1px 0 4px rgba(0, 0, 0, 0.05), 0 0 2px rgba(0, 0, 0, 0.03)'
         }}
       />
@@ -57,7 +57,7 @@ Sidebar.displayName = "Sidebar";
 
 const SidebarHeader = React.forwardRef(({ className, children, ...props }, ref) => {
   const { isOpen } = useSidebar();
-  
+
   return (
     <div
       ref={ref}
@@ -128,7 +128,7 @@ SidebarMenuItem.displayName = "SidebarMenuItem";
 
 const SidebarMenuButton = React.forwardRef(({ className, children, asChild = false, active = false, ...props }, ref) => {
   const { isOpen } = useSidebar();
-  
+
   // neutral base and a distinct active style to mirror the purple selected state in the screenshot
   const baseClasses = cn(
     "flex items-center rounded-lg py-2.5 text-sm font-medium transition-colors text-gray-700 hover:bg-gray-50 hover:text-gray-900 focus:outline-none",
