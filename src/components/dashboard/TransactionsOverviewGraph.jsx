@@ -182,46 +182,39 @@ export default function TransactionsOverviewGraph({
 
   return (
     <div
-      className="relative rounded-[32px] h-full overflow-hidden flex flex-col min-h-[400px]"
+      className="relative rounded-2xl h-full overflow-hidden flex flex-col min-h-[400px] border border-slate-100 shadow-xl bg-white"
     >
       {/* 1. Vibrant Backdrop (Gradient Blobs) - Same as Budget/SavingGoals */}
-      <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-purple-500/30 blur-[80px]" />
-      <div className="absolute bottom-[-20%] right-[-20%] w-[80%] h-[80%] rounded-full bg-blue-500/30 blur-[80px]" />
-      <div className="absolute top-[20%] right-[10%] w-[40%] h-[40%] rounded-full bg-pink-500/30 blur-[60px]" />
-
-      {/* 2. Frosted Glass Texture (Noise/Sheen) */}
-      <div className="absolute inset-0 bg-white/10 backdrop-blur-2xl border border-white/20 shadow-2xl" />
-      <div className="absolute inset-0 bg-white/5" />
-      <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent pointer-events-none" />
+      <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-purple-500/15 blur-[80px]" />
 
       {/* Content */}
       <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col min-h-[400px]">
         <CardHeader className="flex-shrink-0 pb-3 pt-6 px-6">
           <div>
-            <CardTitle className="text-slate-900 text-[16px] font-black uppercase tracking-tight mb-0">
+            <CardTitle className="text-slate-900 text-[16px] font-black tracking-tight mb-0">
               Transactions Overview
             </CardTitle>
             {/* Amount and Clickable Legend on same line */}
             <div className="flex items-center justify-between mt-2">
-              <p className="text-xl font-black text-slate-900 uppercase">
+              <p className="text-xl font-black text-slate-900">
                 ${total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </p>
               {/* Clickable Legend Buttons */}
-              <div className="flex items-center gap-4 bg-slate-100/50 rounded-lg p-0.5 border border-white/20 shadow-inner">
+              <div className="flex items-center gap-4 bg-white rounded-lg p-0.5 border border-slate-200 shadow-sm">
                 <button
                   onClick={() => setActiveTab('all')}
-                  className={`px-3 py-1 text-[10px] font-black uppercase rounded-md transition-all duration-300 ${activeTab === 'all'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-400 hover:text-slate-600'
+                  className={`px-3 py-1 text-[11px] font-black rounded-md transition-all duration-300 ${activeTab === 'all'
+                    ? 'bg-slate-200 text-slate-900 shadow-none'
+                    : 'text-slate-600 hover:text-slate-800'
                     }`}
                 >
                   All
                 </button>
                 <button
                   onClick={() => setActiveTab('earnings')}
-                  className={`px-3 py-1 text-[10px] font-black uppercase rounded-md transition-all duration-300 ${activeTab === 'earnings'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-400 hover:text-slate-600'
+                  className={`px-3 py-1 text-[11px] font-black rounded-md transition-all duration-300 ${activeTab === 'earnings'
+                    ? 'bg-slate-200 text-slate-900 shadow-none'
+                    : 'text-slate-600 hover:text-slate-800'
                     }`}
                 >
                   <div className="flex items-center gap-1.5">
@@ -231,9 +224,9 @@ export default function TransactionsOverviewGraph({
                 </button>
                 <button
                   onClick={() => setActiveTab('spending')}
-                  className={`px-3 py-1 text-[10px] font-black uppercase rounded-md transition-all duration-300 ${activeTab === 'spending'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-400 hover:text-slate-600'
+                  className={`px-3 py-1 text-[11px] font-black rounded-md transition-all duration-300 ${activeTab === 'spending'
+                    ? 'bg-slate-200 text-slate-900 shadow-none'
+                    : 'text-slate-600 hover:text-slate-800'
                     }`}
                 >
                   <div className="flex items-center gap-1.5">
@@ -243,9 +236,9 @@ export default function TransactionsOverviewGraph({
                 </button>
                 <button
                   onClick={() => setActiveTab('saving')}
-                  className={`px-3 py-1 text-[10px] font-black uppercase rounded-md transition-all duration-300 ${activeTab === 'saving'
-                    ? 'bg-white text-slate-900 shadow-sm'
-                    : 'text-slate-400 hover:text-slate-600'
+                  className={`px-3 py-1 text-[11px] font-black rounded-md transition-all duration-300 ${activeTab === 'saving'
+                    ? 'bg-slate-200 text-slate-900 shadow-none'
+                    : 'text-slate-600 hover:text-slate-800'
                     }`}
                 >
                   <div className="flex items-center gap-1.5">
@@ -259,7 +252,7 @@ export default function TransactionsOverviewGraph({
         </CardHeader>
 
         <CardContent className="flex-1 overflow-hidden flex flex-col min-h-0 pt-0 pb-6 px-6">
-          <div className="h-full w-full flex-1 min-h-0 p-4 rounded-2xl bg-white/80 border border-white shadow-sm" style={{ minHeight: '340px' }}>
+          <div className="h-full w-full flex-1 min-h-0 p-4 rounded-2xl bg-white border border-slate-200 shadow-sm" style={{ minHeight: '340px' }}>
             {chartData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={displayData} margin={{ top: 10, right: 10, left: -20, bottom: 20 }}>

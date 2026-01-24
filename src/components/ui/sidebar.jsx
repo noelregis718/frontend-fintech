@@ -29,8 +29,8 @@ const Sidebar = React.forwardRef(({ className, children, ...props }, ref) => {
       ref={ref}
       className={cn(
         // Transparent background with specified color and opacity
-        "flex flex-col min-h-screen transition-all duration-300 relative",
-        isOpen ? "w-64 px-3 py-5" : "w-16 px-2 py-5",
+        "flex flex-col h-screen sticky top-0 transition-all duration-300 relative",
+        isOpen ? "w-64 px-3 pt-3 pb-5" : "w-16 px-2 pt-3 pb-5",
         className
       )}
       style={{
@@ -62,7 +62,7 @@ const SidebarHeader = React.forwardRef(({ className, children, ...props }, ref) 
     <div
       ref={ref}
       // More breathing room; align with clean, airy header - no border for merged look
-      className={cn("flex items-center", isOpen ? "h-16 px-5 mb-4" : "h-auto px-2 py-2 mb-2", className)}
+      className={cn("flex items-center", isOpen ? "h-12 px-5 mb-6" : "h-auto px-2 py-2 mb-2", className)}
       {...props}
     >
       {children}
@@ -74,7 +74,7 @@ SidebarHeader.displayName = "SidebarHeader";
 const SidebarContent = React.forwardRef(({ className, children, ...props }, ref) => (
   <div
     ref={ref}
-    className={cn("flex flex-1 flex-col gap-2", className)}
+    className={cn("flex flex-1 flex-col gap-2 overflow-y-auto pr-1 custom-scrollbar", className)}
     {...props}
   >
     {children}

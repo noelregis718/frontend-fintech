@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 import { InsightsService } from "../services/api/insightsService";
-import { AlertTriangle, Zap, TrendingUp, CheckCircle, X } from "lucide-react";
+import { AlertTriangle, AlertCircle, TrendingUp, CheckCircle, X, Lightbulb, ThumbsUp } from "lucide-react";
 
 // New dashboard components
 import DashboardGreeting from "../components/dashboard/DashboardGreeting";
@@ -248,13 +248,13 @@ export default function Dashboard() {
 
 
   return (
-    <PageWrapper wrapperClassName="overflow-hidden bg-[#ffffff]" contentClassName="space-y-4">
+    <PageWrapper wrapperClassName="bg-[#ffffff] px-6 pt-3 pb-4" contentClassName="space-y-4">
       {/* Page Header */}
       <motion.div
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4 }}
-        className="mb-3 pb-0 border-b border-gray-300 -mx-6 px-6"
+        className="mb-1 pb-0 border-b border-gray-300 -mx-6 px-6"
       >
         <div className="flex items-center justify-between w-full">
           {/* Left Side: Greeting and Subtext */}
@@ -272,7 +272,7 @@ export default function Dashboard() {
             <div className="relative" ref={notificationRef}>
               <button
                 onClick={() => setShowNotifications(!showNotifications)}
-                className={`relative w-9 h-9 flex-shrink-0 flex items-center justify-center rounded-xl bg-white border border-gray-200 hover:bg-gray-50 transition-all shadow-sm group ${showNotifications ? 'ring-2 ring-indigo-500/20 border-indigo-500' : ''}`}
+                className={`relative w-9 h-9 flex-shrink-0 flex items-center justify-center rounded-lg bg-white border border-gray-200 hover:bg-gray-50 transition-all shadow-sm group ${showNotifications ? 'ring-2 ring-indigo-500/20 border-indigo-500' : ''}`}
               >
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={`${showNotifications ? 'text-indigo-600' : 'text-gray-500'} group-hover:text-gray-700`}>
                   <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
@@ -311,54 +311,46 @@ export default function Dashboard() {
                       )}
                     </div>
 
-                    <div className="max-h-[420px] overflow-y-auto overflow-x-hidden py-0 custom-scrollbar">
+                    <div className="max-h-[420px] overflow-y-auto overflow-x-hidden py-0 no-scrollbar">
                       {/* Insights Summary Section */}
                       {insightsSummary && (
                         <div className="p-4 bg-slate-50/50 border-b border-gray-100">
-                          <h4 className="text-[10px] font-black uppercase tracking-wider text-gray-400 mb-3">Insights Overview</h4>
+                          <h4 className="text-[10px] font-black tracking-wider text-gray-400 mb-3">Insights Overview</h4>
                           <div className="grid grid-cols-2 gap-2">
-                            <div className="bg-white p-2.5 rounded-xl border border-gray-100 shadow-sm flex items-center gap-3 group hover:border-indigo-500/30 transition-all">
-                              <div className="w-8 h-8 rounded-lg bg-rose-50 flex items-center justify-center flex-shrink-0">
-                                <AlertTriangle className="w-4 h-4 text-rose-500" />
+                            <div className="bg-white p-2.5 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-center hover:bg-gray-50 transition-all">
+                              <div className="flex items-center gap-1.5 mb-1">
+                                <AlertTriangle className="w-3 h-3 text-gray-900" />
+                                <p className="text-[11px] font-bold text-gray-500 leading-none">Critical</p>
                               </div>
-                              <div>
-                                <p className="text-[10px] font-bold text-gray-400 leading-none uppercase mb-1">Critical</p>
-                                <p className="text-sm font-black text-gray-900">{insightsSummary.criticalCount || 0}</p>
-                              </div>
+                              <p className="text-sm font-black text-gray-900 ml-5">{insightsSummary.criticalCount || 0}</p>
                             </div>
-                            <div className="bg-white p-2.5 rounded-xl border border-gray-100 shadow-sm flex items-center gap-3 group hover:border-indigo-500/30 transition-all">
-                              <div className="w-8 h-8 rounded-lg bg-amber-50 flex items-center justify-center flex-shrink-0">
-                                <Zap className="w-4 h-4 text-amber-500" />
+                            <div className="bg-white p-2.5 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-center hover:bg-gray-50 transition-all">
+                              <div className="flex items-center gap-1.5 mb-1">
+                                <AlertCircle className="w-3 h-3 text-gray-900" />
+                                <p className="text-[11px] font-bold text-gray-500 leading-none">Warning</p>
                               </div>
-                              <div>
-                                <p className="text-[10px] font-bold text-gray-400 leading-none uppercase mb-1">Warning</p>
-                                <p className="text-sm font-black text-gray-900">{insightsSummary.warningCount || 0}</p>
-                              </div>
+                              <p className="text-sm font-black text-gray-900 ml-5">{insightsSummary.warningCount || 0}</p>
                             </div>
-                            <div className="bg-white p-2.5 rounded-xl border border-gray-100 shadow-sm flex items-center gap-3 group hover:border-indigo-500/30 transition-all">
-                              <div className="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center flex-shrink-0">
-                                <TrendingUp className="w-4 h-4 text-blue-500" />
+                            <div className="bg-white p-2.5 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-center hover:bg-gray-50 transition-all">
+                              <div className="flex items-center gap-1.5 mb-1">
+                                <Lightbulb className="w-3 h-3 text-gray-900" />
+                                <p className="text-[11px] font-bold text-gray-500 leading-none">Opportunities</p>
                               </div>
-                              <div>
-                                <p className="text-[10px] font-bold text-gray-400 leading-none uppercase mb-1">Opportunities</p>
-                                <p className="text-sm font-black text-gray-900">{insightsSummary.opportunityCount || 0}</p>
-                              </div>
+                              <p className="text-sm font-black text-gray-900 ml-5">{insightsSummary.opportunityCount || 0}</p>
                             </div>
-                            <div className="bg-white p-2.5 rounded-xl border border-gray-100 shadow-sm flex items-center gap-3 group hover:border-indigo-500/30 transition-all">
-                              <div className="w-8 h-8 rounded-lg bg-emerald-50 flex items-center justify-center flex-shrink-0">
-                                <CheckCircle className="w-4 h-4 text-emerald-500" />
+                            <div className="bg-white p-2.5 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-center hover:bg-gray-50 transition-all">
+                              <div className="flex items-center gap-1.5 mb-1">
+                                <ThumbsUp className="w-3 h-3 text-gray-900" />
+                                <p className="text-[11px] font-bold text-gray-500 leading-none">Positive</p>
                               </div>
-                              <div>
-                                <p className="text-[10px] font-bold text-gray-400 leading-none uppercase mb-1">Positive</p>
-                                <p className="text-sm font-black text-gray-900">{insightsSummary.positiveCount || 0}</p>
-                              </div>
+                              <p className="text-sm font-black text-gray-900 ml-5">{insightsSummary.positiveCount || 0}</p>
                             </div>
                           </div>
                         </div>
                       )}
 
                       <div className="p-3 bg-white/30">
-                        <h4 className="text-[10px] font-black uppercase tracking-wider text-gray-400 mb-2 px-1">Recent Activity</h4>
+                        <h4 className="text-[10px] font-black tracking-wider text-gray-400 mb-2 px-1">Recent Activity</h4>
                         {notifications.length > 0 ? (
                           notifications.map((n) => (
                             <div
@@ -431,7 +423,7 @@ export default function Dashboard() {
                 value={searchKeyword}
                 onChange={(e) => setSearchKeyword(e.target.value)}
                 onKeyPress={handleSimpleSearch}
-                className="w-full bg-white border border-gray-200 rounded-xl py-2 pl-9 pr-4 text-[11px] font-medium text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all shadow-sm"
+                className="w-full bg-white border border-gray-200 rounded-lg py-2 pl-9 pr-4 text-[11px] font-medium text-gray-900 placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all shadow-sm"
               />
 
               <AnimatePresence>
@@ -453,7 +445,7 @@ export default function Dashboard() {
 
             {/* Profile Pill */}
             <div
-              className="flex items-center gap-3 bg-white border border-gray-100 rounded-xl p-1 pr-4 shadow-sm hover:shadow-md transition-all cursor-pointer group"
+              className="flex items-center gap-3 bg-white border border-gray-100 rounded-2xl p-1 pr-4 shadow-sm hover:shadow-md transition-all cursor-pointer group"
               onClick={() => navigate('/user')}
             >
               <UserAvatar
@@ -480,7 +472,7 @@ export default function Dashboard() {
 
       {/* Dashboard Page Content Container */}
       <div
-        className="rounded-[24px] pt-2 pb-6"
+        className="rounded-2xl pt-0 pb-4"
       >
         <div className="w-full space-y-4 text-[13px] leading-5 h-full flex flex-col">
           {/* Four Summary Boxes */}

@@ -53,7 +53,7 @@ export default function ModernDropdown({
         type="button"
         onClick={() => !disabled && setOpen(!open)}
         disabled={disabled}
-        className={`relative flex h-12 w-full items-center justify-between rounded-xl border border-gray-300 bg-white px-4 pr-10 text-sm shadow-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent hover:border-gray-400 disabled:opacity-50 disabled:cursor-not-allowed ${triggerClassName}`}
+        className={`relative flex h-12 w-full items-center justify-between rounded-lg border border-gray-300 bg-white px-4 pr-10 text-sm shadow-sm transition-all duration-200 focus:outline-none focus:ring-2 focus:ring-purple-500 focus:border-transparent hover:border-gray-400 disabled:opacity-50 disabled:cursor-not-allowed ${triggerClassName}`}
       >
         <span className={`${selectedOption ? 'text-gray-900' : 'text-gray-500'}`}>
           {selectedOption ? selectedOption.label : placeholder}

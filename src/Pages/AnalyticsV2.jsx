@@ -269,7 +269,7 @@ const FinancialHealthScoreHub = ({ score, healthLevel }) => {
 
 const KPITile = ({ title, value, subValue, icon: Icon, color, trend, iconBg, chartData, chartColor, isGlassy }) => {
   return (
-    <div className="relative p-3 rounded-2xl group overflow-hidden transition-all duration-300 hover:translate-y-[-2px] hover:shadow-lg flex items-center justify-between min-h-[85px]"
+    <div className="relative p-3 rounded-xl group overflow-hidden transition-all duration-300 hover:translate-y-[-2px] hover:shadow-lg flex items-center justify-between min-h-[85px]"
       style={{
         backgroundColor: isGlassy ? 'rgba(255, 255, 255, 0.45)' : 'rgba(255, 255, 255, 0.7)',
         backdropFilter: isGlassy ? 'blur(12px) saturate(120%)' : 'none',
@@ -393,7 +393,7 @@ const CategoryPieChart = ({ transactions }) => {
   const total = categoryData.reduce((sum, item) => sum + item.value, 0);
 
   return (
-    <div className="relative rounded-[32px] h-full overflow-hidden border border-white/20 shadow-2xl bg-white/10 backdrop-blur-2xl">
+    <div className="relative rounded-2xl h-full overflow-hidden border border-white/20 shadow-2xl bg-white/10 backdrop-blur-2xl">
       {/* 1. Vibrant Backdrop (Gradient Blobs) */}
       <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-purple-500/30 blur-[80px]" />
       <div className="absolute bottom-[-20%] right-[-20%] w-[80%] h-[80%] rounded-full bg-blue-500/30 blur-[80px]" />
@@ -761,7 +761,7 @@ const CategoryHeatmapTreemap = ({ transactions }) => {
 
   return (
     <div
-      className="relative rounded-[24px] overflow-hidden"
+      className="relative rounded-2xl overflow-hidden"
       style={{
         backgroundColor: "rgba(255, 255, 255, 0.5)",
         backdropFilter: "blur(10px)",
@@ -874,7 +874,7 @@ const SpendingHabits = ({ transactions }) => {
 
   return (
     <div
-      className="relative rounded-[32px] h-full overflow-hidden"
+      className="relative rounded-2xl h-full overflow-hidden"
       style={{
         backgroundColor: "rgba(255, 255, 255, 0.4)",
         backdropFilter: "blur(24px) saturate(140%)",
@@ -1119,20 +1119,7 @@ const TimeTrendLineChart = ({ transactions, isModal = false }) => {
   }
 
   return (
-    <div
-      className="relative rounded-[32px] h-full overflow-hidden"
-      style={{
-        backgroundColor: "rgba(255, 255, 255, 0.7)",
-        backdropFilter: "blur(20px)",
-        WebkitBackdropFilter: "blur(20px)",
-        border: "1px solid rgba(255, 255, 255, 0.4)",
-        boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.025)",
-      }}
-    >
-      {/* Shiny effect overlay */}
-      <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[32px] pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[32px] pointer-events-none" />
-      <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[32px] pointer-events-none" />
+    <div className="relative rounded-2xl h-full overflow-hidden bg-white border border-slate-100 shadow-sm">
 
       <Card className="relative z-10 bg-transparent shadow-none border-0 h-full">
         <CardHeader className="p-6">
@@ -1254,22 +1241,16 @@ const SpendingHabitsContainer = ({ transactions }) => {
   const [selectedHabit, setSelectedHabit] = useState(habits[0]);
 
   return (
-    <div className="relative rounded-[32px] h-full overflow-hidden border border-white/20 shadow-2xl flex flex-col xl:flex-row bg-white/10 backdrop-blur-2xl">
-      {/* Vibrant Backdrop (Gradient Blobs) */}
-      <div className="absolute top-[-20%] left-[-20%] w-[60%] h-[60%] rounded-full bg-purple-500/20 blur-[80px]" />
-      <div className="absolute bottom-[-20%] right-[10%] w-[50%] h-[50%] rounded-full bg-orange-500/20 blur-[80px]" />
-
-      {/* Frosted Glass Texture */}
-      <div className="absolute inset-0 bg-white/5" />
+    <div className="relative rounded-2xl h-full overflow-hidden border border-slate-100 shadow-2xl flex flex-col xl:flex-row bg-white">
 
       {/* List Column - Left Section */}
       <div className="xl:w-[420px] flex flex-col border-r border-white/10 relative z-10 shrink-0">
         <div className="p-4 pl-5 pb-2">
           <div className="flex flex-col gap-1">
-            <h3 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2 uppercase">
+            <h3 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
               Spending Habits
             </h3>
-            <p className="text-[10px] text-slate-500 font-bold uppercase tracking-tight">Pattern recognition engine</p>
+            <p className="text-[10px] text-slate-500 font-bold tracking-tight">Pattern recognition engine</p>
           </div>
         </div>
 
@@ -1289,14 +1270,14 @@ const SpendingHabitsContainer = ({ transactions }) => {
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between mb-0.5">
-                    <h4 className="font-black text-slate-900 text-[13px] uppercase tracking-tight">{habit.title}</h4>
+                    <h4 className="font-black text-slate-900 text-[13px] tracking-tight">{habit.title}</h4>
                     <span className="text-[10px] font-black text-rose-600 flex items-center gap-0.5">
                       <span className="text-xs">↑</span>
                       {typeof habit.trend === 'number' ? `${habit.trend}%` : 'High'}
                     </span>
                   </div>
                   <div className="flex items-center gap-x-1.5 text-[11px]">
-                    <span className="font-bold text-slate-500 uppercase tracking-tighter">
+                    <span className="font-bold text-slate-500 tracking-tighter">
                       {habit.count} {habit.id === 'weekend_rides' ? 'trips' : 'times'}
                     </span>
                     <span className="text-slate-300">•</span>
@@ -1323,16 +1304,7 @@ const SpendingHabitsContainer = ({ transactions }) => {
       </div>
 
       {/* Detail Column - Right Section */}
-      <div
-        className="flex-1 flex flex-col relative z-10"
-        style={{
-          backgroundColor: 'rgba(255, 255, 255, 0.45)',
-          backdropFilter: 'blur(12px) saturate(120%)',
-          WebkitBackdropFilter: 'blur(12px) saturate(120%)',
-          boxShadow: 'inset 1px 0 0 rgba(255, 255, 255, 0.6)'
-        }}
-      >
-        <div className="absolute inset-0 bg-gradient-to-br from-white/40 via-transparent to-transparent pointer-events-none" />
+      <div className="flex-1 flex flex-col relative z-10 bg-white/50">
         <div className="p-4 h-full flex flex-col text-slate-900 relative z-10">
           <div className="flex flex-col items-center mb-2">
             <div className="w-16 h-16 rounded-[24px] bg-white/60 flex items-center justify-center mb-4 border border-white/60 shadow-xl backdrop-blur-md">
@@ -1749,7 +1721,7 @@ const SpendingVelocityChart = ({ transactions }) => {
       </div>
 
       {/* Main Chart Section - White Box */}
-      <div className="bg-white rounded-[24px] border border-slate-100 shadow-sm pt-2 pb-2 pl-4 pr-8 relative mx-6">
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm pt-2 pb-2 pl-4 pr-8 relative mx-6">
         <div className="h-[210px] w-full">
           <Chart config={velocityConfig} className="h-full w-full">
             <AreaChart data={velocityData} margin={{ top: 10, right: 20, left: 20, bottom: 55 }}>
@@ -1830,7 +1802,7 @@ const SpendingVelocityChart = ({ transactions }) => {
       </div>
 
       {/* Bottom Baseline Section - White Box */}
-      <div className="bg-white rounded-[24px] border border-slate-100 shadow-sm py-3 px-8 flex-1 flex flex-col justify-center mx-6">
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm py-3 px-8 flex-1 flex flex-col justify-center mx-6">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-full bg-slate-50 flex items-center justify-center border border-slate-100">
@@ -2054,7 +2026,7 @@ const FixedVsDiscretionaryChart = ({ transactions }) => {
         </div>
       </div>
 
-      <div className="bg-white rounded-[24px] border border-slate-100 shadow-sm pt-4 pb-4 pl-2 pr-6 mt-2 mx-6">
+      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm pt-4 pb-4 pl-2 pr-6 mt-2 mx-6">
         <div className="h-[220px] w-full">
           <Chart config={splitConfig} className="h-full w-full">
             <AreaChart data={splitData} margin={{ top: 10, right: 20, left: 20, bottom: 55 }}>
@@ -2318,20 +2290,7 @@ const SpendingHeatmapCalendar = ({ transactions }) => {
   }, [heatmapData]);
 
   return (
-    <div
-      className="relative rounded-[24px] overflow-hidden"
-      style={{
-        backgroundColor: "rgba(255, 255, 255, 0.5)",
-        backdropFilter: "blur(10px)",
-        WebkitBackdropFilter: "blur(10px)",
-        border: "1px solid rgba(255, 255, 255, 0.3)",
-        boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)",
-      }}
-    >
-      {/* Shiny effect overlay */}
-      <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-      <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+    <div className="relative rounded-2xl overflow-hidden bg-white border border-slate-100 shadow-sm">
 
       <Card className="relative z-10 bg-transparent shadow-none border-0">
         <CardHeader>
@@ -2659,20 +2618,7 @@ const CustomReportBuilder = ({ transactions }) => {
   };
 
   return (
-    <div
-      className="relative rounded-[24px] overflow-hidden"
-      style={{
-        backgroundColor: "rgba(255, 255, 255, 0.5)",
-        backdropFilter: "blur(10px)",
-        WebkitBackdropFilter: "blur(10px)",
-        border: "1px solid rgba(255, 255, 255, 0.3)",
-        boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)",
-      }}
-    >
-      {/* Shiny effect overlay */}
-      <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-      <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+    <div className="relative rounded-2xl overflow-hidden bg-white border border-slate-100 shadow-sm">
 
       <Card className="relative z-10 bg-transparent shadow-none border-0">
         <CardHeader>
@@ -2835,20 +2781,7 @@ const VoronoiSpendCard = ({ spending, transactions }) => {
   };
 
   return (
-    <div
-      className="relative rounded-[24px] overflow-hidden"
-      style={{
-        backgroundColor: "rgba(255, 255, 255, 0.5)",
-        backdropFilter: "blur(10px)",
-        WebkitBackdropFilter: "blur(10px)",
-        border: "1px solid rgba(255, 255, 255, 0.3)",
-        boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)",
-      }}
-    >
-      {/* Shiny effect overlay */}
-      <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-      <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+    <div className="relative rounded-2xl overflow-hidden bg-white border border-slate-100 shadow-sm">
 
       <Card className="relative z-10 bg-transparent shadow-none border-0">
         <CardHeader className="pb-2">
@@ -3071,15 +3004,7 @@ const CashFlowForecastCard = ({ transactions, apiForecast, realBalance }) => {
   const maxValue = Math.max(...forecastData.map(d => Math.max(d.value, (d.danger || 0) + (d.out || 0))), 2000) * 1.2;
 
   return (
-    <div className="relative rounded-[32px] h-full overflow-hidden border border-white/20 shadow-2xl bg-white/10 backdrop-blur-2xl">
-      {/* Vibrant Backdrop (Gradient Blobs) */}
-      <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-blue-500/20 blur-[80px]" />
-      <div className="absolute bottom-[-20%] right-[-20%] w-[80%] h-[80%] rounded-full bg-indigo-500/20 blur-[80px]" />
-      <div className="absolute top-[20%] right-[10%] w-[40%] h-[40%] rounded-full bg-cyan-500/20 blur-[60px]" />
-
-      {/* Frosted Glass Texture */}
-      <div className="absolute inset-0 bg-white/5" />
-      <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent pointer-events-none" />
+    <div className="relative rounded-2xl h-full overflow-hidden bg-white border border-slate-100 shadow-sm">
 
       <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
         <CardHeader className="p-6 pb-2">
@@ -3295,15 +3220,7 @@ const DebtCreditUtilizationCard = () => {
   ];
 
   return (
-    <div className="relative rounded-[32px] h-full overflow-hidden border border-white/20 shadow-2xl bg-white/10 backdrop-blur-2xl">
-      {/* Vibrant Backdrop (Gradient Blobs) */}
-      <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-rose-500/20 blur-[80px]" />
-      <div className="absolute bottom-[-20%] right-[-20%] w-[80%] h-[80%] rounded-full bg-orange-500/20 blur-[80px]" />
-      <div className="absolute top-[20%] right-[10%] w-[40%] h-[40%] rounded-full bg-purple-500/20 blur-[60px]" />
-
-      {/* Frosted Glass Texture */}
-      <div className="absolute inset-0 bg-white/5" />
-      <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent pointer-events-none" />
+    <div className="relative rounded-2xl h-full overflow-hidden bg-white border border-slate-100 shadow-sm">
 
       <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
         <CardHeader className="p-6 pb-2">
@@ -3470,15 +3387,7 @@ const SavingsInvestmentCard = ({ goals = [] }) => {
   }, [goals]);
 
   return (
-    <div className="relative rounded-[32px] h-full overflow-hidden border border-white/20 shadow-2xl bg-white/10 backdrop-blur-2xl">
-      {/* Vibrant Backdrop (Gradient Blobs) */}
-      <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-emerald-500/20 blur-[80px]" />
-      <div className="absolute bottom-[-20%] right-[-20%] w-[80%] h-[80%] rounded-full bg-blue-500/20 blur-[80px]" />
-      <div className="absolute top-[20%] right-[10%] w-[40%] h-[40%] rounded-full bg-purple-500/20 blur-[60px]" />
-
-      {/* Frosted Glass Texture */}
-      <div className="absolute inset-0 bg-white/5" />
-      <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent pointer-events-none" />
+    <div className="relative rounded-2xl h-full overflow-hidden bg-white border border-slate-100 shadow-sm">
 
       <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
         <CardHeader className="p-6 pb-2">
@@ -3647,15 +3556,7 @@ const ScatterInsightsCard = ({ transactions }) => {
   const hasData = scatterData.length > 0;
 
   return (
-    <div className="relative rounded-[32px] h-full overflow-hidden border border-white/20 shadow-2xl bg-white/10 backdrop-blur-2xl">
-      {/* Vibrant Backdrop (Gradient Blobs) */}
-      <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-purple-500/20 blur-[80px]" />
-      <div className="absolute bottom-[-20%] right-[-20%] w-[80%] h-[80%] rounded-full bg-blue-500/20 blur-[80px]" />
-      <div className="absolute top-[20%] right-[10%] w-[40%] h-[40%] rounded-full bg-pink-500/20 blur-[60px]" />
-
-      {/* Frosted Glass Texture */}
-      <div className="absolute inset-0 bg-white/5" />
-      <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent pointer-events-none" />
+    <div className="relative rounded-2xl h-full overflow-hidden bg-white border border-slate-100 shadow-sm">
 
       <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
         <CardHeader className="p-6 pb-2">
@@ -4078,15 +3979,7 @@ const AdvancedInsightsToggleCard = ({ transactions }) => {
   const [insightMode, setInsightMode] = useState('velocity'); // 'velocity', 'split', or 'time'
 
   return (
-    <div className="relative rounded-[32px] h-full overflow-hidden border border-white/20 shadow-2xl bg-white/10 backdrop-blur-2xl">
-      {/* Vibrant Backdrop (Gradient Blobs) */}
-      <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-blue-500/20 blur-[80px]" />
-      <div className="absolute bottom-[-20%] right-[-20%] w-[80%] h-[80%] rounded-full bg-emerald-500/20 blur-[80px]" />
-      <div className="absolute top-[20%] right-[10%] w-[40%] h-[40%] rounded-full bg-indigo-500/20 blur-[60px]" />
-
-      {/* Frosted Glass Texture */}
-      <div className="absolute inset-0 bg-white/5" />
-      <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent pointer-events-none" />
+    <div className="relative rounded-2xl h-full overflow-hidden bg-white border border-slate-100 shadow-sm">
 
       <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
         <CardHeader className="p-6 pb-1">

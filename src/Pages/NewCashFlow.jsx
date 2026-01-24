@@ -33,8 +33,7 @@ const formatShortDate = (iso) => {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "--";
   return d
-    .toLocaleDateString("en-US", { month: "short", day: "2-digit" })
-    .toUpperCase();
+    .toLocaleDateString("en-US", { month: "short", day: "2-digit" });
 };
 
 const CashFlowKPIStripNew = ({ forecastData }) => {
@@ -85,11 +84,11 @@ const CashFlowKPIStripNew = ({ forecastData }) => {
   }, [baseForecast, forecastData]);
 
   const status = useMemo(() => {
-    if (!forecastData) return { label: "LOADING", tone: "neutral" };
-    if (runwayDays >= 60 && netCashFlow >= 0) return { label: "HEALTHY", tone: "good" };
-    if (runwayDays >= 30 && netCashFlow >= -100) return { label: "WATCH", tone: "warning" };
-    if (runwayDays > 0) return { label: "AT RISK", tone: "bad" };
-    return { label: "UNKNOWN", tone: "neutral" };
+    if (!forecastData) return { label: "Loading", tone: "neutral" };
+    if (runwayDays >= 60 && netCashFlow >= 0) return { label: "Healthy", tone: "good" };
+    if (runwayDays >= 30 && netCashFlow >= -100) return { label: "Watch", tone: "warning" };
+    if (runwayDays > 0) return { label: "At Risk", tone: "bad" };
+    return { label: "Unknown", tone: "neutral" };
   }, [forecastData, runwayDays, netCashFlow]);
 
   // Next break point: the next future date where balance is at or below zero,
@@ -224,7 +223,7 @@ const CashFlowKPIStripNew = ({ forecastData }) => {
 
   return (
     <div
-      className="relative rounded-[32px] overflow-hidden"
+      className="relative rounded-2xl overflow-hidden"
       style={{
         backgroundColor: '#ffffff',
         border: '1px solid rgba(226, 232, 240, 0.8)',
@@ -236,16 +235,16 @@ const CashFlowKPIStripNew = ({ forecastData }) => {
         <CardContent className="flex flex-col items-stretch justify-between gap-4 px-6 py-3 md:flex-row md:items-center md:gap-10">
           <div className="flex flex-wrap items-center gap-6 md:gap-12">
             <div className="flex flex-col justify-center">
-              <div className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1 leading-none">
+              <div className="text-xs font-black text-slate-900 tracking-tight mb-1 leading-none">
                 Cashflow Status
               </div>
-              <div className={`mt-1 text-2xl font-black leading-[1.05] uppercase tracking-tight ${toneClasses.text}`}>
+              <div className={`mt-1 text-2xl font-black leading-[1.05] tracking-tight ${toneClasses.text}`}>
                 {status.label}
               </div>
             </div>
 
             <div className="flex flex-col justify-center">
-              <div className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1 leading-none">
+              <div className="text-xs font-black text-slate-900 tracking-tight mb-1 leading-none">
                 Cushion Days
               </div>
               <div className="mt-1 flex items-baseline gap-1.5">
@@ -253,24 +252,24 @@ const CashFlowKPIStripNew = ({ forecastData }) => {
                   {runwayDays || "--"}
                 </span>
                 {runwayDays ? (
-                  <span className="text-[10px] font-black text-indigo-600 uppercase tracking-widest">
-                    DAYS
+                  <span className="text-[11px] font-black text-indigo-600 tracking-tight">
+                    Days
                   </span>
                 ) : null}
               </div>
             </div>
 
             <div className="flex flex-col justify-center">
-              <div className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1 leading-none">
+              <div className="text-xs font-black text-slate-900 tracking-tight mb-1 leading-none">
                 Next Break Point
               </div>
-              <div className="mt-1 text-2xl font-black text-slate-900 uppercase tracking-tight leading-none">
+              <div className="mt-1 text-2xl font-black text-slate-900 tracking-tight leading-none">
                 {formatShortDate(nextBreakPointDate || runway.runwayDate || forecastData?.generatedAt)}
               </div>
             </div>
 
             <div className="flex flex-col justify-center">
-              <div className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1 leading-none">
+              <div className="text-xs font-black text-slate-900 tracking-tight mb-1 leading-none">
                 Safe to Spend Today
               </div>
               <div className="mt-1 flex items-baseline gap-1">
@@ -281,19 +280,6 @@ const CashFlowKPIStripNew = ({ forecastData }) => {
             </div>
           </div>
 
-          <div className="hidden min-w-[240px] items-center justify-center rounded-2xl border border-slate-200 bg-slate-50 px-5 py-2 shadow-sm md:flex group hover:bg-slate-100 transition-all">
-            <div className="mr-4 flex h-10 w-10 items-center justify-center rounded-full bg-white text-indigo-600 shadow-md border border-slate-100 group-hover:scale-110 transition-transform">
-              <span className="text-xl leading-none">🔒</span>
-            </div>
-            <div>
-              <div className="text-xs font-black text-slate-900 uppercase tracking-tight">
-                At {runwayDays || "--"} Cushion Days
-              </div>
-              <div className="text-[10px] font-bold text-slate-500 mt-0.5 leading-snug">
-                {savingsStatusMessage}
-              </div>
-            </div>
-          </div>
         </CardContent>
       </Card>
     </div>
@@ -726,42 +712,42 @@ const HeroCashFlowChart = ({ forecastData }) => {
                   {/* Labels/Badges Row - Below Balance */}
                   <div className="flex flex-wrap gap-1.5 mt-3 pt-2 border-t border-slate-100">
                     {isDangerZone && (
-                      <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[9px] font-bold uppercase tracking-wide">
+                      <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[9px] font-black tracking-tight">
                         Danger Zone
                       </span>
                     )}
                     {isProfit && (
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[9px] font-bold uppercase tracking-wide">
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[9px] font-black tracking-tight">
                         Profit
                       </span>
                     )}
                     {isLoss && (
-                      <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-600 text-[9px] font-bold uppercase tracking-wide">
+                      <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-600 text-[9px] font-black tracking-tight">
                         Loss
                       </span>
                     )}
                     {isAtRisk && (
-                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[9px] font-bold uppercase tracking-wide">
+                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[9px] font-black tracking-tight">
                         At Risk
                       </span>
                     )}
                     {isSafe && (
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[9px] font-bold uppercase tracking-wide">
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[9px] font-black tracking-tight">
                         Safe
                       </span>
                     )}
                     {isCritical && (
-                      <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[9px] font-bold uppercase tracking-wide">
+                      <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[9px] font-black tracking-tight">
                         Critical
                       </span>
                     )}
                     {isGrowing && (
-                      <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[9px] font-bold uppercase tracking-wide">
+                      <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[9px] font-black tracking-tight">
                         Growing
                       </span>
                     )}
                     {isDeclining && (
-                      <span className="px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 text-[9px] font-bold uppercase tracking-wide">
+                      <span className="px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 text-[9px] font-black tracking-tight">
                         Declining
                       </span>
                     )}
@@ -918,42 +904,42 @@ const HeroCashFlowChart = ({ forecastData }) => {
                   {/* Labels/Badges Row */}
                   <div className="flex flex-wrap gap-1.5 mb-3">
                     {isDangerZone && (
-                      <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[9px] font-bold uppercase tracking-wide">
+                      <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[9px] font-black tracking-tight">
                         Danger Zone
                       </span>
                     )}
                     {isProfit && (
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[9px] font-bold uppercase tracking-wide">
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[9px] font-black tracking-tight">
                         Profit
                       </span>
                     )}
                     {isLoss && (
-                      <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-600 text-[9px] font-bold uppercase tracking-wide">
+                      <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-600 text-[9px] font-black tracking-tight">
                         Loss
                       </span>
                     )}
                     {isAtRisk && (
-                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[9px] font-bold uppercase tracking-wide">
+                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 text-[9px] font-black tracking-tight">
                         At Risk
                       </span>
                     )}
                     {isSafe && (
-                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[9px] font-bold uppercase tracking-wide">
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[9px] font-black tracking-tight">
                         Safe
                       </span>
                     )}
                     {isCritical && (
-                      <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[9px] font-bold uppercase tracking-wide">
+                      <span className="px-2 py-0.5 rounded-full bg-red-100 text-red-700 text-[9px] font-black tracking-tight">
                         Critical
                       </span>
                     )}
                     {isGrowing && (
-                      <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[9px] font-bold uppercase tracking-wide">
+                      <span className="px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 text-[9px] font-black tracking-tight">
                         Growing
                       </span>
                     )}
                     {isDeclining && (
-                      <span className="px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 text-[9px] font-bold uppercase tracking-wide">
+                      <span className="px-2 py-0.5 rounded-full bg-orange-100 text-orange-700 text-[9px] font-black tracking-tight">
                         Declining
                       </span>
                     )}
@@ -1219,7 +1205,7 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
 
   return (
     <div
-      className="relative rounded-[32px] overflow-hidden min-w-0 h-full"
+      className="relative rounded-2xl overflow-hidden min-w-0 h-full"
       style={{
         backgroundColor: 'rgba(255, 255, 255, 0.1)',
         backdropFilter: 'blur(20px)',
@@ -1236,23 +1222,22 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
       <div className="absolute inset-0 bg-white/5 pointer-events-none" />
       <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent pointer-events-none" />
       {/* Shiny effect overlay */}
-      <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-      <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-2xl pointer-events-none" />
+      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-2xl pointer-events-none" />
+      <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-2xl pointer-events-none" />
 
       <Card className="relative z-10 bg-transparent border-0 shadow-none h-full">
         <CardHeader className="pb-2 px-6 pt-6">
-          <CardTitle className="text-xl font-black text-slate-900 uppercase tracking-tight">
+          <CardTitle className="text-xl font-black text-slate-900 tracking-tight">
             Savings & Goals
           </CardTitle>
-          <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-1">Insights & Velocity</div>
         </CardHeader>
         <CardContent className="space-y-4 px-5 pb-5">
           {/* Savings Section */}
           <div className="space-y-2 bg-white/60 backdrop-blur-md rounded-2xl p-4 border border-white/40 shadow-sm">
             <div className="flex items-center justify-between mb-2">
-              <span className="text-[11px] font-black text-slate-900 uppercase tracking-wider">Savings Days</span>
-              <span className="text-[11px] font-black text-indigo-600 uppercase tabular-nums">{savingsDaysData.savingsDays}/{savingsDaysData.totalDays} Days</span>
+              <span className="text-xs font-black text-slate-900 tracking-tight">Savings Days</span>
+              <span className="text-[11px] font-black text-indigo-600 tabular-nums">{savingsDaysData.savingsDays}/{savingsDaysData.totalDays} Days</span>
             </div>
             <div className="h-2 w-full rounded-full bg-slate-200/50 overflow-hidden">
               <div
@@ -1268,10 +1253,10 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
           {/* Predictive Velocity Section */}
           <div className="space-y-4">
             <div className="flex flex-col gap-0.5 mb-2 px-1">
-              <span className="text-[11px] font-black text-slate-900 uppercase tracking-wider">
+              <span className="text-xs font-black text-slate-900 tracking-tight">
                 Cash Flow Velocity
               </span>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">
+              <span className="text-[10px] font-black text-slate-400 tracking-tight">
                 Last 30 days
               </span>
             </div>
@@ -1361,7 +1346,7 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
                               <div className="rounded-lg border border-purple-200/80 bg-white/98 backdrop-blur-md p-2 shadow-xl shadow-purple-500/20 min-w-[160px] max-w-[200px]">
                                 {/* Date Header */}
                                 <div className="flex items-center justify-between mb-1.5 pb-1 border-b border-purple-100">
-                                  <div className="text-[9px] font-semibold text-purple-700 uppercase tracking-tight">
+                                  <div className="text-[9px] font-black text-purple-700 tracking-tight">
                                     {data.dateLabel}
                                   </div>
                                   {data.isToday && (
@@ -1463,14 +1448,14 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
             {/* Spacer div for spacing after graph */}
             <div style={{ height: '0' }}></div>
 
-            <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider -mt-4 px-1">
+            <div className="text-xs font-black text-slate-500 tracking-tight -mt-4 px-1">
               {last30DaysMessage}
             </div>
 
             {/* Set a Goal Button */}
             <button
               onClick={() => navigate('/goals')}
-              className="w-full py-3 px-4 bg-white hover:bg-slate-50 text-slate-900 font-black text-[11px] rounded-2xl transition-all uppercase tracking-widest shadow-lg shadow-indigo-500/10 border border-slate-200 active:scale-[0.98]"
+              className="w-full py-3 px-4 bg-white hover:bg-slate-50 text-slate-900 font-black text-[13px] rounded-xl transition-all tracking-tight shadow-lg shadow-indigo-500/10 border border-slate-200 active:scale-[0.98]"
             >
               Set a Goal
             </button>
@@ -1684,21 +1669,20 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
   }, [transactions]);
 
   return (
-    <Card className="bg-transparent border-0 shadow-none rounded-[32px]">
+    <Card className="bg-transparent border-0 shadow-none rounded-2xl">
       <CardHeader className="pb-1 px-4 pt-4">
         <div className="flex items-center justify-between">
           <div>
-            <CardTitle className="text-lg font-black text-slate-900 uppercase tracking-tight">
+            <CardTitle className="text-lg font-black text-slate-900 tracking-tight">
               Transaction Status
             </CardTitle>
-            <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-1">Verification & Integrity</div>
           </div>
         </div>
       </CardHeader>
       <CardContent className="px-4 pb-4 space-y-4">
         {/* Total Transactions */}
         <div className="bg-white/60 backdrop-blur-md rounded-2xl p-3 border border-white/40 shadow-sm">
-          <div className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Total Transactions</div>
+          <div className="text-xs font-black text-slate-500 tracking-tight mb-1">Total Transactions</div>
           <div className="text-4xl font-black text-slate-900 leading-none">
             {transactionStatusData.totalCount}
           </div>
@@ -1714,7 +1698,7 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
               showLabels={true}
               duration={1.5}
             />
-            <div className="mt-4 text-[12px] font-black text-indigo-600 uppercase tracking-widest">
+            <div className="mt-4 text-[12px] font-black text-indigo-600 tracking-tight">
               {transactionStatusData.confirmedPercentage}% Confirmed
             </div>
           </div>
@@ -1727,7 +1711,7 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
         {/* Transaction Status Breakdown */}
         {transactionStatusData.totalCount > 0 && (
           <div className="pt-2 border-t border-white/40">
-            <div className="mb-1 text-[11px] font-black text-slate-900 uppercase tracking-widest px-1">
+            <div className="mb-1 text-[11px] font-black text-slate-900 tracking-tight px-1">
               Status Breakdown
             </div>
             <div className="space-y-1">
@@ -1748,7 +1732,7 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
                     <div className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-2 border border-white/20">
                       <div className="flex items-center gap-2">
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                        <span className="text-[10px] font-black text-slate-500 uppercase tracking-tight">Confirmed</span>
+                        <span className="text-xs font-black text-slate-500 tracking-tight">Confirmed</span>
                       </div>
                       <span className="text-[11px] font-black text-slate-900 tabular-nums">
                         {confirmedPct}% • {formatCurrency(transactionStatusData.confirmedAmount)}
@@ -1758,7 +1742,7 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
                     <div className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-2 border border-white/20">
                       <div className="flex items-center gap-2">
                         <XCircle className="w-3.5 h-3.5 text-rose-500" />
-                        <span className="text-[10px] font-black text-slate-500 uppercase tracking-tight">Rejected</span>
+                        <span className="text-xs font-black text-slate-500 tracking-tight">Rejected</span>
                       </div>
                       <span className="text-[11px] font-black text-slate-900 tabular-nums">
                         {rejectedPct}% • {formatCurrency(transactionStatusData.rejectedAmount)}
@@ -1768,7 +1752,7 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
                     <div className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-2 border border-white/20">
                       <div className="flex items-center gap-2">
                         <Clock className="w-3.5 h-3.5 text-amber-500" />
-                        <span className="text-[10px] font-black text-slate-500 uppercase tracking-tight">Pending</span>
+                        <span className="text-xs font-black text-slate-500 tracking-tight">Pending</span>
                       </div>
                       <span className="text-[11px] font-black text-slate-900 tabular-nums">
                         {pendingPct}% ({transactionStatusData.pendingCount})
@@ -1784,7 +1768,7 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
         {/* Fixed vs Flexible Spend This Month */}
         {categoryData.totalExpenses > 0 && (
           <div className="pt-2 border-t border-white/40">
-            <div className="mb-1 text-[11px] font-black text-slate-900 uppercase tracking-widest px-1">
+            <div className="mb-1 text-[11px] font-black text-slate-900 tracking-tight px-1">
               Spending Mix This Month
             </div>
             <div className="space-y-1">
@@ -1800,13 +1784,13 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
                 return (
                   <>
                     <div className="flex items-center justify-between bg-indigo-50/50 rounded-xl px-4 py-2 border border-indigo-100/50">
-                      <span className="text-[10px] font-black text-indigo-700 uppercase tracking-tight">Fixed (Commitments)</span>
+                      <span className="text-xs font-black text-indigo-700 tracking-tight">Fixed (Commitments)</span>
                       <span className="text-[11px] font-black text-slate-900 tabular-nums">
                         {fixedPct}% • {formatCurrency(categoryData.fixedExpenses)}
                       </span>
                     </div>
                     <div className="flex items-center justify-between bg-purple-50/50 rounded-xl px-4 py-2 border border-purple-100/50">
-                      <span className="text-[10px] font-black text-purple-700 uppercase tracking-tight">Flexible (Everyday)</span>
+                      <span className="text-xs font-black text-purple-700 tracking-tight">Flexible (Everyday)</span>
                       <span className="text-[11px] font-black text-slate-900 tabular-nums">
                         {flexiblePct}% • {formatCurrency(categoryData.flexibleExpenses)}
                       </span>
@@ -1924,13 +1908,17 @@ const ByCategory = ({ transactions = [] }) => {
   }
 
   return (
-    <Card className="bg-transparent border-0 shadow-none rounded-[32px]">
+    <Card className="bg-transparent border-0 shadow-none rounded-2xl">
       <CardHeader className="pb-2 px-6 pt-6">
-        <div>
-          <CardTitle className="text-lg font-black text-slate-900 uppercase tracking-tight">
-            By Category
-          </CardTitle>
-          <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-1">Last 30 days</div>
+        <div className="flex items-center justify-between w-full">
+          <div>
+            <CardTitle className="text-lg font-black text-slate-900 tracking-tight">
+              By Category
+            </CardTitle>
+          </div>
+          <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-black tracking-tight self-start mt-1">
+            Last 30 Days
+          </span>
         </div>
       </CardHeader>
       <CardContent className="px-6 pb-2 pt-2">
@@ -1949,13 +1937,13 @@ const ByCategory = ({ transactions = [] }) => {
         {/* Top 3 Categories */}
         {categoryData.length > 0 && (
           <div className="mt-4 pt-6 border-t border-white/40">
-            <div className="mb-4 text-[11px] font-black text-slate-900 uppercase tracking-widest px-1">Top 3 Categories</div>
+            <div className="mb-4 text-xs font-black text-slate-900 tracking-tight px-1">Top 3 Categories</div>
             <div className="space-y-2">
               {categoryData.slice(0, 3).map((item, index) => (
                 <div key={index} className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-2 border border-white/20">
                   <div className="flex items-center gap-2">
                     <div className="w-1.5 h-6 bg-indigo-600 rounded-full"></div>
-                    <span className="text-[10px] font-black text-slate-500 uppercase tracking-tight">{item.category}</span>
+                    <span className="text-xs font-black text-slate-500 tracking-tight">{item.category}</span>
                   </div>
                   <span className="text-[11px] font-black text-slate-900 tabular-nums">{formatCurrency(item.amount)}</span>
                 </div>
@@ -2186,7 +2174,7 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
     };
   }, [forecastData, summary, netCashFlow, runwayDays, finalBalance, transactions, bills]);
 
-  // Top 3 income sources from last 30 days (credit transactions grouped by source)
+  // Top 10 income sources from last 30 days (credit transactions grouped by source)
   const topIncomeSources = useMemo(() => {
     if (!transactions || !transactions.length) return [];
 
@@ -2232,14 +2220,14 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
         pct: Math.round((amount / totalIncome) * 100),
       }))
       .sort((a, b) => b.amount - a.amount)
-      .slice(0, 5);
+      .slice(0, 10);
   }, [transactions]);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       {/* Left tile under graph */}
       <div
-        className="relative rounded-[32px] overflow-hidden"
+        className="relative rounded-2xl overflow-hidden"
         style={{
           backgroundColor: 'rgba(255, 255, 255, 0.1)',
           backdropFilter: 'blur(20px)',
@@ -2253,9 +2241,9 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
         <div className="absolute inset-0 bg-white/5 pointer-events-none" />
         <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent pointer-events-none" />
         {/* Shiny effect overlay */}
-        <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-        <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-2xl pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-2xl pointer-events-none" />
+        <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-2xl pointer-events-none" />
 
         <div className="relative z-10">
           <CategoryBreakdown
@@ -2269,7 +2257,7 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
       {/* Middle column: Dynogress and date picker */}
       <div className="flex flex-col gap-8">
         <div
-          className="relative rounded-[32px] overflow-hidden"
+          className="relative rounded-2xl overflow-hidden"
           style={{
             backgroundColor: 'rgba(255, 255, 255, 0.1)',
             backdropFilter: 'blur(20px)',
@@ -2283,40 +2271,37 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
           <div className="absolute inset-0 bg-white/5 pointer-events-none" />
           <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent pointer-events-none" />
           {/* Shiny effect overlay */}
-          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-2xl pointer-events-none" />
+          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-2xl pointer-events-none" />
 
-          <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-[24px] min-h-[300px]">
+          <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-2xl min-h-[316px]">
             <CardHeader className="pb-3 px-6 pt-6">
-              <CardTitle className="flex items-center justify-between">
+              <div className="flex items-center justify-between w-full">
                 <div>
-                  <span className="text-lg font-black text-slate-900 uppercase tracking-tight">Income Sources</span>
-                  <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-1">Velocity & Distribution</div>
+                  <CardTitle className="text-lg font-black text-slate-900 tracking-tight">Top Income Sources</CardTitle>
                 </div>
-              </CardTitle>
+                <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-black tracking-tight self-start mt-1">
+                  Last 30 Days
+                </span>
+              </div>
             </CardHeader>
-            <CardContent className="px-6 pb-6">
+            <CardContent className="px-6 pb-8">
               {topIncomeSources.length > 0 ? (
-                <div className="space-y-5">
-                  <div className="text-sm font-bold text-slate-400 uppercase tracking-wider">
-                    Last 30 Days
-                  </div>
-                  <div className="space-y-4">
-                    {topIncomeSources.map((item, index) => (
-                      <div
-                        key={`${item.name}-${index}`}
-                        className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-3 border border-white/20 shadow-sm"
-                      >
-                        <span className="text-[10px] font-black text-slate-500 uppercase tracking-tight max-w-[50%] leading-tight">
-                          {item.name}
-                        </span>
-                        <span className="text-[11px] font-black text-slate-900 whitespace-nowrap tabular-nums">
-                          {formatCurrency(item.amount)} <span className="text-indigo-600 ml-1">({item.pct}%)</span>
-                        </span>
-                      </div>
-                    ))}
-                  </div>
+                <div className="space-y-4">
+                  {topIncomeSources.map((item, index) => (
+                    <div
+                      key={`${item.name}-${index}`}
+                      className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-3 border border-white/20 shadow-sm"
+                    >
+                      <span className="text-xs font-black text-slate-500 tracking-tight max-w-[50%] leading-tight">
+                        {item.name}
+                      </span>
+                      <span className="text-[11px] font-black text-slate-900 whitespace-nowrap tabular-nums">
+                        {formatCurrency(item.amount)} <span className="text-indigo-600 ml-1">({item.pct}%)</span>
+                      </span>
+                    </div>
+                  ))}
                 </div>
               ) : (
                 <div className="flex items-center justify-center h-40 text-sm text-slate-400">
@@ -2328,7 +2313,7 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
         </div>
 
         <div
-          className="relative rounded-[32px] overflow-hidden"
+          className="relative rounded-2xl overflow-hidden"
           style={{
             backgroundColor: 'rgba(255, 255, 255, 0.1)',
             backdropFilter: 'blur(20px)',
@@ -2342,9 +2327,9 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
           <div className="absolute inset-0 bg-white/5 pointer-events-none" />
           <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent pointer-events-none" />
           {/* Shiny effect overlay */}
-          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-2xl pointer-events-none" />
+          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-2xl pointer-events-none" />
+          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-2xl pointer-events-none" />
 
           <div className="relative z-10">
             <BasicDatePicker forecastData={forecastData} transactions={transactions} />
@@ -2354,7 +2339,7 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
 
       {/* Right tile under graph */}
       <div
-        className="relative rounded-[32px] overflow-hidden"
+        className="relative rounded-2xl overflow-hidden"
         style={{
           backgroundColor: 'rgba(255, 255, 255, 0.1)',
           backdropFilter: 'blur(20px)',
@@ -2368,15 +2353,15 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
         <div className="absolute inset-0 bg-white/5 pointer-events-none" />
         <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent pointer-events-none" />
         {/* Shiny effect overlay */}
-        <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-        <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-2xl pointer-events-none" />
+        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-2xl pointer-events-none" />
+        <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-2xl pointer-events-none" />
 
         <div className="relative z-10">
           <ByCategory transactions={transactions} />
         </div>
       </div>
-    </div>
+    </div >
   );
 };
 
@@ -2437,20 +2422,20 @@ export default function NewCashFlow() {
   }
 
   return (
-    <PageWrapper contentClassName="space-y-6 w-full">
-      <div className="space-y-6">
+    <PageWrapper wrapperClassName="bg-[#ffffff] px-6 pt-3 pb-4" contentClassName="space-y-4 w-full">
+      <div className="space-y-2">
         {/* Page Header */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.4 }}
-          className="mb-4"
+          className="mb-1 pb-0 border-b border-gray-300 -mx-6 px-6"
         >
-          <div>
-            <h1 className="text-lg font-bold text-slate-900">
+          <div className="flex flex-col pt-1">
+            <h1 className="text-lg font-bold text-gray-900 leading-tight">
               Cash Flow
             </h1>
-            <p className="text-slate-600 mt-1">
+            <p className="text-gray-600 text-sm font-medium leading-tight pb-3">
               Track your income, expenses, and forecast your financial future.
             </p>
           </div>
@@ -2465,13 +2450,13 @@ export default function NewCashFlow() {
 
         {/* Cash Flow Page Content Container */}
         <div
-          className="rounded-[32px] p-0"
+          className="rounded-2xl pt-2 pb-6"
         >
           <div className="space-y-6">
             {/* KPI Strip - Shows loading state or data */}
             <div className="relative">
               {loading && !forecastData ? (
-                <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/50 backdrop-blur-sm rounded-[24px]">
+                <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/50 backdrop-blur-sm rounded-2xl">
                   <Loader2 className="w-8 h-8 animate-spin text-purple-500" />
                 </div>
               ) : null}
@@ -2491,7 +2476,7 @@ export default function NewCashFlow() {
 
               {/* Main Cash Flow Visualization - enhanced glossy effect */}
               <div
-                className="relative rounded-[32px] overflow-hidden flex flex-col min-h-[520px]"
+                className="relative rounded-2xl overflow-hidden flex flex-col min-h-[520px]"
                 style={{
                   backgroundColor: 'rgba(255, 255, 255, 0.1)',
                   backdropFilter: 'blur(20px)',
@@ -2508,14 +2493,13 @@ export default function NewCashFlow() {
                 <div className="absolute inset-0 bg-white/5 pointer-events-none" />
                 <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent pointer-events-none" />
 
-                <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-[32px] flex flex-col min-h-[520px]">
+                <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-2xl flex flex-col min-h-[520px]">
                   <CardHeader className="pb-2 px-6 pt-6">
                     <div className="flex items-center justify-between">
                       <div>
-                        <CardTitle className="text-lg font-black text-slate-900 uppercase tracking-tight">
+                        <CardTitle className="text-lg font-black text-slate-900 tracking-tight">
                           Cash Flow Forecast
                         </CardTitle>
-                        <div className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-1">Visualization & Analytics</div>
                       </div>
 
                       {/* Forecast Period Dropdown */}

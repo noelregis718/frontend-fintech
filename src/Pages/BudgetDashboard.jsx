@@ -67,7 +67,8 @@ import {
   ChevronDown,
   CheckSquare,
   Square,
-  Trash2
+  Trash2,
+  LayoutGrid
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../components/ui/dialog';
 import { TransactionService } from '../services/api/transactionService';
@@ -154,10 +155,7 @@ export default function BudgetDashboard() {
     lookbackDays: 90,
     autoCreate: false
   });
-  const [agendaItems, setAgendaItems] = useState([
-    { id: 1, text: "Review weekly budget", completed: false, date: new Date(), category: "Finance", amount: 0 },
-    { id: 2, text: "Categorize new transactions", completed: false, date: new Date(), category: "Admin", amount: 0 }
-  ]);
+  const [agendaItems, setAgendaItems] = useState([]);
   const [newTodo, setNewTodo] = useState('');
   const [agendaForm, setAgendaForm] = useState({
     text: '',
@@ -217,7 +215,7 @@ export default function BudgetDashboard() {
     { value: "car", label: "Car Purchase", icon: Car, iconColor: "text-orange-500" },
     { value: "education", label: "Education", icon: GraduationCap, iconColor: "text-purple-500" },
     { value: "retirement", label: "Retirement", icon: Umbrella, iconColor: "text-pink-500" },
-    { value: "other", label: "Other", icon: DollarSign, iconColor: "text-gray-500" }
+    { value: "other", label: "Other", icon: LayoutGrid, iconColor: "text-gray-500" }
   ];
 
   // Grouped Agenda Items for the Modal
@@ -1102,7 +1100,7 @@ export default function BudgetDashboard() {
       // If no transactions, show categories with budget only
       if (!categories || categories.length === 0) return [];
 
-      return categories.slice(0, 4).map(cat => {
+      return categories.slice(0, 5).map(cat => {
         const categoryName = (cat.name || cat.category || 'Uncategorized').toLowerCase();
         const budgetAmount = parseFloat(cat.budgetAmount || cat.budget || cat.allocated || 0);
 
@@ -1198,7 +1196,7 @@ export default function BudgetDashboard() {
     // Sort by spending amount (descending) and take top 4
     return categoryData
       .sort((a, b) => b.spent - a.spent)
-      .slice(0, 4);
+      .slice(0, 5);
   }, [transactions, categories, totalBudget, getDateRange]);
 
   // Get budget category names for filtering
@@ -1959,8 +1957,8 @@ export default function BudgetDashboard() {
       if (name.includes('food') || name.includes('grocer') || name.includes('dining')) return Home;
       if (name.includes('shopping') || name.includes('retail')) return ShoppingBag;
       if (name.includes('entertainment') || name.includes('entertain')) return Star;
-      if (name.includes('laptop') || name.includes('computer') || name.includes('tech')) return Laptop;
-      return Utensils;
+      if (name.includes('tech')) return Laptop;
+      return LayoutGrid;
     };
 
     const allCategories = categories
@@ -2182,7 +2180,7 @@ export default function BudgetDashboard() {
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4 }}
-        className="mb-1"
+        className="-mb-3 pb-3 border-b border-gray-300 -mx-6 px-6 -mt-3"
       >
         <div>
           <h1 className="text-lg font-bold text-slate-900">
@@ -2195,16 +2193,16 @@ export default function BudgetDashboard() {
       </motion.div>
 
       <div
-        className="rounded-[24px] pt-1 pb-6"
+        className="rounded-[24px] pt-0 pb-6"
       >
         {/* Header Section - Single Row */}
         <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
-          className="mb-8"
+          className="mb-5"
         >
-          <div className="relative rounded-[32px] bg-white/10 backdrop-blur-2xl border border-white/20 p-4 overflow-hidden shadow-2xl">
+          <div className="relative rounded-2xl bg-white/10 backdrop-blur-2xl border border-white/20 p-4 overflow-hidden shadow-2xl">
             {/* Vibrant Backdrop */}
             <div className="absolute top-[-20%] left-[-20%] w-[60%] h-[100%] rounded-full bg-purple-500/10 blur-[80px] pointer-events-none" />
             <div className="absolute bottom-[-20%] right-[-20%] w-[60%] h-[100%] rounded-full bg-blue-500/10 blur-[80px] pointer-events-none" />
@@ -2216,21 +2214,21 @@ export default function BudgetDashboard() {
             <div className="relative z-10 flex flex-row items-center justify-between gap-12">
               {/* Left Section - Budget Details & Daily Spending Limit */}
               <div className="flex items-center gap-24">
-                <div className="bg-white/80 px-4 py-2 rounded-2xl border border-white shadow-sm">
-                  <h1 className="text-[11px] font-black text-slate-500 tracking-[0.15em] uppercase mb-1">BUDGET DETAILS</h1>
-                  <p className="text-xl font-black text-slate-900">{format(selectedMonth, 'MMMM yyyy').toUpperCase()}</p>
+                <div className="bg-white/80 px-4 py-2 rounded-xl border border-white shadow-sm">
+                  <h1 className="text-slate-900 text-[16px] font-black tracking-tight mb-1">Budget Details</h1>
+                  <p className="text-xl font-black text-slate-900">{format(selectedMonth, 'MMMM yyyy')}</p>
                 </div>
 
                 <div className="flex flex-col">
-                  <div className="text-[11px] font-black text-slate-500 tracking-[0.15em] uppercase mb-1">Daily Spending Limit</div>
+                  <div className="text-slate-900 text-[16px] font-black tracking-tight mb-1">Daily Spending Limit</div>
                   <div className="text-2xl font-black text-indigo-600 tracking-tight">{budgetBurnRate.formattedLimit}</div>
                 </div>
               </div>
 
               {/* Middle Section - Date Selector */}
-              <div className="flex items-center gap-3 bg-white/80 px-3 py-1.5 rounded-2xl border border-white shadow-sm">
+              <div className="flex items-center gap-3 bg-white/80 px-3 py-1.5 rounded-xl border border-white shadow-sm">
                 <span className="text-sm font-black text-slate-800 tracking-tight">
-                  {format(selectedMonth, 'MMMM yyyy').toUpperCase()}
+                  {format(selectedMonth, 'MMMM yyyy')}
                 </span>
                 <Button
                   size="sm"
@@ -2241,34 +2239,6 @@ export default function BudgetDashboard() {
                 </Button>
               </div>
 
-              {/* Right Section - User Greeting Card */}
-              <div className="bg-white/80 px-4 py-2 rounded-[24px] border border-white shadow-sm flex items-center gap-4">
-                {/* Padlock Icon */}
-                <div className="w-10 h-10 rounded-full bg-white border border-slate-200 flex items-center justify-center flex-shrink-0 shadow-lg">
-                  <Lock className="w-5 h-5 text-indigo-600" />
-                </div>
-
-                {/* User Greeting Text */}
-                <div className="flex flex-col">
-                  <div className="text-sm font-black text-slate-900">Hi {user?.firstName || user?.name || 'Kerry'}!</div>
-                  <div className="text-[10px] font-black text-slate-500 tracking-[0.1em] uppercase">INSIGHTFUL SAVER</div>
-                </div>
-
-                {/* User Avatar */}
-                <div className="w-11 h-11 rounded-full border-2 border-white shadow-md flex-shrink-0 overflow-hidden bg-slate-200">
-                  {user?.profilePhoto || user?.profilePicture || user?.avatar || user?.photo ? (
-                    <img
-                      src={user?.profilePhoto || user?.profilePicture || user?.avatar || user?.photo}
-                      alt={user?.firstName || user?.name || 'User'}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-slate-600 font-black text-sm uppercase">
-                      {(user?.firstName || user?.name || 'K')[0]}
-                    </div>
-                  )}
-                </div>
-              </div>
             </div>
           </div>
         </motion.div>
@@ -2280,7 +2250,7 @@ export default function BudgetDashboard() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.1 }}
-            className="relative rounded-[32px] overflow-hidden md:col-span-5 mb-0 bg-white/10 backdrop-blur-2xl border border-white/20 shadow-2xl h-auto"
+            className="relative rounded-2xl overflow-hidden md:col-span-5 mb-0 bg-white/10 backdrop-blur-2xl border border-white/20 shadow-2xl h-auto"
           >
             {/* Vibrant Backdrop */}
             <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-purple-500/20 blur-[80px] pointer-events-none" />
@@ -2294,30 +2264,30 @@ export default function BudgetDashboard() {
               <CardContent className="px-6 py-3">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
                   {/* SAVINGS AVAILABLE Section */}
-                  <div className="bg-white/80 px-4 py-2 rounded-2xl border border-white shadow-sm">
-                    <div className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">Savings Available</div>
+                  <div className="bg-white/80 px-4 py-2 rounded-xl border border-white shadow-sm">
+                    <div className="text-[10px] font-black text-slate-500 tracking-tighter mb-1">Savings Available</div>
                     <div className="flex items-baseline gap-2">
                       <div className="text-2xl font-black text-slate-900">
                         {formatCurrency(totalBudget || 4500)}
                       </div>
-                      <div className="text-[9px] font-black text-indigo-600 uppercase tracking-tighter">PLANNED</div>
+                      <div className="text-[9px] font-black text-indigo-600 tracking-tighter">Planned</div>
                     </div>
                   </div>
 
                   {/* PROGRESS Section */}
                   <div className="px-4">
-                    <div className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1">
-                      PROGRESS <span className="text-indigo-600 ml-1">{Math.round(daysWorked.percentage)}%</span>
+                    <div className="text-[10px] font-black text-slate-500 tracking-tighter mb-1">
+                      Progress <span className="text-slate-500 ml-1">{Math.round(daysWorked.percentage)}%</span>
                     </div>
                     <div className="text-xs font-bold text-slate-700 leading-tight">
-                      MONTHLY DAYS COMPLETED
+                      Monthly Days Completed
                     </div>
                   </div>
 
                   {/* TREND Section */}
                   <div className="flex flex-col items-end">
                     <div className="px-3 py-1 bg-green-500/20 border border-green-500/30 rounded-full">
-                      <div className="text-[10px] font-black text-green-700 uppercase tracking-widest leading-none">TREND: ON TRACK</div>
+                      <div className="text-[10px] font-black text-slate-500 tracking-tighter leading-none">Trend: On Track</div>
                     </div>
                   </div>
                 </div>
@@ -2330,7 +2300,7 @@ export default function BudgetDashboard() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.3 }}
-            className="relative rounded-[32px] overflow-hidden md:col-span-5 md:col-start-6 md:row-start-1 md:self-start bg-white/10 backdrop-blur-2xl border border-white/20 shadow-2xl"
+            className="relative rounded-2xl overflow-hidden md:col-span-5 md:col-start-6 md:row-start-1 md:self-start bg-white/10 backdrop-blur-2xl border border-white/20 shadow-2xl"
             style={{
               minHeight: '350px',
               height: '350px',
@@ -2349,23 +2319,21 @@ export default function BudgetDashboard() {
               <CardContent className="px-6 pt-4 pb-6 flex flex-col h-full">
                 {/* Header */}
                 <div className="flex items-center justify-between mb-3 flex-shrink-0">
-                  <div className="text-[11px] font-black text-slate-500 tracking-[0.2em] uppercase">BUDGET CATEGORIES</div>
+                  <div className="text-slate-900 text-[16px] font-black tracking-tight">Budget Categories</div>
                 </div>
 
                 {/* Buttons Section - Top Spending Categories and Category Breakdown */}
                 <div className="flex gap-4 mb-3 flex-shrink-0">
                   <button
                     onClick={() => setShowTopSpendingModal(true)}
-                    className="relative px-4 py-3 rounded-2xl text-[10px] font-black text-slate-800 flex items-center gap-2 flex-1 justify-center transition-all bg-white shadow-sm border border-white hover:scale-[1.02] active:scale-[0.98] uppercase tracking-wider"
+                    className="relative px-4 py-3 rounded-3xl text-xs font-black text-slate-900 flex items-center gap-2 flex-1 justify-center transition-all bg-white shadow-sm border border-white hover:scale-[1.02] active:scale-[0.98] tracking-tighter"
                   >
-                    <Store className="w-4 h-4 text-indigo-600" />
                     <span>Top Spending</span>
                   </button>
                   <button
                     onClick={() => setShowCategoryBreakdownModal(true)}
-                    className="relative px-4 py-3 rounded-2xl text-[10px] font-black text-slate-800 flex items-center gap-2 flex-1 justify-center transition-all bg-white shadow-sm border border-white hover:scale-[1.02] active:scale-[0.98] uppercase tracking-wider"
+                    className="relative px-4 py-3 rounded-3xl text-xs font-black text-slate-900 flex items-center gap-2 flex-1 justify-center transition-all bg-white shadow-sm border border-white hover:scale-[1.02] active:scale-[0.98] tracking-tighter"
                   >
-                    <PieChartIcon className="w-4 h-4 text-pink-600" />
                     <span>Breakdown</span>
                   </button>
                 </div>
@@ -2420,15 +2388,14 @@ export default function BudgetDashboard() {
                         const isDiscretionary = cat.categoryType === 'discretionary';
 
                         return (
-                          <div key={index} className="bg-white px-4 py-2 rounded-2xl border border-white shadow-sm transition-all hover:scale-[1.01]">
+                          <div key={index} className="bg-white px-4 py-2 rounded-xl border border-white shadow-sm transition-all hover:scale-[1.01]">
                             <div className="flex items-center justify-between mb-2">
                               <div className="flex items-center gap-2">
-                                <Icon className="w-4 h-4 text-indigo-600" />
-                                <span className="text-xs font-black text-slate-900 uppercase tracking-tight">{cat.name}</span>
+                                <span className="text-xs font-black text-slate-900 tracking-tight">{cat.name}</span>
                                 {isDiscretionary ? (
-                                  <span className="text-[9px] px-2 py-0.5 bg-purple-500/10 text-purple-700 rounded-full font-black uppercase tracking-tighter">DISCRETIONARY</span>
+                                  <span className="text-[9px] px-2 py-0.5 bg-purple-500/10 text-purple-700 rounded-full font-black tracking-tighter">Discretionary</span>
                                 ) : (
-                                  <span className="text-[9px] px-2 py-0.5 bg-blue-500/10 text-blue-700 rounded-full font-black uppercase tracking-tighter">SMART</span>
+                                  <span className="text-[9px] px-2 py-0.5 bg-blue-500/10 text-blue-700 rounded-full font-black tracking-tighter">Smart</span>
                                 )}
                               </div>
                               <span className="text-xs font-black text-slate-900">{cat.percentage}%</span>
@@ -2459,25 +2426,24 @@ export default function BudgetDashboard() {
                         const isLaptop = cat.name.toLowerCase().includes('laptop') || cat.name.toLowerCase().includes('computer');
 
                         return (
-                          <div key={index} className="bg-white px-4 py-2 rounded-2xl border border-white shadow-sm transition-all hover:scale-[1.01]">
+                          <div key={index} className="bg-white px-4 py-2 rounded-xl border border-white shadow-sm transition-all hover:scale-[1.01]">
                             <div className="flex items-center justify-between mb-2">
                               <div className="flex items-center gap-2">
                                 {isLaptop ? (
                                   <>
                                     <Laptop className="w-4 h-4 text-pink-500" />
                                     <div className="flex flex-col">
-                                      <span className="text-xs font-black text-slate-900 uppercase tracking-tight">{cat.name}</span>
-                                      <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest">SED LAPITO</span>
+                                      <span className="text-xs font-black text-slate-900 tracking-tight">{cat.name}</span>
+                                      <span className="text-[9px] font-bold text-slate-400 tracking-widest">Laptop Fund</span>
                                     </div>
                                   </>
                                 ) : (
                                   <>
-                                    <Icon className="w-4 h-4 text-indigo-600" />
-                                    <span className="text-xs font-black text-slate-900 uppercase tracking-tight">{cat.name}</span>
+                                    <span className="text-xs font-black text-slate-900 tracking-tight">{cat.name}</span>
                                     {isDiscretionary ? (
-                                      <span className="text-[9px] px-2 py-0.5 bg-purple-500/10 text-purple-700 rounded-full font-black uppercase tracking-tighter">DISCRETIONARY</span>
+                                      <span className="text-[9px] px-2 py-0.5 bg-purple-500/10 text-purple-700 rounded-full font-black tracking-tighter">Discretionary</span>
                                     ) : (
-                                      <span className="text-[9px] px-2 py-0.5 bg-blue-500/10 text-blue-700 rounded-full font-black uppercase tracking-tighter">SMART</span>
+                                      <span className="text-[9px] px-2 py-0.5 bg-blue-500/10 text-blue-700 rounded-full font-black tracking-tighter">Smart</span>
                                     )}
                                   </>
                                 )}
@@ -2489,7 +2455,7 @@ export default function BudgetDashboard() {
                                 <div className="flex items-center justify-between mb-2">
                                   <Button
                                     size="sm"
-                                    className="bg-white hover:bg-slate-50 text-slate-900 border border-slate-200 text-[9px] font-black px-3 py-1 h-auto rounded-lg uppercase tracking-wider transition-all shadow-sm"
+                                    className="bg-white hover:bg-slate-50 text-slate-900 border border-slate-200 text-[9px] font-black px-3 py-1 h-auto rounded-lg tracking-wider transition-all shadow-sm"
                                     onClick={() => setShowGoalForm(true)}
                                   >
                                     + Set Goal
@@ -2499,7 +2465,7 @@ export default function BudgetDashboard() {
                                   <Progress value={cat.percentage} className="h-1.5 bg-slate-100 flex-1" />
                                   <div className="flex items-center gap-1 opacity-60">
                                     <div className="w-2 h-2 rounded-full bg-blue-500"></div>
-                                    <span className="text-[10px] font-bold text-slate-600 uppercase">VIET</span>
+                                    <span className="text-[10px] font-bold text-slate-600">Details</span>
                                     <ArrowRight className="w-3 h-3 text-slate-600" />
                                   </div>
                                 </div>
@@ -2519,7 +2485,7 @@ export default function BudgetDashboard() {
                   </div>
                   {/* No categories message */}
                   {(!budgetCategoriesData.allDashBudges || budgetCategoriesData.allDashBudges.length === 0) && (!budgetCategoriesData.allTrakletCategories || budgetCategoriesData.allTrakletCategories.length === 0) && (
-                    <div className="text-sm font-black text-slate-400 p-8 text-center col-span-2 uppercase tracking-widest">No budget categories found</div>
+                    <div className="text-sm font-black text-slate-400 p-8 text-center col-span-2 tracking-widest">No budget categories found</div>
                   )}
                 </div>
 
@@ -2527,21 +2493,19 @@ export default function BudgetDashboard() {
                 <div className="flex justify-end mt-0.5 gap-4">
                   <Button
                     variant="outline"
-                    className="relative bg-white/80 border-slate-200 text-slate-900 hover:bg-white hover:border-indigo-400 transition-all rounded-2xl px-6 py-2.5 text-xs font-black uppercase tracking-widest shadow-sm flex items-center gap-2 group overflow-hidden"
+                    className="relative bg-white/80 border-slate-200 text-slate-900 hover:bg-white hover:border-indigo-400 transition-all rounded-3xl px-6 py-2.5 text-xs font-black tracking-tighter shadow-sm flex items-center gap-2 group overflow-hidden"
                     onClick={() => {
                       setAiRecommendations(null);
                       setShowAIModal(true);
                     }}
                   >
                     <div className="absolute inset-0 bg-gradient-to-r from-indigo-500/5 to-purple-500/5 opacity-0 group-hover:opacity-100 transition-opacity" />
-                    <Sparkles className="w-4 h-4 text-indigo-600 group-hover:animate-pulse" />
                     <span className="relative z-10">AI Insights</span>
                   </Button>
                   <Button
-                    className="bg-white hover:bg-slate-50 text-slate-900 border border-slate-200 rounded-2xl px-8 py-2.5 text-xs font-black uppercase tracking-widest shadow-xl transition-all hover:scale-105 active:scale-95 flex items-center gap-2"
+                    className="bg-white hover:bg-slate-50 text-slate-900 border border-slate-200 rounded-3xl px-8 py-2.5 text-xs font-black tracking-tighter shadow-xl transition-all hover:scale-105 active:scale-95 flex items-center gap-2"
                     onClick={() => setShowBudgetModal(true)}
                   >
-                    <Plus className="w-4 h-4 stroke-[3] text-indigo-600" />
                     <span>Create Budget</span>
                   </Button>
                 </div>
@@ -2553,7 +2517,7 @@ export default function BudgetDashboard() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.8 }}
-            className="relative rounded-[32px] overflow-hidden md:col-span-7 md:col-start-4 md:row-start-2 md:self-start bg-white/10 backdrop-blur-2xl border border-white/20 shadow-2xl"
+            className="relative rounded-2xl overflow-hidden md:col-span-7 md:col-start-4 md:row-start-2 md:self-start bg-white/10 backdrop-blur-2xl border border-white/20 shadow-2xl"
             style={{
               marginTop: '1.5rem',
               minHeight: '340px',
@@ -2571,10 +2535,10 @@ export default function BudgetDashboard() {
 
             <Card className="relative z-10 bg-transparent border-0 shadow-none h-auto">
               <CardHeader className="flex flex-row items-baseline justify-between pb-0">
-                <CardTitle className="text-[11px] font-black text-slate-500 tracking-[0.2em] uppercase">AGENDA</CardTitle>
+                <CardTitle className="text-slate-900 text-[16px] font-black tracking-tight">Agenda</CardTitle>
                 <button
                   onClick={() => setShowAgendaModal(true)}
-                  className="px-3 py-1 bg-white/80 rounded-full border border-white shadow-sm text-[10px] font-black text-indigo-600 hover:text-indigo-700 transition-all uppercase tracking-wider"
+                  className="px-3 py-1 bg-white/80 rounded-full border border-white shadow-sm text-xs font-black text-slate-500 hover:text-slate-700 transition-all tracking-tighter"
                 >
                   View All Details
                 </button>
@@ -2613,7 +2577,7 @@ export default function BudgetDashboard() {
                       <input
                         type="text"
                         placeholder="ADD TASK..."
-                        className="text-[10px] font-black text-slate-500 bg-transparent border-none outline-none focus:ring-0 placeholder:text-slate-300 w-full uppercase tracking-widest"
+                        className="text-[10px] font-black text-slate-500 bg-transparent border-none outline-none focus:ring-0 placeholder:text-slate-300 w-full tracking-widest"
                         value={newTodo}
                         onChange={(e) => setNewTodo(e.target.value)}
                         onKeyDown={addTodo}
@@ -2623,34 +2587,34 @@ export default function BudgetDashboard() {
                   <div className="flex-1 min-w-0 pl-4 border-l border-slate-100">
                     <div className="flex items-start gap-0 mb-0.5">
                       <div className="flex-1">
-                        <div className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em] mb-4">STATUS SUMMARY</div>
+                        <div className="text-xs font-black text-slate-500 tracking-tighter mb-4">Status Summary</div>
                         {budgetStatusSummary.total > 0 ? (
                           <>
                             <div className="space-y-2 mb-4">
                               {budgetStatusSummary.overBudget > 0 && (
-                                <div className="px-3 py-1.5 bg-red-500/10 border border-red-500/20 rounded-xl">
-                                  <div className="text-[10px] font-black text-red-700 uppercase tracking-tight">
-                                    {budgetStatusSummary.overBudget} OVER BUDGET
+                                <div className="px-3 py-1.5 bg-red-500/10 border border-red-500/20 rounded-lg">
+                                  <div className="text-[10px] font-black text-red-700 tracking-tight">
+                                    {budgetStatusSummary.overBudget} Over Budget
                                   </div>
                                 </div>
                               )}
                               {budgetStatusSummary.onTrack > 0 && (
-                                <div className="px-3 py-1.5 bg-amber-500/10 border border-amber-500/20 rounded-xl">
-                                  <div className="text-[10px] font-black text-amber-700 uppercase tracking-tight">
-                                    {budgetStatusSummary.onTrack} APPROACHING LIMIT
+                                <div className="px-3 py-1.5 bg-amber-500/10 border border-amber-500/20 rounded-lg">
+                                  <div className="text-[10px] font-black text-amber-700 tracking-tight">
+                                    {budgetStatusSummary.onTrack} Approaching Limit
                                   </div>
                                 </div>
                               )}
                               {budgetStatusSummary.underBudget > 0 && (
-                                <div className="px-3 py-1.5 bg-green-500/10 border border-green-500/20 rounded-xl">
-                                  <div className="text-[10px] font-black text-green-700 uppercase tracking-tight">
-                                    {budgetStatusSummary.underBudget} UNDER BUDGET
+                                <div className="px-3 py-1.5 bg-green-500/10 border border-green-500/20 rounded-lg">
+                                  <div className="text-[10px] font-black text-green-700 tracking-tight">
+                                    {budgetStatusSummary.underBudget} Under Budget
                                   </div>
                                 </div>
                               )}
                             </div>
                             <Button
-                              className="bg-white hover:bg-slate-50 text-slate-900 border border-slate-200 text-[10px] font-black px-4 py-2 h-auto uppercase tracking-wider rounded-xl shadow-lg transition-all"
+                              className="bg-white hover:bg-slate-50 text-slate-500 border border-slate-200 text-[10px] font-black px-4 py-2 h-auto tracking-tighter rounded-lg shadow-lg transition-all"
                               onClick={() => setShowBudgetStatusModal(true)}
                             >
                               Details
@@ -2658,7 +2622,7 @@ export default function BudgetDashboard() {
                           </>
                         ) : (
                           <Button
-                            className="bg-white hover:bg-slate-50 text-slate-900 border border-slate-200 text-[10px] font-black px-4 py-2 h-auto uppercase tracking-wider rounded-xl shadow-lg"
+                            className="bg-white hover:bg-slate-50 text-slate-500 border border-slate-200 text-[10px] font-black px-4 py-2 h-auto tracking-tighter rounded-lg shadow-lg"
                             onClick={() => setShowBudgetModal(true)}
                           >
                             Set Budget
@@ -2667,7 +2631,7 @@ export default function BudgetDashboard() {
                       </div>
                       {/* Calendar - Monthly View with Amounts */}
                       <div className="flex-shrink-0 -mt-2">
-                        <div className="bg-white/40 backdrop-blur-md rounded-[24px] p-3 border border-white/50 w-auto ml-2 shadow-sm">
+                        <div className="bg-white/40 backdrop-blur-md rounded-xl p-3 border border-white/50 w-auto ml-2 shadow-sm">
                           {/* Header with navigation */}
                           <div className="flex items-center justify-between mb-3 px-1">
                             <button
@@ -2676,7 +2640,7 @@ export default function BudgetDashboard() {
                             >
                               <ChevronLeftIcon className="w-3.5 h-3.5 stroke-[3]" />
                             </button>
-                            <div className="text-[10px] font-black text-slate-900 uppercase tracking-widest px-2">
+                            <div className="text-[10px] font-black text-slate-900 tracking-widest px-2">
                               {format(monthlyCalendarData.startDate, 'MMM d')} - {format(monthlyCalendarData.endDate, 'MMM d')}
                             </div>
                             <button
@@ -2690,7 +2654,7 @@ export default function BudgetDashboard() {
                           {/* Days of week header */}
                           <div className="grid grid-cols-7 gap-1 mb-2">
                             {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, idx) => (
-                              <div key={idx} className="text-[9px] font-black text-slate-400 text-center uppercase tracking-widest">
+                              <div key={idx} className="text-[9px] font-black text-slate-400 text-center tracking-widest">
                                 {day}
                               </div>
                             ))}
@@ -2719,7 +2683,7 @@ export default function BudgetDashboard() {
                               return (
                                 <div
                                   key={idx}
-                                  className={`bg-white rounded-xl p-1 w-8 h-10 flex flex-col items-center justify-center transition-all border ${isToday ? 'border-indigo-600 ring-2 ring-indigo-500/20' : 'border-slate-50'
+                                  className={`bg-white rounded-lg p-1 w-8 h-10 flex flex-col items-center justify-center transition-all border ${isToday ? 'border-indigo-600 ring-2 ring-indigo-500/20' : 'border-slate-50'
                                     }`}
                                 >
                                   <div className={`text-[10px] font-black ${isToday ? 'text-indigo-600' : 'text-slate-900'
@@ -2748,9 +2712,9 @@ export default function BudgetDashboard() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.4 }}
-            className="relative md:col-span-5 md:col-start-1 md:row-start-2 md:self-start bg-white/10 backdrop-blur-2xl border border-white/20 shadow-2xl rounded-[32px] overflow-hidden"
+            className="relative md:col-span-5 md:col-start-1 md:row-start-2 md:self-start bg-white/10 backdrop-blur-2xl border border-white/20 shadow-2xl rounded-2xl overflow-hidden"
             style={{
-              marginTop: '-15rem',
+              marginTop: '-14.50rem',
             }}
           >
             {/* Vibrant Backdrop */}
@@ -2763,9 +2727,9 @@ export default function BudgetDashboard() {
 
             <Card className="relative z-20 bg-transparent border-0 shadow-none h-full" style={{ isolation: 'isolate' }}>
               <CardHeader className="pb-0">
-                <CardTitle className="text-[11px] font-black text-slate-500 tracking-[0.2em] uppercase mb-4">MONTHLY BUDGET OVERVIEW</CardTitle>
+                <CardTitle className="text-slate-900 text-[16px] font-black tracking-tight mb-4">Monthly Budget Overview</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-2 pt-2" style={{ position: 'relative', zIndex: 20 }}>
+              <CardContent className="space-y-2 pt-2 pb-1" style={{ position: 'relative', zIndex: 20 }}>
                 <div className="grid grid-cols-[1fr_160px] gap-0" style={{ position: 'relative', zIndex: 20 }}>
                   {/* Left: Pie Chart with Categories */}
                   <div className="flex items-start gap-2">
@@ -2914,7 +2878,7 @@ export default function BudgetDashboard() {
                                   >
                                     <div className="flex items-center gap-2 mb-1">
                                       <div className="w-2 h-2 rounded-full" style={{ backgroundColor: hoveredCategory.color }}></div>
-                                      <span className="text-xs font-bold uppercase tracking-wide">{hoveredCategory.name}</span>
+                                      <span className="text-xs font-bold tracking-wide">{hoveredCategory.name}</span>
                                     </div>
                                     <div className="text-sm font-black pl-4">
                                       {formatCurrency(hoveredCategory.value)}
@@ -2949,7 +2913,7 @@ export default function BudgetDashboard() {
                               }}
                             />
                             {/* Category name */}
-                            <span className="text-[10px] font-black text-slate-700 uppercase tracking-widest leading-none">
+                            <span className="text-[10px] font-black text-slate-500 tracking-tighter leading-none">
                               {item.label}
                             </span>
                           </div>
@@ -2959,8 +2923,8 @@ export default function BudgetDashboard() {
                   </div>
 
                   <div className="flex-shrink-0 -mr-2">
-                    <div className="relative bg-white/80 p-3 rounded-[24px] border border-white shadow-sm overflow-hidden">
-                      <div className="relative z-10 text-[10px] font-black text-slate-500 tracking-[0.2em] uppercase mb-4">BUDGET PROGRESS</div>
+                    <div className="relative bg-white/80 p-3 rounded-xl border border-white shadow-sm overflow-hidden">
+                      <div className="relative z-10 text-[10px] font-black text-slate-500 tracking-tighter mb-4">Budget Progress</div>
                       <div className="relative z-10 space-y-4">
                         <div className="relative">
                           <Progress
@@ -2972,7 +2936,7 @@ export default function BudgetDashboard() {
                             <span className="text-[10px] font-black text-white drop-shadow-sm">{Math.round(monthlyBudgetPercentage)}%</span>
                           </div>
                         </div>
-                        <div className="flex items-center justify-between text-[9px] font-black text-slate-400 uppercase tracking-widest">
+                        <div className="flex items-center justify-between text-[9px] font-black text-slate-400 tracking-widest">
                           <span className="flex items-center gap-1.5">
                             <div className="w-1.5 h-1.5 rounded-full bg-slate-400" />
                             {formatCurrency(monthlyExpenseRatio?.monthlyExpenses || 0)}
@@ -2984,10 +2948,10 @@ export default function BudgetDashboard() {
                         </div>
                       </div>
                       <Button
-                        className="relative z-10 w-full bg-white hover:bg-slate-50 text-slate-900 border border-slate-200 text-[10px] font-black py-2 h-auto mt-4 rounded-xl uppercase tracking-widest shadow-lg transition-all active:scale-95"
+                        className="relative z-10 w-full bg-white hover:bg-slate-50 text-slate-500 border border-slate-200 text-[10px] font-black py-2 h-auto mt-4 rounded-lg tracking-tighter shadow-lg transition-all active:scale-95"
                         onClick={() => setShowGoalForm(true)}
                       >
-                        SET GOAL
+                        Set Goal
                       </Button>
                     </div>
                   </div>
@@ -3001,7 +2965,7 @@ export default function BudgetDashboard() {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.5 }}
-            className="relative rounded-[32px] overflow-hidden md:col-span-3 md:col-start-1 md:row-start-2 md:self-start bg-white/10 backdrop-blur-2xl border border-white/20 shadow-2xl"
+            className="relative rounded-2xl overflow-hidden md:col-span-3 md:col-start-1 md:row-start-2 md:self-start bg-white/10 backdrop-blur-2xl border border-white/20 shadow-2xl"
             style={{
               marginTop: '1.5rem',
               minHeight: '340px',
@@ -3019,11 +2983,11 @@ export default function BudgetDashboard() {
 
             <Card className="relative z-20 bg-transparent border-0 shadow-none h-full" style={{ isolation: 'isolate' }}>
               <CardContent className="px-5 pt-4 pb-4 h-full flex flex-col">
-                <div className="text-[11px] font-black text-slate-500 tracking-[0.2em] uppercase mb-3">FORECAST & PRESSURE</div>
+                <div className="text-slate-900 text-[16px] font-black tracking-tight mb-3">Forecast & Pressure</div>
 
                 {/* Forecast Section */}
-                <div className="mb-4 bg-white/80 p-3 rounded-2xl border border-white shadow-sm">
-                  <div className="text-[10px] font-black text-slate-500 mb-1 uppercase">LEFT TO SPEND</div>
+                <div className="mb-4 bg-white/80 p-3 rounded-xl border border-white shadow-sm">
+                  <div className="text-[10px] font-black text-slate-500 mb-1">Left to Spend</div>
                   <div className={`text-xl font-black ${budgetBurnRate.monthlyBudget - budgetBurnRate.monthlyExpenses >= 0 ? 'text-slate-900' : 'text-red-600'} tracking-tight`}>
                     {(() => {
                       const actualRemaining = budgetBurnRate.monthlyBudget - budgetBurnRate.monthlyExpenses;
@@ -3045,21 +3009,21 @@ export default function BudgetDashboard() {
                       ))}
                     </div>
                   </div>
-                  <div className="text-[9px] font-black text-slate-400 uppercase tracking-widest pl-5">
-                    SPENDING RADAR / DAYS
+                  <div className="text-[9px] font-black text-slate-500 tracking-tighter pl-5">
+                    Spending Radar / Days
                   </div>
                 </div>
 
                 {/* Pressure Section */}
-                <div className="mt-auto bg-white p-3 rounded-2xl border border-white shadow-sm">
-                  <div className="text-[10px] font-black text-slate-500 uppercase mb-1">Upcoming Pressure</div>
+                <div className="mt-auto bg-white p-3 rounded-xl border border-white shadow-sm">
+                  <div className="text-[10px] font-black text-slate-500 mb-1">Upcoming Pressure</div>
                   <div className="text-xs font-bold text-slate-900 leading-relaxed">
                     {(() => {
                       const avgDaily = budgetBurnRate.monthlyExpenses / Math.max(1, daysWorked.days);
                       const next7 = avgDaily * 7;
                       const remaining = Math.max(1, budgetBurnRate.monthlyBudget - budgetBurnRate.monthlyExpenses);
                       const pressure = Math.round((next7 / remaining) * 100);
-                      return `NEXT 7 DAYS WILL UTILIZE ${pressure}% OF REMAINING FUNDS`;
+                      return `Next 7 days will utilize ${pressure}% of remaining funds`;
                     })()}
                   </div>
                 </div>
@@ -3441,9 +3405,6 @@ export default function BudgetDashboard() {
                     transition={{ delay: idx * 0.05 }}
                   >
                     <div className="flex items-center gap-3 flex-1 min-w-0">
-                      <div className="w-10 h-10 rounded-full bg-indigo-100 flex items-center justify-center flex-shrink-0">
-                        <Store className="w-5 h-5 text-indigo-600" />
-                      </div>
                       <div className="flex-1 min-w-0">
                         <div className="font-semibold text-gray-900 truncate">{cat.category || 'Other'}</div>
                         <div className="text-xs text-gray-600">
@@ -3728,17 +3689,17 @@ export default function BudgetDashboard() {
           <div className="mt-4">
             {/* Summary Stats */}
             <div className="grid grid-cols-3 gap-4 mb-6">
-              <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-center">
-                <div className="text-2xl font-bold text-red-600">{budgetStatusSummary.overBudget}</div>
-                <div className="text-xs text-red-700 font-medium">Over Budget</div>
+              <div className="bg-white border border-slate-200 rounded-lg p-3 text-center shadow-sm">
+                <div className="text-2xl font-black text-slate-900">{budgetStatusSummary.overBudget}</div>
+                <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider mt-1">Over Budget</div>
               </div>
-              <div className="bg-amber-50 border border-amber-200 rounded-lg p-3 text-center">
-                <div className="text-2xl font-bold text-amber-600">{budgetStatusSummary.onTrack}</div>
-                <div className="text-xs text-amber-700 font-medium">Approaching Limit</div>
+              <div className="bg-white border border-slate-200 rounded-lg p-3 text-center shadow-sm">
+                <div className="text-2xl font-black text-slate-900">{budgetStatusSummary.onTrack}</div>
+                <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider mt-1">Approaching Limit</div>
               </div>
-              <div className="bg-green-50 border border-green-200 rounded-lg p-3 text-center">
-                <div className="text-2xl font-bold text-green-600">{budgetStatusSummary.underBudget}</div>
-                <div className="text-xs text-green-700 font-medium">Under Budget</div>
+              <div className="bg-white border border-slate-200 rounded-lg p-3 text-center shadow-sm">
+                <div className="text-2xl font-black text-slate-900">{budgetStatusSummary.underBudget}</div>
+                <div className="text-[10px] text-slate-500 font-bold uppercase tracking-wider mt-1">Under Budget</div>
               </div>
             </div>
 
@@ -3820,65 +3781,43 @@ export default function BudgetDashboard() {
                     const categoryId = cat.name || `cat_${idx}`;
                     const isExpanded = expandedCategories.has(categoryId);
 
-                    // Determine status color
-                    let statusBg = 'bg-green-50';
-                    let statusBorder = 'border-green-200';
+                    // Determine status text
                     let statusText = 'Under Budget';
-                    let iconBg = 'bg-green-100';
-                    let iconColor = 'text-green-600';
-                    let statusTextColor = 'text-green-700';
-                    let percentageColor = 'text-green-600';
-
                     if (percentage >= 100) {
-                      statusBg = 'bg-red-50';
-                      statusBorder = 'border-red-200';
                       statusText = 'Over Budget';
-                      iconBg = 'bg-red-100';
-                      iconColor = 'text-red-600';
-                      statusTextColor = 'text-red-700';
-                      percentageColor = 'text-red-600';
                     } else if (percentage >= 80) {
-                      statusBg = 'bg-amber-50';
-                      statusBorder = 'border-amber-200';
                       statusText = 'Approaching Limit';
-                      iconBg = 'bg-amber-100';
-                      iconColor = 'text-amber-600';
-                      statusTextColor = 'text-amber-700';
-                      percentageColor = 'text-amber-600';
                     }
 
                     return (
                       <div key={idx} className="space-y-0">
                         <motion.div
-                          className={`rounded-lg border ${statusBorder} ${statusBg} hover:opacity-90 transition-all ${isExpanded ? 'rounded-b-none' : ''}`}
+                          className={`rounded-lg border border-slate-200 bg-white hover:bg-slate-50 transition-all ${isExpanded ? 'rounded-b-none' : ''}`}
                           initial={{ opacity: 0, x: -20 }}
                           animate={{ opacity: 1, x: 0 }}
                           transition={{ delay: idx * 0.05 }}
                         >
                           <div className="flex items-center justify-between p-4">
                             <div className="flex items-center gap-3 flex-1 min-w-0">
-                              <div className={`w-10 h-10 rounded-full ${iconBg} flex items-center justify-center flex-shrink-0`}>
-                                <Icon className={`w-5 h-5 ${iconColor}`} />
-                              </div>
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-2">
-                                  <div className="font-semibold text-gray-900 truncate">{cat.name}</div>
-                                  <span className="text-xs text-gray-500 bg-gray-100 px-2 py-0.5 rounded-full">
+                                  <div className="font-bold text-slate-900 truncate text-sm">{cat.name}</div>
+                                  <span className="text-[10px] text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full font-bold">
                                     {transactionCount} {transactionCount === 1 ? 'transaction' : 'transactions'}
                                   </span>
                                 </div>
-                                <div className="text-xs text-gray-600">
+                                <div className="text-xs text-slate-500 mt-1 font-medium">
                                   {spentFormatted} / {budgetFormatted} ({percentage}%)
                                 </div>
-                                <div className={`text-xs font-medium ${statusTextColor} mt-0.5`}>
+                                <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mt-1">
                                   {statusText}
                                 </div>
                               </div>
                             </div>
                             <div className="flex items-center gap-3 ml-4">
                               <div className="text-right">
-                                <div className={`text-lg font-bold ${percentageColor}`}>{percentage}%</div>
-                                <div className="text-xs text-gray-600">Used</div>
+                                <div className="text-lg font-black text-slate-900">{percentage}%</div>
+                                <div className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Used</div>
                               </div>
                               <button
                                 onClick={() => {
@@ -3907,7 +3846,7 @@ export default function BudgetDashboard() {
                             initial={{ opacity: 0, height: 0 }}
                             animate={{ opacity: 1, height: 'auto' }}
                             exit={{ opacity: 0, height: 0 }}
-                            className={`rounded-b-lg border ${statusBorder} ${statusBg} border-t-0`}
+                            className="rounded-b-lg border border-slate-200 bg-white border-t-0"
                           >
                             <div className="px-4 py-3 space-y-2 max-h-[300px] overflow-y-auto" style={{
                               scrollbarWidth: 'thin',
@@ -4194,33 +4133,33 @@ export default function BudgetDashboard() {
                             initial={{ opacity: 0, y: 5 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: itemIdx * 0.02 + groupIdx * 0.05 }}
-                            className="group transition-all"
+                            className="group transition-all hover:bg-gray-50"
                           >
                             {itemIdx === 0 ? (
                               <>
-                                <td className="px-6 py-4 text-white font-bold text-[13px] bg-gradient-to-r from-blue-600/90 to-cyan-500/90 rounded-l-2xl shadow-sm relative z-10 backdrop-blur-md">
+                                <td className="px-6 py-4 text-slate-900 font-bold text-[13px] border-b border-gray-100">
                                   {group.formattedDate}
                                 </td>
-                                <td className="px-4 py-4 text-white font-bold text-[13px] bg-cyan-500/90 relative z-10 backdrop-blur-md">
-                                  {item.category?.toUpperCase() || 'GENERAL'}
+                                <td className="px-4 py-4 text-slate-700 font-medium text-[13px] border-b border-gray-100">
+                                  {item.category || 'General'}
                                 </td>
-                                <td className="px-4 py-4 text-white font-medium text-[13px] bg-gradient-to-r from-cyan-500/90 to-cyan-400/90 relative z-10 backdrop-blur-md">
+                                <td className="px-4 py-4 text-slate-700 font-medium text-[13px] border-b border-gray-100">
                                   {item.text}
                                 </td>
-                                <td className="px-6 py-4 text-white font-bold text-[13px] text-right bg-gradient-to-r from-cyan-400/90 to-cyan-300/10 rounded-r-2xl shadow-sm relative z-10 backdrop-blur-md">
+                                <td className="px-6 py-4 text-slate-900 font-bold text-[13px] text-right border-b border-gray-100">
                                   ${parseFloat(item.amount || 0).toFixed(2)}
                                 </td>
                               </>
                             ) : (
                               <>
-                                <td className="px-6 py-3"></td>
-                                <td className="px-4 py-3 text-gray-500 text-[13px] font-bold uppercase tracking-wider">
+                                <td className="px-6 py-3 border-b border-gray-100"></td>
+                                <td className="px-4 py-3 text-slate-500 text-[13px] font-medium border-b border-gray-100">
                                   {item.category || 'General'}
                                 </td>
-                                <td className="px-4 py-3 text-gray-700 text-[13px] font-medium">
+                                <td className="px-4 py-3 text-slate-700 text-[13px] font-medium border-b border-gray-100">
                                   {item.text}
                                 </td>
-                                <td className="px-6 py-3 text-gray-900 font-bold text-[13px] text-right">
+                                <td className="px-6 py-3 text-slate-900 font-bold text-[13px] text-right border-b border-gray-100">
                                   ${parseFloat(item.amount || 0).toFixed(2)}
                                 </td>
                               </>

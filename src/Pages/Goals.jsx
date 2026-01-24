@@ -34,7 +34,8 @@ import {
   Unlock,
   ArrowUp,
   ArrowDown,
-  Clock
+  Clock,
+  LayoutGrid
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { format } from "date-fns";
@@ -80,7 +81,7 @@ export default function Goals() {
     { value: "car", label: "Car Purchase", color: "bg-orange-100 text-orange-800", icon: Car, iconColor: "text-orange-500" },
     { value: "education", label: "Education", color: "bg-purple-100 text-purple-800", icon: GraduationCap, iconColor: "text-purple-500" },
     { value: "retirement", label: "Retirement", color: "bg-pink-100 text-pink-800", icon: Umbrella, iconColor: "text-pink-500" },
-    { value: "other", label: "Other", color: "bg-gray-100 text-gray-800", icon: DollarSign, iconColor: "text-gray-500" }
+    { value: "other", label: "Other", color: "bg-gray-100 text-gray-800", icon: LayoutGrid, iconColor: "text-gray-500" }
   ];
 
   // Resolve category info robustly, including aliases and title heuristics
@@ -469,7 +470,7 @@ export default function Goals() {
   return (
     <PageWrapper contentClassName="space-y-6">
       {/* Page Header */}
-      <div className="flex items-end justify-between gap-4 w-full">
+      <div className="flex items-end justify-between gap-4 w-full -mb-3 pb-3 border-b border-gray-300 -mx-6 px-6">
         <div>
           <h1 className="text-lg font-bold text-gray-900 mb-1">Goal Buckets</h1>
           <p className="text-gray-600 text-sm mb-0">
@@ -539,51 +540,35 @@ export default function Goals() {
         <div className="absolute inset-0 bg-white/5 pointer-events-none" />
 
         <div className="relative z-10">
-          <h2 className="text-lg font-black text-slate-900 mb-4 tracking-tight flex items-center gap-2">
-            <Target className="w-5 h-5 text-slate-900" />
-            Goal Overview
-          </h2>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* Total Saved Card */}
-            <div className="bg-white/95 rounded-[16px] p-5 shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 group flex flex-col justify-between min-h-[110px]">
-              <p className="text-xs font-medium text-slate-600 mb-0.5">Total Saved</p>
-              <div className="flex items-center justify-between mb-1">
-                <p className="text-2xl font-black text-slate-900 tracking-tight">
+            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-all duration-300 group flex flex-col justify-between min-h-[120px]">
+              <p className="text-sm font-medium text-slate-500 mb-2">Total Saved</p>
+              <div className="flex items-end justify-between">
+                <p className="text-3xl font-bold text-slate-900 tracking-tight">
                   ${analyticsData?.totalCurrentAmount?.toLocaleString() || 0}
                 </p>
-                <Wallet className="w-5 h-5 text-slate-900" />
               </div>
-              <p className="text-[10px] font-medium text-slate-500">
-                {analyticsData?.activeGoals || 0} active goals
-              </p>
             </div>
 
             {/* Total Target Card */}
-            <div className="bg-white/95 rounded-[16px] p-5 shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 group flex flex-col justify-between min-h-[110px]">
-              <p className="text-xs font-medium text-slate-600 mb-0.5">Total Target</p>
-              <div className="flex items-center justify-between mb-1">
-                <p className="text-2xl font-black text-slate-900 tracking-tight">
+            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-all duration-300 group flex flex-col justify-between min-h-[120px]">
+              <p className="text-sm font-medium text-slate-500 mb-2">Total Target</p>
+              <div className="flex items-end justify-between">
+                <p className="text-3xl font-bold text-slate-900 tracking-tight">
                   ${analyticsData?.totalTargetAmount?.toLocaleString() || 0}
                 </p>
-                <Target className="w-5 h-5 text-slate-900" />
               </div>
-              <p className="text-[10px] font-medium text-slate-500">
-                {analyticsData?.averageProgress ? Number(analyticsData.averageProgress).toFixed(0) : 0}% complete
-              </p>
             </div>
 
             {/* Monthly Auto-Save Card */}
-            <div className="bg-white/95 rounded-[16px] p-5 shadow-xl border border-white/20 hover:shadow-2xl transition-all duration-300 group flex flex-col justify-between min-h-[110px]">
-              <p className="text-xs font-medium text-slate-600 mb-0.5">Monthly Auto-Save</p>
-              <div className="flex items-center justify-between mb-1">
-                <p className="text-2xl font-black text-slate-900 tracking-tight">
+            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-all duration-300 group flex flex-col justify-between min-h-[120px]">
+              <p className="text-sm font-medium text-slate-500 mb-2">Monthly Auto-Save</p>
+              <div className="flex items-end justify-between">
+                <p className="text-3xl font-bold text-slate-900 tracking-tight">
                   ${analyticsData?.totalMonthlyContributions?.toLocaleString() || 0}
                 </p>
-                <Zap className="w-5 h-5 text-slate-900" />
               </div>
-              <p className="text-[10px] font-medium text-slate-500">
-                AI optimized
-              </p>
             </div>
           </div>
         </div>
@@ -606,10 +591,7 @@ export default function Goals() {
         <div className="absolute inset-0 bg-white/5 pointer-events-none" />
 
         <div className="relative z-10">
-          <h2 className="text-lg font-black text-slate-900 mb-4 tracking-tight flex items-center gap-2">
-            <CheckCircle className="w-5 h-5 text-slate-900" />
-            Your Goals
-          </h2>
+
 
           {loading ? (
             <SkeletonList rows={6} />

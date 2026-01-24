@@ -1,16 +1,11 @@
 import React, { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { createPortal } from 'react-dom';
-import { 
-  X, 
-  DollarSign, 
-  Calendar, 
-  TrendingUp, 
-  ShoppingBag, 
-  Car, 
-  Utensils, 
-  Wifi, 
-  Coffee,
+import {
+  X,
+  DollarSign,
+  Calendar,
+  TrendingUp,
   Save,
   RotateCcw,
   AlertCircle,
@@ -18,9 +13,7 @@ import {
   Loader2,
   Trash2,
   Plus,
-  Edit,
-  BarChart3,
-  Info
+  Edit
 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
@@ -29,30 +22,31 @@ import { toast } from 'react-hot-toast';
 import { BudgetService } from '../../services/api/budgetService';
 import { useAuth } from '../../services/auth/AuthContext';
 
+
 /**
  * Budget Adjustment Modal Component
  * Allows users to adjust their budget amount and categories
  */
-export function BudgetAdjustmentModal({ 
-  isOpen, 
-  onClose, 
-  currentBudget = null, 
+export function BudgetAdjustmentModal({
+  isOpen,
+  onClose,
+  currentBudget = null,
   onSaveBudget,
   onDeleteBudget,
   budgetId = null,
   onAddCategory = null,
   onDeleteCategory = null,
-  className = "" 
+  className = ""
 }) {
   const [budgetAmount, setBudgetAmount] = useState(currentBudget ?? 0);
   const [budgetPeriod, setBudgetPeriod] = useState('monthly');
   const [categories, setCategories] = useState([
-    { id: 'groceries', name: 'Groceries', amount: 0, icon: ShoppingBag, color: 'bg-green-100 text-green-700' },
-    { id: 'transportation', name: 'Transportation', amount: 0, icon: Car, color: 'bg-blue-100 text-blue-700' },
-    { id: 'dining', name: 'Dining Out', amount: 0, icon: Utensils, color: 'bg-orange-100 text-orange-700' },
-    { id: 'utilities', name: 'Utilities', amount: 0, icon: Wifi, color: 'bg-purple-100 text-purple-700' },
-    { id: 'entertainment', name: 'Entertainment', amount: 0, icon: Coffee, color: 'bg-pink-100 text-pink-700' },
-    { id: 'others', name: 'Others', amount: 0, icon: DollarSign, color: 'bg-gray-100 text-gray-700' },
+    { id: 'groceries', name: 'Groceries', amount: 0 },
+    { id: 'transportation', name: 'Transportation', amount: 0 },
+    { id: 'dining', name: 'Dining Out', amount: 0 },
+    { id: 'utilities', name: 'Utilities', amount: 0 },
+    { id: 'entertainment', name: 'Entertainment', amount: 0 },
+    { id: 'others', name: 'Others', amount: 0 },
   ]);
   const [isSaving, setIsSaving] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
@@ -100,24 +94,25 @@ export function BudgetAdjustmentModal({
     return categoryMap[nameLower] || null;
   };
 
+
   // Fetch budget from GET /api/budgets/{userId} endpoint when modal opens
   useEffect(() => {
     if (isOpen && user?.id) {
       setIsLoadingBudget(true);
       console.log('🔄 BudgetAdjustmentModal - Fetching budget from GET /api/budgets/{userId} for user:', user.id);
-      
+
       BudgetService.getBudget(user.id)
         .then((result) => {
           if (result.success && result.data) {
             const budgetData = result.data;
             const budgetAmount = parseFloat(
-              budgetData.totalAmount || 
-              budgetData.amount || 
-              budgetData.totalBudget || 
-              budgetData.budgetAmount || 
+              budgetData.totalAmount ||
+              budgetData.amount ||
+              budgetData.totalBudget ||
+              budgetData.budgetAmount ||
               0
             );
-            
+
             if (Number.isFinite(budgetAmount) && budgetAmount >= 0) {
               console.log('✅ BudgetAdjustmentModal - Fetched budget from endpoint:', budgetAmount);
               setFetchedBudget(budgetAmount);
@@ -131,20 +126,20 @@ export function BudgetAdjustmentModal({
             // Extract and process categories from the budget response
             if (budgetData.categories && Array.isArray(budgetData.categories) && budgetData.categories.length > 0) {
               console.log('✅ BudgetAdjustmentModal - Fetched categories from endpoint:', budgetData.categories);
-              
+
               // Process categories and map them to existing category structure
               const processedCategories = budgetData.categories.map(cat => {
                 const categoryName = cat.name || cat.categoryName || cat.transactionCategory || 'Unknown Category';
                 const mappedId = mapCategoryName(categoryName);
                 // Try multiple field names for amount
                 const categoryAmount = parseFloat(
-                  cat.budget || 
-                  cat.amount || 
-                  cat.budgetAmount || 
-                  cat.totalAmount || 
+                  cat.budget ||
+                  cat.amount ||
+                  cat.budgetAmount ||
+                  cat.totalAmount ||
                   0
                 );
-                
+
                 return {
                   id: cat.id || mappedId || `category-${categoryName}`,
                   name: categoryName,
@@ -153,10 +148,10 @@ export function BudgetAdjustmentModal({
                   mappedTo: mappedId
                 };
               });
-              
+
               console.log('✅ BudgetAdjustmentModal - Processed categories:', processedCategories);
               setFetchedCategories(processedCategories);
-              
+
               // Update the categories state with fetched amounts if they match existing categories
               setCategories(prev => prev.map(existingCat => {
                 const matchedCategory = processedCategories.find(
@@ -213,9 +208,9 @@ export function BudgetAdjustmentModal({
   // Handle category amount change
   const handleCategoryChange = (categoryId, amount) => {
     const numAmount = parseFloat(amount) || 0;
-    setCategories(prev => 
-      prev.map(cat => 
-        cat.id === categoryId 
+    setCategories(prev =>
+      prev.map(cat =>
+        cat.id === categoryId
           ? { ...cat, amount: numAmount }
           : cat
       )
@@ -243,7 +238,7 @@ export function BudgetAdjustmentModal({
     }
 
     setIsSaving(true);
-    
+
     try {
       // Call parent save function which makes the API call
       if (onSaveBudget) {
@@ -257,7 +252,7 @@ export function BudgetAdjustmentModal({
           categories: categories.filter(cat => cat.amount > 0)
         });
       }
-      
+
       toast.success('Budget updated successfully!');
       onClose();
     } catch (error) {
@@ -316,18 +311,18 @@ export function BudgetAdjustmentModal({
 
       if (result.success) {
         toast.success(result.message || 'Category deleted successfully');
-        
+
         // Remove the category from fetchedCategories
         setFetchedCategories(prev => prev.filter(cat => {
           const catId = cat.id || cat.originalCategory?.id;
           return catId !== deletingCategoryId;
         }));
-        
+
         // Call parent callback to refresh page after deleting category
         if (onDeleteCategory) {
           await onDeleteCategory();
         }
-        
+
         // Reset and close modal
         setDeletingCategoryId(null);
         setShowDeleteCategoryConfirm(false);
@@ -371,7 +366,7 @@ export function BudgetAdjustmentModal({
 
       if (result.success) {
         toast.success(result.message || 'Category updated successfully');
-        
+
         // Update the category in fetchedCategories
         setFetchedCategories(prev => prev.map(cat => {
           const catId = cat.id || cat.originalCategory?.id;
@@ -388,7 +383,7 @@ export function BudgetAdjustmentModal({
           }
           return cat;
         }));
-        
+
         // Reset and close modal
         setEditingCategory(null);
         setShowEditCategoryModal(false);
@@ -431,7 +426,7 @@ export function BudgetAdjustmentModal({
 
       if (result.success) {
         toast.success(result.message || 'Category added successfully');
-        
+
         // Add the new category to fetchedCategories
         const addedCategory = {
           id: result.data.id,
@@ -440,14 +435,14 @@ export function BudgetAdjustmentModal({
           originalCategory: result.data,
           mappedTo: null // New categories won't match existing ones
         };
-        
+
         setFetchedCategories(prev => [...prev, addedCategory]);
-        
+
         // Call parent callback to refresh categories in the main component
         if (onAddCategory) {
           await onAddCategory();
         }
-        
+
         // Reset form and close modal
         setNewCategory({
           name: '',
@@ -521,8 +516,7 @@ export function BudgetAdjustmentModal({
             {/* Budget Amount Section */}
             <Card>
               <CardHeader>
-                <CardTitle className="flex items-center space-x-2">
-                  <DollarSign className="w-5 h-5 text-purple-600" />
+                <CardTitle className="flex items-center">
                   <span>Budget Amount</span>
                 </CardTitle>
               </CardHeader>
@@ -538,8 +532,8 @@ export function BudgetAdjustmentModal({
                     <p className="text-4xl font-bold text-gray-900">
                       ${(() => {
                         // Use fetched budget from endpoint first, then fallback to prop
-                        const value = fetchedBudget !== null 
-                          ? fetchedBudget 
+                        const value = fetchedBudget !== null
+                          ? fetchedBudget
                           : (typeof currentBudget === 'number' ? currentBudget : parseFloat(currentBudget ?? 0));
                         return Number.isFinite(value) ? value.toFixed(2) : '0.00';
                       })()}
@@ -578,11 +572,10 @@ export function BudgetAdjustmentModal({
                         variant="outline"
                         size="sm"
                         onClick={() => setBudgetAmount(preset)}
-                        className={`${
-                          budgetAmount === preset 
-                            ? 'bg-purple-100 border-purple-300 text-purple-700' 
-                            : 'border-gray-300 text-gray-600 hover:bg-gray-50'
-                        }`}
+                        className={`${budgetAmount === preset
+                          ? 'bg-purple-100 border-purple-300 text-purple-700'
+                          : 'border-gray-300 text-gray-600 hover:bg-gray-50'
+                          }`}
                       >
                         ${preset}
                       </Button>
@@ -610,11 +603,10 @@ export function BudgetAdjustmentModal({
                       key={period.id}
                       variant={budgetPeriod === period.id ? 'default' : 'outline'}
                       onClick={() => setBudgetPeriod(period.id)}
-                      className={`${
-                        budgetPeriod === period.id
-                          ? 'bg-purple-600 hover:bg-purple-700 text-white'
-                          : 'border-gray-300 text-gray-600 hover:bg-gray-50'
-                      }`}
+                      className={`${budgetPeriod === period.id
+                        ? 'bg-purple-600 hover:bg-purple-700 text-white'
+                        : 'border-gray-300 text-gray-600 hover:bg-gray-50'
+                        }`}
                     >
                       <period.icon className="w-4 h-4 mr-2" />
                       {period.label}
@@ -628,8 +620,7 @@ export function BudgetAdjustmentModal({
             <Card>
               <CardHeader>
                 <div className="flex items-center justify-between">
-                  <CardTitle className="flex items-center space-x-2">
-                    <ShoppingBag className="w-5 h-5 text-purple-600" />
+                  <CardTitle className="flex items-center">
                     <span>Budget Categories</span>
                   </CardTitle>
                   <Button
@@ -647,13 +638,10 @@ export function BudgetAdjustmentModal({
                 <p className="text-sm text-gray-600">
                   Allocate your budget across different categories (optional)
                 </p>
-                
+
                 <div className="space-y-3">
                   {categories.map((category) => (
                     <div key={category.id} className="flex items-center space-x-3">
-                      <div className={`p-2 rounded-lg ${category.color}`}>
-                        <category.icon className="w-4 h-4" />
-                      </div>
                       <div className="flex-1">
                         <label className="block text-sm font-medium text-gray-700">
                           {category.name}
@@ -675,19 +663,16 @@ export function BudgetAdjustmentModal({
                       </div>
                     </div>
                   ))}
-                  
+
                   {/* Display all added categories from backend with edit and delete options */}
                   {fetchedCategories.length > 0 && (
                     <>
                       {fetchedCategories.map((cat, index) => {
                         const categoryType = cat.originalCategory?.categoryType || 'smart';
                         const isDiscretionary = categoryType === 'discretionary';
-                        
+
                         return (
                           <div key={cat.id || `category-${index}`} className="flex items-center space-x-3">
-                            <div className="p-2 rounded-lg bg-gray-100">
-                              <DollarSign className="w-4 h-4 text-gray-600" />
-                            </div>
                             <div className="flex-1">
                               <div className="flex items-center gap-2">
                                 <label className="block text-sm font-medium text-gray-700">
@@ -735,7 +720,7 @@ export function BudgetAdjustmentModal({
                       })}
                     </>
                   )}
-                  
+
                   {fetchedCategories.length === 0 && categories.length === 0 && (
                     <div className="text-center py-8 text-gray-500 text-sm">
                       No budget categories yet. Click "Add Category" to create one.
@@ -796,7 +781,7 @@ export function BudgetAdjustmentModal({
                   </Button>
                 )}
               </div>
-              
+
               <div className="flex space-x-3">
                 <Button
                   onClick={handleReset}
@@ -985,13 +970,12 @@ export function BudgetAdjustmentModal({
                       <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-lg shadow-lg overflow-hidden">
                         <button
                           type="button"
-                          onClick={() => { 
-                            setNewCategory(prev => ({ ...prev, categoryType: 'smart' })); 
-                            setShowCategoryTypeDropdown(false); 
+                          onClick={() => {
+                            setNewCategory(prev => ({ ...prev, categoryType: 'smart' }));
+                            setShowCategoryTypeDropdown(false);
                           }}
-                          className={`w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-gray-50 transition-colors ${
-                            newCategory.categoryType === 'smart' ? 'bg-purple-50' : ''
-                          }`}
+                          className={`w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-gray-50 transition-colors ${newCategory.categoryType === 'smart' ? 'bg-purple-50' : ''
+                            }`}
                         >
                           <span className="flex items-center gap-2">
                             <div className="w-2 h-2 rounded-full bg-blue-500"></div>
@@ -1003,13 +987,12 @@ export function BudgetAdjustmentModal({
                         </button>
                         <button
                           type="button"
-                          onClick={() => { 
-                            setNewCategory(prev => ({ ...prev, categoryType: 'discretionary' })); 
-                            setShowCategoryTypeDropdown(false); 
+                          onClick={() => {
+                            setNewCategory(prev => ({ ...prev, categoryType: 'discretionary' }));
+                            setShowCategoryTypeDropdown(false);
                           }}
-                          className={`w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-gray-50 transition-colors ${
-                            newCategory.categoryType === 'discretionary' ? 'bg-purple-50' : ''
-                          }`}
+                          className={`w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-gray-50 transition-colors ${newCategory.categoryType === 'discretionary' ? 'bg-purple-50' : ''
+                            }`}
                         >
                           <span className="flex items-center gap-2">
                             <div className="w-2 h-2 rounded-full bg-purple-500"></div>
@@ -1023,33 +1006,7 @@ export function BudgetAdjustmentModal({
                     )}
                   </div>
 
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Icon (optional)
-                    </label>
-                    <input
-                      type="text"
-                      value={newCategory.icon}
-                      onChange={(e) => setNewCategory(prev => ({ ...prev, icon: e.target.value }))}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                      placeholder="Icon name"
-                      disabled={isAddingCategory}
-                    />
-                  </div>
 
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Color (optional)
-                    </label>
-                    <input
-                      type="text"
-                      value={newCategory.color}
-                      onChange={(e) => setNewCategory(prev => ({ ...prev, color: e.target.value }))}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                      placeholder="Color code (e.g., #FF5733)"
-                      disabled={isAddingCategory}
-                    />
-                  </div>
 
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">
@@ -1170,33 +1127,7 @@ export function BudgetAdjustmentModal({
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Icon (optional)
-                    </label>
-                    <input
-                      type="text"
-                      value={editingCategory.icon}
-                      onChange={(e) => setEditingCategory(prev => ({ ...prev, icon: e.target.value }))}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                      placeholder="Icon name"
-                      disabled={isUpdatingCategory}
-                    />
-                  </div>
 
-                  <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
-                      Color (optional)
-                    </label>
-                    <input
-                      type="text"
-                      value={editingCategory.color}
-                      onChange={(e) => setEditingCategory(prev => ({ ...prev, color: e.target.value }))}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                      placeholder="Color code (e.g., #FF5733)"
-                      disabled={isUpdatingCategory}
-                    />
-                  </div>
 
                   <div>
                     <label className="block text-sm font-medium text-gray-700 mb-2">

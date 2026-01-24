@@ -26,7 +26,8 @@ import {
   PiggyBank,
   Folder,
   Bell,
-  Play
+  Play,
+  Cpu
 } from 'lucide-react';
 
 export default function LandingPage() {
@@ -92,7 +93,7 @@ export default function LandingPage() {
                 onClick={() => navigate('/signup')}
                 className="px-8 py-4 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-xl font-semibold text-lg hover:from-purple-700 hover:to-purple-900 transition-all flex items-center space-x-3 shadow-lg hover:shadow-xl"
               >
-                <Bot className="w-5 h-5" />
+                <Cpu className="w-5 h-5" />
                 <span>Start AI CFO</span>
                 <ArrowRight className="w-5 h-5" />
               </button>

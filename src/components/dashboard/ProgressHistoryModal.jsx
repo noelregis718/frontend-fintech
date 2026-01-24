@@ -5,11 +5,11 @@ import { SavingsGoalService } from '../../services/api/savingsGoalService';
 import { Button } from '../ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Badge } from '../ui/badge';
-import { 
-  X, 
-  Clock, 
-  DollarSign, 
-  TrendingUp, 
+import {
+  X,
+  Clock,
+  DollarSign,
+  TrendingUp,
   TrendingDown,
   Plus,
   Minus,
@@ -36,16 +36,16 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
   const fetchAllGoalsHistory = async () => {
     setLoading(true);
     setError(null);
-    
+
     try {
       // Fetch both history and analytics data in parallel
       const [goalsResponse, analyticsResponse] = await Promise.all([
         SavingsGoalService.getGoals(),
         SavingsGoalService.getSavingsAnalytics()
       ]);
-      
+
       const goals = goalsResponse.data?.data || [];
-      
+
       if (goals.length === 0) {
         setHistoryData({ goals: [], totalEntries: 0 });
         setAnalyticsData(null);
@@ -74,7 +74,7 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
 
       const allHistory = await Promise.all(historyPromises);
       setHistoryData({ goals: allHistory, totalEntries: allHistory.reduce((sum, item) => sum + item.totalEntries, 0) });
-      
+
       // Set analytics data
       if (analyticsResponse.data?.success) {
         setAnalyticsData(analyticsResponse.data.data);
@@ -91,27 +91,18 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
   const getActionIcon = (action) => {
     switch (action) {
       case 'contribution_made':
-        return <Plus className="w-4 h-4 text-green-600" />;
+        return <Plus className="w-4 h-4 text-slate-900" />;
       case 'withdrawal_made':
-        return <Minus className="w-4 h-4 text-red-600" />;
+        return <Minus className="w-4 h-4 text-slate-900" />;
       case 'goal_created':
-        return <Target className="w-4 h-4 text-blue-600" />;
+        return <Target className="w-4 h-4 text-slate-900" />;
       default:
-        return <Clock className="w-4 h-4 text-gray-600" />;
+        return <Clock className="w-4 h-4 text-slate-500" />;
     }
   };
 
   const getActionColor = (action) => {
-    switch (action) {
-      case 'contribution_made':
-        return 'bg-green-100 text-green-800 border-green-200';
-      case 'withdrawal_made':
-        return 'bg-red-100 text-red-800 border-red-200';
-      case 'goal_created':
-        return 'bg-blue-100 text-blue-800 border-blue-200';
-      default:
-        return 'bg-gray-100 text-gray-800 border-gray-200';
-    }
+    return 'bg-white text-slate-700 border-slate-200';
   };
 
   const getActionLabel = (action) => {
@@ -149,8 +140,8 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
           <div className="p-6 border-b border-gray-200">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
-                  <Clock className="w-5 h-5 text-green-600" />
+                <div className="w-10 h-10 bg-white border border-slate-200 rounded-lg flex items-center justify-center">
+                  <Clock className="w-5 h-5 text-slate-900" />
                 </div>
                 <div>
                   <h2 className="text-xl font-bold text-gray-900">Progress History</h2>
@@ -261,8 +252,8 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
                               <span className="text-sm font-semibold text-gray-900">{Number(analyticsData.averageProgress).toFixed(2)}%</span>
                             </div>
                             <div className="w-full bg-gray-200 rounded-full h-2">
-                              <div 
-                                className="bg-blue-600 h-2 rounded-full transition-all duration-300" 
+                              <div
+                                className="bg-blue-600 h-2 rounded-full transition-all duration-300"
                                 style={{ width: `${analyticsData.averageProgress}%` }}
                               ></div>
                             </div>
@@ -289,10 +280,9 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
                           {Object.entries(analyticsData.priorityBreakdown || {}).map(([priority, count]) => (
                             <div key={priority} className="flex items-center justify-between">
                               <div className="flex items-center gap-2">
-                                <div className={`w-3 h-3 rounded-full ${
-                                  priority === 'high' ? 'bg-red-500' : 
+                                <div className={`w-3 h-3 rounded-full ${priority === 'high' ? 'bg-red-500' :
                                   priority === 'medium' ? 'bg-yellow-500' : 'bg-gray-500'
-                                }`}></div>
+                                  }`}></div>
                                 <span className="text-sm text-gray-600 capitalize">{priority} Priority</span>
                               </div>
                               <span className="text-sm font-semibold text-gray-900">{count}</span>
@@ -377,8 +367,8 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
                     <CardHeader className="pb-3">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 bg-purple-100 rounded-lg flex items-center justify-center">
-                            <Target className="w-4 h-4 text-purple-600" />
+                          <div className="w-8 h-8 bg-white border border-slate-200 rounded-lg flex items-center justify-center">
+                            <Target className="w-4 h-4 text-slate-900" />
                           </div>
                           <div>
                             <CardTitle className="text-lg">{goal.title}</CardTitle>
@@ -394,7 +384,7 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
                       {history.length > 0 ? (
                         <div className="space-y-3">
                           {history.map((entry, index) => (
-                            <div key={index} className="flex items-start gap-3 p-3 bg-gray-50 rounded-lg">
+                            <div key={index} className="flex items-start gap-3 p-3 bg-white border border-slate-100 rounded-lg">
                               <div className="flex-shrink-0 mt-1">
                                 {getActionIcon(entry.action)}
                               </div>
@@ -413,10 +403,9 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
                                 {entry.amount !== undefined && (
                                   <div className="flex items-center gap-2 text-sm">
                                     <span className="text-gray-600">Amount:</span>
-                                    <span className={`font-semibold ${
-                                      entry.action === 'contribution_made' ? 'text-green-600' : 
-                                      entry.action === 'withdrawal_made' ? 'text-red-600' : 'text-gray-600'
-                                    }`}>
+                                    <span className={`font-semibold ${entry.action === 'contribution_made' ? 'text-slate-900' :
+                                      entry.action === 'withdrawal_made' ? 'text-slate-900' : 'text-slate-600'
+                                      }`}>
                                       ${entry.amount.toLocaleString()}
                                     </span>
                                   </div>

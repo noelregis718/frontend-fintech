@@ -59,7 +59,7 @@ export default function BasicDatePicker({ onDateSelect, forecastData, transactio
     const month = String(dateObj.getMonth() + 1).padStart(2, '0');
     const day = String(dateObj.getDate()).padStart(2, '0');
     const dateStr = `${year}-${month}-${day}`;
-    
+
     // 1) Try to find forecast data for this date - check multiple possible structures
     const forecasts =
       forecastData?.forecasts?.base?.dailyForecast ||
@@ -160,7 +160,7 @@ export default function BasicDatePicker({ onDateSelect, forecastData, transactio
 
   const formatDate = (date) => {
     if (!date) return "";
-    
+
     // Handle different date formats
     let dateObj = null;
     if (date instanceof Date) {
@@ -177,16 +177,16 @@ export default function BasicDatePicker({ onDateSelect, forecastData, transactio
         dateObj = new Date(date);
       }
     }
-    
+
     if (!dateObj || isNaN(dateObj.getTime())) {
       return "";
     }
-    
-    return dateObj.toLocaleDateString('en-US', { 
-      weekday: 'long', 
-      year: 'numeric', 
-      month: 'long', 
-      day: 'numeric' 
+
+    return dateObj.toLocaleDateString('en-US', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
     });
   };
 
@@ -206,7 +206,7 @@ export default function BasicDatePicker({ onDateSelect, forecastData, transactio
                 <DatePicker.Context>
                   {(api) => (
                     <>
-                      <DatePicker.ViewControl className="flex items-center justify-between mb-2">
+                      <DatePicker.ViewControl className="flex items-center justify-between mb-5">
                         <DatePicker.PrevTrigger className="p-1 hover:bg-purple-50 rounded-md transition-colors text-slate-700">
                           <ChevronLeftIcon className="w-3 h-3" />
                         </DatePicker.PrevTrigger>
@@ -217,159 +217,159 @@ export default function BasicDatePicker({ onDateSelect, forecastData, transactio
                           <ChevronRightIcon className="w-3 h-3" />
                         </DatePicker.NextTrigger>
                       </DatePicker.ViewControl>
-                  <DatePicker.Table className="w-full border-separate border-spacing-y-0.5">
-                    <DatePicker.TableHead>
-                      <DatePicker.TableRow>
-                        {api.weekDays.map((weekDay, id) => (
-                          <DatePicker.TableHeader
-                            key={id}
-                            className="text-[10px] font-medium text-slate-600 h-5 text-center"
-                          >
-                            {weekDay.narrow}
-                          </DatePicker.TableHeader>
-                        ))}
-                      </DatePicker.TableRow>
-                    </DatePicker.TableHead>
-                    <DatePicker.TableBody>
-                      {api.weeks.map((week, id) => (
-                        <DatePicker.TableRow key={id}>
-                          {week.map((day, id) => {
-                            // Only show numbers for days that belong to the visible month
-                            let isCurrentMonth = true;
-
-                            if (day) {
-                              // Determine the visible month/year from the date-picker API
-                              const viewValue = api.focusedValue || api.visibleRange?.start || parseDate(new Date());
-                              let viewMonth;
-                              let viewYear;
-
-                              if (viewValue instanceof Date) {
-                                viewMonth = viewValue.getMonth() + 1;
-                                viewYear = viewValue.getFullYear();
-                              } else if (
-                                typeof viewValue === "object" &&
-                                viewValue.year !== undefined &&
-                                viewValue.month !== undefined
-                              ) {
-                                viewMonth = viewValue.month;
-                                viewYear = viewValue.year;
-                              }
-
-                              // Prefer month/year on the day object if available
-                              if (
-                                day.month !== undefined &&
-                                day.year !== undefined &&
-                                viewMonth !== undefined &&
-                                viewYear !== undefined
-                              ) {
-                                isCurrentMonth =
-                                  Number(day.month) === Number(viewMonth) &&
-                                  Number(day.year) === Number(viewYear);
-                              }
-                            }
-
-                            return (
-                              <DatePicker.TableCell
+                      <DatePicker.Table className="w-full border-separate border-spacing-y-0.5">
+                        <DatePicker.TableHead>
+                          <DatePicker.TableRow>
+                            {api.weekDays.map((weekDay, id) => (
+                              <DatePicker.TableHeader
                                 key={id}
-                                value={day}
-                                className="p-0"
+                                className="text-[10px] font-medium text-slate-600 h-5 text-center pb-3"
                               >
-                                {isCurrentMonth ? (
-                                  <DatePicker.TableCellTrigger
-                                    onClick={(e) => {
-                                      e.preventDefault();
-                                      const dateValue = day.value || day;
-                                      handleDateClick(dateValue);
-                                    }}
-                                    className="relative w-full h-7 text-[11px] bg-white text-black hover:bg-purple-50 transition-colors cursor-pointer data-selected:bg-purple-600 data-selected:text-white rounded-lg flex items-center justify-center font-medium data-today:after:content-[''] data-today:after:absolute data-today:after:bottom-0.5 data-today:after:w-1 data-today:after:h-1 data-today:after:bg-slate-800 data-today:after:rounded-full data-selected:data-today:after:bg-white"
-                                  >
-                                    {day.day}
-                                  </DatePicker.TableCellTrigger>
-                                ) : (
-                                  <div className="relative w-full h-7 flex items-center justify-center">
-                                    {/* Empty cell - date from previous/next month is hidden */}
-                                  </div>
-                                )}
-                              </DatePicker.TableCell>
-                            );
-                          })}
-                        </DatePicker.TableRow>
-                      ))}
-                    </DatePicker.TableBody>
-                  </DatePicker.Table>
-                </>
-              )}
-            </DatePicker.Context>
-          </DatePicker.View>
-          <DatePicker.View view="month">
-            <DatePicker.Context>
-              {(api) => (
-                <>
-                  <DatePicker.ViewControl className="flex items-center justify-between mb-4">
-                    <DatePicker.PrevTrigger className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-colors text-gray-700 dark:text-gray-300">
-                      <ChevronLeftIcon className="w-4 h-4" />
-                    </DatePicker.PrevTrigger>
-                    <DatePicker.ViewTrigger className="text-base font-semibold text-gray-900 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 px-2 py-1 rounded-md transition-colors">
-                      <DatePicker.RangeText />
-                    </DatePicker.ViewTrigger>
-                    <DatePicker.NextTrigger className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-colors text-gray-700 dark:text-gray-300">
-                      <ChevronRightIcon className="w-4 h-4" />
-                    </DatePicker.NextTrigger>
-                  </DatePicker.ViewControl>
-                  <DatePicker.Table className="w-full border-separate border-spacing-y-0.5">
-                    <DatePicker.TableBody>
-                      {api
-                        .getMonthsGrid({ columns: 4, format: "short" })
-                        .map((months, id) => (
-                          <DatePicker.TableRow key={id}>
-                            {months.map((month, id) => (
-                              <DatePicker.TableCell key={id} value={month.value}>
-                                <DatePicker.TableCellTrigger className="w-16 h-10 text-sm text-gray-900 dark:text-gray-100 hover:bg-gray-100 hover:rounded-lg dark:hover:bg-gray-700 rounded-lg transition-colors data-selected:bg-gray-900 data-selected:text-white data-selected:rounded-lg dark:data-selected:bg-gray-200 dark:data-selected:text-gray-900 flex items-center justify-center font-medium">
-                                  {month.label}
-                                </DatePicker.TableCellTrigger>
-                              </DatePicker.TableCell>
+                                {weekDay.narrow}
+                              </DatePicker.TableHeader>
                             ))}
                           </DatePicker.TableRow>
-                        ))}
-                    </DatePicker.TableBody>
-                  </DatePicker.Table>
-                </>
-              )}
-            </DatePicker.Context>
-          </DatePicker.View>
-          <DatePicker.View view="year">
-            <DatePicker.Context>
-              {(api) => (
-                <>
-                  <DatePicker.ViewControl className="flex items-center justify-between mb-4">
-                    <DatePicker.PrevTrigger className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-colors text-gray-700 dark:text-gray-300">
-                      <ChevronLeftIcon className="w-4 h-4" />
-                    </DatePicker.PrevTrigger>
-                    <DatePicker.ViewTrigger className="text-base font-semibold text-gray-900 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 px-2 py-1 rounded-md transition-colors">
-                      <DatePicker.RangeText />
-                    </DatePicker.ViewTrigger>
-                    <DatePicker.NextTrigger className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-colors text-gray-700 dark:text-gray-300">
-                      <ChevronRightIcon className="w-4 h-4" />
-                    </DatePicker.NextTrigger>
-                  </DatePicker.ViewControl>
-                  <DatePicker.Table className="w-full border-separate border-spacing-y-0.5">
-                    <DatePicker.TableBody>
-                      {api.getYearsGrid({ columns: 4 }).map((years, id) => (
-                        <DatePicker.TableRow key={id}>
-                          {years.map((year, id) => (
-                            <DatePicker.TableCell key={id} value={year.value}>
-                              <DatePicker.TableCellTrigger className="w-16 h-10 text-sm text-gray-900 dark:text-gray-100 hover:bg-gray-100 hover:rounded-lg dark:hover:bg-gray-700 rounded-lg transition-colors data-selected:bg-gray-900 data-selected:text-white data-selected:rounded-lg dark:data-selected:bg-gray-200 dark:data-selected:text-gray-900 flex items-center justify-center font-medium">
-                                {year.label}
-                              </DatePicker.TableCellTrigger>
-                            </DatePicker.TableCell>
+                        </DatePicker.TableHead>
+                        <DatePicker.TableBody>
+                          {api.weeks.map((week, id) => (
+                            <DatePicker.TableRow key={id}>
+                              {week.map((day, id) => {
+                                // Only show numbers for days that belong to the visible month
+                                let isCurrentMonth = true;
+
+                                if (day) {
+                                  // Determine the visible month/year from the date-picker API
+                                  const viewValue = api.focusedValue || api.visibleRange?.start || parseDate(new Date());
+                                  let viewMonth;
+                                  let viewYear;
+
+                                  if (viewValue instanceof Date) {
+                                    viewMonth = viewValue.getMonth() + 1;
+                                    viewYear = viewValue.getFullYear();
+                                  } else if (
+                                    typeof viewValue === "object" &&
+                                    viewValue.year !== undefined &&
+                                    viewValue.month !== undefined
+                                  ) {
+                                    viewMonth = viewValue.month;
+                                    viewYear = viewValue.year;
+                                  }
+
+                                  // Prefer month/year on the day object if available
+                                  if (
+                                    day.month !== undefined &&
+                                    day.year !== undefined &&
+                                    viewMonth !== undefined &&
+                                    viewYear !== undefined
+                                  ) {
+                                    isCurrentMonth =
+                                      Number(day.month) === Number(viewMonth) &&
+                                      Number(day.year) === Number(viewYear);
+                                  }
+                                }
+
+                                return (
+                                  <DatePicker.TableCell
+                                    key={id}
+                                    value={day}
+                                    className="p-0"
+                                  >
+                                    {isCurrentMonth ? (
+                                      <DatePicker.TableCellTrigger
+                                        onClick={(e) => {
+                                          e.preventDefault();
+                                          const dateValue = day.value || day;
+                                          handleDateClick(dateValue);
+                                        }}
+                                        className="relative w-full h-7 text-[11px] bg-white text-black hover:bg-purple-50 transition-colors cursor-pointer data-selected:bg-purple-600 data-selected:text-white rounded-lg flex items-center justify-center font-medium data-today:after:content-[''] data-today:after:absolute data-today:after:bottom-0.5 data-today:after:w-1 data-today:after:h-1 data-today:after:bg-slate-800 data-today:after:rounded-full data-selected:data-today:after:bg-white"
+                                      >
+                                        {day.day}
+                                      </DatePicker.TableCellTrigger>
+                                    ) : (
+                                      <div className="relative w-full h-7 flex items-center justify-center">
+                                        {/* Empty cell - date from previous/next month is hidden */}
+                                      </div>
+                                    )}
+                                  </DatePicker.TableCell>
+                                );
+                              })}
+                            </DatePicker.TableRow>
                           ))}
-                        </DatePicker.TableRow>
-                      ))}
-                    </DatePicker.TableBody>
-                  </DatePicker.Table>
-                </>
-              )}
-            </DatePicker.Context>
+                        </DatePicker.TableBody>
+                      </DatePicker.Table>
+                    </>
+                  )}
+                </DatePicker.Context>
+              </DatePicker.View>
+              <DatePicker.View view="month">
+                <DatePicker.Context>
+                  {(api) => (
+                    <>
+                      <DatePicker.ViewControl className="flex items-center justify-between mb-4">
+                        <DatePicker.PrevTrigger className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-colors text-gray-700 dark:text-gray-300">
+                          <ChevronLeftIcon className="w-4 h-4" />
+                        </DatePicker.PrevTrigger>
+                        <DatePicker.ViewTrigger className="text-base font-semibold text-gray-900 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 px-2 py-1 rounded-md transition-colors">
+                          <DatePicker.RangeText />
+                        </DatePicker.ViewTrigger>
+                        <DatePicker.NextTrigger className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-colors text-gray-700 dark:text-gray-300">
+                          <ChevronRightIcon className="w-4 h-4" />
+                        </DatePicker.NextTrigger>
+                      </DatePicker.ViewControl>
+                      <DatePicker.Table className="w-full border-separate border-spacing-y-0.5">
+                        <DatePicker.TableBody>
+                          {api
+                            .getMonthsGrid({ columns: 4, format: "short" })
+                            .map((months, id) => (
+                              <DatePicker.TableRow key={id}>
+                                {months.map((month, id) => (
+                                  <DatePicker.TableCell key={id} value={month.value}>
+                                    <DatePicker.TableCellTrigger className="w-16 h-10 text-sm text-gray-900 dark:text-gray-100 hover:bg-gray-100 hover:rounded-lg dark:hover:bg-gray-700 rounded-lg transition-colors data-selected:bg-gray-900 data-selected:text-white data-selected:rounded-lg dark:data-selected:bg-gray-200 dark:data-selected:text-gray-900 flex items-center justify-center font-medium">
+                                      {month.label}
+                                    </DatePicker.TableCellTrigger>
+                                  </DatePicker.TableCell>
+                                ))}
+                              </DatePicker.TableRow>
+                            ))}
+                        </DatePicker.TableBody>
+                      </DatePicker.Table>
+                    </>
+                  )}
+                </DatePicker.Context>
+              </DatePicker.View>
+              <DatePicker.View view="year">
+                <DatePicker.Context>
+                  {(api) => (
+                    <>
+                      <DatePicker.ViewControl className="flex items-center justify-between mb-4">
+                        <DatePicker.PrevTrigger className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-colors text-gray-700 dark:text-gray-300">
+                          <ChevronLeftIcon className="w-4 h-4" />
+                        </DatePicker.PrevTrigger>
+                        <DatePicker.ViewTrigger className="text-base font-semibold text-gray-900 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 px-2 py-1 rounded-md transition-colors">
+                          <DatePicker.RangeText />
+                        </DatePicker.ViewTrigger>
+                        <DatePicker.NextTrigger className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-colors text-gray-700 dark:text-gray-300">
+                          <ChevronRightIcon className="w-4 h-4" />
+                        </DatePicker.NextTrigger>
+                      </DatePicker.ViewControl>
+                      <DatePicker.Table className="w-full border-separate border-spacing-y-0.5">
+                        <DatePicker.TableBody>
+                          {api.getYearsGrid({ columns: 4 }).map((years, id) => (
+                            <DatePicker.TableRow key={id}>
+                              {years.map((year, id) => (
+                                <DatePicker.TableCell key={id} value={year.value}>
+                                  <DatePicker.TableCellTrigger className="w-16 h-10 text-sm text-gray-900 dark:text-gray-100 hover:bg-gray-100 hover:rounded-lg dark:hover:bg-gray-700 rounded-lg transition-colors data-selected:bg-gray-900 data-selected:text-white data-selected:rounded-lg dark:data-selected:bg-gray-200 dark:data-selected:text-gray-900 flex items-center justify-center font-medium">
+                                    {year.label}
+                                  </DatePicker.TableCellTrigger>
+                                </DatePicker.TableCell>
+                              ))}
+                            </DatePicker.TableRow>
+                          ))}
+                        </DatePicker.TableBody>
+                      </DatePicker.Table>
+                    </>
+                  )}
+                </DatePicker.Context>
               </DatePicker.View>
             </DatePicker.Content>
           </DatePicker.Root>
