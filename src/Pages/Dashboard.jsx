@@ -248,7 +248,7 @@ export default function Dashboard() {
 
 
   return (
-    <PageWrapper wrapperClassName="bg-[#ffffff] px-6 pt-3 pb-4" contentClassName="space-y-4">
+    <PageWrapper wrapperClassName="bg-[#F5F5FA] px-6 pt-3 pb-4" contentClassName="space-y-4">
       {/* Page Header */}
       <motion.div
         initial={{ opacity: 0, y: -20 }}
@@ -474,7 +474,7 @@ export default function Dashboard() {
       <div
         className="rounded-2xl pt-0 pb-4"
       >
-        <div className="w-full space-y-4 text-[13px] leading-5 h-full flex flex-col">
+        <div className="w-full space-y-4 text-[10px] leading-5 h-full flex flex-col">
           {/* Four Summary Boxes */}
           <SummaryBoxes
             plaidTotalBalance={plaidTotalBalance || 0}
@@ -487,36 +487,52 @@ export default function Dashboard() {
           {/* Main Content Grid: Graph + Summary */}
           <div className="grid lg:grid-cols-3 gap-6 items-stretch">
             {/* Transactions Overview Graph - Reverted to 2/3 width */}
-            <div className="lg:col-span-2 h-full min-h-[400px]">
+            <motion.div
+              whileHover={{ y: -5 }}
+              transition={{ duration: 0.3 }}
+              className="lg:col-span-2 h-full min-h-[400px] hover:shadow-2xl transition-all duration-300 rounded-2xl"
+            >
               <TransactionsOverviewGraph
                 transactions={realTransactions || []}
                 timePeriod={timePeriod}
               />
-            </div>
+            </motion.div>
 
             {/* Budget - Reverted to 1/3 width */}
-            <div className="lg:col-span-1 flex">
+            <motion.div
+              whileHover={{ y: -5 }}
+              transition={{ duration: 0.3 }}
+              className="lg:col-span-1 flex hover:shadow-2xl transition-all duration-300 rounded-2xl"
+            >
               <div className="w-full h-full">
                 <Budget
                   transactions={realTransactions || []}
                 />
               </div>
-            </div>
+            </motion.div>
           </div>
 
           {/* Recent Transactions and Saving Goals Section - Reverted to 2/3 width */}
           <div className="mt-6 grid lg:grid-cols-3 gap-6 items-stretch">
             {/* Recent Transactions - Reverted to 2/3 width */}
-            <div className="lg:col-span-2 flex w-full h-full">
+            <motion.div
+              whileHover={{ y: -5 }}
+              transition={{ duration: 0.3 }}
+              className="lg:col-span-2 flex w-full h-full hover:shadow-2xl transition-all duration-300 rounded-2xl"
+            >
               <RecentTransactions transactions={realTransactions || []} />
-            </div>
+            </motion.div>
 
             {/* Saving Goals - Reverted to 1/3 width */}
-            <div className="lg:col-span-1 flex">
+            <motion.div
+              whileHover={{ y: -5 }}
+              transition={{ duration: 0.3 }}
+              className="lg:col-span-1 flex hover:shadow-2xl transition-all duration-300 rounded-2xl"
+            >
               <div className="w-full h-full">
                 <SavingGoalsOverview />
               </div>
-            </div>
+            </motion.div>
           </div>
         </div>
       </div>

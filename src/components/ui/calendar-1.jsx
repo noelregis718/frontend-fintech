@@ -210,7 +210,7 @@ export default function BasicDatePicker({ onDateSelect, forecastData, transactio
                         <DatePicker.PrevTrigger className="p-1 hover:bg-purple-50 rounded-md transition-colors text-slate-700">
                           <ChevronLeftIcon className="w-3 h-3" />
                         </DatePicker.PrevTrigger>
-                        <DatePicker.ViewTrigger className="text-xs font-medium text-slate-800 hover:bg-purple-50 px-2 py-1 rounded-md transition-colors">
+                        <DatePicker.ViewTrigger className="text-[18.5px] font-black text-slate-900 tracking-tight hover:bg-purple-50 px-2 py-1 rounded-md transition-colors">
                           <DatePicker.RangeText />
                         </DatePicker.ViewTrigger>
                         <DatePicker.NextTrigger className="p-1 hover:bg-purple-50 rounded-md transition-colors text-slate-700">
@@ -309,7 +309,7 @@ export default function BasicDatePicker({ onDateSelect, forecastData, transactio
                         <DatePicker.PrevTrigger className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-colors text-gray-700 dark:text-gray-300">
                           <ChevronLeftIcon className="w-4 h-4" />
                         </DatePicker.PrevTrigger>
-                        <DatePicker.ViewTrigger className="text-base font-semibold text-gray-900 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 px-2 py-1 rounded-md transition-colors">
+                        <DatePicker.ViewTrigger className="text-[18.5px] font-black text-slate-900 tracking-tight dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 px-2 py-1 rounded-md transition-colors">
                           <DatePicker.RangeText />
                         </DatePicker.ViewTrigger>
                         <DatePicker.NextTrigger className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-colors text-gray-700 dark:text-gray-300">
@@ -345,7 +345,7 @@ export default function BasicDatePicker({ onDateSelect, forecastData, transactio
                         <DatePicker.PrevTrigger className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-colors text-gray-700 dark:text-gray-300">
                           <ChevronLeftIcon className="w-4 h-4" />
                         </DatePicker.PrevTrigger>
-                        <DatePicker.ViewTrigger className="text-base font-semibold text-gray-900 dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 px-2 py-1 rounded-md transition-colors">
+                        <DatePicker.ViewTrigger className="text-[18.5px] font-black text-slate-900 tracking-tight dark:text-gray-100 hover:bg-gray-100 dark:hover:bg-gray-700 px-2 py-1 rounded-md transition-colors">
                           <DatePicker.RangeText />
                         </DatePicker.ViewTrigger>
                         <DatePicker.NextTrigger className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-md transition-colors text-gray-700 dark:text-gray-300">

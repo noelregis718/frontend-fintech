@@ -31,10 +31,10 @@ export default function DashboardGreeting({
       className="mb-0"
     >
       <div className="flex flex-col">
-        <h1 className="text-lg font-bold text-gray-900 leading-tight">
+        <h1 className="text-[17.5px] font-bold text-gray-900 leading-tight">
           {getGreeting()}, {getUserName()}!
         </h1>
-        <p className="text-gray-600 text-sm font-medium leading-tight">
+        <p className="text-gray-600 text-[13.5px] font-medium leading-tight">
           Here's your financial summary
         </p>
       </div>

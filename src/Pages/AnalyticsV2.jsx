@@ -94,12 +94,12 @@ const FinancialHealthScoreHub = ({ score, healthLevel }) => {
         glow: "rgba(239, 68, 68, 0.25)"
       };
     } else if (s < 75) {
-      // Cautionary Amber/Orange Palette
+      // Stable Blue Palette
       return {
-        primary: "#f59e0b",   // Amber-500
-        secondary: "#b45309", // Amber-700
-        accent: "#fbbf24",    // Amber-400
-        glow: "rgba(245, 158, 11, 0.25)"
+        primary: "#3b82f6",   // Blue-500
+        secondary: "#1d4ed8", // Blue-700
+        accent: "#60a5fa",    // Blue-400
+        glow: "rgba(59, 130, 246, 0.25)"
       };
     } else {
       // Optimal Emerald Green Palette
@@ -139,12 +139,6 @@ const FinancialHealthScoreHub = ({ score, healthLevel }) => {
               <stop offset="0%" stopColor={colors.accent} />
               <stop offset="45%" stopColor={colors.primary} />
               <stop offset="100%" stopColor={colors.secondary} />
-            </linearGradient>
-
-            {/* Specular Highlight (The 'Shine') */}
-            <linearGradient id="shineGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-              <stop offset="0%" stopColor="white" stopOpacity="0.7" />
-              <stop offset="50%" stopColor="white" stopOpacity="0" />
             </linearGradient>
 
             {/* Inner Depth Shadow */}
@@ -206,19 +200,7 @@ const FinancialHealthScoreHub = ({ score, healthLevel }) => {
             filter="url(#innerVolume)"
           />
 
-          {/* Top Edge Specular Shine */}
-          <motion.circle
-            cx={center}
-            cy={center}
-            r={radius - 12}
-            fill="none"
-            stroke="white"
-            strokeWidth="3"
-            strokeDasharray={circumference * 0.25}
-            strokeDashoffset={circumference * 0.1}
-            className="opacity-40"
-            strokeLinecap="round"
-          />
+
 
           {/* Radial Inner Separator Ring */}
           <circle
@@ -288,10 +270,8 @@ const KPITile = ({ title, value, subValue, icon: Icon, color, trend, iconBg, cha
 
       <div className="relative z-10 flex-1 space-y-1">
         <div className="flex items-center gap-2">
-          <div className={`p-1.5 rounded-xl ${iconBg} shadow-sm group-hover:scale-110 transition-transform duration-300`}>
-            <Icon className={`w-3.5 h-3.5 ${color}`} />
-          </div>
-          <h3 className="text-[9px] font-bold text-slate-500 uppercase tracking-wider">{title}</h3>
+
+          <h3 className="text-lg font-bold text-slate-900 tracking-tight">{title}</h3>
         </div>
 
         <div className="space-y-0.5">
@@ -304,7 +284,7 @@ const KPITile = ({ title, value, subValue, icon: Icon, color, trend, iconBg, cha
               </span>
             )}
           </div>
-          <div className="text-[8px] font-medium text-slate-400">{subValue}</div>
+          <div className="text-[9px] font-medium text-slate-400">{subValue}</div>
         </div>
       </div>
 
@@ -407,10 +387,10 @@ const CategoryPieChart = ({ transactions }) => {
         <CardHeader className="pl-4 pr-6 pb-2 pt-6">
           <div className="flex items-start justify-between">
             <div>
-              <CardTitle className="text-[16px] font-black text-slate-900 tracking-tight whitespace-nowrap">
+              <CardTitle className="text-lg font-bold text-slate-900 tracking-tight whitespace-nowrap">
                 Category Analysis
               </CardTitle>
-              <p className="text-[9px] text-slate-800 font-bold">Spending by major categories</p>
+
             </div>
             <Button
               variant="outline"
@@ -1247,10 +1227,10 @@ const SpendingHabitsContainer = ({ transactions }) => {
       <div className="xl:w-[420px] flex flex-col border-r border-white/10 relative z-10 shrink-0">
         <div className="p-4 pl-5 pb-2">
           <div className="flex flex-col gap-1">
-            <h3 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
+            <h3 className="text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2">
               Spending Habits
             </h3>
-            <p className="text-[10px] text-slate-500 font-bold tracking-tight">Pattern recognition engine</p>
+
           </div>
         </div>
 
@@ -1310,7 +1290,7 @@ const SpendingHabitsContainer = ({ transactions }) => {
             <div className="w-16 h-16 rounded-[24px] bg-white/60 flex items-center justify-center mb-4 border border-white/60 shadow-xl backdrop-blur-md">
               <span className="text-3xl drop-shadow-lg">{selectedHabit.icon}</span>
             </div>
-            <h2 className="text-xl font-black tracking-tight text-slate-900 uppercase mb-2">{selectedHabit.title}</h2>
+            <h2 className="text-xl font-black tracking-tight text-slate-900 mb-2">{selectedHabit.title}</h2>
             <div className="flex items-center gap-2 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
               <span className="text-slate-700">{selectedHabit.count} occurrences</span>
               <span className="opacity-30">•</span>
@@ -1712,8 +1692,8 @@ const SpendingVelocityChart = ({ transactions }) => {
     <div className="h-full flex flex-col pt-0 gap-3">
       <div className="flex items-center gap-24 mb-1 pl-6">
         <div>
-          <h3 className="text-base font-black text-slate-700 tracking-tight">Spending Velocity</h3>
-          <p className="text-[11px] text-slate-400 font-bold uppercase tracking-tight">Daily spending trend</p>
+          <h3 className="text-lg font-bold text-slate-700 tracking-tight">Spending Velocity</h3>
+
         </div>
         <div className="bg-slate-50 px-3 py-1.5 rounded-xl text-[10px] font-black text-slate-500 border border-slate-100 shadow-sm">
           Last 30 Days
@@ -1721,7 +1701,7 @@ const SpendingVelocityChart = ({ transactions }) => {
       </div>
 
       {/* Main Chart Section - White Box */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm pt-2 pb-2 pl-4 pr-8 relative mx-6">
+      <div className="bg-slate-50 rounded-2xl border border-slate-100 shadow-sm pt-2 pb-2 pl-4 pr-8 relative mx-6">
         <div className="h-[210px] w-full">
           <Chart config={velocityConfig} className="h-full w-full">
             <AreaChart data={velocityData} margin={{ top: 10, right: 20, left: 20, bottom: 55 }}>
@@ -1802,7 +1782,7 @@ const SpendingVelocityChart = ({ transactions }) => {
       </div>
 
       {/* Bottom Baseline Section - White Box */}
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm py-3 px-8 flex-1 flex flex-col justify-center mx-6">
+      <div className="bg-slate-50 rounded-2xl border border-slate-100 shadow-sm py-3 px-8 flex-1 flex flex-col justify-center mx-6">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <div className="w-8 h-8 rounded-full bg-slate-50 flex items-center justify-center border border-slate-100">
@@ -2021,12 +2001,12 @@ const FixedVsDiscretionaryChart = ({ transactions }) => {
     <div className="h-full flex flex-col pt-2">
       <div className="flex items-center justify-between mb-4">
         <div className="pl-6">
-          <h3 className="text-base font-black text-slate-700 tracking-tight">Discretionary vs Fixed Spend</h3>
-          <p className="text-[11px] text-slate-400 font-bold uppercase tracking-tight">Spending split</p>
+          <h3 className="text-lg font-bold text-slate-700 tracking-tight">Discretionary vs Fixed Spend</h3>
+
         </div>
       </div>
 
-      <div className="bg-white rounded-2xl border border-slate-100 shadow-sm pt-4 pb-4 pl-2 pr-6 mt-2 mx-6">
+      <div className="bg-slate-50 rounded-2xl border border-slate-100 shadow-sm pt-4 pb-4 pl-2 pr-6 mt-2 mx-6">
         <div className="h-[220px] w-full">
           <Chart config={splitConfig} className="h-full w-full">
             <AreaChart data={splitData} margin={{ top: 10, right: 20, left: 20, bottom: 55 }}>
@@ -3010,16 +2990,14 @@ const CashFlowForecastCard = ({ transactions, apiForecast, realBalance }) => {
         <CardHeader className="p-6 pb-2">
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle className="text-sm font-black text-slate-900 uppercase tracking-tight">Financial Forecast</CardTitle>
-              <p className="text-[10px] text-slate-500 font-bold uppercase tracking-tighter mt-1">Projected net cash position</p>
+              <CardTitle className="text-lg font-bold text-slate-900 tracking-tight">Financial Forecast</CardTitle>
+
             </div>
-            <div className="w-8 h-8 rounded-xl bg-blue-500/10 flex items-center justify-center border border-blue-500/20">
-              <TrendingUp className="w-4 h-4 text-blue-600" />
-            </div>
+
           </div>
         </CardHeader>
         <CardContent className="pt-2 px-6 pb-6 flex-1 flex flex-col">
-          <div className="relative h-[240px] w-full">
+          <div className="relative h-[280px] w-full bg-slate-50 rounded-2xl border border-slate-100 shadow-inner p-4">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={forecastData} margin={{ top: 10, right: 10, left: 35, bottom: 45 }}>
                 <defs>
@@ -3224,8 +3202,8 @@ const DebtCreditUtilizationCard = () => {
 
       <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
         <CardHeader className="p-6 pb-2">
-          <CardTitle className="text-sm font-black text-slate-900 uppercase tracking-tight">Debt & Credit Utilization</CardTitle>
-          <p className="text-[10px] text-slate-500 font-bold uppercase tracking-tighter mt-1">Real-time exposure overview</p>
+          <CardTitle className="text-lg font-bold text-slate-900 tracking-tight">Debt & Credit Utilization</CardTitle>
+
         </CardHeader>
         <CardContent className="pt-2 px-6 pb-6 flex-1 flex flex-col">
           <div className="space-y-6 flex-1">
@@ -3391,12 +3369,12 @@ const SavingsInvestmentCard = ({ goals = [] }) => {
 
       <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
         <CardHeader className="p-6 pb-2">
-          <CardTitle className="text-sm font-black text-slate-900 uppercase tracking-tight">Savings & Investment Contributions</CardTitle>
-          <p className="text-[10px] font-bold text-slate-500 uppercase tracking-tighter mt-1">Goal tracking & progress</p>
+          <CardTitle className="text-lg font-bold text-slate-900 tracking-tight">Savings & Investment Contributions</CardTitle>
+
         </CardHeader>
         <CardContent className="pt-2 px-6 pb-6 flex-1 flex flex-col">
           {/* 1. White Elevated Box for Graph and Goal Legend */}
-          <div className="bg-white/95 rounded-2xl p-5 shadow-xl border border-white/20">
+          <div className="bg-slate-50 rounded-2xl p-5 shadow-inner border border-slate-200">
             <div className="relative w-full h-[200px]">
               {chartData.length > 0 ? (
                 <Chart config={chartConfig} className="h-full w-full">
@@ -3562,14 +3540,10 @@ const ScatterInsightsCard = ({ transactions }) => {
         <CardHeader className="p-6 pb-2">
           <div className="flex items-start justify-between gap-4">
             <div className="max-w-[280px]">
-              <CardTitle className="text-sm font-black text-slate-900 uppercase tracking-tight">
+              <CardTitle className="text-lg font-bold text-slate-900 tracking-tight">
                 {viewMode === 'scatter' ? 'Scatter Diagram' : 'Top Merchants'}
               </CardTitle>
-              <p className="mt-1 text-[10px] leading-tight text-slate-500 font-bold uppercase tracking-tighter">
-                {viewMode === 'scatter'
-                  ? 'Days since Transaction vs. Values'
-                  : 'Your top spending locations'}
-              </p>
+
             </div>
 
             <div className="flex items-center gap-2">
@@ -3895,9 +3869,9 @@ const TimeOfDaySpendDistribution = ({ transactions }) => {
   return (
     <div className="h-full flex flex-col pt-1 px-6 pb-0">
       <div className="mb-3.5">
-        <h3 className="text-sm font-black text-slate-700 tracking-tight mb-0">Monthly Activity Distribution</h3>
+        <h3 className="text-lg font-bold text-slate-700 tracking-tight mb-0">Monthly Activity Distribution</h3>
         <div className="flex flex-col gap-0">
-          <p className="text-[10px] text-slate-400 font-bold tracking-tight">Spending patterns for {format(new Date(), 'MMMM yyyy')}</p>
+
           <div className="flex items-center gap-2 self-end">
             <span className="text-[9px] font-bold text-slate-400 uppercase tracking-tighter">Quiet</span>
             <div className="flex gap-1">
@@ -3913,7 +3887,7 @@ const TimeOfDaySpendDistribution = ({ transactions }) => {
       </div>
 
       <div className="flex-1 w-full overflow-hidden">
-        <div className="w-full border border-slate-300 rounded-xl overflow-hidden bg-white shadow-sm transition-all duration-300 hover:shadow-md">
+        <div className="w-full border border-slate-300 rounded-xl overflow-hidden bg-slate-50 shadow-inner transition-all duration-300">
           <div className="grid grid-cols-[60px_1fr] divide-x divide-slate-300 bg-slate-50/50 border-b border-slate-300">
             {/* Corner Header */}
             <div className="h-10 flex items-center justify-center">
@@ -3985,8 +3959,8 @@ const AdvancedInsightsToggleCard = ({ transactions }) => {
         <CardHeader className="p-6 pb-1">
           <div className="flex items-center justify-between">
             <div className="max-w-[150px]">
-              <CardTitle className="text-sm font-black text-slate-900 uppercase tracking-tight mb-0">Advanced Trends</CardTitle>
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-tighter mt-0 line-clamp-1">Dynamic behavior tracking</p>
+              <CardTitle className="text-lg font-bold text-slate-900 tracking-tight mb-0">Advanced Trends</CardTitle>
+
             </div>
 
             <div className="relative inline-flex items-center bg-slate-100 rounded-lg p-0.5 gap-0.5 border border-slate-200 shadow-inner scale-90 origin-right">
@@ -4204,7 +4178,7 @@ export default function AnalyticsV2() {
 
   if (!isAuthenticated && !authLoading) {
     return (
-      <PageWrapper title="Analytics">
+      <PageWrapper title="Analytics" wrapperClassName="bg-[#F5F5FA] px-6 pt-6 pb-12">
         <div className="flex h-64 items-center justify-center">
           <div className="text-center">
             <AlertCircle className="mx-auto mb-3 h-10 w-10 text-slate-300" />
@@ -4221,9 +4195,9 @@ export default function AnalyticsV2() {
   }
 
   return (
-    <PageWrapper title="Analytics" contentClassName="space-y-6 w-full">
+    <PageWrapper title="Analytics" wrapperClassName="bg-[#F5F5FA] px-6 pt-6 pb-12" contentClassName="space-y-6 w-full">
       {/* Page Header */}
-      <div>
+      <div className="-mt-2 mb-2 pb-3 border-b border-slate-200 -mx-6 px-6">
         <h1 className="text-lg font-bold text-gray-900 mb-1">Analytics</h1>
         <p className="text-gray-600 text-sm mb-0">
           Deep dive into spending patterns, trends, and financial behavior
@@ -4309,33 +4283,78 @@ export default function AnalyticsV2() {
 
               {/* Row 1: Category Pie Chart & Spending Habits Split */}
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
-                <div className="xl:col-span-3">
+                <motion.div
+                  className="xl:col-span-3"
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3 }}
+                  whileHover={{ y: -5 }}
+                >
                   <CategoryPieChart transactions={transactionsForScatter} />
-                </div>
-                <div className="xl:col-span-9">
+                </motion.div>
+                <motion.div
+                  className="xl:col-span-9"
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3, delay: 0.1 }}
+                  whileHover={{ y: -5 }}
+                >
                   <SpendingHabitsContainer transactions={transactionsForScatter} />
-                </div>
+                </motion.div>
               </div>
 
               {/* Row 2: Scatter Insights & Advanced Trends */}
               <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 mt-6">
-                <div className="xl:col-span-8 h-full">
+                <motion.div
+                  className="xl:col-span-8 h-full"
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3 }}
+                  whileHover={{ y: -5 }}
+                >
                   <ScatterInsightsCard transactions={transactionsForScatter} />
-                </div>
-                <div className="xl:col-span-4 h-full">
+                </motion.div>
+                <motion.div
+                  className="xl:col-span-4 h-full"
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3, delay: 0.1 }}
+                  whileHover={{ y: -5 }}
+                >
                   <AdvancedInsightsToggleCard transactions={transactionsForScatter} />
-                </div>
+                </motion.div>
               </div>
 
               {/* Row 3: Cash Flow, Debt Utilization, and Savings Contributions */}
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
-                <CashFlowForecastCard
-                  transactions={transactionsForScatter}
-                  apiForecast={forecastData}
-                  realBalance={currentBalance}
-                />
-                <DebtCreditUtilizationCard />
-                <SavingsInvestmentCard goals={goals} />
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3 }}
+                  whileHover={{ y: -5 }}
+                >
+                  <CashFlowForecastCard
+                    transactions={transactionsForScatter}
+                    apiForecast={forecastData}
+                    realBalance={currentBalance}
+                  />
+                </motion.div>
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3, delay: 0.1 }}
+                  whileHover={{ y: -5 }}
+                >
+                  <DebtCreditUtilizationCard />
+                </motion.div>
+                <motion.div
+                  initial={{ opacity: 0, y: 20 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.3, delay: 0.2 }}
+                  whileHover={{ y: -5 }}
+                >
+                  <SavingsInvestmentCard goals={goals} />
+                </motion.div>
               </div>
             </>
           )}

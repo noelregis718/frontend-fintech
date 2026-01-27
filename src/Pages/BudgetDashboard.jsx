@@ -2172,7 +2172,7 @@ export default function BudgetDashboard() {
 
   return (
     <PageWrapper
-      wrapperClassName="overflow-auto"
+      wrapperClassName="overflow-auto bg-[#F5F5FA]"
       contentClassName="space-y-6 w-full max-w-[1800px]"
     >
       {/* Page Header */}
@@ -2197,48 +2197,39 @@ export default function BudgetDashboard() {
       >
         {/* Header Section - Single Row */}
         <motion.div
+          whileHover={{ y: -5 }}
+          transition={{ duration: 0.3 }}
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="mb-5"
+          className="mb-5 relative rounded-2xl bg-white border border-slate-100 px-6 py-3 overflow-hidden shadow-xl hover:shadow-2xl transition-all duration-300"
         >
-          <div className="relative rounded-2xl bg-white/10 backdrop-blur-2xl border border-white/20 p-4 overflow-hidden shadow-2xl">
-            {/* Vibrant Backdrop */}
-            <div className="absolute top-[-20%] left-[-20%] w-[60%] h-[100%] rounded-full bg-purple-500/10 blur-[80px] pointer-events-none" />
-            <div className="absolute bottom-[-20%] right-[-20%] w-[60%] h-[100%] rounded-full bg-blue-500/10 blur-[80px] pointer-events-none" />
 
-            {/* Surface Texture */}
-            <div className="absolute inset-0 bg-white/5 pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent pointer-events-none" />
-
-            <div className="relative z-10 flex flex-row items-center justify-between gap-12">
-              {/* Left Section - Budget Details & Daily Spending Limit */}
-              <div className="flex items-center gap-24">
-                <div className="bg-white/80 px-4 py-2 rounded-xl border border-white shadow-sm">
-                  <h1 className="text-slate-900 text-[16px] font-black tracking-tight mb-1">Budget Details</h1>
-                  <p className="text-xl font-black text-slate-900">{format(selectedMonth, 'MMMM yyyy')}</p>
-                </div>
-
-                <div className="flex flex-col">
-                  <div className="text-slate-900 text-[16px] font-black tracking-tight mb-1">Daily Spending Limit</div>
-                  <div className="text-2xl font-black text-indigo-600 tracking-tight">{budgetBurnRate.formattedLimit}</div>
-                </div>
+          <div className="relative z-10 flex flex-row items-center justify-between gap-12">
+            {/* Left Section - Budget Details & Daily Spending Limit */}
+            <div className="flex items-center gap-12">
+              <div className="flex flex-col">
+                <div className="text-slate-900 text-[18.5px] font-black tracking-tight mb-2 leading-none">Budget Details</div>
+                <div className="text-[27px] font-black text-slate-900 leading-none mt-1">{format(selectedMonth, 'MMMM yyyy')}</div>
               </div>
 
-              {/* Middle Section - Date Selector */}
-              <div className="flex items-center gap-3 bg-white/80 px-3 py-1.5 rounded-xl border border-white shadow-sm">
-                <span className="text-sm font-black text-slate-800 tracking-tight">
-                  {format(selectedMonth, 'MMMM yyyy')}
-                </span>
-                <Button
-                  size="sm"
-                  className="w-10 h-10 p-0 bg-white hover:bg-slate-50 text-slate-900 border border-slate-200 rounded-xl shadow-lg transition-all hover:scale-105"
-                  onClick={() => setShowBudgetModal(true)}
-                >
-                  <Plus className="w-5 h-5 stroke-[3] text-indigo-600" />
-                </Button>
+              <div className="flex flex-col">
+                <div className="text-slate-900 text-[18.5px] font-black tracking-tight mb-2 leading-none">Daily Spending Limit</div>
+                <div className="text-[27px] font-black text-indigo-600 tracking-tight leading-none mt-1">{budgetBurnRate.formattedLimit}</div>
               </div>
+            </div>
 
+            {/* Middle Section - Date Selector */}
+            <div className="flex items-center gap-3 bg-white/80 px-3 py-1.5 rounded-xl border border-white shadow-sm">
+              <span className="text-sm font-black text-slate-800 tracking-tight">
+                {format(selectedMonth, 'MMMM yyyy')}
+              </span>
+              <Button
+                size="sm"
+                className="w-10 h-10 p-0 bg-white hover:bg-slate-50 text-slate-900 border border-slate-200 rounded-xl shadow-lg transition-all hover:scale-105"
+                onClick={() => setShowBudgetModal(true)}
+              >
+                <Plus className="w-5 h-5 stroke-[3] text-indigo-600" />
+              </Button>
             </div>
           </div>
         </motion.div>
@@ -2247,18 +2238,12 @@ export default function BudgetDashboard() {
         <div className="grid grid-cols-1 md:grid-cols-10 gap-x-8 gap-y-0 mb-0" style={{ gridAutoRows: 'min-content', alignItems: 'start', gridTemplateRows: 'min-content min-content' }}>
           {/* Merged Available Budget and Progress/Trend Card */}
           <motion.div
+            whileHover={{ y: -5 }}
+            transition={{ duration: 0.3 }}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.1 }}
-            className="relative rounded-2xl overflow-hidden md:col-span-5 mb-0 bg-white/10 backdrop-blur-2xl border border-white/20 shadow-2xl h-auto"
+            className="relative rounded-2xl overflow-hidden md:col-span-5 mb-0 bg-white border border-slate-100 shadow-xl h-auto hover:shadow-2xl transition-all duration-300"
           >
-            {/* Vibrant Backdrop */}
-            <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-purple-500/20 blur-[80px] pointer-events-none" />
-            <div className="absolute bottom-[-20%] right-[-20%] w-[80%] h-[80%] rounded-full bg-blue-500/20 blur-[80px] pointer-events-none" />
-
-            {/* Surface Texture */}
-            <div className="absolute inset-0 bg-white/5 pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-br from-white/15 to-transparent pointer-events-none" />
 
             <Card className="relative z-10 bg-transparent border-0 shadow-none">
               <CardContent className="px-6 py-3">
@@ -2276,7 +2261,7 @@ export default function BudgetDashboard() {
 
                   {/* PROGRESS Section */}
                   <div className="px-4">
-                    <div className="text-[10px] font-black text-slate-500 tracking-tighter mb-1">
+                    <div className="text-[18.5px] font-black text-slate-500 tracking-tighter mb-1">
                       Progress <span className="text-slate-500 ml-1">{Math.round(daysWorked.percentage)}%</span>
                     </div>
                     <div className="text-xs font-bold text-slate-700 leading-tight">
@@ -2297,42 +2282,36 @@ export default function BudgetDashboard() {
 
           {/* Budget Categories Section */}
           <motion.div
+            whileHover={{ y: -5 }}
+            transition={{ duration: 0.3 }}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.3 }}
-            className="relative rounded-2xl overflow-hidden md:col-span-5 md:col-start-6 md:row-start-1 md:self-start bg-white/10 backdrop-blur-2xl border border-white/20 shadow-2xl"
+            className="relative rounded-2xl overflow-hidden md:col-span-5 md:col-start-6 md:row-start-1 md:self-start bg-white border border-slate-100 shadow-xl hover:shadow-2xl transition-all duration-300"
             style={{
               minHeight: '350px',
               height: '350px',
               maxHeight: '350px',
             }}
           >
-            {/* Vibrant Backdrop */}
-            <div className="absolute top-[-10%] right-[-10%] w-[60%] h-[60%] rounded-full bg-indigo-500/10 blur-[60px] pointer-events-none" />
-            <div className="absolute bottom-[-10%] left-[-10%] w-[60%] h-[60%] rounded-full bg-pink-500/10 blur-[60px] pointer-events-none" />
-
-            {/* Surface Texture */}
-            <div className="absolute inset-0 bg-white/5 pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent pointer-events-none" />
 
             <Card className="relative z-10 bg-transparent border-0 shadow-none h-full">
               <CardContent className="px-6 pt-4 pb-6 flex flex-col h-full">
                 {/* Header */}
                 <div className="flex items-center justify-between mb-3 flex-shrink-0">
-                  <div className="text-slate-900 text-[16px] font-black tracking-tight">Budget Categories</div>
+                  <div className="text-slate-900 text-[18.5px] font-black tracking-tight">Budget Categories</div>
                 </div>
 
                 {/* Buttons Section - Top Spending Categories and Category Breakdown */}
                 <div className="flex gap-4 mb-3 flex-shrink-0">
                   <button
                     onClick={() => setShowTopSpendingModal(true)}
-                    className="relative px-4 py-3 rounded-3xl text-xs font-black text-slate-900 flex items-center gap-2 flex-1 justify-center transition-all bg-white shadow-sm border border-white hover:scale-[1.02] active:scale-[0.98] tracking-tighter"
+                    className="relative px-4 py-3 rounded-md text-xs font-black text-slate-900 flex items-center gap-2 flex-1 justify-center transition-all bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 active:bg-slate-200 tracking-tighter"
                   >
                     <span>Top Spending</span>
                   </button>
                   <button
                     onClick={() => setShowCategoryBreakdownModal(true)}
-                    className="relative px-4 py-3 rounded-3xl text-xs font-black text-slate-900 flex items-center gap-2 flex-1 justify-center transition-all bg-white shadow-sm border border-white hover:scale-[1.02] active:scale-[0.98] tracking-tighter"
+                    className="relative px-4 py-3 rounded-md text-xs font-black text-slate-900 flex items-center gap-2 flex-1 justify-center transition-all bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 active:bg-slate-200 tracking-tighter"
                   >
                     <span>Breakdown</span>
                   </button>
@@ -2493,7 +2472,7 @@ export default function BudgetDashboard() {
                 <div className="flex justify-end mt-0.5 gap-4">
                   <Button
                     variant="outline"
-                    className="relative bg-white/80 border-slate-200 text-slate-900 hover:bg-white hover:border-indigo-400 transition-all rounded-3xl px-6 py-2.5 text-xs font-black tracking-tighter shadow-sm flex items-center gap-2 group overflow-hidden"
+                    className="relative bg-slate-50 border-slate-200 text-slate-900 hover:bg-slate-100 hover:border-slate-300 transition-all rounded-md px-6 py-2.5 text-xs font-black tracking-tighter shadow-none flex items-center gap-2 group overflow-hidden"
                     onClick={() => {
                       setAiRecommendations(null);
                       setShowAIModal(true);
@@ -2503,7 +2482,7 @@ export default function BudgetDashboard() {
                     <span className="relative z-10">AI Insights</span>
                   </Button>
                   <Button
-                    className="bg-white hover:bg-slate-50 text-slate-900 border border-slate-200 rounded-3xl px-8 py-2.5 text-xs font-black tracking-tighter shadow-xl transition-all hover:scale-105 active:scale-95 flex items-center gap-2"
+                    className="bg-slate-50 hover:bg-slate-100 text-slate-900 border border-slate-200 rounded-md px-8 py-2.5 text-xs font-black tracking-tighter shadow-none transition-all active:scale-95 flex items-center gap-2"
                     onClick={() => setShowBudgetModal(true)}
                   >
                     <span>Create Budget</span>
@@ -2514,10 +2493,11 @@ export default function BudgetDashboard() {
           </motion.div>
 
           <motion.div
+            whileHover={{ y: -5 }}
+            transition={{ duration: 0.3 }}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.8 }}
-            className="relative rounded-2xl overflow-hidden md:col-span-7 md:col-start-4 md:row-start-2 md:self-start bg-white/10 backdrop-blur-2xl border border-white/20 shadow-2xl"
+            className="relative rounded-2xl overflow-hidden md:col-span-7 md:col-start-4 md:row-start-2 md:self-start bg-white border border-slate-100 shadow-xl hover:shadow-2xl transition-all duration-300"
             style={{
               marginTop: '1.5rem',
               minHeight: '340px',
@@ -2525,20 +2505,13 @@ export default function BudgetDashboard() {
               maxHeight: '340px',
             }}
           >
-            {/* Vibrant Backdrop */}
-            <div className="absolute top-[-20%] left-[-20%] w-[70%] h-[70%] rounded-full bg-blue-500/10 blur-[80px] pointer-events-none" />
-            <div className="absolute bottom-[-20%] right-[-20%] w-[70%] h-[70%] rounded-full bg-indigo-500/10 blur-[80px] pointer-events-none" />
-
-            {/* Surface Texture */}
-            <div className="absolute inset-0 bg-white/5 pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent pointer-events-none" />
 
             <Card className="relative z-10 bg-transparent border-0 shadow-none h-auto">
               <CardHeader className="flex flex-row items-baseline justify-between pb-0">
-                <CardTitle className="text-slate-900 text-[16px] font-black tracking-tight">Agenda</CardTitle>
+                <CardTitle className="text-slate-900 text-[18.5px] font-black tracking-tight">Agenda</CardTitle>
                 <button
                   onClick={() => setShowAgendaModal(true)}
-                  className="px-3 py-1 bg-white/80 rounded-full border border-white shadow-sm text-xs font-black text-slate-500 hover:text-slate-700 transition-all tracking-tighter"
+                  className="px-3 py-1 bg-slate-50 rounded-md border border-slate-200 shadow-none text-xs font-black text-slate-500 hover:text-slate-700 hover:bg-slate-100 hover:border-slate-300 transition-all tracking-tighter"
                 >
                   View All Details
                 </button>
@@ -2709,25 +2682,19 @@ export default function BudgetDashboard() {
           </motion.div>
 
           <motion.div
+            whileHover={{ y: -5 }}
+            transition={{ duration: 0.3 }}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.4 }}
-            className="relative md:col-span-5 md:col-start-1 md:row-start-2 md:self-start bg-white/10 backdrop-blur-2xl border border-white/20 shadow-2xl rounded-2xl overflow-hidden"
+            className="relative md:col-span-5 md:col-start-1 md:row-start-2 md:self-start bg-white border border-slate-100 shadow-xl rounded-2xl overflow-hidden hover:shadow-2xl transition-all duration-300"
             style={{
-              marginTop: '-14.50rem',
+              marginTop: '-14.75rem',
             }}
           >
-            {/* Vibrant Backdrop */}
-            <div className="absolute top-[-10%] right-[-10%] w-[60%] h-[60%] rounded-full bg-purple-500/10 blur-[60px] pointer-events-none" />
-            <div className="absolute bottom-[-10%] left-[-10%] w-[60%] h-[60%] rounded-full bg-pink-500/10 blur-[60px] pointer-events-none" />
-
-            {/* Surface Texture */}
-            <div className="absolute inset-0 bg-white/5 pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent pointer-events-none" />
 
             <Card className="relative z-20 bg-transparent border-0 shadow-none h-full" style={{ isolation: 'isolate' }}>
               <CardHeader className="pb-0">
-                <CardTitle className="text-slate-900 text-[16px] font-black tracking-tight mb-4">Monthly Budget Overview</CardTitle>
+                <CardTitle className="text-slate-900 text-[18.5px] font-black tracking-tight mb-4">Monthly Budget Overview</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 pt-2 pb-1" style={{ position: 'relative', zIndex: 20 }}>
                 <div className="grid grid-cols-[1fr_160px] gap-0" style={{ position: 'relative', zIndex: 20 }}>
@@ -2922,8 +2889,8 @@ export default function BudgetDashboard() {
                     </div>
                   </div>
 
-                  <div className="flex-shrink-0 -mr-2">
-                    <div className="relative bg-white/80 p-3 rounded-xl border border-white shadow-sm overflow-hidden">
+                  <div className="flex-shrink-0 -mr-2 -mt-6">
+                    <div className="relative bg-slate-50 p-3 rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                       <div className="relative z-10 text-[10px] font-black text-slate-500 tracking-tighter mb-4">Budget Progress</div>
                       <div className="relative z-10 space-y-4">
                         <div className="relative">
@@ -2962,10 +2929,11 @@ export default function BudgetDashboard() {
 
           {/* Monthly Budget Overview - Lower Box: Spending vs Income Chart */}
           <motion.div
+            whileHover={{ y: -5 }}
+            transition={{ duration: 0.3 }}
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5, delay: 0.5 }}
-            className="relative rounded-2xl overflow-hidden md:col-span-3 md:col-start-1 md:row-start-2 md:self-start bg-white/10 backdrop-blur-2xl border border-white/20 shadow-2xl"
+            className="relative rounded-2xl overflow-hidden md:col-span-3 md:col-start-1 md:row-start-2 md:self-start bg-white border border-slate-100 shadow-xl hover:shadow-2xl transition-all duration-300"
             style={{
               marginTop: '1.5rem',
               minHeight: '340px',
@@ -2973,22 +2941,15 @@ export default function BudgetDashboard() {
               maxHeight: '340px',
             }}
           >
-            {/* Vibrant Backdrop */}
-            <div className="absolute top-[-20%] right-[-20%] w-[70%] h-[70%] rounded-full bg-cyan-500/10 blur-[80px] pointer-events-none" />
-            <div className="absolute bottom-[-20%] left-[-20%] w-[70%] h-[70%] rounded-full bg-blue-500/10 blur-[80px] pointer-events-none" />
-
-            {/* Surface Texture */}
-            <div className="absolute inset-0 bg-white/5 pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent pointer-events-none" />
 
             <Card className="relative z-20 bg-transparent border-0 shadow-none h-full" style={{ isolation: 'isolate' }}>
               <CardContent className="px-5 pt-4 pb-4 h-full flex flex-col">
-                <div className="text-slate-900 text-[16px] font-black tracking-tight mb-3">Forecast & Pressure</div>
+                <div className="text-slate-900 text-[18.5px] font-black tracking-tight mb-3">Forecast & Pressure</div>
 
                 {/* Forecast Section */}
-                <div className="mb-4 bg-white/80 p-3 rounded-xl border border-white shadow-sm">
-                  <div className="text-[10px] font-black text-slate-500 mb-1">Left to Spend</div>
-                  <div className={`text-xl font-black ${budgetBurnRate.monthlyBudget - budgetBurnRate.monthlyExpenses >= 0 ? 'text-slate-900' : 'text-red-600'} tracking-tight`}>
+                <div className="mb-4 bg-slate-50 p-2 rounded-xl border border-slate-200 shadow-none">
+                  <div className="text-[14px] font-black text-slate-500 mb-0.5">Left to Spend</div>
+                  <div className={`text-[20px] font-black ${budgetBurnRate.monthlyBudget - budgetBurnRate.monthlyExpenses >= 0 ? 'text-slate-900' : 'text-red-600'} tracking-tight`}>
                     {(() => {
                       const actualRemaining = budgetBurnRate.monthlyBudget - budgetBurnRate.monthlyExpenses;
                       return `${actualRemaining >= 0 ? '+' : ''}${formatCurrency(actualRemaining).replace('$', '$ ')}`;
@@ -3015,7 +2976,7 @@ export default function BudgetDashboard() {
                 </div>
 
                 {/* Pressure Section */}
-                <div className="mt-auto bg-white p-3 rounded-xl border border-white shadow-sm">
+                <div className="mt-auto bg-slate-50 p-3 rounded-xl border border-slate-200 shadow-none">
                   <div className="text-[10px] font-black text-slate-500 mb-1">Upcoming Pressure</div>
                   <div className="text-xs font-bold text-slate-900 leading-relaxed">
                     {(() => {
@@ -3399,7 +3360,7 @@ export default function BudgetDashboard() {
                 return (
                   <motion.div
                     key={idx}
-                    className="flex items-center justify-between p-4 rounded-lg border border-gray-200 bg-gray-50 hover:bg-indigo-50 hover:border-indigo-200 transition-all"
+                    className="flex items-center justify-between p-4 rounded-md border border-gray-200 bg-gray-50 hover:bg-indigo-50 hover:border-indigo-200 transition-all"
                     initial={{ opacity: 0, x: -20 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: idx * 0.05 }}
@@ -3442,7 +3403,7 @@ export default function BudgetDashboard() {
                 {/* Tooltip */}
                 {categoryHover && (
                   <div
-                    className="absolute -mt-24 bg-white text-gray-900 text-sm px-3 py-2 rounded-lg border border-gray-200 shadow-md z-10"
+                    className="absolute -mt-24 bg-white text-gray-900 text-sm px-3 py-2 rounded-md border border-gray-200 shadow-md z-10"
                     style={{ left: categoryHover.x, top: categoryHover.y }}
                   >
                     <div className="font-semibold">{categoryHover.category}</div>
@@ -3643,7 +3604,7 @@ export default function BudgetDashboard() {
                       return (
                         <div
                           key={idx}
-                          className={`flex items-center justify-between p-2.5 rounded-lg border transition-all ${hoveredCategory === cat.category
+                          className={`flex items-center justify-between p-2.5 rounded-md border transition-all ${hoveredCategory === cat.category
                             ? 'bg-indigo-50 border-indigo-200 shadow-sm'
                             : 'bg-gray-50 border-gray-200 hover:bg-gray-100'
                             }`}

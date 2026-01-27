@@ -10,7 +10,7 @@ import { Badge } from '../components/ui/badge';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../components/ui/select';
-import { FileText, Upload, Camera, Loader2, CheckCircle, Download, Search, Trash2, DollarSign, Calendar, BarChart3, TrendingUp, Users, Target, AlertTriangle, Tag } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import Pagination from '../components/common/Pagination';
 import SkeletonList from '../components/common/SkeletonList';
@@ -79,31 +79,19 @@ const UnifiedReceiptSearch = ({ onSearchResults }) => {
   };
 
   return (
-    <div
-      className="relative rounded-[32px] overflow-hidden border border-white/20 shadow-xl p-6 transform transition-all duration-300 hover:shadow-2xl"
-      style={{ backgroundColor: 'rgba(255, 255, 255, 0.1)', backdropFilter: 'blur(40px)' }}
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      whileHover={{ y: -5 }}
+      transition={{ duration: 0.3 }}
+      className="bg-white rounded-[16px] border border-gray-200 shadow-sm p-6 hover:shadow-md transition-all duration-300"
     >
-      {/* Vibrant Gradient Blobs */}
-      <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
-        <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-purple-500/20 rounded-full blur-[100px]" />
-        <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-indigo-500/20 rounded-full blur-[100px]" />
-        <div className="absolute top-[40%] left-[30%] w-[40%] h-[40%] bg-blue-500/20 rounded-full blur-[100px]" />
-      </div>
-
-      {/* Frosted Glass Overlay */}
-      <div className="absolute inset-0 bg-white/5 pointer-events-none" />
 
       <Card className="relative z-10 bg-transparent shadow-none border-0">
         <CardHeader className="p-0 mb-5">
-          <CardTitle className="flex items-center gap-3 text-lg font-black text-slate-900 tracking-tight uppercase">
-            <div className="w-8 h-8 rounded-xl bg-slate-100 flex items-center justify-center border border-slate-200 shadow-inner">
-              <Search className="w-4 h-4 text-slate-600" />
-            </div>
+          <CardTitle className="text-slate-900 text-lg font-bold tracking-tight">
             Search Receipts
           </CardTitle>
-          <p className="mt-1 text-[10px] text-slate-500 font-bold uppercase tracking-widest">
-            Locate files by ID or vendor
-          </p>
         </CardHeader>
         <CardContent className="p-0">
           <div className="flex gap-3 items-center">
@@ -114,25 +102,23 @@ const UnifiedReceiptSearch = ({ onSearchResults }) => {
                 onChange={(e) => setSearchQuery(e.target.value)}
                 onKeyDown={onKeyDown}
                 disabled={isSearching}
-                className="bg-slate-50 border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 rounded-xl h-11 text-slate-900 font-medium transition-all"
+                className="bg-slate-50 border-slate-200 focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 rounded-md h-11 text-slate-900 font-medium transition-all"
               />
             </div>
             <Button
               onClick={handleSearch}
               disabled={isSearching}
-              className="bg-white hover:bg-slate-50 text-slate-900 border border-slate-200 h-11 px-6 rounded-xl font-black uppercase text-[10px] tracking-widest transition-all shadow-lg hover:shadow-indigo-500/10 active:scale-95"
+              className="bg-white hover:bg-slate-50 text-slate-900 border border-slate-200 h-11 px-6 rounded-md font-black uppercase text-[10px] tracking-widest transition-all shadow-lg hover:shadow-indigo-500/10 active:scale-95"
             >
               {isSearching ? (
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-              ) : (
-                <Search className="w-4 h-4 mr-2" />
-              )}
+              ) : null}
               {isSearching ? 'Searching' : 'Search'}
             </Button>
           </div>
         </CardContent>
       </Card>
-    </div>
+    </motion.div>
   );
 };
 
@@ -167,20 +153,14 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
   // All hooks are now called before any conditional returns
   if (loading) {
     return (
-      <div className="relative rounded-[32px] overflow-hidden border border-white/20 shadow-xl bg-white/95 p-6">
+      <div className="bg-white rounded-[16px] border border-gray-200 shadow-sm p-6">
         <Card className="bg-transparent shadow-none border-0">
           <CardHeader className="p-0 mb-6">
             <div className="flex items-center justify-between">
               <div className="flex flex-col">
-                <CardTitle className="flex items-center gap-3 text-lg font-black text-slate-900 tracking-tight uppercase">
-                  <div className="w-8 h-8 rounded-xl bg-indigo-50 flex items-center justify-center border border-indigo-100 shadow-inner">
-                    <BarChart3 className="w-4 h-4 text-indigo-600" />
-                  </div>
+                <CardTitle className="text-slate-900 text-[18.5px] font-black tracking-tight">
                   Receipt Analytics
                 </CardTitle>
-                <p className="mt-1 text-[10px] text-slate-500 font-bold uppercase tracking-widest">
-                  Data extraction performance
-                </p>
               </div>
             </div>
           </CardHeader>
@@ -197,18 +177,15 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
 
   if (error) {
     return (
-      <div className="relative rounded-[32px] overflow-hidden border border-white/20 shadow-xl bg-white/95 p-6">
+      <div className="bg-white rounded-[16px] border border-gray-200 shadow-sm p-6">
         <Card className="bg-transparent shadow-none border-0">
           <CardHeader className="p-0 mb-6">
             <div className="flex items-center justify-between">
               <div className="flex flex-col">
-                <CardTitle className="flex items-center gap-3 text-lg font-black text-slate-900 tracking-tight uppercase">
-                  <div className="w-8 h-8 rounded-xl bg-red-50 flex items-center justify-center border border-red-100 shadow-inner">
-                    <BarChart3 className="w-4 h-4 text-red-600" />
-                  </div>
+                <CardTitle className="text-slate-900 text-[18.5px] font-black tracking-tight">
                   Receipt Analytics
                 </CardTitle>
-                <p className="mt-1 text-[10px] text-slate-500 font-bold uppercase tracking-widest">
+                <p className="mt-1 text-[13px] text-slate-500 font-medium tracking-tight">
                   System Error
                 </p>
               </div>
@@ -217,7 +194,7 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
           <CardContent className="p-0">
             <div className="text-center py-8">
               <p className="text-red-500 font-bold mb-4">{error}</p>
-              <Button onClick={fetchAnalytics} className="bg-slate-900 text-white hover:bg-slate-800 rounded-xl px-6">
+              <Button onClick={fetchAnalytics} className="bg-slate-900 text-white hover:bg-slate-800 rounded-md px-6">
                 Retry Connection
               </Button>
             </div>
@@ -232,90 +209,62 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
   }
 
   return (
-    <div
-      className="relative rounded-[32px] overflow-hidden border border-white/20 shadow-xl p-6"
-      style={{ backgroundColor: 'rgba(255, 255, 255, 0.1)', backdropFilter: 'blur(40px)' }}
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      whileHover={{ y: -5 }}
+      transition={{ duration: 0.3 }}
+      className="bg-white rounded-[16px] border border-gray-200 shadow-sm p-6 hover:shadow-md transition-all duration-300"
     >
-      {/* Vibrant Gradient Blobs */}
-      <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
-        <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-purple-500/20 rounded-full blur-[100px]" />
-        <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-indigo-500/20 rounded-full blur-[100px]" />
-        <div className="absolute top-[40%] left-[30%] w-[40%] h-[40%] bg-blue-500/20 rounded-full blur-[100px]" />
-      </div>
-
-      {/* Frosted Glass Overlay */}
-      <div className="absolute inset-0 bg-white/5 pointer-events-none" />
 
       <Card className="relative z-10 bg-transparent shadow-none border-0">
         <CardHeader className="p-0 mb-6">
           <div className="flex items-center justify-between">
             <div className="flex flex-col">
-              <CardTitle className="flex items-center gap-3 text-lg font-black text-slate-900 tracking-tight uppercase">
-                <div className="w-8 h-8 rounded-xl bg-indigo-50 flex items-center justify-center border border-indigo-100 shadow-inner">
-                  <BarChart3 className="w-4 h-4 text-indigo-600" />
-                </div>
+              <CardTitle className="text-slate-900 text-[18.5px] font-black tracking-tight">
                 Receipt Analytics
               </CardTitle>
-              <p className="mt-1 text-[10px] text-slate-500 font-bold uppercase tracking-widest">
-                Data extraction performance
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <div className="h-1.5 w-1.5 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-tighter">Live Monitor</span>
             </div>
           </div>
         </CardHeader>
         <CardContent className="p-0">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             {/* Total Receipts */}
-            <div className="group relative p-4 rounded-2xl bg-slate-50 border border-slate-100 transition-all duration-300 hover:bg-white hover:shadow-xl hover:border-slate-200">
+            <div className="p-4 rounded-lg bg-white border border-gray-200 shadow-sm transition-all duration-300 hover:shadow-md">
               <div className="flex items-start justify-between">
                 <div className="space-y-1">
                   <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Total FileCount</p>
-                  <p className="text-2xl font-black text-slate-900 tabular-nums leading-none">{analytics.totalReceipts || 0}</p>
-                </div>
-                <div className="p-2 rounded-lg bg-white shadow-sm border border-slate-100 group-hover:bg-slate-50 transition-colors">
-                  <FileText className="w-4 h-4 text-slate-600" />
+                  <p className="text-[27px] font-black text-slate-900 tabular-nums leading-none">{analytics.totalReceipts || 0}</p>
                 </div>
               </div>
             </div>
 
             {/* Total Amount */}
-            <div className="group relative p-4 rounded-2xl bg-slate-50 border border-slate-100 transition-all duration-300 hover:bg-white hover:shadow-xl hover:border-slate-200">
+            <div className="p-4 rounded-lg bg-white border border-gray-200 shadow-sm transition-all duration-300 hover:shadow-md">
               <div className="flex items-start justify-between">
                 <div className="space-y-1">
                   <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Gross Volume</p>
-                  <p className="text-2xl font-black text-slate-900 tabular-nums leading-none">${(analytics.totalAmount || 0).toLocaleString()}</p>
-                </div>
-                <div className="p-2 rounded-lg bg-white shadow-sm border border-slate-100 group-hover:bg-slate-50 transition-colors">
-                  <DollarSign className="w-4 h-4 text-slate-600" />
+                  <p className="text-[27px] font-black text-slate-900 tabular-nums leading-none">${(analytics.totalAmount || 0).toLocaleString()}</p>
                 </div>
               </div>
             </div>
 
             {/* Average Amount */}
-            <div className="group relative p-4 rounded-2xl bg-slate-50 border border-slate-100 transition-all duration-300 hover:bg-white hover:shadow-xl hover:border-slate-200">
+            <div className="p-4 rounded-lg bg-white border border-gray-200 shadow-sm transition-all duration-300 hover:shadow-md">
               <div className="flex items-start justify-between">
                 <div className="space-y-1">
                   <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Average Value</p>
-                  <p className="text-2xl font-black text-slate-900 tabular-nums leading-none">${(analytics.averageAmount || 0).toLocaleString()}</p>
-                </div>
-                <div className="p-2 rounded-lg bg-white shadow-sm border border-slate-100 group-hover:bg-slate-50 transition-colors">
-                  <TrendingUp className="w-4 h-4 text-slate-600" />
+                  <p className="text-[27px] font-black text-slate-900 tabular-nums leading-none">${(analytics.averageAmount || 0).toLocaleString()}</p>
                 </div>
               </div>
             </div>
 
             {/* Matched Transactions */}
-            <div className="group relative p-4 rounded-2xl bg-slate-50 border border-slate-100 transition-all duration-300 hover:bg-white hover:shadow-xl hover:border-slate-200">
+            <div className="p-4 rounded-lg bg-white border border-gray-200 shadow-sm transition-all duration-300 hover:shadow-md">
               <div className="flex items-start justify-between">
                 <div className="space-y-1">
                   <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Matched Rate</p>
-                  <p className="text-2xl font-black text-slate-900 tabular-nums leading-none">{analytics.matchedTransactions || 0}</p>
-                </div>
-                <div className="p-2 rounded-lg bg-white shadow-sm border border-slate-100 group-hover:bg-slate-50 transition-colors">
-                  <Target className="w-4 h-4 text-slate-600" />
+                  <p className="text-[27px] font-black text-slate-900 tabular-nums leading-none">{analytics.matchedTransactions || 0}</p>
                 </div>
               </div>
             </div>
@@ -324,40 +273,31 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
           {/* Processing Stats */}
           <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* Successful */}
-            <div className="p-4 rounded-2xl bg-emerald-50/50 border border-emerald-100/50 transition-all duration-300 hover:bg-emerald-50 group">
+            <div className="p-4 rounded-lg bg-white border border-gray-200 shadow-sm transition-all duration-300 hover:shadow-md">
               <div className="flex items-center gap-3 mb-2">
-                <div className="w-8 h-8 rounded-lg bg-white shadow-sm flex items-center justify-center">
-                  <CheckCircle className="w-4 h-4 text-emerald-600" />
-                </div>
                 <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Successful</span>
               </div>
-              <p className="text-2xl font-black text-slate-900 tabular-nums leading-none">
+              <p className="text-[27px] font-black text-slate-900 tabular-nums leading-none">
                 {analytics.processingStats?.successful || 0}
               </p>
             </div>
 
             {/* Pending */}
-            <div className="p-4 rounded-2xl bg-indigo-50/50 border border-indigo-100/50 transition-all duration-300 hover:bg-indigo-50 group">
+            <div className="p-4 rounded-lg bg-white border border-gray-200 shadow-sm transition-all duration-300 hover:shadow-md">
               <div className="flex items-center gap-3 mb-2">
-                <div className="w-8 h-8 rounded-lg bg-white shadow-sm flex items-center justify-center">
-                  <Loader2 className="w-4 h-4 text-indigo-600 animate-spin" />
-                </div>
                 <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Pending</span>
               </div>
-              <p className="text-2xl font-black text-slate-900 tabular-nums leading-none">
+              <p className="text-[27px] font-black text-slate-900 tabular-nums leading-none">
                 {analytics.processingStats?.pending || 0}
               </p>
             </div>
 
             {/* Failed */}
-            <div className="p-4 rounded-2xl bg-rose-50/50 border border-rose-100/50 transition-all duration-300 hover:bg-rose-50 group">
+            <div className="p-4 rounded-lg bg-white border border-gray-200 shadow-sm transition-all duration-300 hover:shadow-md">
               <div className="flex items-center gap-3 mb-2">
-                <div className="w-8 h-8 rounded-lg bg-white shadow-sm flex items-center justify-center">
-                  <AlertTriangle className="w-4 h-4 text-rose-600" />
-                </div>
                 <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Failed</span>
               </div>
-              <p className="text-2xl font-black text-slate-900 tabular-nums leading-none">
+              <p className="text-[27px] font-black text-slate-900 tabular-nums leading-none">
                 {analytics.processingStats?.failed || 0}
               </p>
             </div>
@@ -366,12 +306,12 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
           {/* Top Merchants */}
           {analytics.merchants && Object.keys(analytics.merchants).length > 0 && (
             <div className="mt-6">
-              <h3 className="text-lg font-semibold text-gray-900 mb-4">Top Merchants</h3>
+              <h3 className="text-slate-900 text-[18.5px] font-black tracking-tight mb-4">Top Merchants</h3>
               <div className="space-y-2">
                 {Object.entries(analytics.merchants).map(([merchant, amount]) => (
-                  <div key={merchant} className="flex items-center justify-between p-3 bg-transparent rounded-lg">
-                    <span className="font-medium text-gray-900">{merchant}</span>
-                    <span className="font-bold text-indigo-600">${amount}</span>
+                  <div key={merchant} className="flex items-center justify-between p-3 bg-white border border-gray-100 rounded-lg shadow-sm">
+                    <span className="text-sm font-black text-slate-900">{merchant}</span>
+                    <span className="text-[16.5px] font-black text-indigo-600">${amount}</span>
                   </div>
                 ))}
               </div>
@@ -379,7 +319,7 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
           )}
         </CardContent>
       </Card>
-    </div>
+    </motion.div>
   );
 };
 
@@ -709,26 +649,22 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
   };
 
   return (
-    <div
-      className="relative rounded-[32px] overflow-hidden border border-white/20 shadow-xl p-6"
-      style={{ backgroundColor: 'rgba(255, 255, 255, 0.1)', backdropFilter: 'blur(40px)' }}
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      whileHover={{ y: -5 }}
+      transition={{ duration: 0.3 }}
+      className="bg-white rounded-[16px] border border-gray-200 shadow-sm p-6 hover:shadow-md transition-all duration-300"
+
     >
-      {/* Vibrant Gradient Blobs */}
-      <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
-        <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-purple-500/20 rounded-full blur-[100px]" />
-        <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-indigo-500/20 rounded-full blur-[100px]" />
-        <div className="absolute top-[40%] left-[30%] w-[40%] h-[40%] bg-blue-500/20 rounded-full blur-[100px]" />
-      </div>
 
-      {/* Frosted Glass Overlay */}
-      <div className="absolute inset-0 bg-white/5 pointer-events-none" />
-
-      <Card className="relative z-10 bg-transparent rounded-2xl shadow-none border-0">
-        <CardHeader className="pb-0">
-          <CardTitle className="flex items-center gap-3 text-2xl font-medium text-gray-700 tracking-tight">
-            <Camera className="w-6 h-6 text-gray-700" />
-            Upload Receipt
-          </CardTitle>
+      <Card className="relative z-10 bg-transparent shadow-none border-0">
+        <CardHeader className="p-0 mb-6">
+          <div className="flex flex-col">
+            <CardTitle className="text-slate-900 text-lg font-bold tracking-tight">
+              Capture Receipt
+            </CardTitle>
+          </div>
         </CardHeader>
         <CardContent className="pt-4">
           {!selectedFile ? (
@@ -738,12 +674,13 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
                   className="border-2 border-dashed border-gray-300 rounded-lg p-12 text-center bg-white min-h-[360px] w-full flex flex-col items-center justify-center"
                   style={{ borderStyle: 'dashed', borderWidth: 2, borderColor: '#cbd5e1' }}
                 >
-                  <div className="p-4">
-                    <Upload className="w-16 h-16 text-gray-400" />
-                  </div>
                   <div className="space-y-2">
-                    <p className="text-xl font-semibold text-gray-800">Upload Receipt</p>
-                    <p className="text-sm text-gray-500">PNG, JPG, PDF up to 10MB</p>
+                    <p className="mb-2 text-sm text-slate-900 font-black">
+                      Click to upload receipt
+                    </p>
+                    <p className="text-[13px] text-slate-500 font-medium tracking-tight">
+                      PNG, JPG, or PDF (MAX. 10MB)
+                    </p>
                   </div>
                   <div className="mt-4">
                     <span className="inline-block">
@@ -759,10 +696,9 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
                 <div>
                   <div className="text-gray-700 font-semibold mb-3">Receipt Preview</div>
-                  <div className="border rounded-xl bg-gray-50 p-6">
+                  <div className="border rounded-lg bg-gray-50 p-6">
                     {selectedFile?.type === 'application/pdf' ? (
                       <div className="flex flex-col items-center justify-center h-[440px] text-center">
-                        <FileText className="w-16 h-16 text-gray-400 mb-4" />
                         <p className="text-lg font-semibold text-gray-700 mb-2">PDF Document</p>
                         <p className="text-sm text-gray-500 mb-4">{fileName}</p>
                         <a
@@ -771,7 +707,6 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
                           rel="noopener noreferrer"
                           className="inline-flex items-center px-4 py-2 bg-indigo-600 text-white rounded-md hover:bg-indigo-700 transition-colors"
                         >
-                          <FileText className="w-4 h-4 mr-2" />
                           Open PDF
                         </a>
                       </div>
@@ -866,15 +801,13 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
               <div className="flex items-center gap-4">
                 <Button
                   onClick={extractData}
-                  disabled={isProcessing || isDataExtracted || pollingInterval}
-                  variant="secondary"
-                  className="bg-gray-200 hover:bg-gray-300 text-gray-900"
+                  disabled={isProcessing || !selectedFile}
+                  className="bg-slate-900 hover:bg-black text-white px-8 py-2 rounded-md font-black uppercase text-[10px] tracking-widest transition-all shadow-lg active:scale-95 flex items-center justify-center"
                 >
-                  {isProcessing && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                  {pollingInterval && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-                  {isDataExtracted ? 'Data Extracted' :
-                    pollingInterval ? 'Extracting...' :
-                      'Extract Data'}
+                  {isProcessing ? (
+                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  ) : null}
+                  {isProcessing ? 'Processing' : 'Extract Data'}
                 </Button>
                 <Button type="button" onClick={resetSelection} variant="secondary" className="bg-gray-200 hover:bg-gray-300 text-gray-900">
                   Cancel
@@ -892,7 +825,7 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
           )}
         </CardContent>
       </Card>
-    </div>
+    </motion.div>
   );
 };
 
@@ -1137,7 +1070,7 @@ export default function ReceiptsPage() {
   // Show loading state while AuthContext is initializing
   if (authLoading) {
     return (
-      <PageWrapper contentClassName="flex items-center justify-center">
+      <PageWrapper wrapperClassName="bg-[#F5F5FA] px-6 pt-8 pb-15" contentClassName="flex items-center justify-center">
         <div className="text-center">
           <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-purple-600 mx-auto mb-4"></div>
           <p className="text-gray-600">Loading receipt capture...</p>
@@ -1149,11 +1082,8 @@ export default function ReceiptsPage() {
   // Show message if not authenticated
   if (!isAuthenticated) {
     return (
-      <PageWrapper contentClassName="flex items-center justify-center">
+      <PageWrapper wrapperClassName="bg-[#F5F5FA] px-6 pt-6 pb-12" contentClassName="flex items-center justify-center">
         <div className="text-center">
-          <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <FileText className="w-6 h-6 text-gray-400" />
-          </div>
           <h3 className="text-lg font-semibold text-gray-900 mb-2">Authentication Required</h3>
           <p className="text-gray-600">Please log in to access your receipts.</p>
         </div>
@@ -1248,11 +1178,11 @@ export default function ReceiptsPage() {
   };
 
   return (
-    <PageWrapper contentClassName="space-y-6 w-full">
+    <PageWrapper wrapperClassName="bg-[#F5F5FA] px-6 pt-6 pb-12" contentClassName="space-y-6 w-full">
       {/* Page Header */}
-      <div>
-        <h1 className="text-lg font-bold text-gray-900 mb-1">Receipt Capture</h1>
-        <p className="text-gray-600 text-sm mb-0">
+      <div className="-mt-2 mb-2 pb-3 border-b border-slate-200 -mx-6 px-6">
+        <h1 className="text-slate-900 text-[18.5px] font-black tracking-tight mb-1">Receipt Capture</h1>
+        <p className="text-[13px] text-slate-500 font-medium tracking-tight">
           Upload and manage your receipts with AI-powered extraction
         </p>
       </div>
@@ -1268,50 +1198,35 @@ export default function ReceiptsPage() {
 
         <ReceiptUploader onUploadSuccess={handleReceiptSaved} />
 
-        <div
-          className="relative rounded-[32px] overflow-hidden border border-white/20 shadow-xl p-6"
-          style={{ backgroundColor: 'rgba(255, 255, 255, 0.1)', backdropFilter: 'blur(40px)' }}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          whileHover={{ y: -5 }}
+          transition={{ duration: 0.3 }}
+          className="bg-white rounded-[16px] border border-gray-200 shadow-sm p-6 hover:shadow-md transition-all duration-300"
         >
-          {/* Vibrant Gradient Blobs */}
-          <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
-            <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-purple-500/20 rounded-full blur-[100px]" />
-            <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-indigo-500/20 rounded-full blur-[100px]" />
-            <div className="absolute top-[40%] left-[30%] w-[40%] h-[40%] bg-blue-500/20 rounded-full blur-[100px]" />
-          </div>
-
-          {/* Frosted Glass Overlay */}
-          <div className="absolute inset-0 bg-white/5 pointer-events-none" />
 
           <div className="relative z-10">
             <Card className="bg-transparent shadow-none border-0">
-              <CardHeader>
-                <CardTitle className="flex items-center justify-between text-2xl font-medium text-gray-700 tracking-tight">
-                  <div className="flex items-center gap-3">
-                    <FileText className="w-5 h-5 text-gray-700" />
+              <CardHeader className="p-0 mb-6">
+                <div className="flex flex-col">
+                  <CardTitle className="text-slate-900 text-lg font-bold tracking-tight">
                     {isSearchMode ? 'Search Results' : 'Recent Receipts'}
+                  </CardTitle>
+                  <div className="mt-1 flex items-center justify-between">
+                    <p className="text-[13px] text-slate-500 font-medium tracking-tight">
+                      {isSearchMode ? `${searchResults.length} results • ${searchMessage}` : (allReceipts && allReceipts.length > 0 ? `Page ${currentPage} of ${totalPages} • ${allReceipts.length} receipts` : '')}
+                    </p>
                     {isSearchMode && (
-                      <Button
+                      <button
                         onClick={clearSearch}
-                        variant="outline"
-                        size="sm"
-                        className="ml-2"
+                        className="text-[10px] font-black text-indigo-600 hover:text-indigo-700 uppercase tracking-widest hover:underline"
                       >
                         Clear Search
-                      </Button>
+                      </button>
                     )}
                   </div>
-                  {isSearchMode ? (
-                    <div className="text-sm text-gray-500">
-                      {searchResults.length} results • {searchMessage}
-                    </div>
-                  ) : (
-                    allReceipts && allReceipts.length > 0 && (
-                      <div className="text-sm text-gray-500">
-                        Page {currentPage} of {totalPages} • {allReceipts.length} receipts
-                      </div>
-                    )
-                  )}
-                </CardTitle>
+                </div>
               </CardHeader>
               <CardContent>
                 <div className="space-y-2.5">
@@ -1330,13 +1245,10 @@ export default function ReceiptsPage() {
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
                             exit={{ opacity: 0 }}
-                            className="flex items-center justify-between p-2.5 border rounded-lg hover:bg-white/50 cursor-pointer transition-colors"
+                            className="flex items-center justify-between p-2.5 border rounded-md hover:bg-white/50 cursor-pointer transition-colors"
                             onClick={() => handleReceiptClick(receipt)}
                           >
                             <div className="flex items-center gap-3">
-                              <div className="p-2 bg-slate-100 rounded-lg">
-                                <FileText className="w-4 h-4 text-gray-600" />
-                              </div>
                               <div className="flex-1">
                                 <div className="flex items-center gap-2 mb-0.5">
                                   <h3 className="font-medium text-gray-900">{receipt.vendorName || 'Unknown Vendor'}</h3>
@@ -1345,34 +1257,28 @@ export default function ReceiptsPage() {
                                   </Badge>
                                 </div>
                                 <div className="flex items-center gap-3 text-sm text-gray-500">
-                                  <span className="flex items-center gap-1">
-                                    <DollarSign className="w-3.5 h-3.5" />
+                                  <span>
                                     ${receipt.amount || '0.00'} {receipt.currency || 'USD'}
                                   </span>
-                                  <span className="flex items-center gap-1">
-                                    <Calendar className="w-3.5 h-3.5" />
+                                  <span>
                                     {receipt.uploadDate ? format(new Date(receipt.uploadDate), 'MMM dd, yyyy') : 'Unknown date'}
                                   </span>
                                 </div>
                               </div>
                             </div>
                             <div className="flex items-center gap-1.5">
-                              <Button
-                                variant="ghost"
-                                size="sm"
+                              <button
                                 onClick={(e) => handleReceiptOpen(e, receipt)}
-                                className="text-gray-500 hover:text-gray-700"
+                                className="px-3 py-1.5 rounded-md hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition-colors"
                               >
-                                <Download className="w-3.5 h-3.5" />
-                              </Button>
-                              <Button
-                                variant="ghost"
-                                size="sm"
+                                <span className="text-[10px] font-black uppercase tracking-widest">View</span>
+                              </button>
+                              <button
                                 onClick={(e) => onDeleteClick(e, receipt)}
-                                className="text-red-500 hover:text-red-700"
+                                className="px-3 py-1.5 rounded-md hover:bg-rose-50 text-rose-500 hover:text-rose-700 transition-colors"
                               >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </Button>
+                                <span className="text-[10px] font-black uppercase tracking-widest">Delete</span>
+                              </button>
                             </div>
                           </motion.div>
                         ))}
@@ -1382,10 +1288,7 @@ export default function ReceiptsPage() {
                     <SkeletonList rows={6} />
                   ) : receiptsError ? (
                     <div className="text-center py-8">
-                      <div className="text-red-500 mb-4">
-                        <FileText className="w-12 h-12 mx-auto" />
-                      </div>
-                      <p className="text-gray-600 mb-4">Failed to load receipts</p>
+                      <p className="text-red-500 font-bold mb-4">Failed to load receipts</p>
                       <Button onClick={refetch} variant="outline">
                         Retry
                       </Button>
@@ -1403,13 +1306,10 @@ export default function ReceiptsPage() {
                           initial={{ opacity: 0, y: 20 }}
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0 }}
-                          className="flex items-center justify-between p-2.5 border rounded-lg hover:bg-white/50 cursor-pointer transition-colors"
+                          className="flex items-center justify-between p-2.5 border rounded-md hover:bg-white/50 cursor-pointer transition-colors"
                           onClick={() => handleReceiptClick(receipt)}
                         >
                           <div className="flex items-center gap-3">
-                            <div className="p-2 bg-slate-100 rounded-lg">
-                              <FileText className="w-4 h-4 text-gray-600" />
-                            </div>
                             <div className="flex items-center gap-3 text-sm">
                               <span className="text-gray-500">{receipt.currency || 'USD'}</span>
                               {(receipt.amount ?? 0) > 0 && (
@@ -1452,19 +1352,20 @@ export default function ReceiptsPage() {
                             </span>
                             {receipt.imageUrl && (
                               <button
-                                onClick={(e) => handleReceiptOpen(e, receipt)}
-                                className="p-1 hover:bg-gray-100 rounded transition-colors"
-                                title="Open Receipt"
+                                onClick={() => window.open(receipt.imageUrl, '_blank')}
+                                className="flex items-center gap-2 px-3 py-1.5 rounded-md hover:bg-slate-100 text-slate-600 hover:text-slate-900 transition-colors"
+                                title="View Original"
                               >
-                                <FileText className="w-3.5 h-3.5 text-gray-500 hover:text-gray-700" />
+                                <span className="text-[10px] font-black uppercase tracking-widest">View</span>
                               </button>
+
                             )}
                             <button
                               onClick={(e) => onDeleteClick(e, receipt)}
-                              className="p-1 hover:bg-red-50 rounded transition-colors"
+                              className="flex items-center gap-2 px-3 py-1.5 rounded-md hover:bg-rose-50 text-slate-400 hover:text-rose-600 transition-colors"
                               title="Delete Receipt"
                             >
-                              <Trash2 className="w-3.5 h-3.5 text-red-500 hover:text-red-600" />
+                              <span className="text-[10px] font-black uppercase tracking-widest text-rose-500">Delete</span>
                             </button>
                           </div>
                         </motion.div>
@@ -1486,7 +1387,7 @@ export default function ReceiptsPage() {
               </CardContent>
             </Card>
           </div>
-        </div>
+        </motion.div>
       </div>
 
       {/* Delete Confirmation Dialog */}
@@ -1497,13 +1398,10 @@ export default function ReceiptsPage() {
           setIsDeleting(false);
         }
       }}>
-        <DialogContent className="max-w-md bg-white rounded-2xl shadow-2xl border-0 p-0 overflow-hidden" showCloseButton={true}>
-          {/* Header Section with Icon */}
+        <DialogContent className="max-w-md bg-white rounded-lg shadow-2xl border-0 p-0 overflow-hidden" showCloseButton={true}>
+          {/* Header Section */}
           <div className="bg-gradient-to-br from-red-50 to-red-100/50 px-6 pt-8 pb-6">
             <div className="flex flex-col items-center text-center">
-              <div className="w-16 h-16 bg-white rounded-full flex items-center justify-center shadow-lg mb-4 ring-4 ring-red-100/50">
-                <AlertTriangle className="w-8 h-8 text-red-600" />
-              </div>
               <DialogTitle className="text-2xl font-bold text-gray-900 mb-2">
                 Delete Receipt?
               </DialogTitle>
@@ -1523,9 +1421,6 @@ export default function ReceiptsPage() {
             {receiptToDelete && (
               <div className="bg-gradient-to-br from-gray-50 to-white border border-gray-200 rounded-xl p-5 mb-6 shadow-sm">
                 <div className="flex items-start gap-4">
-                  <div className="w-12 h-12 bg-indigo-100 rounded-lg flex items-center justify-center flex-shrink-0">
-                    <FileText className="w-6 h-6 text-indigo-600" />
-                  </div>
                   <div className="flex-1 min-w-0">
                     <h4 className="text-lg font-semibold text-gray-900 mb-2 truncate">
                       {receiptToDelete.vendorName || 'Unknown Vendor'}
@@ -1533,7 +1428,6 @@ export default function ReceiptsPage() {
                     <div className="space-y-1.5">
                       {receiptToDelete.amount && (
                         <div className="flex items-center gap-2">
-                          <DollarSign className="w-4 h-4 text-gray-400" />
                           <span className="text-base font-semibold text-gray-900">
                             {receiptToDelete.currency || 'USD'} {typeof receiptToDelete.amount === 'number' ? receiptToDelete.amount.toFixed(2) : receiptToDelete.amount}
                           </span>
@@ -1541,7 +1435,6 @@ export default function ReceiptsPage() {
                       )}
                       {receiptToDelete.date && (
                         <div className="flex items-center gap-2">
-                          <Calendar className="w-4 h-4 text-gray-400" />
                           <span className="text-sm text-gray-600">
                             {(() => {
                               const d = new Date(receiptToDelete.date);
@@ -1552,7 +1445,6 @@ export default function ReceiptsPage() {
                       )}
                       {receiptToDelete.category && (
                         <div className="flex items-center gap-2">
-                          <Tag className="w-4 h-4 text-gray-400" />
                           <span className="text-sm text-gray-600 capitalize">
                             {receiptToDelete.category}
                           </span>
@@ -1587,10 +1479,7 @@ export default function ReceiptsPage() {
                     Deleting...
                   </>
                 ) : (
-                  <>
-                    <Trash2 className="w-4 h-4 mr-2" />
-                    Delete Receipt
-                  </>
+                  'Delete Receipt'
                 )}
               </Button>
             </div>

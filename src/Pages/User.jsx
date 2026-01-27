@@ -2101,7 +2101,7 @@ export default function User() {
   // Add error boundary for rendering
   // try {
   return (
-    <PageWrapper contentClassName="space-y-6">
+    <PageWrapper wrapperClassName="bg-[#F5F5FA]" contentClassName="space-y-6">
       <div className="space-y-6">
         {/* Page header */}
         <div className="mb-4">

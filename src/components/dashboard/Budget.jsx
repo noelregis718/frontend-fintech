@@ -247,12 +247,12 @@ export default function Budget({ transactions = [] }) {
           className="relative rounded-2xl h-full overflow-hidden border border-slate-100 shadow-2xl bg-white"
         >
           {/* 1. Vibrant Backdrop (Gradient Blobs) */}
-          <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-purple-500/20 blur-[80px]" />
+
 
           {/* Content */}
           <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
             <CardHeader className="pb-3 pt-6 px-6 flex-shrink-0">
-              <CardTitle className="text-slate-900 text-[16px] font-black tracking-tight">
+              <CardTitle className="text-slate-900 text-[18.5px] font-black tracking-tight">
                 Budget
               </CardTitle>
             </CardHeader>
@@ -275,19 +275,13 @@ export default function Budget({ transactions = [] }) {
         className="h-full"
       >
         <div
-          className="relative rounded-2xl h-full overflow-hidden border border-white/20 shadow-2xl bg-white/10 backdrop-blur-2xl"
+          className="relative rounded-2xl h-full overflow-hidden border border-slate-100 shadow-xl bg-white"
         >
           {/* 1. Vibrant Backdrop (Gradient Blobs) */}
-          <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-purple-500/20 blur-[80px]" />
-
-          {/* 2. Frosted Glass Texture (Noise/Sheen) */}
-          <div className="absolute inset-0 bg-white/5" />
-          <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent pointer-events-none" />
-
           {/* Content */}
           <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
             <CardHeader className="pb-3 pt-6 px-6 flex-shrink-0">
-              <CardTitle className="text-slate-900 text-[16px] font-black tracking-tight">
+              <CardTitle className="text-slate-900 text-[18.5px] font-black tracking-tight">
                 Budget
               </CardTitle>
             </CardHeader>
@@ -315,17 +309,17 @@ export default function Budget({ transactions = [] }) {
       className="h-full"
     >
       <div
-        className="relative rounded-2xl h-full overflow-hidden border border-slate-100 shadow-2xl bg-white"
+        className="relative rounded-2xl h-full overflow-hidden border border-slate-100 shadow-2xl bg-white hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
       >
-        {/* 1. Vibrant Backdrop (Gradient Blobs) */}
-        <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-purple-500/20 blur-[80px]" />
+
+
 
         {/* Content */}
         <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
           <CardHeader className="pb-3 pt-6 px-4 flex-shrink-0">
             <div className="flex items-center justify-between">
               <div>
-                <CardTitle className="text-slate-900 text-[16px] font-black tracking-tight mb-0">
+                <CardTitle className="text-slate-900 text-[18.5px] font-black tracking-tight mb-0">
                   Budget
                 </CardTitle>
 
@@ -339,14 +333,14 @@ export default function Budget({ transactions = [] }) {
           <CardContent className="pt-1 pb-4 px-4 flex-1 flex flex-col gap-3">
             {/* Top green summary banner - Now a white frosted box */}
             <div className="w-full rounded-2xl bg-white border border-slate-200 shadow-sm px-4 py-3 transition-all duration-300">
-              <div className="text-[9px] font-black tracking-widest text-emerald-600">
+              <div className="text-[11px] font-black tracking-widest text-emerald-600">
                 Left to Budget
               </div>
               <div className="mt-0.5 flex items-baseline justify-between">
-                <span className="text-xl font-black text-slate-900">
+                <span className="text-[27px] font-black text-slate-900">
                   {formatCurrency(remaining)}
                 </span>
-                <span className="text-[10px] font-bold text-slate-800 opacity-60">
+                <span className="text-sm font-bold text-slate-800 opacity-60">
                   of {formatCurrency(totalBudget)}
                 </span>
               </div>
@@ -357,7 +351,7 @@ export default function Budget({ transactions = [] }) {
               <button
                 type="button"
                 onClick={() => setActiveTab('summary')}
-                className={`px-3 py-1 text-[10px] font-black rounded-md transition-all duration-300 ${activeTab === 'summary'
+                className={`px-3 py-1 text-[11px] font-black rounded-md transition-all duration-300 ${activeTab === 'summary'
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-400 hover:text-slate-600'
                   }`}
@@ -367,7 +361,7 @@ export default function Budget({ transactions = [] }) {
               <button
                 type="button"
                 onClick={() => setActiveTab('expenses')}
-                className={`px-3 py-1 text-[10px] font-black rounded-md transition-all duration-300 ${activeTab === 'expenses'
+                className={`px-3 py-1 text-[11px] font-black rounded-md transition-all duration-300 ${activeTab === 'expenses'
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-400 hover:text-slate-600'
                   }`}
@@ -381,31 +375,31 @@ export default function Budget({ transactions = [] }) {
               <div className="flex-1 w-full space-y-3">
                 <div className="px-4 py-3 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-black text-slate-500 tracking-tighter">Budget</span>
-                    <span className="text-xs font-black text-slate-900">
+                    <span className="text-sm font-black text-slate-500 tracking-tighter">Budget</span>
+                    <span className="text-base font-black text-slate-900">
                       {formatCurrency(totalBudget)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-black text-slate-500 tracking-tighter">Spent So Far</span>
-                    <span className="text-xs font-black" style={{ color: progressColor }}>
+                    <span className="text-sm font-black text-slate-500 tracking-tighter">Spent So Far</span>
+                    <span className="text-base font-black" style={{ color: progressColor }}>
                       {formatCurrency(spent)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between pt-1.5 border-t border-slate-200/30">
-                    <span className="text-[11px] font-black text-slate-500 tracking-tighter">Left To Spend</span>
-                    <span className="text-xs font-black text-slate-900">
+                    <span className="text-sm font-black text-slate-500 tracking-tighter">Left To Spend</span>
+                    <span className="text-base font-black text-slate-900">
                       {formatCurrency(remaining)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between pt-1 border-t border-dashed border-slate-200/30">
-                    <span className="text-[11px] font-black text-slate-500 tracking-tighter">Budget Used</span>
-                    <span className="text-xs font-black text-slate-900">
+                    <span className="text-sm font-black text-slate-500 tracking-tighter">Budget Used</span>
+                    <span className="text-base font-black text-slate-900">
                       {percentage.toFixed(0)}%
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-[9px]">
-                    <span className="font-black text-[11px] text-slate-500 tracking-tighter">Avg Daily Spend</span>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="font-black text-sm text-slate-500 tracking-tighter">Avg Daily Spend</span>
                     <span className="font-black text-slate-900">
                       {formatCurrency(avgDailySpend)} / day
                     </span>
@@ -434,8 +428,8 @@ export default function Budget({ transactions = [] }) {
                   return (
                     <div key={index} className="px-4 py-3 rounded-2xl bg-white border border-slate-200 shadow-sm transition-all duration-300 hover:shadow-md space-y-1.5 group">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-black text-slate-900 tracking-tight">{category.name}</span>
-                        <span className="text-[11px] font-bold text-slate-500">
+                        <span className="text-base font-black text-slate-900 tracking-tight">{category.name}</span>
+                        <span className="text-sm font-bold text-slate-500">
                           {formatCurrency(category.budget)} budget
                         </span>
                       </div>
@@ -445,7 +439,7 @@ export default function Budget({ transactions = [] }) {
                           style={{ width: `${categoryPercentage}%` }}
                         />
                       </div>
-                      <div className="flex items-center justify-between text-[9px] font-black tracking-tighter">
+                      <div className="flex items-center justify-between text-sm font-black tracking-tighter">
                         <span className="text-slate-500">
                           {formatCurrency(category.spent)} spent
                         </span>

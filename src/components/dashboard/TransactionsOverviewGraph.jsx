@@ -148,28 +148,28 @@ export default function TransactionsOverviewGraph({
 
       return (
         <div className="bg-gray-800 rounded-lg shadow-lg p-4 border border-gray-700">
-          <div className="text-white font-semibold text-sm mb-3">
+          <div className="text-white font-semibold text-base mb-3">
             {title}
           </div>
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <div className="w-2.5 h-2.5 rounded-full bg-purple-500"></div>
-              <span className="text-white text-sm">Earnings:</span>
-              <span className="text-white text-sm font-semibold ml-auto">
+              <span className="text-white text-base">Earnings:</span>
+              <span className="text-white text-base font-semibold ml-auto">
                 ${earningsValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
             </div>
             <div className="flex items-center gap-2">
               <div className="w-2.5 h-2.5 rounded-full bg-orange-500"></div>
-              <span className="text-white text-sm">Spending:</span>
-              <span className="text-white text-sm font-semibold ml-auto">
+              <span className="text-white text-base">Spending:</span>
+              <span className="text-white text-base font-semibold ml-auto">
                 ${spendingValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
             </div>
             <div className="flex items-center gap-2">
               <div className="w-2.5 h-2.5 rounded-full bg-blue-400"></div>
-              <span className="text-white text-sm">Saving:</span>
-              <span className="text-white text-sm font-semibold ml-auto">
+              <span className="text-white text-base">Saving:</span>
+              <span className="text-white text-base font-semibold ml-auto">
                 ${savingValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>
             </div>
@@ -182,21 +182,21 @@ export default function TransactionsOverviewGraph({
 
   return (
     <div
-      className="relative rounded-2xl h-full overflow-hidden flex flex-col min-h-[400px] border border-slate-100 shadow-xl bg-white"
+      className="relative rounded-2xl h-full overflow-hidden flex flex-col min-h-[400px] border border-slate-100 shadow-xl bg-white hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
     >
       {/* 1. Vibrant Backdrop (Gradient Blobs) - Same as Budget/SavingGoals */}
-      <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-purple-500/15 blur-[80px]" />
+
 
       {/* Content */}
       <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col min-h-[400px]">
         <CardHeader className="flex-shrink-0 pb-3 pt-6 px-6">
           <div>
-            <CardTitle className="text-slate-900 text-[16px] font-black tracking-tight mb-0">
+            <CardTitle className="text-slate-900 text-[18.5px] font-black tracking-tight mb-0">
               Transactions Overview
             </CardTitle>
             {/* Amount and Clickable Legend on same line */}
             <div className="flex items-center justify-between mt-2">
-              <p className="text-xl font-black text-slate-900">
+              <p className="text-[27px] font-black text-slate-900">
                 ${total.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </p>
               {/* Clickable Legend Buttons */}
@@ -252,7 +252,7 @@ export default function TransactionsOverviewGraph({
         </CardHeader>
 
         <CardContent className="flex-1 overflow-hidden flex flex-col min-h-0 pt-0 pb-6 px-6">
-          <div className="h-full w-full flex-1 min-h-0 p-4 rounded-2xl bg-white border border-slate-200 shadow-sm" style={{ minHeight: '340px' }}>
+          <div className="h-full w-full flex-1 min-h-0" style={{ minHeight: '340px' }}>
             {chartData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={displayData} margin={{ top: 10, right: 10, left: -20, bottom: 20 }}>
@@ -270,18 +270,18 @@ export default function TransactionsOverviewGraph({
                       <stop offset="95%" stopColor="#3b82f6" stopOpacity={0.1} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={true} horizontal={true} />
                   <XAxis
                     dataKey="label"
-                    tick={{ fontSize: 10, fill: '#0f172a', fontWeight: 'bold' }}
-                    axisLine={false}
-                    tickLine={false}
+                    tick={{ fontSize: 10, fill: '#9ca3af', fontWeight: 'bold' }}
+                    axisLine={{ stroke: '#e2e8f0' }}
+                    tickLine={{ stroke: '#9ca3af' }}
                     tickMargin={12}
                   />
                   <YAxis
-                    tick={{ fontSize: 10, fill: '#0f172a', fontWeight: 'bold' }}
-                    axisLine={false}
-                    tickLine={false}
+                    tick={{ fontSize: 10, fill: '#9ca3af', fontWeight: 'bold' }}
+                    axisLine={{ stroke: '#e2e8f0' }}
+                    tickLine={{ stroke: '#9ca3af' }}
                     tickFormatter={(value) => `$${(value / 1000).toFixed(0)}k`}
                   />
                   <Tooltip content={<CustomTooltip />} />

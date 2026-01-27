@@ -67,7 +67,7 @@ export default function SavingGoalsOverview() {
           className="relative rounded-2xl h-full overflow-hidden border border-slate-100 shadow-2xl bg-white"
         >
           {/* 1. Vibrant Backdrop (Gradient Blobs) */}
-          <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-purple-500/20 blur-[80px]" />
+
 
           {/* Content */}
           <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex items-center justify-center">
@@ -89,20 +89,15 @@ export default function SavingGoalsOverview() {
         className="h-full"
       >
         <div
-          className="relative rounded-2xl h-full overflow-hidden border border-white/20 shadow-2xl bg-white/10 backdrop-blur-2xl"
+          className="relative rounded-2xl h-full overflow-hidden border border-slate-100 shadow-2xl bg-white"
         >
-          {/* 1. Vibrant Backdrop (Gradient Blobs) */}
-          <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-purple-500/20 blur-[80px]" />
 
-          {/* 2. Frosted Glass Texture (Noise/Sheen) */}
-          <div className="absolute inset-0 bg-white/5" />
-          <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent pointer-events-none" />
 
           {/* Content */}
           <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
             <CardHeader className="pb-3 pt-6 px-6 flex-shrink-0">
               <div className="flex items-center justify-between">
-                <CardTitle className="text-slate-900 text-sm font-black tracking-tight">Saving Goals</CardTitle>
+                <CardTitle className="text-slate-900 text-[18.5px] font-black tracking-tight">Saving Goals</CardTitle>
                 <Link to="/goals">
                   <button className="p-1.5 rounded-full hover:bg-white/20 transition-colors">
                     <ArrowRight className="w-4 h-4 text-slate-900" />
@@ -130,17 +125,16 @@ export default function SavingGoalsOverview() {
       className="h-full"
     >
       <div
-        className="relative rounded-2xl h-full overflow-hidden border border-slate-100 shadow-2xl bg-white"
+        className="relative rounded-2xl h-full overflow-hidden border border-slate-100 shadow-2xl bg-white hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
       >
-        {/* 1. Vibrant Backdrop (Gradient Blobs) */}
-        <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-purple-500/20 blur-[80px]" />
+
 
         {/* Content */}
         <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
           <CardHeader className="pb-3 pt-6 px-6 flex-shrink-0">
             <div className="flex items-center justify-between">
               <div>
-                <CardTitle className="text-slate-900 text-[16px] font-black tracking-tight mb-0">Saving Goals</CardTitle>
+                <CardTitle className="text-slate-900 text-[18.5px] font-black tracking-tight mb-0">Saving Goals</CardTitle>
 
               </div>
               <Link to="/goals">
@@ -165,7 +159,7 @@ export default function SavingGoalsOverview() {
                   <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3">
                     {/* Big percent anchor */}
                     <div className="relative">
-                      <span className="text-2xl md:text-3xl font-extrabold bg-gradient-to-r from-purple-600 to-indigo-600 bg-clip-text text-transparent leading-none">
+                      <span className="text-3xl md:text-4xl font-extrabold bg-gradient-to-r from-purple-600 to-indigo-600 bg-clip-text text-transparent leading-none">
                         {Math.round(goal.progressPercentage)}%
                       </span>
                       <div className="absolute -inset-1 -z-10 rounded-full opacity-10 group-hover:opacity-20 transition-opacity bg-gradient-to-r from-purple-600 to-indigo-600 blur"></div>
@@ -173,10 +167,10 @@ export default function SavingGoalsOverview() {
 
                     {/* Title and label */}
                     <div className="min-w-0">
-                      <h4 className="text-sm font-black text-slate-900 tracking-tight truncate group-hover:text-slate-800">
+                      <h4 className="text-base font-black text-slate-900 tracking-tight truncate group-hover:text-slate-800">
                         {goal.title}
                       </h4>
-                      <p className="text-[11px] font-bold text-slate-500 tracking-tighter">Saved / Target</p>
+                      <p className="text-sm font-bold text-slate-500 tracking-tighter">Saved / Target</p>
                     </div>
 
                     {/* Amounts */}

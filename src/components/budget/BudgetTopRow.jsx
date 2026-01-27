@@ -242,13 +242,8 @@ const BudgetTopRow = ({
         className="flex flex-col gap-6"
       >
         {/* Greeting Card */}
-        <div className="relative rounded-2xl overflow-hidden">
-          {/* Enhanced glossy / frosted glass effect */}
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+        <div className="relative rounded-2xl overflow-hidden border border-slate-100 shadow-2xl bg-white flex flex-col h-full hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
+
 
           <Card className="relative z-10 bg-transparent border-0 shadow-none p-0">
             <CardContent className="p-6">
@@ -413,13 +408,7 @@ const BudgetTopRow = ({
         {/* Two Bottom Cards in Grid */}
         <div className="grid grid-cols-2 gap-3">
           {/* Today's Budget Goal */}
-          <div className="relative rounded-2xl overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
-
+          <div className="relative rounded-2xl overflow-hidden border border-slate-100 shadow-2xl bg-white hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
             <Card className="relative z-10 bg-transparent border-0 shadow-none p-2">
               <CardContent className="p-0">
                 <div className="flex flex-col items-center h-full min-h-[130px]">
@@ -454,13 +443,7 @@ const BudgetTopRow = ({
           </div>
 
           {/* Saved This Week */}
-          <div className="relative rounded-2xl overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-            <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-            <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
-
+          <div className="relative rounded-2xl overflow-hidden border border-slate-100 shadow-2xl bg-white hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
             <Card className="relative z-10 bg-transparent border-0 shadow-none p-2">
               <CardContent className="p-0">
                 <div className="flex flex-col items-center h-full min-h-[130px]">
@@ -504,12 +487,8 @@ const BudgetTopRow = ({
         className="flex flex-col gap-6"
       >
         {/* Monthly Budget Card - Extended Height */}
-        <div className="relative rounded-2xl overflow-hidden flex-grow">
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-400/85 via-purple-300/65 to-white/92 rounded-2xl pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-b from-purple-500/80 via-transparent to-transparent rounded-2xl pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-t from-purple-300/55 via-transparent to-transparent rounded-2xl pointer-events-none" />
-          <div className="absolute inset-0 bg-white/80 backdrop-blur-xl rounded-2xl border border-purple-300/50 shadow-[0_18px_45px_rgba(88,28,135,0.25)] pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-b from-white/60 via-transparent to-white/10 rounded-2xl pointer-events-none" />
+        <div className="relative rounded-2xl overflow-hidden flex-grow border border-slate-100 shadow-2xl bg-white hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
+
 
           <Card className="relative z-10 bg-transparent border-0 shadow-none p-6 flex-grow">
             <CardContent className="p-0">

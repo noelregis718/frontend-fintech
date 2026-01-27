@@ -1,0 +1,87 @@
+﻿
+> ankfin-app@1.0.0 build
+> vite build
+
+[dotenv@17.2.3] injecting env (12) from .env -- tip: ≡ƒöÉ encrypt with Dotenvx: https://dotenvx.com
+[36mvite v5.4.21 [32mbuilding for production...[36m[39m
+transforming...
+[32mΓ£ô[39m 86 modules transformed.
+node.exe : [31mx[39m Build failed 
+in 3.88s
+At line:1 char:1
++ & "C:\Program 
+Files\nodejs/node.exe" "C:\Program 
+Files\nodejs/node_mo ...
++ ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+    + CategoryInfo          : NotSpec 
+   ified: ([31mx[39m Build failed   
+  in 3.88s:String) [], RemoteExcept   
+ ion
+    + FullyQualifiedErrorId : NativeC 
+   ommandError
+ 
+[31merror during build:
+[31m[vite:esbuild] Transform failed 
+with 2 errors:
+E:/Internship/AnkFin Low Tier 
+Version/src/Pages/Bills.jsx:4784:6: 
+ERROR: Unexpected closing "div" tag 
+does not match opening "PageWrapper" 
+tag
+E:/Internship/AnkFin Low Tier 
+Version/src/Pages/Bills.jsx:4785:15: 
+ERROR: Unterminated regular 
+expression[31m
+file: [36mE:/Internship/AnkFin Low 
+Tier Version/src/Pages/Bills.jsx:4784:
+6[31m
+[33m
+[33mUnexpected closing "div" tag 
+does not match opening "PageWrapper" 
+tag[33m
+4782|          )}
+4783|        </AnimatePresence>
+4784|      </div>
+   |        ^
+4785|  </PageWrapper >
+4786|    );
+
+[33mUnterminated regular 
+expression[33m
+4783|        </AnimatePresence>
+4784|      </div>
+4785|  </PageWrapper >
+   |                 ^
+4786|    );
+4787|  }
+[31m
+    at failureErrorWithLog 
+(E:\Internship\AnkFin Low Tier Version
+\node_modules\esbuild\lib\main.js:1472
+:15)
+    at E:\Internship\AnkFin Low Tier V
+ersion\node_modules\esbuild\lib\main.j
+s:755:50
+    at responseCallbacks.<computed> 
+(E:\Internship\AnkFin Low Tier Version
+\node_modules\esbuild\lib\main.js:622:
+9)
+    at handleIncomingPacket 
+(E:\Internship\AnkFin Low Tier Version
+\node_modules\esbuild\lib\main.js:677:
+12)
+    at Socket.readFromStdout 
+(E:\Internship\AnkFin Low Tier Version
+\node_modules\esbuild\lib\main.js:600:
+7)
+    at Socket.emit 
+(node:events:518:28)
+    at addChunk (node:internal/streams
+/readable:561:12)
+    at readableAddChunkPushByteMode 
+(node:internal/streams/readable:512:3)
+    at Readable.push 
+(node:internal/streams/readable:392:5)
+    at Pipe.onStreamRead (node:interna
+l/stream_base_commons:189:23)[39m

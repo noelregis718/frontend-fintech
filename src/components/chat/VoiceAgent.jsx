@@ -499,10 +499,10 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
             setIsListening(false);
             setSessionEnded(true);
 
-            // Show success message briefly
+            // Show success message briefly but do not auto-close
             setTimeout(() => {
                 setSessionEnded(false);
-                onClose(); // Close the modal after showing success
+                // onClose(); // REMOVED: Prevent auto-close, force manual close
             }, 2000);
         } catch (err) {
             console.error('Error disconnecting:', err);
@@ -633,39 +633,7 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
                     className="p-6 border-b border-gray-200/50 flex items-center justify-between bg-gradient-to-r from-blue-50/50 to-purple-50/50"
                 >
                     <div className="flex items-center gap-3">
-                        <motion.div
-                            animate={isConnected ? {
-                                scale: [1, 1.1, 1],
-                            } : {}}
-                            transition={{
-                                duration: 2,
-                                repeat: isConnected ? Infinity : 0,
-                                ease: "easeInOut"
-                            }}
-                            className="relative flex items-center justify-center"
-                        >
-                            <svg
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                className="w-8 h-8"
-                                xmlns="http://www.w3.org/2000/svg"
-                            >
-                                <rect x="12" y="2" width="14" height="14" rx="2" transform="rotate(45 12 2)" className="stroke-indigo-600" strokeWidth="2" />
-                                <motion.circle
-                                    cx="12" cy="12" r="3.5"
-                                    className="fill-indigo-600"
-                                    animate={{ opacity: [0.4, 1, 0.4], scale: [0.9, 1.1, 0.9] }}
-                                    transition={{ duration: 2, repeat: Infinity }}
-                                />
-                            </svg>
-                            {isConnected && (
-                                <motion.div
-                                    initial={{ scale: 0 }}
-                                    animate={{ scale: 1 }}
-                                    className="absolute -top-1 -right-1 w-3 h-3 bg-green-500 rounded-full border-2 border-white shadow-sm"
-                                />
-                            )}
-                        </motion.div>
+
                         <div>
                             <h2 className="text-xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
                                 Voice Assistant

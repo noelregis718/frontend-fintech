@@ -222,13 +222,12 @@ export default function RecentTransactions({ transactions }) {
       <div
         className="relative rounded-2xl h-full overflow-hidden flex flex-col w-full min-h-[400px] border border-slate-100 bg-white shadow-xl"
       >
-        {/* 1. Vibrant Backdrop (Gradient Blobs) */}
-        <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-purple-500/15 blur-[80px]" />
+
 
         {/* Content */}
         <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col w-full">
           <CardHeader className="flex-shrink-0 pb-3 pt-6 px-6">
-            <CardTitle className="text-slate-900 text-[16px] font-black tracking-tight">Recent Transactions</CardTitle>
+            <CardTitle className="text-slate-900 text-[18.5px] font-black tracking-tight">Recent Transactions</CardTitle>
           </CardHeader>
           <CardContent className="flex-1 flex items-center justify-center">
             <div className="text-center py-12">
@@ -244,19 +243,18 @@ export default function RecentTransactions({ transactions }) {
 
   return (
     <div
-      className="relative rounded-2xl h-full overflow-hidden flex flex-col w-full min-h-[400px] border border-slate-100 bg-white shadow-xl"
+      className="relative rounded-2xl h-full overflow-hidden flex flex-col w-full min-h-[400px] border border-slate-100 bg-white shadow-xl hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
     >
-      {/* 1. Vibrant Backdrop (Gradient Blobs) */}
-      <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-purple-500/15 blur-[80px]" />
+
 
       {/* Content */}
       <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col w-full">
         <CardHeader className="flex-shrink-0 pb-3 pt-6 px-6">
           <div className="flex items-center justify-between w-full pr-4">
-            <CardTitle className="text-slate-900 text-[16px] font-black tracking-tight mb-0">Recent Transactions</CardTitle>
+            <CardTitle className="text-slate-900 text-[18.5px] font-black tracking-tight mb-0">Recent Transactions</CardTitle>
             <div className="flex items-center gap-3 ml-auto">
               <Select value={selectedAccountId} onValueChange={setSelectedAccountId}>
-                <SelectTrigger className="w-[180px] h-9 text-sm border-gray-300 bg-white text-slate-700 font-medium">
+                <SelectTrigger className="w-[180px] h-9 text-base border-gray-300 bg-white text-slate-700 font-medium">
                   <span className="truncate text-left">
                     {selectedAccountId === 'all'
                       ? 'All Accounts'
@@ -333,11 +331,11 @@ export default function RecentTransactions({ transactions }) {
               <Table className="w-full">
                 <TableHeader className="sticky top-0 z-10">
                   <TableRow className="bg-slate-100/50 border-b border-slate-200">
-                    <TableHead className="text-sm font-black text-slate-500 tracking-tight py-2.5 px-3">Merchant</TableHead>
-                    <TableHead className="text-sm font-black text-slate-500 tracking-tight py-2.5 px-2">Bank Name</TableHead>
-                    <TableHead className="text-sm font-black text-slate-500 tracking-tight py-2.5 px-2 text-center">Date</TableHead>
-                    <TableHead className="text-sm font-black text-slate-500 tracking-tight py-2.5 px-2 text-right">Amount</TableHead>
-                    <TableHead className="text-sm font-black text-slate-500 tracking-tight py-2.5 pl-2 pr-10 text-right">Status</TableHead>
+                    <TableHead className="text-[15px] font-black text-slate-500 tracking-tight py-2.5 px-3">Merchant</TableHead>
+                    <TableHead className="text-[15px] font-black text-slate-500 tracking-tight py-2.5 px-2">Bank Name</TableHead>
+                    <TableHead className="text-[15px] font-black text-slate-500 tracking-tight py-2.5 px-2 text-center">Date</TableHead>
+                    <TableHead className="text-[15px] font-black text-slate-500 tracking-tight py-2.5 px-2 text-right">Amount</TableHead>
+                    <TableHead className="text-[15px] font-black text-slate-500 tracking-tight py-2.5 pl-2 pr-10 text-right">Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -399,18 +397,18 @@ export default function RecentTransactions({ transactions }) {
                                 <CreditCard className="w-4 h-4 text-gray-400" />
                               </div>
                             )}
-                            <span className="text-[14px] leading-tight font-medium text-gray-900">
+                            <span className="text-[15px] leading-tight font-medium text-gray-900">
                               {formatTransactionName(transaction?.description || transaction?.merchant || transaction?.name)}
                             </span>
                           </div>
                         </TableCell>
-                        <TableCell className="text-gray-600 text-[14px] py-2.5 px-2 whitespace-nowrap">
+                        <TableCell className="text-gray-600 text-[15px] py-2.5 px-2 whitespace-nowrap">
                           {getBankName(transaction)}
                         </TableCell>
-                        <TableCell className="text-gray-600 text-[14px] py-2.5 px-2 whitespace-nowrap text-center">
+                        <TableCell className="text-gray-600 text-[15px] py-2.5 px-2 whitespace-nowrap text-center">
                           {dateStr}
                         </TableCell>
-                        <TableCell className={`text-[14px] font-bold py-2.5 px-2 whitespace-nowrap text-right ${isIncome ? 'text-green-600' : 'text-red-600'}`}>
+                        <TableCell className={`text-[15px] font-bold py-2.5 px-2 whitespace-nowrap text-right ${isIncome ? 'text-green-600' : 'text-red-600'}`}>
                           {isIncome ? '+' : '-'}${amount.toFixed(2)}
                         </TableCell>
                         <TableCell className="py-2.5 pl-2 pr-6 text-right">

@@ -2225,7 +2225,7 @@ function Bills() {
   }
 
   return (
-    <PageWrapper wrapperClassName="bg-[#ffffff] px-6 pt-3 pb-4" contentClassName="space-y-4 w-full">
+    <PageWrapper wrapperClassName="bg-[#F5F5FA] px-6 pt-3 pb-4" contentClassName="space-y-4 w-full">
       <div className="space-y-2">
         {/* Page Header */}
         <motion.div
@@ -2300,10 +2300,7 @@ function Bills() {
             {/* Summary Cards Section - Moved Up visually by wrapping in Glass */}
             <div className="relative">
               {/* Glass Background Layer (Clipped) */}
-              <div className="absolute inset-0 rounded-[32px] overflow-hidden border border-white/20 shadow-xl" style={{ backgroundColor: 'rgba(255, 255, 255, 0.1)', backdropFilter: 'blur(40px)' }}>
-                <div className="absolute top-[-50%] left-[-20%] w-[70%] h-[70%] rounded-full bg-purple-400/30 blur-[120px] pointer-events-none" />
-                <div className="absolute bottom-[-20%] right-[-10%] w-[60%] h-[60%] rounded-full bg-indigo-400/30 blur-[100px] pointer-events-none" />
-              </div>
+              {/* Glass Background Layer Removed */}
 
               <div className="relative z-50 p-5 space-y-6">
                 {/* Filters Section (Moved here) */}
@@ -2726,7 +2723,7 @@ function Bills() {
           ) : null}
 
           {/* Upcoming Bills Section */}
-          <div className="bg-white/95 rounded-[16px] shadow-lg border border-white/20 overflow-hidden">
+          <div className="mt-8 mb-8 bg-white/95 rounded-[16px] shadow-lg border border-white/20 overflow-hidden">
             {/* Shiny effect overlay removed */}
 
             <div className="relative z-10">

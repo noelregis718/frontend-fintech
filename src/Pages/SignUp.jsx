@@ -365,8 +365,8 @@ export default function SignUp() {
             <div className="space-y-4 mb-8">
               {/* Bank-Level Security */}
               <div className="flex items-start space-x-3">
-                <div className="w-10 h-10 bg-green-100 rounded-full flex items-center justify-center flex-shrink-0 group cursor-pointer transition-all duration-300 hover:scale-110 hover:shadow-lg hover:shadow-green-200/50 hover:bg-green-200">
-                  <Shield className="w-5 h-5 text-green-600 group-hover:text-green-800 transition-all duration-300 group-hover:animate-pulse" />
+                <div className="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center flex-shrink-0 group cursor-pointer transition-all duration-300 hover:scale-110 hover:shadow-lg hover:shadow-slate-200/50 hover:bg-slate-200">
+                  <Shield className="w-5 h-5 text-slate-600 group-hover:text-slate-800 transition-all duration-300 group-hover:animate-pulse" />
                 </div>
                 <div>
                   <p className="text-base text-gray-900 font-medium">Bank-Level Security</p>
@@ -376,8 +376,8 @@ export default function SignUp() {
 
               {/* Non-Custodial */}
               <div className="flex items-start space-x-3">
-                <div className="w-10 h-10 bg-purple-100 rounded-full flex items-center justify-center flex-shrink-0 group cursor-pointer transition-all duration-300 hover:scale-110 hover:shadow-lg hover:shadow-purple-200/50 hover:bg-purple-200">
-                  <Lock className="w-5 h-5 text-purple-600 group-hover:text-purple-800 transition-all duration-300 group-hover:animate-pulse" />
+                <div className="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center flex-shrink-0 group cursor-pointer transition-all duration-300 hover:scale-110 hover:shadow-lg hover:shadow-slate-200/50 hover:bg-slate-200">
+                  <Lock className="w-5 h-5 text-slate-600 group-hover:text-slate-800 transition-all duration-300 group-hover:animate-pulse" />
                 </div>
                 <div>
                   <p className="text-base text-gray-900 font-medium">Non-Custodial</p>
@@ -413,8 +413,8 @@ export default function SignUp() {
                 <button
                   onClick={() => setActiveTab('signup')}
                   className={`flex-1 py-3 px-4 text-base font-semibold rounded-lg transition-all duration-300 ${activeTab === 'signup'
-                      ? 'bg-gradient-to-r from-purple-600 to-purple-800 text-white shadow-lg'
-                      : 'text-gray-700 hover:text-gray-900'
+                    ? 'bg-gradient-to-r from-purple-600 to-purple-800 text-white shadow-lg'
+                    : 'text-gray-700 hover:text-gray-900'
                     }`}
                 >
                   Create Account
@@ -422,8 +422,8 @@ export default function SignUp() {
                 <button
                   onClick={() => setActiveTab('signin')}
                   className={`flex-1 py-3 px-4 text-base font-semibold rounded-lg transition-all duration-300 ${activeTab === 'signin'
-                      ? 'bg-gradient-to-r from-purple-600 to-purple-800 text-white shadow-lg'
-                      : 'text-gray-700 hover:text-gray-900'
+                    ? 'bg-gradient-to-r from-purple-600 to-purple-800 text-white shadow-lg'
+                    : 'text-gray-700 hover:text-gray-900'
                     }`}
                 >
                   Sign In

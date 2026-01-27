@@ -222,37 +222,35 @@ const CashFlowKPIStripNew = ({ forecastData }) => {
   }, [estimatedSavings]);
 
   return (
-    <div
-      className="relative rounded-2xl overflow-hidden"
-      style={{
-        backgroundColor: '#ffffff',
-        border: '1px solid rgba(226, 232, 240, 0.8)',
-        boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03)'
-      }}
+    <motion.div
+      whileHover={{ y: -5 }}
+      transition={{ duration: 0.3 }}
+      className="relative rounded-2xl overflow-hidden hover:shadow-2xl transition-all duration-300 bg-white border border-slate-100 shadow-xl"
+
     >
 
       <Card className="relative z-10 bg-transparent shadow-none border-0">
         <CardContent className="flex flex-col items-stretch justify-between gap-4 px-6 py-3 md:flex-row md:items-center md:gap-10">
           <div className="flex flex-wrap items-center gap-6 md:gap-12">
             <div className="flex flex-col justify-center">
-              <div className="text-xs font-black text-slate-900 tracking-tight mb-1 leading-none">
+              <div className="text-[18.5px] font-black text-slate-900 tracking-tight mb-2 leading-none">
                 Cashflow Status
               </div>
-              <div className={`mt-1 text-2xl font-black leading-[1.05] tracking-tight ${toneClasses.text}`}>
+              <div className={`mt-1 text-[27px] font-black leading-[1.05] tracking-tight ${toneClasses.text}`}>
                 {status.label}
               </div>
             </div>
 
             <div className="flex flex-col justify-center">
-              <div className="text-xs font-black text-slate-900 tracking-tight mb-1 leading-none">
+              <div className="text-[18.5px] font-black text-slate-900 tracking-tight mb-2 leading-none">
                 Cushion Days
               </div>
               <div className="mt-1 flex items-baseline gap-1.5">
-                <span className="text-3xl font-black text-slate-900 leading-none">
+                <span className="text-[27px] font-black text-slate-900 leading-none">
                   {runwayDays || "--"}
                 </span>
                 {runwayDays ? (
-                  <span className="text-[11px] font-black text-indigo-600 tracking-tight">
+                  <span className="text-[10px] font-bold text-slate-800 tracking-tight">
                     Days
                   </span>
                 ) : null}
@@ -260,20 +258,20 @@ const CashFlowKPIStripNew = ({ forecastData }) => {
             </div>
 
             <div className="flex flex-col justify-center">
-              <div className="text-xs font-black text-slate-900 tracking-tight mb-1 leading-none">
+              <div className="text-[18.5px] font-black text-slate-900 tracking-tight mb-2 leading-none">
                 Next Break Point
               </div>
-              <div className="mt-1 text-2xl font-black text-slate-900 tracking-tight leading-none">
+              <div className="mt-1 text-[27px] font-black text-slate-900 tracking-tight leading-none">
                 {formatShortDate(nextBreakPointDate || runway.runwayDate || forecastData?.generatedAt)}
               </div>
             </div>
 
             <div className="flex flex-col justify-center">
-              <div className="text-xs font-black text-slate-900 tracking-tight mb-1 leading-none">
+              <div className="text-[18.5px] font-black text-slate-900 tracking-tight mb-2 leading-none">
                 Safe to Spend Today
               </div>
               <div className="mt-1 flex items-baseline gap-1">
-                <span className="text-2xl font-black text-slate-900 leading-none">
+                <span className="text-[27px] font-black text-slate-900 leading-none">
                   {formatCurrency(safeToSpendToday)}
                 </span>
               </div>
@@ -282,7 +280,7 @@ const CashFlowKPIStripNew = ({ forecastData }) => {
 
         </CardContent>
       </Card>
-    </div>
+    </motion.div>
   );
 };
 
@@ -1204,31 +1202,15 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
   }, [last30DaysCashFlow]);
 
   return (
-    <div
-      className="relative rounded-2xl overflow-hidden min-w-0 h-full"
-      style={{
-        backgroundColor: 'rgba(255, 255, 255, 0.1)',
-        backdropFilter: 'blur(20px)',
-        WebkitBackdropFilter: 'blur(20px)',
-        border: '1px solid rgba(255, 255, 255, 0.2)',
-        boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)'
-      }}
-    >
-      {/* Vibrant Backdrop */}
-      <div className="absolute top-[-10%] left-[-10%] w-[60%] h-[60%] rounded-full bg-indigo-500/10 blur-[80px] pointer-events-none" />
-      <div className="absolute bottom-[-10%] right-[-10%] w-[60%] h-[60%] rounded-full bg-purple-500/10 blur-[80px] pointer-events-none" />
+    <motion.div
+      whileHover={{ y: -5 }}
+      transition={{ duration: 0.3 }}
+      className="relative rounded-2xl overflow-hidden min-w-0 h-full hover:shadow-2xl transition-all duration-300 bg-white border border-slate-100 shadow-xl">
 
-      {/* Surface Texture */}
-      <div className="absolute inset-0 bg-white/5 pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent pointer-events-none" />
-      {/* Shiny effect overlay */}
-      <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-2xl pointer-events-none" />
-      <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-2xl pointer-events-none" />
-      <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-2xl pointer-events-none" />
 
       <Card className="relative z-10 bg-transparent border-0 shadow-none h-full">
         <CardHeader className="pb-2 px-6 pt-6">
-          <CardTitle className="text-xl font-black text-slate-900 tracking-tight">
+          <CardTitle className="text-[18.5px] font-black text-slate-900 tracking-tight">
             Savings & Goals
           </CardTitle>
         </CardHeader>
@@ -1462,7 +1444,7 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
           </div>
         </CardContent>
       </Card>
-    </div>
+    </motion.div >
   );
 };
 
@@ -1673,7 +1655,7 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
       <CardHeader className="pb-1 px-4 pt-4">
         <div className="flex items-center justify-between">
           <div>
-            <CardTitle className="text-lg font-black text-slate-900 tracking-tight">
+            <CardTitle className="text-[18.5px] font-black text-slate-900 tracking-tight">
               Transaction Status
             </CardTitle>
           </div>
@@ -1683,7 +1665,7 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
         {/* Total Transactions */}
         <div className="bg-white/60 backdrop-blur-md rounded-2xl p-3 border border-white/40 shadow-sm">
           <div className="text-xs font-black text-slate-500 tracking-tight mb-1">Total Transactions</div>
-          <div className="text-4xl font-black text-slate-900 leading-none">
+          <div className="text-[27px] font-black text-slate-900 leading-none">
             {transactionStatusData.totalCount}
           </div>
         </div>
@@ -1768,10 +1750,10 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
         {/* Fixed vs Flexible Spend This Month */}
         {categoryData.totalExpenses > 0 && (
           <div className="pt-2 border-t border-white/40">
-            <div className="mb-1 text-[11px] font-black text-slate-900 tracking-tight px-1">
+            <div className="mb-4 text-[11px] font-black text-slate-900 tracking-tight px-1">
               Spending Mix This Month
             </div>
-            <div className="space-y-1">
+            <div className="space-y-3">
               {(() => {
                 const fixedPct =
                   categoryData.totalExpenses > 0
@@ -1912,7 +1894,7 @@ const ByCategory = ({ transactions = [] }) => {
       <CardHeader className="pb-2 px-6 pt-6">
         <div className="flex items-center justify-between w-full">
           <div>
-            <CardTitle className="text-lg font-black text-slate-900 tracking-tight">
+            <CardTitle className="text-[18.5px] font-black text-slate-900 tracking-tight">
               By Category
             </CardTitle>
           </div>
@@ -2226,24 +2208,11 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
       {/* Left tile under graph */}
-      <div
-        className="relative rounded-2xl overflow-hidden"
-        style={{
-          backgroundColor: 'rgba(255, 255, 255, 0.1)',
-          backdropFilter: 'blur(20px)',
-          WebkitBackdropFilter: 'blur(20px)',
-          border: '1px solid rgba(255, 255, 255, 0.2)',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)'
-        }}
-      >
-        {/* Vibrant Backdrop */}
-        <div className="absolute top-[-10%] left-[-10%] w-[60%] h-[60%] rounded-full bg-indigo-500/10 blur-[80px] pointer-events-none" />
-        <div className="absolute inset-0 bg-white/5 pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent pointer-events-none" />
-        {/* Shiny effect overlay */}
-        <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-2xl pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-2xl pointer-events-none" />
-        <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-2xl pointer-events-none" />
+      <motion.div
+        whileHover={{ y: -5 }}
+        transition={{ duration: 0.3 }}
+        className="relative rounded-2xl overflow-hidden hover:shadow-2xl transition-all duration-300 bg-white border border-slate-100 shadow-xl">
+
 
         <div className="relative z-10">
           <CategoryBreakdown
@@ -2252,34 +2221,21 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
             bills={bills}
           />
         </div>
-      </div>
+      </motion.div>
 
       {/* Middle column: Dynogress and date picker */}
       <div className="flex flex-col gap-8">
-        <div
-          className="relative rounded-2xl overflow-hidden"
-          style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.1)',
-            backdropFilter: 'blur(20px)',
-            WebkitBackdropFilter: 'blur(20px)',
-            border: '1px solid rgba(255, 255, 255, 0.2)',
-            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)'
-          }}
-        >
-          {/* Vibrant Backdrop */}
-          <div className="absolute top-[-10%] right-[-10%] w-[60%] h-[60%] rounded-full bg-purple-500/10 blur-[80px] pointer-events-none" />
-          <div className="absolute inset-0 bg-white/5 pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent pointer-events-none" />
-          {/* Shiny effect overlay */}
-          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-2xl pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-2xl pointer-events-none" />
-          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-2xl pointer-events-none" />
+        <motion.div
+          whileHover={{ y: -5 }}
+          transition={{ duration: 0.3 }}
+          className="relative rounded-2xl overflow-hidden hover:shadow-2xl transition-all duration-300 bg-white border border-slate-100 shadow-xl">
+
 
           <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-2xl min-h-[316px]">
             <CardHeader className="pb-3 px-6 pt-6">
               <div className="flex items-center justify-between w-full">
                 <div>
-                  <CardTitle className="text-lg font-black text-slate-900 tracking-tight">Top Income Sources</CardTitle>
+                  <CardTitle className="text-[18.5px] font-black text-slate-900 tracking-tight">Top Income Sources</CardTitle>
                 </div>
                 <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-black tracking-tight self-start mt-1">
                   Last 30 Days
@@ -2310,57 +2266,27 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
               )}
             </CardContent>
           </Card>
-        </div>
+        </motion.div>
 
-        <div
-          className="relative rounded-2xl overflow-hidden"
-          style={{
-            backgroundColor: 'rgba(255, 255, 255, 0.1)',
-            backdropFilter: 'blur(20px)',
-            WebkitBackdropFilter: 'blur(20px)',
-            border: '1px solid rgba(255, 255, 255, 0.2)',
-            boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)'
-          }}
-        >
-          {/* Vibrant Backdrop */}
-          <div className="absolute top-[-10%] left-[-10%] w-[60%] h-[60%] rounded-full bg-indigo-500/10 blur-[80px] pointer-events-none" />
-          <div className="absolute inset-0 bg-white/5 pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent pointer-events-none" />
-          {/* Shiny effect overlay */}
-          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-2xl pointer-events-none" />
-          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-2xl pointer-events-none" />
-          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-2xl pointer-events-none" />
-
+        <motion.div
+          whileHover={{ y: -5 }}
+          transition={{ duration: 0.3 }}
+          className="relative rounded-2xl overflow-hidden hover:shadow-2xl transition-all duration-300 bg-white border border-slate-100 shadow-xl">
           <div className="relative z-10">
             <BasicDatePicker forecastData={forecastData} transactions={transactions} />
           </div>
-        </div>
-      </div>
+        </motion.div>
+      </div >
 
       {/* Right tile under graph */}
-      <div
-        className="relative rounded-2xl overflow-hidden"
-        style={{
-          backgroundColor: 'rgba(255, 255, 255, 0.1)',
-          backdropFilter: 'blur(20px)',
-          WebkitBackdropFilter: 'blur(20px)',
-          border: '1px solid rgba(255, 255, 255, 0.2)',
-          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)'
-        }}
-      >
-        {/* Vibrant Backdrop */}
-        <div className="absolute bottom-[-10%] right-[-10%] w-[60%] h-[60%] rounded-full bg-cyan-500/10 blur-[80px] pointer-events-none" />
-        <div className="absolute inset-0 bg-white/5 pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent pointer-events-none" />
-        {/* Shiny effect overlay */}
-        <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-2xl pointer-events-none" />
-        <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-2xl pointer-events-none" />
-        <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-2xl pointer-events-none" />
-
+      <motion.div
+        whileHover={{ y: -5 }}
+        transition={{ duration: 0.3 }}
+        className="relative rounded-2xl overflow-hidden hover:shadow-2xl transition-all duration-300 bg-white border border-slate-100 shadow-xl">
         <div className="relative z-10">
           <ByCategory transactions={transactions} />
         </div>
-      </div>
+      </motion.div>
     </div >
   );
 };
@@ -2422,7 +2348,7 @@ export default function NewCashFlow() {
   }
 
   return (
-    <PageWrapper wrapperClassName="bg-[#ffffff] px-6 pt-3 pb-4" contentClassName="space-y-4 w-full">
+    <PageWrapper wrapperClassName="bg-[#F5F5FA] px-6 pt-3 pb-4" contentClassName="space-y-4 w-full">
       <div className="space-y-2">
         {/* Page Header */}
         <motion.div
@@ -2475,29 +2401,17 @@ export default function NewCashFlow() {
               </div>
 
               {/* Main Cash Flow Visualization - enhanced glossy effect */}
-              <div
-                className="relative rounded-2xl overflow-hidden flex flex-col min-h-[520px]"
-                style={{
-                  backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                  backdropFilter: 'blur(20px)',
-                  WebkitBackdropFilter: 'blur(20px)',
-                  border: '1px solid rgba(255, 255, 255, 0.2)',
-                  boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.25)'
-                }}
-              >
-                {/* Vibrant Backdrop */}
-                <div className="absolute top-[-10%] right-[-10%] w-[60%] h-[60%] rounded-full bg-blue-500/10 blur-[80px] pointer-events-none" />
-                <div className="absolute bottom-[-10%] left-[-10%] w-[60%] h-[60%] rounded-full bg-cyan-500/10 blur-[80px] pointer-events-none" />
+              <motion.div
+                whileHover={{ y: -5 }}
+                transition={{ duration: 0.3 }}
 
-                {/* Surface Texture */}
-                <div className="absolute inset-0 bg-white/5 pointer-events-none" />
-                <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent pointer-events-none" />
+                className="relative rounded-2xl overflow-hidden flex flex-col min-h-[520px] hover:shadow-2xl transition-all duration-300 bg-white border border-slate-100 shadow-xl">
 
                 <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-2xl flex flex-col min-h-[520px]">
                   <CardHeader className="pb-2 px-6 pt-6">
                     <div className="flex items-center justify-between">
                       <div>
-                        <CardTitle className="text-lg font-black text-slate-900 tracking-tight">
+                        <CardTitle className="text-[18.5px] font-black text-slate-900 tracking-tight">
                           Cash Flow Forecast
                         </CardTitle>
                       </div>
@@ -2528,7 +2442,7 @@ export default function NewCashFlow() {
                     </motion.div>
                   </CardContent>
                 </Card>
-              </div>
+              </motion.div>
             </div>
 
             <DynogressAndImpact
@@ -2539,7 +2453,7 @@ export default function NewCashFlow() {
           </div>
         </div>
       </div>
-    </PageWrapper>
+    </PageWrapper >
   );
 }
 

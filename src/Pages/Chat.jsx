@@ -45,6 +45,7 @@ import { useFinancialDataContext } from "../contexts/FinancialDataContext";
 import userService from "../services/api/userService";
 import { CreditsService } from "../services/api/creditsService";
 import VoiceAgent from "../components/chat/VoiceAgent";
+import SiriOrb from "../components/ui/siri-orb";
 import VoiceChatButton from "../components/ui/VoiceChatButton";
 import PlusButton from "../components/ui/PlusButton";
 import PageWrapper from "../components/layout/PageWrapper";
@@ -96,6 +97,9 @@ export default function Chat() {
 
   // Conversation exhausted state
   const [isConversationExhausted, setIsConversationExhausted] = useState(false);
+
+  // Landing/Intro Mode state
+  const [showLanding, setShowLanding] = useState(true);
 
   // Track when new chat was just created to prevent auto-selection of old conversations
   const newChatCreatedRef = useRef(false);
@@ -2268,6 +2272,41 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
             <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
             <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+
+            {/* Landing Mode Overlay - Full Screen */}
+            {showLanding && (
+              <div
+                className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-white/95 backdrop-blur-3xl transition-all duration-500"
+                onClick={() => setShowLanding(false)}
+              >
+                <div
+                  className="flex flex-col items-center gap-12 animate-in fade-in zoom-in duration-500"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <SiriOrb size="350px" />
+                  <div className="flex flex-col items-center gap-6">
+                    <h2 className="text-4xl font-black bg-gradient-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent tracking-tight">
+                      How can I help you?
+                    </h2>
+                    <Button
+                      size="lg"
+                      className="rounded-full px-10 py-8 h-auto text-xl font-bold shadow-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white border-0 transition-all hover:scale-105 active:scale-95 ring-4 ring-indigo-100"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setIsVoiceAgentOpen(true);
+                        setShowLanding(false);
+                      }}
+                    >
+                      <Mic className="w-6 h-6 mr-3" />
+                      Start Voice Chat
+                    </Button>
+                    <p className="text-base text-slate-400 font-medium animate-pulse">
+                      Tap anywhere else to type
+                    </p>
+                  </div>
+                </div>
+              </div>
+            )}
 
             {/* Foreground content */}
             <div className="relative z-10 flex flex-col h-full">

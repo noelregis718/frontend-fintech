@@ -468,9 +468,9 @@ export default function Goals() {
   }
 
   return (
-    <PageWrapper contentClassName="space-y-6">
+    <PageWrapper wrapperClassName="bg-[#F5F5FA] px-6 pt-2 pb-3" contentClassName="space-y-6">
       {/* Page Header */}
-      <div className="flex items-end justify-between gap-4 w-full -mb-3 pb-3 border-b border-gray-300 -mx-6 px-6">
+      <div className="flex items-center justify-between gap-4 w-full mt-2 -mb-3 pb-3 border-b border-gray-300 -mx-2 px-2">
         <div>
           <h1 className="text-lg font-bold text-gray-900 mb-1">Goal Buckets</h1>
           <p className="text-gray-600 text-sm mb-0">
@@ -525,178 +525,156 @@ export default function Goals() {
       )}
 
       {/* Goal Overview Section */}
-      <div
-        className="relative rounded-[32px] overflow-hidden border border-white/20 shadow-xl p-5"
-        style={{ backgroundColor: 'rgba(255, 255, 255, 0.1)', backdropFilter: 'blur(40px)' }}
-      >
-        {/* Vibrant Gradient Blobs */}
-        <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
-          <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-purple-500/20 rounded-full blur-[100px]" />
-          <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-indigo-500/20 rounded-full blur-[100px]" />
-          <div className="absolute top-[40%] left-[30%] w-[40%] h-[40%] bg-blue-500/20 rounded-full blur-[100px]" />
-        </div>
-
-        {/* Frosted Glass Overlay */}
-        <div className="absolute inset-0 bg-white/5 pointer-events-none" />
-
-        <div className="relative z-10">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {/* Total Saved Card */}
-            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-all duration-300 group flex flex-col justify-between min-h-[120px]">
-              <p className="text-sm font-medium text-slate-500 mb-2">Total Saved</p>
-              <div className="flex items-end justify-between">
-                <p className="text-3xl font-bold text-slate-900 tracking-tight">
-                  ${analyticsData?.totalCurrentAmount?.toLocaleString() || 0}
-                </p>
-              </div>
-            </div>
-
-            {/* Total Target Card */}
-            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-all duration-300 group flex flex-col justify-between min-h-[120px]">
-              <p className="text-sm font-medium text-slate-500 mb-2">Total Target</p>
-              <div className="flex items-end justify-between">
-                <p className="text-3xl font-bold text-slate-900 tracking-tight">
-                  ${analyticsData?.totalTargetAmount?.toLocaleString() || 0}
-                </p>
-              </div>
-            </div>
-
-            {/* Monthly Auto-Save Card */}
-            <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-all duration-300 group flex flex-col justify-between min-h-[120px]">
-              <p className="text-sm font-medium text-slate-500 mb-2">Monthly Auto-Save</p>
-              <div className="flex items-end justify-between">
-                <p className="text-3xl font-bold text-slate-900 tracking-tight">
-                  ${analyticsData?.totalMonthlyContributions?.toLocaleString() || 0}
-                </p>
-              </div>
-            </div>
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {/* Total Saved Card */}
+        <motion.div
+          whileHover={{ y: -5 }}
+          transition={{ duration: 0.3 }}
+          className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-2xl transition-all duration-300 group flex flex-col justify-between min-h-[120px]"
+        >
+          <p className="text-sm font-medium text-slate-500 mb-2">Total Saved</p>
+          <div className="flex items-end justify-between">
+            <p className="text-3xl font-bold text-slate-900 tracking-tight">
+              ${analyticsData?.totalCurrentAmount?.toLocaleString() || 0}
+            </p>
           </div>
-        </div>
+        </motion.div>
+
+        {/* Total Target Card */}
+        <motion.div
+          whileHover={{ y: -5 }}
+          transition={{ duration: 0.3 }}
+          className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-2xl transition-all duration-300 group flex flex-col justify-between min-h-[120px]"
+        >
+          <p className="text-sm font-medium text-slate-500 mb-2">Total Target</p>
+          <div className="flex items-end justify-between">
+            <p className="text-3xl font-bold text-slate-900 tracking-tight">
+              ${analyticsData?.totalTargetAmount?.toLocaleString() || 0}
+            </p>
+          </div>
+        </motion.div>
+
+        {/* Monthly Auto-Save Card */}
+        <motion.div
+          whileHover={{ y: -5 }}
+          transition={{ duration: 0.3 }}
+          className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-2xl transition-all duration-300 group flex flex-col justify-between min-h-[120px]"
+        >
+          <p className="text-sm font-medium text-slate-500 mb-2">Monthly Auto-Save</p>
+          <div className="flex items-end justify-between">
+            <p className="text-3xl font-bold text-slate-900 tracking-tight">
+              ${analyticsData?.totalMonthlyContributions?.toLocaleString() || 0}
+            </p>
+          </div>
+        </motion.div>
       </div>
 
 
       {/* Goals Grid Section */}
-      <div
-        className="relative rounded-[32px] overflow-hidden border border-white/20 shadow-xl p-5"
-        style={{ backgroundColor: 'rgba(255, 255, 255, 0.1)', backdropFilter: 'blur(40px)' }}
-      >
-        {/* Vibrant Gradient Blobs */}
-        <div className="absolute top-0 left-0 w-full h-full overflow-hidden pointer-events-none">
-          <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] bg-purple-500/20 rounded-full blur-[100px]" />
-          <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] bg-indigo-500/20 rounded-full blur-[100px]" />
-          <div className="absolute top-[40%] left-[30%] w-[40%] h-[40%] bg-blue-500/20 rounded-full blur-[100px]" />
+
+
+      {loading ? (
+        <SkeletonList rows={6} />
+      ) : goalList.length === 0 ? (
+        <div className="bg-white/95 rounded-2xl p-8 text-center shadow-xl border border-white/20">
+          <Target className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+          <h3 className="text-lg font-black text-slate-900 mb-2 uppercase tracking-tight">No goals found</h3>
+          <p className="text-slate-500 mb-4 font-medium text-sm">Get started by creating your first savings goal.</p>
+          <Button
+            onClick={() => setShowForm(true)}
+            className="bg-slate-900 text-white hover:bg-slate-800 rounded-xl px-6 font-bold uppercase tracking-wide text-xs"
+            disabled={Boolean(accessError)}
+          >
+            <Plus className="w-3 h-3 mr-2" />
+            Create Your First Goal
+          </Button>
         </div>
+      ) : (
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {goalList.map((goal) => {
+            const progress = (goal.current_amount / goal.target_amount) * 100;
+            const daysRemaining = Math.ceil((new Date(goal.target_date) - new Date()) / (1000 * 60 * 60 * 24));
+            const categoryInfo = resolveCategoryInfo(goal);
 
-        {/* Frosted Glass Overlay */}
-        <div className="absolute inset-0 bg-white/5 pointer-events-none" />
-
-        <div className="relative z-10">
-
-
-          {loading ? (
-            <SkeletonList rows={6} />
-          ) : goalList.length === 0 ? (
-            <div className="bg-white/95 rounded-2xl p-8 text-center shadow-xl border border-white/20">
-              <Target className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-              <h3 className="text-lg font-black text-slate-900 mb-2 uppercase tracking-tight">No goals found</h3>
-              <p className="text-slate-500 mb-4 font-medium text-sm">Get started by creating your first savings goal.</p>
-              <Button
-                onClick={() => setShowForm(true)}
-                className="bg-slate-900 text-white hover:bg-slate-800 rounded-xl px-6 font-bold uppercase tracking-wide text-xs"
-                disabled={Boolean(accessError)}
+            return (
+              <motion.div
+                key={goal.id}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                whileHover={{ scale: 1.02, y: -5 }}
+                className="cursor-pointer group"
+                onClick={() => openGoalModal(goal)}
               >
-                <Plus className="w-3 h-3 mr-2" />
-                Create Your First Goal
-              </Button>
-            </div>
-          ) : (
-            <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
-              {goalList.map((goal) => {
-                const progress = (goal.current_amount / goal.target_amount) * 100;
-                const daysRemaining = Math.ceil((new Date(goal.target_date) - new Date()) / (1000 * 60 * 60 * 24));
-                const categoryInfo = resolveCategoryInfo(goal);
+                <div className="bg-white/95 rounded-[16px] p-6 shadow-lg hover:shadow-2xl border border-white/20 transition-all duration-300 h-full flex flex-col">
+                  <div className="flex items-start justify-between gap-3 mb-4">
+                    <h3 className="text-lg font-black text-slate-900 tracking-tight leading-tight line-clamp-2">
+                      {goal.title}
+                    </h3>
+                    <Badge className={`${categoryInfo?.color} font-bold uppercase tracking-wider text-[9px] px-2 py-0.5 rounded-md border-0 shadow-sm`}>
+                      {categoryInfo?.label}
+                    </Badge>
+                  </div>
 
-                return (
-                  <motion.div
-                    key={goal.id}
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    whileHover={{ scale: 1.02, y: -5 }}
-                    className="cursor-pointer group"
-                    onClick={() => openGoalModal(goal)}
-                  >
-                    <div className="bg-white/95 rounded-[16px] p-6 shadow-lg hover:shadow-2xl border border-white/20 transition-all duration-300 h-full flex flex-col">
-                      <div className="flex items-start justify-between gap-3 mb-4">
-                        <h3 className="text-lg font-black text-slate-900 tracking-tight leading-tight line-clamp-2">
-                          {goal.title}
-                        </h3>
-                        <Badge className={`${categoryInfo?.color} font-bold uppercase tracking-wider text-[9px] px-2 py-0.5 rounded-md border-0 shadow-sm`}>
-                          {categoryInfo?.label}
-                        </Badge>
+                  {goal.description && (
+                    <p className="text-[11px] text-slate-500 font-medium mb-3 line-clamp-2">{goal.description}</p>
+                  )}
+
+                  {!goal.description && <div className="mb-2"></div>}
+
+                  <div className="mt-auto space-y-3">
+                    <div>
+                      <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase tracking-wide mb-1.5">
+                        <span>Progress</span>
+                        <span className="text-slate-900 tracking-tight">${goal.current_amount.toLocaleString()} / ${goal.target_amount.toLocaleString()}</span>
                       </div>
-
-                      {goal.description && (
-                        <p className="text-[11px] text-slate-500 font-medium mb-3 line-clamp-2">{goal.description}</p>
-                      )}
-
-                      {!goal.description && <div className="mb-2"></div>}
-
-                      <div className="mt-auto space-y-3">
-                        <div>
-                          <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase tracking-wide mb-1.5">
-                            <span>Progress</span>
-                            <span className="text-slate-900 tracking-tight">${goal.current_amount.toLocaleString()} / ${goal.target_amount.toLocaleString()}</span>
-                          </div>
-                          <Progress value={progress} className="h-2 bg-slate-100" indicatorClassName="bg-slate-900" />
-                          <div className="text-[10px] text-slate-400 font-medium text-center mt-1.5">
-                            {progress.toFixed(2)}% complete
-                          </div>
-                        </div>
-
-                        <div className="space-y-2 pt-2">
-                          <div className="flex items-center justify-between">
-                            <span className="text-[11px] text-slate-500 font-medium">Monthly Contribution</span>
-                            <span className="text-[11px] font-black text-slate-900">${goal.monthly_contribution.toLocaleString()}</span>
-                          </div>
-                          <div className="flex items-center justify-between">
-                            <span className="text-[11px] text-slate-500 font-medium">Target Date</span>
-                            <span className="text-[11px] font-black text-slate-900">{format(new Date(goal.target_date), 'MMM d, yyyy')}</span>
-                          </div>
-                          {daysRemaining > 0 && (
-                            <div className="flex items-center justify-between">
-                              <span className="text-[11px] text-slate-500 font-medium">Days Remaining</span>
-                              <span className="text-[11px] font-black text-slate-900">{daysRemaining} days</span>
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="flex gap-2 pt-1">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="flex-1 bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-bold text-[10px] h-8 rounded-lg"
-                            onClick={(e) => { e.stopPropagation(); handleEdit(goal); }}
-                          >
-                            Edit
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="flex-1 bg-rose-50 border-rose-100 text-rose-600 hover:bg-rose-100 hover:text-rose-700 font-bold text-[10px] h-8 rounded-lg"
-                            onClick={(e) => { e.stopPropagation(); handleDelete(goal.id); }}
-                          >
-                            Delete
-                          </Button>
-                        </div>
+                      <Progress value={progress} className="h-2 bg-slate-100" indicatorClassName="bg-slate-900" />
+                      <div className="text-[10px] text-slate-400 font-medium text-center mt-1.5">
+                        {progress.toFixed(2)}% complete
                       </div>
                     </div>
-                  </motion.div>
-                );
-              })}
-            </div>
-          )}
+
+                    <div className="space-y-2 pt-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] text-slate-500 font-medium">Monthly Contribution</span>
+                        <span className="text-[11px] font-black text-slate-900">${goal.monthly_contribution.toLocaleString()}</span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] text-slate-500 font-medium">Target Date</span>
+                        <span className="text-[11px] font-black text-slate-900">{format(new Date(goal.target_date), 'MMM d, yyyy')}</span>
+                      </div>
+                      {daysRemaining > 0 && (
+                        <div className="flex items-center justify-between">
+                          <span className="text-[11px] text-slate-500 font-medium">Days Remaining</span>
+                          <span className="text-[11px] font-black text-slate-900">{daysRemaining} days</span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex gap-2 pt-1">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="flex-1 bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-bold text-[10px] h-8 rounded-lg"
+                        onClick={(e) => { e.stopPropagation(); handleEdit(goal); }}
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="flex-1 bg-rose-50 border-rose-100 text-rose-600 hover:bg-rose-100 hover:text-rose-700 font-bold text-[10px] h-8 rounded-lg"
+                        onClick={(e) => { e.stopPropagation(); handleDelete(goal.id); }}
+                      >
+                        Delete
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </motion.div>
+            );
+          })}
         </div>
-      </div>
+      )}
 
 
       {/* Add/Edit Goal Form */}
