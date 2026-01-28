@@ -61,7 +61,8 @@ import {
   Store,
   RotateCcw,
   FileText,
-  ChevronRight
+  ChevronRight,
+  X
 } from "lucide-react";
 import { format } from "date-fns";
 import DatePicker from "../components/ui/datePicker";
@@ -510,7 +511,7 @@ const CategoryPieChart = ({ transactions }) => {
                 <TrendingUp className="w-6 h-6 text-purple-600" />
                 Spending Trends
               </h2>
-              <p className="text-sm text-slate-500 font-medium">Historical cash flow and behavior patterns over time</p>
+
             </div>
             <div className="bg-white rounded-[24px] p-6 shadow-sm border border-slate-200/50">
               <TimeTrendLineChart transactions={transactions} isModal />
@@ -2321,7 +2322,7 @@ const SpendingHeatmapCalendar = ({ transactions }) => {
 };
 
 // Custom Report Builder Component
-const CustomReportBuilder = ({ transactions }) => {
+const CustomReportBuilder = ({ transactions, onClose }) => {
   const [dateRange, setDateRange] = useState({ start: null, end: null });
   const [selectedCategories, setSelectedCategories] = useState([]);
   const [isExporting, setIsExporting] = useState(false);
@@ -2601,11 +2602,14 @@ const CustomReportBuilder = ({ transactions }) => {
     <div className="relative rounded-2xl overflow-hidden bg-white border border-slate-100 shadow-sm">
 
       <Card className="relative z-10 bg-transparent shadow-none border-0">
-        <CardHeader>
+        <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
           <CardTitle className="flex items-center gap-2 text-lg font-bold text-gray-900">
             <FileDown className="w-5 h-5 text-gray-700" />
             Custom Report Builder
           </CardTitle>
+          <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full hover:bg-slate-100 -mr-2" onClick={onClose}>
+            <X className="w-4 h-4 text-slate-500" />
+          </Button>
         </CardHeader>
         <CardContent>
           <div className="space-y-4">
@@ -3679,8 +3683,8 @@ const ScatterInsightsCard = ({ transactions }) => {
 
       {/* Report Builder Dialog */}
       <Dialog open={showReportBuilder} onOpenChange={setShowReportBuilder}>
-        <DialogContent className="sm:max-w-2xl bg-white/95 backdrop-blur-2xl border-white/40 shadow-2xl rounded-[32px] p-0 overflow-hidden">
-          <CustomReportBuilder transactions={transactions} />
+        <DialogContent className="sm:max-w-2xl bg-white/95 backdrop-blur-2xl border-white/40 shadow-2xl rounded-[32px] p-0 overflow-hidden [&>button]:hidden">
+          <CustomReportBuilder transactions={transactions} onClose={() => setShowReportBuilder(false)} />
         </DialogContent>
       </Dialog>
 
@@ -3689,7 +3693,7 @@ const ScatterInsightsCard = ({ transactions }) => {
         <DialogContent className="sm:max-w-3xl max-h-[85vh] overflow-hidden flex flex-col p-6 rounded-[32px]">
           <DialogHeader className="mb-4">
             <DialogTitle className="text-xl font-black text-slate-900">All Spending Locations</DialogTitle>
-            <DialogDescription className="text-xs font-bold text-slate-500 uppercase">Analysis of all merchants and frequencies</DialogDescription>
+
           </DialogHeader>
           <div className="flex-1 overflow-y-auto pr-2">
             <MerchantAnalysis transactions={transactions} standalone={true} />
@@ -4195,11 +4199,11 @@ export default function AnalyticsV2() {
   }
 
   return (
-    <PageWrapper title="Analytics" wrapperClassName="bg-[#F5F5FA] px-6 pt-6 pb-12" contentClassName="space-y-6 w-full">
+    <PageWrapper title="Analytics" wrapperClassName="bg-[#F5F5FA] px-6 pt-6 pb-10" contentClassName="space-y-6 w-full">
       {/* Page Header */}
-      <div className="-mt-2 mb-2 pb-3 border-b border-slate-200 -mx-6 px-6">
+      <div className="-mt-3 mb-2 pb-3 border-b border-gray-300 -mx-6 px-6">
         <h1 className="text-lg font-bold text-gray-900 mb-1">Analytics</h1>
-        <p className="text-gray-600 text-sm mb-0">
+        <p className="text-[13.5px] text-gray-600 font-medium leading-tight">
           Deep dive into spending patterns, trends, and financial behavior
         </p>
       </div>

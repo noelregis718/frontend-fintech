@@ -364,9 +364,9 @@ export default function SignUp() {
             {/* Key Features/Benefits */}
             <div className="space-y-4 mb-8">
               {/* Bank-Level Security */}
-              <div className="flex items-start space-x-3">
-                <div className="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center flex-shrink-0 group cursor-pointer transition-all duration-300 hover:scale-110 hover:shadow-lg hover:shadow-slate-200/50 hover:bg-slate-200">
-                  <Shield className="w-5 h-5 text-slate-600 group-hover:text-slate-800 transition-all duration-300 group-hover:animate-pulse" />
+              <div className="flex items-center space-x-3">
+                <div className="flex-shrink-0">
+                  <div className="w-1.5 h-1.5 rounded-full bg-slate-400" />
                 </div>
                 <div>
                   <p className="text-base text-gray-900 font-medium">Bank-Level Security</p>
@@ -375,9 +375,9 @@ export default function SignUp() {
               </div>
 
               {/* Non-Custodial */}
-              <div className="flex items-start space-x-3">
-                <div className="w-10 h-10 bg-slate-100 rounded-full flex items-center justify-center flex-shrink-0 group cursor-pointer transition-all duration-300 hover:scale-110 hover:shadow-lg hover:shadow-slate-200/50 hover:bg-slate-200">
-                  <Lock className="w-5 h-5 text-slate-600 group-hover:text-slate-800 transition-all duration-300 group-hover:animate-pulse" />
+              <div className="flex items-center space-x-3">
+                <div className="flex-shrink-0">
+                  <div className="w-1.5 h-1.5 rounded-full bg-slate-400" />
                 </div>
                 <div>
                   <p className="text-base text-gray-900 font-medium">Non-Custodial</p>

@@ -16,7 +16,9 @@ import {
   Crown,
   ChevronDown,
   ChevronUp,
-  Minus
+  Minus,
+  ArrowUpRight,
+  Check
 } from 'lucide-react';
 import { Navbar1 } from '../components/ui/navbar-1';
 import Footer7 from '../components/ui/footer-7';
@@ -101,7 +103,7 @@ export default function Pricing() {
             {/* Top Banner */}
             <div className="text-center mb-6 lg:mx-12">
               <div className="inline-flex items-center space-x-2 bg-purple-50 text-purple-700 px-5 py-2.5 rounded-full mb-8 transition-all duration-300 hover:bg-purple-100 hover:shadow-lg hover:-translate-y-0.5 cursor-pointer">
-                <Zap className="w-5 h-5" />
+
                 <span className="font-medium">14-day free trial on all paid plans</span>
               </div>
             </div>
@@ -149,18 +151,18 @@ export default function Pricing() {
             <div className="grid md:grid-cols-3 gap-6 mb-16 lg:mx-12">
               {/* Free Plan */}
               <div className="bg-white rounded-2xl p-6 shadow-lg border border-gray-200">
-                <div className="text-center mb-6">
-                  <div className="w-12 h-12 bg-blue-600 rounded-xl flex items-center justify-center mx-auto mb-3">
-                    <Zap className="w-6 h-6 text-white" />
+                <div className="text-left mb-6">
+                  <h3 className="text-2xl font-bold text-gray-900 mb-2">Free</h3>
+                  <div className="text-4xl font-bold text-gray-900 mb-4">
+                    $0<span className="text-xl text-gray-500 font-normal">/month</span>
                   </div>
-                  <h3 className="text-xl font-bold text-gray-900 mb-2">Free</h3>
-                  <p className="text-gray-600 mb-4">Perfect for getting started with your financial journey.</p>
-                  <div className="text-3xl font-bold text-gray-900 mb-5">Free</div>
+                  <p className="text-gray-600 mb-6">Perfect for getting started with your financial journey.</p>
                   <button
                     onClick={() => navigate('/signup')}
-                    className="w-full px-5 py-2.5 bg-gray-100 text-gray-700 rounded-xl font-semibold hover:bg-gray-200 transition-colors"
+                    className="w-full py-3 border border-gray-200 rounded-lg text-gray-900 font-medium hover:border-gray-400 transition-colors flex items-center justify-center space-x-2 bg-white group"
                   >
-                    Get Started Free
+                    <span>Get Started</span>
+                    <ArrowUpRight className="w-4 h-4 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 transition-transform" />
                   </button>
                 </div>
 
@@ -168,32 +170,32 @@ export default function Pricing() {
                   <div>
                     <h4 className="font-bold text-gray-900 mb-3">What's included:</h4>
                     <ul className="space-y-2">
-                      <li className="flex items-center space-x-3">
-                        <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                      <li className="flex items-start space-x-3">
+                        <Check className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
                         <span className="text-gray-700">Connect 2 bank accounts</span>
                       </li>
-                      <li className="flex items-center space-x-3">
-                        <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                      <li className="flex items-start space-x-3">
+                        <Check className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
                         <span className="text-gray-700">Basic AI financial insights</span>
                       </li>
-                      <li className="flex items-center space-x-3">
-                        <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                      <li className="flex items-start space-x-3">
+                        <Check className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
                         <span className="text-gray-700">Goal tracking (up to 3 goals)</span>
                       </li>
-                      <li className="flex items-center space-x-3">
-                        <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                      <li className="flex items-start space-x-3">
+                        <Check className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
                         <span className="text-gray-700">Monthly spending reports</span>
                       </li>
-                      <li className="flex items-center space-x-3">
-                        <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                      <li className="flex items-start space-x-3">
+                        <Check className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
                         <span className="text-gray-700">Basic Split Engine</span>
                       </li>
-                      <li className="flex items-center space-x-3">
-                        <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                      <li className="flex items-start space-x-3">
+                        <Check className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
                         <span className="text-gray-700">Mobile app access</span>
                       </li>
-                      <li className="flex items-center space-x-3">
-                        <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                      <li className="flex items-start space-x-3">
+                        <Check className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
                         <span className="text-gray-700">Email support</span>
                       </li>
                     </ul>
@@ -228,76 +230,74 @@ export default function Pricing() {
                   </div>
                 </div>
 
-                <div className="text-center mb-6">
-                  <div className="w-12 h-12 bg-purple-600 rounded-xl flex items-center justify-center mx-auto mb-3">
-                    <Star className="w-6 h-6 text-white" />
-                  </div>
-                  <h3 className="text-xl font-bold text-gray-900 mb-2">Pro</h3>
-                  <p className="text-gray-600 mb-4">Advanced tools for serious savers and investors.</p>
-                  <div className="mb-6">
-                    <div className="text-3xl font-bold text-gray-900">
-                      ${billingPeriod === 'annual' ? '99' : '9.99'}{billingPeriod === 'annual' ? '/year' : '/month'}
+                <div className="text-left mb-6">
+                  <h3 className="text-2xl font-bold text-gray-900 mb-2">Pro</h3>
+                  <div className="mb-4">
+                    <div className="text-4xl font-bold text-gray-900">
+                      ${billingPeriod === 'annual' ? '99' : '9.99'}<span className="text-xl text-gray-500 font-normal">{billingPeriod === 'annual' ? '/year' : '/month'}</span>
                     </div>
                     {billingPeriod === 'annual' && (
-                      <div className="flex items-center justify-center space-x-2 mt-2">
-                        <span className="text-base text-gray-500 line-through">$119.88/year</span>
-                        <span className="text-xs text-green-600 font-medium">Save 17%</span>
+                      <div className="flex items-center space-x-2 mt-1">
+                        <span className="text-sm text-gray-500 line-through">$119.88</span>
+                        <span className="text-sm text-green-600 font-medium">Save 17%</span>
                       </div>
                     )}
                   </div>
+                  <p className="text-gray-600 mb-6">Advanced tools for serious savers and investors.</p>
                   <button
                     onClick={() => navigate('/signup')}
-                    className="w-full px-5 py-2.5 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-xl font-semibold hover:from-purple-700 hover:to-purple-900 transition-all"
+                    className="w-full py-3 border border-gray-200 rounded-lg text-gray-900 font-medium hover:border-gray-400 transition-colors flex items-center justify-center space-x-2 bg-white group"
                   >
-                    Start Pro Trial
+                    <span>Start Pro Trial</span>
+                    <ArrowUpRight className="w-4 h-4 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 transition-transform" />
                   </button>
                 </div>
 
                 <div>
                   <h4 className="font-bold text-gray-900 mb-3">What's included:</h4>
                   <ul className="space-y-2">
-                    <li className="flex items-center space-x-3">
-                      <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                    <li className="flex items-start space-x-3">
+                      <Check className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
                       <span className="text-gray-700">Connect 5+ accounts</span>
                     </li>
-                    <li className="flex items-center space-x-3">
-                      <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                    <li className="flex items-start space-x-3">
+                      <Check className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
                       <span className="text-gray-700">Advanced AI personal CFO</span>
                     </li>
-                    <li className="flex items-center space-x-3">
-                      <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                    <li className="flex items-start space-x-3">
+                      <Check className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
                       <span className="text-gray-700">10+ goals & buckets</span>
                     </li>
-                    <li className="flex items-center space-x-3">
-                      <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                    <li className="flex items-start space-x-3">
+                      <Check className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
                       <span className="text-gray-700">Real-time spending alerts</span>
                     </li>
-                    <li className="flex items-center space-x-3">
-                      <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                    <li className="flex items-start space-x-3">
+                      <Check className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
                       <span className="text-gray-700">Advanced Split Engine</span>
                     </li>
-                    <li className="flex items-center space-x-3">
-                      <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                    <li className="flex items-start space-x-3">
+                      <Check className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
                       <span className="text-gray-700">Investment tracking & recommendations</span>
                     </li>
-                    <li className="flex items-center space-x-3">
-                      <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                    <li className="flex items-start space-x-3">
+                      <Check className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
                       <span className="text-gray-700">Bill negotiation service</span>
                     </li>
-                    <li className="flex items-center space-x-3">
-                      <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                    <li className="flex items-start space-x-3">
+                      <Check className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
                       <span className="text-gray-700">Receipt scanning & categorization</span>
                     </li>
-                    <li className="flex items-center space-x-3">
-                      <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                    <li className="flex items-start space-x-3">
+                      <Check className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
                       <span className="text-gray-700">Custom financial reports</span>
                     </li>
-                    <li className="flex items-center space-x-3">
-                      <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                    <li className="flex items-start space-x-3">
+                      <Check className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
                       <span className="text-gray-700">Priority email & chat support</span>
                     </li>
-                    <li className="flex items-center space-x-3">
-                      <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                    <li className="flex items-start space-x-3">
+                      <Check className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
                       <span className="text-gray-700">Early access to new features</span>
                     </li>
                   </ul>
@@ -306,72 +306,70 @@ export default function Pricing() {
 
               {/* Premium Plan */}
               <div className="bg-white rounded-2xl p-6 shadow-lg border border-gray-200">
-                <div className="text-center mb-6">
-                  <div className="w-12 h-12 bg-orange-600 rounded-xl flex items-center justify-center mx-auto mb-3">
-                    <Crown className="w-6 h-6 text-white" />
-                  </div>
-                  <h3 className="text-xl font-bold text-gray-900 mb-2">Premium</h3>
-                  <p className="text-gray-600 mb-4">Complete financial operating system for power users.</p>
-                  <div className="mb-6">
-                    <div className="text-3xl font-bold text-gray-900">
-                      ${billingPeriod === 'annual' ? '199' : '19.99'}{billingPeriod === 'annual' ? '/year' : '/month'}
+                <div className="text-left mb-6">
+                  <h3 className="text-2xl font-bold text-gray-900 mb-2">Premium</h3>
+                  <div className="mb-4">
+                    <div className="text-4xl font-bold text-gray-900">
+                      ${billingPeriod === 'annual' ? '199' : '19.99'}<span className="text-xl text-gray-500 font-normal">{billingPeriod === 'annual' ? '/year' : '/month'}</span>
                     </div>
                     {billingPeriod === 'annual' && (
-                      <div className="flex items-center justify-center space-x-2 mt-2">
-                        <span className="text-base text-gray-500 line-through">$239.88/year</span>
-                        <span className="text-xs text-green-600 font-medium">Save 17%</span>
+                      <div className="flex items-center space-x-2 mt-1">
+                        <span className="text-sm text-gray-500 line-through">$239.88</span>
+                        <span className="text-sm text-green-600 font-medium">Save 17%</span>
                       </div>
                     )}
                   </div>
+                  <p className="text-gray-600 mb-6">Complete financial operating system for power users.</p>
                   <button
                     onClick={() => navigate('/signup')}
-                    className="w-full px-5 py-2.5 bg-gray-100 text-gray-700 rounded-xl font-semibold hover:bg-gray-200 transition-colors"
+                    className="w-full py-3 border border-gray-200 rounded-lg text-gray-900 font-medium hover:border-gray-400 transition-colors flex items-center justify-center space-x-2 bg-white group"
                   >
-                    Go Premium
+                    <span>Go Premium</span>
+                    <ArrowUpRight className="w-4 h-4 group-hover:-translate-y-0.5 group-hover:translate-x-0.5 transition-transform" />
                   </button>
                 </div>
 
                 <div>
                   <h4 className="font-bold text-gray-900 mb-3">What's included:</h4>
                   <ul className="space-y-2">
-                    <li className="flex items-center space-x-3">
-                      <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                    <li className="flex items-start space-x-3">
+                      <Check className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
                       <span className="text-gray-700">Everything in Pro</span>
                     </li>
-                    <li className="flex items-center space-x-3">
-                      <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                    <li className="flex items-start space-x-3">
+                      <Check className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
                       <span className="text-gray-700">Tax optimization strategies</span>
                     </li>
-                    <li className="flex items-center space-x-3">
-                      <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                    <li className="flex items-start space-x-3">
+                      <Check className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
                       <span className="text-gray-700">Dedicated financial advisor access</span>
                     </li>
-                    <li className="flex items-center space-x-3">
-                      <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                    <li className="flex items-start space-x-3">
+                      <Check className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
                       <span className="text-gray-700">Custom investment portfolios</span>
                     </li>
-                    <li className="flex items-center space-x-3">
-                      <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                    <li className="flex items-start space-x-3">
+                      <Check className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
                       <span className="text-gray-700">Advanced market insights</span>
                     </li>
-                    <li className="flex items-center space-x-3">
-                      <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                    <li className="flex items-start space-x-3">
+                      <Check className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
                       <span className="text-gray-700">White-glove onboarding</span>
                     </li>
-                    <li className="flex items-center space-x-3">
-                      <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                    <li className="flex items-start space-x-3">
+                      <Check className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
                       <span className="text-gray-700">Custom integrations</span>
                     </li>
-                    <li className="flex items-center space-x-3">
-                      <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                    <li className="flex items-start space-x-3">
+                      <Check className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
                       <span className="text-gray-700">Advanced security features</span>
                     </li>
-                    <li className="flex items-center space-x-3">
-                      <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                    <li className="flex items-start space-x-3">
+                      <Check className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
                       <span className="text-gray-700">Phone support</span>
                     </li>
-                    <li className="flex items-center space-x-3">
-                      <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
+                    <li className="flex items-start space-x-3">
+                      <Check className="w-5 h-5 text-gray-500 flex-shrink-0 mt-0.5" />
                       <span className="text-gray-700">Quarterly financial reviews</span>
                     </li>
                   </ul>

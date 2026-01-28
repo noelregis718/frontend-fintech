@@ -1178,11 +1178,11 @@ export default function ReceiptsPage() {
   };
 
   return (
-    <PageWrapper wrapperClassName="bg-[#F5F5FA] px-6 pt-6 pb-12" contentClassName="space-y-6 w-full">
+    <PageWrapper wrapperClassName="bg-[#F5F5FA] px-6 pt-6 pb-8" contentClassName="space-y-4 w-full">
       {/* Page Header */}
-      <div className="-mt-2 mb-2 pb-3 border-b border-slate-200 -mx-6 px-6">
+      <div className="-mt-3 mb-0 pb-3 border-b border-gray-300 -mx-6 px-6">
         <h1 className="text-slate-900 text-[18.5px] font-black tracking-tight mb-1">Receipt Capture</h1>
-        <p className="text-[13px] text-slate-500 font-medium tracking-tight">
+        <p className="text-[13.5px] text-gray-600 font-medium leading-tight">
           Upload and manage your receipts with AI-powered extraction
         </p>
       </div>

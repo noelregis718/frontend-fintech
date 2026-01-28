@@ -7,16 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
 import { Badge } from '../ui/badge';
 import {
   X,
-  Clock,
-  DollarSign,
-  TrendingUp,
-  TrendingDown,
-  Plus,
-  Minus,
-  Target,
-  Calendar,
-  AlertTriangle,
-  CheckCircle
+  AlertTriangle
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { toast } from 'react-hot-toast';
@@ -88,18 +79,6 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
     }
   };
 
-  const getActionIcon = (action) => {
-    switch (action) {
-      case 'contribution_made':
-        return <Plus className="w-4 h-4 text-slate-900" />;
-      case 'withdrawal_made':
-        return <Minus className="w-4 h-4 text-slate-900" />;
-      case 'goal_created':
-        return <Target className="w-4 h-4 text-slate-900" />;
-      default:
-        return <Clock className="w-4 h-4 text-slate-500" />;
-    }
-  };
 
   const getActionColor = (action) => {
     return 'bg-white text-slate-700 border-slate-200';
@@ -140,9 +119,6 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
           <div className="p-6 border-b border-gray-200">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-white border border-slate-200 rounded-lg flex items-center justify-center">
-                  <Clock className="w-5 h-5 text-slate-900" />
-                </div>
                 <div>
                   <h2 className="text-xl font-bold text-gray-900">Progress History</h2>
                   <p className="text-sm text-gray-600">Track all your savings goal activities</p>
@@ -191,7 +167,6 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
                 {analyticsData && (
                   <div className="space-y-6">
                     <div className="flex items-center gap-2 mb-4">
-                      <TrendingUp className="w-5 h-5 text-blue-600" />
                       <h3 className="text-lg font-semibold text-gray-900">Savings Analytics</h3>
                     </div>
 
@@ -203,7 +178,6 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
                             <p className="text-sm text-gray-600">Total Goals</p>
                             <p className="text-2xl font-bold text-blue-600">{analyticsData.totalGoals}</p>
                           </div>
-                          <Target className="w-8 h-8 text-blue-500" />
                         </div>
                       </Card>
 
@@ -213,7 +187,6 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
                             <p className="text-sm text-gray-600">Active Goals</p>
                             <p className="text-2xl font-bold text-green-600">{analyticsData.activeGoals}</p>
                           </div>
-                          <CheckCircle className="w-8 h-8 text-green-500" />
                         </div>
                       </Card>
 
@@ -223,7 +196,6 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
                             <p className="text-sm text-gray-600">Total Saved</p>
                             <p className="text-2xl font-bold text-purple-600">${analyticsData.totalCurrentAmount?.toLocaleString() || 0}</p>
                           </div>
-                          <DollarSign className="w-8 h-8 text-purple-500" />
                         </div>
                       </Card>
 
@@ -233,7 +205,6 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
                             <p className="text-sm text-gray-600">Target Amount</p>
                             <p className="text-2xl font-bold text-orange-600">${analyticsData.totalTargetAmount?.toLocaleString() || 0}</p>
                           </div>
-                          <Target className="w-8 h-8 text-orange-500" />
                         </div>
                       </Card>
                     </div>
@@ -242,7 +213,6 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                       <Card className="p-6">
                         <h4 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                          <TrendingUp className="w-4 h-4 text-blue-600" />
                           Overall Progress
                         </h4>
                         <div className="space-y-4">
@@ -273,7 +243,6 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
 
                       <Card className="p-6">
                         <h4 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                          <Calendar className="w-4 h-4 text-green-600" />
                           Priority Breakdown
                         </h4>
                         <div className="space-y-3">
@@ -296,7 +265,6 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
                     {analyticsData.categoryBreakdown && Object.keys(analyticsData.categoryBreakdown).length > 0 && (
                       <Card className="p-6">
                         <h4 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                          <Target className="w-4 h-4 text-purple-600" />
                           Category Breakdown
                         </h4>
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -332,16 +300,12 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
                     {analyticsData.upcomingTargetDates && analyticsData.upcomingTargetDates.length > 0 && (
                       <Card className="p-6">
                         <h4 className="font-semibold text-gray-900 mb-4 flex items-center gap-2">
-                          <Calendar className="w-4 h-4 text-orange-600" />
                           Upcoming Target Dates
                         </h4>
                         <div className="space-y-3">
                           {analyticsData.upcomingTargetDates.map((goal) => (
                             <div key={goal.id} className="flex items-center justify-between p-3 bg-orange-50 rounded-lg">
                               <div className="flex items-center gap-3">
-                                <div className="w-8 h-8 bg-orange-100 rounded-lg flex items-center justify-center">
-                                  <Calendar className="w-4 h-4 text-orange-600" />
-                                </div>
                                 <div>
                                   <p className="font-medium text-gray-900">{goal.title}</p>
                                   <p className="text-sm text-gray-600">
@@ -367,9 +331,6 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
                     <CardHeader className="pb-3">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
-                          <div className="w-8 h-8 bg-white border border-slate-200 rounded-lg flex items-center justify-center">
-                            <Target className="w-4 h-4 text-slate-900" />
-                          </div>
                           <div>
                             <CardTitle className="text-lg">{goal.title}</CardTitle>
                             <p className="text-sm text-gray-600">{goal.description}</p>
@@ -385,9 +346,6 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
                         <div className="space-y-3">
                           {history.map((entry, index) => (
                             <div key={index} className="flex items-start gap-3 p-3 bg-white border border-slate-100 rounded-lg">
-                              <div className="flex-shrink-0 mt-1">
-                                {getActionIcon(entry.action)}
-                              </div>
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center justify-between mb-1">
                                   <Badge className={`text-xs ${getActionColor(entry.action)}`}>
@@ -434,7 +392,6 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
                         </div>
                       ) : (
                         <div className="text-center py-6 text-gray-500">
-                          <Clock className="w-8 h-8 mx-auto mb-2 text-gray-400" />
                           <p>No activities recorded for this goal yet.</p>
                         </div>
                       )}
@@ -444,7 +401,6 @@ export default function ProgressHistoryModal({ isOpen, onClose }) {
               </div>
             ) : (
               <div className="text-center py-12">
-                <Target className="w-12 h-12 text-gray-400 mx-auto mb-4" />
                 <p className="text-gray-600 mb-4">No goals found</p>
                 <p className="text-sm text-gray-500">Create your first savings goal to start tracking progress.</p>
               </div>

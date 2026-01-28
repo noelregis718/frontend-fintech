@@ -40,7 +40,7 @@ const Footer7 = ({
     { icon: <FaTwitter className="size-5" />, href: "https://x.com/AnkFin_?s=20", label: "Twitter" },
     { icon: <FaLinkedin className="size-5" />, href: "https://www.linkedin.com/company/ankfin/", label: "LinkedIn" },
   ],
-  copyright = "© 2025 AnkFin. All rights reserved.",
+  copyright = "© 2026 AnkFin. All rights reserved.",
   legalLinks = [
     { name: "Terms and Conditions", href: "/terms" },
     { name: "Privacy Policy", href: "/privacy" },

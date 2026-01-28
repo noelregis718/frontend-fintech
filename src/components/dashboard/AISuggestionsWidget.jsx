@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { createPortal } from 'react-dom';
-import { Bot, X, Target, DollarSign, TrendingUp, Home, Plane, Shield, PiggyBank, Lightbulb, ChevronRight, Sparkles, GripVertical } from 'lucide-react';
+import { X } from 'lucide-react';
 import { SavingsGoalService } from '../../services/api/savingsGoalService';
 import { Button } from '../ui/button';
 import { Card, CardContent } from '../ui/card';
 import { Badge } from '../ui/badge';
 import { toast } from 'react-hot-toast';
 import DatePicker from '../ui/datePicker';
+import ModernDropdown from '../ui/modernDropdown';
 
 const AISuggestionsWidget = ({ onGoalCreated }) => {
   const [isOpen, setIsOpen] = useState(false);
@@ -93,18 +94,18 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
       console.log('🎯 Goal data to send:', goalData);
       const response = await SavingsGoalService.createGoal(goalData);
       console.log('🎯 Create goal response:', response);
-      
+
       if (response.success) {
         toast.success(response.message || 'Goal created successfully from AI suggestion!');
         setShowCreateForm(false);
         setSelectedSuggestion(null);
         setFormData({});
-        
+
         // Call the callback to refresh analytics data
         if (onGoalCreated) {
           onGoalCreated();
         }
-        
+
         // Refresh the page to update the three summary boxes
         window.location.reload();
       } else {
@@ -131,14 +132,14 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
   // Handle mouse move for dragging
   const handleMouseMove = (e) => {
     if (!isDragging) return;
-    
+
     const newX = e.clientX - dragStart.x;
     const newY = e.clientY - dragStart.y;
-    
+
     // Keep widget within viewport bounds
     const maxX = window.innerWidth - 400; // Widget width
     const maxY = window.innerHeight - 300; // Widget height
-    
+
     setPosition({
       x: Math.max(0, Math.min(newX, maxX)),
       y: Math.max(0, Math.min(newY, maxY))
@@ -154,11 +155,11 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
   const handleModalMouseDown = (e) => {
     // Only allow dragging from header, not content
     if (e.target.closest('.modal-content') || e.target.closest('button')) return;
-    
+
     e.preventDefault();
     e.stopPropagation();
     setIsModalDragging(true);
-    
+
     setModalDragStart({
       x: e.clientX - modalPosition.x,
       y: e.clientY - modalPosition.y
@@ -168,17 +169,17 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
   // Handle modal mouse move for dragging
   const handleModalMouseMove = (e) => {
     if (!isModalDragging) return;
-    
+
     e.preventDefault();
     const newX = e.clientX - modalDragStart.x;
     const newY = e.clientY - modalDragStart.y;
-    
+
     // Keep modal within viewport bounds
     const modalWidth = Math.min(900, window.innerWidth * 0.9);
     const modalHeight = Math.min(800, window.innerHeight * 0.85);
     const maxX = Math.max(0, window.innerWidth - modalWidth);
     const maxY = Math.max(0, window.innerHeight - modalHeight);
-    
+
     setModalPosition({
       x: Math.max(0, Math.min(newX, maxX)),
       y: Math.max(0, Math.min(newY, maxY))
@@ -239,18 +240,6 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
     };
   };
 
-  // Get icon for category
-  const getCategoryIcon = (category) => {
-    const icons = {
-      emergency: Shield,
-      retirement: PiggyBank,
-      home: Home,
-      investment: TrendingUp,
-      vacation: Plane,
-      general: DollarSign
-    };
-    return icons[category] || Target;
-  };
 
   // Get color for priority
   const getPriorityColor = (priority) => {
@@ -272,6 +261,27 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
     return labels[priority] || 'Medium Priority';
   };
 
+  const sourceOptions = [
+    { value: 'checking', label: 'Checking Account' },
+    { value: 'savings', label: 'Savings Account' },
+    { value: 'investment', label: 'Investment Account' }
+  ];
+
+  const priorityOptions = [
+    { value: 'low', label: 'Low Priority' },
+    { value: 'medium', label: 'Medium Priority' },
+    { value: 'high', label: 'High Priority' }
+  ];
+
+  const categoryOptions = [
+    { value: 'emergency', label: 'Emergency Fund' },
+    { value: 'retirement', label: 'Retirement' },
+    { value: 'home', label: 'Home Down Payment' },
+    { value: 'investment', label: 'Investment' },
+    { value: 'vacation', label: 'Vacation' },
+    { value: 'general', label: 'General Savings' }
+  ];
+
   return (
     <>
       {/* Floating AI Button */}
@@ -292,7 +302,7 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
           className="w-14 h-14 rounded-full bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 shadow-lg hover:shadow-xl transition-all duration-200"
           size="icon"
         >
-          <Bot className="w-6 h-6 text-white" />
+          <span className="text-white font-black text-sm">AI</span>
         </Button>
       </motion.div>
 
@@ -339,23 +349,18 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header - Draggable */}
-              <div 
-                className={`bg-white border-b border-gray-200 text-gray-900 p-4 cursor-grab active:cursor-grabbing transition-all duration-200 ${
-                  isModalDragging ? 'shadow-md scale-[1.01]' : 'hover:shadow-sm'
-                }`}
+              <div
+                className={`bg-white border-b border-gray-200 text-gray-900 p-4 cursor-grab active:cursor-grabbing transition-all duration-200 ${isModalDragging ? 'shadow-md scale-[1.01]' : 'hover:shadow-sm'
+                  }`}
                 onMouseDown={handleModalMouseDown}
               >
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 bg-gray-100 rounded-lg flex items-center justify-center">
-                      <Bot className="w-5 h-5 text-gray-700" />
-                    </div>
                     <div className="flex items-center gap-2">
                       <div>
                         <h3 className="font-semibold text-lg">AI Suggestions</h3>
                         <p className="text-sm text-gray-500">Personalized goal recommendations</p>
                       </div>
-                      <GripVertical className="w-4 h-4 text-gray-400 opacity-60" />
                     </div>
                   </div>
                   <Button
@@ -388,12 +393,10 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
                 )}
 
                 {!loading && !error && !suggestions && (
-                    <div className="text-center py-8">
-                    <Sparkles className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+                  <div className="text-center py-8">
                     <h4 className="font-semibold text-gray-900 mb-2">Get AI-Powered Suggestions</h4>
                     <p className="text-gray-600 mb-4">Let our AI analyze your financial situation and suggest personalized savings goals.</p>
                     <Button onClick={fetchSuggestions} className="bg-gray-900 hover:bg-gray-800 text-white" disabled={loading}>
-                      <Lightbulb className="w-4 h-4 mr-2" />
                       Get Suggestions
                     </Button>
                   </div>
@@ -406,7 +409,6 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
                     {suggestions.contextUsed && (
                       <div className="bg-gray-50 rounded-lg p-3 mb-4">
                         <div className="flex items-center gap-2 text-sm text-gray-600">
-                          <Target className="w-4 h-4" />
                           <span>Analyzed {suggestions.contextUsed.goalsAnalyzed} goals</span>
                           {suggestions.contextUsed.transactionsAnalyzed > 0 && (
                             <span>• {suggestions.contextUsed.transactionsAnalyzed} transactions</span>
@@ -418,7 +420,6 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
                     {/* Suggestions */}
                     <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                       {suggestions.suggestions?.suggestions?.map((suggestion, index) => {
-                        const IconComponent = getCategoryIcon(suggestion.category);
                         return (
                           <Card key={index} className="border border-gray-200 hover:border-gray-300 transition-all duration-200 hover:shadow-lg bg-white">
                             <CardContent className="p-6">
@@ -426,9 +427,6 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
                                 {/* Header with Icon and Priority */}
                                 <div className="flex items-start justify-between">
                                   <div className="flex items-center gap-3">
-                                    <div className="w-12 h-12 bg-gray-100 rounded-xl flex items-center justify-center flex-shrink-0">
-                                      <IconComponent className="w-6 h-6 text-gray-700" />
-                                    </div>
                                     <div>
                                       <h4 className="font-bold text-lg text-gray-900">{suggestion.title}</h4>
                                       <p className="text-sm text-gray-500 capitalize">{suggestion.category} Goal</p>
@@ -452,11 +450,10 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
                                       ${suggestion.recommendedAmount?.toLocaleString()}
                                     </div>
                                   </div>
-                                  <Button 
+                                  <Button
                                     onClick={() => handleCreateGoal(suggestion)}
                                     className="bg-gray-100 hover:bg-gray-200 text-gray-800 border border-gray-300 px-6 py-2"
                                   >
-                                    <ChevronRight className="w-4 h-4 mr-2" />
                                     Create Goal
                                   </Button>
                                 </div>
@@ -469,13 +466,12 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
 
                     {/* Refresh Button */}
                     <div className="pt-4 border-t border-gray-200">
-                      <Button 
-                        onClick={fetchSuggestions} 
-                        variant="outline" 
+                      <Button
+                        onClick={fetchSuggestions}
+                        variant="outline"
                         className="w-full border-gray-300 text-gray-800 hover:bg-gray-100"
                         disabled={loading}
                       >
-                        <Sparkles className="w-4 h-4 mr-2" />
                         Refresh Suggestions
                       </Button>
                     </div>
@@ -489,10 +485,10 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
       )}
 
       {/* Create Goal Form Modal */}
-      <AnimatePresence>
-        {showCreateForm && selectedSuggestion && (
+      {showCreateForm && selectedSuggestion && createPortal(
+        <AnimatePresence>
           <motion.div
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60"
+            className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -509,9 +505,6 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
               <div className="bg-gradient-to-r from-purple-600 to-blue-600 text-white p-6">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-white/20 rounded-lg flex items-center justify-center">
-                      <Target className="w-5 h-5" />
-                    </div>
                     <div>
                       <h3 className="font-bold text-xl">Create Goal from AI Suggestion</h3>
                       <p className="text-purple-100">Pre-filled with AI recommendation</p>
@@ -530,7 +523,7 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
 
               {/* Form Content */}
               <div className="p-6 max-h-[70vh] overflow-y-auto">
-                <div className="space-y-6">
+                <div className="space-y-6 pb-40">
                   {/* Pre-filled Goal Details */}
                   <div className="bg-purple-50 rounded-lg p-4">
                     <h4 className="font-semibold text-purple-900 mb-2">AI Suggestion Details</h4>
@@ -561,8 +554,8 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
                       <input
                         type="text"
                         value={formData.title || ''}
-                        onChange={(e) => setFormData({...formData, title: e.target.value})}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                        onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                        className="w-full h-12 px-4 border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200"
                         placeholder="Enter goal title"
                       />
                     </div>
@@ -571,9 +564,9 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
                       <label className="block text-sm font-medium text-gray-700 mb-2">Description</label>
                       <textarea
                         value={formData.description || ''}
-                        onChange={(e) => setFormData({...formData, description: e.target.value})}
+                        onChange={(e) => setFormData({ ...formData, description: e.target.value })}
                         rows={3}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                        className="w-full px-4 py-3 border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200"
                         placeholder="Enter goal description"
                       />
                     </div>
@@ -584,8 +577,8 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
                         <input
                           type="number"
                           value={formData.target_amount || ''}
-                          onChange={(e) => setFormData({...formData, target_amount: e.target.value})}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                          onChange={(e) => setFormData({ ...formData, target_amount: e.target.value })}
+                          className="w-full h-12 px-4 border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200"
                           placeholder="Enter target amount"
                         />
                       </div>
@@ -594,8 +587,8 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
                         <input
                           type="number"
                           value={formData.current_amount || ''}
-                          onChange={(e) => setFormData({...formData, current_amount: e.target.value})}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                          onChange={(e) => setFormData({ ...formData, current_amount: e.target.value })}
+                          className="w-full h-12 px-4 border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200"
                           placeholder="Enter current amount"
                         />
                       </div>
@@ -607,22 +600,19 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
                         <input
                           type="number"
                           value={formData.monthly_contribution || ''}
-                          onChange={(e) => setFormData({...formData, monthly_contribution: e.target.value})}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                          onChange={(e) => setFormData({ ...formData, monthly_contribution: e.target.value })}
+                          className="w-full h-12 px-4 border border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200"
                           placeholder="Enter monthly contribution"
                         />
                       </div>
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-2">Contribution Source</label>
-                        <select
+                        <ModernDropdown
                           value={formData.contribution_source || 'checking'}
-                          onChange={(e) => setFormData({...formData, contribution_source: e.target.value})}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                        >
-                          <option value="checking">Checking Account</option>
-                          <option value="savings">Savings Account</option>
-                          <option value="investment">Investment Account</option>
-                        </select>
+                          onChange={(val) => setFormData({ ...formData, contribution_source: val })}
+                          options={sourceOptions}
+                          placeholder="Select source"
+                        />
                       </div>
                     </div>
 
@@ -631,39 +621,30 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
                         <label className="block text-sm font-medium text-gray-700 mb-2">Target Date</label>
                         <DatePicker
                           value={formData.target_date || ''}
-                          onChange={(val) => setFormData({...formData, target_date: val})}
+                          onChange={(val) => setFormData({ ...formData, target_date: val })}
                           placeholder="Select target date"
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                          triggerClassName="w-full h-12 border-gray-300 rounded-lg shadow-sm focus:ring-2 focus:ring-purple-500 focus:border-transparent transition-all duration-200"
                         />
                       </div>
                       <div>
                         <label className="block text-sm font-medium text-gray-700 mb-2">Priority</label>
-                        <select
+                        <ModernDropdown
                           value={formData.priority || 'medium'}
-                          onChange={(e) => setFormData({...formData, priority: e.target.value})}
-                          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                        >
-                          <option value="low">Low Priority</option>
-                          <option value="medium">Medium Priority</option>
-                          <option value="high">High Priority</option>
-                        </select>
+                          onChange={(val) => setFormData({ ...formData, priority: val })}
+                          options={priorityOptions}
+                          placeholder="Select priority"
+                        />
                       </div>
                     </div>
 
                     <div>
                       <label className="block text-sm font-medium text-gray-700 mb-2">Category</label>
-                      <select
+                      <ModernDropdown
                         value={formData.category || 'general'}
-                        onChange={(e) => setFormData({...formData, category: e.target.value})}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                      >
-                        <option value="emergency">Emergency Fund</option>
-                        <option value="retirement">Retirement</option>
-                        <option value="home">Home Down Payment</option>
-                        <option value="investment">Investment</option>
-                        <option value="vacation">Vacation</option>
-                        <option value="general">General Savings</option>
-                      </select>
+                        onChange={(val) => setFormData({ ...formData, category: val })}
+                        options={categoryOptions}
+                        placeholder="Select category"
+                      />
                     </div>
 
                     <div className="flex items-center space-x-2">
@@ -671,7 +652,7 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
                         type="checkbox"
                         id="auto_contribute"
                         checked={formData.auto_contribute || false}
-                        onChange={(e) => setFormData({...formData, auto_contribute: e.target.checked})}
+                        onChange={(e) => setFormData({ ...formData, auto_contribute: e.target.checked })}
                         className="w-4 h-4 text-purple-600 border-gray-300 rounded focus:ring-purple-500"
                       />
                       <label htmlFor="auto_contribute" className="text-sm font-medium text-gray-700">
@@ -701,8 +682,9 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
               </div>
             </motion.div>
           </motion.div>
-        )}
-      </AnimatePresence>
+        </AnimatePresence>,
+        document.body
+      )}
     </>
   );
 };

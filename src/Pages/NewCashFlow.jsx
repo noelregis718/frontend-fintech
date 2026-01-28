@@ -1693,10 +1693,10 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
         {/* Transaction Status Breakdown */}
         {transactionStatusData.totalCount > 0 && (
           <div className="pt-2 border-t border-white/40">
-            <div className="mb-1 text-[11px] font-black text-slate-900 tracking-tight px-1">
+            <div className="mb-4 text-sm font-black text-slate-900 tracking-tight px-1">
               Status Breakdown
             </div>
-            <div className="space-y-1">
+            <div className="space-y-2.5">
               {(() => {
                 const confirmedPct = transactionStatusData.totalCount > 0
                   ? Math.round((transactionStatusData.confirmedCount / transactionStatusData.totalCount) * 100)
@@ -1711,32 +1711,32 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
                 return (
                   <>
                     {/* Confirmed with amount */}
-                    <div className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-2 border border-white/20">
-                      <div className="flex items-center gap-2">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
-                        <span className="text-xs font-black text-slate-500 tracking-tight">Confirmed</span>
+                    <div className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-2.5 border border-white/20 shadow-sm">
+                      <div className="flex items-center gap-2.5">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                        <span className="text-sm font-black text-slate-500 tracking-tight">Confirmed</span>
                       </div>
-                      <span className="text-[11px] font-black text-slate-900 tabular-nums">
+                      <span className="text-sm font-black text-slate-900 tabular-nums">
                         {confirmedPct}% • {formatCurrency(transactionStatusData.confirmedAmount)}
                       </span>
                     </div>
                     {/* Rejected with amount */}
-                    <div className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-2 border border-white/20">
-                      <div className="flex items-center gap-2">
-                        <XCircle className="w-3.5 h-3.5 text-rose-500" />
-                        <span className="text-xs font-black text-slate-500 tracking-tight">Rejected</span>
+                    <div className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-2.5 border border-white/20 shadow-sm">
+                      <div className="flex items-center gap-2.5">
+                        <XCircle className="w-4 h-4 text-rose-500" />
+                        <span className="text-sm font-black text-slate-500 tracking-tight">Rejected</span>
                       </div>
-                      <span className="text-[11px] font-black text-slate-900 tabular-nums">
+                      <span className="text-sm font-black text-slate-900 tabular-nums">
                         {rejectedPct}% • {formatCurrency(transactionStatusData.rejectedAmount)}
                       </span>
                     </div>
                     {/* Pending */}
-                    <div className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-2 border border-white/20">
-                      <div className="flex items-center gap-2">
-                        <Clock className="w-3.5 h-3.5 text-amber-500" />
-                        <span className="text-xs font-black text-slate-500 tracking-tight">Pending</span>
+                    <div className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-2.5 border border-white/20 shadow-sm">
+                      <div className="flex items-center gap-2.5">
+                        <Clock className="w-4 h-4 text-amber-500" />
+                        <span className="text-sm font-black text-slate-500 tracking-tight">Pending</span>
                       </div>
-                      <span className="text-[11px] font-black text-slate-900 tabular-nums">
+                      <span className="text-sm font-black text-slate-900 tabular-nums">
                         {pendingPct}% ({transactionStatusData.pendingCount})
                       </span>
                     </div>
@@ -1765,15 +1765,15 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
                 const flexiblePct = Math.max(0, 100 - fixedPct);
                 return (
                   <>
-                    <div className="flex items-center justify-between bg-indigo-50/50 rounded-xl px-4 py-2 border border-indigo-100/50">
-                      <span className="text-xs font-black text-indigo-700 tracking-tight">Fixed (Commitments)</span>
-                      <span className="text-[11px] font-black text-slate-900 tabular-nums">
+                    <div className="flex items-center justify-between bg-indigo-50/50 rounded-xl px-4 py-2.5 border border-indigo-100/50 shadow-sm">
+                      <span className="text-sm font-black text-indigo-700 tracking-tight">Fixed (Commitments)</span>
+                      <span className="text-sm font-black text-slate-900 tabular-nums">
                         {fixedPct}% • {formatCurrency(categoryData.fixedExpenses)}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between bg-purple-50/50 rounded-xl px-4 py-2 border border-purple-100/50">
-                      <span className="text-xs font-black text-purple-700 tracking-tight">Flexible (Everyday)</span>
-                      <span className="text-[11px] font-black text-slate-900 tabular-nums">
+                    <div className="flex items-center justify-between bg-purple-50/50 rounded-xl px-4 py-2.5 border border-purple-100/50 shadow-sm">
+                      <span className="text-sm font-black text-purple-700 tracking-tight">Flexible (Everyday)</span>
+                      <span className="text-sm font-black text-slate-900 tabular-nums">
                         {flexiblePct}% • {formatCurrency(categoryData.flexibleExpenses)}
                       </span>
                     </div>
@@ -1919,15 +1919,15 @@ const ByCategory = ({ transactions = [] }) => {
         {/* Top 3 Categories */}
         {categoryData.length > 0 && (
           <div className="mt-4 pt-6 border-t border-white/40">
-            <div className="mb-4 text-xs font-black text-slate-900 tracking-tight px-1">Top 3 Categories</div>
-            <div className="space-y-2">
+            <div className="mb-4 text-sm font-black text-slate-900 tracking-tight px-1">Top 3 Categories</div>
+            <div className="space-y-2.5">
               {categoryData.slice(0, 3).map((item, index) => (
-                <div key={index} className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-2 border border-white/20">
-                  <div className="flex items-center gap-2">
-                    <div className="w-1.5 h-6 bg-indigo-600 rounded-full"></div>
-                    <span className="text-xs font-black text-slate-500 tracking-tight">{item.category}</span>
+                <div key={index} className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-2.5 border border-white/20 shadow-sm">
+                  <div className="flex items-center gap-3">
+                    <div className="w-2 h-7 bg-indigo-600 rounded-full"></div>
+                    <span className="text-sm font-black text-slate-700 tracking-tight">{item.category}</span>
                   </div>
-                  <span className="text-[11px] font-black text-slate-900 tabular-nums">{formatCurrency(item.amount)}</span>
+                  <span className="text-sm font-black text-slate-900 tabular-nums">{formatCurrency(item.amount)}</span>
                 </div>
               ))}
             </div>
@@ -2250,10 +2250,10 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
                       key={`${item.name}-${index}`}
                       className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-3 border border-white/20 shadow-sm"
                     >
-                      <span className="text-xs font-black text-slate-500 tracking-tight max-w-[50%] leading-tight">
+                      <span className="text-sm font-black text-slate-500 tracking-tight max-w-[50%] leading-tight">
                         {item.name}
                       </span>
-                      <span className="text-[11px] font-black text-slate-900 whitespace-nowrap tabular-nums">
+                      <span className="text-sm font-black text-slate-900 whitespace-nowrap tabular-nums">
                         {formatCurrency(item.amount)} <span className="text-indigo-600 ml-1">({item.pct}%)</span>
                       </span>
                     </div>

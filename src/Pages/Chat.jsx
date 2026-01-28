@@ -790,13 +790,17 @@ export default function Chat() {
       return;
     }
 
-    const newAttachments = files.map(file => ({
-      file,
-      id: Math.random().toString(36).substr(2, 9),
-      name: file.name,
-      size: (file.size / 1024).toFixed(1) + ' KB',
-      type: file.type
-    }));
+    const newAttachments = files.map(file => {
+      const isImage = file.type.startsWith('image/');
+      return {
+        file,
+        id: Math.random().toString(36).substr(2, 9),
+        name: file.name,
+        size: (file.size / 1024).toFixed(1) + ' KB',
+        type: file.type,
+        previewUrl: isImage ? URL.createObjectURL(file) : null
+      };
+    });
 
     setAttachments(prev => [...prev, ...newAttachments]);
     // Reset file input so same file can be chosen again if removed
@@ -805,7 +809,14 @@ export default function Chat() {
   };
 
   const removeAttachment = (id) => {
-    setAttachments(prev => prev.filter(a => a.id !== id));
+    setAttachments(prev => {
+      const filtered = prev.filter(a => a.id !== id);
+      const removed = prev.find(a => a.id === id);
+      if (removed?.previewUrl) {
+        URL.revokeObjectURL(removed.previewUrl);
+      }
+      return filtered;
+    });
   };
 
   // Function to start a new chat
@@ -2249,10 +2260,10 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
   };
 
   const quickQuestions = [
-    { text: "How can I save more money?", icon: DollarSign },
-    { text: "Help me create a budget", icon: Target },
-    { text: "Analyze my spending patterns", icon: TrendingUp },
-    { text: "Financial tips for beginners", icon: Lightbulb }
+    { text: "How can I save more money?" },
+    { text: "Help me create a budget" },
+    { text: "Analyze my spending patterns" },
+    { text: "Financial tips for beginners" }
   ];
 
   const handleQuickQuestion = (question) => {
@@ -2760,7 +2771,6 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                             className="justify-start text-left h-auto py-3 px-4 bg-gray-100 border-gray-200 hover:bg-gray-200 hover:border-gray-300"
                             onClick={() => handleQuickQuestion(question.text)}
                           >
-                            <question.icon className="w-4 h-4 mr-2 text-gray-700" />
                             <span className="text-sm text-gray-700">{question.text}</span>
                           </Button>
                         ))}
@@ -2782,24 +2792,33 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                           {attachments.map((file) => (
                             <motion.div
                               key={file.id}
-                              className="flex items-center gap-2 bg-indigo-50 border border-indigo-100 rounded-lg px-2 py-1.5"
+                              className="group relative flex items-center gap-3 bg-white border border-gray-200 rounded-xl p-2 pr-12 shadow-sm hover:shadow-md transition-all min-w-[200px]"
                             >
-                              {file.type.includes('image') ? (
-                                <ImageIcon className="w-3.5 h-3.5 text-indigo-600" />
-                              ) : (
-                                <File className="w-3.5 h-3.5 text-indigo-600" />
-                              )}
-                              <div className="flex flex-col">
-                                <span className="text-[10px] font-medium text-gray-700 max-w-[100px] truncate">
+                              <div className="flex-shrink-0 w-10 h-10 rounded-lg overflow-hidden bg-gray-100 flex items-center justify-center border border-gray-100 shadow-sm">
+                                {file.previewUrl ? (
+                                  <img
+                                    src={file.previewUrl}
+                                    alt={file.name}
+                                    className="w-full h-full object-cover"
+                                  />
+                                ) : file.type.includes('image') ? (
+                                  <ImageIcon className="w-5 h-5 text-indigo-400" />
+                                ) : (
+                                  <File className="w-5 h-5 text-indigo-400" />
+                                )}
+                              </div>
+                              <div className="flex flex-col justify-center min-w-0 py-0.5">
+                                <span className="text-sm font-medium text-gray-700 truncate max-w-[140px]">
                                   {file.name}
                                 </span>
-                                <span className="text-[9px] text-gray-500">{file.size}</span>
+                                <span className="text-xs text-gray-500">{file.size}</span>
                               </div>
                               <button
                                 onClick={() => removeAttachment(file.id)}
-                                className="p-0.5 hover:bg-indigo-100 rounded-full text-indigo-400 hover:text-indigo-600 transition-colors"
+                                className="absolute right-3 top-1/2 -translate-y-1/2 p-2 hover:bg-red-50 rounded-full text-gray-400 hover:text-red-500 transition-colors bg-gray-50/50"
+                                title="Remove file"
                               >
-                                <X className="w-3 h-3" />
+                                <X className="w-4 h-4" />
                               </button>
                             </motion.div>
                           ))}
@@ -3253,11 +3272,6 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                                   <span className="font-semibold text-sm text-gray-900 capitalize">
                                     {txn.type?.replace(/_/g, " ") || "Transaction"}
                                   </span>
-                                  {conversationId && (
-                                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 font-medium">
-                                      Chat: {conversationId.slice(0, 8)}...
-                                    </span>
-                                  )}
                                 </div>
                                 <p className="text-xs text-gray-600 mb-1.5">
                                   {txn.description || 'No description available'}

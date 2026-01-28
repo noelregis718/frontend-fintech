@@ -94,7 +94,7 @@ export default function DatePicker({ value, onChange, placeholder = "Select date
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className={`relative flex h-10 w-full items-center justify-between rounded-md border border-gray-300 bg-white px-3 pr-8 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 ${triggerClassName}`}
+        className={`relative flex h-10 w-full items-center justify-between rounded-md border border-gray-300 bg-white px-3 pr-4 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 ${triggerClassName}`}
       >
         <span className="text-gray-900">{value ? formatDisplayDate(value) : placeholder}</span>
         <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-gray-500">
@@ -168,8 +168,8 @@ export default function DatePicker({ value, onChange, placeholder = "Select date
                         type="button"
                         onClick={() => handleYearSelect(year)}
                         className={`h-8 rounded text-sm hover:bg-gray-100 ${year === view.getFullYear()
-                            ? 'bg-indigo-600 text-white hover:bg-indigo-600'
-                            : 'text-gray-700'
+                          ? 'bg-indigo-600 text-white hover:bg-indigo-600'
+                          : 'text-gray-700'
                           }`}
                       >
                         {year}
@@ -189,8 +189,8 @@ export default function DatePicker({ value, onChange, placeholder = "Select date
                       type="button"
                       onClick={() => handleMonthSelect(index)}
                       className={`h-8 rounded text-sm hover:bg-gray-100 ${index === view.getMonth()
-                          ? 'bg-indigo-600 text-white hover:bg-indigo-600'
-                          : 'text-gray-700'
+                        ? 'bg-indigo-600 text-white hover:bg-indigo-600'
+                        : 'text-gray-700'
                         }`}
                     >
                       {month.substring(0, 3)}

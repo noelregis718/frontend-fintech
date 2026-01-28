@@ -146,7 +146,7 @@ export default function Terms() {
                 <div>
                   <h1 className="text-3xl font-bold text-white">Terms of Service</h1>
                   <p className="text-white/60 text-sm">Interactive Legal Journey</p>
-                  <p className="text-white/50 text-xs mt-1">Last Updated: August 2025</p>
+                  <p className="text-white/50 text-xs mt-1">Last Updated: January 2026</p>
                 </div>
               </div>
             </div>
@@ -168,7 +168,6 @@ export default function Terms() {
           {/* Progress Indicator */}
           <div className="text-center mb-16">
             <div className="inline-flex items-center space-x-2 bg-white/80 backdrop-blur-sm text-purple-700 px-6 py-3 rounded-full text-sm font-medium mb-8 shadow-lg border border-purple-100 transition-all duration-300 hover:bg-purple-50 hover:shadow-xl hover:scale-105 hover:-translate-y-1 cursor-pointer group">
-              <Monitor className="w-4 h-4 group-hover:rotate-12 transition-transform duration-300" />
               <span>Step {currentStep + 1} of {termsSteps.length}</span>
               {isPaused && <span className="text-xs text-gray-500 ml-2">(Paused - Click slide to resume)</span>}
             </div>
@@ -177,10 +176,10 @@ export default function Terms() {
                 <div
                   key={index}
                   className={`w-3 h-3 rounded-full transition-all duration-300 ${index === currentStep
-                      ? 'bg-purple-600 scale-125'
-                      : index < currentStep
-                        ? 'bg-purple-300'
-                        : 'bg-gray-200'
+                    ? 'bg-purple-600 scale-125'
+                    : index < currentStep
+                      ? 'bg-purple-300'
+                      : 'bg-gray-200'
                     }`}
                 />
               ))}
@@ -205,9 +204,6 @@ export default function Terms() {
                       <div className="absolute bottom-0 left-0 w-24 h-24 bg-white/10 rounded-full translate-y-12 -translate-x-12"></div>
                       <div className="relative flex items-center justify-between">
                         <div className="flex items-center space-x-6">
-                          <div className="w-20 h-20 bg-white/20 rounded-2xl flex items-center justify-center backdrop-blur-sm">
-                            <step.icon className="w-10 h-10 text-white" />
-                          </div>
                           <div>
                             <h2 className="text-3xl font-bold mb-2">
                               {index + 1}. {step.title}
@@ -249,9 +245,7 @@ export default function Terms() {
                             <ul className="space-y-3">
                               {step.list.map((item, itemIndex) => (
                                 <li key={itemIndex} className="flex items-start space-x-3">
-                                  <div className={`w-6 h-6 bg-gradient-to-br ${step.color} rounded-full flex items-center justify-center flex-shrink-0 mt-0.5`}>
-                                    <CheckCircle className="w-4 h-4 text-white" />
-                                  </div>
+                                  <div className="w-1.5 h-1.5 rounded-full bg-slate-400 flex-shrink-0 mt-2" />
                                   <span className="text-gray-700">{item}</span>
                                 </li>
                               ))}
@@ -294,8 +288,8 @@ export default function Terms() {
                     }, 300);
                   }}
                   className={`w-3 h-3 rounded-full transition-all duration-300 ${index === currentStep
-                      ? 'bg-purple-600 scale-125'
-                      : 'bg-gray-300 hover:bg-purple-400'
+                    ? 'bg-purple-600 scale-125'
+                    : 'bg-gray-300 hover:bg-purple-400'
                     }`}
                 />
               ))}
@@ -331,7 +325,6 @@ export default function Terms() {
             {/* Contact Information */}
             <div>
               <div className="inline-flex items-center space-x-2 bg-purple-50 text-purple-700 px-4 py-2 rounded-full text-sm font-medium mb-6 shadow-sm border border-purple-100 transition-all duration-300 hover:bg-purple-100 hover:shadow-md hover:scale-105 cursor-pointer">
-                <Mail className="w-4 h-4" />
                 <span>Contact Information</span>
               </div>
               <h2 className="text-3xl md:text-4xl font-bold text-gray-900 mb-6 leading-tight">
@@ -345,11 +338,11 @@ export default function Terms() {
                 <h3 className="text-xl font-bold text-gray-900 mb-6 group-hover:text-purple-700 transition-colors duration-300">Get in Touch</h3>
                 <div className="space-y-4">
                   <div className="flex items-center space-x-3 group-hover:translate-x-2 transition-transform duration-300">
-                    <Mail className="w-5 h-5 text-purple-600 group-hover:scale-110 transition-transform duration-300" />
+                    <div className="w-1.5 h-1.5 rounded-full bg-slate-400 flex-shrink-0" />
                     <span className="text-gray-700 group-hover:text-purple-600 transition-colors duration-300">ventureai2025@gmail.com</span>
                   </div>
                   <div className="flex items-center space-x-3 group-hover:translate-x-2 transition-transform duration-300">
-                    <MapPin className="w-5 h-5 text-purple-600 group-hover:scale-110 transition-transform duration-300" />
+                    <div className="w-1.5 h-1.5 rounded-full bg-slate-400 flex-shrink-0" />
                     <span className="text-gray-700 group-hover:text-purple-600 transition-colors duration-300">New York, USA</span>
                   </div>
                 </div>
@@ -360,9 +353,6 @@ export default function Terms() {
             <div className="bg-gradient-to-br from-amber-50 to-orange-50 rounded-3xl p-8 shadow-2xl border border-amber-200 relative overflow-hidden transition-all duration-300 hover:shadow-3xl hover:-translate-y-3 hover:border-amber-300 cursor-pointer group">
               <div className="absolute top-0 left-0 w-full h-2 bg-gradient-to-r from-amber-500 to-orange-500 group-hover:from-orange-500 group-hover:to-red-500 transition-all duration-300"></div>
               <div className="text-center">
-                <div className="w-20 h-20 bg-gradient-to-br from-amber-500 to-orange-500 rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-lg group-hover:scale-110 group-hover:rotate-6 transition-all duration-300">
-                  <AlertCircle className="w-10 h-10 text-white group-hover:scale-110 transition-transform duration-300" />
-                </div>
                 <h3 className="text-2xl font-bold text-gray-900 mb-4 group-hover:text-amber-700 transition-colors duration-300">Important Notice</h3>
                 <p className="text-gray-600 leading-relaxed mb-6 group-hover:text-gray-700 transition-colors duration-300">
                   These terms constitute a legal agreement between you and AnkFin. Please read them
@@ -371,7 +361,7 @@ export default function Terms() {
                 </p>
                 <div className="bg-white/60 backdrop-blur-sm rounded-xl p-4 border border-amber-200 group-hover:bg-white/80 group-hover:border-amber-300 transition-all duration-300">
                   <p className="text-sm text-gray-600 group-hover:text-gray-700 transition-colors duration-300">
-                    <strong>Last Updated:</strong> August 2025
+                    <strong>Last Updated:</strong> January 2026
                   </p>
                 </div>
               </div>

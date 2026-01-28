@@ -470,7 +470,7 @@ export default function Goals() {
   return (
     <PageWrapper wrapperClassName="bg-[#F5F5FA] px-6 pt-2 pb-3" contentClassName="space-y-6">
       {/* Page Header */}
-      <div className="flex items-center justify-between gap-4 w-full mt-2 -mb-3 pb-3 border-b border-gray-300 -mx-2 px-2">
+      <div className="flex items-center justify-between gap-4 w-full mt-1 -mb-3 pb-3 border-b border-gray-300 -mx-2 px-2">
         <div>
           <h1 className="text-lg font-bold text-gray-900 mb-1">Goal Buckets</h1>
           <p className="text-gray-600 text-sm mb-0">

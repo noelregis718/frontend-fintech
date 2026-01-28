@@ -19,10 +19,13 @@ import {
   CheckCircle,
   Clock,
   AlertTriangle,
+  AlertCircle,
   Sparkles,
   CreditCard,
   Plus,
   Settings,
+  Brain,
+  RefreshCw,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -2225,7 +2228,7 @@ function Bills() {
   }
 
   return (
-    <PageWrapper wrapperClassName="bg-[#F5F5FA] px-6 pt-3 pb-4" contentClassName="space-y-4 w-full">
+    <PageWrapper wrapperClassName="bg-[#F5F5FA] px-6 pt-3 pb-9" contentClassName="space-y-4 w-full">
       <div className="space-y-2">
         {/* Page Header */}
         <motion.div
@@ -2294,7 +2297,7 @@ function Bills() {
         </motion.div>
 
         {/* Bills Page Content Container */}
-        <div className="space-y-6 pt-2">
+        <div className="space-y-6 pt-0">
           <div className="space-y-6">
             {/* Summary Cards Section - Moved Up visually by wrapping in Glass */}
             {/* Summary Cards Section - Moved Up visually by wrapping in Glass */}
@@ -2302,10 +2305,14 @@ function Bills() {
               {/* Glass Background Layer (Clipped) */}
               {/* Glass Background Layer Removed */}
 
-              <div className="relative z-50 p-5 space-y-6">
+              <div className="relative z-50 pt-2 pb-5 px-5 space-y-6">
                 {/* Filters Section (Moved here) */}
                 <div className="flex flex-wrap items-center gap-3">
-                  <div className="w-44" key={`category-wrapper-${filterResetKey}`}>
+                  <div
+                    className="w-44"
+                    key={`category-wrapper-${filterResetKey}`}
+                    style={{ marginLeft: '-5mm' }}
+                  >
                     <Select
                       value={filters.category || undefined}
                       onValueChange={(v) => handleFilterChange('category', v)}
@@ -2385,7 +2392,10 @@ function Bills() {
 
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                   {/* Amount Due */}
-                  <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-all duration-300 group flex flex-col justify-between min-h-[120px]">
+                  <div
+                    className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-all duration-300 hover:-translate-y-1 group flex flex-col justify-between min-h-[120px]"
+                    style={{ marginLeft: '-5mm' }}
+                  >
                     <p className="text-sm font-medium text-slate-500 mb-2">Amount Due</p>
                     <div className="flex items-end justify-between">
                       <p className="text-3xl font-bold text-slate-900 tracking-tight">
@@ -2404,7 +2414,7 @@ function Bills() {
                   </div>
 
                   {/* Active Bills */}
-                  <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-all duration-300 group flex flex-col justify-between min-h-[120px]">
+                  <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-all duration-300 hover:-translate-y-1 group flex flex-col justify-between min-h-[120px]">
                     <p className="text-sm font-medium text-slate-500 mb-2">Active Bills</p>
                     <div className="flex items-end justify-between">
                       <p className="text-3xl font-bold text-slate-900 tracking-tight">
@@ -2418,7 +2428,7 @@ function Bills() {
                   </div>
 
                   {/* Upcoming Bills */}
-                  <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-all duration-300 group flex flex-col justify-between min-h-[120px]">
+                  <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-all duration-300 hover:-translate-y-1 group flex flex-col justify-between min-h-[120px]">
                     <p className="text-sm font-medium text-slate-500 mb-2">Upcoming Bills</p>
                     <div className="flex items-end justify-between">
                       <p className="text-3xl font-bold text-slate-900 tracking-tight">
@@ -2432,7 +2442,10 @@ function Bills() {
                   </div>
 
                   {/* Calendar View */}
-                  <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-all duration-300 group flex flex-col justify-between min-h-[120px]">
+                  <div
+                    className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-all duration-300 hover:-translate-y-1 group flex flex-col justify-between min-h-[120px]"
+                    style={{ marginLeft: '1mm', marginRight: '-5mm' }}
+                  >
                     <p className="text-sm font-medium text-slate-500 mb-2">Calendar View</p>
                     <div className="flex items-end justify-between">
                       <p className="text-3xl font-bold text-slate-900 tracking-tight">
@@ -2451,11 +2464,10 @@ function Bills() {
 
 
 
-
           {/* Main Layout: Categories (Left) and Calendar (Right) */}
-          <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-6">
+          <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-6" style={{ marginTop: '-2px' }}>
             {/* Left: Categories by Day of Week */}
-            <div className="bg-white/95 rounded-[16px] shadow-lg border border-white/20 flex flex-col h-full">
+            <div className="bg-white/95 rounded-[16px] shadow-lg border border-white/20 flex flex-col h-full transition-all duration-300 hover:-translate-y-1">
               {/* Shiny effect overlay removed for clean white look */}
 
               <div className="relative z-10 flex flex-col h-full">
@@ -2505,7 +2517,7 @@ function Bills() {
             </div>
 
             {/* Right: Calendar with Bills */}
-            <div className="bg-white/95 rounded-[16px] shadow-lg border border-white/20 flex flex-col h-full">
+            <div className="bg-white/95 rounded-[16px] shadow-lg border border-white/20 flex flex-col h-full transition-all duration-300 hover:-translate-y-1">
               {/* Shiny effect overlay removed */}
 
               <div className="relative z-10 flex flex-col h-full">
@@ -2723,7 +2735,7 @@ function Bills() {
           ) : null}
 
           {/* Upcoming Bills Section */}
-          <div className="mt-8 mb-8 bg-white/95 rounded-[16px] shadow-lg border border-white/20 overflow-hidden">
+          <div className="mt-8 mb-8 bg-white/95 rounded-[16px] shadow-lg border border-white/20 transition-all duration-300 hover:-translate-y-1">
             {/* Shiny effect overlay removed */}
 
             <div className="relative z-10">
@@ -2863,14 +2875,14 @@ function Bills() {
                   return (
                     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
                       {filteredUpcomingBills.map((bill) => (
-                        <div key={bill.id} className="relative rounded-2xl overflow-hidden">
+                        <div key={bill.id} className="relative rounded-2xl">
                           <div className="absolute inset-0 bg-white/10 backdrop-blur-xl rounded-2xl border border-white/20 shadow-sm pointer-events-none" />
-                          <div className="relative z-10 rounded-2xl overflow-hidden">
+                          <div className="relative z-10 rounded-2xl">
                             <div className="absolute inset-0 bg-white/10 backdrop-blur-xl rounded-2xl border border-white/20 shadow-sm pointer-events-none" />
                             <motion.div
                               initial={{ opacity: 0, y: 20 }}
                               animate={{ opacity: 1, y: 0 }}
-                              className="relative z-10 bg-white rounded-lg border border-gray-200 p-4 hover:shadow-md transition-shadow"
+                              className="relative z-10 bg-white rounded-lg border border-gray-300 p-4 hover:shadow-md transition-all duration-300 hover:-translate-y-1"
                             >
                               <div className="flex items-start justify-between mb-3">
                                 <div>
@@ -2922,7 +2934,7 @@ function Bills() {
                                 </div>
                               </div>
 
-                              <div className="flex items-center justify-between pt-3 border-t border-gray-200">
+                              <div className="flex items-center justify-between pt-3 border-t border-gray-300">
                                 {getEffectiveStatus(bill) !== 'paid' && (
                                   <Button
                                     size="sm"
@@ -2954,7 +2966,7 @@ function Bills() {
           </div>
 
           {/* Your Bills Section */}
-          <div className="bg-white/95 rounded-[16px] shadow-lg border border-white/20 overflow-hidden">
+          <div className="bg-white/95 rounded-[16px] shadow-lg border border-white/20 transition-all duration-300 hover:-translate-y-1">
             {/* Shiny effect overlay removed */}
 
             <div className="relative z-10">
@@ -2995,7 +3007,7 @@ function Bills() {
                   <>
                     {/* Saved Payment Methods Section */}
                     <div className="mb-6">
-                      <div className="relative rounded-2xl overflow-hidden">
+                      <div className="relative rounded-2xl">
                         <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
 
                         <Card className="relative z-10 bg-white border-0 shadow-none">
@@ -3026,7 +3038,7 @@ function Bills() {
                                     key={method.id}
                                     initial={{ opacity: 0, y: 10 }}
                                     animate={{ opacity: 1, y: 0 }}
-                                    className="bg-transparent rounded-lg border border-gray-200 p-4 hover:shadow-md transition-shadow"
+                                    className="bg-transparent rounded-lg border border-gray-300 p-4 hover:shadow-md transition-all duration-300 hover:-translate-y-1"
                                   >
                                     <div className="flex items-center justify-between mb-2">
                                       <div className="flex items-center space-x-2">
@@ -3126,14 +3138,14 @@ function Bills() {
                         </div>
                       ) : (
                         upcomingBills.map((bill) => (
-                          <div key={`${bill.id}-${processingBills.has(bill.id) ? 'processing' : 'normal'}`} className="relative rounded-2xl overflow-hidden">
+                          <div key={`${bill.id}-${processingBills.has(bill.id) ? 'processing' : 'normal'}`} className="relative rounded-2xl">
                             <div className="absolute inset-0 bg-white/10 backdrop-blur-xl rounded-2xl border border-white/20 shadow-sm pointer-events-none" />
-                            <div className="relative z-10 rounded-2xl overflow-hidden">
+                            <div className="relative z-10 rounded-2xl">
                               <div className="absolute inset-0 bg-white/10 backdrop-blur-xl rounded-2xl border border-white/20 shadow-sm pointer-events-none" />
                               <motion.div
                                 initial={{ opacity: 0, y: 20 }}
                                 animate={{ opacity: 1, y: 0 }}
-                                className="relative z-10 bg-white rounded-lg border border-gray-200 p-6 hover:shadow-md transition-shadow"
+                                className="relative z-10 bg-white rounded-lg border border-gray-300 p-6 hover:shadow-md transition-all duration-300 hover:-translate-y-1"
                               >
                                 <div className="flex items-start justify-between mb-4">
                                   <div>
@@ -3240,7 +3252,7 @@ function Bills() {
                                   )}
                                 </div>
 
-                                <div className="flex items-center justify-between pt-4 border-t border-gray-200">
+                                <div className="flex items-center justify-between pt-4 border-t border-gray-300">
                                   <div className="flex gap-2">
                                     {getEffectiveStatus(bill) !== 'paid' && (
                                       <Button
@@ -3576,159 +3588,159 @@ function Bills() {
                   className="mx-auto max-w-6xl w-full px-4 pb-4 max-h-[80vh] flex flex-col"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <div className="flex items-center justify-end mb-4 flex-shrink-0">
-                    <button
-                      onClick={handleCloseAiModal}
-                      className="text-gray-400 hover:text-gray-600"
-                    >
-                      <X className="w-4 h-4" />
-                    </button>
-                  </div>
-
                   {aiDetectionResults && (
-                    <div className="space-y-4 border rounded-lg p-3 bg-white overflow-y-auto flex-1">
-                      {/* Detection Summary */}
-                      <div className="bg-gray-50 rounded-lg p-3">
-                        <div className="grid grid-cols-3 gap-3 text-center">
+                    <div className="bg-white rounded-[24px] shadow-2xl overflow-hidden flex flex-col border border-gray-100">
+                      {/* Header */}
+                      <div className="p-6 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
+                        <div className="flex items-center">
                           <div>
-                            <p className="text-xl font-bold text-purple-600">
-                              {aiDetectionResults.detected || 0}
-                            </p>
-                            <p className="text-xs text-gray-600">Bills Detected</p>
-                          </div>
-                          <div>
-                            <p className="text-xl font-bold text-blue-600">
-                              {aiDetectionResults.patterns?.length || 0}
-                            </p>
-                            <p className="text-xs text-gray-600">Patterns Found</p>
-                          </div>
-                          <div>
-                            <p className="text-xl font-bold text-green-600">
-                              {aiDetectionParams.confidenceThreshold}%
-                            </p>
-                            <p className="text-xs text-gray-600">Confidence</p>
+                            <h2 className="text-xl font-bold text-gray-900 tracking-tight">AI Scan Results</h2>
+                            <p className="text-sm text-gray-500">Intelligent bill detection from transactions</p>
                           </div>
                         </div>
+                        <button
+                          onClick={handleCloseAiModal}
+                          className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-gray-100 transition-colors text-gray-400"
+                        >
+                          <X className="w-5 h-5" />
+                        </button>
                       </div>
 
-                      {/* Message */}
-                      {aiDetectionResults.message && (
-                        <div className="bg-blue-50 border border-blue-200 rounded-lg p-3">
-                          <p className="text-blue-800 text-sm">{aiDetectionResults.message}</p>
-                        </div>
-                      )}
-
-                      {/* Detected Patterns */}
-                      {aiDetectionResults.patterns && aiDetectionResults.patterns.length > 0 && (
-                        <div>
-                          <h3 className="text-lg font-semibold mb-3">Detected Patterns</h3>
-                          <div className="space-y-3">
-                            {aiDetectionResults.patterns.map((pattern, index) => {
-                              // Get data from aiAnalysis object (backend response structure)
-                              const aiAnalysis = pattern.aiAnalysis || {};
-
-                              // Amount from aiAnalysis.estimated_amount (can be 0, so check for undefined)
-                              const amount = aiAnalysis.estimated_amount !== undefined
-                                ? aiAnalysis.estimated_amount
-                                : (pattern.estimated_amount !== undefined
-                                  ? pattern.estimated_amount
-                                  : (pattern.amount || 0));
-
-                              // Frequency from aiAnalysis.frequency
-                              const frequency = aiAnalysis.frequency ||
-                                pattern.frequency ||
-                                'N/A';
-
-                              // Confidence from aiAnalysis.confidence (already a percentage like 30, 85, not 0-1)
-                              const confidence = aiAnalysis.confidence !== undefined
-                                ? aiAnalysis.confidence
-                                : (pattern.confidence !== undefined ? pattern.confidence : 0);
-
-                              // Confidence is already a percentage (30, 85, etc.), not 0-1
-                              const confidencePercent = typeof confidence === 'number'
-                                ? Math.round(confidence)
-                                : (typeof confidence === 'string'
-                                  ? Math.round(parseFloat(confidence) || 0)
-                                  : 0);
-
-                              // Format amount properly (0 is a valid value)
-                              const formattedAmount = typeof amount === 'number'
-                                ? amount.toFixed(2)
-                                : (typeof amount === 'string'
-                                  ? parseFloat(amount || 0).toFixed(2)
-                                  : '0.00');
-
-                              // Merchant name
-                              const merchantName = pattern.merchant ||
-                                aiAnalysis.merchant_pattern ||
-                                pattern.name ||
-                                'Unknown';
-
-                              return (
-                                <div key={index} className="bg-gray-50 rounded-lg p-4">
-                                  <div className="flex items-center justify-between mb-2">
-                                    <h4 className="font-medium">{merchantName}</h4>
-                                    <Badge variant="outline">
-                                      {confidencePercent}% confidence
-                                    </Badge>
-                                  </div>
-                                  <div className="grid grid-cols-2 gap-4 text-sm text-gray-600">
-                                    <div>
-                                      <span className="font-medium">Amount:</span> ${formattedAmount}
-                                    </div>
-                                    <div>
-                                      <span className="font-medium">Frequency:</span> {frequency}
-                                    </div>
-                                  </div>
-                                </div>
-                              );
-                            })}
+                      <div className="p-6 overflow-y-auto max-h-[calc(80vh-180px)] space-y-8">
+                        {/* Detection Summary / Stats */}
+                        <div className="grid grid-cols-3 gap-6">
+                          <div className="bg-purple-50/50 rounded-2xl p-5 border border-purple-100/50 text-center group hover:bg-purple-50 transition-colors">
+                            <p className="text-3xl font-extrabold text-purple-600 tracking-tight mb-1">
+                              {aiDetectionResults.detected || 0}
+                            </p>
+                            <p className="text-xs font-semibold text-purple-700/70 uppercase tracking-wider">Bills Detected</p>
+                          </div>
+                          <div className="bg-blue-50/50 rounded-2xl p-5 border border-blue-100/50 text-center group hover:bg-blue-50 transition-colors">
+                            <p className="text-3xl font-extrabold text-blue-600 tracking-tight mb-1">
+                              {aiDetectionResults.patterns?.length || 0}
+                            </p>
+                            <p className="text-xs font-semibold text-blue-700/70 uppercase tracking-wider">Patterns Found</p>
+                          </div>
+                          <div className="bg-green-50/50 rounded-2xl p-5 border border-green-100/50 text-center group hover:bg-green-50 transition-colors">
+                            <p className="text-3xl font-extrabold text-green-600 tracking-tight mb-1">
+                              {aiDetectionParams.confidenceThreshold}%
+                            </p>
+                            <p className="text-xs font-semibold text-green-700/70 uppercase tracking-wider">Confidence</p>
                           </div>
                         </div>
-                      )}
 
-                      {/* No Results */}
-                      {aiDetectionResults.detected === 0 && (
-                        <div className="text-center py-4">
-                          <div className="bg-gray-50 rounded-lg p-3">
-                            <h4 className="font-medium mb-2 text-sm">Current Parameters:</h4>
-                            <div className="grid grid-cols-3 gap-3 text-xs">
-                              <div>
-                                <span className="font-medium">Lookback:</span> {aiDetectionParams.lookbackMonths} months
-                              </div>
-                              <div>
-                                <span className="font-medium">Min Occurrences:</span> {aiDetectionParams.minOccurrences}
-                              </div>
-                              <div>
-                                <span className="font-medium">Confidence:</span> {aiDetectionParams.confidenceThreshold}%
+                        {/* Message */}
+                        {aiDetectionResults.message && (
+                          <div className="bg-blue-50/30 border border-blue-100/50 rounded-xl p-4 flex items-start gap-3">
+                            <AlertCircle className="w-5 h-5 text-blue-500 shrink-0 mt-0.5" />
+                            <p className="text-blue-900/80 text-sm leading-relaxed">{aiDetectionResults.message}</p>
+                          </div>
+                        )}
+
+                        {/* Detected Patterns */}
+                        {aiDetectionResults.patterns && aiDetectionResults.patterns.length > 0 && (
+                          <div className="space-y-4">
+                            <div className="flex items-center justify-between px-1">
+                              <h3 className="text-sm font-bold text-gray-900 uppercase tracking-widest">Detected Patterns</h3>
+                              <span className="text-[10px] text-gray-400 font-medium">Sorted by match score</span>
+                            </div>
+                            <div className="grid gap-3">
+                              {aiDetectionResults.patterns.map((pattern, index) => {
+                                const aiAnalysis = pattern.aiAnalysis || {};
+                                const amount = aiAnalysis.estimated_amount ?? pattern.estimated_amount ?? pattern.amount ?? 0;
+                                const frequency = aiAnalysis.frequency || pattern.frequency || 'unknown';
+                                const confidence = aiAnalysis.confidence ?? pattern.confidence ?? 0;
+                                const confidencePercent = Math.round(confidence);
+                                const formattedAmount = parseFloat(amount || 0).toFixed(2);
+                                const merchantName = pattern.merchant || aiAnalysis.merchant_pattern || pattern.name || 'Unknown';
+
+                                // Dynamic confidence colors
+                                const getConfColor = (pct) => {
+                                  if (pct > 80) return 'bg-green-100 text-green-700 border-green-200';
+                                  if (pct > 50) return 'bg-orange-100 text-orange-700 border-orange-200';
+                                  return 'bg-red-100 text-red-700 border-red-200';
+                                };
+
+                                return (
+                                  <div key={index} className="bg-white rounded-xl border border-gray-100 p-4 hover:border-purple-200 hover:shadow-md transition-all duration-300 group">
+                                    <div className="flex items-center justify-between mb-4">
+                                      <div className="flex items-center gap-3">
+                                        <div className="w-2 h-8 rounded-full bg-gray-100 group-hover:bg-purple-400 transition-colors" />
+                                        <h4 className="font-bold text-gray-900 text-base capitalize">{merchantName}</h4>
+                                      </div>
+                                      <Badge variant="outline" className={`text-[10px] py-0.5 px-2 border ${getConfColor(confidencePercent)}`}>
+                                        {confidencePercent}% Accuracy
+                                      </Badge>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-8 ml-5">
+                                      <div className="space-y-1">
+                                        <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Estimated Amount</p>
+                                        <p className="text-xl font-bold text-gray-900 tracking-tight">${formattedAmount}</p>
+                                      </div>
+                                      <div className="space-y-1">
+                                        <p className="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Frequency</p>
+                                        <p className="text-base font-semibold text-gray-700 capitalize">{frequency}</p>
+                                      </div>
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* No Results */}
+                        {aiDetectionResults.detected === 0 && (
+                          <div className="text-center py-12 px-6">
+                            <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                              <Calendar className="w-8 h-8 text-gray-300" />
+                            </div>
+                            <h3 className="text-lg font-bold text-gray-900 mb-1">No patterns found</h3>
+                            <p className="text-gray-500 text-sm mb-6">We couldn't identify any recurring bill patterns in this transaction set.</p>
+
+                            <div className="bg-gray-50/50 rounded-xl p-4 border border-gray-100 inline-block text-left">
+                              <h4 className="text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-3 text-center">Current Parameters</h4>
+                              <div className="flex gap-6 text-sm">
+                                <div>
+                                  <span className="text-gray-400 block text-[9px] uppercase font-bold">Lookback</span>
+                                  <span className="font-semibold text-gray-700">{aiDetectionParams.lookbackMonths} Months</span>
+                                </div>
+                                <div className="border-l border-gray-200 pl-6">
+                                  <span className="text-gray-400 block text-[9px] uppercase font-bold">Min Occur</span>
+                                  <span className="font-semibold text-gray-700">{aiDetectionParams.minOccurrences} Times</span>
+                                </div>
+                                <div className="border-l border-gray-200 pl-6">
+                                  <span className="text-gray-400 block text-[9px] uppercase font-bold">Confidence</span>
+                                  <span className="font-semibold text-gray-700">{aiDetectionParams.confidenceThreshold}%</span>
+                                </div>
                               </div>
                             </div>
                           </div>
-                        </div>
-                      )}
+                        )}
+                      </div>
+
+                      {/* Footer Actions */}
+                      <div className="p-6 border-t border-gray-100 bg-gray-50/30 flex gap-3">
+                        <Button
+                          onClick={handleCloseAiModal}
+                          variant="outline"
+                          className="flex-1 h-12 rounded-xl text-gray-600 font-bold hover:bg-gray-100 hover:text-gray-900 transition-all border-gray-200"
+                        >
+                          Close Results
+                        </Button>
+                        <Button
+                          onClick={() => {
+                            handleCloseAiModal();
+                            scanForBills();
+                          }}
+                          className="flex-1 h-12 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold shadow-lg shadow-purple-200 transition-all active:scale-95"
+                        >
+                          <RefreshCw className="w-4 h-4 mr-2" />
+                          Scan Again
+                        </Button>
+                      </div>
                     </div>
                   )}
-
-                  <div className="flex gap-2 mt-4 flex-shrink-0">
-                    <Button
-                      onClick={handleCloseAiModal}
-                      variant="outline"
-                      size="sm"
-                      className="flex-1"
-                    >
-                      Close
-                    </Button>
-                    <Button
-                      onClick={() => {
-                        handleCloseAiModal();
-                        scanForBills();
-                      }}
-                      size="sm"
-                      className="flex-1 bg-purple-600 hover:bg-purple-700"
-                    >
-                      Scan Again
-                    </Button>
-                  </div>
                 </motion.div>
               </motion.div>
             </AnimatePresence>,

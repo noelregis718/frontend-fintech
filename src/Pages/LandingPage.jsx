@@ -137,25 +137,25 @@ export default function LandingPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-8">
                 {/* Real-Time Updates */}
                 <div className="flex items-center gap-3 px-4 py-3 bg-white border border-gray-200 rounded-lg">
-                  <CheckCircle className="w-5 h-5 text-blue-500 flex-shrink-0" />
+
                   <p className="text-sm text-gray-600">Real-Time Updates</p>
                 </div>
 
                 {/* Automatic Categorization */}
                 <div className="flex items-center gap-3 px-4 py-3 bg-white border border-gray-200 rounded-lg">
-                  <CheckCircle className="w-5 h-5 text-blue-500 flex-shrink-0" />
+
                   <p className="text-sm text-gray-600">Automatic Categorization</p>
                 </div>
 
                 {/* Unified Account View */}
                 <div className="flex items-center gap-3 px-4 py-3 bg-white border border-gray-200 rounded-lg">
-                  <CheckCircle className="w-5 h-5 text-blue-500 flex-shrink-0" />
+
                   <p className="text-sm text-gray-600">Unified Account View</p>
                 </div>
 
                 {/* Detailed Spending Insights */}
                 <div className="flex items-center gap-3 px-4 py-3 bg-white border border-gray-200 rounded-lg">
-                  <CheckCircle className="w-5 h-5 text-blue-500 flex-shrink-0" />
+
                   <p className="text-sm text-gray-600">Detailed Spending Insights</p>
                 </div>
               </div>
@@ -222,25 +222,25 @@ export default function LandingPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-8">
                 {/* All Accounts in One Place */}
                 <div className="flex items-center gap-3 px-4 py-3 bg-white border border-gray-200 rounded-lg">
-                  <CheckCircle className="w-5 h-5 text-blue-500 flex-shrink-0" />
+
                   <p className="text-sm text-gray-600">All Accounts in One Place</p>
                 </div>
 
                 {/* Financial Management */}
                 <div className="flex items-center gap-3 px-4 py-3 bg-white border border-gray-200 rounded-lg">
-                  <CheckCircle className="w-5 h-5 text-blue-500 flex-shrink-0" />
+
                   <p className="text-sm text-gray-600">Financial Management</p>
                 </div>
 
                 {/* Real-Time Synchronization */}
                 <div className="flex items-center gap-3 px-4 py-3 bg-white border border-gray-200 rounded-lg">
-                  <CheckCircle className="w-5 h-5 text-blue-500 flex-shrink-0" />
+
                   <p className="text-sm text-gray-600">Real-Time Synchronization</p>
                 </div>
 
                 {/* Financial Overview */}
                 <div className="flex items-center gap-3 px-4 py-3 bg-white border border-gray-200 rounded-lg">
-                  <CheckCircle className="w-5 h-5 text-blue-500 flex-shrink-0" />
+
                   <p className="text-sm text-gray-600">Financial Overview</p>
                 </div>
               </div>
@@ -285,25 +285,25 @@ export default function LandingPage() {
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-8">
                 {/* Personalized Spending Limits */}
                 <div className="flex items-center gap-3 px-4 py-3 bg-white border border-gray-200 rounded-lg">
-                  <CheckCircle className="w-5 h-5 text-blue-500 flex-shrink-0" />
+
                   <p className="text-sm text-gray-600">Personalized Spending Limits</p>
                 </div>
 
                 {/* Real-Time Budget Tracking */}
                 <div className="flex items-center gap-3 px-4 py-3 bg-white border border-gray-200 rounded-lg">
-                  <CheckCircle className="w-5 h-5 text-blue-500 flex-shrink-0" />
+
                   <p className="text-sm text-gray-600">Real-Time Budget Tracking</p>
                 </div>
 
                 {/* Flexible Adjustments */}
                 <div className="flex items-center gap-3 px-4 py-3 bg-white border border-gray-200 rounded-lg">
-                  <CheckCircle className="w-5 h-5 text-blue-500 flex-shrink-0" />
+
                   <p className="text-sm text-gray-600">Flexible Adjustments</p>
                 </div>
 
                 {/* Visual Spending Alerts */}
                 <div className="flex items-center gap-3 px-4 py-3 bg-white border border-gray-200 rounded-lg">
-                  <CheckCircle className="w-5 h-5 text-blue-500 flex-shrink-0" />
+
                   <p className="text-sm text-gray-600">Visual Spending Alerts</p>
                 </div>
               </div>

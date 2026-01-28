@@ -13,41 +13,11 @@ import { Card, CardContent } from '../ui/card';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 import { toast } from 'react-hot-toast';
 import { format } from 'date-fns';
-import { 
-  X, 
-  Lock, 
-  Unlock, 
-  Plus, 
-  Minus,
-  Wallet,
-  Home,
-  Car,
-  Plane,
-  GraduationCap,
-  Heart,
-  ShoppingBag,
-  PiggyBank,
-  Target,
-  TrendingUp,
-  DollarSign,
-  Calendar,
-  AlertTriangle,
-  CreditCard,
-  Settings
+import {
+  X,
+  Plus,
+  Minus
 } from 'lucide-react';
-
-const categoryIcons = {
-  emergency: Wallet,
-  vacation: Plane,
-  education: GraduationCap,
-  health: Heart,
-  home: Home,
-  car: Car,
-  shopping: ShoppingBag,
-  investment: TrendingUp,
-  retirement: PiggyBank,
-  general: Wallet
-};
 
 const categoryColors = {
   emergency: 'bg-red-100 text-red-700 border-red-200',
@@ -65,7 +35,7 @@ const categoryColors = {
 export default function GoalDetailModal({ goal, isOpen, onClose }) {
   console.log('🔄 GoalDetailModal props:', { goal, isOpen });
   const { isAuthenticated, user } = useAuth();
-  
+
   // Use the passed goal data directly instead of fetching
   const goalData = goal;
   const [contributionAmount, setContributionAmount] = useState('');
@@ -175,18 +145,18 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
       }
     } catch (error) {
       console.error('Failed to create Unit account:', error);
-      
+
       // Extract error message from backend response
       let errorMessage = error.response?.data?.error || 'Unable to create Unit account';
-      
+
       // Handle case where error message is an object
       if (typeof errorMessage === 'object' && errorMessage !== null) {
         errorMessage = errorMessage.message || errorMessage.error || JSON.stringify(errorMessage);
       }
-      
+
       // Ensure it's a string
       errorMessage = String(errorMessage);
-      
+
       toast.error(errorMessage);
     } finally {
       setIsCreatingUnitAccount(false);
@@ -228,7 +198,7 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
       loadUnitAccountInfo();
       loadFundingAccounts();
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, goalData?.id, isAuthenticated]);
 
   const handleContribute = async () => {
@@ -245,18 +215,18 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
     setIsContributing(true);
     try {
       const response = await SavingsGoalService.contributeToGoal(
-        goalData.id, 
+        goalData.id,
         parseFloat(contributionAmount),
         'Manual contribution from goal detail modal',
         'checking_account'
       );
-      
+
       // Show success message from API response
       const successMessage = response?.message || `Successfully contributed $${contributionAmount} to your goal!`;
       toast.success(successMessage);
-      
+
       setContributionAmount('');
-      
+
       // Update the goal data locally to reflect the change immediately
       if (response?.data?.goal) {
         // Update the goal data with the new amount from the response
@@ -268,7 +238,7 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
         // Note: In a real app, you'd want to update the parent component's state
         // For now, we'll rely on the page refresh
       }
-      
+
       // Refresh the goal data by calling the parent's refresh function
       if (onClose) {
         // Trigger a refresh in the parent component
@@ -276,18 +246,18 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
       }
     } catch (error) {
       console.error('Contribution error:', error);
-      
+
       // Extract error message from backend response
       let errorMessage = error?.response?.data?.error || error?.response?.data?.message || error?.message || 'Failed to contribute to goal. Please try again.';
-      
+
       // Handle case where error message is an object
       if (typeof errorMessage === 'object' && errorMessage !== null) {
         errorMessage = errorMessage.message || errorMessage.error || JSON.stringify(errorMessage);
       }
-      
+
       // Ensure it's a string
       errorMessage = String(errorMessage);
-      
+
       toast.error(errorMessage);
     } finally {
       setIsContributing(false);
@@ -318,34 +288,34 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
     setIsWithdrawing(true);
     try {
       const response = await SavingsGoalService.withdrawFromGoal(
-        goalData.id, 
+        goalData.id,
         parseFloat(withdrawalAmount),
         'Manual withdrawal from goal detail modal',
         'general'
       );
-      
+
       // Show success message from API response
       const successMessage = response?.message || `Successfully withdrew $${withdrawalAmount} from your goal!`;
       toast.success(successMessage);
-      
+
       setWithdrawalAmount('');
-      
+
       // Refresh the goal data
       window.location.reload();
     } catch (error) {
       console.error('Withdrawal error:', error);
-      
+
       // Extract error message from backend response
       let errorMessage = error?.response?.data?.error || error?.response?.data?.message || error?.message || 'Failed to withdraw from goal';
-      
+
       // Handle case where error message is an object
       if (typeof errorMessage === 'object' && errorMessage !== null) {
         errorMessage = errorMessage.message || errorMessage.error || JSON.stringify(errorMessage);
       }
-      
+
       // Ensure it's a string
       errorMessage = String(errorMessage);
-      
+
       toast.error(errorMessage);
     } finally {
       setIsWithdrawing(false);
@@ -434,7 +404,7 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
       console.log('🤖 Processing auto-pay for goal:', goalData.id);
       const response = await SavingsGoalService.processAutomation();
       console.log('🤖 Auto-pay response:', response);
-      
+
       if (response.success) {
         toast.success(response.message || 'Auto-pay processed successfully!');
         setShowAutoPay(false);
@@ -455,7 +425,7 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
     console.log('🔄 GoalDetailModal not open');
     return null;
   }
-  
+
   console.log('🔄 GoalDetailModal rendering with goal:', goalData, 'isOpen:', isOpen);
 
   if (!goalData) {
@@ -487,7 +457,6 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
     );
   }
 
-  const IconComponent = categoryIcons[goalData?.category] || Wallet;
   const categoryColor = categoryColors[goalData?.category] || categoryColors.general;
 
   return createPortal(
@@ -510,7 +479,6 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
             {/* Header */}
             <div className="flex justify-between items-start mb-4">
               <div className="flex items-center gap-3">
-                <IconComponent className="w-6 h-6 text-purple-600" />
                 <div>
                   <h3 className="text-lg font-bold text-gray-900">{goalData.title}</h3>
                   <p className="text-sm text-gray-600">{goalData.description}</p>
@@ -530,7 +498,7 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
                 </span>
               </div>
               <Progress value={goalData.progressPercentage || 0} className="h-2 mb-3" />
-              
+
               <div className="grid grid-cols-3 gap-3 text-center">
                 <div>
                   <p className="text-lg font-bold text-gray-900">
@@ -557,7 +525,6 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
             <div className="mb-4 p-3 bg-emerald-50 border border-emerald-200 rounded-lg">
               <div className="flex items-center justify-between mb-2">
                 <div className="flex items-center gap-2">
-                  <Wallet className="w-4 h-4 text-emerald-600" />
                   <span className="text-sm font-medium text-emerald-800">Unit Savings Account</span>
                 </div>
                 <Button onClick={loadUnitAccountInfo} size="sm" variant="outline" className="border-emerald-300 text-emerald-700 hover:bg-emerald-100" disabled={loadingUnitInfo}>
@@ -592,9 +559,9 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
                     {unitAccountInfo?.message || 'This goal does not have a Unit account yet.'}
                   </p>
                   {unitAccountInfo?.canCreateAccount && !unitAccountInfo?.isUserAccount && (
-                    <Button 
-                      onClick={handleCreateUnitAccount} 
-                      size="sm" 
+                    <Button
+                      onClick={handleCreateUnitAccount}
+                      size="sm"
                       className="bg-emerald-600 hover:bg-emerald-700 text-white"
                       disabled={isCreatingUnitAccount}
                     >
@@ -609,29 +576,22 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
             <div className="mb-4 p-3 bg-gray-50 rounded-lg">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  {isLocked ? (
-                    <Lock className="w-4 h-4 text-orange-600" />
-                  ) : (
-                    <Unlock className="w-4 h-4 text-green-600" />
-                  )}
                   <span className="text-sm font-medium text-gray-700">
                     {isLocked ? 'Lock Goal' : 'Unlock Goal'}
                   </span>
                 </div>
-                
+
                 {/* Simple Toggle Switch */}
                 <button
                   onClick={handleToggleLock}
-                  className={`relative inline-flex h-5 w-9 items-center rounded-full transition-all duration-200 ${
-                    isLocked 
-                      ? 'bg-orange-500' 
-                      : 'bg-gray-300'
-                  } hover:opacity-80`}
+                  className={`relative inline-flex h-5 w-9 items-center rounded-full transition-all duration-200 ${isLocked
+                    ? 'bg-orange-500'
+                    : 'bg-gray-300'
+                    } hover:opacity-80`}
                 >
                   <span
-                    className={`inline-block h-3 w-3 transform rounded-full bg-white transition-transform duration-200 ${
-                      isLocked ? 'translate-x-5' : 'translate-x-1'
-                    }`}
+                    className={`inline-block h-3 w-3 transform rounded-full bg-white transition-transform duration-200 ${isLocked ? 'translate-x-5' : 'translate-x-1'
+                      }`}
                   />
                 </button>
               </div>
@@ -641,12 +601,11 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
             <div className="mb-4 p-3 bg-blue-50 rounded-lg">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <CreditCard className="w-4 h-4 text-blue-600" />
                   <span className="text-sm font-medium text-gray-700">
                     Auto-Pay
                   </span>
                 </div>
-                
+
                 <Button
                   onClick={() => setShowAutoPay(!showAutoPay)}
                   size="sm"
@@ -656,19 +615,18 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
                   {showAutoPay ? 'Hide' : 'Setup'}
                 </Button>
               </div>
-              
+
               {showAutoPay && (
                 <div className="mt-3 p-3 bg-white rounded-lg border border-blue-200">
                   <div className="flex items-center gap-2 mb-3">
-                    <Settings className="w-4 h-4 text-blue-600" />
                     <span className="text-sm font-medium text-gray-700">Auto-Pay Settings</span>
                   </div>
-                  
+
                   <div className="space-y-3">
                     <div className="text-sm text-gray-600">
                       <p>Process automatic contributions for this goal using your saved payment method.</p>
                     </div>
-                    
+
                     <div className="flex gap-2">
                       <Button
                         onClick={handleAutoPay}
@@ -678,7 +636,7 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
                       >
                         {isProcessingAutoPay ? 'Processing...' : 'Process Auto-Pay'}
                       </Button>
-                      
+
                       <Button
                         onClick={() => setShowAutoPay(false)}
                         size="sm"
@@ -710,8 +668,8 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
                     step="0.01"
                     className="flex-1"
                   />
-                  <Button 
-                    onClick={handleContribute} 
+                  <Button
+                    onClick={handleContribute}
                     disabled={isContributing || !contributionAmount}
                     size="sm"
                     className="bg-green-600 hover:bg-green-700"
@@ -725,100 +683,99 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
               <div className={`relative ${isLocked ? 'blur-sm opacity-60' : ''}`}>
                 <Label htmlFor="withdrawal-amount" className="text-sm font-medium text-gray-700">
 
-                {/* Fund via ACH from Plaid */}
-                <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <CreditCard className="w-4 h-4 text-blue-600" />
-                      <span className="text-sm font-medium text-blue-800">Fund from linked bank (ACH)</span>
+                  {/* Fund via ACH from Plaid */}
+                  <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg space-y-3">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-medium text-blue-800">Fund from linked bank (ACH)</span>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={loadFundingAccounts}
+                        disabled={loadingFundingAccounts}
+                        className="border-blue-300 text-blue-700 hover:bg-blue-100"
+                      >
+                        {loadingFundingAccounts ? 'Refreshing...' : 'Refresh'}
+                      </Button>
                     </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={loadFundingAccounts}
-                      disabled={loadingFundingAccounts}
-                      className="border-blue-300 text-blue-700 hover:bg-blue-100"
-                    >
-                      {loadingFundingAccounts ? 'Refreshing...' : 'Refresh' }
-                    </Button>
+
+                    {fundingAccounts.length === 0 ? (
+                      <p className="text-sm text-blue-700">
+                        {loadingFundingAccounts ? 'Checking for Plaid-linked accounts...' : 'Connect a bank account via Plaid from the dashboard to enable ACH funding.'}
+                      </p>
+                    ) : (
+                      <div className="space-y-3">
+                        <div>
+                          <Label className="text-xs font-semibold text-blue-700">Funding account</Label>
+                          <Select value={selectedFundingAccount} onValueChange={setSelectedFundingAccount}>
+                            <SelectTrigger className="mt-1 bg-white">
+                              <SelectValue placeholder="Choose a bank account" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {fundingAccounts.map((account) => (
+                                <SelectItem key={account.account_id} value={account.account_id}>
+                                  {account.institution || 'Bank'} ·•••{account.mask} ({account.subtype})
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+
+                        <div className="grid grid-cols-1 gap-2">
+                          <div>
+                            <Label className="text-xs font-semibold text-blue-700" htmlFor="ach-amount">Amount</Label>
+                            <Input
+                              id="ach-amount"
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              value={achAmount}
+                              onChange={(e) => setAchAmount(e.target.value)}
+                              placeholder="Enter amount"
+                              className="mt-1"
+                            />
+                          </div>
+                          <div>
+                            <Label className="text-xs font-semibold text-blue-700" htmlFor="ach-description">Memo</Label>
+                            <Input
+                              id="ach-description"
+                              value={achDescription}
+                              onChange={(e) => setAchDescription(e.target.value)}
+                              placeholder="Savings contribution via ACH"
+                              className="mt-1"
+                            />
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            onClick={handleAchFunding}
+                            disabled={isFundingAch}
+                            className="bg-blue-600 hover:bg-blue-700 text-white"
+                          >
+                            {isFundingAch ? 'Submitting...' : 'Start ACH Transfer'}
+                          </Button>
+                          <Button
+                            onClick={handleCheckAchStatus}
+                            variant="outline"
+                            size="sm"
+                            disabled={!achPaymentId || isCheckingAchStatus}
+                          >
+                            {isCheckingAchStatus ? 'Checking…' : 'Check Status'}
+                          </Button>
+                        </div>
+
+                        {achPaymentId && (
+                          <div className="text-xs text-blue-700 space-y-1 bg-white/70 border border-blue-200 rounded-md p-2">
+                            <p className="font-semibold">Latest ACH transfer</p>
+                            <p>ID: <span className="font-mono">{achPaymentId}</span></p>
+                            <p>Status: <span className="capitalize">{achStatus || 'pending'}</span></p>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </div>
-
-                  {fundingAccounts.length === 0 ? (
-                    <p className="text-sm text-blue-700">
-                      {loadingFundingAccounts ? 'Checking for Plaid-linked accounts...' : 'Connect a bank account via Plaid from the dashboard to enable ACH funding.'}
-                    </p>
-                  ) : (
-                    <div className="space-y-3">
-                      <div>
-                        <Label className="text-xs font-semibold text-blue-700">Funding account</Label>
-                        <Select value={selectedFundingAccount} onValueChange={setSelectedFundingAccount}>
-                          <SelectTrigger className="mt-1 bg-white">
-                            <SelectValue placeholder="Choose a bank account" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {fundingAccounts.map((account) => (
-                              <SelectItem key={account.account_id} value={account.account_id}>
-                                {account.institution || 'Bank'} ·•••{account.mask} ({account.subtype})
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-
-                      <div className="grid grid-cols-1 gap-2">
-                        <div>
-                          <Label className="text-xs font-semibold text-blue-700" htmlFor="ach-amount">Amount</Label>
-                          <Input
-                            id="ach-amount"
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            value={achAmount}
-                            onChange={(e) => setAchAmount(e.target.value)}
-                            placeholder="Enter amount"
-                            className="mt-1"
-                          />
-                        </div>
-                        <div>
-                          <Label className="text-xs font-semibold text-blue-700" htmlFor="ach-description">Memo</Label>
-                          <Input
-                            id="ach-description"
-                            value={achDescription}
-                            onChange={(e) => setAchDescription(e.target.value)}
-                            placeholder="Savings contribution via ACH"
-                            className="mt-1"
-                          />
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          onClick={handleAchFunding}
-                          disabled={isFundingAch}
-                          className="bg-blue-600 hover:bg-blue-700 text-white"
-                        >
-                          {isFundingAch ? 'Submitting...' : 'Start ACH Transfer'}
-                        </Button>
-                        <Button
-                          onClick={handleCheckAchStatus}
-                          variant="outline"
-                          size="sm"
-                          disabled={!achPaymentId || isCheckingAchStatus}
-                        >
-                          {isCheckingAchStatus ? 'Checking…' : 'Check Status'}
-                        </Button>
-                      </div>
-
-                      {achPaymentId && (
-                        <div className="text-xs text-blue-700 space-y-1 bg-white/70 border border-blue-200 rounded-md p-2">
-                          <p className="font-semibold">Latest ACH transfer</p>
-                          <p>ID: <span className="font-mono">{achPaymentId}</span></p>
-                          <p>Status: <span className="capitalize">{achStatus || 'pending'}</span></p>
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
                   Withdraw Money
                 </Label>
                 <div className="flex gap-2 mt-1">
@@ -833,8 +790,8 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
                     disabled={isLocked}
                     className="flex-1"
                   />
-                  <Button 
-                    onClick={handleWithdraw} 
+                  <Button
+                    onClick={handleWithdraw}
                     disabled={isWithdrawing || !withdrawalAmount || isLocked}
                     size="sm"
                     variant="outline"
@@ -842,7 +799,7 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
                     {isWithdrawing ? 'Withdrawing...' : 'Withdraw'}
                   </Button>
                 </div>
-                
+
                 {/* Overlay to prevent interactions when locked */}
                 {isLocked && (
                   <div className="absolute inset-0 bg-transparent cursor-not-allowed z-10" />

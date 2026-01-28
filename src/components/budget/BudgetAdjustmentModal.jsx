@@ -597,7 +597,7 @@ export function BudgetAdjustmentModal({
                 <div className="grid grid-cols-2 gap-3">
                   {[
                     { id: 'weekly', label: 'Weekly', icon: Calendar },
-                    { id: 'monthly', label: 'Monthly', icon: TrendingUp },
+                    { id: 'monthly', label: 'Monthly', icon: null },
                   ].map((period) => (
                     <Button
                       key={period.id}
@@ -608,7 +608,7 @@ export function BudgetAdjustmentModal({
                         : 'border-gray-300 text-gray-600 hover:bg-gray-50'
                         }`}
                     >
-                      <period.icon className="w-4 h-4 mr-2" />
+                      {period.icon && <period.icon className="w-4 h-4 mr-2" />}
                       {period.label}
                     </Button>
                   ))}

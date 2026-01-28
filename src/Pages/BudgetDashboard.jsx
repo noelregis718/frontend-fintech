@@ -68,7 +68,8 @@ import {
   CheckSquare,
   Square,
   Trash2,
-  LayoutGrid
+  LayoutGrid,
+  FileText
 } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '../components/ui/dialog';
 import { TransactionService } from '../services/api/transactionService';
@@ -105,6 +106,59 @@ export default function BudgetDashboard() {
         receipt_id: receipt.id || receipt._id,
         account_name: 'Receipt',
         isReceipt: true
+      })) : []),
+      // Include "proper" paid bills that match budget categories
+      ...(Array.isArray(bills) ? bills.filter(bill => {
+        if (bill.status !== 'paid') return false;
+
+        const billCategory = (bill.category || '').toLowerCase();
+        const billName = (bill.name || bill.vendor || '').toLowerCase();
+
+        // Filter for "proper" bills that match existing budget categories
+        const budgetCategoryNames = (categories || []).map(cat =>
+          (cat.name || cat.category || 'Uncategorized').toLowerCase().trim()
+        );
+
+        return budgetCategoryNames.some(budgetCat => {
+          if (!budgetCat || budgetCat === 'uncategorized') return false;
+
+          // Basic matching
+          if (billCategory === budgetCat ||
+            billCategory.includes(budgetCat) ||
+            budgetCat.includes(billCategory) ||
+            billName.includes(budgetCat)) return true;
+
+          // Robust matching with synonyms
+          const commonMatches = {
+            'food': ['dining', 'restaurant', 'groceries', 'supermarket', 'eats', 'grubhub', 'doordash', 'uber eats'],
+            'drinks': ['starbucks', 'coffee', 'cafe', 'bar', 'pub', 'dunkin'],
+            'clothes': ['clothing', 'apparel', 'fashion', 'zara', 'h&m', 'nike', 'adidas', 'shopping'],
+            'subscription': ['subscrip', 'netflix', 'spotify', 'icloud', 'prime', 'apple', 'google', 'subscription'],
+            'transport': ['uber', 'lyft', 'taxi', 'metro', 'train', 'bus', 'fuel', 'gas'],
+            'housing': ['rent', 'mortgage', 'airbnb', 'hotel'],
+            'tech': ['laptop', 'computer', 'software', 'digital', 'electronics', 'best buy', 'apple']
+          };
+
+          for (const [key, values] of Object.entries(commonMatches)) {
+            if (budgetCat.includes(key)) {
+              if (values.some(v => billCategory.includes(v) || billName.includes(v))) {
+                return true;
+              }
+            }
+          }
+
+          return false;
+        });
+      }).map(bill => ({
+        id: `bill_${bill.id || bill._id || Date.now()}`,
+        amount: -(Math.abs(bill.amount || 0)),
+        date: bill.lastPaidDate || bill.nextDueDate || bill.dueDate,
+        description: bill.name || bill.vendor || 'Bill Payment',
+        category: bill.category || 'Bills & Utilities',
+        type: 'expense',
+        transaction_type: 'debit',
+        source: 'bill',
+        isBill: true
       })) : [])
     ];
 
@@ -113,11 +167,11 @@ export default function BudgetDashboard() {
     ).sort((a, b) => new Date(b.date || b.createdAt) - new Date(a.date || a.createdAt));
 
     return unique;
-  }, [contextTransactions, hookTransactions, receipts]);
+  }, [contextTransactions, hookTransactions, receipts, bills, categories]);
 
   const transactions = allTransactions;
 
-  const [timePeriod, setTimePeriod] = useState('day');
+  const [timePeriod, setTimePeriod] = useState('month');
   const [categorySpending, setCategorySpending] = useState([]);
   const [calendarWeekOffset, setCalendarWeekOffset] = useState(0);
   const [categorySpendingData, setCategorySpendingData] = useState(null);
@@ -448,61 +502,11 @@ export default function BudgetDashboard() {
         });
 
         recentTransactions.forEach(tx => {
-          const rawAmount = Number(tx.amount || 0) || 0;
-          const type = String(tx.type || tx.transaction_type || tx.tx_type || '').toLowerCase();
-
-          let isExpense = false;
-          let amount = 0;
-
-          if (type) {
-            if (type === 'debit' || type === 'payment' || type === 'purchase') {
-              isExpense = true;
-              amount = Math.abs(rawAmount);
-            } else if (!type.includes('credit') && !type.includes('deposit')) {
-              if (rawAmount >= 0) {
-                isExpense = true;
-                amount = rawAmount;
-              }
-            }
-          } else {
-            if (rawAmount >= 0) {
-              isExpense = true;
-              amount = rawAmount;
-            }
-          }
-
-          if (isExpense && amount > 0) {
-            const category = tx.category || 'Transaction Expenses';
-            byCategory.set(category, (byCategory.get(category) || 0) + amount);
-            totalSpending += amount;
-            itemCount += 1;
-          }
-        });
-
-        (bills || []).forEach(bill => {
-          const dueDate = new Date(bill.due_date || bill.dueDate || bill.nextDueDate);
-          if (dueDate >= daysAgo && dueDate <= now) {
-            const amount = typeof bill.amount === 'string' ? parseFloat(bill.amount) : (bill.amount || 0);
-            if (amount > 0) {
-              const category = bill.category || 'Bills & Utilities';
-              byCategory.set(category, (byCategory.get(category) || 0) + amount);
-              totalSpending += amount;
-              itemCount += 1;
-            }
-          }
-        });
-
-        (receipts || []).forEach(receipt => {
-          const receiptDate = new Date(receipt.date || receipt.uploadDate || receipt.createdAt);
-          if (receiptDate >= daysAgo && receiptDate <= now) {
-            const amount = typeof receipt.amount === 'string' ? parseFloat(receipt.amount) : (receipt.amount || 0);
-            if (amount > 0) {
-              const category = receipt.category || 'Receipt Expenses';
-              byCategory.set(category, (byCategory.get(category) || 0) + amount);
-              totalSpending += amount;
-              itemCount += 1;
-            }
-          }
+          const rawAmount = getTransactionAmountAbs(tx);
+          const category = tx.category || 'Transaction Expenses';
+          byCategory.set(category, (byCategory.get(category) || 0) + rawAmount);
+          totalSpending += rawAmount;
+          itemCount += 1;
         });
 
         const categories = Array.from(byCategory.entries())
@@ -1614,6 +1618,18 @@ export default function BudgetDashboard() {
     return { days: daysPassed, total: totalDays, percentage: (daysPassed / totalDays) * 100 };
   }, []);
 
+  // Calculate actual spending in last 7 days for realistic projections
+  const last7DaysSpending = useMemo(() => {
+    const now = new Date();
+    const sevenDaysAgo = new Date(now.getTime() - (7 * 24 * 60 * 60 * 1000));
+    return (allTransactions || [])
+      .filter(tx => {
+        const d = new Date(tx.date || tx.createdAt);
+        return d >= sevenDaysAgo && isDebitTransaction(tx) && !isTransferTransaction(tx);
+      })
+      .reduce((sum, tx) => sum + getTransactionAmountAbs(tx), 0);
+  }, [allTransactions]);
+
   // Calculate Budget Burn Rate (daily spending rate based on monthly expenses vs monthly budget)
   const budgetBurnRate = useMemo(() => {
     if (!daysWorked || daysWorked.days === 0) {
@@ -2172,7 +2188,7 @@ export default function BudgetDashboard() {
 
   return (
     <PageWrapper
-      wrapperClassName="overflow-auto bg-[#F5F5FA]"
+      wrapperClassName="overflow-auto bg-[#F5F5FA] pb-5"
       contentClassName="space-y-6 w-full max-w-[1800px]"
     >
       {/* Page Header */}
@@ -2186,14 +2202,14 @@ export default function BudgetDashboard() {
           <h1 className="text-lg font-bold text-slate-900">
             Budget
           </h1>
-          <p className="text-slate-600 mt-1">
+          <p className="text-gray-600 mt-1 text-[13.5px] font-medium">
             Manage your spending limits and track expenses across categories.
           </p>
         </div>
       </motion.div>
 
       <div
-        className="rounded-[24px] pt-0 pb-6"
+        className="rounded-[24px] pt-0 pb-5"
       >
         {/* Header Section - Single Row */}
         <motion.div
@@ -2947,7 +2963,7 @@ export default function BudgetDashboard() {
                 <div className="text-slate-900 text-[18.5px] font-black tracking-tight mb-3">Forecast & Pressure</div>
 
                 {/* Forecast Section */}
-                <div className="mb-4 bg-slate-50 p-2 rounded-xl border border-slate-200 shadow-none">
+                <div className="mb-8 bg-slate-50 p-2 rounded-xl border border-slate-200 shadow-none">
                   <div className="text-[14px] font-black text-slate-500 mb-0.5">Left to Spend</div>
                   <div className={`text-[20px] font-black ${budgetBurnRate.monthlyBudget - budgetBurnRate.monthlyExpenses >= 0 ? 'text-slate-900' : 'text-red-600'} tracking-tight`}>
                     {(() => {
@@ -2958,7 +2974,7 @@ export default function BudgetDashboard() {
                 </div>
 
                 {/* Visual Timeline - Dots */}
-                <div className="mb-3 pl-1">
+                <div className="mb-3 pl-1 mt-0">
                   <div className="flex items-center gap-3 mb-2">
                     <div className="w-1 h-12 bg-indigo-500 rounded-full shadow-[0_0_10px_rgba(99,102,241,0.5)]" />
                     <div className="flex gap-2">
@@ -2980,11 +2996,12 @@ export default function BudgetDashboard() {
                   <div className="text-[10px] font-black text-slate-500 mb-1">Upcoming Pressure</div>
                   <div className="text-xs font-bold text-slate-900 leading-relaxed">
                     {(() => {
-                      const avgDaily = budgetBurnRate.monthlyExpenses / Math.max(1, daysWorked.days);
-                      const next7 = avgDaily * 7;
-                      const remaining = Math.max(1, budgetBurnRate.monthlyBudget - budgetBurnRate.monthlyExpenses);
-                      const pressure = Math.round((next7 / remaining) * 100);
-                      return `Next 7 days will utilize ${pressure}% of remaining funds`;
+                      const projectedNext7 = last7DaysSpending;
+                      const totalBudgetVal = budgetBurnRate.monthlyBudget || 1;
+                      const scaleFactor = 7 / 30; // Approximation for a month
+                      const pressure = totalBudgetVal > 0 ? Math.round((projectedNext7 / (totalBudgetVal * scaleFactor)) * 100) : 0;
+
+                      return `Next 7 days will utilize ${pressure}% of week's budget`;
                     })()}
                   </div>
                 </div>
@@ -3824,7 +3841,7 @@ export default function BudgetDashboard() {
                                     </div>
                                     <div className="ml-4 text-right flex-shrink-0">
                                       <div className="font-semibold text-gray-900">
-                                        ${formatCurrency(tx.amount)}
+                                        {formatCurrency(tx.amount)}
                                       </div>
                                     </div>
                                   </div>
@@ -3855,7 +3872,6 @@ export default function BudgetDashboard() {
         <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-indigo-600" />
               AI Budget Assistant
             </DialogTitle>
             <DialogDescription>
@@ -3913,12 +3929,10 @@ export default function BudgetDashboard() {
               >
                 {isAIGenerating ? (
                   <>
-                    <Sparkles className="w-4 h-4 animate-spin" />
                     Analyzing Patterns...
                   </>
                 ) : (
                   <>
-                    <Sparkles className="w-4 h-4" />
                     Generate AI Budget
                   </>
                 )}
@@ -4003,151 +4017,150 @@ export default function BudgetDashboard() {
 
       {/* Detailed Agenda Modal */}
       <Dialog open={showAgendaModal} onOpenChange={setShowAgendaModal}>
-        <DialogContent className="sm:max-w-4xl max-h-[85vh] overflow-hidden flex flex-col p-6 rounded-[32px] border-white/40 shadow-2xl" style={{ backgroundColor: 'rgba(255, 255, 255, 0.95)', backdropFilter: 'blur(20px)' }}>
-          <DialogHeader className="pb-4 border-b border-gray-100">
-            <div className="flex items-center justify-between">
-              <div>
-                <DialogTitle className="text-2xl font-bold bg-gradient-to-r from-gray-900 to-gray-600 bg-clip-text text-transparent">
-                  Agenda Details
-                </DialogTitle>
-                <DialogDescription className="text-gray-500 font-medium">
-                  {format(selectedMonth, 'MMMM yyyy')} • {agendaItems.length} Items
-                </DialogDescription>
-              </div>
+        <DialogContent className="sm:max-w-4xl max-h-[85vh] overflow-hidden flex flex-col p-8 rounded-[28px] border-white/40 shadow-3xl" style={{ backgroundColor: 'rgba(255, 255, 255, 0.98)', backdropFilter: 'blur(30px)' }}>
+          <DialogHeader className="pb-1 border-b border-gray-100 flex-row items-center justify-between space-y-0">
+            <div>
+              <DialogTitle className="text-3xl font-black bg-gradient-to-r from-gray-900 to-gray-500 bg-clip-text text-transparent tracking-tight">
+                Agenda Details
+              </DialogTitle>
+              <DialogDescription className="text-gray-400 font-bold text-sm tracking-wide mt-0.5 uppercase">
+                {format(selectedMonth, 'MMMM yyyy')} • {agendaItems.length} Transactions
+              </DialogDescription>
             </div>
           </DialogHeader>
 
-          {/* Add New Item Form */}
-          <div className="bg-white/80 p-6 rounded-[32px] border border-gray-100/50 mt-4 shadow-xl backdrop-blur-md relative z-20">
-            <div className="grid grid-cols-12 gap-5 items-end">
+          {/* Premium Add New Item Form */}
+          <div className="bg-slate-50/80 p-6 rounded-[24px] border border-gray-100 mt-0 shadow-sm relative z-20">
+            <div className="grid grid-cols-12 gap-3 items-end">
               <div className="col-span-3">
-                <label className="text-[11px] font-bold text-gray-400 mb-2.5 block uppercase tracking-[0.1em] pl-1">DATE</label>
-                <DatePickerComponent
-                  value={agendaForm.date}
-                  onChange={date => setAgendaForm({ ...agendaForm, date: format(date, 'yyyy-MM-dd') })}
-                  triggerClassName="w-full h-12 text-sm font-semibold text-gray-700 bg-white border-gray-200/60 rounded-2xl focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all shadow-sm"
-                />
+                <label className="text-[11px] font-bold text-slate-500 mb-2 block px-1">Scheduled Date</label>
+                <div className="relative group">
+                  <DatePickerComponent
+                    value={agendaForm.date}
+                    onChange={date => setAgendaForm({ ...agendaForm, date: format(date, 'yyyy-MM-dd') })}
+                    triggerClassName="w-full h-11 text-sm font-bold text-slate-700 bg-white border-slate-200 rounded-lg pl-4 pr-4 focus:ring-4 focus:ring-purple-500/10 focus:border-purple-500 transition-all shadow-sm"
+                  />
+                </div>
               </div>
               <div className="col-span-3">
-                <label className="text-[11px] font-bold text-gray-400 mb-2.5 block uppercase tracking-[0.1em] pl-1">BUDGET</label>
-                <ModernDropdown
-                  options={categories.map(cat => ({
-                    value: cat.name || cat.category || 'Uncategorized',
-                    label: cat.name || cat.category || 'Uncategorized'
-                  }))}
-                  value={agendaForm.category}
-                  onChange={val => setAgendaForm({ ...agendaForm, category: val })}
-                  placeholder="Select Category"
-                  triggerClassName="w-full h-12 rounded-2xl border-gray-200/60 bg-white shadow-sm"
-                />
+                <label className="text-[11px] font-bold text-slate-500 mb-2 block px-1">Budget Group</label>
+                <div className="relative group">
+                  <ModernDropdown
+                    options={categories.map(cat => ({
+                      value: cat.name || cat.category || 'Uncategorized',
+                      label: cat.name || cat.category || 'Uncategorized'
+                    }))}
+                    value={agendaForm.category}
+                    onChange={val => setAgendaForm({ ...agendaForm, category: val })}
+                    placeholder="Category"
+                    triggerClassName="w-full h-11 rounded-lg border-slate-200 bg-white pl-4 text-sm font-bold text-slate-700 shadow-sm"
+                  />
+                </div>
               </div>
               <div className="col-span-4">
-                <label className="text-[11px] font-bold text-gray-400 mb-2.5 block uppercase tracking-[0.1em] pl-1">DESCRIPTION</label>
-                <input
-                  type="text"
-                  placeholder="Task"
-                  value={agendaForm.text}
-                  onChange={e => setAgendaForm({ ...agendaForm, text: e.target.value })}
-                  className="w-full h-12 text-sm font-semibold text-gray-700 bg-white border-gray-200/60 rounded-2xl focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all placeholder:text-gray-300 px-5 shadow-sm"
-                />
+                <label className="text-[11px] font-bold text-slate-500 mb-2 block px-1">Transaction Description</label>
+                <div className="relative group">
+                  <input
+                    type="text"
+                    placeholder="Enter description..."
+                    value={agendaForm.text}
+                    onChange={e => setAgendaForm({ ...agendaForm, text: e.target.value })}
+                    className="w-full h-11 text-sm font-bold text-slate-700 bg-white border-slate-200 rounded-lg pl-4 pr-5 focus:ring-4 focus:ring-purple-500/10 focus:border-purple-500 transition-all placeholder:text-slate-300 shadow-sm"
+                  />
+                </div>
               </div>
-              <div className="col-span-1">
-                <label className="text-[11px] font-bold text-gray-400 mb-2.5 block uppercase tracking-[0.1em] pl-1">AMOUNT</label>
-                <input
-                  type="number"
-                  placeholder="0"
-                  value={agendaForm.amount}
-                  onChange={e => setAgendaForm({ ...agendaForm, amount: e.target.value })}
-                  className="w-full h-12 text-sm font-bold text-gray-700 bg-white border-gray-200/60 rounded-2xl focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all placeholder:text-gray-300 text-center shadow-sm"
-                />
-              </div>
-              <div className="col-span-1">
+              <div className="col-span-2 flex gap-2 items-end">
+                <div className="flex-1">
+                  <label className="text-[11px] font-bold text-slate-500 mb-2 block px-1">Amount</label>
+                  <div className="relative group">
+                    <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-green-500 transition-colors">
+                      <DollarSign className="w-3 h-3" />
+                    </div>
+                    <input
+                      type="number"
+                      placeholder="0"
+                      value={agendaForm.amount}
+                      onChange={e => setAgendaForm({ ...agendaForm, amount: e.target.value })}
+                      className="w-full h-11 text-sm font-bold text-slate-700 bg-white border-slate-200 rounded-lg pl-8 pr-3 focus:ring-4 focus:ring-purple-500/10 focus:border-purple-500 transition-all placeholder:text-slate-300 shadow-sm"
+                    />
+                  </div>
+                </div>
                 <Button
                   onClick={addRichAgendaItem}
-                  className="h-12 w-full rounded-2xl bg-gradient-to-br from-purple-500 to-indigo-600 hover:from-purple-600 hover:to-indigo-700 text-white shadow-lg shadow-purple-200/50 flex items-center justify-center transition-all hover:scale-[1.05] active:scale-[0.95]"
+                  className="h-11 w-11 shrink-0 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white shadow-lg shadow-purple-500/20 active:scale-95 transition-all flex items-center justify-center"
                 >
-                  <Plus className="w-6 h-6 stroke-[3]" />
+                  <Plus className="w-5 h-5" />
                 </Button>
               </div>
             </div>
           </div>
 
-          <div className="flex-1 overflow-y-auto mt-4 pr-2 custom-scrollbar">
-            <div className="space-y-6">
-              <table className="w-full border-separate border-spacing-y-2">
-                <thead>
-                  <tr className="text-left text-xs font-semibold text-gray-400 uppercase tracking-widest">
-                    <th className="px-6 py-3">DATE</th>
-                    <th className="px-4 py-3">BUDGET</th>
-                    <th className="px-4 py-3">TRANSACTION</th>
-                    <th className="px-6 py-3 text-right">AMOUNT</th>
-                  </tr>
-                </thead>
-                <tbody className="space-y-4">
-                  {groupedAgendaByDate.length > 0 ? (
-                    groupedAgendaByDate.map((group, groupIdx) => (
-                      <React.Fragment key={group.date}>
-                        {/* Group Items */}
-                        {group.items.map((item, itemIdx) => (
-                          <motion.tr
-                            key={item.id || itemIdx}
-                            initial={{ opacity: 0, y: 5 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: itemIdx * 0.02 + groupIdx * 0.05 }}
-                            className="group transition-all hover:bg-gray-50"
+          <div className="flex-1 overflow-y-auto mt-8 pr-2 custom-scrollbar">
+            <div className="space-y-3">
+              {groupedAgendaByDate.length > 0 ? (
+                groupedAgendaByDate.map((group) => (
+                  <div key={group.date} className="space-y-3">
+                    <div className="flex items-center gap-4 px-2 mb-2">
+                      <span className="text-[11px] font-black text-slate-400 uppercase tracking-widest">{group.formattedDate}</span>
+                      <div className="h-px flex-1 bg-slate-100" />
+                    </div>
+                    {group.items.map((item, itemIdx) => (
+                      <motion.div
+                        key={item.id || itemIdx}
+                        initial={{ opacity: 0, scale: 0.98 }}
+                        animate={{ opacity: 1, scale: 1 }}
+                        className="group flex items-center justify-between p-4 bg-white hover:bg-slate-50/50 rounded-xl border border-slate-100 transition-all duration-200 hover:shadow-sm hover:border-indigo-100"
+                      >
+                        <div className="flex items-center gap-5">
+                          <div className={`p-2.5 rounded-lg bg-slate-50 group-hover:bg-white border border-slate-200 transition-colors`}>
+                            {(() => {
+                              const cat = categories.find(c => (c.name || c.category) === item.category);
+                              const IconComp = cat?.icon || LayoutGrid;
+                              return <IconComp className="w-5 h-5 text-slate-600" />;
+                            })()}
+                          </div>
+                          <div className="flex flex-col gap-0.5">
+                            <span className="text-[14px] font-bold text-slate-900 leading-tight">{item.text}</span>
+                            <div className="flex items-center gap-2">
+                              <span className="text-[11px] font-black text-indigo-500 uppercase tracking-tighter bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-100/50">{item.category}</span>
+                              <span className="text-[10px] text-slate-400 font-medium">{format(new Date(item.date), 'hh:mm a')}</span>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="text-right flex items-center gap-6">
+                          <div className="flex flex-col items-end">
+                            <span className="text-[16px] font-black text-slate-900 tracking-tight">{formatCurrency(Math.abs(item.amount))}</span>
+                            <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Scheduled</span>
+                          </div>
+                          <button
+                            onClick={() => deleteTodo(item.id)}
+                            className="p-2.5 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-lg opacity-0 group-hover:opacity-100 transition-all transform translate-x-2 group-hover:translate-x-0"
                           >
-                            {itemIdx === 0 ? (
-                              <>
-                                <td className="px-6 py-4 text-slate-900 font-bold text-[13px] border-b border-gray-100">
-                                  {group.formattedDate}
-                                </td>
-                                <td className="px-4 py-4 text-slate-700 font-medium text-[13px] border-b border-gray-100">
-                                  {item.category || 'General'}
-                                </td>
-                                <td className="px-4 py-4 text-slate-700 font-medium text-[13px] border-b border-gray-100">
-                                  {item.text}
-                                </td>
-                                <td className="px-6 py-4 text-slate-900 font-bold text-[13px] text-right border-b border-gray-100">
-                                  ${parseFloat(item.amount || 0).toFixed(2)}
-                                </td>
-                              </>
-                            ) : (
-                              <>
-                                <td className="px-6 py-3 border-b border-gray-100"></td>
-                                <td className="px-4 py-3 text-slate-500 text-[13px] font-medium border-b border-gray-100">
-                                  {item.category || 'General'}
-                                </td>
-                                <td className="px-4 py-3 text-slate-700 text-[13px] font-medium border-b border-gray-100">
-                                  {item.text}
-                                </td>
-                                <td className="px-6 py-3 text-slate-900 font-bold text-[13px] text-right border-b border-gray-100">
-                                  ${parseFloat(item.amount || 0).toFixed(2)}
-                                </td>
-                              </>
-                            )}
-                          </motion.tr>
-                        ))}
-                      </React.Fragment>
-                    ))
-                  ) : (
-                    <tr>
-                      <td colSpan="4" className="text-center py-12 text-gray-300 font-medium">
-                        No agenda items found.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </motion.div>
+                    ))}
+                  </div>
+                ))
+              ) : (
+                <div className="flex flex-col items-center justify-center h-[300px] text-center">
+                  <div className="w-20 h-20 bg-slate-50 rounded-2xl flex items-center justify-center mb-6">
+                    <Calendar className="w-8 h-8 text-slate-300" />
+                  </div>
+                  <h3 className="text-lg font-bold text-slate-900 mb-2">No items found</h3>
+                  <p className="text-sm text-slate-500 max-w-[240px]">Plan your financial agenda for this month by adding tasks above.</p>
+                </div>
+              )}
             </div>
           </div>
 
-          <div className="mt-6 pt-6 border-t border-gray-100 flex justify-end">
+          <div className="mt-8 pt-6 border-t border-slate-100 flex justify-end">
             <Button
-              variant="outline"
               onClick={() => setShowAgendaModal(false)}
-              className="rounded-2xl px-10 hover:bg-gray-50 border-gray-200 font-bold text-gray-700 h-11"
+              className="px-8 h-12 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-bold shadow-xl shadow-purple-500/20 active:scale-95 transition-all text-base"
             >
-              Close
+              Close Details
             </Button>
           </div>
         </DialogContent>
