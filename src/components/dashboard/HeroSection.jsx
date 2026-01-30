@@ -99,7 +99,6 @@ export default function HeroSection({
             <div className="flex flex-col lg:flex-row justify-between items-start gap-5">
               <div className="space-y-4 flex-1">
                 <Badge className="bg-white/20 text-white backdrop-blur-sm font-semibold px-2 py-0.5 text-xs">
-                  <Sparkles className="w-3.5 h-3.5 mr-1.5 text-yellow-300" />
                   AI Autopilot Active
                 </Badge>
 
@@ -124,7 +123,6 @@ export default function HeroSection({
                 <div className="space-y-2 text-indigo-100">
                   <div className="grid grid-cols-2 gap-x-4">
                     <div className="flex items-center gap-2">
-                      <Calendar className="w-3.5 h-3.5 text-white shrink-0" />
                       <span className="text-sm whitespace-nowrap">
                         {hasPlaidAccounts ? (
                           `${plaidAccounts.length} bank account${plaidAccounts.length > 1 ? 's' : ''} connected`
@@ -134,7 +132,6 @@ export default function HeroSection({
                       </span>
                     </div>
                     <div className="flex items-center gap-2 ml-4 md:ml-8">
-                      <Target className="w-4 h-4 text-white shrink-0" />
                       <span className="text-sm whitespace-nowrap">
                         {hasPlaidBalance ? (
                           `$${plaidTotalBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })} total balance`
@@ -146,7 +143,6 @@ export default function HeroSection({
                   </div>
                   <div className="grid grid-cols-2 gap-x-4">
                     <div className="flex items-center gap-2">
-                      <TrendingUp className="w-4 h-4 shrink-0" />
                       <span className="text-sm whitespace-nowrap">
                         {hasPlaidAccounts ? (
                           `Available: $${availableBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}`
@@ -156,7 +152,6 @@ export default function HeroSection({
                       </span>
                     </div>
                     <div className="flex items-center gap-2 ml-4 md:ml-8">
-                      <Wallet className="w-4 h-4 text-white shrink-0" />
                       <span className="text-sm whitespace-nowrap">
                         {hasPlaidAccounts ? (
                           `Current: $${currentBalance.toLocaleString('en-US', { minimumFractionDigits: 2 })}`
@@ -203,7 +198,6 @@ export default function HeroSection({
                       )}
                     </p>
                     <div className="flex items-center gap-1 text-green-300 text-sm font-medium">
-                      <ArrowUpRight className="w-4 h-4" />
                       <span>
                         {hasPlaidAccounts ? (
                           `${plaidAccounts.length} account${plaidAccounts.length > 1 ? 's' : ''} connected`
@@ -231,12 +225,10 @@ export default function HeroSection({
                 >
                   <div className="flex items-center justify-between mb-3">
                     <p className="text-sm text-indigo-200">Next AI Action</p>
-                    <CreditCard className="w-4 h-4 text-indigo-200" />
                   </div>
                   <div className="space-y-1">
                     <p className="font-bold text-white text-base flex items-center gap-2">
                       Pay your bills
-                      <ArrowUpRight className="w-4 h-4" />
                     </p>
                     <p className="text-sm text-indigo-200">
                       AI will help you manage your upcoming payments.

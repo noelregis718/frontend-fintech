@@ -116,17 +116,9 @@ export default function VerifyEmail() {
           {/* Header */}
           <div className="text-center mb-8">
             <div className={`w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-4 ${verificationStatus === 'success' ? 'bg-green-100' :
-                verificationStatus === 'error' ? 'bg-red-100' : 'bg-purple-100'
+              verificationStatus === 'error' ? 'bg-red-100' : 'bg-purple-100'
               }`}>
-              {verificationStatus === 'success' ? (
-                <CheckCircle className="w-8 h-8 text-green-600" />
-              ) : verificationStatus === 'error' ? (
-                <AlertCircle className="w-8 h-8 text-red-600" />
-              ) : loading ? (
-                <Loader className="w-8 h-8 text-purple-600 animate-spin" />
-              ) : (
-                <Mail className="w-8 h-8 text-purple-600" />
-              )}
+              {loading && <Loader className="w-8 h-8 text-purple-600 animate-spin" />}
             </div>
             <h1 className="text-2xl font-bold text-gray-900 mb-2">
               {verificationStatus === 'success' ? 'Email Verified!' :
@@ -157,7 +149,6 @@ export default function VerifyEmail() {
               <div className="text-center space-y-4">
                 <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
                   <div className="flex items-center justify-center gap-2 text-green-600 mb-2">
-                    <CheckCircle className="w-5 h-5" />
                     <span className="font-medium">Verification Successful</span>
                   </div>
                   <p className="text-sm text-green-700">
@@ -174,7 +165,6 @@ export default function VerifyEmail() {
               <div className="space-y-4">
                 <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
                   <div className="flex items-center justify-center gap-2 text-red-600 mb-2">
-                    <AlertCircle className="w-5 h-5" />
                     <span className="font-medium">Verification Failed</span>
                   </div>
                   <p className="text-sm text-red-700">

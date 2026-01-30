@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle } from '../ui/card';
+import { Progress } from '../ui/progress';
 import { useGoals } from '../../hooks/useGoals';
 import { useAuth } from '../../services/auth/AuthContext';
 import { Link } from 'react-router-dom';
@@ -9,6 +10,21 @@ import { ArrowRight } from 'lucide-react';
 export default function SavingGoalsOverview() {
   const { user, isAuthenticated } = useAuth();
   const { goals, loading } = useGoals({}, isAuthenticated);
+
+  // Helper to resolve color based on category or title
+  const getGoalColor = (goal) => {
+    const title = (goal.title || goal.name || '').toLowerCase();
+    const category = (goal.category || '').toLowerCase();
+
+    if (category === 'emergency' || title.includes('emergency')) return 'bg-rose-500';
+    if (category === 'house' || title.includes('house') || title.includes('home')) return 'bg-emerald-500';
+    if (category === 'car' || title.includes('car')) return 'bg-orange-500';
+    if (category === 'vacation' || title.includes('travel') || title.includes('vacation')) return 'bg-sky-500';
+    if (category === 'education' || title.includes('learn') || title.includes('college')) return 'bg-indigo-500';
+    if (category === 'retirement' || title.includes('retirement')) return 'bg-purple-500';
+
+    return 'bg-slate-400'; // Default
+  };
 
   // Get top 3-5 active goals, sorted by priority or progress
   const displayGoals = useMemo(() => {
@@ -28,7 +44,8 @@ export default function SavingGoalsOverview() {
           targetAmount,
           currentAmount,
           progressPercentage,
-          title: goal.title || goal.name || 'Untitled Goal'
+          title: goal.title || goal.name || 'Untitled Goal',
+          colorClass: getGoalColor(goal)
         };
       })
       .sort((a, b) => {
@@ -45,16 +62,6 @@ export default function SavingGoalsOverview() {
       .slice(0, 5); // Show top 5 goals
   }, [goals]);
 
-  // Format amount for display
-  const formatAmount = (amount) => {
-    if (amount >= 100000) {
-      return `${(amount / 100000).toFixed(1)} L`;
-    } else if (amount >= 1000) {
-      return `$${(amount / 1000).toFixed(1)}k`;
-    }
-    return `$${amount.toFixed(0)}`;
-  };
-
   if (loading) {
     return (
       <motion.div
@@ -63,13 +70,7 @@ export default function SavingGoalsOverview() {
         transition={{ duration: 0.4 }}
         className="h-full"
       >
-        <div
-          className="relative rounded-2xl h-full overflow-hidden border border-slate-100 shadow-2xl bg-white"
-        >
-          {/* 1. Vibrant Backdrop (Gradient Blobs) */}
-
-
-          {/* Content */}
+        <div className="relative rounded-2xl h-full overflow-hidden border border-slate-100 shadow-2xl bg-white">
           <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex items-center justify-center">
             <div className="text-center">
               <p className="text-slate-800 text-sm font-bold tracking-tight">Loading goals...</p>
@@ -88,12 +89,7 @@ export default function SavingGoalsOverview() {
         transition={{ duration: 0.4 }}
         className="h-full"
       >
-        <div
-          className="relative rounded-2xl h-full overflow-hidden border border-slate-100 shadow-2xl bg-white"
-        >
-
-
-          {/* Content */}
+        <div className="relative rounded-2xl h-full overflow-hidden border border-slate-100 shadow-2xl bg-white">
           <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
             <CardHeader className="pb-3 pt-6 px-6 flex-shrink-0">
               <div className="flex items-center justify-between">
@@ -124,64 +120,58 @@ export default function SavingGoalsOverview() {
       transition={{ duration: 0.4 }}
       className="h-full"
     >
-      <div
-        className="relative rounded-2xl h-full overflow-hidden border border-slate-100 shadow-2xl bg-white hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
-      >
-
-
-        {/* Content */}
+      <div className="relative rounded-2xl h-full overflow-hidden border border-slate-100 shadow-2xl bg-white hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
         <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col">
           <CardHeader className="pb-3 pt-6 px-6 flex-shrink-0">
             <div className="flex items-center justify-between">
-              <div>
-                <CardTitle className="text-slate-900 text-[18.5px] font-black tracking-tight mb-0">Saving Goals</CardTitle>
-
-              </div>
+              <CardTitle className="text-slate-900 text-[18.5px] font-black tracking-tight mb-0">Saving Goals</CardTitle>
               <Link to="/goals">
-                <button className="p-1.5 rounded-full hover:bg-white/20 transition-colors group">
+                <button className="p-1.5 rounded-full hover:bg-slate-50 transition-colors group">
                   <ArrowRight className="w-4 h-4 text-slate-900 group-hover:scale-110 transition-transform" />
                 </button>
               </Link>
             </div>
           </CardHeader>
 
-          <CardContent className="pt-2 pb-6 px-6 flex-1 overflow-y-auto min-h-0" style={{ maxHeight: '280px' }}>
-            <div className="space-y-4">
+          <CardContent className="pt-2 pb-6 px-6 flex-1 overflow-y-auto min-h-0" style={{ maxHeight: '310px' }}>
+            <div className="space-y-3">
               {displayGoals.map((goal, index) => (
                 <motion.div
                   key={goal.id || index}
                   initial={{ opacity: 0, y: 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ duration: 0.3, delay: index * 0.1 }}
-                  className="p-4 rounded-2xl bg-white border border-slate-200 shadow-sm transition-all duration-300 hover:shadow-md group"
+                  className="relative pl-4 pr-4 py-4 rounded-xl bg-slate-50 border border-slate-100 shadow-sm transition-all duration-300 hover:shadow-md group overflow-hidden"
                 >
-                  {/* Big-percent scorecard row (no bars/rings) */}
-                  <div className="grid grid-cols-[auto_1fr_auto] items-center gap-3">
-                    {/* Big percent anchor */}
-                    <div className="relative">
-                      <span className="text-3xl md:text-4xl font-extrabold bg-gradient-to-r from-purple-600 to-indigo-600 bg-clip-text text-transparent leading-none">
-                        {Math.round(goal.progressPercentage)}%
-                      </span>
-                      <div className="absolute -inset-1 -z-10 rounded-full opacity-10 group-hover:opacity-20 transition-opacity bg-gradient-to-r from-purple-600 to-indigo-600 blur"></div>
-                    </div>
+                  {/* Vertical Accent Strip */}
+                  <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${goal.colorClass}`} />
 
-                    {/* Title and label */}
-                    <div className="min-w-0">
-                      <h4 className="text-base font-black text-slate-900 tracking-tight truncate group-hover:text-slate-800">
+                  <div className="flex flex-col gap-3">
+                    {/* Header: Title and Percentage */}
+                    <div className="flex items-center justify-between">
+                      <h4 className="text-[15px] font-bold text-slate-900 tracking-tight truncate pr-2">
                         {goal.title}
                       </h4>
-                      <p className="text-sm font-bold text-slate-500 tracking-tighter">Saved / Target</p>
+                      <span className="text-[11px] font-black text-slate-900 bg-white border border-slate-200 px-2 py-0.5 rounded-full shadow-sm">
+                        {Math.round(goal.progressPercentage)}%
+                      </span>
                     </div>
 
-                    {/* Amounts */}
-                    <div className="text-right">
-                      <div className="text-sm font-black text-slate-900">
-                        <span className="bg-gradient-to-r from-purple-600 to-indigo-600 bg-clip-text text-transparent">
-                          ${goal.currentAmount.toFixed(0)}
-                        </span>
-                        <span className="text-slate-500"> / </span>
-                        ${goal.targetAmount.toFixed(0)}
+                    {/* Progress Bar Area */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                        <span>Progress</span>
+                        <div className="text-slate-900 space-x-1">
+                          <span className="text-indigo-600">${Math.round(goal.currentAmount).toLocaleString()}</span>
+                          <span className="text-slate-300 font-normal">/</span>
+                          <span>${Math.round(goal.targetAmount).toLocaleString()}</span>
+                        </div>
                       </div>
+                      <Progress
+                        value={goal.progressPercentage}
+                        className="h-1.5 bg-slate-200"
+                        indicatorClassName={goal.colorClass}
+                      />
                     </div>
                   </div>
                 </motion.div>

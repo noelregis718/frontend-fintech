@@ -440,7 +440,6 @@ export default function Goals() {
       <PageWrapper contentClassName="space-y-8">
         <div className="flex items-center justify-center h-64">
           <div className="text-center">
-            <Target className="h-16 w-16 text-gray-400 mx-auto mb-4" />
             <h2 className="text-2xl font-bold text-gray-900 mb-2">Please Sign In</h2>
             <p className="text-gray-600">You need to be signed in to view your savings goals.</p>
           </div>
@@ -454,8 +453,8 @@ export default function Goals() {
     return (
       <PageWrapper contentClassName="space-y-8">
         <div className="flex flex-col items-center justify-center h-64 text-center">
-          <div className="text-red-500 mb-4">
-            <Target className="w-12 h-12" />
+          <div className="text-red-500 mb-4 font-bold text-lg">
+            !
           </div>
           <h2 className="text-2xl font-bold text-gray-900 mb-2">Unable to Load Goals</h2>
           <p className="text-gray-600 mb-4">Failed to connect to the goals API.</p>
@@ -502,7 +501,7 @@ export default function Goals() {
       {accessError && (
         <div className="flex flex-col gap-3 rounded-2xl border border-yellow-200 bg-yellow-50 p-4 md:flex-row md:items-center md:justify-between">
           <div className="flex items-start gap-3">
-            <AlertTriangle className="mt-1 h-5 w-5 text-yellow-600" />
+            <span className="mt-1 text-yellow-600 font-bold">•</span>
             <div>
               <p className="text-sm font-semibold text-yellow-800">Unit account required for savings goals</p>
               <p className="text-sm text-yellow-700">
@@ -577,7 +576,6 @@ export default function Goals() {
         <SkeletonList rows={6} />
       ) : goalList.length === 0 ? (
         <div className="bg-white/95 rounded-2xl p-8 text-center shadow-xl border border-white/20">
-          <Target className="w-12 h-12 text-slate-300 mx-auto mb-3" />
           <h3 className="text-lg font-black text-slate-900 mb-2 uppercase tracking-tight">No goals found</h3>
           <p className="text-slate-500 mb-4 font-medium text-sm">Get started by creating your first savings goal.</p>
           <Button
@@ -735,11 +733,10 @@ export default function Goals() {
                           className={`w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-gray-50 ${formData.category === cat.value ? 'bg-gray-50' : ''}`}
                         >
                           <span className="flex items-center gap-2">
-                            {React.createElement(cat.icon || DollarSign, { className: `w-4 h-4 ${cat.iconColor || 'text-gray-500'}` })}
                             {cat.label}
                           </span>
                           {formData.category === cat.value && (
-                            <CheckCircle className="w-4 h-4 text-black" />
+                            <span className="text-black font-bold">✔</span>
                           )}
                         </button>
                       ))}
@@ -806,7 +803,7 @@ export default function Goals() {
                             {p.charAt(0).toUpperCase() + p.slice(1)}
                           </span>
                           {formData.priority === p && (
-                            <CheckCircle className="w-4 h-4 text-black" />
+                            <span className="text-black font-bold">✔</span>
                           )}
                         </button>
                       ))}

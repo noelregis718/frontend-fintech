@@ -406,15 +406,16 @@ export default function Budget({ transactions = [] }) {
                   </div>
                 </div>
 
-                <div
-                  className={`rounded-xl border p-2.5 text-[9px] font-bold tracking-tight leading-snug ${budgetAlertTone === 'bad'
-                    ? 'bg-rose-500/10 border-rose-500/20 text-rose-700'
+                <div className="flex items-start gap-2 pt-2 border-t border-slate-100 mt-1">
+                  <div className={`mt-1.5 w-1.5 h-1.5 rounded-full shrink-0 ${budgetAlertTone === 'bad'
+                    ? 'bg-rose-500'
                     : budgetAlertTone === 'warn'
-                      ? 'bg-amber-500/10 border-amber-500/20 text-amber-700'
-                      : 'bg-emerald-500/10 border-emerald-500/20 text-emerald-700'
-                    }`}
-                >
-                  {budgetAlertMessage}
+                      ? 'bg-amber-500'
+                      : 'bg-emerald-500'
+                    }`} />
+                  <p className="text-[10px] font-bold text-slate-600 leading-snug tracking-tight">
+                    {budgetAlertMessage}
+                  </p>
                 </div>
               </div>
             ) : (

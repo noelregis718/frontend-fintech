@@ -40,7 +40,7 @@ export default function VerifyOTP() {
 
   const handleOTPVerification = async (e) => {
     e.preventDefault();
-    
+
     if (!otpCode || otpCode.length !== 6) {
       setError('Please enter a valid 6-digit code');
       toast.error('Please enter a valid 6-digit code');
@@ -58,35 +58,35 @@ export default function VerifyOTP() {
 
     try {
       const res = await AuthService.verify2FA(otpCode, sessionToken);
-      
+
       // Extract tokens from verification response
       const { accessToken: token, refreshToken: refresh, user } = extractTokensFromResponse(res);
-      
+
       if (!token) {
         throw new Error('Invalid server response - no access token found');
       }
-      
+
       // Store tokens
       setToken(token);
       if (refresh) {
         setRefreshToken(refresh);
       }
-      
+
       // Start automatic token refresh
       tokenRefreshService.resetTimer();
-      
+
       // Update auth context if dispatch is available
       if (dispatch) {
         dispatch({ type: 'LOGIN_SUCCESS', payload: { user, token } });
       }
-      
+
       toast.success('Two-factor authentication verified successfully');
-      
+
       // Redirect to onboarding step 1 after successful verification
       setTimeout(() => {
         navigate('/onboarding/step-1');
       }, 1000);
-      
+
     } catch (e) {
       const backendMessage = e?.response?.data?.error?.message || e?.response?.data?.message || e?.message || '2FA verification failed';
       setError(backendMessage);
@@ -135,9 +135,7 @@ export default function VerifyOTP() {
         <div className="bg-white rounded-2xl shadow-xl p-8 border border-gray-100">
           {/* Header */}
           <div className="text-center mb-8">
-            <div className="w-16 h-16 rounded-full bg-purple-100 flex items-center justify-center mx-auto mb-4">
-              <Shield className="w-8 h-8 text-purple-600" />
-            </div>
+            <div className="w-16 h-16 rounded-full bg-purple-100 mx-auto mb-4" />
             <h1 className="text-2xl font-bold text-gray-900 mb-2">
               Two-Factor Authentication
             </h1>
@@ -185,8 +183,7 @@ export default function VerifyOTP() {
                 disabled={loading}
               />
               {error && (
-                <p className="mt-2 text-sm text-red-600 flex items-center gap-1">
-                  <AlertCircle className="w-4 h-4" />
+                <p className="mt-2 text-sm text-red-600">
                   {error}
                 </p>
               )}

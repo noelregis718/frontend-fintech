@@ -1,8 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { 
-  ArrowLeft, 
-  Lock, 
+import {
+  ArrowLeft,
+  Lock,
   Eye,
   EyeOff,
   CheckCircle,
@@ -65,9 +65,9 @@ export default function ResetPassword() {
     const hasLowerCase = /[a-z]/.test(password);
     const hasNumbers = /\d/.test(password);
     const hasSpecialChar = /[!@#$%^&*(),.?":{}|<>]/.test(password);
-    
+
     const isValid = minLength && hasUpperCase && hasLowerCase && hasNumbers && hasSpecialChar;
-    
+
     setPasswordValidation({
       isValid,
       checks: {
@@ -89,7 +89,7 @@ export default function ResetPassword() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    
+
     // Validate form
     if (!formData.password || !formData.confirmPassword) {
       toast.error('Please fill in all fields');
@@ -123,7 +123,7 @@ export default function ResetPassword() {
       // Display success message from backend
       const message = response?.data?.message || 'Password reset successfully';
       toast.success(message);
-      
+
       // Redirect to login page after successful reset
       setTimeout(() => {
         navigate('/signup?tab=signin');
@@ -196,24 +196,24 @@ export default function ResetPassword() {
               <div className="space-y-2">
                 <p className="text-xs font-medium text-gray-600">Password Requirements:</p>
                 <div className="space-y-1">
-                  <div className={`flex items-center gap-2 text-xs ${passwordValidation.checks.minLength ? 'text-green-600' : 'text-gray-500'}`}>
-                    <CheckCircle className="w-3 h-3" />
+                  <div className={`flex items-center gap-2 text-xs ${passwordValidation.checks.minLength ? 'text-green-600 font-bold' : 'text-gray-500'}`}>
+                    <span>•</span>
                     <span>At least 8 characters</span>
                   </div>
-                  <div className={`flex items-center gap-2 text-xs ${passwordValidation.checks.hasUpperCase ? 'text-green-600' : 'text-gray-500'}`}>
-                    <CheckCircle className="w-3 h-3" />
+                  <div className={`flex items-center gap-2 text-xs ${passwordValidation.checks.hasUpperCase ? 'text-green-600 font-bold' : 'text-gray-500'}`}>
+                    <span>•</span>
                     <span>One uppercase letter</span>
                   </div>
-                  <div className={`flex items-center gap-2 text-xs ${passwordValidation.checks.hasLowerCase ? 'text-green-600' : 'text-gray-500'}`}>
-                    <CheckCircle className="w-3 h-3" />
+                  <div className={`flex items-center gap-2 text-xs ${passwordValidation.checks.hasLowerCase ? 'text-green-600 font-bold' : 'text-gray-500'}`}>
+                    <span>•</span>
                     <span>One lowercase letter</span>
                   </div>
-                  <div className={`flex items-center gap-2 text-xs ${passwordValidation.checks.hasNumbers ? 'text-green-600' : 'text-gray-500'}`}>
-                    <CheckCircle className="w-3 h-3" />
+                  <div className={`flex items-center gap-2 text-xs ${passwordValidation.checks.hasNumbers ? 'text-green-600 font-bold' : 'text-gray-500'}`}>
+                    <span>•</span>
                     <span>One number</span>
                   </div>
-                  <div className={`flex items-center gap-2 text-xs ${passwordValidation.checks.hasSpecialChar ? 'text-green-600' : 'text-gray-500'}`}>
-                    <CheckCircle className="w-3 h-3" />
+                  <div className={`flex items-center gap-2 text-xs ${passwordValidation.checks.hasSpecialChar ? 'text-green-600 font-bold' : 'text-gray-500'}`}>
+                    <span>•</span>
                     <span>One special character</span>
                   </div>
                 </div>
@@ -248,7 +248,7 @@ export default function ResetPassword() {
             {/* Password Match Indicator */}
             {formData.confirmPassword && (
               <div className={`flex items-center gap-2 text-xs ${formData.password === formData.confirmPassword ? 'text-green-600' : 'text-red-600'}`}>
-                {formData.password === formData.confirmPassword ? <CheckCircle className="w-3 h-3" /> : <AlertCircle className="w-3 h-3" />}
+                <span>{formData.password === formData.confirmPassword ? '✔' : '✘'}</span>
                 <span>{formData.password === formData.confirmPassword ? 'Passwords match' : 'Passwords do not match'}</span>
               </div>
             )}

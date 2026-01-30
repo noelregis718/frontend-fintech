@@ -62,7 +62,9 @@ import {
   RotateCcw,
   FileText,
   ChevronRight,
-  X
+  ArrowUp,
+  X,
+  Lightbulb
 } from "lucide-react";
 import { format } from "date-fns";
 import DatePicker from "../components/ui/datePicker";
@@ -85,167 +87,110 @@ const formatCurrencyFull = (value) => {
 // --- Financial Health Score Components ---
 
 const FinancialHealthScoreHub = ({ score, healthLevel }) => {
-  const getGradientColors = (s) => {
-    if (s < 50) {
-      // Critical Red Palette
-      return {
-        primary: "#ef4444",   // Red-500
-        secondary: "#991b1b", // Red-800
-        accent: "#f87171",    // Red-400
-        glow: "rgba(239, 68, 68, 0.25)"
-      };
-    } else if (s < 75) {
-      // Stable Blue Palette
-      return {
-        primary: "#3b82f6",   // Blue-500
-        secondary: "#1d4ed8", // Blue-700
-        accent: "#60a5fa",    // Blue-400
-        glow: "rgba(59, 130, 246, 0.25)"
-      };
-    } else {
-      // Optimal Emerald Green Palette
-      return {
-        primary: "#10b981",   // Emerald-500
-        secondary: "#065f46", // Emerald-800
-        accent: "#34d399",    // Emerald-400
-        glow: "rgba(16, 185, 129, 0.25)"
-      };
-    }
-  };
-
-  const colors = getGradientColors(score);
-  const size = 310; // Slightly bigger as requested
+  const size = 280;
   const center = size / 2;
-  const radius = 100; // Slightly increased
-  const strokeWidth = 37; // Slightly increased
+  const radius = 115; // Balanced radius
+  const strokeWidth = 28; // Unified, sleek thickness
   const circumference = 2 * Math.PI * radius;
-  const strokeDashoffset = circumference - (score / 100) * circumference;
 
   return (
-    <div className="flex flex-col items-center justify-center relative pt-0 px-4">
-      <div className="relative" style={{ width: size, height: size }}>
-        {/* Main 3D Circle SVG */}
-        <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="transform -rotate-90 overflow-visible">
-          <defs>
-            {/* Soft Outer Bloom */}
-            <filter id="outerBloom" x="-40%" y="-40%" width="180%" height="180%">
-              <feGaussianBlur stdDeviation="12" result="blur" />
-              <feFlood floodColor={colors.primary} floodOpacity="0.25" result="glow" />
-              <feComposite in="glow" in2="blur" operator="in" />
-              <feComposite in="SourceGraphic" operator="over" />
-            </filter>
+    <div className="flex flex-col items-center h-full relative">
+      {/* Top Gauge Section - Floating with Overlap */}
+      <div className="relative z-20 flex flex-col items-center">
+        {/* Background Decorative Circle (Tighter fit) */}
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-[52%] w-[290px] h-[290px] rounded-full border border-slate-100 bg-white shadow-[0_10px_40px_rgba(0,0,0,0.04)] z-0" />
 
-            {/* Tubular Volume Gradient */}
-            <linearGradient id="bubbleGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-              <stop offset="0%" stopColor={colors.accent} />
-              <stop offset="45%" stopColor={colors.primary} />
-              <stop offset="100%" stopColor={colors.secondary} />
-            </linearGradient>
+        <div className="relative z-10" style={{ width: size, height: size }}>
+          {/* Arc Gauge SVG */}
+          <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="overflow-visible">
+            <defs>
+              <linearGradient id="blueGaugeGradient" x1="0%" y1="100%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor="#60a5fa" />
+                <stop offset="100%" stopColor="#2563eb" />
+              </linearGradient>
+              <filter id="gaugeGlow" x="-20%" y="-20%" width="140%" height="140%">
+                <feGaussianBlur stdDeviation="3.5" result="blur" />
+                <feComposite in="SourceGraphic" in2="blur" operator="over" />
+              </filter>
+            </defs>
 
-            {/* Inner Depth Shadow */}
-            <filter id="innerVolume">
-              <feOffset dx="-4" dy="6" />
-              <feGaussianBlur stdDeviation="8" result="blur" />
-              <feComposite operator="out" in="SourceGraphic" in2="blur" result="inverse" />
-              <feFlood floodColor="#000" floodOpacity="0.4" result="color" />
-              <feComposite operator="in" in="color" in2="inverse" result="shadow" />
-              <feComposite operator="over" in="shadow" in2="SourceGraphic" />
-            </filter>
-          </defs>
+            {/* Background Track Circle */}
+            <circle
+              cx={center}
+              cy={center}
+              r={radius}
+              fill="none"
+              stroke="#F1F5F9"
+              strokeWidth={strokeWidth}
+              strokeLinecap="round"
+            />
 
-          {/* Outer Boundary "Glass Tray" */}
-          <circle
-            cx={center}
-            cy={center}
-            r={radius + (strokeWidth / 2) + 6}
-            fill={`${colors.primary}0D`} // 0D = 5% opacity
-            stroke={`${colors.primary}33`} // 33 = 20% opacity
-            strokeWidth="1"
-            className="drop-shadow-sm"
-          />
+            {/* Progress Bar Circle */}
+            <motion.circle
+              cx={center}
+              cy={center}
+              r={radius}
+              fill="none"
+              stroke="url(#blueGaugeGradient)"
+              strokeWidth={strokeWidth}
+              initial={{ pathLength: 0 }}
+              animate={{ pathLength: score / 100 }}
+              transition={{ duration: 2, ease: "easeOut" }}
+              strokeLinecap="round"
+              filter="url(#gaugeGlow)"
+              style={{ rotate: "-90deg", transformOrigin: "center" }}
+            />
+          </svg>
 
-          {/* Background Shadow */}
-          <circle
-            cx={center}
-            cy={center}
-            r={radius}
-            fill="none"
-            stroke="rgba(0,0,0,0.06)"
-            strokeWidth={strokeWidth + 4}
-            className="blur-[6px]"
-          />
-
-          {/* The Track (Empty Part of Ring) */}
-          <circle
-            cx={center}
-            cy={center}
-            r={radius}
-            fill="none"
-            stroke="#f8fafc"
-            strokeWidth={strokeWidth}
-          />
-
-          {/* The Progress Bubble (The Donut) */}
-          <motion.circle
-            cx={center}
-            cy={center}
-            r={radius}
-            fill="none"
-            stroke="url(#bubbleGradient)"
-            strokeWidth={strokeWidth}
-            strokeDasharray={circumference}
-            initial={{ strokeDashoffset: circumference }}
-            animate={{ strokeDashoffset }}
-            transition={{ duration: 2.2, ease: [0.34, 1.56, 0.64, 1] }} // Spring-y feel
-            strokeLinecap="round"
-            filter="url(#innerVolume)"
-          />
-
-
-
-          {/* Radial Inner Separator Ring */}
-          <circle
-            cx={center}
-            cy={center}
-            r={radius - (strokeWidth / 2) - 8}
-            fill="white"
-            stroke="#f1f5f9"
-            strokeWidth="1"
-            className="shadow-sm"
-          />
-        </svg>
-
-        {/* Center Score Display */}
-        <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 1, duration: 0.8 }}
-            className="flex flex-col items-center"
-          >
-            <div className="flex flex-col items-center mb-0">
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-tight leading-tight">
-                Financial Health
-              </span>
-              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-tight leading-tight">
-                Score:
-              </span>
-            </div>
-            <span className="text-[60px] font-black text-slate-900 leading-none tracking-tight">
+          {/* Center Display */}
+          <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
+            <p className="text-[11px] font-bold text-slate-500 uppercase tracking-[0.12em] mb-1.5 leading-tight">
+              FINANCIAL HEALTH<br />SCORE
+            </p>
+            <span className="text-[76px] font-black text-[#1e293b] leading-none mb-1.5">
               {score}
             </span>
-            <motion.div
-              initial={{ opacity: 0, scale: 0.8 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: 1.5 }}
-              className="mt-1 px-2.5 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-widest text-white shadow-sm"
-              style={{ backgroundColor: colors.primary }}
+            <div
+              className="px-5 py-1 rounded-md text-[11px] font-black uppercase tracking-widest shadow-sm inline-block"
+              style={{ backgroundColor: "#eef2ff", color: "#2563eb" }}
             >
               {healthLevel}
-            </motion.div>
-          </motion.div>
+            </div>
+          </div>
         </div>
       </div>
+
+      {/* Bottom Content Card - Immersed by 25% (approx 70px) */}
+      <Card className="border-0 shadow-lg bg-white rounded-[32px] overflow-hidden w-full -mt-[70px] z-10 flex-1">
+        <CardContent className="pt-28 pb-0 px-6 flex flex-col items-center">
+          <div className="w-full text-left -mb-9">
+            <h3 className="text-[19px] font-extrabold text-[#111827] leading-tight mb-3">
+              What's driving your score
+            </h3>
+
+            <div className="space-y-1.5 mb-2">
+              <div className="flex items-center gap-5">
+                <span className="text-[#10b981] text-[26px] font-black w-6 flex justify-center">+</span>
+                <span className="text-[16px] font-bold text-[#374151]">Low debt utilization</span>
+              </div>
+              <div className="flex items-center gap-5">
+                <span className="text-[#10b981] text-[26px] font-black w-6 flex justify-center">+</span>
+                <span className="text-[16px] font-bold text-[#374151]">Consistent income</span>
+              </div>
+              <div className="flex items-center gap-5">
+                <span className="text-[#f43f5e] text-[26px] font-black w-6 flex justify-center">−</span>
+                <span className="text-[16px] font-bold text-[#374151]">No active savings</span>
+              </div>
+              <div className="flex items-center gap-5">
+                <span className="text-[#f43f5e] text-[26px] font-black w-6 flex justify-center">−</span>
+                <span className="text-[16px] font-bold text-[#374151]">
+                  Spending up <span className="text-[#ef4444] font-black">16%</span> this week
+                </span>
+              </div>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
     </div>
   );
 };
@@ -316,6 +261,113 @@ const KPITile = ({ title, value, subValue, icon: Icon, color, trend, iconBg, cha
     </div>
   );
 };
+
+const SpendingPaceCard = ({ trend = 12, daysRemaining = 7 }) => (
+  <Card className="border-0 shadow-[0_8px_30px_rgb(0,0,0,0.04)] bg-white rounded-[32px] p-5 flex flex-col h-full">
+    <div className="flex items-center gap-2 mb-2">
+      <span className="font-extrabold text-[16px] text-[#111827]">Spending Pace</span>
+    </div>
+    <div className="flex-1">
+      <h3 className="text-[28px] font-bold leading-tight text-[#111827] mb-5">
+        You're spending <span className="text-[#059669]">{trend}% faster</span> than last month
+      </h3>
+      <p className="text-[14px] text-slate-500 font-medium mb-6">
+        {daysRemaining} days until you exceed your budget
+      </p>
+      <div className="w-full bg-slate-100 h-[6px] rounded-full overflow-hidden">
+        <div className="bg-[#059669] h-full w-[60%] opacity-60" />
+      </div>
+    </div>
+    <button className="mt-3 text-[15px] font-bold text-[#3730a3] flex items-center gap-1.5 hover:opacity-80 transition-opacity">
+      View Spending Breakdown <ChevronRight className="w-4 h-4" />
+    </button>
+  </Card>
+);
+
+const SavingsRateCard = ({ rate = 0 }) => (
+  <Card className="border-0 shadow-[0_8px_30px_rgb(0,0,0,0.04)] bg-white rounded-[32px] p-5 flex flex-col h-full">
+    <div className="mb-2">
+      <span className="font-extrabold text-[17px] text-[#111827]">Savings Rate</span>
+    </div>
+    <div className="flex-1 space-y-1.5">
+      <h3 className="text-[30px] font-black text-[#111827] leading-tight flex items-baseline gap-2">
+        {rate}% <span className="text-[15px] font-medium text-slate-500">this month</span>
+      </h3>
+      <p className="text-[15px] text-slate-600 font-medium leading-tight">
+        Most people with your income save <span className="font-bold text-[#111827]">8-12%</span>
+      </p>
+    </div>
+    <Button className="mt-4 w-full bg-[#eef2ff] hover:bg-[#e0e7ff] text-[#3730a3] border-0 font-extrabold rounded-2xl h-11 text-[16px] shadow-sm transition-all">
+      Set Up Auto-Save
+    </Button>
+  </Card>
+);
+
+const FocusCard = ({ type = 1 }) => (
+  <Card className="border-0 shadow-[0_8px_30px_rgb(0,0,0,0.04)] bg-white rounded-[32px] p-6 flex flex-col h-full">
+    <div className="flex items-center gap-3 mb-3">
+      <span className="font-extrabold text-[19px] text-[#111827]">Focus for This Week</span>
+    </div>
+
+    <div className="flex-1 space-y-3">
+      {type === 1 ? (
+        <Button className="w-full bg-[#eef2ff] hover:bg-[#e0e7ff] text-[#3730a3] border-0 font-extrabold rounded-2xl h-12 text-[17px] shadow-sm transition-all">
+          Set Up Auto-Save
+        </Button>
+      ) : (
+        <div className="space-y-3">
+          <p className="text-[17px] font-medium leading-relaxed text-[#374151]">
+            Your <span className="font-bold text-[#111827]">dining spending</span> is up <span className="text-[#059669] font-bold">30%</span> compared to last week. Try to cut back by <span className="font-bold text-[#111827]">$35</span> to stay on track.
+          </p>
+          <Button className="w-full bg-[#f1f5f9] hover:bg-[#e2e8f0] text-[#475569] border-0 font-extrabold rounded-2xl h-12 text-[17px] shadow-sm transition-all">
+            Review Dining Expenses
+          </Button>
+        </div>
+      )}
+
+      {type === 1 && (
+        <div className="pt-4 border-t border-slate-100 mt-1 space-y-3 relative">
+          <div className="absolute top-0 left-0 w-1/3 h-[2px] bg-[#059669]" />
+
+          <h4 className="text-[17px] font-medium text-[#4b5563]">This week <span className="text-slate-400">vs</span> last week</h4>
+
+          <div className="grid grid-cols-2 relative h-12 items-center">
+            <div className="absolute left-1/2 top-0 bottom-0 w-[1px] bg-slate-100 -translate-x-1/2" />
+
+            <div className="pr-4 space-y-0.5">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-[16px] text-[#111827]">Spending.</span>
+                <span className="text-[#059669] font-bold text-[16px]">+30%</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[#059669] font-bold text-[18px] tracking-tight">+ $236</span>
+                <div className="flex items-center gap-0.5 text-[#111827] text-[15px] font-medium">
+                  <ArrowUp className="w-3.5 h-3.5" /> 30%
+                </div>
+              </div>
+            </div>
+
+            <div className="pl-6 space-y-0.5">
+              <p className="text-[16px] font-medium text-[#4b5563]">Subscriptions</p>
+              <p className="text-[16px] font-medium text-[#4b5563]">No change</p>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  </Card>
+);
+
+const RefundsSnapshotCard = ({ amount = 0 }) => (
+  <Card className="border-0 shadow-[0_8px_30px_rgb(0,0,0,0.04)] bg-white rounded-[32px] p-5 flex flex-col justify-between h-full min-h-[125px] relative overflow-hidden">
+    <div className="space-y-0.5">
+      <h3 className="font-extrabold text-[17px] text-[#111827]">Refunds</h3>
+      <p className="text-[30px] font-black text-[#111827] mb-0">${amount}</p>
+      <p className="text-[14px] text-slate-400 font-medium">Recovered Funds</p>
+    </div>
+    <div className="absolute bottom-3 right-6 w-16 h-[2.5px] bg-[#6366f1] rounded-full" />
+  </Card>
+);
 
 // Map 0–1 ratio to heat color from green → yellow → red
 const getHeatColor = (ratio) => {
@@ -4227,60 +4279,33 @@ export default function AnalyticsV2() {
             </div>
           ) : (
             <>
-              {/* --- New Financial Health Hub & KPIs --- */}
-              <div className="mb-2">
-                <div className="grid grid-cols-1 xl:grid-cols-[1.3fr_2fr] gap-4 items-start">
-                  {/* Left: Score Hub (No background card) */}
-                  <div className="relative flex items-start justify-center mt-[-10px]">
+              {/* --- Redesigned Analytics V2 Top Section --- */}
+              <div className="mb-6 mt-2">
+                <div className="grid grid-cols-1 xl:grid-cols-[1fr_2.1fr] gap-6 items-stretch">
+                  {/* Left Column: Financial Health Score Card */}
+                  <div className="flex flex-col">
                     <FinancialHealthScoreHub
                       score={financialMetrics.score}
                       healthLevel={financialMetrics.healthLevel}
                     />
                   </div>
 
-                  {/* Right: 4 Tiles Grid */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-16">
-                    <KPITile
-                      title="Wealth Velocity"
-                      value={`${financialMetrics.wealthVelocity}%`}
-                      subValue="How your wealth moves"
-                      icon={TrendingUp}
-                      color="text-emerald-500"
-                      iconBg="bg-emerald-500/10"
-                      chartData={financialMetrics.trends.netFlow}
-                      chartColor="#10b981"
-                      isGlassy={true}
-                    />
-                    <KPITile
-                      title="Savings Rate"
-                      value={`${financialMetrics.savingsRate}%`}
-                      subValue={`${formatCurrencyFull(Math.max(0, Math.round(financialMetrics.netCashFlow * 0.2)))} Targeted`}
-                      icon={Target}
-                      color="text-purple-500"
-                      iconBg="bg-purple-500/10"
-                      chartData={financialMetrics.trends.savingsRate}
-                      chartColor="#a855f7"
-                    />
-                    <KPITile
-                      title="Budget Status"
-                      value={`${financialMetrics.budgetUtilization}%`}
-                      subValue="Limit Utilization"
-                      icon={ShieldCheck}
-                      color="text-blue-500"
-                      iconBg="bg-blue-500/10"
-                      chartData={financialMetrics.trends.budget}
-                      chartColor="#3b82f6"
-                    />
-                    <KPITile
-                      title="Refunds"
-                      value={formatCurrencyFull(financialMetrics.totalRefunds)}
-                      subValue="Recovered Funds"
-                      icon={RotateCcw}
-                      color="text-indigo-500"
-                      iconBg="bg-indigo-500/10"
-                      chartData={financialMetrics.trends.refunds}
-                      chartColor="#6366f1"
-                    />
+                  {/* Right Column: Insights Grid */}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    {/* Column 1: Primary Insights (Left) */}
+                    <div className="space-y-6 flex flex-col">
+                      <SpendingPaceCard trend={12} daysRemaining={7} />
+                      <FocusCard type={1} />
+                    </div>
+
+                    {/* Column 2: Secondary Insights (Right) */}
+                    <div className="space-y-6 flex flex-col">
+                      <SavingsRateCard rate={financialMetrics.savingsRate} />
+                      <div className="flex-1 space-y-6 flex flex-col">
+                        <FocusCard type={2} />
+                        <RefundsSnapshotCard amount={financialMetrics.totalRefunds} />
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>

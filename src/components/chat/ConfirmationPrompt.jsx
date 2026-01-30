@@ -269,9 +269,6 @@ const ConfirmationPrompt = ({ operation, onConfirm, onCancel, isExecuting = fals
                     {/* Header */}
                     <div className={`${style.bgColor} ${style.borderColor} border-b px-6 py-4`}>
                         <div className="flex items-start gap-3">
-                            <div className={`${style.iconColor} flex-shrink-0 mt-0.5`}>
-                                <Icon className="w-6 h-6" />
-                            </div>
                             <div className="flex-1">
                                 <h3 className="text-lg font-semibold text-gray-900">
                                     Confirm Action
@@ -285,7 +282,7 @@ const ConfirmationPrompt = ({ operation, onConfirm, onCancel, isExecuting = fals
                                 className="text-gray-400 hover:text-gray-600 transition-colors"
                                 disabled={isExecuting}
                             >
-                                <XCircle className="w-5 h-5" />
+                                <span className="text-xs font-bold font-mono">X</span>
                             </button>
                         </div>
                     </div>
@@ -317,7 +314,6 @@ const ConfirmationPrompt = ({ operation, onConfirm, onCancel, isExecuting = fals
                                 </div>
                             ) : (
                                 <div className="flex items-center gap-2">
-                                    <CheckCircle className="w-4 h-4" />
                                     <span>{getActionLabel()}</span>
                                 </div>
                             )}

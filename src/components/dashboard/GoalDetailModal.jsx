@@ -446,7 +446,7 @@ export default function GoalDetailModal({ goal, isOpen, onClose }) {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="text-center">
-              <AlertTriangle className="w-12 h-12 text-red-500 mx-auto mb-4" />
+              <div className="text-red-500 font-bold text-xl mb-4">!</div>
               <p className="text-red-600 mb-4">No goal data available</p>
               <Button onClick={onClose} variant="outline">Close</Button>
             </div>

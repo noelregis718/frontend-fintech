@@ -41,7 +41,20 @@ const renderApp = () => {
             <AuthProvider>
               <FinancialDataProvider>
                 <App />
-                <Toaster position="top-right" />
+                <Toaster
+                  position="top-right"
+                  toastOptions={{
+                    success: {
+                      icon: null,
+                    },
+                    error: {
+                      icon: null,
+                    },
+                    loading: {
+                      icon: null,
+                    },
+                  }}
+                />
               </FinancialDataProvider>
             </AuthProvider>
           </QueryClientProvider>
