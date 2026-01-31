@@ -31,6 +31,7 @@ import {
   FolderOpen,
 } from 'lucide-react';
 import { useAuth } from './services/auth/AuthContext';
+import AIWidget from './components/AIWidget';
 
 const menuItems = [
   { icon: LayoutDashboard, label: 'Dashboard', path: '/app' },
@@ -171,6 +172,7 @@ export default function Layout({ children }) {
         <main className="flex-1 overflow-y-auto custom-scrollbar" style={{ backgroundColor: 'rgba(255, 255, 255, 1)' }}>
           {children}
         </main>
+        {location.pathname !== '/chat' && <AIWidget />}
       </div>
     </SidebarProvider>
   );

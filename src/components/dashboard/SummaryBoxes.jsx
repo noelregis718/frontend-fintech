@@ -1,6 +1,6 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Plus, ArrowRight, MoreVertical } from 'lucide-react';
+import { Plus, ArrowRight, MoreVertical, Eye, EyeOff } from 'lucide-react';
 import { TrendingUp, TrendingDown, ArrowUpDown } from 'lucide-react';
 import {
   getTransactionAmountAbs,
@@ -21,6 +21,8 @@ export default function SummaryBoxes({
   timePeriod = 'month',
   onTimePeriodChange
 }) {
+  const [showCardDetails, setShowCardDetails] = useState(false);
+
   // Calculate totals based on time period
   const financialData = useMemo(() => {
     const now = new Date();
@@ -348,67 +350,56 @@ export default function SummaryBoxes({
           </div>
         </motion.div>
 
-        {/* Finance Score Card */}
+        {/* Credit Card Hub - Visa Style */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           whileHover={{ y: -5 }}
           transition={{ duration: 0.3, delay: 0.2 }}
-          className="relative rounded-2xl overflow-hidden shadow-lg flex flex-col h-full hover:shadow-2xl transition-all duration-300 group"
+          className="relative rounded-2xl overflow-hidden shadow-lg flex flex-col h-full hover:shadow-xl transition-all duration-300 group bg-[#CDEE66]"
         >
-          {/* Purple Gradient Background & bubbles */}
-          <div className="absolute inset-0 bg-gradient-to-br from-[#c084fc] to-[#7c3aed]" />
+          {/* Card Content */}
+          <div className="relative z-10 p-4 flex flex-col justify-between h-full text-[#1A237E]">
 
-          {/* Animated Shine effect */}
-          <motion.div
-            initial={{ x: '-100%' }}
-            animate={{ x: '100%' }}
-            transition={{
-              repeat: Infinity,
-              repeatType: "loop",
-              duration: 2,
-              ease: "linear",
-              repeatDelay: 3
-            }}
-            className="absolute inset-0 w-full h-full bg-gradient-to-r from-transparent via-white/10 to-transparent z-0 pointer-events-none"
-          />
-
-          {/* Top-right bubble */}
-          <div className="absolute top-0 right-0 w-24 h-24 bg-white/20 rounded-full blur-xl transform translate-x-6 -translate-y-6" />
-
-          {/* Bottom-right/middle bubble */}
-          <div className="absolute bottom-12 right-6 w-16 h-16 bg-white/20 rounded-full blur-md" />
-
-          {/* Bottom-left bubble */}
-          <div className="absolute bottom-0 left-0 w-24 h-24 bg-white/30 rounded-full blur-2xl transform -translate-x-6 translate-y-6" />
-
-          {/* Content */}
-          <div className="relative z-10 p-4 flex flex-col h-full text-white">
-            {/* Header */}
-            <div className="mb-4">
-              <h3 className="text-white text-[18.5px] font-black tracking-tight">Financial Health</h3>
+            {/* Top Row: VISA & Eye */}
+            <div className="flex items-start justify-between">
+              <h3 className="text-2xl font-black italic tracking-tighter text-[#1A237E]">VISA</h3>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowCardDetails(!showCardDetails);
+                }}
+                className="w-8 h-8 rounded-full bg-[#FFF176] flex items-center justify-center hover:bg-[#FFF59D] transition-colors shadow-sm"
+              >
+                {showCardDetails ? (
+                  <EyeOff className="w-4 h-4 text-[#1A237E]" />
+                ) : (
+                  <Eye className="w-4 h-4 text-[#1A237E]" />
+                )}
+              </button>
             </div>
 
-            {/* Status & Score */}
-            <div className="mt-2 flex-1">
-              <div className="flex items-baseline justify-between mb-1">
-                <p className="text-[27px] font-black">{financialData.qualityLabel}</p>
-                <span className="text-[16.5px] font-black text-white tracking-tighter">{financialData.financeScore.toFixed(0)}%</span>
+            {/* Middle: Card Number */}
+            <div className="mt-3 mb-1">
+              <p className="font-mono text-[13px] font-bold tracking-widest text-[#1A237E] whitespace-nowrap overflow-hidden text-ellipsis">
+                {showCardDetails ? "4532 1290 4452 9743" : "**** **** **** 9743"}
+              </p>
+            </div>
+
+            {/* Bottom: Holder & Expiry */}
+            <div className="flex justify-between items-end mt-auto">
+              <div className="flex flex-col">
+                <span className="text-[9px] text-[#1A237E]/70 mb-0.5 font-bold uppercase tracking-wider">Card Holder</span>
+                <span className="text-[11px] font-bold text-[#1A237E] leading-none">John Doe</span>
+              </div>
+              <div className="flex flex-col items-end">
+                <span className="text-[9px] text-[#1A237E]/70 mb-0.5 font-bold uppercase tracking-wider">Expires</span>
+                <span className="text-[11px] font-bold text-[#1A237E] font-mono leading-none">
+                  {showCardDetails ? "12/28" : "**/**"}
+                </span>
               </div>
             </div>
 
-            {/* Progress Bar & Footer */}
-            <div className="mt-4">
-              <div className="relative w-full h-2 bg-white/30 rounded-full overflow-hidden mb-2">
-                <motion.div
-                  initial={{ width: 0 }}
-                  animate={{ width: `${financialData.financeScore}%` }}
-                  transition={{ duration: 1, delay: 0.5, ease: "easeOut" }}
-                  className="absolute top-0 left-0 h-full bg-white rounded-full"
-                />
-              </div>
-              <p className="text-[10px] font-bold text-white/80 tracking-tight">{financialData.statusMessage}</p>
-            </div>
           </div>
         </motion.div>
       </div>

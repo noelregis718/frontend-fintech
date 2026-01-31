@@ -161,14 +161,14 @@ const FinancialHealthScoreHub = ({ score, healthLevel }) => {
       </div>
 
       {/* Bottom Content Card - Immersed by 25% (approx 70px) */}
-      <Card className="border-0 shadow-lg bg-white rounded-[32px] overflow-hidden w-full -mt-[70px] z-10 flex-1">
-        <CardContent className="pt-28 pb-0 px-6 flex flex-col items-center">
-          <div className="w-full text-left -mb-9">
-            <h3 className="text-[19px] font-extrabold text-[#111827] leading-tight mb-3">
+      <Card className="border-0 shadow-lg bg-white rounded-2xl overflow-hidden w-full -mt-[70px] z-10">
+        <CardContent className="pt-24 pb-6 px-6 flex flex-col items-center">
+          <div className="w-full text-left -mt-4">
+            <h3 className="text-[24px] font-extrabold text-[#111827] leading-tight mb-1">
               What's driving your score
             </h3>
 
-            <div className="space-y-1.5 mb-2">
+            <div className="space-y-1.5 mb-0">
               <div className="flex items-center gap-5">
                 <span className="text-[#10b981] text-[26px] font-black w-6 flex justify-center">+</span>
                 <span className="text-[16px] font-bold text-[#374151]">Low debt utilization</span>
@@ -263,29 +263,29 @@ const KPITile = ({ title, value, subValue, icon: Icon, color, trend, iconBg, cha
 };
 
 const SpendingPaceCard = ({ trend = 12, daysRemaining = 7 }) => (
-  <Card className="border-0 shadow-[0_8px_30px_rgb(0,0,0,0.04)] bg-white rounded-[32px] p-5 flex flex-col h-full">
+  <Card className="border-0 shadow-[0_8px_30px_rgb(0,0,0,0.04)] bg-white rounded-2xl p-5 pb-4 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-xl cursor-pointer">
     <div className="flex items-center gap-2 mb-2">
       <span className="font-extrabold text-[16px] text-[#111827]">Spending Pace</span>
     </div>
     <div className="flex-1">
-      <h3 className="text-[28px] font-bold leading-tight text-[#111827] mb-5">
+      <h3 className="text-[28px] font-bold leading-tight text-[#111827] mb-3">
         You're spending <span className="text-[#059669]">{trend}% faster</span> than last month
       </h3>
-      <p className="text-[14px] text-slate-500 font-medium mb-6">
+      <p className="text-[14px] text-slate-500 font-medium mb-4">
         {daysRemaining} days until you exceed your budget
       </p>
       <div className="w-full bg-slate-100 h-[6px] rounded-full overflow-hidden">
         <div className="bg-[#059669] h-full w-[60%] opacity-60" />
       </div>
+      <button className="mt-3 text-[15px] font-bold text-[#3730a3] flex items-center gap-1.5 hover:opacity-80 transition-opacity">
+        View Spending Breakdown <ChevronRight className="w-4 h-4" />
+      </button>
     </div>
-    <button className="mt-3 text-[15px] font-bold text-[#3730a3] flex items-center gap-1.5 hover:opacity-80 transition-opacity">
-      View Spending Breakdown <ChevronRight className="w-4 h-4" />
-    </button>
   </Card>
 );
 
 const SavingsRateCard = ({ rate = 0 }) => (
-  <Card className="border-0 shadow-[0_8px_30px_rgb(0,0,0,0.04)] bg-white rounded-[32px] p-5 flex flex-col h-full">
+  <Card className="border-0 shadow-[0_8px_30px_rgb(0,0,0,0.04)] bg-white rounded-2xl p-4 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-xl cursor-pointer">
     <div className="mb-2">
       <span className="font-extrabold text-[17px] text-[#111827]">Savings Rate</span>
     </div>
@@ -297,21 +297,19 @@ const SavingsRateCard = ({ rate = 0 }) => (
         Most people with your income save <span className="font-bold text-[#111827]">8-12%</span>
       </p>
     </div>
-    <Button className="mt-4 w-full bg-[#eef2ff] hover:bg-[#e0e7ff] text-[#3730a3] border-0 font-extrabold rounded-2xl h-11 text-[16px] shadow-sm transition-all">
-      Set Up Auto-Save
-    </Button>
+
   </Card>
 );
 
 const FocusCard = ({ type = 1 }) => (
-  <Card className="border-0 shadow-[0_8px_30px_rgb(0,0,0,0.04)] bg-white rounded-[32px] p-6 flex flex-col h-full">
+  <Card className="border-0 shadow-[0_8px_30px_rgb(0,0,0,0.04)] bg-white rounded-2xl p-4 pb-6 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-xl cursor-pointer">
     <div className="flex items-center gap-3 mb-3">
       <span className="font-extrabold text-[19px] text-[#111827]">Focus for This Week</span>
     </div>
 
     <div className="flex-1 space-y-3">
       {type === 1 ? (
-        <Button className="w-full bg-[#eef2ff] hover:bg-[#e0e7ff] text-[#3730a3] border-0 font-extrabold rounded-2xl h-12 text-[17px] shadow-sm transition-all">
+        <Button className="w-full bg-[#eef2ff] hover:bg-[#e0e7ff] text-[#3730a3] border-0 font-extrabold rounded-2xl h-12 text-[17px] shadow-sm transition-all mb-3">
           Set Up Auto-Save
         </Button>
       ) : (
@@ -326,12 +324,12 @@ const FocusCard = ({ type = 1 }) => (
       )}
 
       {type === 1 && (
-        <div className="pt-4 border-t border-slate-100 mt-1 space-y-3 relative">
-          <div className="absolute top-0 left-0 w-1/3 h-[2px] bg-[#059669]" />
+        <div className="pt-4 border-t border-slate-100 mt-8 space-y-3 relative">
+          <div className="absolute top-0 left-0 w-1/3 h-[6px] bg-[#059669]" />
 
           <h4 className="text-[17px] font-medium text-[#4b5563]">This week <span className="text-slate-400">vs</span> last week</h4>
 
-          <div className="grid grid-cols-2 relative h-12 items-center">
+          <div className="grid grid-cols-2 relative items-center">
             <div className="absolute left-1/2 top-0 bottom-0 w-[1px] bg-slate-100 -translate-x-1/2" />
 
             <div className="pr-4 space-y-0.5">
@@ -358,16 +356,41 @@ const FocusCard = ({ type = 1 }) => (
   </Card>
 );
 
-const RefundsSnapshotCard = ({ amount = 0 }) => (
-  <Card className="border-0 shadow-[0_8px_30px_rgb(0,0,0,0.04)] bg-white rounded-[32px] p-5 flex flex-col justify-between h-full min-h-[125px] relative overflow-hidden">
-    <div className="space-y-0.5">
-      <h3 className="font-extrabold text-[17px] text-[#111827]">Refunds</h3>
-      <p className="text-[30px] font-black text-[#111827] mb-0">${amount}</p>
-      <p className="text-[14px] text-slate-400 font-medium">Recovered Funds</p>
-    </div>
-    <div className="absolute bottom-3 right-6 w-16 h-[2.5px] bg-[#6366f1] rounded-full" />
-  </Card>
-);
+const RefundsSnapshotCard = ({ amount = 0 }) => {
+  const data = [
+    { value: 10 }, { value: 25 }, { value: 18 }, { value: 30 }, { value: 25 }, { value: 40 }, { value: 35 }, { value: 50 }
+  ];
+
+  return (
+    <Card className="border-0 shadow-[0_8px_30px_rgb(0,0,0,0.04)] bg-white rounded-2xl p-4 flex flex-row items-center justify-between min-h-[100px] relative overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-xl cursor-pointer">
+      <div className="space-y-0.5 z-10">
+        <h3 className="font-extrabold text-[17px] text-[#111827]">Refunds</h3>
+        <p className="text-[30px] font-black text-[#111827] mb-0">${amount}</p>
+        <p className="text-[14px] text-slate-400 font-medium">Recovered Funds</p>
+      </div>
+      <div className="w-32 h-16 opacity-80">
+        <ResponsiveContainer width="100%" height="100%">
+          <AreaChart data={data}>
+            <defs>
+              <linearGradient id="refundsGradient" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="5%" stopColor="#6366f1" stopOpacity={0.3} />
+                <stop offset="95%" stopColor="#6366f1" stopOpacity={0} />
+              </linearGradient>
+            </defs>
+            <Area
+              type="monotone"
+              dataKey="value"
+              stroke="#6366f1"
+              strokeWidth={2}
+              fill="url(#refundsGradient)"
+              isAnimationActive={true}
+            />
+          </AreaChart>
+        </ResponsiveContainer>
+      </div>
+    </Card>
+  );
+};
 
 // Map 0–1 ratio to heat color from green → yellow → red
 const getHeatColor = (ratio) => {

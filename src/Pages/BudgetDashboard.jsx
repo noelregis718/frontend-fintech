@@ -353,13 +353,13 @@ export default function BudgetDashboard() {
       if (response.success) {
         setAiRecommendations(response.data);
         setShowAIModal(true);
-        toast.success("AI budget recommendations generated!");
+        toast.success("Budget recommendations generated!");
       } else {
-        toast.error(response.error || "Failed to generate AI budget");
+        toast.error(response.error || "Failed to generate budget");
       }
     } catch (error) {
       console.error("Error generating AI budget:", error);
-      toast.error("An error occurred while generating AI budget");
+      toast.error("An error occurred while generating budget");
     } finally {
       setIsAIGenerating(false);
     }
@@ -2495,7 +2495,7 @@ export default function BudgetDashboard() {
                     }}
                   >
                     <div className="absolute inset-0 bg-gradient-to-r from-indigo-500/5 to-purple-500/5 opacity-0 group-hover:opacity-100 transition-opacity" />
-                    <span className="relative z-10">AI Insights</span>
+                    <span className="relative z-10">Insights</span>
                   </Button>
                   <Button
                     className="bg-slate-50 hover:bg-slate-100 text-slate-900 border border-slate-200 rounded-md px-8 py-2.5 text-xs font-black tracking-tighter shadow-none transition-all active:scale-95 flex items-center gap-2"
@@ -3872,12 +3872,12 @@ export default function BudgetDashboard() {
         <DialogContent className="sm:max-w-[600px] max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              AI Budget Assistant
+              Budget Assistant
             </DialogTitle>
             <DialogDescription>
               {aiRecommendations
                 ? `Based on your ${aiConfig.method === 'ai-powered' ? 'spending patterns' : 'financial goals'}, we recommend the following monthly allocations.`
-                : "Configure how you want AI to generate your budget recommendations."}
+                : "Configure how you want the system to generate your budget recommendations."}
             </DialogDescription>
           </DialogHeader>
 
@@ -3887,7 +3887,7 @@ export default function BudgetDashboard() {
                 <Label className="text-sm font-medium">Generation Method</Label>
                 <div className="grid grid-cols-1 gap-2">
                   {[
-                    { id: 'ai-powered', label: 'AI-Powered', desc: 'Intelligent optimization based on your deep spending patterns' },
+                    { id: 'ai-powered', label: 'Smart Analysis', desc: 'Intelligent optimization based on your deep spending patterns' },
                     { id: '50/30/20', label: '50/30/20 Rule', desc: 'The gold standard of budgeting: 50% Needs, 30% Wants, 20% Savings' },
                     { id: 'zero-based', label: 'Zero-Based', desc: 'Every dollar has a job: meticulous allocation based on historical trends' }
                   ].map((m) => (
@@ -3933,7 +3933,7 @@ export default function BudgetDashboard() {
                   </>
                 ) : (
                   <>
-                    Generate AI Budget
+                    Generate Budget
                   </>
                 )}
               </Button>
@@ -3944,7 +3944,7 @@ export default function BudgetDashboard() {
                 <div className="p-3 bg-indigo-50 rounded-lg border border-indigo-100">
                   <div className="text-xs text-indigo-600 font-medium uppercase">Generation Method</div>
                   <div className="text-sm font-bold text-indigo-900">
-                    {(aiRecommendations.method?.replace(/-/g, ' ') || 'AI Powered').toUpperCase()}
+                    {(aiRecommendations.method === 'ai-powered' ? 'Smart Analysis' : aiRecommendations.method?.replace(/-/g, ' ') || 'Smart Analysis').toUpperCase()}
                   </div>
                 </div>
                 <div className="p-3 bg-green-50 rounded-lg border border-green-100">
@@ -4003,7 +4003,7 @@ export default function BudgetDashboard() {
                         generationMethod: aiRecommendations.method
                       });
                       setShowAIModal(false);
-                      toast.success("Budget updated with AI recommendations!");
+                      toast.success("Budget updated with recommendations!");
                     }
                   }}
                 >
