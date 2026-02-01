@@ -65,7 +65,7 @@ export default function LandingPage() {
 
         {/* Hero Section */}
         <main className="px-6 pt-12 pb-20 relative z-10 min-h-[600px]">
-          <div className="max-w-4xl mx-auto text-center">
+          <div className="max-w-6xl mx-auto text-center">
             {/* Tag/Badge - Clean Style */}
             <div className="flex justify-center mb-8">
               <div className="inline-flex items-center px-4 py-2 bg-gray-100 rounded-full">
@@ -88,14 +88,14 @@ export default function LandingPage() {
             </p>
 
             {/* Call-to-Action Buttons */}
-            <div className="flex flex-col sm:flex-row items-center justify-center space-y-4 sm:space-y-0 sm:space-x-6">
+            <div className="flex flex-col sm:flex-row items-center justify-center space-y-4 sm:space-y-0 sm:space-x-6 mb-16">
               <button
                 onClick={() => navigate('/signup')}
-                className="px-8 py-4 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-xl font-semibold text-lg hover:from-purple-700 hover:to-purple-900 transition-all flex items-center space-x-3 shadow-lg hover:shadow-xl"
+                className="px-8 py-4 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-xl font-semibold text-lg hover:from-purple-700 hover:to-purple-900 transition-all flex items-center space-x-3 shadow-lg hover:shadow-xl group"
               >
-                <Cpu className="w-5 h-5" />
+                <Cpu className="w-5 h-5 group-hover:rotate-12 transition-transform" />
                 <span>Start AI CFO</span>
-                <ArrowRight className="w-5 h-5" />
+                <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
               </button>
               <button
                 onClick={() => navigate('/features')}
@@ -104,6 +104,19 @@ export default function LandingPage() {
                 <MessageCircle className="w-5 h-5" />
                 <span>See How It Works</span>
               </button>
+            </div>
+
+            {/* Dashboard Preview Image */}
+            <div className="relative mt-12 max-w-7xl mx-auto px-4 animate-in fade-in slide-in-from-bottom-10 duration-1000 ease-out group">
+              <img
+                src="/hero-dashboard.png"
+                alt="Financial Dashboard Preview"
+                className="w-full h-auto rounded-2xl shadow-2xl transform transition-transform duration-700 group-hover:scale-[1.01]"
+              />
+
+              {/* Decorative elements */}
+              <div className="absolute -z-10 -top-6 -right-6 w-32 h-32 bg-purple-200/50 rounded-full blur-3xl animate-pulse"></div>
+              <div className="absolute -z-10 -bottom-6 -left-6 w-32 h-32 bg-blue-100/50 rounded-full blur-3xl animate-pulse delay-700"></div>
             </div>
           </div>
         </main>

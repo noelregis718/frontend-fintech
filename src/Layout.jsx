@@ -29,16 +29,18 @@ import {
   Brain,
   DollarSign,
   FolderOpen,
+  Home,
+  ScrollText,
 } from 'lucide-react';
 import { useAuth } from './services/auth/AuthContext';
 import AIWidget from './components/AIWidget';
 
 const menuItems = [
-  { icon: LayoutDashboard, label: 'Dashboard', path: '/app' },
+  { icon: Home, label: 'Dashboard', path: '/app' },
   { icon: Brain, label: 'AI Assistant', path: '/chat' },
   { icon: BarChart3, label: 'Cash Flow', path: '/cash-flow' },
   { icon: Wallet, label: 'Budget', path: '/budget' },
-  { icon: DollarSign, label: 'Bills Manager', path: '/bills' },
+  { icon: ScrollText, label: 'Bills Manager', path: '/bills' },
   { icon: Target, label: 'Goal Buckets', path: '/goals' },
   { icon: ReceiptText, label: 'Receipt Capture', path: '/receipts' },
   { icon: TrendingUp, label: 'Analytics', path: '/analytics' },
