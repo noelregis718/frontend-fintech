@@ -988,7 +988,7 @@ export default function User() {
           setAvatarImage(updatedProfile.avatar);
         }
 
-        toast.success('Profile picture uploaded successfully!', { id: 'upload-picture' });
+        toast.success('Profile picture uploaded successfully', { id: 'upload-picture' });
 
         // Force UserAvatar components to refresh
         setAvatarUpdateKey(prev => prev + 1);
@@ -1030,7 +1030,7 @@ export default function User() {
           avatar: ''
         }));
 
-        toast.success('Profile picture removed successfully!', { id: 'remove-picture' });
+        toast.success('Profile picture removed successfully', { id: 'remove-picture' });
 
         // Force UserAvatar components to refresh
         setAvatarUpdateKey(prev => prev + 1);
@@ -1314,7 +1314,7 @@ export default function User() {
         setIsEditingProfile(false);
 
         if (typeof toast !== 'undefined') {
-          toast.success('Profile updated successfully!');
+          toast.success('Profile updated successfully');
         }
 
         // Reload profile data from API to ensure we have the latest saved data
@@ -1585,7 +1585,7 @@ export default function User() {
               color: 'green'
             });
             
-            toast.success('Bank account connected successfully!');
+            toast.success('Bank account connected successfully');
             console.log('✅ Account connected:', newAccount);
             
             // Refresh connected accounts from backend
@@ -1958,7 +1958,7 @@ export default function User() {
       };
 
       setConnectedAccounts(prev => [...prev, newAccount]);
-      toast.success(`Successfully connected ${metadata.institution?.name || 'bank account'}!`);
+      toast.success(`Successfully connected ${metadata.institution?.name || 'bank account'}`);
 
       try {
         refetchUserTransactions();
@@ -2057,7 +2057,7 @@ export default function User() {
           plaidItemId: plaidItemId
         });
         console.log('✅ Mortgage data fetched successfully:', response.data);
-        toast.success('Mortgage data loaded successfully!');
+        toast.success('Mortgage data loaded successfully');
       } else {
         // If liabilities endpoint doesn't exist, show a message that this feature is not yet available
         console.warn('⚠️ Liabilities endpoint not available:', response.error);
@@ -2065,7 +2065,7 @@ export default function User() {
           message: 'Mortgage and liabilities data is not yet available. This feature will be added soon.',
           available: false
         });
-        toast.success('Mortgage data feature is coming soon!');
+        toast.success('Mortgage data feature is coming soon');
       }
     } catch (error) {
       console.error('❌ Error fetching mortgage data:', error);

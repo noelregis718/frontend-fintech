@@ -10,7 +10,7 @@ import { toast } from 'react-hot-toast';
 import DatePicker from '../ui/datePicker';
 import ModernDropdown from '../ui/modernDropdown';
 
-const AISuggestionsWidget = ({ onGoalCreated }) => {
+const AISuggestionsWidget = ({ onGoalCreated, isFloating = true, className = '' }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [suggestions, setSuggestions] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -287,13 +287,13 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
       {/* Floating AI Button */}
       <motion.div
         ref={widgetRef}
-        className="fixed bottom-6 right-6 z-50"
-        style={{
+        className={isFloating ? `fixed z-50 ${className || "bottom-6 right-6"}` : `z-50 ${className}`}
+        style={isFloating ? {
           x: position.x,
           y: position.y,
           cursor: isDragging ? 'grabbing' : 'grab'
-        }}
-        onMouseDown={handleMouseDown}
+        } : {}}
+        onMouseDown={isFloating ? handleMouseDown : undefined}
         whileHover={{ scale: 1.05 }}
         whileTap={{ scale: 0.95 }}
       >
@@ -432,7 +432,7 @@ const AISuggestionsWidget = ({ onGoalCreated }) => {
                                       <p className="text-sm text-gray-500 capitalize">{suggestion.category} Goal</p>
                                     </div>
                                   </div>
-                                  <Badge className={`text-sm px-3 py-1 ${getPriorityColor(suggestion.priority)}`}>
+                                  <Badge className={`text-sm px-3 py-1 whitespace-nowrap ${getPriorityColor(suggestion.priority)}`}>
                                     {getPriorityLabel(suggestion.priority)}
                                   </Badge>
                                 </div>

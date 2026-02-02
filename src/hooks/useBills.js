@@ -40,6 +40,7 @@ export function useBills(initialParams = {}, isAuthenticated = false) {
 			// Ensure we always have the real backend identifier that works with /bills/:id
 			id: backendId,
 			backendId,
+			isPersisted: true, // Mark as persisted since it came from the backend
 			userId: bill.userId,
 			name: bill.name,
 			vendor: bill.vendor || bill.merchant,

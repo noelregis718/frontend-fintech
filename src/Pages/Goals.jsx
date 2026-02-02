@@ -50,6 +50,7 @@ import GoalDetailModal from "../components/dashboard/GoalDetailModal";
 import ProgressHistoryModal from "../components/dashboard/ProgressHistoryModal";
 import AISuggestionsWidget from "../components/dashboard/AISuggestionsWidget";
 import { useNavigate } from "react-router-dom";
+import { useSidebar } from "../components/ui/sidebar";
 
 export default function Goals() {
   const [showForm, setShowForm] = useState(false);
@@ -131,6 +132,7 @@ export default function Goals() {
   // Get authentication state
   const { user, isAuthenticated, loading: authLoading } = useAuth();
   const navigate = useNavigate();
+  const { isOpen } = useSidebar();
 
   // Use the hook instead of Redux
   const {
@@ -249,7 +251,7 @@ export default function Goals() {
     try {
       if (editingGoal) {
         await updateGoal(editingGoal.id, goalData);
-        toast.success('Goal updated successfully!');
+        toast.success('Goal updated successfully');
         resetForm();
         fetchAnalytics();
       } else {
@@ -283,15 +285,15 @@ export default function Goals() {
             await SavingsGoalService.createUnitAccount(goalId);
             // Small delay to ensure unit account is fully processed
             await new Promise(resolve => setTimeout(resolve, 300));
-            toast.success('Goal created successfully! Unit account created.');
+            toast.success('Goal created successfully Unit account created');
           } catch (unitError) {
             console.error('Failed to create unit account:', unitError);
             // Still show success for goal creation, but warn about unit account
-            toast.success('Goal created successfully!');
+            toast.success('Goal created successfully');
             toast.error('Unit account creation failed. You can create it manually from the goal details.');
           }
         } else {
-          toast.success('Goal created successfully!');
+          toast.success('Goal created successfully');
           console.warn('Could not extract goal ID from response:', createResponse);
         }
 
@@ -382,7 +384,7 @@ export default function Goals() {
       const response = await deleteGoal(goalId);
 
       // Show success message from API response or default message
-      const successMessage = response?.message || 'Goal deleted successfully!';
+      const successMessage = response?.message || 'Goal deleted successfully';
       toast.success(successMessage);
 
       // Log the deleted goal details if available
@@ -413,7 +415,7 @@ export default function Goals() {
   const handleContribute = async (goalId, amount) => {
     try {
       await contributeToGoal(goalId, amount);
-      toast.success(`Successfully contributed $${amount} to your goal!`);
+      toast.success(`Successfully contributed $${amount} to your goal`);
     } catch (error) {
       console.error("Error contributing to goal:", error);
       toast.error('Failed to contribute to goal. Please try again.');
@@ -470,11 +472,13 @@ export default function Goals() {
     <PageWrapper wrapperClassName="bg-[#F5F5FA] px-6 pt-2 pb-3" contentClassName="space-y-6">
       {/* Page Header */}
       <div className="flex items-center justify-between gap-4 w-full mt-1 -mb-3 pb-3 border-b border-gray-300 -mx-2 px-2">
-        <div>
-          <h1 className="text-lg font-bold text-gray-900 mb-1">Goal Buckets</h1>
-          <p className="text-gray-600 text-sm mb-0">
-            {user?.firstName || user?.fullName?.split(' ')[0] || user?.email?.split('@')[0] || 'User'}, track and manage your financial goal buckets.
-          </p>
+        <div className="flex items-center gap-3">
+          <div>
+            <h1 className="text-lg font-bold text-gray-900 mb-1">Goal Buckets</h1>
+            <p className="text-gray-600 text-sm mb-0">
+              {user?.firstName || user?.fullName?.split(' ')[0] || user?.email?.split('@')[0] || 'User'}, track and manage your financial goal buckets.
+            </p>
+          </div>
         </div>
         <div className="flex gap-3">
           <Button
@@ -971,7 +975,13 @@ export default function Goals() {
       </AnimatePresence>
 
       {/* AI Suggestions Widget */}
-      <AISuggestionsWidget onGoalCreated={fetchAnalytics} />
+      <AISuggestionsWidget
+        onGoalCreated={fetchAnalytics}
+        isFloating={true}
+        className={isOpen ? "bottom-6 left-[280px]" : "bottom-6 left-[88px]"}
+      />
+
+
     </PageWrapper>
   );
 }

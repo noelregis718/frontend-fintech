@@ -1,4 +1,5 @@
-import React from "react";
+import React, { useState, useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 
 function formatISO(date) {
   if (!date) return "";
@@ -23,16 +24,56 @@ function formatDisplayDate(dateString) {
 }
 
 export default function DatePicker({ value, onChange, placeholder = "Select date", triggerClassName = "" }) {
-  const [open, setOpen] = React.useState(false);
-  const [showYearPicker, setShowYearPicker] = React.useState(false);
+  const [open, setOpen] = useState(false);
+  const [showYearPicker, setShowYearPicker] = useState(false);
   const parsed = value ? new Date(value) : null;
-  const [view, setView] = React.useState(() => parsed || new Date());
-  const pickerRef = React.useRef(null);
+  const [view, setView] = useState(() => parsed || new Date());
+  const pickerRef = useRef(null);
+  const dropdownRef = useRef(null);
+  const [position, setPosition] = useState({ top: undefined, left: 0, bottom: undefined });
+
+  // Calculate position when opening
+  useEffect(() => {
+    if (open && pickerRef.current) {
+      const rect = pickerRef.current.getBoundingClientRect();
+      const scrollY = window.scrollY;
+      // Position below the button
+      // Check if it fits below, otherwise flip (simplified: just below for now as requested fix is cutoff)
+      // Actually, fixed positioning is relative to viewport, so we use rect.bottom directly.
+      // But let's check for bottom edge of screen.
+      const dropdownHeight = 320; // Approx height
+      const spaceBelow = window.innerHeight - rect.bottom;
+
+
+      // Default: Position below
+      let styleState = {
+        top: rect.bottom + 8,
+        left: rect.left,
+        bottom: undefined
+      };
+
+      // If not enough space below, show above (using bottom positioning to stick close to input)
+      if (spaceBelow < dropdownHeight && rect.top > dropdownHeight) {
+        styleState = {
+          top: undefined,
+          left: rect.left,
+          bottom: window.innerHeight - rect.top + 8
+        };
+      }
+
+      setPosition(styleState);
+    }
+  }, [open]);
 
   // Close picker when clicking outside
-  React.useEffect(() => {
+  useEffect(() => {
     const handleClickOutside = (event) => {
-      if (pickerRef.current && !pickerRef.current.contains(event.target)) {
+      if (
+        pickerRef.current &&
+        !pickerRef.current.contains(event.target) &&
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target)
+      ) {
         setOpen(false);
         setShowYearPicker(false);
       }
@@ -107,103 +148,112 @@ export default function DatePicker({ value, onChange, placeholder = "Select date
         </span>
       </button>
 
-      <div className={`absolute top-full left-0 mt-2 z-[9999] w-72 rounded-lg border border-gray-200 bg-white shadow-xl ring-1 ring-black/5 ${open ? 'block' : 'hidden'}`}>
-        <div className="p-3">
-          {!showYearPicker ? (
-            <>
-              <div className="flex items-center justify-between mb-2">
-                <button type="button" onClick={() => setView(new Date(view.getFullYear(), view.getMonth() - 1, 1))} className="p-1 rounded hover:bg-gray-100">‹</button>
-                <button
-                  type="button"
-                  onClick={handleMonthYearClick}
-                  className="text-sm font-medium text-gray-900 hover:text-indigo-600 hover:bg-gray-50 px-2 py-1 rounded transition-colors"
-                >
-                  {view.toLocaleString('default', { month: 'long' })} {view.getFullYear()}
-                </button>
-                <button type="button" onClick={() => setView(new Date(view.getFullYear(), view.getMonth() + 1, 1))} className="p-1 rounded hover:bg-gray-100">›</button>
-              </div>
-              <div className="grid grid-cols-7 gap-1 text-center text-[11px] text-gray-500 mb-1">
-                {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(d => (<div key={d}>{d}</div>))}
-              </div>
-              <div className="grid grid-cols-7 gap-1">
-                {days.map((d, idx) => {
-                  const isSelected = value && d && formatISO(d) === value;
-                  return (
-                    <button
-                      type="button"
-                      key={idx}
-                      onClick={() => handleSelect(d)}
-                      className={`h-8 rounded-md text-sm ${d ? 'hover:bg-gray-100' : ''} ${isSelected ? 'bg-indigo-600 text-white hover:bg-indigo-600' : ''}`}
-                      disabled={!d}
-                    >
-                      {d ? d.getDate() : ''}
-                    </button>
-                  );
-                })}
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="flex items-center justify-between mb-4">
-                <button
-                  type="button"
-                  onClick={handleMonthYearClick}
-                  className="text-sm font-medium text-gray-900 hover:text-indigo-600 hover:bg-gray-50 px-2 py-1 rounded transition-colors"
-                >
-                  ← Back to Calendar
-                </button>
-                <div className="text-sm font-medium text-gray-900">
-                  Select Year & Month
+      {open && createPortal(
+        <div
+          ref={dropdownRef}
+          style={{
+            top: position.top !== undefined ? `${position.top}px` : undefined,
+            bottom: position.bottom !== undefined ? `${position.bottom}px` : undefined,
+            left: `${position.left}px`,
+            position: 'fixed'
+          }}
+          className={`z-[9999] w-72 rounded-lg border border-gray-200 bg-white shadow-xl ring-1 ring-black/5 block`}
+        >
+          <div className="p-3">
+            {!showYearPicker ? (
+              <>
+                <div className="flex items-center justify-between mb-2">
+                  <button type="button" onClick={() => setView(new Date(view.getFullYear(), view.getMonth() - 1, 1))} className="p-1 rounded hover:bg-gray-100">‹</button>
+                  <button
+                    type="button"
+                    onClick={handleMonthYearClick}
+                    className="text-sm font-medium text-gray-900 hover:text-indigo-600 hover:bg-gray-50 px-2 py-1 rounded transition-colors"
+                  >
+                    {view.toLocaleString('default', { month: 'long' })} {view.getFullYear()}
+                  </button>
+                  <button type="button" onClick={() => setView(new Date(view.getFullYear(), view.getMonth() + 1, 1))} className="p-1 rounded hover:bg-gray-100">›</button>
                 </div>
-              </div>
-
-              {/* Year Selection */}
-              <div className="mb-4">
-                <div className="text-xs font-medium text-gray-700 mb-2">Year</div>
-                <div className="max-h-32 overflow-y-auto border border-gray-200 rounded-lg">
-                  <div className="grid grid-cols-4 gap-1 p-2">
-                    {years.map(year => (
+                <div className="grid grid-cols-7 gap-1 text-center text-[11px] text-gray-500 mb-1">
+                  {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map(d => (<div key={d}>{d}</div>))}
+                </div>
+                <div className="grid grid-cols-7 gap-1">
+                  {days.map((d, idx) => {
+                    const isSelected = value && d && formatISO(d) === value;
+                    return (
                       <button
-                        key={year}
                         type="button"
-                        onClick={() => handleYearSelect(year)}
-                        className={`h-8 rounded text-sm hover:bg-gray-100 ${year === view.getFullYear()
+                        key={idx}
+                        onClick={() => handleSelect(d)}
+                        className={`h-8 rounded-md text-sm ${d ? 'hover:bg-gray-100' : ''} ${isSelected ? 'bg-indigo-600 text-white hover:bg-indigo-600' : ''}`}
+                        disabled={!d}
+                      >
+                        {d ? d.getDate() : ''}
+                      </button>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="flex items-center justify-between mb-4">
+                  <button
+                    type="button"
+                    onClick={handleMonthYearClick}
+                    className="text-sm font-medium text-gray-900 hover:text-indigo-600 hover:bg-gray-50 px-2 py-1 rounded transition-colors"
+                  >
+                    ← Back to Calendar
+                  </button>
+                  <div className="text-sm font-medium text-gray-900">
+                    Select Year & Month
+                  </div>
+                </div>
+
+                {/* Year Selection */}
+                <div className="mb-4">
+                  <div className="text-xs font-medium text-gray-700 mb-2">Year</div>
+                  <div className="max-h-32 overflow-y-auto border border-gray-200 rounded-lg">
+                    <div className="grid grid-cols-4 gap-1 p-2">
+                      {years.map(year => (
+                        <button
+                          key={year}
+                          type="button"
+                          onClick={() => handleYearSelect(year)}
+                          className={`h-8 rounded text-sm hover:bg-gray-100 ${year === view.getFullYear()
+                            ? 'bg-indigo-600 text-white hover:bg-indigo-600'
+                            : 'text-gray-700'
+                            }`}
+                        >
+                          {year}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+
+                {/* Month Selection */}
+                <div>
+                  <div className="text-xs font-medium text-gray-700 mb-2">Month</div>
+                  <div className="grid grid-cols-3 gap-1">
+                    {months.map((month, index) => (
+                      <button
+                        key={month}
+                        type="button"
+                        onClick={() => handleMonthSelect(index)}
+                        className={`h-8 rounded text-sm hover:bg-gray-100 ${index === view.getMonth()
                           ? 'bg-indigo-600 text-white hover:bg-indigo-600'
                           : 'text-gray-700'
                           }`}
                       >
-                        {year}
+                        {month.substring(0, 3)}
                       </button>
                     ))}
                   </div>
                 </div>
-              </div>
-
-              {/* Month Selection */}
-              <div>
-                <div className="text-xs font-medium text-gray-700 mb-2">Month</div>
-                <div className="grid grid-cols-3 gap-1">
-                  {months.map((month, index) => (
-                    <button
-                      key={month}
-                      type="button"
-                      onClick={() => handleMonthSelect(index)}
-                      className={`h-8 rounded text-sm hover:bg-gray-100 ${index === view.getMonth()
-                        ? 'bg-indigo-600 text-white hover:bg-indigo-600'
-                        : 'text-gray-700'
-                        }`}
-                    >
-                      {month.substring(0, 3)}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </>
-          )}
+              </>
+            )}
+          </div>
         </div>
-      </div>
+        , document.body)}
     </div>
   );
 }
-
-

@@ -26,7 +26,7 @@ export default function ApiTest() {
         data: data
       });
 
-      toast.success('API connection test successful!');
+      toast.success('API connection test successful');
     } catch (error) {
       setTestResults({
         success: false,
@@ -67,7 +67,7 @@ export default function ApiTest() {
       });
 
       if (response.ok) {
-        toast.success('Direct API call successful!');
+        toast.success('Direct API call successful');
       } else {
         toast.error('Direct API call failed!');
       }
@@ -103,7 +103,7 @@ export default function ApiTest() {
         data: response.data
       });
 
-      toast.success('Login test successful!');
+      toast.success('Login test successful');
     } catch (error) {
       console.error('🔍 ApiTest - AuthService.login error:', error);
       setTestResults({
@@ -144,7 +144,7 @@ export default function ApiTest() {
           data: { user: user, token: token.substring(0, 20) + '...' }
         });
 
-        toast.success('Login successful! Redirecting...');
+        toast.success('Login successful Redirecting');
 
         // Redirect to dashboard after a short delay
         setTimeout(() => {
@@ -179,7 +179,7 @@ export default function ApiTest() {
         });
       });
     }
-    toast.success('Cache cleared! Please refresh the page.');
+    toast.success('Cache cleared Please refresh the page');
   };
 
   return (

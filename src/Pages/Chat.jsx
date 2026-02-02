@@ -586,7 +586,7 @@ export default function Chat() {
           setLastInputMethod('voice');
           console.log('Current ttsEnabled state:', ttsEnabled);
           // Send message with voice flag
-          handleSendMessage(transcript);
+          handleSendMessage(transcript, true);
         } else {
           toast('Did not catch that. Please try again.');
         }
@@ -1416,7 +1416,7 @@ export default function Chat() {
     }
   };
 
-  const handleSendMessage = async (overrideText) => {
+  const handleSendMessage = async (overrideText = null, isVoiceInput = false) => {
     const toSend = (overrideText ?? inputMessage).trim();
     if (!toSend) return;
 
@@ -1434,7 +1434,8 @@ export default function Chat() {
     }
 
     // Determine input method for this message synchronously
-    const inputMethod = overrideText ? 'voice' : 'text';
+    // Use the explicit flag if provided, otherwise default to text
+    const inputMethod = isVoiceInput ? 'voice' : 'text';
     setLastInputMethod(inputMethod);
     console.log(`Input method for this send: ${inputMethod}`);
 
@@ -2237,7 +2238,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
       setPendingOperation(null);
 
       // Show success toast
-      toast.success('Operation completed successfully!');
+      toast.success('Operation completed successfully');
 
       // Refresh financial data if needed
       if (operation.toolName.includes('SavingsGoal') || operation.toolName.includes('Goal')) {
@@ -2631,6 +2632,21 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                                   {message.isSensitive && (
                                     <span className="inline-block mr-2">⚠️ Sensitive</span>
                                   )}
+                                </div>
+                              )}
+
+                              {/* Suggested Questions */}
+                              {message.sender === 'ai' && message.metadata?.suggestedQuestions && message.metadata.suggestedQuestions.length > 0 && (
+                                <div className="mt-3 flex flex-wrap gap-2 pt-2 border-t border-gray-200/50">
+                                  {message.metadata.suggestedQuestions.map((question, qIdx) => (
+                                    <button
+                                      key={qIdx}
+                                      onClick={() => handleSendMessage(question)}
+                                      className="text-xs bg-white border border-gray-200 text-indigo-600 hover:bg-indigo-50 hover:border-indigo-300 px-3 py-1.5 rounded-full transition-all text-left shadow-sm hover:shadow-md active:scale-95"
+                                    >
+                                      {question}
+                                    </button>
+                                  ))}
                                 </div>
                               )}
                             </div>

@@ -1919,7 +1919,7 @@ const ByCategory = ({ transactions = [] }) => {
         {/* Top 3 Categories */}
         {categoryData.length > 0 && (
           <div className="mt-4 pt-6 border-t border-white/40">
-            <div className="mb-4 text-sm font-black text-slate-900 tracking-tight px-1">Top 3 Categories</div>
+            <div className="mb-8 text-sm font-black text-slate-900 tracking-tight px-1">Top 3 Categories</div>
             <div className="space-y-2.5">
               {categoryData.slice(0, 3).map((item, index) => (
                 <div key={index} className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-2.5 border border-white/20 shadow-sm">

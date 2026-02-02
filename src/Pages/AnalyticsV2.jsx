@@ -98,7 +98,7 @@ const FinancialHealthScoreHub = ({ score, healthLevel }) => {
       {/* Top Gauge Section - Floating with Overlap */}
       <div className="relative z-20 flex flex-col items-center">
         {/* Background Decorative Circle (Tighter fit) */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-[52%] w-[290px] h-[290px] rounded-full border border-slate-100 bg-white shadow-[0_10px_40px_rgba(0,0,0,0.04)] z-0" />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-[52%] w-[290px] h-[290px] rounded-full border border-slate-200 bg-white shadow-[0_10px_40px_rgba(0,0,0,0.04)] z-0" />
 
         <div className="relative z-10" style={{ width: size, height: size }}>
           {/* Arc Gauge SVG */}
@@ -324,7 +324,7 @@ const FocusCard = ({ type = 1 }) => (
       )}
 
       {type === 1 && (
-        <div className="pt-4 border-t border-slate-100 mt-8 space-y-3 relative">
+        <div className="pt-4 border-t border-slate-200 mt-8 space-y-3 relative">
           <div className="absolute top-0 left-0 w-1/3 h-[6px] bg-[#059669]" />
 
           <h4 className="text-[17px] font-medium text-[#4b5563]">This week <span className="text-slate-400">vs</span> last week</h4>
@@ -474,8 +474,7 @@ const CategoryPieChart = ({ transactions }) => {
               className="h-6 px-2.5 rounded-full bg-white border-slate-200 hover:bg-white/90 text-slate-900 transition-all shadow-sm group mt-0.5 mr-[-12px]"
               onClick={() => setShowTrends(true)}
             >
-              <TrendingUp className="w-2.5 h-2.5 text-purple-600 group-hover:scale-110 transition-transform" />
-              <span className="ml-1 text-[9px] font-bold">Trends</span>
+              <span className="text-[9px] font-bold">Trends</span>
             </Button>
           </div>
         </CardHeader>
@@ -583,7 +582,6 @@ const CategoryPieChart = ({ transactions }) => {
           <div className="p-8">
             <div className="mb-6">
               <h2 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-                <TrendingUp className="w-6 h-6 text-purple-600" />
                 Spending Trends
               </h2>
 
@@ -1175,7 +1173,7 @@ const TimeTrendLineChart = ({ transactions, isModal = false }) => {
   }
 
   return (
-    <div className="relative rounded-2xl h-full overflow-hidden bg-white border border-slate-100 shadow-sm">
+    <div className="relative rounded-2xl h-full overflow-hidden bg-white border border-slate-200 shadow-sm">
 
       <Card className="relative z-10 bg-transparent shadow-none border-0 h-full">
         <CardHeader className="p-6">
@@ -1297,7 +1295,7 @@ const SpendingHabitsContainer = ({ transactions }) => {
   const [selectedHabit, setSelectedHabit] = useState(habits[0]);
 
   return (
-    <div className="relative rounded-2xl h-full overflow-hidden border border-slate-100 shadow-2xl flex flex-col xl:flex-row bg-white">
+    <div className="relative rounded-2xl h-full overflow-hidden border border-slate-200 shadow-2xl flex flex-col xl:flex-row bg-white">
 
       {/* List Column - Left Section */}
       <div className="xl:w-[420px] flex flex-col border-r border-white/10 relative z-10 shrink-0">
@@ -1321,7 +1319,7 @@ const SpendingHabitsContainer = ({ transactions }) => {
                 }`}
             >
               <div className="flex items-start gap-4">
-                <div className="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-xl shadow-inner border border-slate-100 group-hover:scale-110 transition-transform">
+                <div className="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-xl shadow-inner border border-slate-200 group-hover:scale-110 transition-transform">
                   {habit.icon}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -1707,8 +1705,11 @@ const SpendingVelocityChart = ({ transactions }) => {
       const topMerchants = (data.merchants || []).slice(0, 3);
 
       return (
-        <div className="bg-white/95 backdrop-blur-md border border-slate-200 rounded-xl p-3 shadow-2xl min-w-[200px] pointer-events-none z-50">
-          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 pb-1 border-b border-slate-100">
+        <div
+          className="bg-white/95 backdrop-blur-md border border-slate-200 rounded-xl p-3 shadow-2xl min-w-[200px] pointer-events-none z-[100] scale-90 transition-all duration-200 animate-in fade-in zoom-in"
+          style={{ transform: 'translate(-50%, -105%)', marginTop: '-10px' }}
+        >
+          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 pb-1 border-b border-slate-200">
             {data.date}
           </p>
 
@@ -1755,6 +1756,12 @@ const SpendingVelocityChart = ({ transactions }) => {
     return ticks.filter(Boolean);
   }, [velocityData]);
 
+  // Calculate a shared max for consistent scaling between top and bottom charts
+  const sharedMax = useMemo(() => {
+    if (!velocityData || velocityData.length === 0) return 100;
+    return Math.max(...velocityData.map(d => Math.max(d.amount || 0, d.baseline || 0))) * 1.1; // 10% buffer
+  }, [velocityData]);
+
   const velocityConfig = useMemo(() => ({
     amount: { label: "Spending", color: "#3b82f6" },
     baseline: { label: "Baseline", color: "#cbd5e1" },
@@ -1771,16 +1778,14 @@ const SpendingVelocityChart = ({ transactions }) => {
           <h3 className="text-lg font-bold text-slate-700 tracking-tight">Spending Velocity</h3>
 
         </div>
-        <div className="bg-slate-50 px-3 py-1.5 rounded-xl text-[10px] font-black text-slate-500 border border-slate-100 shadow-sm">
-          Last 30 Days
-        </div>
+
       </div>
 
       {/* Main Chart Section - White Box */}
-      <div className="bg-slate-50 rounded-2xl border border-slate-100 shadow-sm pt-2 pb-2 pl-4 pr-8 relative mx-6">
+      <div className="bg-slate-50 rounded-2xl border border-slate-200 shadow-sm pt-2 pb-2 pl-4 pr-8 relative mx-6">
         <div className="h-[210px] w-full">
           <Chart config={velocityConfig} className="h-full w-full">
-            <AreaChart data={velocityData} margin={{ top: 10, right: 20, left: 20, bottom: 55 }}>
+            <AreaChart data={velocityData} margin={{ top: 10, right: 20, left: 20, bottom: 65 }}>
               <defs>
                 <linearGradient id="velocityGradient" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.2} />
@@ -1800,14 +1805,14 @@ const SpendingVelocityChart = ({ transactions }) => {
               >
                 <Label
                   value="Date"
-                  offset={-20}
+                  offset={-30}
                   position="insideBottom"
                   className="text-[9px] font-black uppercase tracking-tighter fill-slate-400"
                   style={{ textAnchor: 'middle' }}
                 />
               </XAxis>
               <YAxis
-                domain={[0, 'auto']}
+                domain={[0, sharedMax]}
                 axisLine={false}
                 tickLine={false}
                 stroke="#94a3b8"
@@ -1824,7 +1829,11 @@ const SpendingVelocityChart = ({ transactions }) => {
                   style={{ textAnchor: 'middle' }}
                 />
               </YAxis>
-              <ChartTooltip content={<VelocityTooltip />} cursor={{ stroke: '#cbd5e1', strokeWidth: 1, strokeDasharray: '4 4' }} />
+              <ChartTooltip
+                content={<VelocityTooltip />}
+                cursor={{ stroke: '#cbd5e1', strokeWidth: 1, strokeDasharray: '4 4' }}
+                allowEscapeViewBox={{ x: true, y: true }}
+              />
               {/* Dashed Baseline Line inside main chart */}
               <Area
                 type="monotone"
@@ -1858,12 +1867,9 @@ const SpendingVelocityChart = ({ transactions }) => {
       </div>
 
       {/* Bottom Baseline Section - White Box */}
-      <div className="bg-slate-50 rounded-2xl border border-slate-100 shadow-sm py-3 px-8 flex-1 flex flex-col justify-center mx-6">
+      <div className="bg-slate-50 rounded-2xl border border-slate-200 shadow-sm py-3 px-8 flex-1 flex flex-col justify-center mx-10 mb-6">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-full bg-slate-50 flex items-center justify-center border border-slate-100">
-              <div className="w-1.5 h-1.5 rounded-full bg-slate-400" />
-            </div>
             <div>
               <span className="block text-[11px] font-black text-slate-700 uppercase tracking-wide">Baseline Spend</span>
               <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider">Projected Minimum</span>
@@ -1872,9 +1878,15 @@ const SpendingVelocityChart = ({ transactions }) => {
           <div className="h-1.5 w-6 bg-slate-200 rounded-full" />
         </div>
 
-        <div className="h-[35px] w-full">
+        <div className="h-[35px] w-full -mt-2">
           <Chart config={baselineConfig} className="h-full w-full">
-            <AreaChart data={velocityData} margin={{ top: 5, right: 10, left: 10, bottom: 0 }}>
+            <AreaChart
+              data={velocityData}
+              margin={{ top: 5, right: 25, left: 10, bottom: 0 }}
+              onMouseMove={(e) => {
+                // Ensure tooltip shows on hover
+              }}
+            >
               <defs>
                 <linearGradient id="baselineBottomGradient" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#64748b" stopOpacity={0.15} />
@@ -1883,22 +1895,24 @@ const SpendingVelocityChart = ({ transactions }) => {
               </defs>
               <XAxis
                 dataKey="date"
-                ticks={xTicks}
-                axisLine={false}
-                tickLine={false}
-                tick={{ fill: '#94a3b8', fontSize: 9, fontWeight: 600 }}
-                dy={10}
+                hide
+              />
+              <YAxis
+                domain={[0, sharedMax]}
+                hide
               />
               <ChartTooltip
                 content={<VelocityTooltip />}
-                position={{ y: -50 }}
+                cursor={{ strokeDasharray: '3 3' }}
+                allowEscapeViewBox={{ x: true, y: true }}
               />
               <Area
                 type="monotone"
                 dataKey="baseline"
                 stroke="#64748b"
                 strokeWidth={2}
-                fill="url(#baselineBottomGradient)"
+                strokeDasharray="4 4"
+                fill="transparent"
                 animationDuration={2500}
                 dot={(props) => {
                   if (props.payload.date === "Today") {
@@ -2004,7 +2018,7 @@ const FixedVsDiscretionaryChart = ({ transactions }) => {
 
       return (
         <div className="bg-white/95 backdrop-blur-md border border-slate-200 rounded-xl p-3 shadow-2xl min-w-[200px] pointer-events-none z-50">
-          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 pb-1 border-b border-slate-100">
+          <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2 pb-1 border-b border-slate-200">
             {data.date}
           </p>
 
@@ -2082,10 +2096,10 @@ const FixedVsDiscretionaryChart = ({ transactions }) => {
         </div>
       </div>
 
-      <div className="bg-slate-50 rounded-2xl border border-slate-100 shadow-sm pt-4 pb-4 pl-2 pr-6 mt-2 mx-6">
-        <div className="h-[220px] w-full">
+      <div className="bg-slate-50 rounded-2xl border border-slate-200 shadow-sm pt-6 pb-2 px-2 mt-1 mx-6">
+        <div className="h-[250px] w-full">
           <Chart config={splitConfig} className="h-full w-full">
-            <AreaChart data={splitData} margin={{ top: 10, right: 20, left: 20, bottom: 55 }}>
+            <AreaChart data={splitData} margin={{ top: 10, right: 25, left: 35, bottom: 60 }}>
               <defs>
                 <linearGradient id="discGradientFull" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.6} />
@@ -2109,7 +2123,7 @@ const FixedVsDiscretionaryChart = ({ transactions }) => {
               >
                 <Label
                   value="Date"
-                  offset={-20}
+                  offset={-30}
                   position="insideBottom"
                   className="text-[9px] font-black uppercase tracking-tighter fill-slate-400"
                   style={{ textAnchor: 'middle' }}
@@ -2163,11 +2177,10 @@ const FixedVsDiscretionaryChart = ({ transactions }) => {
         </div>
       </div>
 
-      <div className="h-px w-full bg-slate-100 my-2" />
 
       {/* Legend & Details Section */}
-      <div className="flex-1 space-y-2">
-        <div className="flex items-center justify-around px-2">
+      <div className="flex-1 space-y-2 mt-4">
+        <div className="flex items-center justify-center gap-12 px-2">
           <div className="flex flex-col items-start gap-1">
             <div className="flex items-center gap-2">
               <div className="w-2.5 h-2.5 rounded-full bg-amber-400 shadow-sm shadow-amber-200" />
@@ -2266,7 +2279,7 @@ const MerchantAnalysis = ({ transactions, standalone = false }) => {
           allMerchantData.map((merchant, index) => (
             <div
               key={index}
-              className="flex items-center justify-between p-4 bg-slate-50/50 border border-slate-100 rounded-2xl hover:bg-white hover:shadow-md transition-all duration-300 group"
+              className="flex items-center justify-between p-4 bg-slate-50/50 border border-slate-200 rounded-2xl hover:bg-white hover:shadow-md transition-all duration-300 group"
             >
               <div className="flex-1 min-w-0">
                 <div className="font-black text-slate-900 truncate group-hover:text-purple-600 transition-colors uppercase tracking-tight text-sm">
@@ -2346,7 +2359,7 @@ const SpendingHeatmapCalendar = ({ transactions }) => {
   }, [heatmapData]);
 
   return (
-    <div className="relative rounded-2xl overflow-hidden bg-white border border-slate-100 shadow-sm">
+    <div className="relative rounded-2xl overflow-hidden bg-white border border-slate-200 shadow-sm">
 
       <Card className="relative z-10 bg-transparent shadow-none border-0">
         <CardHeader>
@@ -2674,7 +2687,7 @@ const CustomReportBuilder = ({ transactions, onClose }) => {
   };
 
   return (
-    <div className="relative rounded-2xl overflow-hidden bg-white border border-slate-100 shadow-sm">
+    <div className="relative rounded-2xl overflow-hidden bg-white border border-slate-200 shadow-sm">
 
       <Card className="relative z-10 bg-transparent shadow-none border-0">
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
@@ -2840,7 +2853,7 @@ const VoronoiSpendCard = ({ spending, transactions }) => {
   };
 
   return (
-    <div className="relative rounded-2xl overflow-hidden bg-white border border-slate-100 shadow-sm">
+    <div className="relative rounded-2xl overflow-hidden bg-white border border-slate-200 shadow-sm">
 
       <Card className="relative z-10 bg-transparent shadow-none border-0">
         <CardHeader className="pb-2">
@@ -3063,7 +3076,7 @@ const CashFlowForecastCard = ({ transactions, apiForecast, realBalance }) => {
   const maxValue = Math.max(...forecastData.map(d => Math.max(d.value, (d.danger || 0) + (d.out || 0))), 2000) * 1.2;
 
   return (
-    <div className="relative rounded-2xl h-full overflow-hidden bg-white border border-slate-100 shadow-sm">
+    <div className="relative rounded-2xl h-full overflow-hidden bg-white border border-slate-200 shadow-sm">
 
       <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
         <CardHeader className="p-6 pb-2">
@@ -3076,7 +3089,7 @@ const CashFlowForecastCard = ({ transactions, apiForecast, realBalance }) => {
           </div>
         </CardHeader>
         <CardContent className="pt-2 px-6 pb-6 flex-1 flex flex-col">
-          <div className="relative h-[280px] w-full bg-slate-50 rounded-2xl border border-slate-100 shadow-inner p-4">
+          <div className="relative h-[280px] w-full bg-slate-50 rounded-2xl border border-slate-200 shadow-inner p-4">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={forecastData} margin={{ top: 10, right: 10, left: 35, bottom: 45 }}>
                 <defs>
@@ -3149,7 +3162,7 @@ const CashFlowForecastCard = ({ transactions, apiForecast, realBalance }) => {
                             )}
                           </div>
                           {data.names && (
-                            <div className="mt-2 pt-2 border-t border-slate-100">
+                            <div className="mt-2 pt-2 border-t border-slate-200">
                               <p className="text-[9px] font-medium text-slate-500 italic leading-tight">{data.names}</p>
                             </div>
                           )}
@@ -3211,32 +3224,32 @@ const CashFlowForecastCard = ({ transactions, apiForecast, realBalance }) => {
             </ResponsiveContainer>
           </div>
 
-          {/* Unified White Legend & Risk Box */}
-          <div className="mt-6 mx-0 bg-white/95 rounded-xl p-5 shadow-xl border border-white/20">
-            <div className="grid grid-cols-2 gap-x-8 gap-y-4 mb-5 pb-5 border-b border-slate-100">
+          {/* Unified Grey Legend & Risk Box */}
+          <div className="mt-6 mx-0 bg-slate-50 rounded-2xl p-6 shadow-sm border border-slate-200">
+            <div className="grid grid-cols-2 gap-x-8 gap-y-4 mb-5 pb-5 border-b border-slate-200">
               <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full bg-teal-400 shrink-0 shadow-sm" />
+
                 <div className="flex flex-col min-w-0">
                   <span className="text-[9px] font-black text-slate-400 uppercase tracking-tighter truncate leading-none mb-1">Daily Inflow</span>
                   <span className="text-[11px] font-black text-slate-900">${Math.round(totals.in).toLocaleString()}</span>
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full bg-rose-400 shrink-0 shadow-sm" />
+
                 <div className="flex flex-col min-w-0">
                   <span className="text-[9px] font-black text-slate-400 uppercase tracking-tighter truncate leading-none mb-1">Daily Outflow</span>
                   <span className="text-[11px] font-black text-slate-900">${Math.round(totals.out).toLocaleString()}</span>
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full bg-blue-200 shrink-0 shadow-sm" />
+
                 <div className="flex flex-col min-w-0">
                   <span className="text-[9px] font-black text-slate-400 uppercase tracking-tighter truncate leading-none mb-1">Safety Floor</span>
                   <span className="text-[11px] font-black text-slate-900">${Math.round(forecastData[0]?.danger || 0).toLocaleString()}</span>
                 </div>
               </div>
               <div className="flex items-center gap-2">
-                <div className="w-3 h-3 rounded-full bg-teal-200 shrink-0 shadow-sm" />
+
                 <div className="flex flex-col min-w-0">
                   <span className="text-[9px] font-black text-slate-400 uppercase tracking-tighter truncate leading-none mb-1">Recurring</span>
                   <span className="text-[11px] font-black text-slate-900">${Math.round(totals.rec).toLocaleString()}</span>
@@ -3247,9 +3260,6 @@ const CashFlowForecastCard = ({ transactions, apiForecast, realBalance }) => {
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-6 h-6 rounded-full bg-rose-100 flex items-center justify-center">
-                    <div className="w-2 h-2 rounded-full bg-rose-600" />
-                  </div>
                   <span className="text-[11px] font-black text-slate-900 uppercase tracking-tight">Daily Cash Risk</span>
                 </div>
                 <span className="text-[12px] font-black text-rose-600">${Math.round(forecastData[0]?.danger + totals.out).toLocaleString()}</span>
@@ -3277,7 +3287,7 @@ const DebtCreditUtilizationCard = () => {
   ];
 
   return (
-    <div className="relative rounded-2xl h-full overflow-hidden bg-white border border-slate-100 shadow-sm">
+    <div className="relative rounded-2xl h-full overflow-hidden bg-white border border-slate-200 shadow-sm">
 
       <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
         <CardHeader className="p-6 pb-2">
@@ -3310,12 +3320,10 @@ const DebtCreditUtilizationCard = () => {
             ))}
           </div>
 
-          {/* Unified White Legend & Summary Box */}
-          <div className="mt-6 mx-0 bg-white/95 rounded-xl p-5 shadow-xl border border-white/20">
-            <div className="bg-amber-50 rounded-lg p-3 border border-amber-200 mb-6 flex items-center gap-3">
-              <div className="w-8 h-8 rounded-full bg-amber-200 flex items-center justify-center shrink-0">
-                <span className="text-amber-700 font-black text-xs">!</span>
-              </div>
+          {/* Unified Grey Legend & Summary Box */}
+          <div className="mt-6 mx-0 bg-slate-50 rounded-2xl p-6 shadow-sm border border-slate-200">
+            <div className="bg-amber-50/50 rounded-xl p-3 border border-amber-200 mb-6 flex items-center gap-3">
+
               <p className="text-[11px] font-bold text-slate-700 leading-tight">
                 Attention: <span className="text-amber-800 font-black">Pay $400</span> by EOM to reduce high interest interest risk.
               </p>
@@ -3338,18 +3346,18 @@ const DebtCreditUtilizationCard = () => {
               </div>
             </div>
 
-            <div className="flex items-center justify-between px-1 pt-3 border-t border-slate-100">
+            <div className="flex items-center justify-between px-1 pt-4 border-t border-slate-200/60">
               <div className="flex items-center gap-2">
-                <div className="w-2 h-2 rounded-full bg-teal-400" />
-                <span className="text-[9px] font-black text-slate-900 uppercase tracking-tighter">Low</span>
+
+                <span className="text-[10px] font-black text-slate-500 uppercase tracking-tighter">Low</span>
               </div>
               <div className="flex items-center gap-2">
-                <div className="w-2 h-2 rounded-full bg-amber-400" />
-                <span className="text-[9px] font-black text-slate-900 uppercase tracking-tighter">Moderate</span>
+
+                <span className="text-[10px] font-black text-slate-500 uppercase tracking-tighter">Moderate</span>
               </div>
               <div className="flex items-center gap-2">
-                <div className="w-2 h-2 rounded-full bg-rose-400" />
-                <span className="text-[9px] font-black text-slate-900 uppercase tracking-tighter">High</span>
+
+                <span className="text-[10px] font-black text-slate-500 uppercase tracking-tighter">High</span>
               </div>
             </div>
           </div>
@@ -3444,7 +3452,7 @@ const SavingsInvestmentCard = ({ goals = [] }) => {
   }, [goals]);
 
   return (
-    <div className="relative rounded-2xl h-full overflow-hidden bg-white border border-slate-100 shadow-sm">
+    <div className="relative rounded-2xl h-full overflow-hidden bg-white border border-slate-200 shadow-sm">
 
       <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
         <CardHeader className="p-6 pb-2">
@@ -3509,7 +3517,7 @@ const SavingsInvestmentCard = ({ goals = [] }) => {
                 </Chart>
               ) : (
                 <div className="h-full w-full flex flex-col items-center justify-center text-slate-400">
-                  <Target className="w-12 h-12 mb-2 opacity-20" />
+
                   <p className="text-xs font-bold uppercase tracking-widest">No Active Savings Goals</p>
                   <Button variant="link" className="text-emerald-500 text-xs mt-2">Create a Goal</Button>
                 </div>
@@ -3517,10 +3525,10 @@ const SavingsInvestmentCard = ({ goals = [] }) => {
             </div>
 
             {/* Goal Legend (Inside White Box) */}
-            <div className="flex flex-wrap gap-x-4 gap-y-2 mt-4 pt-4 border-t border-slate-100">
+            <div className="flex flex-wrap gap-x-4 gap-y-2 mt-4 pt-4 border-t border-slate-200">
               {activeGoals.map((g, i) => (
                 <div key={i} className="flex items-center gap-1.5">
-                  <div className="w-2.5 h-2.5 rounded-full shadow-sm" style={{ backgroundColor: chartConfig[`goal_${i}`]?.color }} />
+
                   <span className="text-[10px] font-black text-slate-900 uppercase truncate max-w-[100px]">{g.title}</span>
                 </div>
               ))}
@@ -3613,7 +3621,7 @@ const ScatterInsightsCard = ({ transactions }) => {
   const hasData = scatterData.length > 0;
 
   return (
-    <div className="relative rounded-2xl h-full overflow-hidden bg-white border border-slate-100 shadow-sm">
+    <div className="relative rounded-2xl h-full overflow-hidden bg-white border border-slate-200 shadow-sm">
 
       <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
         <CardHeader className="p-6 pb-2">
@@ -3670,7 +3678,7 @@ const ScatterInsightsCard = ({ transactions }) => {
               ) : (
                 <div className="w-full h-[380px]">
                   <Chart config={chartConfig} className="w-full h-full">
-                    <ScatterChart margin={{ top: 20, right: 45, bottom: 40, left: 35 }}>
+                    <ScatterChart margin={{ top: 20, right: 45, bottom: 50, left: 35 }}>
                       <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                       <XAxis
                         type="number"
@@ -3681,11 +3689,11 @@ const ScatterInsightsCard = ({ transactions }) => {
                         tickLine={true}
                         axisLine={true}
                         tick={{ fill: '#64748b', fontWeight: 600 }}
-                        tickMargin={8}
+                        tickMargin={10}
                       >
                         <Label
                           value="Days since Transaction"
-                          offset={-15}
+                          offset={-25}
                           position="insideBottom"
                           className="text-[9px] font-black uppercase tracking-tighter fill-slate-400"
                           style={{ textAnchor: 'middle' }}
@@ -3918,7 +3926,7 @@ const TimeOfDaySpendDistribution = ({ transactions }) => {
 
     return (
       <div className={`absolute ${positionClass} p-3 bg-white/95 backdrop-blur-md border border-slate-200 rounded-xl shadow-2xl min-w-[180px] z-[100] animate-in fade-in zoom-in duration-200 pointer-events-none`}>
-        <div className="flex items-center justify-between mb-2 pb-1 border-b border-slate-100">
+        <div className="flex items-center justify-between mb-2 pb-1 border-b border-slate-200">
           <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{day}</span>
           <span className="text-[10px] font-bold text-slate-500">{getTimeRange(groupIndex, subIndex)}</span>
         </div>
@@ -3947,22 +3955,8 @@ const TimeOfDaySpendDistribution = ({ transactions }) => {
 
   return (
     <div className="h-full flex flex-col pt-1 px-6 pb-0">
-      <div className="mb-3.5">
+      <div className="mb-3.5 flex items-center justify-between">
         <h3 className="text-lg font-bold text-slate-700 tracking-tight mb-0">Monthly Activity Distribution</h3>
-        <div className="flex flex-col gap-0">
-
-          <div className="flex items-center gap-2 self-end">
-            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-tighter">Quiet</span>
-            <div className="flex gap-1">
-              <div className="w-3 h-2 rounded-sm bg-amber-100/40" />
-              <div className="w-3 h-2 rounded-sm bg-amber-200" />
-              <div className="w-3 h-2 rounded-sm bg-amber-400" />
-              <div className="w-3 h-2 rounded-sm bg-orange-500" />
-              <div className="w-3 h-2 rounded-sm bg-orange-700" />
-            </div>
-            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-tighter">Peak</span>
-          </div>
-        </div>
       </div>
 
       <div className="flex-1 w-full overflow-hidden">
@@ -4022,6 +4016,19 @@ const TimeOfDaySpendDistribution = ({ transactions }) => {
             ))}
           </div>
         </div>
+
+        {/* Scale moved below the box */}
+        <div className="flex items-center justify-center gap-4 mt-5 mb-3">
+          <span className="text-[11px] font-black text-slate-500 uppercase tracking-widest">Quiet</span>
+          <div className="flex gap-1.5">
+            <div className="w-5 h-3.5 rounded-[3px] bg-amber-100/40" />
+            <div className="w-5 h-3.5 rounded-[3px] bg-amber-200" />
+            <div className="w-5 h-3.5 rounded-[3px] bg-amber-400" />
+            <div className="w-5 h-3.5 rounded-[3px] bg-orange-500" />
+            <div className="w-5 h-3.5 rounded-[3px] bg-orange-700" />
+          </div>
+          <span className="text-[11px] font-black text-slate-500 uppercase tracking-widest">Peak</span>
+        </div>
       </div>
     </div>
   );
@@ -4032,7 +4039,7 @@ const AdvancedInsightsToggleCard = ({ transactions }) => {
   const [insightMode, setInsightMode] = useState('velocity'); // 'velocity', 'split', or 'time'
 
   return (
-    <div className="relative rounded-2xl h-full overflow-hidden bg-white border border-slate-100 shadow-sm">
+    <div className="relative rounded-2xl h-full bg-white border border-slate-200 shadow-sm">
 
       <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
         <CardHeader className="p-6 pb-1">
@@ -4064,7 +4071,7 @@ const AdvancedInsightsToggleCard = ({ transactions }) => {
             </div>
           </div>
         </CardHeader>
-        <CardContent className="p-0 pt-1 h-[400px]">
+        <CardContent className="p-0 pt-1 h-[440px]">
           {insightMode === 'velocity' ? (
             <SpendingVelocityChart transactions={transactions} />
           ) : insightMode === 'split' ? (

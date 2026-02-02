@@ -1252,12 +1252,38 @@ function Bills() {
     setShowAutopayConfigModal(false);
   };
 
-  // Function to get bill details by ID
-  const handleGetBillDetails = async (billId) => {
+  // Function to get bill details by ID or bill object
+  const handleGetBillDetails = async (billOrId) => {
+    // Determine if we have a full bill object or just an ID
+    const isBillObject = typeof billOrId === 'object' && billOrId !== null;
+    const billId = isBillObject ? billOrId.id : billOrId;
+
+    // Check if the bill is persisted (has a real backend ID)
+    // If we have a bill object and it's explicitly marked as not persisted, use local data
+    const isPersisted = isBillObject ? (billOrId.isPersisted !== false) : true;
+
     setBillDetailsLoading(true);
     setPaymentInfoLoading(true);
+
     try {
-      console.log('🔄 Getting bill details for ID:', billId);
+      console.log('🔄 Getting bill details for:', billId, 'Persisted:', isPersisted);
+
+      if (!isPersisted && isBillObject) {
+        console.log('ℹ️ Bill is not persisted, using local data');
+        setSelectedBill(billOrId);
+        setShowBillDetailsModal(true);
+
+        // Don't fetch payment info for non-persisted bills as they won't have any
+        setPaymentHistory([]);
+        setPaymentMethods([]);
+        setPaymentStatus(null);
+
+        toast.success('Bill details loaded');
+
+        // Return simulated response
+        return { success: true, data: billOrId };
+      }
+
       const response = await getBillById(billId);
       console.log('✅ Bill details retrieved:', response.data);
 
@@ -1280,6 +1306,16 @@ function Bills() {
       return response.data;
     } catch (error) {
       console.error('❌ Error getting bill details:', error);
+
+      // Fallback: If 404 and we have the local object, show it
+      if (error.response && error.response.status === 404 && isBillObject) {
+        console.log('⚠️ 404 received, falling back to local data');
+        setSelectedBill(billOrId);
+        setShowBillDetailsModal(true);
+        toast.success('Bill details loaded');
+        return { success: true, data: billOrId };
+      }
+
       toast.error('Failed to load bill details');
       throw error;
     } finally {
@@ -1418,7 +1454,7 @@ function Bills() {
       setShowEditForm(false);
       setEditFormData({});
       setEditFormError('');
-      toast.success('Bill updated successfully!');
+      toast.success('Bill updated successfully');
 
       // Refresh data
       await refetch();
@@ -1458,7 +1494,7 @@ function Bills() {
 
       setShowDeleteConfirm(false);
       setBillToDelete(null);
-      toast.success('Bill deleted successfully!');
+      toast.success('Bill deleted successfully');
 
       // Refresh data
       await refetch();
@@ -1536,8 +1572,13 @@ function Bills() {
     const normalizeBill = (raw, idx) => {
       const amount = typeof raw.amount === 'string' ? parseFloat(raw.amount) : (raw.amount ?? 0);
       const due = raw.due_date || raw.dueDate || raw.next_due_date || raw.nextDueDate || raw.next_payment_date;
+
+      // Check if this appears to be a persisted bill (has a real ID)
+      const hasRealId = !!(raw.id || raw.bill_id || raw._id);
+
       return {
-        id: raw.id || raw.bill_id || raw._id || `${idx}`,
+        id: hasRealId ? (raw.id || raw.bill_id || raw._id) : `${idx}`,
+        isPersisted: hasRealId,
         name: raw.name || raw.merchant || raw.vendor || raw.description || 'Bill',
         vendor: raw.vendor || raw.merchant || raw.name || '',
         amount,
@@ -1686,7 +1727,7 @@ function Bills() {
         // Show appropriate message based on results
         const detectedCount = detectionData.detected || detectionData.patterns?.length || 0;
         if (detectedCount > 0) {
-          toast.success(`AI detected ${detectedCount} potential bills!`);
+          toast.success(`AI detected ${detectedCount} potential bills`);
         } else {
           toast(detectionData.message || 'No bills detected. Try adjusting the parameters.', {
             icon: 'ℹ️',
@@ -1779,7 +1820,7 @@ function Bills() {
     setBillForInlinePayment(null);
 
     // Show success message
-    toast.success(`Payment of $${(paymentData.amount / 100).toFixed(2)} processed successfully!`);
+    toast.success(`Payment of $${(paymentData.amount / 100).toFixed(2)} processed successfully`);
 
     // Refresh bills list
     refetch();
@@ -1891,7 +1932,7 @@ function Bills() {
         });
 
         // Show success message
-        toast.success('Payment confirmed successfully!');
+        toast.success('Payment confirmed successfully');
 
         // Refresh payment status
         await fetchPaymentStatus(bill);
@@ -1899,7 +1940,7 @@ function Bills() {
         // If payment succeeded, mark bill as paid
         if (result.data.status === 'succeeded') {
           setPaidBills(prev => new Set(prev).add(bill.id));
-          toast.success(`Bill "${bill.name}" has been paid successfully!`);
+          toast.success(`Bill "${bill.name}" has been paid successfully`);
         } else if (result.data.status === 'requires_action') {
           toast.info('Payment requires additional action. Please check your payment method.');
         }
@@ -1944,7 +1985,7 @@ function Bills() {
         });
 
         // Show success message
-        toast.success('Payment method saved successfully!');
+        toast.success('Payment method saved successfully');
 
         // Refresh saved payment methods to show the new one
         await fetchSavedPaymentMethods();
@@ -1990,11 +2031,11 @@ function Bills() {
         });
 
         // Show success message
-        toast.success('Subscription created successfully!');
+        toast.success('Subscription created successfully');
 
         // If subscription is active, mark bill as having recurring payment
         if (result.data.status === 'active') {
-          toast.success(`Bill "${bill.name}" will now be paid automatically!`);
+          toast.success(`Bill "${bill.name}" will now be paid automatically`);
         } else if (result.data.status === 'incomplete') {
           toast.info('Subscription created but requires additional setup. Please check your payment method.');
         }
@@ -2063,7 +2104,7 @@ function Bills() {
       setPaymentFormError('');
 
       // Show success toast immediately
-      toast.success('Bill marked as paid and removed from list!');
+      toast.success('Bill marked as paid and removed from list');
 
       // Process payment with backend
       await markBillAsPaid(billToPay.id, paymentData);
@@ -2172,7 +2213,7 @@ function Bills() {
         lateFeeAmount: 0
       });
       setFormError('');
-      toast.success('Bill created successfully!');
+      toast.success('Bill created successfully');
     } catch (error) {
       console.error("Error creating bill:", error);
       setFormError('Failed to create bill. Please try again.');
@@ -2260,7 +2301,6 @@ function Bills() {
                   </>
                 ) : (
                   <>
-                    <SiOpenai className="w-4 h-4 mr-2 text-black" />
                     AI Bill Scan
                   </>
                 )}
@@ -3267,7 +3307,7 @@ function Bills() {
                                     <Button
                                       variant="outline"
                                       size="sm"
-                                      onClick={() => handleGetBillDetails(bill.id)}
+                                      onClick={() => handleGetBillDetails(bill)}
                                       className="text-xs"
                                     >
                                       View Details
@@ -3425,6 +3465,7 @@ function Bills() {
             </div>
           </div>
         </div>
+
         {/* Add Bill Form */}
         {
           showAddForm && createPortal(
@@ -3899,7 +3940,6 @@ function Bills() {
                   <div className="p-6 border-b border-gray-200">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
-                        <Receipt className="w-6 h-6 text-purple-600" />
                         <h2 className="text-xl font-semibold text-gray-900">Bill Details</h2>
                       </div>
                       <button
@@ -4177,13 +4217,13 @@ function Bills() {
                               <div className="flex justify-between">
                                 <span className="text-gray-600">Created:</span>
                                 <span className="font-medium text-sm">
-                                  {format(new Date(selectedBill.createdAt), 'MMM d, yyyy h:mm a')}
+                                  {selectedBill.createdAt ? format(new Date(selectedBill.createdAt), 'MMM d, yyyy h:mm a') : 'N/A'}
                                 </span>
                               </div>
                               <div className="flex justify-between">
                                 <span className="text-gray-600">Updated:</span>
                                 <span className="font-medium text-sm">
-                                  {format(new Date(selectedBill.updatedAt), 'MMM d, yyyy h:mm a')}
+                                  {selectedBill.updatedAt ? format(new Date(selectedBill.updatedAt), 'MMM d, yyyy h:mm a') : 'N/A'}
                                 </span>
                               </div>
                               <div className="flex justify-between">
@@ -4218,10 +4258,7 @@ function Bills() {
                                   Processing...
                                 </>
                               ) : (
-                                <>
-                                  <CheckCircle className="w-4 h-4 mr-2" />
-                                  Mark as Paid
-                                </>
+                                'Mark as Paid'
                               )}
                             </Button>
                           )}
@@ -4233,7 +4270,6 @@ function Bills() {
                             variant="outline"
                             className="flex-1"
                           >
-                            <Settings className="w-4 h-4 mr-2" />
                             Edit Bill
                           </Button>
                           <Button

@@ -203,7 +203,7 @@ export class SavingsGoalService {
 					console.log('✅ Workaround successful:', updateResponse);
 					return {
 						...updateResponse,
-						message: `Successfully contributed $${amount} to your goal!`
+						message: `Successfully contributed $${amount} to your goal`
 					};
 				} catch (workaroundError) {
 					console.error('❌ Workaround failed:', workaroundError);

@@ -143,7 +143,7 @@ export default function TransactionsPage() {
     try {
       console.log('🔄 Splitting transaction:', transactionId, splitData);
       await splitTransaction(transactionId, splitData);
-      toast.success('Transaction split successfully!');
+      toast.success('Transaction split successfully');
       setShowSplitModal(false);
       setSelectedTransaction(null);
     } catch (error) {

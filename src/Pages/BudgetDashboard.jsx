@@ -445,10 +445,13 @@ export default function BudgetDashboard() {
       try {
         const now = new Date();
         now.setHours(23, 59, 59, 999); // End of today
-        const timeframe = 30; // 30 days
-        const daysAgo = new Date(now.getTime() - timeframe * 24 * 60 * 60 * 1000);
-        daysAgo.setHours(0, 0, 0, 0); // Start of day 30 days ago
-        const startDate = daysAgo.toISOString().split('T')[0];
+
+        // Use Current Month (1st to Now) for Budget alignment
+        const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+        startOfMonth.setHours(0, 0, 0, 0);
+
+        const daysAgo = startOfMonth; // For compatibility with existing var name
+        const startDate = startOfMonth.toISOString().split('T')[0];
         const endDate = now.toISOString().split('T')[0];
 
         // Try backend endpoint first
@@ -942,7 +945,7 @@ export default function BudgetDashboard() {
 
       if (result && result.success) {
         console.log('Budget saved successfully!', result.data);
-        toast.success('Budget updated successfully!');
+        toast.success('Budget updated successfully');
 
         // Refresh budget data after saving
         if (fetchBudget) {
@@ -983,7 +986,7 @@ export default function BudgetDashboard() {
       const response = await SavingsGoalService.createGoal(goalData);
 
       if (response?.data?.success || response?.data) {
-        toast.success('Goal created successfully!');
+        toast.success('Goal created successfully');
         setShowGoalForm(false);
         setGoalFormData({
           title: "",
@@ -1032,7 +1035,7 @@ export default function BudgetDashboard() {
       const result = await BudgetService.deleteBudget(user.id, budget.id);
 
       if (result.success) {
-        toast.success('Budget deleted successfully!');
+        toast.success('Budget deleted successfully');
         // Refresh budget data after deleting
         if (fetchBudget) {
           await fetchBudget();
@@ -2223,10 +2226,7 @@ export default function BudgetDashboard() {
           <div className="relative z-10 flex flex-row items-center justify-between gap-12">
             {/* Left Section - Budget Details & Daily Spending Limit */}
             <div className="flex items-center gap-12">
-              <div className="flex flex-col">
-                <div className="text-slate-900 text-[18.5px] font-black tracking-tight mb-2 leading-none">Budget Details</div>
-                <div className="text-[27px] font-black text-slate-900 leading-none mt-1">{format(selectedMonth, 'MMMM yyyy')}</div>
-              </div>
+
 
               <div className="flex flex-col">
                 <div className="text-slate-900 text-[18.5px] font-black tracking-tight mb-2 leading-none">Daily Spending Limit</div>
@@ -2234,19 +2234,7 @@ export default function BudgetDashboard() {
               </div>
             </div>
 
-            {/* Middle Section - Date Selector */}
-            <div className="flex items-center gap-3 bg-white/80 px-3 py-1.5 rounded-xl border border-white shadow-sm">
-              <span className="text-sm font-black text-slate-800 tracking-tight">
-                {format(selectedMonth, 'MMMM yyyy')}
-              </span>
-              <Button
-                size="sm"
-                className="w-10 h-10 p-0 bg-white hover:bg-slate-50 text-slate-900 border border-slate-200 rounded-xl shadow-lg transition-all hover:scale-105"
-                onClick={() => setShowBudgetModal(true)}
-              >
-                <Plus className="w-5 h-5 stroke-[3] text-indigo-600" />
-              </Button>
-            </div>
+
           </div>
         </motion.div>
 
@@ -2265,13 +2253,13 @@ export default function BudgetDashboard() {
               <CardContent className="px-6 py-3">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
                   {/* SAVINGS AVAILABLE Section */}
-                  <div className="bg-white/80 px-4 py-2 rounded-xl border border-white shadow-sm">
+                  <div className="bg-white/80 px-4 py-2 rounded-xl border border-slate-200 shadow-sm">
                     <div className="text-[10px] font-black text-slate-500 tracking-tighter mb-1">Savings Available</div>
                     <div className="flex items-baseline gap-2">
                       <div className="text-2xl font-black text-slate-900">
                         {formatCurrency(totalBudget || 4500)}
                       </div>
-                      <div className="text-[9px] font-black text-indigo-600 tracking-tighter">Planned</div>
+
                     </div>
                   </div>
 
@@ -2286,11 +2274,7 @@ export default function BudgetDashboard() {
                   </div>
 
                   {/* TREND Section */}
-                  <div className="flex flex-col items-end">
-                    <div className="px-3 py-1 bg-green-500/20 border border-green-500/30 rounded-full">
-                      <div className="text-[10px] font-black text-slate-500 tracking-tighter leading-none">Trend: On Track</div>
-                    </div>
-                  </div>
+
                 </div>
               </CardContent>
             </Card>
@@ -2323,7 +2307,7 @@ export default function BudgetDashboard() {
                     onClick={() => setShowTopSpendingModal(true)}
                     className="relative px-4 py-3 rounded-md text-xs font-black text-slate-900 flex items-center gap-2 flex-1 justify-center transition-all bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 active:bg-slate-200 tracking-tighter"
                   >
-                    <span>Top Spending</span>
+                    <span>Budget vs Actual</span>
                   </button>
                   <button
                     onClick={() => setShowCategoryBreakdownModal(true)}
@@ -2383,7 +2367,7 @@ export default function BudgetDashboard() {
                         const isDiscretionary = cat.categoryType === 'discretionary';
 
                         return (
-                          <div key={index} className="bg-white px-4 py-2 rounded-xl border border-white shadow-sm transition-all hover:scale-[1.01]">
+                          <div key={index} className="bg-white px-4 py-2 rounded-md border border-slate-200 shadow-sm transition-all hover:scale-[1.01]">
                             <div className="flex items-center justify-between mb-2">
                               <div className="flex items-center gap-2">
                                 <span className="text-xs font-black text-slate-900 tracking-tight">{cat.name}</span>
@@ -2421,7 +2405,7 @@ export default function BudgetDashboard() {
                         const isLaptop = cat.name.toLowerCase().includes('laptop') || cat.name.toLowerCase().includes('computer');
 
                         return (
-                          <div key={index} className="bg-white px-4 py-2 rounded-xl border border-white shadow-sm transition-all hover:scale-[1.01]">
+                          <div key={index} className="bg-white px-4 py-2 rounded-md border border-slate-200 shadow-sm transition-all hover:scale-[1.01]">
                             <div className="flex items-center justify-between mb-2">
                               <div className="flex items-center gap-2">
                                 {isLaptop ? (
@@ -2717,7 +2701,7 @@ export default function BudgetDashboard() {
                   {/* Left: Pie Chart with Categories */}
                   <div className="flex items-start gap-2">
                     {/* Pie Chart */}
-                    <div className="flex-shrink-0 relative -ml-2 -mt-2">
+                    <div className="flex-shrink-0 relative -ml-2 -mt-7">
                       {monthlyOverviewDonutData.length > 0 ? (
                         <div className="relative w-[160px] h-[160px] flex items-center justify-center">
                           {(() => {
@@ -2881,7 +2865,7 @@ export default function BudgetDashboard() {
                     </div>
 
                     {/* Category names beside the chart */}
-                    <div className="flex-1 space-y-1.5 pt-2 mt-1 ml-4">
+                    <div className="flex-1 space-y-1.5 pt-2 mt-1 ml-7">
                       {monthlyOverviewDonutData.map((item, index) => {
                         return (
                           <div
@@ -2905,7 +2889,7 @@ export default function BudgetDashboard() {
                     </div>
                   </div>
 
-                  <div className="flex-shrink-0 -mr-2 -mt-6">
+                  <div className="flex-shrink-0 -mr-2 -mt-6 pb-6">
                     <div className="relative bg-slate-50 p-3 rounded-xl border border-slate-200 shadow-sm overflow-hidden">
                       <div className="relative z-10 text-[10px] font-black text-slate-500 tracking-tighter mb-4">Budget Progress</div>
                       <div className="relative z-10 space-y-4">
@@ -2973,21 +2957,86 @@ export default function BudgetDashboard() {
                   </div>
                 </div>
 
-                {/* Visual Timeline - Dots */}
+                {/* Visual Timeline - Dynamic Forecast */}
                 <div className="mb-3 pl-1 mt-0">
                   <div className="flex items-center gap-3 mb-2">
-                    <div className="w-1 h-12 bg-indigo-500 rounded-full shadow-[0_0_10px_rgba(99,102,241,0.5)]" />
+                    {/* Today Indicator */}
+                    <div className="w-1 h-12 bg-indigo-500 rounded-full shadow-[0_0_10px_rgba(99,102,241,0.5)]" title="Today" />
+
                     <div className="flex gap-2">
-                      {[1, 2, 3, 4, 5, 6, 7, 8].map((dot, i) => (
-                        <div
-                          key={i}
-                          className={`w-4 h-4 rounded-full ${i === 0 || i === 4 ? 'bg-indigo-500 shadow-md' : 'bg-slate-200'} border-2 border-white`}
-                        />
-                      ))}
+                      {(() => {
+                        const days = [];
+                        const today = new Date();
+                        today.setHours(0, 0, 0, 0);
+
+                        // Generate next 10 days
+                        const next10Days = Array.from({ length: 10 }, (_, i) => {
+                          const d = new Date(today);
+                          d.setDate(today.getDate() + i + 1); // Start from tomorrow
+                          return {
+                            date: d,
+                            dayName: d.toLocaleDateString('en-US', { weekday: 'short' }),
+                            total: 0,
+                            items: []
+                          };
+                        });
+
+                        // Map bills to days
+                        if (Array.isArray(bills)) {
+                          next10Days.forEach(day => {
+                            bills.forEach(bill => {
+                              const targetDate = day.date;
+                              let isDue = false;
+
+                              // Check explicit Next Due Date
+                              if (bill.nextDueDate) {
+                                const nextDue = new Date(bill.nextDueDate);
+                                nextDue.setHours(0, 0, 0, 0);
+                                if (nextDue.getTime() === targetDate.getTime()) isDue = true;
+                              } else if (bill.dueDate) {
+                                const manualDue = new Date(bill.dueDate);
+                                manualDue.setHours(0, 0, 0, 0);
+                                if (manualDue.getTime() === targetDate.getTime()) isDue = true;
+                              }
+
+                              // Check Monthly Recurrence (catch-all for recurring bills)
+                              // Matches if the day-of-month is the same
+                              if (!isDue && (bill.frequency === 'monthly' || bill.recurrence === 'monthly')) {
+                                const anchor = new Date(bill.dueDate || bill.date || bill.nextDueDate);
+                                if (!isNaN(anchor.getTime()) && anchor.getDate() === targetDate.getDate()) {
+                                  isDue = true;
+                                }
+                              }
+
+                              if (isDue) {
+                                const amount = Number(bill.amount || 0);
+                                day.total += amount;
+                                day.items.push(`${bill.name || bill.vendor}: $${amount}`);
+                              }
+                            });
+                          });
+                        }
+
+                        return next10Days.map((day, i) => {
+                          const hasSpending = day.total > 0;
+                          const isHigh = day.total > 100; // Threshold for "High" spending
+
+                          let bgClass = 'bg-slate-200';
+                          if (hasSpending) bgClass = isHigh ? 'bg-orange-500 shadow-md' : 'bg-indigo-500 shadow-md';
+
+                          return (
+                            <div
+                              key={i}
+                              className={`w-4 h-4 rounded-full ${bgClass} border-2 border-white cursor-help transition-all duration-300 hover:scale-125`}
+                              title={`${day.dayName}: ${hasSpending ? '$' + day.total.toFixed(0) : 'No planned spend'}${day.items.length > 0 ? '\n' + day.items.join('\n') : ''}`}
+                            />
+                          );
+                        });
+                      })()}
                     </div>
                   </div>
                   <div className="text-[9px] font-black text-slate-500 tracking-tighter pl-5">
-                    Spending Radar / Days
+                    Spending Radar / 10 Days
                   </div>
                 </div>
 
@@ -3358,47 +3407,74 @@ export default function BudgetDashboard() {
         )
       }
 
-      {/* Top Spending Categories Modal */}
+      {/* Budget vs Actual Modal */}
       <Dialog open={showTopSpendingModal} onOpenChange={setShowTopSpendingModal}>
         <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-xl font-bold text-gray-900">Top Spending Categories</DialogTitle>
+            <DialogTitle className="text-xl font-bold text-gray-900">Budget vs Actual</DialogTitle>
             <DialogDescription className="text-sm text-gray-600">
-              Your top 5 categories where you're spending the most money - Last 30 days
+              Track your spending against your planned budget limits - Current Month
             </DialogDescription>
           </DialogHeader>
           <div className="mt-4 space-y-3">
-            {categorySpendingData && categorySpendingData.categories && categorySpendingData.categories.length > 0 ? (
-              categorySpendingData.categories.slice(0, 5).map((cat, idx) => {
-                const percentage = categorySpendingData.totalSpending > 0
-                  ? Math.round((cat.amount / categorySpendingData.totalSpending) * 100)
-                  : 0;
+            {categories && categories.length > 0 ? (
+              categories.map((budgetCat, idx) => {
+                // Find actual spending for this budget category
+                // Use robust matching similar to bill matching
+                const actualCat = categorySpendingData?.categories?.find(c =>
+                  (c.category || '').toLowerCase() === (budgetCat.name || '').toLowerCase() ||
+                  (c.category || '').toLowerCase().includes((budgetCat.name || '').toLowerCase())
+                );
+
+                const actualAmount = actualCat ? actualCat.amount : 0;
+                const limitAmount = budgetCat.limit || 0;
+                const variance = limitAmount - actualAmount;
+                const percentUsed = limitAmount > 0 ? (actualAmount / limitAmount) * 100 : 0;
+                const isOverBudget = variance < 0;
 
                 return (
                   <motion.div
                     key={idx}
-                    className="flex items-center justify-between p-4 rounded-md border border-gray-200 bg-gray-50 hover:bg-indigo-50 hover:border-indigo-200 transition-all"
+                    className={`flex items-center justify-between p-4 rounded-md border ${isOverBudget ? 'border-red-200 bg-red-50' : 'border-gray-200 bg-white'} hover:bg-slate-50 transition-all`}
                     initial={{ opacity: 0, x: -20 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: idx * 0.05 }}
                   >
-                    <div className="flex items-center gap-3 flex-1 min-w-0">
-                      <div className="flex-1 min-w-0">
-                        <div className="font-semibold text-gray-900 truncate">{cat.category || 'Other'}</div>
-                        <div className="text-xs text-gray-600">
-                          {percentage}% of total spending
+                    <div className="flex-1 min-w-0 mr-4">
+                      <div className="flex items-center justify-between mb-1">
+                        <div className="font-bold text-slate-900 truncate">{budgetCat.name || 'Uncategorized'}</div>
+                        <div className={`text-xs font-bold ${isOverBudget ? 'text-red-700' : 'text-slate-500'}`}>
+                          {isOverBudget ? 'OVER BUDGET' : `${percentUsed.toFixed(0)}% Used`}
                         </div>
                       </div>
+
+                      {/* Progress Bar */}
+                      <div className="h-2 w-full bg-slate-100 rounded-full overflow-hidden">
+                        <div
+                          className={`h-full rounded-full ${isOverBudget ? 'bg-red-500' : 'bg-indigo-500'}`}
+                          style={{ width: `${Math.min(percentUsed, 100)}%` }}
+                        />
+                      </div>
+
+                      <div className="flex justify-between mt-1 text-xs">
+                        <span className="text-slate-500">Spent: <span className="font-semibold text-slate-900">${actualAmount.toFixed(0)}</span></span>
+                        <span className="text-slate-500">Plan: <span className="font-semibold text-slate-900">${limitAmount.toFixed(0)}</span></span>
+                      </div>
                     </div>
-                    <div className="text-right ml-4">
-                      <div className="text-lg font-bold text-gray-900">${cat.amount.toFixed(2)}</div>
-                      <div className="text-xs text-gray-600">Rank #{idx + 1}</div>
+
+                    <div className="text-right min-w-[80px]">
+                      <div className={`text-lg font-black ${isOverBudget ? 'text-red-600' : 'text-indigo-600'}`}>
+                        {variance >= 0 ? '+' : ''}{variance.toFixed(0)}
+                      </div>
+                      <div className="text-[10px] uppercase font-bold text-slate-400">
+                        {isOverBudget ? 'Over' : 'Remaining'}
+                      </div>
                     </div>
                   </motion.div>
                 );
               })
             ) : (
-              <div className="text-sm text-gray-500 text-center py-8">No spending data available</div>
+              <div className="text-sm text-gray-500 text-center py-8">No budget categories defined. Set up your budget to see comparisons.</div>
             )}
           </div>
         </DialogContent>
@@ -4003,7 +4079,7 @@ export default function BudgetDashboard() {
                         generationMethod: aiRecommendations.method
                       });
                       setShowAIModal(false);
-                      toast.success("Budget updated with recommendations!");
+                      toast.success("Budget updated with recommendations");
                     }
                   }}
                 >

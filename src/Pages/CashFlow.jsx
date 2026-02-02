@@ -1871,7 +1871,7 @@ export default function CashFlow() {
           alternative: tone === 'bad' ? 'Consider reducing the amount or delaying until cash flow improves.' : null,
         });
 
-        toast.success('Scenario analysis completed!');
+        toast.success('Scenario analysis completed');
       } catch (error) {
         console.error("❌ Scenario analysis error:", error);
         toast.error('Failed to analyze scenario. Please try again.');
@@ -1891,7 +1891,7 @@ export default function CashFlow() {
           fetchAnalytics(),
           fetchTrendsAnalytics()
         ]);
-        toast.success('Data refreshed successfully!');
+        toast.success('Data refreshed successfully');
       } catch (err) {
         console.error('❌ Refresh error:', err);
         toast.error('Failed to refresh data');

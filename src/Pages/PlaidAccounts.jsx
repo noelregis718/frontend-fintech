@@ -24,7 +24,7 @@ export default function PlaidAccounts() {
           try {
             console.log('🔄 Exchanging public token...');
             await PlaidService.exchangePublicToken({ public_token, institution_id: metadata.institution?.institution_id, account_ids: metadata.accounts?.map(a => a.id) });
-            toast.success('Account linked successfully!');
+            toast.success('Account linked successfully');
             loadAccounts();
           } catch (err) {
             console.error('❌ Failed to exchange token:', err);
@@ -59,7 +59,7 @@ export default function PlaidAccounts() {
     try {
       console.log('🔄 Syncing transactions...');
       await PlaidService.syncTransactions({ item_id: accounts?.[0]?.item_id });
-      toast.success('Sync started successfully!');
+      toast.success('Sync started successfully');
     } catch (err) {
       console.error('❌ Sync failed:', err);
       toast.error('Sync failed');
@@ -155,7 +155,7 @@ export default function PlaidAccounts() {
                     const refreshToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiI0YzdjZGI3Ni03YzU1LTQwNDMtODc5NC03Mjk5YzliNDBlNTQiLCJpYXQiOjE3NTY2NDk5MDcsImV4cCI6MTc1NzI1NDcwN30.LJo3piUk1PL4E-jS6kZJSAYvdkHOq7rPpzC5Bd2duY0";
                     localStorage.setItem('ankfin_token', token);
                     localStorage.setItem('ankfin_refresh_token', refreshToken);
-                    toast.success('Token updated! Refreshing data...');
+                    toast.success('Token updated Refreshing data');
                     setTimeout(() => loadAccounts(), 1000);
                   }}
                   size="sm"

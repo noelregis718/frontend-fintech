@@ -165,7 +165,7 @@ export default function SignUp() {
             setStoredUser(user);
           }
 
-          toast.success('Account created successfully! Welcome to AnkFin!');
+          toast.success('Account created successfully Welcome to AnkFin');
 
           // Show email verification message
           setTimeout(() => {
@@ -177,7 +177,7 @@ export default function SignUp() {
           navigate('/onboarding/step-1');
         } else {
           // Fallback: if no token, switch to sign in tab
-          toast.success('Account created successfully! Please sign in.');
+          toast.success('Account created successfully Please sign in');
           setActiveTab('signin');
         }
 
@@ -232,7 +232,7 @@ export default function SignUp() {
             setStoredUser(user);
           }
 
-          toast.success('Login successful!');
+          toast.success('Login successful');
 
           // Check onboarding progress and redirect accordingly
           try {

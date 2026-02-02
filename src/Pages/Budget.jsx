@@ -1678,7 +1678,7 @@ export default function Budget() {
       if (result.success) {
         console.log('âœ… Category added successfully:', result.data);
         // Show success message
-        toast.success('Category added successfully!');
+        toast.success('Category added successfully');
         // Refresh all budget-related data to update Spending Overview
         if (fetchBudget) {
           await fetchBudget();
@@ -1814,7 +1814,7 @@ export default function Budget() {
           });
         }
         // Show success message
-        toast.success('Category updated successfully!');
+        toast.success('Category updated successfully');
         return { success: true };
       } else {
         console.error('âŒ Failed to update category:', result.error);
@@ -1902,7 +1902,7 @@ export default function Budget() {
         }
 
         // Show success message
-        toast.success(result.message || 'Category deleted successfully!');
+        toast.success(result.message || 'Category deleted successfully');
 
         // Update local state based on category type
         if (categoryToDeleteType === 'smart') {
@@ -4603,7 +4603,7 @@ export default function Budget() {
                   };
                   setDiscretionaryCategories([...discretionaryCategories, newCategory]);
                   setShowEnvelopeModal(false);
-                  toast.success('Envelope category added!');
+                  toast.success('Envelope category added');
                 }}
                 discretionaryBudget={incomeAllocation.discretionary}
               />
@@ -5434,7 +5434,7 @@ export default function Budget() {
                       await fetchSummary();
 
                       if (errorCount === 0) {
-                        toast.success(`${updateCount} budget${updateCount !== 1 ? 's' : ''} updated successfully!`);
+                        toast.success(`${updateCount} budget${updateCount !== 1 ? 's' : ''} updated successfully`);
                         setIsSimulatorModalOpen(false);
                       } else {
                         toast.error(`${errorCount} budget${errorCount !== 1 ? 's' : ''} failed to update`);
@@ -5658,7 +5658,7 @@ export default function Budget() {
                                   if (!isAlreadyAdded) {
                                     const result = await handleAddCategory(suggestion);
                                     if (result?.success) {
-                                      toast.success('Category added successfully!');
+                                      toast.success('Category added successfully');
                                       setIsCategoryModalOpen(false);
                                     }
                                     // If error, toast is already shown in handleAddCategory
@@ -5735,7 +5735,7 @@ export default function Budget() {
                           onClick={async () => {
                             const result = await handleAddCustomCategory();
                             if (result?.success) {
-                              toast.success('Category added successfully!');
+                              toast.success('Category added successfully');
                               setIsCategoryModalOpen(false);
                               setNewCategoryName('');
                               setNewCategoryBudget('');

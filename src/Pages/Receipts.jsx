@@ -449,10 +449,10 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
             }
             setConfidence(confidence);
 
-            toast.success('Data extraction completed!');
+            toast.success('Data extraction completed');
           } else {
             console.log('⚠️ User has made manual edits - preserving user changes');
-            toast.success('Data extraction completed! Your manual edits have been preserved.');
+            toast.success('Data extraction completed Your manual edits have been preserved');
           }
         } else if (receipt && receipt.processingStatus === 'failed') {
           console.log('❌ OCR processing failed');
@@ -544,7 +544,7 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
           }
           setConfidence(confidence);
 
-          toast.success('Receipt uploaded and data extracted successfully!');
+          toast.success('Receipt uploaded and data extracted successfully');
         } else {
           console.log('🔄 OCR processing in progress, starting polling...');
           toast('Receipt uploaded. Extracting data...', { icon: 'ℹ️' });
@@ -592,7 +592,7 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
         // Handle response - updateReceipt returns the data directly or wrapped in response.data
         const updated = response?.data || response;
 
-        toast.success('Receipt updated successfully!');
+        toast.success('Receipt updated successfully');
 
         // Reset selection so upload area shows Choose file
         resetSelection();
@@ -638,7 +638,7 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
       if (response?.data) {
         onUploadSuccess(response.data);
         resetSelection();
-        toast.success('Receipt saved successfully!');
+        toast.success('Receipt saved successfully');
       }
     } catch (error) {
       console.error('Error saving receipt:', error);
