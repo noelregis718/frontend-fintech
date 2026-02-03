@@ -2279,7 +2279,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.5 }}
         >
-          <Card className="h-[calc(100vh-3rem)] border border-gray-300 shadow-lg bg-transparent relative overflow-hidden flex flex-col rounded-[24px]">
+          <Card className="h-[calc(100vh-3rem)] border border-gray-300 shadow-xl bg-transparent relative overflow-hidden flex flex-col rounded-[24px]">
             {/* Shiny effect overlay */}
             <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
             <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
@@ -2322,7 +2322,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
 
             {/* Foreground content */}
             <div className="relative z-10 flex flex-col h-full">
-              <CardHeader className="bg-transparent border-b border-gray-200">
+              <CardHeader className="bg-white border-b border-gray-200">
                 <CardTitle className="flex items-center gap-3">
                   {/* Left side: AI title with sidebar collapse beside it */}
                   <div className="flex items-center gap-2">
@@ -2429,8 +2429,8 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
               <CardContent className="flex-1 flex p-0 overflow-hidden">
                 {/* Conversations Sidebar */}
                 {isSidebarOpen && (
-                  <div className="w-80 border-r border-gray-200 bg-gray-50 flex flex-col">
-                    <div className="p-4 border-b border-gray-200">
+                  <div className="w-80 border-r border-gray-200 bg-white flex flex-col">
+                    <div className="p-4 border-b border-gray-200 bg-slate-100">
                       <h3 className="font-semibold text-gray-800">Conversations</h3>
                       <p className="text-sm text-gray-500">{conversations.length} conversations</p>
                     </div>
@@ -2440,16 +2440,16 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                         <div
                           key={conversation.id}
                           onClick={() => handleConversationSelect(conversation)}
-                          className={`p-4 border-b border-gray-100 cursor-pointer hover:bg-gray-100 transition-colors ${selectedConversation?.id === conversation.id ? 'bg-indigo-50 border-indigo-200' : ''
+                          className={`p-3 border-b border-gray-100 cursor-pointer hover:bg-gray-100 transition-colors ${selectedConversation?.id === conversation.id ? 'bg-indigo-50 border-indigo-200' : ''
                             }`}
                         >
                           <div className="flex items-start justify-between">
                             <div className="flex-1 min-w-0">
-                              <h4 className="font-medium text-gray-900 truncate">{(conversation.title && conversation.title.trim()) || deriveTitleFromMessages(conversation.messages || [])}</h4>
-                              <p className="text-sm text-gray-500 mt-1 line-clamp-2">
+                              <h4 className="text-sm font-semibold text-gray-900 truncate">{(conversation.title && conversation.title.trim()) || deriveTitleFromMessages(conversation.messages || [])}</h4>
+                              <p className="text-xs text-gray-500 mt-0.5 line-clamp-2">
                                 {conversation.lastMessage?.message || 'No messages yet'}
                               </p>
-                              <div className="flex items-center gap-2 mt-2 text-xs text-gray-400">
+                              <div className="flex items-center gap-2 mt-1.5 text-[10px] text-gray-400">
                                 <span>
                                   {(() => {
                                     // Calculate actual message count from messages array or use stored count
@@ -2795,7 +2795,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                   )}
 
                   {/* Input Area */}
-                  <div className="border-t bg-white p-4">
+                  <div className="border-t bg-slate-100 p-4">
                     {/* File Attachment Previews */}
                     <AnimatePresence>
                       {attachments.length > 0 && (
@@ -2842,7 +2842,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                       )}
                     </AnimatePresence>
 
-                    <div className="flex gap-3 items-center bg-slate-100 rounded-lg p-2">
+                    <div className="flex gap-3 items-center bg-white border border-gray-200 shadow-sm rounded-lg p-2">
                       {/* Hidden File Input */}
                       <input
                         type="file"

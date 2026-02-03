@@ -84,7 +84,7 @@ const UnifiedReceiptSearch = ({ onSearchResults }) => {
       animate={{ opacity: 1, y: 0 }}
       whileHover={{ y: -5 }}
       transition={{ duration: 0.3 }}
-      className="bg-white rounded-[16px] border border-gray-200 shadow-sm p-6 hover:shadow-md transition-all duration-300"
+      className="bg-white rounded-[20px] border border-gray-100 shadow-xl p-6 hover:shadow-2xl transition-all duration-300"
     >
 
       <Card className="relative z-10 bg-transparent shadow-none border-0">
@@ -214,7 +214,7 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
       animate={{ opacity: 1, y: 0 }}
       whileHover={{ y: -5 }}
       transition={{ duration: 0.3 }}
-      className="bg-white rounded-[16px] border border-gray-200 shadow-sm p-6 hover:shadow-md transition-all duration-300"
+      className="bg-white rounded-[20px] border border-gray-100 shadow-xl p-6 hover:shadow-2xl transition-all duration-300"
     >
 
       <Card className="relative z-10 bg-transparent shadow-none border-0">
@@ -233,8 +233,8 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
             <div className="p-4 rounded-lg bg-white border border-gray-200 shadow-sm transition-all duration-300 hover:shadow-md">
               <div className="flex items-start justify-between">
                 <div className="space-y-1">
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Total FileCount</p>
-                  <p className="text-[27px] font-black text-slate-900 tabular-nums leading-none">{analytics.totalReceipts || 0}</p>
+                  <p className="text-sm font-medium text-slate-500">Total File Count</p>
+                  <p className="text-3xl font-bold text-slate-900 tabular-nums leading-none">{analytics.totalReceipts || 0}</p>
                 </div>
               </div>
             </div>
@@ -243,8 +243,8 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
             <div className="p-4 rounded-lg bg-white border border-gray-200 shadow-sm transition-all duration-300 hover:shadow-md">
               <div className="flex items-start justify-between">
                 <div className="space-y-1">
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Gross Volume</p>
-                  <p className="text-[27px] font-black text-slate-900 tabular-nums leading-none">${(analytics.totalAmount || 0).toLocaleString()}</p>
+                  <p className="text-sm font-medium text-slate-500">Gross Volume</p>
+                  <p className="text-3xl font-bold text-slate-900 tabular-nums leading-none">${(analytics.totalAmount || 0).toLocaleString()}</p>
                 </div>
               </div>
             </div>
@@ -253,8 +253,8 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
             <div className="p-4 rounded-lg bg-white border border-gray-200 shadow-sm transition-all duration-300 hover:shadow-md">
               <div className="flex items-start justify-between">
                 <div className="space-y-1">
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Average Value</p>
-                  <p className="text-[27px] font-black text-slate-900 tabular-nums leading-none">${(analytics.averageAmount || 0).toLocaleString()}</p>
+                  <p className="text-sm font-medium text-slate-500">Average Value</p>
+                  <p className="text-3xl font-bold text-slate-900 tabular-nums leading-none">${(analytics.averageAmount || 0).toLocaleString()}</p>
                 </div>
               </div>
             </div>
@@ -263,8 +263,8 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
             <div className="p-4 rounded-lg bg-white border border-gray-200 shadow-sm transition-all duration-300 hover:shadow-md">
               <div className="flex items-start justify-between">
                 <div className="space-y-1">
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">Matched Rate</p>
-                  <p className="text-[27px] font-black text-slate-900 tabular-nums leading-none">{analytics.matchedTransactions || 0}</p>
+                  <p className="text-sm font-medium text-slate-500">Matched Rate</p>
+                  <p className="text-3xl font-bold text-slate-900 tabular-nums leading-none">{analytics.matchedTransactions || 0}</p>
                 </div>
               </div>
             </div>
@@ -275,9 +275,9 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
             {/* Successful */}
             <div className="p-4 rounded-lg bg-white border border-gray-200 shadow-sm transition-all duration-300 hover:shadow-md">
               <div className="flex items-center gap-3 mb-2">
-                <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Successful</span>
+                <span className="text-sm font-medium text-slate-500">Successful</span>
               </div>
-              <p className="text-[27px] font-black text-slate-900 tabular-nums leading-none">
+              <p className="text-3xl font-bold text-slate-900 tabular-nums leading-none">
                 {analytics.processingStats?.successful || 0}
               </p>
             </div>
@@ -285,9 +285,9 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
             {/* Pending */}
             <div className="p-4 rounded-lg bg-white border border-gray-200 shadow-sm transition-all duration-300 hover:shadow-md">
               <div className="flex items-center gap-3 mb-2">
-                <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Pending</span>
+                <span className="text-sm font-medium text-slate-500">Pending</span>
               </div>
-              <p className="text-[27px] font-black text-slate-900 tabular-nums leading-none">
+              <p className="text-3xl font-bold text-slate-900 tabular-nums leading-none">
                 {analytics.processingStats?.pending || 0}
               </p>
             </div>
@@ -295,9 +295,9 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
             {/* Failed */}
             <div className="p-4 rounded-lg bg-white border border-gray-200 shadow-sm transition-all duration-300 hover:shadow-md">
               <div className="flex items-center gap-3 mb-2">
-                <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest">Failed</span>
+                <span className="text-sm font-medium text-slate-500">Failed</span>
               </div>
-              <p className="text-[27px] font-black text-slate-900 tabular-nums leading-none">
+              <p className="text-3xl font-bold text-slate-900 tabular-nums leading-none">
                 {analytics.processingStats?.failed || 0}
               </p>
             </div>
@@ -654,7 +654,7 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
       animate={{ opacity: 1, y: 0 }}
       whileHover={{ y: -5 }}
       transition={{ duration: 0.3 }}
-      className="bg-white rounded-[16px] border border-gray-200 shadow-sm p-6 hover:shadow-md transition-all duration-300"
+      className="bg-white rounded-[20px] border border-gray-100 shadow-xl p-6 hover:shadow-2xl transition-all duration-300"
 
     >
 
@@ -1181,7 +1181,7 @@ export default function ReceiptsPage() {
     <PageWrapper wrapperClassName="bg-[#F5F5FA] px-6 pt-6 pb-8" contentClassName="space-y-4 w-full">
       {/* Page Header */}
       <div className="-mt-3 mb-0 pb-3 border-b border-gray-300 -mx-6 px-6">
-        <h1 className="text-slate-900 text-[18.5px] font-black tracking-tight mb-1">Receipt Capture</h1>
+        <h1 className="text-slate-900 text-[17.5px] font-bold tracking-tight mb-1">Receipt Capture</h1>
         <p className="text-[13.5px] text-gray-600 font-medium leading-tight">
           Upload and manage your receipts with AI-powered extraction
         </p>
@@ -1203,7 +1203,7 @@ export default function ReceiptsPage() {
           animate={{ opacity: 1, y: 0 }}
           whileHover={{ y: -5 }}
           transition={{ duration: 0.3 }}
-          className="bg-white rounded-[16px] border border-gray-200 shadow-sm p-6 hover:shadow-md transition-all duration-300"
+          className="bg-white rounded-[20px] border border-gray-100 shadow-xl p-6 hover:shadow-2xl transition-all duration-300"
         >
 
           <div className="relative z-10">
@@ -1306,7 +1306,7 @@ export default function ReceiptsPage() {
                           initial={{ opacity: 0, y: 20 }}
                           animate={{ opacity: 1, y: 0 }}
                           exit={{ opacity: 0 }}
-                          className="flex items-center justify-between p-2.5 border rounded-md hover:bg-white/50 cursor-pointer transition-colors"
+                          className="flex items-center justify-between p-3 border border-gray-100 bg-white rounded-xl shadow-sm hover:shadow-md hover:-translate-y-0.5 cursor-pointer transition-all duration-200"
                           onClick={() => handleReceiptClick(receipt)}
                         >
                           <div className="flex items-center gap-3">

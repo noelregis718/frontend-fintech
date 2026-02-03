@@ -1,7 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
+import { useNavigate } from 'react-router-dom';
 import { Plus, ArrowRight, MoreVertical, Eye, EyeOff } from 'lucide-react';
-import { TrendingUp, TrendingDown, ArrowUpDown } from 'lucide-react';
+import { TrendingUp, TrendingDown, ArrowUpDown, Activity } from 'lucide-react';
 import {
   getTransactionAmountAbs,
   isCreditTransaction,
@@ -19,9 +20,62 @@ export default function SummaryBoxes({
   transactions = [],
   plaidDerivedData = null,
   timePeriod = 'month',
-  onTimePeriodChange
+  onTimePeriodChange,
+  plaidAccounts = [],
+  user
 }) {
   const [showCardDetails, setShowCardDetails] = useState(false);
+  const [currentCardIndex, setCurrentCardIndex] = useState(0);
+  const navigate = useNavigate();
+
+  // Filter for valid accounts to display as cards
+  // If no accounts, use a default placeholder
+  const cards = useMemo(() => {
+    if (!plaidAccounts || plaidAccounts.length === 0) {
+      return [{
+        id: 'default',
+        mask: '9743',
+        name: 'Default Card',
+        balance: plaidTotalBalance,
+        type: 'credit',
+        subtype: 'credit card'
+      }];
+    }
+
+    // Prioritize credit cards, but include others if needed
+    // Sort so credit cards come first
+    return [...plaidAccounts].sort((a, b) => {
+      const typeA = (a.type || '').toLowerCase();
+      const typeB = (b.type || '').toLowerCase();
+      if (typeA === 'credit' && typeB !== 'credit') return -1;
+      if (typeA !== 'credit' && typeB === 'credit') return 1;
+      return 0;
+    });
+  }, [plaidAccounts, plaidTotalBalance]);
+
+  // Handle cyclic navigation
+  const nextCard = (e) => {
+    e.stopPropagation();
+    setCurrentCardIndex((prev) => (prev + 1) % cards.length);
+  };
+
+  const prevCard = (e) => {
+    e.stopPropagation();
+    setCurrentCardIndex((prev) => (prev - 1 + cards.length) % cards.length);
+  };
+
+  const currentCard = cards[currentCardIndex] || cards[0];
+  const cardMask = currentCard.mask || '****';
+  const cardBalance = currentCard.balances?.current || currentCard.balance || plaidTotalBalance;
+
+  // Format card number grouping
+  const formattedMask = showCardDetails
+    ? `4532 1290 4452 ${cardMask}` // Mock prefix + real mask
+    : `**** **** **** ${cardMask}`;
+
+  // Use user name or fallback
+  const cardHolderName = user?.fullName || user?.full_name || 'John Doe';
+
 
   // Calculate totals based on time period
   const financialData = useMemo(() => {
@@ -285,8 +339,8 @@ export default function SummaryBoxes({
               </div>
             </div>
 
-            {/* Three boxes in a row */}
-            <div className="grid grid-cols-3 gap-3 flex-1">
+            {/* Four boxes in a row */}
+            <div className="grid grid-cols-4 gap-3 flex-1">
               {/* Income Card */}
               <div className="bg-white rounded-2xl p-3 border border-slate-200 shadow-sm flex flex-col group transition-all duration-300 hover:shadow-md hover:-translate-y-0.5">
                 <div className="flex items-center gap-2 mb-2">
@@ -346,24 +400,50 @@ export default function SummaryBoxes({
                   </div>
                 </div>
               </div>
+
+              {/* Financial Health Score (New 4th Box) */}
+              <div className="bg-white rounded-2xl p-3 border border-slate-200 shadow-sm flex flex-col group transition-all duration-300 hover:shadow-md hover:-translate-y-0.5">
+                <div className="flex items-center gap-2 mb-2">
+                  <Activity className="w-4 h-4 text-purple-600" />
+                  <p className="text-slate-900 text-sm font-black tracking-tight">Fin. Score</p>
+                </div>
+
+                <div className="flex-1 flex flex-col justify-end">
+                  <div className="flex items-baseline gap-1.5 flex-wrap">
+                    <p className="text-[16.5px] font-black text-slate-900">
+                      {financialData.financeScore}/100
+                    </p>
+                    <span className={`px-1.5 py-0.5 rounded text-[8px] font-black ${financialData.financeScore >= 80 ? 'bg-emerald-100/50 text-emerald-700' : financialData.financeScore >= 50 ? 'bg-amber-100/50 text-amber-700' : 'bg-rose-100/50 text-rose-700'
+                      }`}>
+                      {financialData.qualityLabel}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
             </div>
           </div>
         </motion.div>
 
         {/* Credit Card Hub - Visa Style */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
+          key={currentCardIndex}
+          initial={{ opacity: 0, x: 20 }}
+          animate={{ opacity: 1, x: 0 }}
+          exit={{ opacity: 0, x: -20 }}
           whileHover={{ y: -5 }}
-          transition={{ duration: 0.3, delay: 0.2 }}
-          className="relative rounded-2xl overflow-hidden shadow-lg flex flex-col h-full hover:shadow-xl transition-all duration-300 group bg-[#CDEE66]"
+          transition={{ duration: 0.3 }}
+          onClick={() => navigate('/bills')}
+          className="relative rounded-2xl overflow-hidden shadow-xl flex flex-col h-full hover:shadow-2xl transition-all duration-300 group bg-[#CDEE66] cursor-pointer"
         >
           {/* Card Content */}
           <div className="relative z-10 p-4 flex flex-col justify-between h-full text-[#1A237E]">
 
             {/* Top Row: VISA & Eye */}
             <div className="flex items-start justify-between">
-              <h3 className="text-2xl font-black italic tracking-tighter text-[#1A237E]">VISA</h3>
+              <h3 className="text-2xl font-black italic tracking-tighter text-[#1A237E]">
+                VISA
+              </h3>
               <button
                 onClick={(e) => {
                   e.stopPropagation();
@@ -382,7 +462,7 @@ export default function SummaryBoxes({
             {/* Middle: Card Number */}
             <div className="mt-3 mb-1">
               <p className="font-mono text-[13px] font-bold tracking-widest text-[#1A237E] whitespace-nowrap overflow-hidden text-ellipsis">
-                {showCardDetails ? "4532 1290 4452 9743" : "**** **** **** 9743"}
+                {formattedMask}
               </p>
             </div>
 
@@ -390,7 +470,7 @@ export default function SummaryBoxes({
             <div className="flex justify-between items-end mt-auto">
               <div className="flex flex-col">
                 <span className="text-[9px] text-[#1A237E]/70 mb-0.5 font-bold uppercase tracking-wider">Card Holder</span>
-                <span className="text-[11px] font-bold text-[#1A237E] leading-none">John Doe</span>
+                <span className="text-[11px] font-bold text-[#1A237E] leading-none">{cardHolderName}</span>
               </div>
               <div className="flex flex-col items-end">
                 <span className="text-[9px] text-[#1A237E]/70 mb-0.5 font-bold uppercase tracking-wider">Expires</span>
@@ -399,6 +479,24 @@ export default function SummaryBoxes({
                 </span>
               </div>
             </div>
+
+            {/* Navigation Arrows (Only show if multiple cards) */}
+            {cards.length > 1 && (
+              <div className="absolute bottom-4 right-16 flex gap-1">
+                <button
+                  onClick={prevCard}
+                  className="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center hover:bg-white/40 transition-colors"
+                >
+                  <ArrowRight className="w-3 h-3 text-[#1A237E] rotate-180" />
+                </button>
+                <button
+                  onClick={nextCard}
+                  className="w-6 h-6 rounded-full bg-white/20 flex items-center justify-center hover:bg-white/40 transition-colors"
+                >
+                  <ArrowRight className="w-3 h-3 text-[#1A237E]" />
+                </button>
+              </div>
+            )}
 
           </div>
         </motion.div>

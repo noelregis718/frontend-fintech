@@ -161,7 +161,7 @@ const FinancialHealthScoreHub = ({ score, healthLevel }) => {
       </div>
 
       {/* Bottom Content Card - Immersed by 25% (approx 70px) */}
-      <Card className="border-0 shadow-lg bg-white rounded-2xl overflow-hidden w-full -mt-[70px] z-10">
+      <Card className="border-0 shadow-xl bg-white rounded-2xl overflow-hidden w-full -mt-[70px] z-10">
         <CardContent className="pt-24 pb-6 px-6 flex flex-col items-center">
           <div className="w-full text-left -mt-4">
             <h3 className="text-[24px] font-extrabold text-[#111827] leading-tight mb-1">
@@ -197,13 +197,13 @@ const FinancialHealthScoreHub = ({ score, healthLevel }) => {
 
 const KPITile = ({ title, value, subValue, icon: Icon, color, trend, iconBg, chartData, chartColor, isGlassy }) => {
   return (
-    <div className="relative p-3 rounded-xl group overflow-hidden transition-all duration-300 hover:translate-y-[-2px] hover:shadow-lg flex items-center justify-between min-h-[85px]"
+    <div className="relative p-3 rounded-xl group overflow-hidden transition-all duration-300 hover:translate-y-[-2px] hover:shadow-2xl flex items-center justify-between min-h-[85px]"
       style={{
         backgroundColor: isGlassy ? 'rgba(255, 255, 255, 0.45)' : 'rgba(255, 255, 255, 0.7)',
         backdropFilter: isGlassy ? 'blur(12px) saturate(120%)' : 'none',
         WebkitBackdropFilter: isGlassy ? 'blur(12px) saturate(120%)' : 'none',
         border: isGlassy ? '1.5px solid rgba(255, 255, 255, 0.6)' : '1px solid rgba(255, 255, 255, 0.4)',
-        boxShadow: isGlassy ? '0 8px 32px 0 rgba(31, 38, 135, 0.07)' : '0 8px 24px -10px rgba(0,0,0,0.04)'
+        boxShadow: isGlassy ? '0 12px 40px 0 rgba(31, 38, 135, 0.12)' : '0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)'
       }}>
       {/* Glossy Reflection Overlay */}
       {isGlassy && (
@@ -263,7 +263,7 @@ const KPITile = ({ title, value, subValue, icon: Icon, color, trend, iconBg, cha
 };
 
 const SpendingPaceCard = ({ trend = 12, daysRemaining = 7 }) => (
-  <Card className="border-0 shadow-[0_8px_30px_rgb(0,0,0,0.04)] bg-white rounded-2xl p-5 pb-4 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-xl cursor-pointer">
+  <Card className="border-0 shadow-xl bg-white rounded-2xl p-5 pb-4 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl cursor-pointer">
     <div className="flex items-center gap-2 mb-2">
       <span className="font-extrabold text-[16px] text-[#111827]">Spending Pace</span>
     </div>
@@ -285,7 +285,7 @@ const SpendingPaceCard = ({ trend = 12, daysRemaining = 7 }) => (
 );
 
 const SavingsRateCard = ({ rate = 0 }) => (
-  <Card className="border-0 shadow-[0_8px_30px_rgb(0,0,0,0.04)] bg-white rounded-2xl p-4 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-xl cursor-pointer">
+  <Card className="border-0 shadow-xl bg-white rounded-2xl p-4 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl cursor-pointer">
     <div className="mb-2">
       <span className="font-extrabold text-[17px] text-[#111827]">Savings Rate</span>
     </div>
@@ -302,7 +302,7 @@ const SavingsRateCard = ({ rate = 0 }) => (
 );
 
 const FocusCard = ({ type = 1 }) => (
-  <Card className="border-0 shadow-[0_8px_30px_rgb(0,0,0,0.04)] bg-white rounded-2xl p-4 pb-6 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-xl cursor-pointer">
+  <Card className="border-0 shadow-xl bg-white rounded-2xl p-4 pb-6 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl cursor-pointer">
     <div className="flex items-center gap-3 mb-3">
       <span className="font-extrabold text-[19px] text-[#111827]">Focus for This Week</span>
     </div>
@@ -362,7 +362,7 @@ const RefundsSnapshotCard = ({ amount = 0 }) => {
   ];
 
   return (
-    <Card className="border-0 shadow-[0_8px_30px_rgb(0,0,0,0.04)] bg-white rounded-2xl p-4 flex flex-row items-center justify-between min-h-[100px] relative overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-xl cursor-pointer">
+    <Card className="border-0 shadow-xl bg-white rounded-2xl p-4 flex flex-row items-center justify-between min-h-[100px] relative overflow-hidden transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl cursor-pointer">
       <div className="space-y-0.5 z-10">
         <h3 className="font-extrabold text-[17px] text-[#111827]">Refunds</h3>
         <p className="text-[30px] font-black text-[#111827] mb-0">${amount}</p>
@@ -821,7 +821,7 @@ const CategoryHeatmapTreemap = ({ transactions }) => {
         backdropFilter: "blur(10px)",
         WebkitBackdropFilter: "blur(10px)",
         border: "1px solid rgba(255, 255, 255, 0.3)",
-        boxShadow: "0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)",
+        boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)",
       }}
     >
       <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
@@ -934,7 +934,7 @@ const SpendingHabits = ({ transactions }) => {
         backdropFilter: "blur(24px) saturate(140%)",
         WebkitBackdropFilter: "blur(24px) saturate(140%)",
         border: "1px solid rgba(255, 255, 255, 0.4)",
-        boxShadow: "0 10px 15px -3px rgba(0, 0, 0, 0.05), 0 4px 6px -2px rgba(0, 0, 0, 0.05)",
+        boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)",
       }}
     >
       {/* Glossy Texture Overlay */}
@@ -960,7 +960,7 @@ const SpendingHabits = ({ transactions }) => {
             <button
               key={habit.id}
               onClick={() => setSelectedHabit(habit)}
-              className="w-full text-left p-4 rounded-2xl bg-white/60 border border-white/80 hover:bg-white/90 hover:shadow-md transition-all duration-300 group"
+              className="w-full text-left p-4 rounded-2xl bg-white/60 border border-white/80 hover:bg-white/90 hover:shadow-xl transition-all duration-300 group"
             >
               <div className="flex items-start gap-4">
                 <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-xl ${habit.color} shadow-sm group-hover:scale-110 transition-transform`}>
@@ -1173,7 +1173,7 @@ const TimeTrendLineChart = ({ transactions, isModal = false }) => {
   }
 
   return (
-    <div className="relative rounded-2xl h-full overflow-hidden bg-white border border-slate-200 shadow-sm">
+    <div className="relative rounded-2xl h-full bg-white border border-slate-200 shadow-xl">
 
       <Card className="relative z-10 bg-transparent shadow-none border-0 h-full">
         <CardHeader className="p-6">
@@ -1315,7 +1315,7 @@ const SpendingHabitsContainer = ({ transactions }) => {
               onClick={() => setSelectedHabit(habit)}
               className={`w-full text-left p-4 rounded-2xl transition-all duration-300 group border ${selectedHabit?.id === habit.id
                 ? 'bg-white shadow-2xl border-white translate-x-1 ring-4 ring-white/20'
-                : 'bg-white/60 border-white/40 hover:bg-white/80 shadow-md'
+                : 'bg-white/60 border-white/40 hover:bg-white/80 shadow-xl'
                 }`}
             >
               <div className="flex items-start gap-4">
@@ -1782,7 +1782,7 @@ const SpendingVelocityChart = ({ transactions }) => {
       </div>
 
       {/* Main Chart Section - White Box */}
-      <div className="bg-slate-50 rounded-2xl border border-slate-200 shadow-sm pt-2 pb-2 pl-4 pr-8 relative mx-6">
+      <div className="bg-slate-50 rounded-2xl border border-slate-200 shadow-xl pt-2 pb-2 pl-4 pr-8 relative mx-6 hover:shadow-2xl transition-all duration-300">
         <div className="h-[210px] w-full">
           <Chart config={velocityConfig} className="h-full w-full">
             <AreaChart data={velocityData} margin={{ top: 10, right: 20, left: 20, bottom: 65 }}>
@@ -1867,7 +1867,7 @@ const SpendingVelocityChart = ({ transactions }) => {
       </div>
 
       {/* Bottom Baseline Section - White Box */}
-      <div className="bg-slate-50 rounded-2xl border border-slate-200 shadow-sm py-3 px-8 flex-1 flex flex-col justify-center mx-10 mb-6">
+      <div className="bg-slate-50 rounded-2xl border border-slate-200 shadow-xl py-3 pl-4 pr-8 flex-1 flex flex-col justify-center mx-6 mb-6 hover:shadow-2xl transition-all duration-300">
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
             <div>
@@ -1882,7 +1882,7 @@ const SpendingVelocityChart = ({ transactions }) => {
           <Chart config={baselineConfig} className="h-full w-full">
             <AreaChart
               data={velocityData}
-              margin={{ top: 5, right: 25, left: 10, bottom: 0 }}
+              margin={{ top: 5, right: 20, left: 20, bottom: 0 }}
               onMouseMove={(e) => {
                 // Ensure tooltip shows on hover
               }}
@@ -1927,7 +1927,7 @@ const SpendingVelocityChart = ({ transactions }) => {
           </Chart>
         </div>
       </div>
-    </div>
+    </div >
   );
 };
 
@@ -2096,7 +2096,7 @@ const FixedVsDiscretionaryChart = ({ transactions }) => {
         </div>
       </div>
 
-      <div className="bg-slate-50 rounded-2xl border border-slate-200 shadow-sm pt-6 pb-2 px-2 mt-1 mx-6">
+      <div className="bg-slate-50 rounded-2xl border border-slate-200 shadow-xl pt-6 pb-2 px-2 mt-1 mx-6 hover:shadow-2xl transition-all duration-300">
         <div className="h-[250px] w-full">
           <Chart config={splitConfig} className="h-full w-full">
             <AreaChart data={splitData} margin={{ top: 10, right: 25, left: 35, bottom: 60 }}>
@@ -2203,7 +2203,7 @@ const FixedVsDiscretionaryChart = ({ transactions }) => {
 
         </div>
       </div>
-    </div>
+    </div >
   );
 };
 
@@ -2279,7 +2279,7 @@ const MerchantAnalysis = ({ transactions, standalone = false }) => {
           allMerchantData.map((merchant, index) => (
             <div
               key={index}
-              className="flex items-center justify-between p-4 bg-slate-50/50 border border-slate-200 rounded-2xl hover:bg-white hover:shadow-md transition-all duration-300 group"
+              className="flex items-center justify-between p-4 bg-slate-50/50 border border-slate-200 rounded-2xl hover:bg-white hover:shadow-xl transition-all duration-300 group"
             >
               <div className="flex-1 min-w-0">
                 <div className="font-black text-slate-900 truncate group-hover:text-purple-600 transition-colors uppercase tracking-tight text-sm">
@@ -2359,7 +2359,7 @@ const SpendingHeatmapCalendar = ({ transactions }) => {
   }, [heatmapData]);
 
   return (
-    <div className="relative rounded-2xl overflow-hidden bg-white border border-slate-200 shadow-sm">
+    <div className="relative rounded-2xl h-full overflow-hidden bg-white border border-slate-200 shadow-xl">
 
       <Card className="relative z-10 bg-transparent shadow-none border-0">
         <CardHeader>
@@ -2687,7 +2687,7 @@ const CustomReportBuilder = ({ transactions, onClose }) => {
   };
 
   return (
-    <div className="relative rounded-2xl overflow-hidden bg-white border border-slate-200 shadow-sm">
+    <div className="relative rounded-2xl h-full overflow-hidden bg-white border border-slate-200 shadow-xl">
 
       <Card className="relative z-10 bg-transparent shadow-none border-0">
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-4">
@@ -2853,7 +2853,7 @@ const VoronoiSpendCard = ({ spending, transactions }) => {
   };
 
   return (
-    <div className="relative rounded-2xl overflow-hidden bg-white border border-slate-200 shadow-sm">
+    <div className="relative rounded-2xl h-full overflow-hidden bg-white border border-slate-200 shadow-xl">
 
       <Card className="relative z-10 bg-transparent shadow-none border-0">
         <CardHeader className="pb-2">
@@ -3076,7 +3076,7 @@ const CashFlowForecastCard = ({ transactions, apiForecast, realBalance }) => {
   const maxValue = Math.max(...forecastData.map(d => Math.max(d.value, (d.danger || 0) + (d.out || 0))), 2000) * 1.2;
 
   return (
-    <div className="relative rounded-2xl h-full overflow-hidden bg-white border border-slate-200 shadow-sm">
+    <div className="relative rounded-2xl h-full bg-white border border-slate-200 shadow-xl">
 
       <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
         <CardHeader className="p-6 pb-2">
@@ -3225,7 +3225,7 @@ const CashFlowForecastCard = ({ transactions, apiForecast, realBalance }) => {
           </div>
 
           {/* Unified Grey Legend & Risk Box */}
-          <div className="mt-6 mx-0 bg-slate-50 rounded-2xl p-6 shadow-sm border border-slate-200">
+          <div className="mt-6 mx-0 bg-slate-50 rounded-2xl p-6 shadow-xl border border-slate-200 hover:shadow-2xl transition-all duration-300">
             <div className="grid grid-cols-2 gap-x-8 gap-y-4 mb-5 pb-5 border-b border-slate-200">
               <div className="flex items-center gap-2">
 
@@ -3287,7 +3287,7 @@ const DebtCreditUtilizationCard = () => {
   ];
 
   return (
-    <div className="relative rounded-2xl h-full overflow-hidden bg-white border border-slate-200 shadow-sm">
+    <div className="relative rounded-2xl h-full bg-white border border-slate-200 shadow-xl">
 
       <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
         <CardHeader className="p-6 pb-2">
@@ -3321,11 +3321,11 @@ const DebtCreditUtilizationCard = () => {
           </div>
 
           {/* Unified Grey Legend & Summary Box */}
-          <div className="mt-6 mx-0 bg-slate-50 rounded-2xl p-6 shadow-sm border border-slate-200">
+          <div className="mt-6 mx-0 bg-slate-50 rounded-2xl p-6 shadow-xl border border-slate-200 hover:shadow-2xl transition-all duration-300">
             <div className="bg-amber-50/50 rounded-xl p-3 border border-amber-200 mb-6 flex items-center gap-3">
 
               <p className="text-[11px] font-bold text-slate-700 leading-tight">
-                Attention: <span className="text-amber-800 font-black">Pay $400</span> by EOM to reduce high interest interest risk.
+                Attention: <span className="text-amber-800 font-black">Pay $400</span> by EOM to reduce high interest risk.
               </p>
             </div>
 
@@ -3363,7 +3363,7 @@ const DebtCreditUtilizationCard = () => {
           </div>
         </CardContent>
       </Card>
-    </div>
+    </div >
   );
 };
 
@@ -3452,7 +3452,7 @@ const SavingsInvestmentCard = ({ goals = [] }) => {
   }, [goals]);
 
   return (
-    <div className="relative rounded-2xl h-full overflow-hidden bg-white border border-slate-200 shadow-sm">
+    <div className="relative rounded-2xl h-full bg-white border border-slate-200 shadow-xl">
 
       <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
         <CardHeader className="p-6 pb-2">
@@ -3621,7 +3621,7 @@ const ScatterInsightsCard = ({ transactions }) => {
   const hasData = scatterData.length > 0;
 
   return (
-    <div className="relative rounded-2xl h-full overflow-hidden bg-white border border-slate-200 shadow-sm">
+    <div className="relative rounded-2xl h-full bg-white border border-slate-200 shadow-xl">
 
       <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
         <CardHeader className="p-6 pb-2">
@@ -4039,7 +4039,7 @@ const AdvancedInsightsToggleCard = ({ transactions }) => {
   const [insightMode, setInsightMode] = useState('velocity'); // 'velocity', 'split', or 'time'
 
   return (
-    <div className="relative rounded-2xl h-full bg-white border border-slate-200 shadow-sm">
+    <div className="relative rounded-2xl h-full bg-white border border-slate-200 shadow-xl">
 
       <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
         <CardHeader className="p-6 pb-1">

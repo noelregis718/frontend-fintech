@@ -482,6 +482,8 @@ export default function Dashboard() {
             plaidDerivedData={plaidDerivedData || {}}
             timePeriod={timePeriod}
             onTimePeriodChange={setTimePeriod}
+            plaidAccounts={plaidAccounts || []}
+            user={user}
           />
 
           {/* Main Content Grid: Graph + Summary */}

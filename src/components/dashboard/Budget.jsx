@@ -288,7 +288,7 @@ export default function Budget({ transactions = [] }) {
             <CardContent className="pt-2 pb-6 px-6 flex-1 flex items-center justify-center">
               <div className="text-center px-4">
                 <p className="text-slate-900 text-sm font-bold tracking-tight">No budget created yet</p>
-                <p className="text-slate-800 text-[10px] font-bold tracking-tighter mt-1 opacity-60">Create a budget to see your spending overview</p>
+                <p className="text-slate-800 text-sm font-bold tracking-tighter mt-1 opacity-60">Create a budget to see your spending overview</p>
               </div>
             </CardContent>
           </Card>
@@ -324,7 +324,7 @@ export default function Budget({ transactions = [] }) {
                 </CardTitle>
 
               </div>
-              <span className="text-[11px] font-black text-slate-500 tracking-tight">
+              <span className="text-sm font-black text-slate-500 tracking-tight">
                 {getCurrentMonthYear()}
               </span>
             </div>
@@ -333,10 +333,10 @@ export default function Budget({ transactions = [] }) {
           <CardContent className="pt-1 pb-4 px-4 flex-1 flex flex-col gap-3">
             {/* Top green summary banner - Now a white frosted box */}
             <div className="w-full rounded-2xl bg-white border border-slate-200 shadow-sm px-4 py-3 transition-all duration-300">
-              <div className="text-[11px] font-black tracking-widest text-emerald-600">
+              <div className="text-sm font-black tracking-widest text-emerald-600">
                 Left to Budget
               </div>
-              <div className="mt-0.5 flex items-baseline justify-between">
+              <div className="mt-2 flex items-baseline justify-between">
                 <span className="text-[27px] font-black text-slate-900">
                   {formatCurrency(remaining)}
                 </span>
@@ -351,7 +351,7 @@ export default function Budget({ transactions = [] }) {
               <button
                 type="button"
                 onClick={() => setActiveTab('summary')}
-                className={`px-3 py-1 text-[11px] font-black rounded-md transition-all duration-300 ${activeTab === 'summary'
+                className={`px-3 py-1 text-sm font-black rounded-md transition-all duration-300 ${activeTab === 'summary'
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-400 hover:text-slate-600'
                   }`}
@@ -361,7 +361,7 @@ export default function Budget({ transactions = [] }) {
               <button
                 type="button"
                 onClick={() => setActiveTab('expenses')}
-                className={`px-3 py-1 text-[11px] font-black rounded-md transition-all duration-300 ${activeTab === 'expenses'
+                className={`px-3 py-1 text-sm font-black rounded-md transition-all duration-300 ${activeTab === 'expenses'
                   ? 'bg-white text-slate-900 shadow-sm'
                   : 'text-slate-400 hover:text-slate-600'
                   }`}
@@ -413,7 +413,7 @@ export default function Budget({ transactions = [] }) {
                       ? 'bg-amber-500'
                       : 'bg-emerald-500'
                     }`} />
-                  <p className="text-[10px] font-bold text-slate-600 leading-snug tracking-tight">
+                  <p className="text-sm font-bold text-slate-600 leading-snug tracking-tight">
                     {budgetAlertMessage}
                   </p>
                 </div>
@@ -454,7 +454,7 @@ export default function Budget({ transactions = [] }) {
 
                 {(!topCategories || topCategories.length === 0) && (
                   <div className="p-8 rounded-2xl bg-white/40 border border-dashed border-white/60 text-center">
-                    <p className="text-[10px] font-black text-slate-800 tracking-tighter opacity-40">
+                    <p className="text-sm font-black text-slate-800 tracking-tighter opacity-40">
                       No category breakdown available yet.
                     </p>
                   </div>

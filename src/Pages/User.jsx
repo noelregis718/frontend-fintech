@@ -2171,7 +2171,7 @@ export default function User() {
         </div>
 
         {/* Unified Settings Box: Options on Left, Content on Right */}
-        <div className="relative rounded-[24px] overflow-hidden min-h-[600px] border border-gray-300 shadow-sm">
+        <div className="relative rounded-[24px] overflow-hidden min-h-[600px] border border-gray-200 shadow-xl bg-white hover:shadow-2xl transition-all duration-300">
           {/* Shiny effect overlay */}
           <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
@@ -2179,7 +2179,7 @@ export default function User() {
 
           <div className="relative z-10 flex h-full">
             {/* Left Column: Options List */}
-            <div className={`${openPanel ? 'w-1/3 border-r border-gray-200' : 'w-full'} p-6 transition-all duration-300`}>
+            <div className={`${openPanel ? 'w-1/3 border-r border-gray-200' : 'w-full'} p-6 transition-all duration-300 bg-white`}>
               <h2 className="text-2xl font-medium text-gray-700 tracking-tight mb-3">Settings</h2>
 
               <div className="space-y-1">
@@ -2363,18 +2363,18 @@ export default function User() {
                       <div className="space-y-6">
 
                         <div
-                          className="rounded-[24px] relative overflow-hidden p-6"
+                          className="rounded-xl relative overflow-hidden p-6"
                           style={{
                             backgroundColor: 'rgba(255, 255, 255, 0.5)',
                             backdropFilter: 'blur(10px)',
                             WebkitBackdropFilter: 'blur(10px)',
-                            border: '1px solid rgba(255, 255, 255, 0.3)',
+                            border: '1px solid rgba(100, 116, 139, 0.9)',
                             boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
                           }}
                         >
-                          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-[24px] pointer-events-none" />
-                          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-[24px] pointer-events-none" />
-                          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-[24px] pointer-events-none" />
+                          <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-xl pointer-events-none" />
+                          <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-xl pointer-events-none" />
+                          <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-xl pointer-events-none" />
                           <div className="relative z-10">
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                               {/* Financial Information */}
@@ -3051,7 +3051,7 @@ export default function User() {
 
                                 <div className="space-y-4">
                                   {/* KYC Completion Status */}
-                                  <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+                                  <div className="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-lg shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
                                     <div>
                                       <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
                                       <p className={`text-sm font-semibold ${kycStatus.isComplete ? 'text-green-600' : 'text-yellow-600'}`}>
@@ -3070,7 +3070,7 @@ export default function User() {
 
                                   {/* Unit Customer Status */}
                                   {kycStatus.hasUnitCustomer !== undefined && (
-                                    <div className="p-3 bg-blue-50 border border-blue-200 rounded-lg">
+                                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
                                       <label className="block text-sm font-medium text-gray-700 mb-1">Unit Customer</label>
                                       <p className="text-gray-900">
                                         {kycStatus.hasUnitCustomer ? (
@@ -3174,7 +3174,7 @@ export default function User() {
 
                                   {/* Profile Verification Details */}
                                   {kycStatus.profile && (
-                                    <div className="p-3 bg-gray-50 border border-gray-200 rounded-lg">
+                                    <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
                                       <label className="block text-sm font-medium text-gray-700 mb-2">Profile Verification</label>
                                       <div className="grid grid-cols-2 gap-2">
                                         {kycStatus.profile.hasDateOfBirth !== undefined && (
@@ -3347,7 +3347,7 @@ export default function User() {
 
                           {/* Connected Accounts Summary */}
                           <div className="mt-4">
-                            <div className="flex items-center justify-between p-4 bg-gray-50 rounded-lg mb-4">
+                            <div className="flex items-center justify-between p-4 bg-slate-50 border border-slate-200 rounded-lg mb-4">
                               <div className="text-sm text-gray-600">
                                 {userPlaidLoading ? 'Loading accounts…' : `${userPlaidAccounts?.length || 0} bank account${(userPlaidAccounts?.length || 0) !== 1 ? 's' : ''} connected`}
                               </div>
@@ -3365,7 +3365,7 @@ export default function User() {
                             {userPlaidAccounts && userPlaidAccounts.length > 0 ? (
                               <div className="space-y-3">
                                 {userPlaidAccounts.map((account, idx) => (
-                                  <div key={account.account_id || account.id || idx} className="bg-white border border-gray-200 rounded-xl p-4 shadow-sm hover:shadow-md transition-shadow">
+                                  <div key={account.account_id || account.id || idx} className="bg-slate-50 border border-slate-200 rounded-lg p-4 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
                                     <div className="flex items-start justify-between">
                                       <div className="flex-1 min-w-0">
                                         <div className="flex items-center gap-3 mb-2">
@@ -3498,7 +3498,7 @@ export default function User() {
                                 ))}
                               </div>
                             ) : !userPlaidLoading ? (
-                              <div className="mt-4 p-6 text-center bg-gray-50 rounded-xl border-2 border-dashed border-gray-300">
+                              <div className="mt-4 p-6 text-center bg-slate-50 rounded-xl border-2 border-dashed border-slate-200">
                                 <Building2 className="w-12 h-12 text-gray-400 mx-auto mb-3" />
                                 <div className="text-sm text-gray-500">No bank accounts connected yet</div>
                                 <div className="text-xs text-gray-400 mt-1">Connect your first bank account to get started</div>
@@ -3518,9 +3518,9 @@ export default function User() {
                           {(() => {
                             const dynamicActivity = generateRecentActivity();
                             return dynamicActivity.length === 0 ? (
-                              <div className="text-center py-6">
-                                <div className="w-12 h-12 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-3">
-                                  <Clock className="w-6 h-6 text-gray-400" />
+                              <div className="text-center py-8 bg-slate-50 rounded-xl border-2 border-dashed border-slate-200">
+                                <div className="w-12 h-12 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-3">
+                                  <Clock className="w-6 h-6 text-slate-400" />
                                 </div>
                                 <h3 className="text-base font-semibold text-gray-900 mb-1">No recent activity</h3>
                                 <p className="text-sm text-gray-500">Your recent actions will appear here</p>
@@ -3533,11 +3533,8 @@ export default function User() {
                                     activity.color === 'green' ? 'bg-green-500' : 'bg-gray-500';
 
                                 return (
-                                  <div key={activity.id} className="border border-gray-200 rounded-lg p-3 hover:bg-gray-50 transition-colors">
-                                    <div className="flex items-start gap-2.5">
-                                      <div className={`w-8 h-8 ${bgColor} rounded-full flex items-center justify-center flex-shrink-0`}>
-                                        <IconComponent className="w-4 h-4 text-white" />
-                                      </div>
+                                  <div key={activity.id} className="bg-slate-50 border border-slate-200 rounded-lg p-3 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
+                                    <div className="flex items-start">
                                       <div className="flex-1 min-w-0">
                                         <div className="flex items-center justify-between gap-2 mb-0.5">
                                           <div className="font-semibold text-gray-900 text-sm">{activity.title}</div>
@@ -3577,7 +3574,8 @@ export default function User() {
                       <div className="space-y-6">
                         <div className="space-y-3">
                           {/* Last Login Card */}
-                          <div className="bg-purple-50 border border-purple-200 rounded-xl p-3 cursor-pointer transition-all duration-300 ease-in-out hover:scale-105 hover:shadow-lg hover:bg-purple-100">
+                          {/* Last Login Card */}
+                          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 cursor-pointer shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
                             <div className="flex items-center justify-between">
                               <div>
                                 <div className="font-semibold text-gray-900 text-sm">Last Login</div>
@@ -3597,12 +3595,11 @@ export default function User() {
                                   }) : 'Just now'}
                                 </div>
                               </div>
-                              <Calendar className="w-5 h-5 text-purple-600" />
                             </div>
                           </div>
 
                           {/* Password Reset Card */}
-                          <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 cursor-pointer transition-all duration-300 ease-in-out hover:scale-105 hover:shadow-lg hover:bg-blue-100">
+                          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 cursor-pointer shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
                             <div className="flex items-center justify-between">
                               <div>
                                 <div className="font-semibold text-gray-900 text-sm">Password</div>
@@ -3633,11 +3630,8 @@ export default function User() {
                           </div>
 
                           {/* Two-Factor Authentication */}
-                          <div className="bg-gray-100 rounded-xl p-3 cursor-pointer transition-all duration-300 ease-in-out hover:scale-105 hover:shadow-lg hover:bg-gray-200">
-                            <div className="flex items-center gap-3">
-                              <div className="w-7 h-7 bg-purple-600 rounded-full flex items-center justify-center">
-                                <Shield className="w-3.5 h-3.5 text-white" />
-                              </div>
+                          <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 cursor-pointer shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
+                            <div className="flex items-center">
                               <div className="flex-1">
                                 <div className="font-semibold text-gray-900 text-sm">Two-Factor Authentication</div>
                                 <div className="text-xs text-gray-500">Add an extra layer of security to your account</div>
@@ -3662,7 +3656,7 @@ export default function User() {
                           </div>
 
                           {/* Delete Account Card */}
-                          <div className="bg-red-50 border border-red-200 rounded-xl p-3 cursor-pointer transition-all duration-300 ease-in-out hover:scale-105 hover:shadow-lg hover:bg-red-100">
+                          <div className="bg-red-50 border border-red-200 rounded-xl p-3 cursor-pointer shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
                             <div className="flex items-center justify-between">
                               <div>
                                 <div className="font-semibold text-gray-900 text-sm">Delete Account</div>
@@ -3684,13 +3678,22 @@ export default function User() {
                     {openPanel === 'account' && (
                       <div className="space-y-6">
                         {/* Subscription Details */}
-                        <div className="bg-white rounded-xl p-6 border border-gray-200">
+                        <div
+                          className="rounded-[24px] relative overflow-hidden p-6"
+                          style={{
+                            backgroundColor: 'rgba(255, 255, 255, 0.5)',
+                            backdropFilter: 'blur(10px)',
+                            WebkitBackdropFilter: 'blur(10px)',
+                            border: '1px solid rgba(100, 116, 139, 0.9)',
+                            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+                          }}
+                        >
                           <div className="mb-4">
                             <h3 className="text-base font-bold text-gray-900 mb-1">Subscription</h3>
                             <p className="text-xs text-gray-500">Manage your subscription plan</p>
                           </div>
 
-                          <div className="bg-gradient-to-r from-purple-50 to-indigo-50 rounded-xl p-4 mb-4 border border-purple-100">
+                          <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 mb-4 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
                             <div className="flex items-center justify-between mb-3">
                               <div>
                                 <div className="text-xs text-gray-500 mb-1">Current Plan</div>
@@ -3733,14 +3736,14 @@ export default function User() {
                           </div>
 
                           {(user?.subscriptionId || user?.subscription_id) && (
-                            <div className="mb-4 p-3 bg-gray-50 rounded-lg border border-gray-200">
+                            <div className="mb-4 p-3 bg-slate-50 border border-slate-200 rounded-lg shadow-sm hover:shadow-md transition-all duration-300">
                               <div className="text-xs text-gray-500 mb-1">Subscription ID</div>
                               <div className="text-sm font-mono text-gray-900">{user.subscriptionId || user.subscription_id}</div>
                             </div>
                           )}
 
                           {(user?.stripeCustomerId || user?.stripe_customer_id) && (
-                            <div className="mb-4 p-3 bg-gray-50 rounded-lg border border-gray-200">
+                            <div className="mb-4 p-3 bg-slate-50 border border-slate-200 rounded-xl shadow-sm hover:shadow-md transition-all duration-300">
                               <div className="text-xs text-gray-500 mb-1">Stripe Customer ID</div>
                               <div className="text-sm font-mono text-gray-900">{user.stripeCustomerId || user.stripe_customer_id}</div>
                             </div>
@@ -3776,7 +3779,16 @@ export default function User() {
                         </div>
 
                         {/* Account Actions */}
-                        <div className="bg-white rounded-xl p-6 border border-gray-200">
+                        <div
+                          className="rounded-[24px] relative overflow-hidden p-6"
+                          style={{
+                            backgroundColor: 'rgba(255, 255, 255, 0.5)',
+                            backdropFilter: 'blur(10px)',
+                            WebkitBackdropFilter: 'blur(10px)',
+                            border: '1px solid rgba(100, 116, 139, 0.9)',
+                            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
+                          }}
+                        >
                           <div className="mb-4">
                             <h3 className="text-base font-bold text-gray-900 mb-1">Account Actions</h3>
                             <p className="text-xs text-gray-500">Manage your session and account</p>

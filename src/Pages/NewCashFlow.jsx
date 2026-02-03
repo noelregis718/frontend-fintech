@@ -250,7 +250,7 @@ const CashFlowKPIStripNew = ({ forecastData }) => {
                   {runwayDays || "--"}
                 </span>
                 {runwayDays ? (
-                  <span className="text-[10px] font-bold text-slate-800 tracking-tight">
+                  <span className="text-sm font-bold text-slate-800 tracking-tight">
                     Days
                   </span>
                 ) : null}
@@ -981,7 +981,7 @@ const HeroCashFlowChart = ({ forecastData }) => {
             }}
           />
           {/* Balance change bars (delta) */}
-          <Bar dataKey="balanceDelta" barSize={14} radius={[4, 4, 0, 0]}>
+          <Bar dataKey="balanceDelta" barSize={28} radius={[4, 4, 0, 0]}>
             {barChartData.map((d, i) => {
               const delta = Number(d.balanceDelta || 0);
               const maxAbsDelta = Math.max(1, ...barChartData.map(d => Math.abs(Number(d.balanceDelta || 0))));
@@ -1217,28 +1217,26 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
         <CardContent className="space-y-4 px-5 pb-5">
           {/* Savings Section */}
           <div className="space-y-2 bg-white/60 backdrop-blur-md rounded-2xl p-4 border border-white/40 shadow-sm">
-            <div className="flex items-center justify-between mb-2">
-              <span className="text-xs font-black text-slate-900 tracking-tight">Savings Days</span>
-              <span className="text-[11px] font-black text-indigo-600 tabular-nums">{savingsDaysData.savingsDays}/{savingsDaysData.totalDays} Days</span>
+            <div className="flex items-center justify-between mb-4">
+              <span className="text-sm font-black text-slate-900 tracking-tight">Savings Days</span>
+              <span className="text-sm font-black text-indigo-600 tabular-nums">{savingsDaysData.savingsDays}/{savingsDaysData.totalDays} Days</span>
             </div>
-            <div className="h-2 w-full rounded-full bg-slate-200/50 overflow-hidden">
+            <div className="h-4 w-full rounded-full bg-slate-200 overflow-hidden">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-purple-500 transition-all"
                 style={{ width: `${Math.min(100, savingsDaysData.percentage)}%` }}
               />
             </div>
-            <div className="text-[10px] font-bold text-slate-500 mt-2 leading-snug">
-              {savingsDaysData.savingsDays} days with savings (net cash flow {'>'} $10) • {savingsDaysData.positiveDays} days with positive cash flow
-            </div>
+
           </div>
 
           {/* Predictive Velocity Section */}
           <div className="space-y-4">
             <div className="flex flex-col gap-0.5 mb-2 px-1">
-              <span className="text-xs font-black text-slate-900 tracking-tight">
+              <span className="text-sm font-black text-slate-900 tracking-tight">
                 Cash Flow Velocity
               </span>
-              <span className="text-[10px] font-black text-slate-400 tracking-tight">
+              <span className="text-sm font-black text-slate-400 tracking-tight">
                 Last 30 days
               </span>
             </div>
@@ -1430,14 +1428,14 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
             {/* Spacer div for spacing after graph */}
             <div style={{ height: '0' }}></div>
 
-            <div className="text-xs font-black text-slate-500 tracking-tight -mt-4 px-1">
+            <div className="text-sm font-black text-slate-500 tracking-tight -mt-4 px-1">
               {last30DaysMessage}
             </div>
 
             {/* Set a Goal Button */}
             <button
               onClick={() => navigate('/goals')}
-              className="w-full py-3 px-4 bg-white hover:bg-slate-50 text-slate-900 font-black text-[13px] rounded-xl transition-all tracking-tight shadow-lg shadow-indigo-500/10 border border-slate-200 active:scale-[0.98]"
+              className="w-full py-3 px-4 bg-white hover:bg-slate-50 text-slate-900 font-black text-sm rounded-xl transition-all tracking-tight shadow-lg shadow-indigo-500/10 border border-slate-200 active:scale-[0.98]"
             >
               Set a Goal
             </button>
@@ -1664,7 +1662,7 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
       <CardContent className="px-4 pb-4 space-y-4">
         {/* Total Transactions */}
         <div className="bg-white/60 backdrop-blur-md rounded-2xl p-3 border border-white/40 shadow-sm">
-          <div className="text-xs font-black text-slate-500 tracking-tight mb-1">Total Transactions</div>
+          <div className="text-sm font-black text-slate-500 tracking-tight mb-1">Total Transactions</div>
           <div className="text-[27px] font-black text-slate-900 leading-none">
             {transactionStatusData.totalCount}
           </div>
@@ -1672,15 +1670,15 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
 
         {/* Animated Radial Chart (Speedometer) - Shows Confirmed Percentage */}
         {transactionStatusData.totalCount > 0 ? (
-          <div className="flex flex-col items-center py-2">
+          <div className="flex flex-col items-center py-0 -mt-10">
             <AnimatedRadialChart
               value={transactionStatusData.confirmedPercentage}
-              size={240}
-              strokeWidth={26}
+              size={300}
+              strokeWidth={30}
               showLabels={true}
               duration={1.5}
             />
-            <div className="mt-4 text-[12px] font-black text-indigo-600 tracking-tight">
+            <div className="mt-2 text-sm font-black text-indigo-600 tracking-tight">
               {transactionStatusData.confirmedPercentage}% Confirmed
             </div>
           </div>
@@ -1711,7 +1709,7 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
                 return (
                   <>
                     {/* Confirmed with amount */}
-                    <div className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-2.5 border border-white/20 shadow-sm">
+                    <div className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-2.5 border border-white/20 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md cursor-pointer">
                       <div className="flex items-center gap-2.5">
                         <CheckCircle2 className="w-4 h-4 text-emerald-500" />
                         <span className="text-sm font-black text-slate-500 tracking-tight">Confirmed</span>
@@ -1721,7 +1719,7 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
                       </span>
                     </div>
                     {/* Rejected with amount */}
-                    <div className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-2.5 border border-white/20 shadow-sm">
+                    <div className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-2.5 border border-white/20 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md cursor-pointer">
                       <div className="flex items-center gap-2.5">
                         <XCircle className="w-4 h-4 text-rose-500" />
                         <span className="text-sm font-black text-slate-500 tracking-tight">Rejected</span>
@@ -1731,7 +1729,7 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
                       </span>
                     </div>
                     {/* Pending */}
-                    <div className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-2.5 border border-white/20 shadow-sm">
+                    <div className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-2.5 border border-white/20 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md cursor-pointer">
                       <div className="flex items-center gap-2.5">
                         <Clock className="w-4 h-4 text-amber-500" />
                         <span className="text-sm font-black text-slate-500 tracking-tight">Pending</span>
@@ -1750,7 +1748,7 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
         {/* Fixed vs Flexible Spend This Month */}
         {categoryData.totalExpenses > 0 && (
           <div className="pt-2 border-t border-white/40">
-            <div className="mb-4 text-[11px] font-black text-slate-900 tracking-tight px-1">
+            <div className="mb-4 text-sm font-black text-slate-900 tracking-tight px-1">
               Spending Mix This Month
             </div>
             <div className="space-y-3">
@@ -1765,13 +1763,13 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
                 const flexiblePct = Math.max(0, 100 - fixedPct);
                 return (
                   <>
-                    <div className="flex items-center justify-between bg-indigo-50/50 rounded-xl px-4 py-2.5 border border-indigo-100/50 shadow-sm">
+                    <div className="flex items-center justify-between bg-indigo-50/50 rounded-xl px-4 py-2.5 border border-indigo-100/50 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md cursor-pointer">
                       <span className="text-sm font-black text-indigo-700 tracking-tight">Fixed (Commitments)</span>
                       <span className="text-sm font-black text-slate-900 tabular-nums">
                         {fixedPct}% • {formatCurrency(categoryData.fixedExpenses)}
                       </span>
                     </div>
-                    <div className="flex items-center justify-between bg-purple-50/50 rounded-xl px-4 py-2.5 border border-purple-100/50 shadow-sm">
+                    <div className="flex items-center justify-between bg-purple-50/50 rounded-xl px-4 py-2.5 border border-purple-100/50 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md cursor-pointer">
                       <span className="text-sm font-black text-purple-700 tracking-tight">Flexible (Everyday)</span>
                       <span className="text-sm font-black text-slate-900 tabular-nums">
                         {flexiblePct}% • {formatCurrency(categoryData.flexibleExpenses)}
@@ -1790,23 +1788,31 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
 
 // Custom tick renderer for radar chart category labels
 const renderCategoryTick = (props) => {
-  const { x, y, payload, textAnchor } = props;
+  const { x, y, cx, cy, payload, textAnchor } = props;
   const value = String(payload?.value ?? "");
   const words = value.split(" ");
 
+  // Calculate generic direction from center to tick
+  const angle = Math.atan2(y - cy, x - cx);
+  // Push the label outward by 24px so it doesn't touch the graph
+  const offset = 24;
+  const newX = x + offset * Math.cos(angle);
+  const newY = y + offset * Math.sin(angle);
+
   return (
     <text
-      x={x}
-      y={y}
+      x={newX}
+      y={newY}
       textAnchor={textAnchor || "middle"}
       fill="#475569"
       fontSize={10}
+      className="font-bold"
     >
       {words.map((word, index) => (
         <tspan
           key={index}
-          x={x}
-          dy={index === 0 ? 0 : 10}
+          x={newX}
+          dy={index === 0 ? 0 : 12}
         >
           {word}
         </tspan>
@@ -1898,17 +1904,17 @@ const ByCategory = ({ transactions = [] }) => {
               By Category
             </CardTitle>
           </div>
-          <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-black tracking-tight self-start mt-1">
+          <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-sm font-black tracking-tight self-start mt-1">
             Last 30 Days
           </span>
         </div>
       </CardHeader>
       <CardContent className="px-6 pb-2 pt-2">
-        <Chart config={chartConfig} className="mx-auto aspect-square max-h-[350px] -mt-1">
+        <Chart config={chartConfig} className="mx-auto aspect-square max-h-[500px] -mt-4 [&_.recharts-radar-polygon]:transition-all [&_.recharts-radar-polygon]:duration-300 hover:[&_.recharts-radar-polygon]:fill-opacity-100">
           <RadarChart data={chartData} margin={{ top: 30, right: 50, bottom: 30, left: 50 }}>
             <ChartTooltip
               cursor={false}
-              content={<ChartTooltipContent formatter={(value) => formatCurrency(value)} />}
+              content={<ChartTooltipContent className="bg-white opacity-100 shadow-xl" formatter={(value) => formatCurrency(value)} />}
             />
             <PolarAngleAxis dataKey="category" tick={renderCategoryTick} />
             <PolarGrid />
@@ -1922,7 +1928,7 @@ const ByCategory = ({ transactions = [] }) => {
             <div className="mb-8 text-sm font-black text-slate-900 tracking-tight px-1">Top 3 Categories</div>
             <div className="space-y-2.5">
               {categoryData.slice(0, 3).map((item, index) => (
-                <div key={index} className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-2.5 border border-white/20 shadow-sm">
+                <div key={index} className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-2.5 border border-white/20 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md cursor-pointer">
                   <div className="flex items-center gap-3">
                     <div className="w-2 h-7 bg-indigo-600 rounded-full"></div>
                     <span className="text-sm font-black text-slate-700 tracking-tight">{item.category}</span>
@@ -2237,7 +2243,7 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
                 <div>
                   <CardTitle className="text-[18.5px] font-black text-slate-900 tracking-tight">Top Income Sources</CardTitle>
                 </div>
-                <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-black tracking-tight self-start mt-1">
+                <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-sm font-black tracking-tight self-start mt-1">
                   Last 30 Days
                 </span>
               </div>
@@ -2248,7 +2254,7 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
                   {topIncomeSources.map((item, index) => (
                     <div
                       key={`${item.name}-${index}`}
-                      className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-3 border border-white/20 shadow-sm"
+                      className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-3 border border-white/20 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md cursor-pointer"
                     >
                       <span className="text-sm font-black text-slate-500 tracking-tight max-w-[50%] leading-tight">
                         {item.name}

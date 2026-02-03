@@ -53,6 +53,7 @@ import { useNavigate } from "react-router-dom";
 import { useSidebar } from "../components/ui/sidebar";
 
 export default function Goals() {
+  const aiWidgetRef = React.useRef(null);
   const [showForm, setShowForm] = useState(false);
   const [editingGoal, setEditingGoal] = useState(null);
   const [selectedGoal, setSelectedGoal] = useState(null);
@@ -474,8 +475,8 @@ export default function Goals() {
       <div className="flex items-center justify-between gap-4 w-full mt-1 -mb-3 pb-3 border-b border-gray-300 -mx-2 px-2">
         <div className="flex items-center gap-3">
           <div>
-            <h1 className="text-lg font-bold text-gray-900 mb-1">Goal Buckets</h1>
-            <p className="text-gray-600 text-sm mb-0">
+            <h1 className="text-[17.5px] font-bold text-gray-900 mb-1">Goal Buckets</h1>
+            <p className="text-gray-600 text-[13.5px] font-medium leading-tight mb-0">
               {user?.firstName || user?.fullName?.split(' ')[0] || user?.email?.split('@')[0] || 'User'}, track and manage your financial goal buckets.
             </p>
           </div>
@@ -488,6 +489,13 @@ export default function Goals() {
           >
             <Clock className="w-4 h-4 mr-2" />
             Progress History
+          </Button>
+          <Button
+            onClick={() => aiWidgetRef.current?.open()}
+            variant="outline"
+            className="bg-white text-gray-800 border-gray-300 hover:bg-gray-50"
+          >
+            Suggestions
           </Button>
           <Button
             onClick={() => setShowForm(true)}
@@ -533,7 +541,7 @@ export default function Goals() {
         <motion.div
           whileHover={{ y: -5 }}
           transition={{ duration: 0.3 }}
-          className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-2xl transition-all duration-300 group flex flex-col justify-between min-h-[120px]"
+          className="bg-white rounded-2xl p-6 shadow-xl border border-gray-100 hover:shadow-2xl transition-all duration-300 group flex flex-col justify-between min-h-[120px]"
         >
           <p className="text-sm font-medium text-slate-500 mb-2">Total Saved</p>
           <div className="flex items-end justify-between">
@@ -547,7 +555,7 @@ export default function Goals() {
         <motion.div
           whileHover={{ y: -5 }}
           transition={{ duration: 0.3 }}
-          className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-2xl transition-all duration-300 group flex flex-col justify-between min-h-[120px]"
+          className="bg-white rounded-2xl p-6 shadow-xl border border-gray-100 hover:shadow-2xl transition-all duration-300 group flex flex-col justify-between min-h-[120px]"
         >
           <p className="text-sm font-medium text-slate-500 mb-2">Total Target</p>
           <div className="flex items-end justify-between">
@@ -561,7 +569,7 @@ export default function Goals() {
         <motion.div
           whileHover={{ y: -5 }}
           transition={{ duration: 0.3 }}
-          className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-2xl transition-all duration-300 group flex flex-col justify-between min-h-[120px]"
+          className="bg-white rounded-2xl p-6 shadow-xl border border-gray-100 hover:shadow-2xl transition-all duration-300 group flex flex-col justify-between min-h-[120px]"
         >
           <p className="text-sm font-medium text-slate-500 mb-2">Monthly Auto-Save</p>
           <div className="flex items-end justify-between">
@@ -976,9 +984,10 @@ export default function Goals() {
 
       {/* AI Suggestions Widget */}
       <AISuggestionsWidget
+        ref={aiWidgetRef}
         onGoalCreated={fetchAnalytics}
         isFloating={true}
-        className={isOpen ? "bottom-6 left-[280px]" : "bottom-6 left-[88px]"}
+        showFloatingButton={false}
       />
 
 

@@ -2280,10 +2280,10 @@ function Bills() {
         >
           <div className="flex items-end justify-between gap-4 w-full pt-1">
             <div className="flex flex-col">
-              <h1 className="text-lg font-bold text-gray-900 leading-tight">
+              <h1 className="text-[17.5px] font-bold text-gray-900 leading-tight">
                 Bills Manager
               </h1>
-              <p className="text-gray-600 text-sm font-medium leading-tight pb-3">
+              <p className="text-gray-600 text-[13.5px] font-medium leading-tight pb-3">
                 Track your bills, manage payments, and never miss a due date.
               </p>
             </div>
@@ -2433,12 +2433,12 @@ function Bills() {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                   {/* Amount Due */}
                   <div
-                    className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-all duration-300 hover:-translate-y-1 group flex flex-col justify-between min-h-[120px]"
+                    className="bg-white rounded-2xl p-6 shadow-xl border border-gray-100 hover:shadow-2xl transition-all duration-300 hover:-translate-y-1 group flex flex-col justify-between min-h-[120px]"
                     style={{ marginLeft: '-5mm' }}
                   >
                     <p className="text-sm font-medium text-slate-500 mb-2">Amount Due</p>
                     <div className="flex items-end justify-between">
-                      <p className="text-3xl font-bold text-slate-900 tracking-tight">
+                      <p className="text-3xl font-bold text-slate-900 tracking-tight drop-shadow-sm">
                         {upcomingLoading || summaryLoading ? (
                           <Loader2 className="w-5 h-5 animate-spin text-slate-400" />
                         ) : (
@@ -2454,7 +2454,7 @@ function Bills() {
                   </div>
 
                   {/* Active Bills */}
-                  <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-all duration-300 hover:-translate-y-1 group flex flex-col justify-between min-h-[120px]">
+                  <div className="bg-white rounded-2xl p-6 shadow-xl border border-gray-100 hover:shadow-2xl transition-all duration-300 hover:-translate-y-1 group flex flex-col justify-between min-h-[120px]">
                     <p className="text-sm font-medium text-slate-500 mb-2">Active Bills</p>
                     <div className="flex items-end justify-between">
                       <p className="text-3xl font-bold text-slate-900 tracking-tight">
@@ -2468,7 +2468,7 @@ function Bills() {
                   </div>
 
                   {/* Upcoming Bills */}
-                  <div className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-all duration-300 hover:-translate-y-1 group flex flex-col justify-between min-h-[120px]">
+                  <div className="bg-white rounded-2xl p-6 shadow-xl border border-gray-100 hover:shadow-2xl transition-all duration-300 hover:-translate-y-1 group flex flex-col justify-between min-h-[120px]">
                     <p className="text-sm font-medium text-slate-500 mb-2">Upcoming Bills</p>
                     <div className="flex items-end justify-between">
                       <p className="text-3xl font-bold text-slate-900 tracking-tight">
@@ -2483,7 +2483,7 @@ function Bills() {
 
                   {/* Calendar View */}
                   <div
-                    className="bg-white rounded-2xl p-6 shadow-sm border border-gray-100 hover:shadow-md transition-all duration-300 hover:-translate-y-1 group flex flex-col justify-between min-h-[120px]"
+                    className="bg-white rounded-2xl p-6 shadow-xl border border-gray-100 hover:shadow-2xl transition-all duration-300 hover:-translate-y-1 group flex flex-col justify-between min-h-[120px]"
                     style={{ marginLeft: '1mm', marginRight: '-5mm' }}
                   >
                     <p className="text-sm font-medium text-slate-500 mb-2">Calendar View</p>
@@ -2507,7 +2507,7 @@ function Bills() {
           {/* Main Layout: Categories (Left) and Calendar (Right) */}
           <div className="grid grid-cols-1 lg:grid-cols-[300px_1fr] gap-6" style={{ marginTop: '-2px' }}>
             {/* Left: Categories by Day of Week */}
-            <div className="bg-white/95 rounded-[16px] shadow-lg border border-white/20 flex flex-col h-full transition-all duration-300 hover:-translate-y-1">
+            <div className="bg-white/95 rounded-[16px] shadow-xl border border-white/20 flex flex-col h-full transition-all duration-300 hover:shadow-2xl hover:-translate-y-1">
               {/* Shiny effect overlay removed for clean white look */}
 
               <div className="relative z-10 flex flex-col h-full">
@@ -2524,7 +2524,7 @@ function Bills() {
                     const absAmount = Math.abs(amount);
 
                     return (
-                      <div key={day} className="rounded-lg border border-gray-200 overflow-hidden bg-white">
+                      <div key={day} className="rounded-lg border border-slate-200 overflow-hidden bg-slate-50 transition-all duration-200 hover:shadow-md hover:-translate-y-1">
                         <div className="flex items-center gap-3 p-3 hover:bg-gray-50 transition-colors cursor-pointer">
                           <div className={`w-3 h-3 rounded-full ${colorClass} flex-shrink-0`} />
                           <span className="flex-1 text-sm font-medium text-black">{day}</span>
@@ -2557,7 +2557,7 @@ function Bills() {
             </div>
 
             {/* Right: Calendar with Bills */}
-            <div className="bg-white/95 rounded-[16px] shadow-lg border border-white/20 flex flex-col h-full transition-all duration-300 hover:-translate-y-1">
+            <div className="bg-white/95 rounded-[16px] shadow-xl border border-white/20 flex flex-col h-full transition-all duration-300 hover:shadow-2xl hover:-translate-y-1">
               {/* Shiny effect overlay removed */}
 
               <div className="relative z-10 flex flex-col h-full">
@@ -2598,9 +2598,9 @@ function Bills() {
                     {/* Calendar Grid */}
                     <div className="flex flex-col flex-1 min-h-0">
                       {/* Days of week header */}
-                      <div className="grid grid-cols-7 gap-0.5 mb-5 flex-shrink-0">
+                      <div className="grid grid-cols-7 gap-2 mb-4 flex-shrink-0">
                         {['S', 'M', 'T', 'W', 'T', 'F', 'S'].map((day, idx) => (
-                          <div key={idx} className="text-center text-[10px] font-medium text-gray-600 py-1">
+                          <div key={idx} className="text-center text-xs font-black text-gray-400 py-1 uppercase tracking-widest">
                             {day}
                           </div>
                         ))}
@@ -2667,19 +2667,19 @@ function Bills() {
                           days.push(
                             <div
                               key={day}
-                              className={`flex-1 p-3 border rounded flex flex-col items-center justify-center min-h-[60px] cursor-pointer transition-colors
-                                ${isToday ? 'border-purple-500 border-2 shadow-sm' : 'border-gray-200'}
-                                ${dayStatus === 'paid' ? 'bg-green-100 border-green-200' :
-                                  dayStatus === 'overdue' ? 'bg-red-100 border-red-200' :
-                                    dayStatus === 'upcoming' ? 'bg-orange-100 border-orange-200' :
-                                      isToday ? 'bg-purple-50' : 'bg-white'
+                              className={`flex-1 p-3 border rounded-xl flex flex-col items-center justify-center min-h-[70px] cursor-pointer transition-all duration-200 hover:shadow-lg hover:-translate-y-1
+                                ${isToday ? 'border-purple-500 border-2 shadow-sm' : 'border-gray-100'}
+                                ${dayStatus === 'paid' ? 'bg-green-50 border-green-200' :
+                                  dayStatus === 'overdue' ? 'bg-red-50 border-red-200' :
+                                    dayStatus === 'upcoming' ? 'bg-orange-50 border-orange-200' :
+                                      isToday ? 'bg-purple-50/50' : 'bg-white'
                                 }
                               `}
                             >
-                              <span className={`text-sm font-medium ${dayStatus === 'paid' ? 'text-green-700 font-bold' :
-                                dayStatus === 'overdue' ? 'text-red-700 font-bold' :
-                                  dayStatus === 'upcoming' ? 'text-orange-700 font-bold' :
-                                    isToday ? 'text-purple-900 font-bold' : 'text-gray-900'
+                              <span className={`text-lg font-black ${dayStatus === 'paid' ? 'text-green-700' :
+                                dayStatus === 'overdue' ? 'text-red-700' :
+                                  dayStatus === 'upcoming' ? 'text-orange-700' :
+                                    isToday ? 'text-purple-900' : 'text-gray-900'
                                 }`}>
                                 {day}
                               </span>
@@ -2706,7 +2706,7 @@ function Bills() {
                         }
 
                         return (
-                          <div className="grid grid-cols-7 gap-0.5 flex-1 auto-rows-fr">
+                          <div className="grid grid-cols-7 gap-2 flex-1 auto-rows-fr">
                             {days}
                           </div>
                         );
@@ -2922,7 +2922,7 @@ function Bills() {
                             <motion.div
                               initial={{ opacity: 0, y: 20 }}
                               animate={{ opacity: 1, y: 0 }}
-                              className="relative z-10 bg-white rounded-lg border border-gray-300 p-4 hover:shadow-md transition-all duration-300 hover:-translate-y-1"
+                              className="relative z-10 bg-slate-50 rounded-xl border border-slate-200 p-4 shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1.5"
                             >
                               <div className="flex items-start justify-between mb-3">
                                 <div>
@@ -3050,7 +3050,7 @@ function Bills() {
                       <div className="relative rounded-2xl">
                         <div className="absolute inset-0 bg-white rounded-2xl border border-gray-200 shadow-sm pointer-events-none" />
 
-                        <Card className="relative z-10 bg-white border-0 shadow-none">
+                        <Card className="relative z-10 bg-slate-50 border-0 shadow-none">
                           <CardHeader className="pb-3">
                             <div className="flex items-center space-x-3">
                               <CreditCard className="w-6 h-6 text-purple-600" />
@@ -3078,7 +3078,7 @@ function Bills() {
                                     key={method.id}
                                     initial={{ opacity: 0, y: 10 }}
                                     animate={{ opacity: 1, y: 0 }}
-                                    className="bg-transparent rounded-lg border border-gray-300 p-4 hover:shadow-md transition-all duration-300 hover:-translate-y-1"
+                                    className="bg-slate-50 rounded-lg border border-slate-200 p-4 hover:shadow-md transition-all duration-300 hover:-translate-y-1"
                                   >
                                     <div className="flex items-center justify-between mb-2">
                                       <div className="flex items-center space-x-2">
@@ -3185,7 +3185,7 @@ function Bills() {
                               <motion.div
                                 initial={{ opacity: 0, y: 20 }}
                                 animate={{ opacity: 1, y: 0 }}
-                                className="relative z-10 bg-white rounded-lg border border-gray-300 p-6 hover:shadow-md transition-all duration-300 hover:-translate-y-1"
+                                className="relative z-10 bg-slate-50 rounded-xl border border-slate-200 p-6 shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1.5"
                               >
                                 <div className="flex items-start justify-between mb-4">
                                   <div>

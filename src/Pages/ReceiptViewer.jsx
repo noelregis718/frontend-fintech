@@ -5,12 +5,12 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { Label } from '../components/ui/label';
 import { Badge } from '../components/ui/badge';
-import { 
-  FileText, 
-  ArrowLeft, 
-  Download, 
-  Calendar, 
-  DollarSign, 
+import {
+  FileText,
+  ArrowLeft,
+  Download,
+  Calendar,
+  DollarSign,
   Building2,
   Tag,
   CreditCard,
@@ -56,10 +56,10 @@ export default function ReceiptViewer() {
     try {
       setLoading(true);
       setError(null);
-      
+
       const response = await ReceiptService.getReceiptById(id);
       const receiptData = response?.data || response;
-      
+
       if (receiptData) {
         setReceipt(receiptData);
         // Prefill form
@@ -67,7 +67,7 @@ export default function ReceiptViewer() {
           vendorName: receiptData.vendorName || '',
           amount: receiptData.amount ?? '',
           category: receiptData.category || '',
-          date: receiptData.date ? new Date(receiptData.date).toISOString().slice(0,10) : '',
+          date: receiptData.date ? new Date(receiptData.date).toISOString().slice(0, 10) : '',
           taxAmount: receiptData.taxAmount ?? '',
           tipAmount: receiptData.tipAmount ?? '',
           notes: receiptData.notes || ''
@@ -108,10 +108,10 @@ export default function ReceiptViewer() {
       const updated = res?.data || res;
       const message = res?.message || res?.data?.message || 'Receipt metadata updated successfully';
       toast.success(message);
-      
+
       // Always reload from API to ensure we display canonical values and types
       await fetchReceipt();
-      
+
       // Refresh the receipts page (parent window if opened in new tab, or current window)
       setTimeout(() => {
         if (window.opener && !window.opener.closed) {
@@ -226,17 +226,17 @@ export default function ReceiptViewer() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Receipt Image */}
           <motion.div
-            whileHover={{ 
+            whileHover={{
               y: -5,
               boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)"
             }}
-            transition={{ 
+            transition={{
               duration: 0.3,
               ease: "easeInOut"
             }}
             className="h-full"
           >
-            <Card className="bg-white shadow-sm border-0 h-full">
+            <Card className="bg-white shadow-xl border-0 h-full">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <FileText className="w-5 h-5 text-indigo-600" />
@@ -244,39 +244,39 @@ export default function ReceiptViewer() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-              {receipt.imageUrl ? (
-                <div className="border rounded-lg overflow-hidden">
-                  <img 
-                    src={receipt.imageUrl} 
-                    alt="Receipt" 
-                    className="w-full h-auto max-h-[500px] object-contain"
-                  />
-                </div>
-              ) : (
-                <div className="flex items-center justify-center h-64 bg-gray-50 rounded-lg">
-                  <div className="text-center">
-                    <FileText className="w-12 h-12 text-gray-400 mx-auto mb-2" />
-                    <p className="text-gray-500">No image available</p>
+                {receipt.imageUrl ? (
+                  <div className="border rounded-lg overflow-hidden">
+                    <img
+                      src={receipt.imageUrl}
+                      alt="Receipt"
+                      className="w-full h-auto max-h-[500px] object-contain"
+                    />
                   </div>
-                </div>
-              )}
+                ) : (
+                  <div className="flex items-center justify-center h-64 bg-gray-50 rounded-lg">
+                    <div className="text-center">
+                      <FileText className="w-12 h-12 text-gray-400 mx-auto mb-2" />
+                      <p className="text-gray-500">No image available</p>
+                    </div>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </motion.div>
 
           {/* Receipt Details */}
           <motion.div
-            whileHover={{ 
+            whileHover={{
               y: -5,
               boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)"
             }}
-            transition={{ 
+            transition={{
               duration: 0.3,
               ease: "easeInOut"
             }}
             className="h-full"
           >
-            <Card className="bg-white shadow-sm border-0 h-full">
+            <Card className="bg-white shadow-xl border-0 h-full">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <FileText className="w-5 h-5 text-indigo-600" />
@@ -284,140 +284,139 @@ export default function ReceiptViewer() {
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-6">
-              {/* Status */}
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-gray-700">Status</span>
-                <Badge className={`${
-                  receipt.processingStatus === 'completed' ? 'bg-green-100 text-green-800' :
-                  receipt.processingStatus === 'processing' ? 'bg-blue-100 text-blue-800' :
-                  receipt.processingStatus === 'failed' ? 'bg-red-100 text-red-800' :
-                  receipt.processingStatus === 'reviewed' ? 'bg-purple-100 text-purple-800' :
-                  'bg-yellow-100 text-yellow-800'
-                }`}>
-                  {receipt.processingStatus || 'pending'}
-                </Badge>
-              </div>
-
-              {/* Amount */}
-              {(() => { const val = typeof receipt.amount === 'number' ? receipt.amount : parseFloat(receipt.amount) || 0; return val > 0; })() && (
-                <div className="flex items-center gap-3">
-                  <DollarSign className="w-5 h-5 text-gray-400" />
-                  <div>
-                    <p className="text-sm text-gray-500">Amount</p>
-                    <p className="text-lg font-semibold text-gray-900">
-                      {receipt.currency || 'USD'} {(() => { const n = typeof receipt.amount === 'number' ? receipt.amount : parseFloat(receipt.amount) || 0; return n.toFixed(2); })()}
-                    </p>
-                  </div>
+                {/* Status */}
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-medium text-gray-700">Status</span>
+                  <Badge className={`${receipt.processingStatus === 'completed' ? 'bg-green-100 text-green-800' :
+                    receipt.processingStatus === 'processing' ? 'bg-blue-100 text-blue-800' :
+                      receipt.processingStatus === 'failed' ? 'bg-red-100 text-red-800' :
+                        receipt.processingStatus === 'reviewed' ? 'bg-purple-100 text-purple-800' :
+                          'bg-yellow-100 text-yellow-800'
+                    }`}>
+                    {receipt.processingStatus || 'pending'}
+                  </Badge>
                 </div>
-              )}
 
-              {/* Vendor */}
-              {receipt.vendorName && (
-                <div className="flex items-center gap-3">
-                  <Building2 className="w-5 h-5 text-gray-400" />
-                  <div>
-                    <p className="text-sm text-gray-500">Vendor</p>
-                    <p className="font-medium text-gray-900">{receipt.vendorName}</p>
+                {/* Amount */}
+                {(() => { const val = typeof receipt.amount === 'number' ? receipt.amount : parseFloat(receipt.amount) || 0; return val > 0; })() && (
+                  <div className="flex items-center gap-3">
+                    <DollarSign className="w-5 h-5 text-gray-400" />
+                    <div>
+                      <p className="text-sm text-gray-500">Amount</p>
+                      <p className="text-lg font-semibold text-gray-900">
+                        {receipt.currency || 'USD'} {(() => { const n = typeof receipt.amount === 'number' ? receipt.amount : parseFloat(receipt.amount) || 0; return n.toFixed(2); })()}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* Date */}
-              {receipt.date && (
-                <div className="flex items-center gap-3">
-                  <Calendar className="w-5 h-5 text-gray-400" />
-                  <div>
-                    <p className="text-sm text-gray-500">Date</p>
-                    <p className="font-medium text-gray-900">
-                      {(() => { 
-                        const d = new Date(receipt.date); 
-                        return isNaN(d.getTime()) ? '-' : format(d, 'MMM d, yyyy'); 
-                      })()}
-                    </p>
+                {/* Vendor */}
+                {receipt.vendorName && (
+                  <div className="flex items-center gap-3">
+                    <Building2 className="w-5 h-5 text-gray-400" />
+                    <div>
+                      <p className="text-sm text-gray-500">Vendor</p>
+                      <p className="font-medium text-gray-900">{receipt.vendorName}</p>
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* Category */}
-              {receipt.category && (
-                <div className="flex items-center gap-3">
-                  <Tag className="w-5 h-5 text-gray-400" />
-                  <div>
-                    <p className="text-sm text-gray-500">Category</p>
-                    <p className="font-medium text-gray-900 capitalize">{receipt.category}</p>
+                {/* Date */}
+                {receipt.date && (
+                  <div className="flex items-center gap-3">
+                    <Calendar className="w-5 h-5 text-gray-400" />
+                    <div>
+                      <p className="text-sm text-gray-500">Date</p>
+                      <p className="font-medium text-gray-900">
+                        {(() => {
+                          const d = new Date(receipt.date);
+                          return isNaN(d.getTime()) ? '-' : format(d, 'MMM d, yyyy');
+                        })()}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* Payment Method */}
-              {receipt.payment_method && (
-                <div className="flex items-center gap-3">
-                  <CreditCard className="w-5 h-5 text-gray-400" />
-                  <div>
-                    <p className="text-sm text-gray-500">Payment Method</p>
-                    <p className="font-medium text-gray-900 capitalize">{receipt.payment_method}</p>
+                {/* Category */}
+                {receipt.category && (
+                  <div className="flex items-center gap-3">
+                    <Tag className="w-5 h-5 text-gray-400" />
+                    <div>
+                      <p className="text-sm text-gray-500">Category</p>
+                      <p className="font-medium text-gray-900 capitalize">{receipt.category}</p>
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* Tax Amount */}
-              {(() => { const val = typeof receipt.taxAmount === 'number' ? receipt.taxAmount : parseFloat(receipt.taxAmount) || 0; return val > 0; })() && (
-                <div className="flex items-center gap-3">
-                  <DollarSign className="w-5 h-5 text-gray-400" />
-                  <div>
-                    <p className="text-sm text-gray-500">Tax Amount</p>
-                    <p className="font-medium text-gray-900">
-                      {receipt.currency || 'USD'} {(() => { const n = typeof receipt.taxAmount === 'number' ? receipt.taxAmount : parseFloat(receipt.taxAmount) || 0; return n.toFixed(2); })()}
-                    </p>
+                {/* Payment Method */}
+                {receipt.payment_method && (
+                  <div className="flex items-center gap-3">
+                    <CreditCard className="w-5 h-5 text-gray-400" />
+                    <div>
+                      <p className="text-sm text-gray-500">Payment Method</p>
+                      <p className="font-medium text-gray-900 capitalize">{receipt.payment_method}</p>
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* Tip Amount */}
-              {(() => { const val = typeof receipt.tipAmount === 'number' ? receipt.tipAmount : parseFloat(receipt.tipAmount) || 0; return val > 0; })() && (
-                <div className="flex items-center gap-3">
-                  <DollarSign className="w-5 h-5 text-gray-400" />
-                  <div>
-                    <p className="text-sm text-gray-500">Tip Amount</p>
-                    <p className="font-medium text-gray-900">
-                      {receipt.currency || 'USD'} {(() => { const n = typeof receipt.tipAmount === 'number' ? receipt.tipAmount : parseFloat(receipt.tipAmount) || 0; return n.toFixed(2); })()}
-                    </p>
+                {/* Tax Amount */}
+                {(() => { const val = typeof receipt.taxAmount === 'number' ? receipt.taxAmount : parseFloat(receipt.taxAmount) || 0; return val > 0; })() && (
+                  <div className="flex items-center gap-3">
+                    <DollarSign className="w-5 h-5 text-gray-400" />
+                    <div>
+                      <p className="text-sm text-gray-500">Tax Amount</p>
+                      <p className="font-medium text-gray-900">
+                        {receipt.currency || 'USD'} {(() => { const n = typeof receipt.taxAmount === 'number' ? receipt.taxAmount : parseFloat(receipt.taxAmount) || 0; return n.toFixed(2); })()}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
-              {/* Upload Date */}
-              {receipt.uploadDate && (
-                <div className="flex items-center gap-3">
-                  <Calendar className="w-5 h-5 text-gray-400" />
-                  <div>
-                    <p className="text-sm text-gray-500">Uploaded</p>
-                    <p className="font-medium text-gray-900">
-                      {(() => { 
-                        const d = new Date(receipt.uploadDate); 
-                        return isNaN(d.getTime()) ? '-' : format(d, 'MMM d, yyyy h:mm a'); 
-                      })()}
-                    </p>
+                {/* Tip Amount */}
+                {(() => { const val = typeof receipt.tipAmount === 'number' ? receipt.tipAmount : parseFloat(receipt.tipAmount) || 0; return val > 0; })() && (
+                  <div className="flex items-center gap-3">
+                    <DollarSign className="w-5 h-5 text-gray-400" />
+                    <div>
+                      <p className="text-sm text-gray-500">Tip Amount</p>
+                      <p className="font-medium text-gray-900">
+                        {receipt.currency || 'USD'} {(() => { const n = typeof receipt.tipAmount === 'number' ? receipt.tipAmount : parseFloat(receipt.tipAmount) || 0; return n.toFixed(2); })()}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
+
+                {/* Upload Date */}
+                {receipt.uploadDate && (
+                  <div className="flex items-center gap-3">
+                    <Calendar className="w-5 h-5 text-gray-400" />
+                    <div>
+                      <p className="text-sm text-gray-500">Uploaded</p>
+                      <p className="font-medium text-gray-900">
+                        {(() => {
+                          const d = new Date(receipt.uploadDate);
+                          return isNaN(d.getTime()) ? '-' : format(d, 'MMM d, yyyy h:mm a');
+                        })()}
+                      </p>
+                    </div>
+                  </div>
+                )}
               </CardContent>
             </Card>
           </motion.div>
 
           {/* Edit Metadata */}
           <motion.div
-            whileHover={{ 
+            whileHover={{
               y: -5,
               boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)"
             }}
-            transition={{ 
+            transition={{
               duration: 0.3,
               ease: "easeInOut"
             }}
             className="lg:col-span-2"
           >
-            <Card className="bg-white shadow-sm border-0">
+            <Card className="bg-white shadow-xl border-0">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <FileText className="w-5 h-5 text-indigo-600" />
@@ -425,41 +424,41 @@ export default function ReceiptViewer() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <Label className="text-gray-700">Merchant</Label>
-                  <Input value={form.vendorName} onChange={handleChange('vendorName')} placeholder="Vendor name" />
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                  <div>
+                    <Label className="text-gray-700">Merchant</Label>
+                    <Input value={form.vendorName} onChange={handleChange('vendorName')} placeholder="Vendor name" />
+                  </div>
+                  <div>
+                    <Label className="text-gray-700">Total</Label>
+                    <Input type="number" step="0.01" value={form.amount} onChange={handleChange('amount')} placeholder="0.00" />
+                  </div>
+                  <div>
+                    <Label className="text-gray-700">Category</Label>
+                    <Input value={form.category} onChange={handleChange('category')} placeholder="e.g. dining" />
+                  </div>
+                  <div>
+                    <Label className="text-gray-700">Date</Label>
+                    <DatePicker value={form.date} onChange={handleChange('date')} placeholder="Select date" />
+                  </div>
+                  <div>
+                    <Label className="text-gray-700">Tax</Label>
+                    <Input type="number" step="0.01" value={form.taxAmount} onChange={handleChange('taxAmount')} placeholder="0.00" />
+                  </div>
+                  <div>
+                    <Label className="text-gray-700">Tip</Label>
+                    <Input type="number" step="0.01" value={form.tipAmount} onChange={handleChange('tipAmount')} placeholder="0.00" />
+                  </div>
+                  <div className="md:col-span-3">
+                    <Label className="text-gray-700">Notes</Label>
+                    <Input value={form.notes} onChange={handleChange('notes')} placeholder="Optional notes" />
+                  </div>
                 </div>
-                <div>
-                  <Label className="text-gray-700">Total</Label>
-                  <Input type="number" step="0.01" value={form.amount} onChange={handleChange('amount')} placeholder="0.00" />
+                <div className="mt-4 flex justify-end">
+                  <Button onClick={handleSave} disabled={saving}>
+                    {saving ? 'Saving...' : 'Save Changes'}
+                  </Button>
                 </div>
-                <div>
-                  <Label className="text-gray-700">Category</Label>
-                  <Input value={form.category} onChange={handleChange('category')} placeholder="e.g. dining" />
-                </div>
-                <div>
-                  <Label className="text-gray-700">Date</Label>
-                  <DatePicker value={form.date} onChange={handleChange('date')} placeholder="Select date" />
-                </div>
-                <div>
-                  <Label className="text-gray-700">Tax</Label>
-                  <Input type="number" step="0.01" value={form.taxAmount} onChange={handleChange('taxAmount')} placeholder="0.00" />
-                </div>
-                <div>
-                  <Label className="text-gray-700">Tip</Label>
-                  <Input type="number" step="0.01" value={form.tipAmount} onChange={handleChange('tipAmount')} placeholder="0.00" />
-                </div>
-                <div className="md:col-span-3">
-                  <Label className="text-gray-700">Notes</Label>
-                  <Input value={form.notes} onChange={handleChange('notes')} placeholder="Optional notes" />
-                </div>
-              </div>
-              <div className="mt-4 flex justify-end">
-                <Button onClick={handleSave} disabled={saving}>
-                  {saving ? 'Saving...' : 'Save Changes'}
-                </Button>
-              </div>
               </CardContent>
             </Card>
           </motion.div>

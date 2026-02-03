@@ -10,7 +10,7 @@ import { toast } from 'react-hot-toast';
 import DatePicker from '../ui/datePicker';
 import ModernDropdown from '../ui/modernDropdown';
 
-const AISuggestionsWidget = ({ onGoalCreated, isFloating = true, className = '' }) => {
+const AISuggestionsWidget = React.forwardRef(({ onGoalCreated, isFloating = true, showFloatingButton = true, className = '' }, ref) => {
   const [isOpen, setIsOpen] = useState(false);
   const [suggestions, setSuggestions] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -27,6 +27,14 @@ const AISuggestionsWidget = ({ onGoalCreated, isFloating = true, className = '' 
   const [modalDragStart, setModalDragStart] = useState({ x: 0, y: 0 });
   const widgetRef = useRef(null);
   const modalRef = useRef(null);
+
+  // Expose methods to parent via ref
+  React.useImperativeHandle(ref, () => ({
+    open: () => {
+      setIsOpen(true);
+      fetchSuggestions();
+    }
+  }));
 
   // Fetch AI suggestions
   const fetchSuggestions = async () => {
@@ -285,26 +293,28 @@ const AISuggestionsWidget = ({ onGoalCreated, isFloating = true, className = '' 
   return (
     <>
       {/* Floating AI Button */}
-      <motion.div
-        ref={widgetRef}
-        className={isFloating ? `fixed z-50 ${className || "bottom-6 right-6"}` : `z-50 ${className}`}
-        style={isFloating ? {
-          x: position.x,
-          y: position.y,
-          cursor: isDragging ? 'grabbing' : 'grab'
-        } : {}}
-        onMouseDown={isFloating ? handleMouseDown : undefined}
-        whileHover={{ scale: 1.05 }}
-        whileTap={{ scale: 0.95 }}
-      >
-        <Button
-          onClick={() => setIsOpen(!isOpen)}
-          className="w-14 h-14 rounded-full bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 shadow-lg hover:shadow-xl transition-all duration-200"
-          size="icon"
+      {showFloatingButton && (
+        <motion.div
+          ref={widgetRef}
+          className={isFloating ? `fixed z-50 ${className || "bottom-6 right-6"}` : `z-50 ${className}`}
+          style={isFloating ? {
+            x: position.x,
+            y: position.y,
+            cursor: isDragging ? 'grabbing' : 'grab'
+          } : {}}
+          onMouseDown={isFloating ? handleMouseDown : undefined}
+          whileHover={{ scale: 1.05 }}
+          whileTap={{ scale: 0.95 }}
         >
-          <span className="text-white font-black text-sm">AI</span>
-        </Button>
-      </motion.div>
+          <Button
+            onClick={() => setIsOpen(!isOpen)}
+            className="w-14 h-14 rounded-full bg-gradient-to-r from-purple-600 to-blue-600 hover:from-purple-700 hover:to-blue-700 shadow-lg hover:shadow-xl transition-all duration-200"
+            size="icon"
+          >
+            <span className="text-white font-black text-sm">AI</span>
+          </Button>
+        </motion.div>
+      )}
 
       {/* AI Suggestions Modal */}
       {isOpen && createPortal(
@@ -358,8 +368,8 @@ const AISuggestionsWidget = ({ onGoalCreated, isFloating = true, className = '' 
                   <div className="flex items-center gap-3">
                     <div className="flex items-center gap-2">
                       <div>
-                        <h3 className="font-semibold text-lg">AI Suggestions</h3>
-                        <p className="text-sm text-gray-500">Personalized goal recommendations</p>
+                        <h3 className="font-semibold text-lg">Goal Suggestions</h3>
+                        <p className="text-sm text-gray-500">Personalized recommendations</p>
                       </div>
                     </div>
                   </div>
@@ -379,7 +389,7 @@ const AISuggestionsWidget = ({ onGoalCreated, isFloating = true, className = '' 
                 {loading && (
                   <div className="flex items-center justify-center py-8">
                     <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-gray-900"></div>
-                    <span className="ml-3 text-gray-600">Loading AI suggestions...</span>
+                    <span className="ml-3 text-gray-600">Loading suggestions...</span>
                   </div>
                 )}
 
@@ -394,8 +404,8 @@ const AISuggestionsWidget = ({ onGoalCreated, isFloating = true, className = '' 
 
                 {!loading && !error && !suggestions && (
                   <div className="text-center py-8">
-                    <h4 className="font-semibold text-gray-900 mb-2">Get AI-Powered Suggestions</h4>
-                    <p className="text-gray-600 mb-4">Let our AI analyze your financial situation and suggest personalized savings goals.</p>
+                    <h4 className="font-semibold text-gray-900 mb-2">Get Personalized Suggestions</h4>
+                    <p className="text-gray-600 mb-4">Analyze your financial situation and get personalized savings goals.</p>
                     <Button onClick={fetchSuggestions} className="bg-gray-900 hover:bg-gray-800 text-white" disabled={loading}>
                       Get Suggestions
                     </Button>
@@ -502,19 +512,19 @@ const AISuggestionsWidget = ({ onGoalCreated, isFloating = true, className = '' 
               onClick={(e) => e.stopPropagation()}
             >
               {/* Header */}
-              <div className="bg-gradient-to-r from-purple-600 to-blue-600 text-white p-6">
+              <div className="bg-white border-b border-gray-100 p-6">
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
                     <div>
-                      <h3 className="font-bold text-xl">Create Goal from AI Suggestion</h3>
-                      <p className="text-purple-100">Pre-filled with AI recommendation</p>
+                      <h3 className="font-bold text-xl text-gray-900">Create Goal from Suggestion</h3>
+                      <p className="text-gray-500">Pre-filled with recommendation</p>
                     </div>
                   </div>
                   <Button
                     variant="ghost"
                     size="icon"
                     onClick={() => setShowCreateForm(false)}
-                    className="text-white hover:bg-white/20"
+                    className="text-gray-400 hover:bg-gray-100 hover:text-gray-900"
                   >
                     <X className="w-5 h-5" />
                   </Button>
@@ -525,24 +535,24 @@ const AISuggestionsWidget = ({ onGoalCreated, isFloating = true, className = '' 
               <div className="p-6 max-h-[70vh] overflow-y-auto">
                 <div className="space-y-6 pb-40">
                   {/* Pre-filled Goal Details */}
-                  <div className="bg-purple-50 rounded-lg p-4">
-                    <h4 className="font-semibold text-purple-900 mb-2">AI Suggestion Details</h4>
-                    <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div className="bg-slate-50 rounded-lg p-5 border border-slate-100">
+                    <h4 className="font-bold text-slate-900 mb-3 text-sm uppercase tracking-wider">Suggestion Details</h4>
+                    <div className="grid grid-cols-2 gap-y-4 gap-x-6 text-sm">
                       <div>
-                        <span className="text-purple-700 font-medium">Title:</span>
-                        <p className="text-gray-800">{selectedSuggestion.title}</p>
+                        <span className="text-slate-500 font-medium block mb-1">Title</span>
+                        <p className="text-slate-900 font-semibold">{selectedSuggestion.title}</p>
                       </div>
                       <div>
-                        <span className="text-purple-700 font-medium">Category:</span>
-                        <p className="text-gray-800 capitalize">{selectedSuggestion.category}</p>
+                        <span className="text-slate-500 font-medium block mb-1">Category</span>
+                        <p className="text-slate-900 font-semibold capitalize">{selectedSuggestion.category}</p>
                       </div>
                       <div>
-                        <span className="text-purple-700 font-medium">Priority:</span>
-                        <p className="text-gray-800">{getPriorityLabel(selectedSuggestion.priority)}</p>
+                        <span className="text-slate-500 font-medium block mb-1">Priority</span>
+                        <p className="text-slate-900 font-semibold">{getPriorityLabel(selectedSuggestion.priority)}</p>
                       </div>
                       <div>
-                        <span className="text-purple-700 font-medium">Recommended Amount:</span>
-                        <p className="text-gray-800 font-bold">${selectedSuggestion.recommendedAmount?.toLocaleString()}</p>
+                        <span className="text-slate-500 font-medium block mb-1">Recommended Amount</span>
+                        <p className="text-slate-900 font-bold text-lg">${selectedSuggestion.recommendedAmount?.toLocaleString()}</p>
                       </div>
                     </div>
                   </div>
@@ -687,6 +697,6 @@ const AISuggestionsWidget = ({ onGoalCreated, isFloating = true, className = '' 
       )}
     </>
   );
-};
+});
 
 export default AISuggestionsWidget;

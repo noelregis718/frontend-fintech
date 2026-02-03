@@ -254,9 +254,9 @@ const BudgetTopRow = ({
                       Hi, {userFullName}!
                     </h2>
                     {financialHabits?.budgetStatus === 'under' ? (
-                      <p className="text-xs font-semibold text-green-600 mt-1">Spending Analysis</p>
+                      <p className="text-sm font-semibold text-green-600 mt-1">Spending Analysis</p>
                     ) : (
-                      <p className="text-xs font-semibold text-orange-600 mt-1">Over Budget</p>
+                      <p className="text-sm font-semibold text-orange-600 mt-1">Over Budget</p>
                     )}
                   </div>
                   {plaidTotalBalance !== null && (
@@ -309,7 +309,7 @@ const BudgetTopRow = ({
                         </span>
                         <span
                           style={{
-                            fontSize: "11px",
+                            fontSize: "14px",
                             letterSpacing: "1.4px",
                             textTransform: "capitalize",
                             color: "#7b8ba5",
@@ -360,7 +360,7 @@ const BudgetTopRow = ({
                         </span>
                         <span
                           style={{
-                            fontSize: "11px",
+                            fontSize: "14px",
                             letterSpacing: "1.4px",
                             textTransform: "capitalize",
                             color: "#7b8ba5",
@@ -375,7 +375,7 @@ const BudgetTopRow = ({
                 </div>
 
                 <div className="pt-3 border-t border-gray-200">
-                  <p className="text-xs text-gray-600 mb-2">Your budget streak goal - 12 Days</p>
+                  <p className="text-sm text-gray-600 mb-2">Your budget streak goal - 12 Days</p>
                   {/* Progress Bar */}
                   <div className="w-full">
                     <div
@@ -412,7 +412,7 @@ const BudgetTopRow = ({
             <Card className="relative z-10 bg-transparent border-0 shadow-none p-2">
               <CardContent className="p-0">
                 <div className="flex flex-col items-center h-full min-h-[130px]">
-                  <p className="text-[9px] font-semibold text-gray-700 w-full text-center mb-6">Today's Budget Goal</p>
+                  <p className="text-sm font-semibold text-gray-700 w-full text-center mb-6">Today's Budget Goal</p>
                   <div className="flex flex-col items-center flex-grow justify-end pb-2">
                     {(() => {
                       const dailyBudget = (financialHabits?.totalBudget || 0) / new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).getDate() || 40;
@@ -427,10 +427,10 @@ const BudgetTopRow = ({
                               value={todayPercent}
                               gaugePrimaryColor="rgb(59 130 246)"
                               gaugeSecondaryColor="#E5E7EB"
-                              className="!w-[60px] !h-[60px] !text-[11px]"
+                              className="!w-[60px] !h-[60px] !text-sm"
                             />
                           </div>
-                          <p className="text-[9px] text-gray-600 mt-2 text-center">
+                          <p className="text-sm text-gray-600 mt-2 text-center">
                             ${formatCurrency(spentToday)} of ${formatCurrency(dailyBudget)}
                           </p>
                         </>
@@ -447,7 +447,7 @@ const BudgetTopRow = ({
             <Card className="relative z-10 bg-transparent border-0 shadow-none p-2">
               <CardContent className="p-0">
                 <div className="flex flex-col items-center h-full min-h-[130px]">
-                  <p className="text-[9px] font-semibold text-gray-700 w-full text-center mb-6">Saved This Week</p>
+                  <p className="text-sm font-semibold text-gray-700 w-full text-center mb-6">Saved This Week</p>
                   <div className="flex flex-col items-center flex-grow justify-end pb-2">
                     {(() => {
                       const savedAmount = weeklySavings || 80;
@@ -462,10 +462,10 @@ const BudgetTopRow = ({
                               value={savedPercent}
                               gaugePrimaryColor="rgb(103 232 249)"
                               gaugeSecondaryColor="#E5E7EB"
-                              className="!w-[60px] !h-[60px] !text-[11px]"
+                              className="!w-[60px] !h-[60px] !text-sm"
                             />
                           </div>
-                          <p className="text-[9px] text-gray-600 mt-2 text-center">
+                          <p className="text-sm text-gray-600 mt-2 text-center">
                             ${formatCurrency(savedAmount)} of ${formatCurrency(targetAmount)}
                           </p>
                         </>
@@ -534,7 +534,7 @@ const BudgetTopRow = ({
                     </svg>
                     <div className="absolute inset-0 flex flex-col items-center justify-center">
                       <p className="text-2xl font-bold text-gray-900">$5,251</p>
-                      <p className="text-xs text-gray-600">of $8,000</p>
+                      <p className="text-sm text-gray-600">of $8,000</p>
                     </div>
                   </div>
                 </div>
@@ -554,41 +554,41 @@ const BudgetTopRow = ({
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Home className="w-4 h-4 text-yellow-500" />
-                      <span className="text-xs text-gray-700">Housing</span>
+                      <span className="text-sm text-gray-700">Housing</span>
                     </div>
-                    <span className="text-xs font-semibold text-gray-900">60%</span>
+                    <span className="text-sm font-semibold text-gray-900">60%</span>
                   </div>
 
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Heart className="w-4 h-4 text-red-500" />
-                      <span className="text-xs text-gray-700">Health</span>
+                      <span className="text-sm text-gray-700">Health</span>
                     </div>
-                    <span className="text-xs font-semibold text-gray-900">20%</span>
+                    <span className="text-sm font-semibold text-gray-900">20%</span>
                   </div>
 
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <ShoppingCart className="w-4 h-4 text-blue-500" />
-                      <span className="text-xs text-gray-700">Groceries</span>
+                      <span className="text-sm text-gray-700">Groceries</span>
                     </div>
-                    <span className="text-xs font-semibold text-gray-900">18%</span>
+                    <span className="text-sm font-semibold text-gray-900">18%</span>
                   </div>
 
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Zap className="w-4 h-4 text-orange-500" />
-                      <span className="text-xs text-gray-700">Entertainment</span>
+                      <span className="text-sm text-gray-700">Entertainment</span>
                     </div>
-                    <span className="text-xs font-semibold text-gray-900">8%</span>
+                    <span className="text-sm font-semibold text-gray-900">8%</span>
                   </div>
 
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
                       <Music className="w-4 h-4 text-purple-500" />
-                      <span className="text-xs text-gray-700">Other</span>
+                      <span className="text-sm text-gray-700">Other</span>
                     </div>
-                    <span className="text-xs font-semibold text-gray-900">3%</span>
+                    <span className="text-sm font-semibold text-gray-900">3%</span>
                   </div>
                 </div>
               </div>
