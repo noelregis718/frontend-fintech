@@ -267,7 +267,7 @@ export default function SummaryBoxes({
   return (
     <div>
       {/* All boxes in one row */}
-      <div className="grid grid-cols-1 md:grid-cols-5 gap-3 items-stretch">
+      <div className="grid grid-cols-1 md:grid-cols-5 gap-6 items-stretch">
         {/* Total Balance Card */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -349,11 +349,11 @@ export default function SummaryBoxes({
                 </div>
 
                 <div className="flex-1 flex flex-col justify-end">
-                  <div className="flex items-baseline gap-1.5 flex-wrap">
-                    <p className="text-[16.5px] font-black text-slate-900">
+                  <div className="flex items-baseline justify-between w-full">
+                    <p className="relative top-[2px] text-[16.5px] font-black text-slate-900">
                       {formatCurrency(financialData.income)}
                     </p>
-                    <span className={`px-1.5 py-0.5 rounded text-[8px] font-black ${financialData.incomeChange >= 0 ? 'bg-emerald-100/50 text-emerald-700' : 'bg-rose-100/50 text-rose-700'
+                    <span className={`relative -top-[1px] px-1.5 py-0.5 rounded text-[8px] font-black whitespace-nowrap ${financialData.incomeChange >= 0 ? 'bg-emerald-100/50 text-emerald-700' : 'bg-rose-100/50 text-rose-700'
                       }`}>
                       {financialData.incomeChange >= 0 ? '+' : '-'}{Math.abs(financialData.incomeChange).toFixed(0)}%
                     </span>
@@ -369,11 +369,11 @@ export default function SummaryBoxes({
                 </div>
 
                 <div className="flex-1 flex flex-col justify-end">
-                  <div className="flex items-baseline gap-1.5 flex-wrap">
-                    <p className="text-[16.5px] font-black text-slate-900">
+                  <div className="flex items-baseline justify-between w-full">
+                    <p className="relative top-[2px] text-[16.5px] font-black text-slate-900">
                       {formatCurrency(financialData.expenses)}
                     </p>
-                    <span className={`px-1.5 py-0.5 rounded text-[8px] font-black ${financialData.expenseChange <= 0 ? 'bg-emerald-100/50 text-emerald-700' : 'bg-rose-100/50 text-rose-700'
+                    <span className={`relative -top-[1px] px-1.5 py-0.5 rounded text-[8px] font-black whitespace-nowrap ${financialData.expenseChange <= 0 ? 'bg-emerald-100/50 text-emerald-700' : 'bg-rose-100/50 text-rose-700'
                       }`}>
                       {financialData.expenseChange >= 0 ? '+' : ''}{financialData.expenseChange.toFixed(0)}%
                     </span>
@@ -389,11 +389,11 @@ export default function SummaryBoxes({
                 </div>
 
                 <div className="flex-1 flex flex-col justify-end">
-                  <div className="flex items-baseline gap-1.5 flex-wrap">
-                    <p className="text-[16.5px] font-black text-slate-900">
+                  <div className="flex items-baseline justify-between w-full">
+                    <p className="relative top-[2px] text-[16.5px] font-black text-slate-900">
                       {formatCurrency(financialData.savings)}
                     </p>
-                    <span className={`px-1.5 py-0.5 rounded text-[8px] font-black ${financialData.savingsChange >= 0 ? 'bg-emerald-100/50 text-emerald-700' : 'bg-rose-100/50 text-rose-700'
+                    <span className={`relative -top-[1px] px-1.5 py-0.5 rounded text-[8px] font-black whitespace-nowrap ${financialData.savingsChange >= 0 ? 'bg-emerald-100/50 text-emerald-700' : 'bg-rose-100/50 text-rose-700'
                       }`}>
                       {financialData.savingsChange >= 0 ? '+' : '-'}{Math.abs(financialData.savingsChange).toFixed(0)}%
                     </span>
@@ -405,15 +405,15 @@ export default function SummaryBoxes({
               <div className="bg-white rounded-2xl p-3 border border-slate-200 shadow-sm flex flex-col group transition-all duration-300 hover:shadow-md hover:-translate-y-0.5">
                 <div className="flex items-center gap-2 mb-2">
                   <Activity className="w-4 h-4 text-purple-600" />
-                  <p className="text-slate-900 text-sm font-black tracking-tight">Fin. Score</p>
+                  <p className="text-slate-900 text-sm font-black tracking-tight">Financial Score</p>
                 </div>
 
                 <div className="flex-1 flex flex-col justify-end">
-                  <div className="flex items-baseline gap-1.5 flex-wrap">
-                    <p className="text-[16.5px] font-black text-slate-900">
+                  <div className="flex items-baseline justify-between w-full">
+                    <p className="relative top-[2px] text-[16.5px] font-black text-slate-900">
                       {financialData.financeScore}/100
                     </p>
-                    <span className={`px-1.5 py-0.5 rounded text-[8px] font-black ${financialData.financeScore >= 80 ? 'bg-emerald-100/50 text-emerald-700' : financialData.financeScore >= 50 ? 'bg-amber-100/50 text-amber-700' : 'bg-rose-100/50 text-rose-700'
+                    <span className={`relative -top-[1px] px-1.5 py-0.5 rounded text-[8px] font-black whitespace-nowrap ${financialData.financeScore >= 80 ? 'bg-emerald-100/50 text-emerald-700' : financialData.financeScore >= 50 ? 'bg-amber-100/50 text-amber-700' : 'bg-rose-100/50 text-rose-700'
                       }`}>
                       {financialData.qualityLabel}
                     </span>

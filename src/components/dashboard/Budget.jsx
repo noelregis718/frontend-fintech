@@ -373,34 +373,34 @@ export default function Budget({ transactions = [] }) {
             {/* Tab content */}
             {activeTab === 'summary' ? (
               <div className="flex-1 w-full space-y-3">
-                <div className="px-4 py-3 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-black text-slate-500 tracking-tighter">Budget</span>
-                    <span className="text-base font-black text-slate-900">
+                <div className="px-4 py-2 rounded-2xl bg-white border border-slate-200 shadow-sm space-y-0">
+                  <div className="flex items-center justify-between py-2.5">
+                    <span className="text-[16.5px] font-black text-slate-900 tracking-tight">Budget</span>
+                    <span className="text-[16.5px] font-black text-slate-900 tracking-tight">
                       {formatCurrency(totalBudget)}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-sm font-black text-slate-500 tracking-tighter">Spent So Far</span>
-                    <span className="text-base font-black" style={{ color: progressColor }}>
+                  <div className="flex items-center justify-between py-2.5">
+                    <span className="text-[16.5px] font-black text-slate-900 tracking-tight">Spent So Far</span>
+                    <span className="text-[16.5px] font-black tracking-tight" style={{ color: progressColor }}>
                       {formatCurrency(spent)}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between pt-1.5 border-t border-slate-200/30">
-                    <span className="text-sm font-black text-slate-500 tracking-tighter">Left To Spend</span>
-                    <span className="text-base font-black text-slate-900">
+                  <div className="flex items-center justify-between py-2.5 border-t border-slate-200/30">
+                    <span className="text-[16.5px] font-black text-slate-900 tracking-tight">Left To Spend</span>
+                    <span className="text-[16.5px] font-black text-slate-900 tracking-tight">
                       {formatCurrency(remaining)}
                     </span>
                   </div>
-                  <div className="flex items-center justify-between pt-1 border-t border-dashed border-slate-200/30">
-                    <span className="text-sm font-black text-slate-500 tracking-tighter">Budget Used</span>
-                    <span className="text-base font-black text-slate-900">
+                  <div className="flex items-center justify-between py-2.5 border-t border-dashed border-slate-200/30">
+                    <span className="text-[16.5px] font-black text-slate-900 tracking-tight">Budget Used</span>
+                    <span className="text-[16.5px] font-black text-slate-900 tracking-tight">
                       {percentage.toFixed(0)}%
                     </span>
                   </div>
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="font-black text-sm text-slate-500 tracking-tighter">Avg Daily Spend</span>
-                    <span className="font-black text-slate-900">
+                  <div className="flex items-center justify-between py-2.5 border-t border-dashed border-slate-200/30">
+                    <span className="text-[16.5px] font-black text-slate-900 tracking-tight">Avg Daily Spend</span>
+                    <span className="text-[16.5px] font-black text-slate-900 tracking-tight">
                       {formatCurrency(avgDailySpend)} / day
                     </span>
                   </div>

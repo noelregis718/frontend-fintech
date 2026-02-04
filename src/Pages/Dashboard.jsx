@@ -474,7 +474,7 @@ export default function Dashboard() {
       <div
         className="rounded-2xl pt-0 pb-4"
       >
-        <div className="w-full space-y-4 text-[10px] leading-5 h-full flex flex-col">
+        <div className="w-full space-y-6 text-[10px] leading-5 h-full flex flex-col">
           {/* Four Summary Boxes */}
           <SummaryBoxes
             plaidTotalBalance={plaidTotalBalance || 0}
@@ -515,7 +515,7 @@ export default function Dashboard() {
           </div>
 
           {/* Recent Transactions and Saving Goals Section - Reverted to 2/3 width */}
-          <div className="mt-6 grid lg:grid-cols-3 gap-6 items-stretch">
+          <div className="grid lg:grid-cols-3 gap-6 items-stretch">
             {/* Recent Transactions - Reverted to 2/3 width */}
             <motion.div
               whileHover={{ y: -5 }}

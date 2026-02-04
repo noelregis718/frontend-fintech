@@ -159,9 +159,9 @@ export default function SavingGoalsOverview() {
 
                     {/* Progress Bar Area */}
                     <div className="space-y-1.5">
-                      <div className="flex items-center justify-between text-[10px] font-bold text-slate-500 uppercase tracking-wider">
+                      <div className="flex items-center justify-between text-[16.5px] font-black text-slate-900 tracking-tight">
                         <span>Progress</span>
-                        <div className="text-slate-900 space-x-1">
+                        <div className="space-x-1">
                           <span className="text-indigo-600">${Math.round(goal.currentAmount).toLocaleString()}</span>
                           <span className="text-slate-300 font-normal">/</span>
                           <span>${Math.round(goal.targetAmount).toLocaleString()}</span>

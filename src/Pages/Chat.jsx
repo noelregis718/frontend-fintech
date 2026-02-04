@@ -24,6 +24,8 @@ import {
   Share2,
   Download,
   RotateCcw,
+  Volume2,
+  VolumeX,
   FileText,
   FileJson,
   Type,
@@ -482,10 +484,10 @@ export default function Chat() {
     }
   };
 
-  const speakText = (text) => {
-    console.log('speakText called with:', { text: text.substring(0, 50) + '...', ttsEnabled, speechSynthesis: 'speechSynthesis' in window });
-    if (!ttsEnabled) {
-      console.log('Speech synthesis disabled by user');
+  const speakText = (text, isManual = false) => {
+    console.log('speakText called with:', { text: text.substring(0, 50) + '...', ttsEnabled, isManual, speechSynthesis: 'speechSynthesis' in window });
+    if (!ttsEnabled && !isManual) {
+      console.log('Speech synthesis disabled by user and not a manual request');
       return;
     }
     if (!('speechSynthesis' in window)) {
@@ -1036,7 +1038,7 @@ export default function Chat() {
 
         conversationsList.forEach(conv => {
           const title = conv.title || 'Untitled Chat';
-          const date = new Date(conv.createdAt || conv.updatedAt || Date.now());
+          const date = new Date(conv.updatedAt || conv.createdAt || Date.now());
           const dateKey = date.toLocaleDateString(); // Same day
           const groupKey = `${title}|${dateKey}`;
 
@@ -1989,19 +1991,26 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
         // CRITICAL: ONLY update existing conversation in the list, DON'T add duplicates
         // The conversation should already exist in the list from when it was created
         setConversations(prev => {
-          const existingIndex = prev.findIndex(c => c.id === finalConversationId);
+          // Robustly find existing group by main ID or any of its sub-IDs
+          const existingIndex = prev.findIndex(c =>
+            c.id === finalConversationId ||
+            (Array.isArray(c.conversationIds) && c.conversationIds.includes(finalConversationId))
+          );
+
           if (existingIndex >= 0) {
-            // UPDATE existing conversation with ALL messages - this keeps it in the same position
-            const updated = [...prev];
-            updated[existingIndex] = {
+            // Remove from current position and move to top
+            const updatedList = [...prev];
+            const updatedGroup = {
+              ...updatedList[existingIndex],
               ...updatedConvo,
               messages: currentMessages // Ensure ALL messages are included
             };
-            console.log('   ✅ Updated existing conversation at index:', existingIndex, 'with', currentMessages.length, 'messages');
-            return updated;
+            updatedList.splice(existingIndex, 1);
+            console.log('   ✅ Moving existing conversation group to top:', finalConversationId);
+            return [updatedGroup, ...updatedList];
           } else {
-            // Only add if this is truly the first message in a new conversation
-            console.log('   📝 First message - adding conversation to list with', currentMessages.length, 'messages');
+            // First message in a new conversation, or not in list yet
+            console.log('   📝 First message - adding conversation to top of list');
             return [updatedConvo, ...prev];
           }
         });
@@ -2545,7 +2554,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                                     </span>
                                     <button
                                       onClick={() => handleStartEdit(index, message.message)}
-                                      className="p-1.5 rounded-full bg-slate-200 hover:bg-slate-300 text-gray-600 transition-colors shadow-sm"
+                                      className="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-white rounded-md transition-all"
                                     >
                                       <Pencil className="w-3.5 h-3.5" />
                                     </button>
@@ -2558,7 +2567,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                                     </span>
                                     <button
                                       onClick={() => handleCopy(message.message, index)}
-                                      className="p-1.5 rounded-full bg-slate-200 hover:bg-slate-300 text-gray-600 transition-colors shadow-sm"
+                                      className="p-1.5 text-gray-400 hover:text-indigo-600 hover:bg-white rounded-md transition-all"
                                     >
                                       {copiedIndex === index ? (
                                         <Check className="w-3.5 h-3.5 text-green-600" />
@@ -2736,6 +2745,25 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                                   title="Regenerate"
                                 >
                                   <RotateCcw className="w-3.5 h-3.5" />
+                                </button>
+
+                                {/* Listen Button */}
+                                <button
+                                  onClick={() => {
+                                    if (isSpeaking) {
+                                      stopSpeaking();
+                                    } else {
+                                      speakText(message.message, true);
+                                    }
+                                  }}
+                                  className={`p-1.5 rounded-md transition-all ${isSpeaking ? 'text-indigo-600 bg-white' : 'text-gray-400 hover:text-indigo-600 hover:bg-white'}`}
+                                  title={isSpeaking ? 'Stop listening' : 'Listen'}
+                                >
+                                  {isSpeaking ? (
+                                    <VolumeX className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <Volume2 className="w-3.5 h-3.5" />
+                                  )}
                                 </button>
                               </div>
                             )}

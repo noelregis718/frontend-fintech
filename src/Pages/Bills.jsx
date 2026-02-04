@@ -2512,7 +2512,7 @@ function Bills() {
 
               <div className="relative z-10 flex flex-col h-full">
                 <div className="p-6 pb-3 border-b border-gray-200/70 flex-shrink-0">
-                  <h3 className="text-lg font-semibold text-gray-900">Categories</h3>
+                  <h3 className="text-lg font-semibold text-gray-900">Weekly Schedule</h3>
                 </div>
                 <div className="p-6 space-y-2 overflow-y-auto" style={{ height: '420px' }}>
                   {Object.entries(billsByDayOfWeek).map(([day, data]) => {
@@ -2775,236 +2775,237 @@ function Bills() {
           ) : null}
 
           {/* Upcoming Bills Section */}
-          <div className="mt-8 mb-8 bg-white/95 rounded-[16px] shadow-lg border border-white/20 transition-all duration-300 hover:-translate-y-1">
-            {/* Shiny effect overlay removed */}
+          {false && (
+            <div className="mt-8 mb-8 bg-white/95 rounded-[16px] shadow-lg border border-white/20 transition-all duration-300 hover:-translate-y-1">
+              {/* Shiny effect overlay removed */}
 
-            <div className="relative z-10">
-              <div className="p-6 border-b border-gray-200/70">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-3">
-                    <h2 className="text-lg font-semibold text-gray-900">Upcoming Bills</h2>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Label htmlFor="upcoming-days" className="text-sm text-gray-600">
-                      Days:
-                    </Label>
-                    <div className="w-36">
-                      <Select value={String(upcomingDays)} onValueChange={(v) => handleUpcomingDaysChange(parseInt(v))}>
-                        <SelectTrigger className="h-10 rounded-md border-gray-300">
-                          <SelectValue placeholder="Days" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="7">7 days</SelectItem>
-                          <SelectItem value="14">14 days</SelectItem>
-                          <SelectItem value="30">30 days</SelectItem>
-                          <SelectItem value="60">60 days</SelectItem>
-                          <SelectItem value="90">90 days</SelectItem>
-                        </SelectContent>
-                      </Select>
+              <div className="relative z-10">
+                <div className="p-6 border-b border-gray-200/70">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <h2 className="text-lg font-semibold text-gray-900">Upcoming Bills</h2>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Label htmlFor="upcoming-days" className="text-sm text-gray-600">
+                        Days:
+                      </Label>
+                      <div className="w-36">
+                        <Select value={String(upcomingDays)} onValueChange={(v) => handleUpcomingDaysChange(parseInt(v))}>
+                          <SelectTrigger className="h-10 rounded-md border-gray-300">
+                            <SelectValue placeholder="Days" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="7">7 days</SelectItem>
+                            <SelectItem value="14">14 days</SelectItem>
+                            <SelectItem value="30">30 days</SelectItem>
+                            <SelectItem value="60">60 days</SelectItem>
+                            <SelectItem value="90">90 days</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
                     </div>
                   </div>
                 </div>
-              </div>
 
-              <div className="p-6">
-                {(() => {
-                  if (upcomingLoading) {
-                    return (
-                      <div className="flex items-center justify-center py-8">
-                        <Loader2 className="w-6 h-6 animate-spin text-purple-600" />
-                        <span className="ml-2 text-gray-600">Loading upcoming bills...</span>
-                      </div>
-                    );
-                  }
-
-                  // Enhanced filtering logic for upcoming bills
-                  let filteredUpcomingBills = [...upcomingBills];
-
-                  // Filter by category if selected
-                  if (filters.category && filters.category !== '') {
-                    filteredUpcomingBills = filteredUpcomingBills.filter((bill) => {
-                      const billCategory = (bill.category || 'others').toLowerCase();
-                      const filterCategory = filters.category.toLowerCase();
-
-                      // Handle category mapping
-                      if (filterCategory === 'rent') {
-                        return billCategory === 'rent' || billCategory === 'housing';
-                      } else if (filterCategory === 'other') {
-                        return billCategory === 'others' || billCategory === 'other';
-                      } else {
-                        return billCategory === filterCategory;
-                      }
-                    });
-                  }
-
-                  // Filter by status if selected
-                  if (filters.status && filters.status !== '') {
-                    filteredUpcomingBills = filteredUpcomingBills.filter((bill) => {
-                      const effectiveStatus = getEffectiveStatus(bill).toLowerCase();
-                      const filterStatus = filters.status.toLowerCase();
-
-                      // Handle "active" status (not paid)
-                      if (filterStatus === 'active') {
-                        return effectiveStatus !== 'paid';
-                      }
-
-                      // For other statuses, match exactly
-                      return effectiveStatus === filterStatus;
-                    });
-                  }
-
-                  // Sort bills if sortBy and sortOrder are selected
-                  if (filters.sortBy && filters.sortBy !== '' && filters.sortOrder && filters.sortOrder !== '') {
-                    filteredUpcomingBills.sort((a, b) => {
-                      let aValue, bValue;
-
-                      switch (filters.sortBy) {
-                        case 'amount':
-                          aValue = typeof a.amount === 'number' ? a.amount : parseFloat(a.amount) || 0;
-                          bValue = typeof b.amount === 'number' ? b.amount : parseFloat(b.amount) || 0;
-                          break;
-                        case 'due_date':
-                          aValue = a.dueDate || a.due_date || a.nextDueDate || a.next_due_date || '';
-                          bValue = b.dueDate || b.due_date || b.nextDueDate || b.next_due_date || '';
-                          aValue = aValue ? new Date(aValue).getTime() : 0;
-                          bValue = bValue ? new Date(bValue).getTime() : 0;
-                          break;
-                        case 'name':
-                          aValue = (a.name || '').toLowerCase();
-                          bValue = (b.name || '').toLowerCase();
-                          break;
-                        case 'vendor':
-                          aValue = (a.vendor || a.merchant || '').toLowerCase();
-                          bValue = (b.vendor || b.merchant || '').toLowerCase();
-                          break;
-                        default:
-                          return 0;
-                      }
-
-                      if (aValue < bValue) return filters.sortOrder === 'asc' ? -1 : 1;
-                      if (aValue > bValue) return filters.sortOrder === 'asc' ? 1 : -1;
-                      return 0;
-                    });
-                  }
-
-                  if (filteredUpcomingBills.length === 0) {
-                    const hasFilters = (filters.category && filters.category !== '') ||
-                      (filters.status && filters.status !== '');
-                    return (
-                      <div className="text-center py-8">
-                        <Calendar className="w-12 h-12 text-gray-300 mx-auto mb-4" />
-                        {hasFilters ? (
-                          <>
-                            <p className="text-gray-500 font-medium">No bills found</p>
-                            <p className="text-sm text-gray-400 mt-1">
-                              Try adjusting your filters or clear them to see all bills
-                            </p>
-                          </>
-                        ) : (
-                          <>
-                            <p className="text-gray-500">
-                              No upcoming bills in the next {upcomingDays} days
-                            </p>
-                            <p className="text-sm text-gray-400 mt-1">All caught up!</p>
-                          </>
-                        )}
-                      </div>
-                    );
-                  }
-
-                  return (
-                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                      {filteredUpcomingBills.map((bill) => (
-                        <div key={bill.id} className="relative rounded-2xl">
-                          <div className="absolute inset-0 bg-white/10 backdrop-blur-xl rounded-2xl border border-white/20 shadow-sm pointer-events-none" />
-                          <div className="relative z-10 rounded-2xl">
-                            <div className="absolute inset-0 bg-white/10 backdrop-blur-xl rounded-2xl border border-white/20 shadow-sm pointer-events-none" />
-                            <motion.div
-                              initial={{ opacity: 0, y: 20 }}
-                              animate={{ opacity: 1, y: 0 }}
-                              className="relative z-10 bg-slate-50 rounded-xl border border-slate-200 p-4 shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1.5"
-                            >
-                              <div className="flex items-start justify-between mb-3">
-                                <div>
-                                  <h3 className="font-semibold text-gray-900">{bill.name}</h3>
-                                  <p className="text-sm text-gray-500">
-                                    {bill.merchant || bill.vendor}
-                                  </p>
-                                </div>
-                                <Badge variant="outline" className="text-xs">
-                                  {bill.category}
-                                </Badge>
-                              </div>
-
-                              <div className="space-y-2 mb-3">
-                                <div className="flex items-center justify-between">
-                                  <span className="text-sm text-gray-600">Amount</span>
-                                  <span className="font-semibold text-gray-900">
-                                    ${bill.amount}
-                                  </span>
-                                </div>
-                                <div className="flex items-center justify-between">
-                                  <span className="text-sm text-gray-600">Due Date</span>
-                                  <span className="text-sm text-gray-900">
-                                    {(() => {
-                                      const dueDateValue =
-                                        bill.nextDueDate ||
-                                        bill.next_due_date ||
-                                        bill.dueDate ||
-                                        bill.due_date;
-                                      if (dueDateValue) {
-                                        try {
-                                          return format(
-                                            new Date(dueDateValue),
-                                            'MMM d, yyyy'
-                                          );
-                                        } catch (e) {
-                                          return 'Invalid date';
-                                        }
-                                      }
-                                      return 'Not set';
-                                    })()}
-                                  </span>
-                                </div>
-                                <div className="flex items-center justify-between">
-                                  <span className="text-sm text-gray-600">Frequency</span>
-                                  <span className="text-sm text-gray-900 capitalize">
-                                    {bill.frequency}
-                                  </span>
-                                </div>
-                              </div>
-
-                              <div className="flex items-center justify-between pt-3 border-t border-gray-300">
-                                {getEffectiveStatus(bill) !== 'paid' && (
-                                  <Button
-                                    size="sm"
-                                    variant="outline"
-                                    onClick={() => handleMarkAsPaid(bill)}
-                                    className="text-xs"
-                                    disabled={processingBills.has(bill.id)}
-                                  >
-                                    {processingBills.has(bill.id) ? (
-                                      <>
-                                        <Loader2 className="w-3 h-3 mr-1 animate-spin" />
-                                        Processing...
-                                      </>
-                                    ) : (
-                                      'Mark Paid'
-                                    )}
-                                  </Button>
-                                )}
-                              </div>
-                            </motion.div>
-                          </div>
+                <div className="p-6">
+                  {(() => {
+                    if (upcomingLoading) {
+                      return (
+                        <div className="flex items-center justify-center py-8">
+                          <Loader2 className="w-6 h-6 animate-spin text-purple-600" />
+                          <span className="ml-2 text-gray-600">Loading upcoming bills...</span>
                         </div>
-                      ))}
-                    </div>
-                  );
-                })()}
+                      );
+                    }
+
+                    // Enhanced filtering logic for upcoming bills
+                    let filteredUpcomingBills = [...upcomingBills];
+
+                    // Filter by category if selected
+                    if (filters.category && filters.category !== '') {
+                      filteredUpcomingBills = filteredUpcomingBills.filter((bill) => {
+                        const billCategory = (bill.category || 'others').toLowerCase();
+                        const filterCategory = filters.category.toLowerCase();
+
+                        // Handle category mapping
+                        if (filterCategory === 'rent') {
+                          return billCategory === 'rent' || billCategory === 'housing';
+                        } else if (filterCategory === 'other') {
+                          return billCategory === 'others' || billCategory === 'other';
+                        } else {
+                          return billCategory === filterCategory;
+                        }
+                      });
+                    }
+
+                    // Filter by status if selected
+                    if (filters.status && filters.status !== '') {
+                      filteredUpcomingBills = filteredUpcomingBills.filter((bill) => {
+                        const effectiveStatus = getEffectiveStatus(bill).toLowerCase();
+                        const filterStatus = filters.status.toLowerCase();
+
+                        // Handle "active" status (not paid)
+                        if (filterStatus === 'active') {
+                          return effectiveStatus !== 'paid';
+                        }
+
+                        // For other statuses, match exactly
+                        return effectiveStatus === filterStatus;
+                      });
+                    }
+
+                    // Sort bills if sortBy and sortOrder are selected
+                    if (filters.sortBy && filters.sortBy !== '' && filters.sortOrder && filters.sortOrder !== '') {
+                      filteredUpcomingBills.sort((a, b) => {
+                        let aValue, bValue;
+
+                        switch (filters.sortBy) {
+                          case 'amount':
+                            aValue = typeof a.amount === 'number' ? a.amount : parseFloat(a.amount) || 0;
+                            bValue = typeof b.amount === 'number' ? b.amount : parseFloat(b.amount) || 0;
+                            break;
+                          case 'due_date':
+                            aValue = a.dueDate || a.due_date || a.nextDueDate || a.next_due_date || '';
+                            bValue = b.dueDate || b.due_date || b.nextDueDate || b.next_due_date || '';
+                            aValue = aValue ? new Date(aValue).getTime() : 0;
+                            bValue = bValue ? new Date(bValue).getTime() : 0;
+                            break;
+                          case 'name':
+                            aValue = (a.name || '').toLowerCase();
+                            bValue = (b.name || '').toLowerCase();
+                            break;
+                          case 'vendor':
+                            aValue = (a.vendor || a.merchant || '').toLowerCase();
+                            bValue = (b.vendor || b.merchant || '').toLowerCase();
+                            break;
+                          default:
+                            return 0;
+                        }
+
+                        if (aValue < bValue) return filters.sortOrder === 'asc' ? -1 : 1;
+                        if (aValue > bValue) return filters.sortOrder === 'asc' ? 1 : -1;
+                        return 0;
+                      });
+                    }
+
+                    if (filteredUpcomingBills.length === 0) {
+                      const hasFilters = (filters.category && filters.category !== '') ||
+                        (filters.status && filters.status !== '');
+                      return (
+                        <div className="text-center py-8">
+                          <Calendar className="w-12 h-12 text-gray-300 mx-auto mb-4" />
+                          {hasFilters ? (
+                            <>
+                              <p className="text-gray-500 font-medium">No bills found</p>
+                              <p className="text-sm text-gray-400 mt-1">
+                                Try adjusting your filters or clear them to see all bills
+                              </p>
+                            </>
+                          ) : (
+                            <>
+                              <p className="text-gray-500">
+                                No upcoming bills in the next {upcomingDays} days
+                              </p>
+                              <p className="text-sm text-gray-400 mt-1">All caught up!</p>
+                            </>
+                          )}
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                        {filteredUpcomingBills.map((bill) => (
+                          <div key={bill.id} className="relative rounded-2xl">
+                            <div className="absolute inset-0 bg-white/10 backdrop-blur-xl rounded-2xl border border-white/20 shadow-sm pointer-events-none" />
+                            <div className="relative z-10 rounded-2xl">
+                              <div className="absolute inset-0 bg-white/10 backdrop-blur-xl rounded-2xl border border-white/20 shadow-sm pointer-events-none" />
+                              <motion.div
+                                initial={{ opacity: 0, y: 20 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                className="relative z-10 bg-slate-50 rounded-xl border border-slate-200 p-4 shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1.5"
+                              >
+                                <div className="flex items-start justify-between mb-3">
+                                  <div>
+                                    <h3 className="font-semibold text-gray-900">{bill.name}</h3>
+                                    <p className="text-sm text-gray-500">
+                                      {bill.merchant || bill.vendor}
+                                    </p>
+                                  </div>
+                                  <Badge variant="outline" className="text-xs">
+                                    {bill.category}
+                                  </Badge>
+                                </div>
+
+                                <div className="space-y-2 mb-3">
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-sm text-gray-600">Amount</span>
+                                    <span className="font-semibold text-gray-900">
+                                      ${bill.amount}
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-sm text-gray-600">Due Date</span>
+                                    <span className="text-sm text-gray-900">
+                                      {(() => {
+                                        const dueDateValue =
+                                          bill.nextDueDate ||
+                                          bill.next_due_date ||
+                                          bill.dueDate ||
+                                          bill.due_date;
+                                        if (dueDateValue) {
+                                          try {
+                                            return format(
+                                              new Date(dueDateValue),
+                                              'MMM d, yyyy'
+                                            );
+                                          } catch (e) {
+                                            return 'Invalid date';
+                                          }
+                                        }
+                                        return 'Not set';
+                                      })()}
+                                    </span>
+                                  </div>
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-sm text-gray-600">Frequency</span>
+                                    <span className="text-sm text-gray-900 capitalize">
+                                      {bill.frequency}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                <div className="flex items-center justify-between pt-3 border-t border-gray-300">
+                                  {getEffectiveStatus(bill) !== 'paid' && (
+                                    <Button
+                                      size="sm"
+                                      variant="outline"
+                                      onClick={() => handleMarkAsPaid(bill)}
+                                      className="text-xs"
+                                      disabled={processingBills.has(bill.id)}
+                                    >
+                                      {processingBills.has(bill.id) ? (
+                                        <>
+                                          <Loader2 className="w-3 h-3 mr-1 animate-spin" />
+                                          Processing...
+                                        </>
+                                      ) : (
+                                        'Mark Paid'
+                                      )}
+                                    </Button>
+                                  )}
+                                </div>
+                              </motion.div>
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
+                </div>
               </div>
             </div>
-          </div>
-
+          )}
           {/* Your Bills Section */}
           <div className="bg-white/95 rounded-[16px] shadow-lg border border-white/20 transition-all duration-300 hover:-translate-y-1">
             {/* Shiny effect overlay removed */}
@@ -3934,49 +3935,43 @@ function Bills() {
                   initial={{ scale: 0.95, opacity: 0 }}
                   animate={{ scale: 1, opacity: 1 }}
                   exit={{ scale: 0.95, opacity: 0 }}
-                  className="bg-white rounded-lg shadow-2xl max-w-6xl w-full text-xs"
+                  className="bg-white rounded-[20px] shadow-2xl max-w-4xl w-full overflow-hidden flex flex-col max-h-[90vh]"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <div className="p-6 border-b border-gray-200">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <h2 className="text-xl font-semibold text-gray-900">Bill Details</h2>
-                      </div>
-                      <button
-                        onClick={handleCloseBillDetailsModal}
-                        className="text-gray-400 hover:text-gray-600 transition-colors"
-                      >
-                        <X className="w-5 h-5" />
-                      </button>
-                    </div>
+                  <div className="px-8 py-6 border-b border-gray-100 flex items-center justify-between bg-white">
+                    <h2 className="text-[20px] font-black text-black tracking-tight">Bill Details</h2>
+                    <button
+                      onClick={handleCloseBillDetailsModal}
+                      className="w-10 h-10 rounded-full flex items-center justify-center hover:bg-gray-100 transition-all text-gray-400 hover:text-gray-900"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
                   </div>
 
-                  <div className="p-6">
+                  <div className="p-8 overflow-y-auto custom-scrollbar flex-1">
                     {billDetailsLoading ? (
-                      <div className="flex items-center justify-center py-8">
-                        <Loader2 className="w-6 h-6 animate-spin text-purple-600" />
-                        <span className="ml-2 text-gray-600">Loading bill details...</span>
+                      <div className="flex flex-col items-center justify-center py-12">
+                        <Loader2 className="w-8 h-8 animate-spin text-purple-600 mb-3" />
+                        <span className="text-sm font-bold text-gray-500 tracking-tight">Loading details...</span>
                       </div>
                     ) : (
                       <div className="space-y-6">
-                        {/* Bill Header */}
-                        <div className="bg-gray-50 rounded-lg p-4">
-                          <div className="flex items-start justify-between mb-4">
-                            <div>
-                              <h3 className="text-xl font-semibold text-gray-900">{selectedBill.name}</h3>
-                              <p className="text-gray-600">{selectedBill.vendor}</p>
+                        {/* Bill Header Hero Card */}
+                        <div className="bg-slate-50 border border-slate-100 rounded-2xl p-6 mb-8">
+                          <div className="flex items-center justify-between">
+                            <div className="space-y-1">
+                              <h3 className="text-[22px] font-black text-black leading-tight">{selectedBill.name}</h3>
+                              <p className="text-sm font-bold text-slate-500">{selectedBill.vendor}</p>
                             </div>
-                            <div className="text-right">
-                              <p className="text-2xl font-bold text-gray-900">${selectedBill.amount}</p>
+                            <div className="text-right space-y-2">
+                              <p className="text-3xl font-black text-black tracking-tight tabular-nums">${selectedBill.amount}</p>
                               <Badge
-                                variant={getEffectiveStatus(selectedBill) === 'paid' ? 'default' : 'secondary'}
-                                className={
-                                  getEffectiveStatus(selectedBill) === 'paid'
-                                    ? 'bg-green-100 text-green-800'
-                                    : getEffectiveStatus(selectedBill) === 'overdue'
-                                      ? 'bg-red-100 text-red-800'
-                                      : 'bg-yellow-100 text-yellow-800'
-                                }
+                                className={`px-3 py-1 rounded-full text-[11px] font-black tracking-tight border shadow-sm ${getEffectiveStatus(selectedBill) === 'paid'
+                                  ? 'bg-green-100 text-green-700 border-green-200'
+                                  : getEffectiveStatus(selectedBill) === 'overdue'
+                                    ? 'bg-red-100 text-red-700 border-red-200'
+                                    : 'bg-yellow-100 text-yellow-700 border-yellow-200'
+                                  }`}
                               >
                                 {getEffectiveStatus(selectedBill) === 'paid' ? 'Paid' :
                                   getEffectiveStatus(selectedBill) === 'pending' ? 'Pending' :
@@ -3987,36 +3982,36 @@ function Bills() {
                           </div>
                         </div>
 
-                        {/* Bill Information Grid */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
                           {/* Basic Information */}
                           <div className="space-y-4">
-                            <h4 className="text-lg font-semibold text-gray-900">Basic Information</h4>
-                            <div className="space-y-3">
-                              <div className="flex justify-between">
-                                <span className="text-gray-600">Category:</span>
-                                <span className="font-medium capitalize">{selectedBill.category}</span>
+                            <h4 className="text-sm font-black text-black tracking-tight border-b border-gray-100 pb-2">Basic Information</h4>
+                            <div className="space-y-4">
+                              <div className="flex justify-between items-center group">
+                                <span className="text-sm font-bold text-gray-400">Category</span>
+                                <span className="text-base font-black text-black capitalize">{selectedBill.category}</span>
                               </div>
                               {selectedBill.subcategory && (
-                                <div className="flex justify-between">
-                                  <span className="text-gray-600">Subcategory:</span>
-                                  <span className="font-medium capitalize">{selectedBill.subcategory}</span>
+                                <div className="flex justify-between items-center group">
+                                  <span className="text-sm font-bold text-gray-400">Subcategory</span>
+                                  <span className="text-base font-black text-black capitalize">{selectedBill.subcategory}</span>
                                 </div>
-                              )}
-                              <div className="flex justify-between">
-                                <span className="text-gray-600">Frequency:</span>
-                                <span className="font-medium capitalize">{selectedBill.frequency}</span>
+                              )
+                              }
+                              <div className="flex justify-between items-center group">
+                                <span className="text-sm font-bold text-gray-400">Frequency</span>
+                                <span className="text-base font-black text-black capitalize">{selectedBill.frequency}</span>
                               </div>
-                              <div className="flex justify-between">
-                                <span className="text-gray-600">Due Date:</span>
-                                <span className="font-medium">
+                              <div className="flex justify-between items-center group">
+                                <span className="text-sm font-bold text-gray-400">Due Date</span>
+                                <span className="text-base font-black text-black">
                                   {format(new Date(selectedBill.dueDate), 'MMM d, yyyy')}
                                 </span>
                               </div>
                               {selectedBill.nextDueDate && (
-                                <div className="flex justify-between">
-                                  <span className="text-gray-600">Next Due:</span>
-                                  <span className="font-medium">
+                                <div className="flex justify-between items-center group">
+                                  <span className="text-sm font-bold text-gray-400">Next Due</span>
+                                  <span className="text-base font-black text-black">
                                     {format(new Date(selectedBill.nextDueDate), 'MMM d, yyyy')}
                                   </span>
                                 </div>
@@ -4026,47 +4021,28 @@ function Bills() {
 
                           {/* Payment Information */}
                           <div className="space-y-4">
-                            <h4 className="text-lg font-semibold text-gray-900">Payment Information</h4>
+                            <h4 className="text-sm font-black text-black tracking-tight border-b border-gray-100 pb-2">Payment Info</h4>
                             {paymentInfoLoading ? (
-                              <div className="flex items-center justify-center py-4">
-                                <Loader2 className="w-4 h-4 animate-spin text-purple-600 mr-2" />
-                                <span className="text-gray-600">Loading payment information...</span>
+                              <div className="flex items-center justify-center py-6">
+                                <Loader2 className="w-5 h-5 animate-spin text-purple-600 mr-2" />
+                                <span className="text-xs font-bold text-gray-400">Updating...</span>
                               </div>
                             ) : (
                               <div className="space-y-4">
-                                {/* Payment Status */}
+                                {/* Payment Status Summary */}
                                 {paymentStatus && (
-                                  <div className="bg-blue-50 rounded-lg p-3">
-                                    <h5 className="font-medium text-blue-900 mb-2">Current Status</h5>
-                                    <div className="grid grid-cols-2 gap-2 text-sm">
-                                      <div className="flex justify-between">
-                                        <span className="text-blue-700">Status:</span>
-                                        <span className="font-medium text-blue-900 capitalize">
-                                          {paymentStatus.status || 'Unknown'}
-                                        </span>
+                                  <div className="bg-slate-50 border border-slate-100 rounded-xl p-4">
+                                    <div className="grid grid-cols-2 gap-4">
+                                      <div>
+                                        <p className="text-[10px] font-bold text-slate-400 mb-1">Current Status</p>
+                                        <p className="text-sm font-black text-slate-900 capitalize">{paymentStatus.status || 'Unknown'}</p>
                                       </div>
-                                      {paymentStatus.nextPaymentDate && (
-                                        <div className="flex justify-between">
-                                          <span className="text-blue-700">Next Payment:</span>
-                                          <span className="font-medium text-blue-900">
-                                            {format(new Date(paymentStatus.nextPaymentDate), 'MMM d, yyyy')}
-                                          </span>
-                                        </div>
-                                      )}
-                                      {paymentStatus.paymentFrequency && (
-                                        <div className="flex justify-between">
-                                          <span className="text-blue-700">Frequency:</span>
-                                          <span className="font-medium text-blue-900 capitalize">
-                                            {paymentStatus.paymentFrequency}
-                                          </span>
-                                        </div>
-                                      )}
                                       {paymentStatus.autoPayEnabled !== undefined && (
-                                        <div className="flex justify-between">
-                                          <span className="text-blue-700">Auto Pay:</span>
-                                          <span className="font-medium text-blue-900">
-                                            {paymentStatus.autoPayEnabled ? 'Enabled' : 'Disabled'}
-                                          </span>
+                                        <div className="text-right">
+                                          <p className="text-[10px] font-bold text-slate-400 mb-1">Auto Pay</p>
+                                          <p className={`text-sm font-black ${paymentStatus.autoPayEnabled ? 'text-green-600' : 'text-slate-500'}`}>
+                                            {paymentStatus.autoPayEnabled ? 'Active' : 'Off'}
+                                          </p>
                                         </div>
                                       )}
                                     </div>
@@ -4075,103 +4051,67 @@ function Bills() {
 
                                 {/* Payment Methods */}
                                 {paymentMethods.length > 0 && (
-                                  <div>
-                                    <h5 className="font-medium text-gray-900 mb-2">Available Payment Methods</h5>
-                                    <div className="space-y-2">
-                                      {paymentMethods.map((method, index) => (
-                                        <div key={index} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
-                                          <div className="flex items-center gap-2">
-                                            <CreditCard className="w-4 h-4 text-gray-600" />
-                                            <span className="text-sm font-medium">
-                                              {method.type || 'Payment Method'}
-                                            </span>
+                                  <div className="space-y-3">
+                                    {paymentMethods.map((method, index) => (
+                                      <div key={index} className="flex items-center justify-between p-3 bg-white border border-gray-100 rounded-xl shadow-sm hover:shadow-md transition-all">
+                                        <div className="flex items-center gap-3">
+                                          <div className="w-8 h-8 rounded-full bg-slate-50 flex items-center justify-center">
+                                            <CreditCard className="w-4 h-4 text-slate-400" />
+                                          </div>
+                                          <div>
+                                            <p className="text-sm font-black text-black">
+                                              {method.type || 'Payment Card'}
+                                            </p>
                                             {method.last4 && (
-                                              <span className="text-xs text-gray-500">
+                                              <p className="text-[10px] font-bold text-gray-400">
                                                 •••• {method.last4}
-                                              </span>
+                                              </p>
                                             )}
                                           </div>
-                                          {method.isDefault && (
-                                            <Badge className="bg-green-100 text-green-700 text-xs">Default</Badge>
-                                          )}
                                         </div>
-                                      ))}
-                                    </div>
+                                        {method.isDefault && (
+                                          <span className="text-[9px] font-black bg-green-50 text-green-600 px-2 py-0.5 rounded-md border border-green-100">Default</span>
+                                        )}
+                                      </div>
+                                    ))}
                                   </div>
                                 )}
 
                                 {/* Payment History */}
                                 {paymentHistory.length > 0 && (
-                                  <div>
-                                    <h5 className="font-medium text-gray-900 mb-2">Recent Payments</h5>
-                                    <div className="space-y-2 max-h-40 overflow-y-auto">
+                                  <div className="space-y-3 mt-4">
+                                    <p className="text-[10px] font-black text-gray-400 mb-1">Recent Payments</p>
+                                    <div className="space-y-2 max-h-32 overflow-y-auto pr-1 custom-scrollbar">
                                       {paymentHistory.slice(0, 5).map((payment, index) => (
-                                        <div key={index} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
-                                          <div className="flex items-center gap-2">
-                                            <CheckCircle className="w-4 h-4 text-green-600" />
+                                        <div key={index} className="flex items-center justify-between p-2.5 bg-slate-50/50 rounded-xl border border-slate-100">
+                                          <div className="flex items-center gap-3">
+                                            <CheckCircle className="w-4 h-4 text-green-500" />
                                             <div>
-                                              <div className="text-sm font-medium">
-                                                ${payment.amount || payment.amountPaid || '0.00'}
-                                              </div>
-                                              <div className="text-xs text-gray-500">
+                                              <p className="text-sm font-black text-black">${payment.amount || payment.amountPaid || '0.00'}</p>
+                                              <p className="text-[10px] font-bold text-gray-400">
                                                 {payment.paymentDate && format(new Date(payment.paymentDate), 'MMM d, yyyy')}
-                                              </div>
+                                              </p>
                                             </div>
                                           </div>
-                                          <div className="text-right">
-                                            <div className="text-xs text-gray-500 capitalize">
-                                              {payment.method || payment.paymentMethod || 'Unknown'}
-                                            </div>
-                                            {payment.status && (
-                                              <Badge className={`text-xs ${payment.status === 'completed' ? 'bg-green-100 text-green-700' :
-                                                payment.status === 'pending' ? 'bg-yellow-100 text-yellow-700' :
-                                                  'bg-red-100 text-red-700'
-                                                }`}>
-                                                {payment.status}
-                                              </Badge>
-                                            )}
-                                          </div>
+                                          <Badge className={`text-[9px] font-black tracking-tight ${payment.status === 'completed' ? 'bg-green-50 text-green-600 border-green-100' :
+                                            payment.status === 'pending' ? 'bg-yellow-50 text-yellow-600 border-yellow-100' :
+                                              'bg-red-50 text-red-600 border-red-100'
+                                            }`}>
+                                            {payment.status.charAt(0).toUpperCase() + payment.status.slice(1)}
+                                          </Badge>
                                         </div>
                                       ))}
                                     </div>
                                   </div>
                                 )}
 
-                                {/* Fallback to basic bill payment info */}
+                                {/* Empty Payment Info State */}
                                 {!paymentStatus && paymentMethods.length === 0 && paymentHistory.length === 0 && (
-                                  <div className="space-y-3">
-                                    {selectedBill.autopayAccount && (
-                                      <div className="flex justify-between">
-                                        <span className="text-gray-600">Auto-pay Account:</span>
-                                        <span className="font-medium">{selectedBill.autopayAccount}</span>
-                                      </div>
-                                    )}
-                                    {selectedBill.paymentMethod && (
-                                      <div className="flex justify-between">
-                                        <span className="text-gray-600">Payment Method:</span>
-                                        <span className="font-medium capitalize">{selectedBill.paymentMethod}</span>
-                                      </div>
-                                    )}
-                                    {selectedBill.lastPaidDate && (
-                                      <div className="flex justify-between">
-                                        <span className="text-gray-600">Last Paid:</span>
-                                        <span className="font-medium">
-                                          {format(new Date(selectedBill.lastPaidDate), 'MMM d, yyyy')}
-                                        </span>
-                                      </div>
-                                    )}
-                                    {selectedBill.lastPaidAmount && (
-                                      <div className="flex justify-between">
-                                        <span className="text-gray-600">Last Amount:</span>
-                                        <span className="font-medium">${selectedBill.lastPaidAmount}</span>
-                                      </div>
-                                    )}
-                                    {!selectedBill.autopayAccount && !selectedBill.paymentMethod && !selectedBill.lastPaidDate && (
-                                      <div className="text-center py-4 text-gray-500">
-                                        <CreditCard className="w-8 h-8 mx-auto mb-2 text-gray-400" />
-                                        <p className="text-sm">No payment information available</p>
-                                      </div>
-                                    )}
+                                  <div className="flex flex-col items-center justify-center py-8 bg-slate-50/50 rounded-2xl border border-dashed border-slate-200">
+                                    <div className="w-12 h-12 rounded-full bg-white flex items-center justify-center mb-3 shadow-sm">
+                                      <CreditCard className="w-6 h-6 text-slate-200" />
+                                    </div>
+                                    <p className="text-xs font-bold text-slate-400 text-center">No payment data available</p>
                                   </div>
                                 )}
                               </div>
@@ -4179,56 +4119,51 @@ function Bills() {
                           </div>
                         </div>
 
-                        {/* Additional Information */}
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                          {/* Settings */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-6 border-t border-gray-100">
+                          {/* Settings Info */}
                           <div className="space-y-4">
-                            <h4 className="text-lg font-semibold text-gray-900">Settings</h4>
-                            <div className="space-y-3">
-                              <div className="flex justify-between">
-                                <span className="text-gray-600">Recurring:</span>
-                                <span className="font-medium">{selectedBill.isRecurring ? 'Yes' : 'No'}</span>
+                            <h4 className="text-sm font-black text-black tracking-tight border-b border-gray-100 pb-2">Settings</h4>
+                            <div className="space-y-4">
+                              <div className="flex justify-between items-center">
+                                <span className="text-sm font-bold text-gray-400">Recurring</span>
+                                <span className="text-base font-black text-black">{selectedBill.isRecurring ? 'Yes' : 'No'}</span>
                               </div>
-                              <div className="flex justify-between">
-                                <span className="text-gray-600">AI Detected:</span>
-                                <span className="font-medium">{selectedBill.aiDetected ? 'Yes' : 'No'}</span>
+                              <div className="flex justify-between items-center">
+                                <span className="text-sm font-bold text-gray-400">Ai Detected</span>
+                                <span className="text-base font-black text-black">{selectedBill.aiDetected ? 'Yes' : 'No'}</span>
                               </div>
-                              {selectedBill.confidenceScore && (
-                                <div className="flex justify-between">
-                                  <span className="text-gray-600">Confidence Score:</span>
-                                  <span className="font-medium">{(selectedBill.confidenceScore * 100).toFixed(1)}%</span>
-                                </div>
-                              )}
-                              <div className="flex justify-between">
-                                <span className="text-gray-600">Notification Days:</span>
-                                <span className="font-medium">{selectedBill.notificationDaysBefore} days</span>
+                              <div className="flex justify-between items-center">
+                                <span className="text-sm font-bold text-gray-400">Notification</span>
+                                <span className="text-base font-black text-black">{selectedBill.notificationDaysBefore} Days</span>
                               </div>
-                              <div className="flex justify-between">
-                                <span className="text-gray-600">Late Fee:</span>
-                                <span className="font-medium">${selectedBill.lateFeeAmount}</span>
+                              <div className="flex justify-between items-center">
+                                <span className="text-sm font-bold text-gray-400">Late Fee</span>
+                                <span className="text-base font-black text-black">${selectedBill.lateFeeAmount}</span>
                               </div>
                             </div>
                           </div>
 
-                          {/* Timestamps */}
+                          {/* Activity Log / Timestamps */}
                           <div className="space-y-4">
-                            <h4 className="text-lg font-semibold text-gray-900">Timestamps</h4>
-                            <div className="space-y-3">
-                              <div className="flex justify-between">
-                                <span className="text-gray-600">Created:</span>
-                                <span className="font-medium text-sm">
-                                  {selectedBill.createdAt ? format(new Date(selectedBill.createdAt), 'MMM d, yyyy h:mm a') : 'N/A'}
+                            <h4 className="text-sm font-black text-black tracking-tight border-b border-gray-100 pb-2">Activity Log</h4>
+                            <div className="space-y-4">
+                              <div className="flex justify-between items-center">
+                                <span className="text-sm font-bold text-gray-400">Created</span>
+                                <span className="text-base font-black text-black">
+                                  {selectedBill.createdAt ? format(new Date(selectedBill.createdAt), 'MMM d, yyyy') : 'N/A'}
                                 </span>
                               </div>
-                              <div className="flex justify-between">
-                                <span className="text-gray-600">Updated:</span>
-                                <span className="font-medium text-sm">
-                                  {selectedBill.updatedAt ? format(new Date(selectedBill.updatedAt), 'MMM d, yyyy h:mm a') : 'N/A'}
+                              <div className="flex justify-between items-center">
+                                <span className="text-sm font-bold text-gray-400">Last Sync</span>
+                                <span className="text-base font-black text-black">
+                                  {selectedBill.updatedAt ? format(new Date(selectedBill.updatedAt), 'MMM d, yyyy') : 'N/A'}
                                 </span>
                               </div>
-                              <div className="flex justify-between">
-                                <span className="text-gray-600">Reminder Sent:</span>
-                                <span className="font-medium">{selectedBill.reminderSent ? 'Yes' : 'No'}</span>
+                              <div className="flex justify-between items-center">
+                                <span className="text-sm font-bold text-gray-400">Reminder</span>
+                                <span className={`text-base font-black ${selectedBill.reminderSent ? 'text-blue-600' : 'text-gray-300'}`}>
+                                  {selectedBill.reminderSent ? 'Sent' : 'Not sent'}
+                                </span>
                               </div>
                             </div>
                           </div>
@@ -4245,18 +4180,16 @@ function Bills() {
                         )}
 
                         {/* Action Buttons */}
-                        <div className="flex gap-3 pt-4 border-t border-gray-200">
+                        {/* Unified Action Buttons */}
+                        <div className="flex gap-4 pt-6 mt-8 border-t border-gray-100">
                           {getEffectiveStatus(selectedBill) !== 'paid' && (
                             <Button
                               onClick={() => handleMarkAsPaid(selectedBill)}
-                              className="flex-1 bg-green-600 hover:bg-green-700"
+                              className="flex-1 h-12 rounded-xl bg-green-600 hover:bg-green-700 text-white font-black text-[11px] tracking-tight shadow-lg shadow-green-100 transition-all active:scale-95"
                               disabled={processingBills.has(selectedBill.id)}
                             >
                               {processingBills.has(selectedBill.id) ? (
-                                <>
-                                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                                  Processing...
-                                </>
+                                <Loader2 className="w-4 h-4 mr-2 animate-spin" />
                               ) : (
                                 'Mark as Paid'
                               )}
@@ -4268,7 +4201,7 @@ function Bills() {
                               handleEditBill(selectedBill);
                             }}
                             variant="outline"
-                            className="flex-1"
+                            className="flex-1 h-12 rounded-xl text-black font-black text-[11px] tracking-tight border-gray-200 hover:bg-gray-50 transition-all active:scale-95"
                           >
                             Edit Bill
                           </Button>
@@ -4278,9 +4211,8 @@ function Bills() {
                               handleDeleteBill(selectedBill);
                             }}
                             variant="outline"
-                            className="text-red-600 hover:text-red-700 hover:bg-red-50"
+                            className="h-12 px-6 rounded-xl text-red-600 border-red-100 hover:bg-red-50 font-black text-[11px] tracking-tight transition-all active:scale-95"
                           >
-                            <X className="w-4 h-4 mr-2" />
                             Delete
                           </Button>
                         </div>

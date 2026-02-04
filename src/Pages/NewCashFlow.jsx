@@ -818,6 +818,10 @@ const HeroCashFlowChart = ({ forecastData }) => {
         </ComposedChart>
       </ResponsiveContainer>
 
+      <div className="px-6 -mb-1">
+        <h3 className="text-[18.5px] font-black text-slate-900 tracking-tight leading-none">Relative Strength Index</h3>
+      </div>
+
       {/* Net Bars Chart (positioned below) */}
       <ResponsiveContainer width="100%" height={140}>
         <BarChart
@@ -945,12 +949,6 @@ const HeroCashFlowChart = ({ forecastData }) => {
 
                   {/* Data Values */}
                   <div className="space-y-1.5 text-[11px] border-t border-slate-100 pt-2">
-                    <div className="flex items-center justify-between gap-4">
-                      <span className="text-slate-500">Balance Change:</span>
-                      <span className={`font-bold ${balanceDelta >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
-                        {balanceDelta >= 0 ? '+' : ''}{formatCurrency(balanceDelta)}
-                      </span>
-                    </div>
                     <div className="flex items-center justify-between gap-4">
                       <span className="text-slate-500">Current Balance:</span>
                       <span className={`font-semibold ${d.balance >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
@@ -1435,7 +1433,7 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
             {/* Set a Goal Button */}
             <button
               onClick={() => navigate('/goals')}
-              className="w-full py-3 px-4 bg-white hover:bg-slate-50 text-slate-900 font-black text-sm rounded-xl transition-all tracking-tight shadow-lg shadow-indigo-500/10 border border-slate-200 active:scale-[0.98]"
+              className="w-full py-1 px-4 bg-white hover:bg-slate-50 text-slate-900 font-black text-[16px] rounded-2xl transition-all tracking-tight shadow-sm border border-slate-200 active:scale-[0.98] mt-12 mb-2"
             >
               Set a Goal
             </button>
@@ -1794,8 +1792,8 @@ const renderCategoryTick = (props) => {
 
   // Calculate generic direction from center to tick
   const angle = Math.atan2(y - cy, x - cx);
-  // Push the label outward by 24px so it doesn't touch the graph
-  const offset = 24;
+  // Push the label outward by 35px so it doesn't touch the graph
+  const offset = 35;
   const newX = x + offset * Math.cos(angle);
   const newY = y + offset * Math.sin(angle);
 
@@ -1812,7 +1810,7 @@ const renderCategoryTick = (props) => {
         <tspan
           key={index}
           x={newX}
-          dy={index === 0 ? 0 : 12}
+          dy={index === 0 ? 0 : 14}
         >
           {word}
         </tspan>
@@ -1849,7 +1847,8 @@ const ByCategory = ({ transactions = [] }) => {
 
       // Format category name for display
       categoryName = categoryName
-        .split(/[_\s]+/)
+        .replace(/([a-z])([A-Z])/g, '$1 $2') // Split CamelCase if any
+        .split(/[_\s-]+/)
         .map(word => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase())
         .join(' ');
 
@@ -1910,7 +1909,7 @@ const ByCategory = ({ transactions = [] }) => {
         </div>
       </CardHeader>
       <CardContent className="px-6 pb-2 pt-2">
-        <Chart config={chartConfig} className="mx-auto aspect-square max-h-[500px] -mt-4 [&_.recharts-radar-polygon]:transition-all [&_.recharts-radar-polygon]:duration-300 hover:[&_.recharts-radar-polygon]:fill-opacity-100">
+        <Chart config={chartConfig} className="mx-auto aspect-square max-h-[500px] -mt-1 [&_.recharts-radar-polygon]:transition-all [&_.recharts-radar-polygon]:duration-300 hover:[&_.recharts-radar-polygon]:fill-opacity-100">
           <RadarChart data={chartData} margin={{ top: 30, right: 50, bottom: 30, left: 50 }}>
             <ChartTooltip
               cursor={false}
@@ -1922,12 +1921,12 @@ const ByCategory = ({ transactions = [] }) => {
           </RadarChart>
         </Chart>
 
-        {/* Top 3 Categories */}
+        {/* Top 6 Categories */}
         {categoryData.length > 0 && (
-          <div className="mt-4 pt-6 border-t border-white/40">
-            <div className="mb-8 text-sm font-black text-slate-900 tracking-tight px-1">Top 3 Categories</div>
+          <div className="-mt-4 pt-2 border-t border-white/40">
+            <div className="mb-4 text-sm font-black text-slate-900 tracking-tight px-1">Top 6 Categories</div>
             <div className="space-y-2.5">
-              {categoryData.slice(0, 3).map((item, index) => (
+              {categoryData.slice(0, 6).map((item, index) => (
                 <div key={index} className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-2.5 border border-white/20 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md cursor-pointer">
                   <div className="flex items-center gap-3">
                     <div className="w-2 h-7 bg-indigo-600 rounded-full"></div>
@@ -2208,7 +2207,7 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
         pct: Math.round((amount / totalIncome) * 100),
       }))
       .sort((a, b) => b.amount - a.amount)
-      .slice(0, 10);
+      .slice(0, 5);
   }, [transactions]);
 
   return (

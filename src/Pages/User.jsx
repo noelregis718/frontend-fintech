@@ -2158,13 +2158,13 @@ export default function User() {
               </div>
 
               <div>
-                <h1 className="text-2xl font-bold text-gray-900">
+                <h1 className="text-[17.5px] font-bold text-gray-900">
                   {profileData.firstName || profileData.lastName
                     ? `${profileData.firstName || ''} ${profileData.lastName || ''}`.trim()
                     : 'User Profile'
                   }
                 </h1>
-                <p className="text-sm text-gray-600">Profile, subscription, and account settings</p>
+                <p className="text-[13.5px] font-medium text-gray-600">Profile, subscription, and account settings</p>
               </div>
             </div>
           </div>
@@ -2180,7 +2180,7 @@ export default function User() {
           <div className="relative z-10 flex h-full">
             {/* Left Column: Options List */}
             <div className={`${openPanel ? 'w-1/3 border-r border-gray-200' : 'w-full'} p-6 transition-all duration-300 bg-white`}>
-              <h2 className="text-2xl font-medium text-gray-700 tracking-tight mb-3">Settings</h2>
+              <h2 className="text-[23px] font-black text-black tracking-tight mb-4">Settings</h2>
 
               <div className="space-y-1">
                 {/* User Details Option */}
@@ -2190,9 +2190,8 @@ export default function User() {
                     }`}
                 >
                   <div className="flex items-start gap-3">
-                    <UserIcon className={`mt-0.5 w-5 h-5 ${openPanel === 'userDetails' ? 'text-purple-600' : 'text-gray-500'}`} />
                     <div className="text-left">
-                      <div className={`font-semibold ${openPanel === 'userDetails' ? 'text-purple-900' : 'text-gray-900'}`}>User Details</div>
+                      <div className={`text-[18.5px] font-black ${openPanel === 'userDetails' ? 'text-purple-900' : 'text-black'}`}>User Details</div>
                       <div className="text-sm text-gray-500">Manage your personal information</div>
                     </div>
                   </div>
@@ -2208,9 +2207,8 @@ export default function User() {
                     }`}
                 >
                   <div className="flex items-start gap-3">
-                    <Shield className={`mt-0.5 w-5 h-5 ${openPanel === 'kyc' ? 'text-blue-600' : 'text-gray-500'}`} />
                     <div className="text-left">
-                      <div className={`font-semibold ${openPanel === 'kyc' ? 'text-blue-900' : 'text-gray-900'}`}>Unit KYC Details</div>
+                      <div className={`text-[18.5px] font-black ${openPanel === 'unitKYC' ? 'text-purple-900' : 'text-black'}`}>Unit KYC Details</div>
                       <div className="text-sm text-gray-500">Verification and compliance</div>
                     </div>
                   </div>
@@ -2226,9 +2224,8 @@ export default function User() {
                     }`}
                 >
                   <div className="flex items-start gap-3">
-                    <CreditCard className={`mt-0.5 w-5 h-5 ${openPanel === 'bank' ? 'text-green-600' : 'text-gray-500'}`} />
                     <div className="text-left">
-                      <div className={`font-semibold ${openPanel === 'bank' ? 'text-green-900' : 'text-gray-900'}`}>Bank Connections</div>
+                      <div className={`text-[18.5px] font-black ${openPanel === 'bankConnections' ? 'text-purple-900' : 'text-black'}`}>Bank Connections</div>
                       <div className="text-sm text-gray-500">Manage connected accounts</div>
                     </div>
                   </div>
@@ -2244,9 +2241,8 @@ export default function User() {
                     }`}
                 >
                   <div className="flex items-start gap-3">
-                    <Clock className={`mt-0.5 w-5 h-5 ${openPanel === 'activity' ? 'text-orange-500' : 'text-gray-500'}`} />
                     <div className="text-left">
-                      <div className={`font-semibold ${openPanel === 'activity' ? 'text-orange-900' : 'text-gray-900'}`}>Recent Activity</div>
+                      <div className={`text-[18.5px] font-black ${openPanel === 'recentActivity' ? 'text-purple-900' : 'text-black'}`}>Recent Activity</div>
                       <div className="text-sm text-gray-500">View your account activity</div>
                     </div>
                   </div>
@@ -2262,9 +2258,8 @@ export default function User() {
                     }`}
                 >
                   <div className="flex items-start gap-3">
-                    <Shield className={`mt-0.5 w-5 h-5 ${openPanel === 'security' ? 'text-red-600' : 'text-gray-500'}`} />
                     <div className="text-left">
-                      <div className={`font-semibold ${openPanel === 'security' ? 'text-red-900' : 'text-gray-900'}`}>Security</div>
+                      <div className={`text-[18.5px] font-black ${openPanel === 'security' ? 'text-purple-900' : 'text-black'}`}>Security</div>
                       <div className="text-sm text-gray-500">Password, 2FA, and account security</div>
                     </div>
                   </div>
@@ -2280,9 +2275,8 @@ export default function User() {
                     }`}
                 >
                   <div className="flex items-start gap-3">
-                    <Settings className={`mt-0.5 w-5 h-5 ${openPanel === 'account' ? 'text-gray-700' : 'text-gray-500'}`} />
                     <div className="text-left">
-                      <div className={`font-semibold ${openPanel === 'account' ? 'text-gray-900' : 'text-gray-900'}`}>Account</div>
+                      <div className={`text-[18.5px] font-black ${openPanel === 'account' ? 'text-purple-900' : 'text-black'}`}>Account</div>
                       <div className="text-sm text-gray-500">Manage session and sign out</div>
                     </div>
                   </div>
@@ -2300,7 +2294,7 @@ export default function User() {
                 <div className="w-px bg-gray-200"></div>
                 <div className="flex-1 h-full flex flex-col">
                   <div className="border-b border-gray-200 p-6 flex items-center justify-between">
-                    <h2 className="text-gray-600 text-xl font-medium">
+                    <h2 className="text-[20px] font-bold text-black">
                       {openPanel === 'userDetails' && 'User Details'}
                       {openPanel === 'kyc' && 'Unit KYC Details'}
                       {openPanel === 'bank' && 'Bank Connections'}
@@ -2379,16 +2373,16 @@ export default function User() {
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                               {/* Financial Information */}
                               <div className="space-y-4 min-w-0">
-                                <h3 className="text-sm font-semibold text-gray-700 border-b border-gray-200 pb-2">Financial Information</h3>
+                                <h3 className="text-[15.5px] font-bold text-gray-900 border-b border-gray-200 pb-2">Financial Information</h3>
 
                                 <div>
-                                  <label className="block text-sm font-medium text-gray-700 mb-2">Pay Frequency</label>
+                                  <label className="block text-base font-medium text-gray-700 mb-2">Pay Frequency</label>
                                   {isEditingProfile ? (
                                     <div className="relative">
                                       <button
                                         type="button"
                                         onClick={() => setPayFrequencyOpen(!payFrequencyOpen)}
-                                        className="relative flex h-10 w-full items-center justify-between rounded-md border border-gray-300 bg-white px-3 pr-8 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                        className="relative flex h-10 w-full items-center justify-between rounded-md border border-gray-300 bg-white px-3 pr-8 text-base shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
                                       >
                                         <span className="text-gray-900">
                                           {profileData.payFrequency === 'bi-weekly' ? 'Bi-Weekly (1st & 15th)' :
@@ -2418,7 +2412,7 @@ export default function User() {
                                                 setProfileData(prev => ({ ...prev, payFrequency: option.value }));
                                                 setPayFrequencyOpen(false);
                                               }}
-                                              className="w-full h-8 rounded text-sm hover:bg-gray-100 text-left px-3 text-gray-700"
+                                              className="w-full h-8 rounded text-base hover:bg-gray-100 text-left px-3 text-gray-700"
                                             >
                                               {option.label}
                                             </button>
@@ -2434,7 +2428,7 @@ export default function User() {
                                 </div>
 
                                 <div>
-                                  <label className="block text-sm font-medium text-gray-700 mb-1">Payday Dates</label>
+                                  <label className="block text-base font-medium text-gray-700 mb-1">Payday Dates</label>
                                   {isEditingProfile ? (
                                     <input
                                       type="text"
@@ -2456,7 +2450,7 @@ export default function User() {
                                 </div>
 
                                 <div>
-                                  <label className="block text-sm font-medium text-gray-700 mb-1">Savings Target</label>
+                                  <label className="block text-base font-medium text-gray-700 mb-1">Savings Target</label>
                                   {isEditingProfile ? (
                                     <input
                                       type="number"
@@ -2471,13 +2465,13 @@ export default function User() {
                                 </div>
 
                                 <div>
-                                  <label className="block text-sm font-medium text-gray-700 mb-2">Risk Tolerance</label>
+                                  <label className="block text-base font-medium text-gray-700 mb-2">Risk Tolerance</label>
                                   {isEditingProfile ? (
                                     <div className="relative">
                                       <button
                                         type="button"
                                         onClick={() => setRiskToleranceOpen(!riskToleranceOpen)}
-                                        className="relative flex h-10 w-full items-center justify-between rounded-md border border-gray-300 bg-white px-3 pr-8 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
+                                        className="relative flex h-10 w-full items-center justify-between rounded-md border border-gray-300 bg-white px-3 pr-8 text-base shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
                                       >
                                         <span className="text-gray-900">
                                           {profileData.riskTolerance === 'low' ? 'Conservative' :
@@ -2508,7 +2502,7 @@ export default function User() {
                                                 setProfileData(prev => ({ ...prev, riskTolerance: option.value }));
                                                 setRiskToleranceOpen(false);
                                               }}
-                                              className="w-full h-8 rounded text-sm hover:bg-gray-100 text-left px-3 text-gray-700"
+                                              className="w-full h-8 rounded text-base hover:bg-gray-100 text-left px-3 text-gray-700"
                                             >
                                               {option.label}
                                             </button>
@@ -2529,7 +2523,7 @@ export default function User() {
                                 </div>
 
                                 <div>
-                                  <label className="block text-sm font-medium text-gray-700 mb-1">Financial Goals</label>
+                                  <label className="block text-base font-medium text-gray-700 mb-1">Financial Goals</label>
                                   {isEditingProfile ? (
                                     <div className="space-y-2">
                                       {[
@@ -2561,7 +2555,7 @@ export default function User() {
                                             }}
                                             className="rounded border-gray-300 text-purple-600 focus:ring-purple-500"
                                           />
-                                          <span className="text-sm text-gray-700">{label}</span>
+                                          <span className="text-base text-gray-700">{label}</span>
                                         </label>
                                       ))}
                                     </div>
@@ -2601,10 +2595,10 @@ export default function User() {
 
                               {/* Personal Information */}
                               <div className="space-y-4 min-w-0">
-                                <h3 className="text-sm font-semibold text-gray-700 border-b border-gray-200 pb-2">Personal Information</h3>
+                                <h3 className="text-[15.5px] font-bold text-gray-900 border-b border-gray-200 pb-2">Personal Information</h3>
 
                                 <div>
-                                  <label className="block text-sm font-medium text-gray-700 mb-1">First Name</label>
+                                  <label className="block text-base font-medium text-gray-700 mb-1">First Name</label>
                                   {isEditingProfile ? (
                                     <input
                                       type="text"
@@ -2619,7 +2613,7 @@ export default function User() {
                                 </div>
 
                                 <div>
-                                  <label className="block text-sm font-medium text-gray-700 mb-1">Last Name</label>
+                                  <label className="block text-base font-medium text-gray-700 mb-1">Last Name</label>
                                   {isEditingProfile ? (
                                     <input
                                       type="text"
@@ -2634,12 +2628,12 @@ export default function User() {
                                 </div>
 
                                 <div>
-                                  <label className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+                                  <label className="block text-base font-medium text-gray-700 mb-1">Email</label>
                                   <p className="text-gray-900">{profileData.email || user?.email || 'Not set'}</p>
                                 </div>
 
                                 <div>
-                                  <label className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
+                                  <label className="block text-base font-medium text-gray-700 mb-1">Phone</label>
                                   {isEditingProfile ? (
                                     <input
                                       type="tel"
@@ -2654,7 +2648,7 @@ export default function User() {
                                 </div>
 
                                 <div>
-                                  <label className="block text-sm font-medium text-gray-700 mb-1">Date of Birth</label>
+                                  <label className="block text-base font-medium text-gray-700 mb-1">Date of Birth</label>
                                   {isEditingProfile ? (
                                     <DatePicker
                                       value={profileData.dateOfBirth}
@@ -2694,7 +2688,7 @@ export default function User() {
                                 </div>
 
                                 <div>
-                                  <label className="block text-sm font-medium text-gray-700 mb-1">Address</label>
+                                  <label className="block text-base font-medium text-gray-700 mb-1">Address</label>
                                   {isEditingProfile ? (
                                     <div className="space-y-2">
                                       <input
@@ -2779,186 +2773,7 @@ export default function User() {
                               </div>
                             </div>
 
-                            {/* Financial Strategy */}
-                            <div className="space-y-4 min-w-0">
-                              <h3 className="text-sm font-semibold text-gray-700 border-b border-gray-200 pb-2">Financial Strategy</h3>
-
-                              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                <div>
-                                  <label className="block text-sm font-medium text-gray-700 mb-2">Savings Strategy</label>
-                                  {isEditingProfile ? (
-                                    <div className="relative">
-                                      <button
-                                        type="button"
-                                        onClick={() => setSavingsStrategyOpen(!savingsStrategyOpen)}
-                                        className="relative flex h-10 w-full items-center justify-between rounded-md border border-gray-300 bg-white px-3 pr-8 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
-                                      >
-                                        <span className="text-gray-900">{profileData.savingsStrategy || '50/30/20'}</span>
-                                        <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-gray-500">
-                                          <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
-                                            <path d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.24a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.08z" />
-                                          </svg>
-                                        </span>
-                                      </button>
-
-                                      <div className={`absolute top-full left-0 right-0 mt-1 z-50 rounded-lg border border-gray-200 bg-white/95 backdrop-blur-sm shadow-lg ring-1 ring-black/5 ${savingsStrategyOpen ? 'block' : 'hidden'}`}>
-                                        <div className="p-2">
-                                          {['50/30/20', 'Zero-Based', 'Pay-Yourself-First', 'Custom'].map((option) => (
-                                            <button
-                                              key={option}
-                                              type="button"
-                                              onClick={() => {
-                                                setProfileData(prev => ({ ...prev, savingsStrategy: option }));
-                                                setSavingsStrategyOpen(false);
-                                              }}
-                                              className="w-full h-8 rounded text-sm hover:bg-gray-100 text-left px-3 text-gray-700"
-                                            >
-                                              {option}
-                                            </button>
-                                          ))}
-                                        </div>
-                                      </div>
-                                    </div>
-                                  ) : (
-                                    <p className="text-gray-900">{profileData.savingsStrategy || '50/30/20'}</p>
-                                  )}
-                                </div>
-
-                                <div>
-                                  <label className="block text-sm font-medium text-gray-700 mb-2">Budgeting Method</label>
-                                  {isEditingProfile ? (
-                                    <div className="relative">
-                                      <button
-                                        type="button"
-                                        onClick={() => setBudgetingMethodOpen(!budgetingMethodOpen)}
-                                        className="relative flex h-10 w-full items-center justify-between rounded-md border border-gray-300 bg-white px-3 pr-8 text-sm shadow-sm focus:outline-none focus:ring-2 focus:ring-purple-500"
-                                      >
-                                        <span className="text-gray-900">
-                                          {profileData.budgetingMethod === 'ai-powered' ? 'AI-Powered' :
-                                            profileData.budgetingMethod === 'percentage' ? '50/30/20 Rule' :
-                                              profileData.budgetingMethod === 'zero-based' ? 'Zero-Based' : 'Manual'}
-                                        </span>
-                                        <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-gray-500">
-                                          <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
-                                            <path d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.24a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.08z" />
-                                          </svg>
-                                        </span>
-                                      </button>
-
-                                      <div className={`absolute top-full left-0 right-0 mt-1 z-50 rounded-lg border border-gray-200 bg-white/95 backdrop-blur-sm shadow-lg ring-1 ring-black/5 ${budgetingMethodOpen ? 'block' : 'hidden'}`}>
-                                        <div className="p-2">
-                                          {[
-                                            { id: 'ai-powered', label: 'AI-Powered' },
-                                            { id: 'percentage', label: '50/30/20 Rule' },
-                                            { id: 'zero-based', label: 'Zero-Based' },
-                                            { id: 'manual', label: 'Manual' }
-                                          ].map((option) => (
-                                            <button
-                                              key={option.id}
-                                              type="button"
-                                              onClick={() => {
-                                                setProfileData(prev => ({ ...prev, budgetingMethod: option.id }));
-                                                setBudgetingMethodOpen(false);
-                                              }}
-                                              className="w-full h-8 rounded text-sm hover:bg-gray-100 text-left px-3 text-gray-700"
-                                            >
-                                              {option.label}
-                                            </button>
-                                          ))}
-                                        </div>
-                                      </div>
-                                    </div>
-                                  ) : (
-                                    <p className="text-gray-900">
-                                      {profileData.budgetingMethod === 'ai-powered' ? 'AI-Powered' :
-                                        profileData.budgetingMethod === 'percentage' ? '50/30/20 Rule' :
-                                          profileData.budgetingMethod === 'zero-based' ? 'Zero-Based' : 'Manual'}
-                                    </p>
-                                  )}
-                                </div>
-
-                                <div>
-                                  <label className="block text-sm font-medium text-gray-700 mb-2">AI Optimization</label>
-                                  {isEditingProfile ? (
-                                    <div className="flex items-center gap-4">
-                                      <button
-                                        type="button"
-                                        onClick={() => setProfileData(prev => ({ ...prev, budgetPreference: 'ai-powered' }))}
-                                        className={`px-3 py-1 text-xs rounded-full border transition-all ${profileData.budgetPreference === 'ai-powered' ? 'bg-purple-100 border-purple-300 text-purple-700 font-semibold' : 'bg-gray-50 border-gray-200 text-gray-600'}`}
-                                      >
-                                        AI-Powered
-                                      </button>
-                                      <button
-                                        type="button"
-                                        onClick={() => setProfileData(prev => ({ ...prev, budgetPreference: 'manual' }))}
-                                        className={`px-3 py-1 text-xs rounded-full border transition-all ${profileData.budgetPreference === 'manual' ? 'bg-gray-100 border-gray-300 text-gray-700 font-semibold' : 'bg-gray-50 border-gray-200 text-gray-600'}`}
-                                      >
-                                        Manual
-                                      </button>
-                                    </div>
-                                  ) : (
-                                    <p className="text-gray-900 capitalize">{profileData.budgetPreference || 'AI-Powered'}</p>
-                                  )}
-                                </div>
-                              </div>
-
-                              <div>
-                                <label className="block text-sm font-medium text-gray-700 mb-1">Target Allocations (%)</label>
-                                {isEditingProfile ? (
-                                  <div className="space-y-3 pt-1">
-                                    {Object.entries(profileData.defaultAllocations || {}).map(([key, data]) => (
-                                      <div key={key} className="flex items-center gap-4">
-                                        <div className="w-24 text-sm text-gray-600 capitalize">{key}</div>
-                                        <div className="flex-1 flex items-center gap-2">
-                                          <input
-                                            type="number"
-                                            value={data.percent}
-                                            onChange={(e) => {
-                                              const val = e.target.value;
-                                              setProfileData(prev => ({
-                                                ...prev,
-                                                defaultAllocations: {
-                                                  ...prev.defaultAllocations,
-                                                  [key]: { ...data, percent: val }
-                                                }
-                                              }));
-                                            }}
-                                            className="w-16 h-8 px-2 border border-gray-300 rounded text-sm"
-                                            min="0"
-                                            max="100"
-                                          />
-                                          <span className="text-sm text-gray-500">%</span>
-                                        </div>
-                                      </div>
-                                    ))}
-                                  </div>
-                                ) : (
-                                  <div className="grid grid-cols-3 gap-3 mt-2">
-                                    {Object.entries(profileData.defaultAllocations || {}).map(([key, data]) => (
-                                      <div
-                                        key={key}
-                                        className={`p-3 rounded-lg cursor-pointer transition-all duration-300 ease-in-out hover:scale-105 hover:shadow-lg ${key === 'bills'
-                                          ? 'bg-rose-50 hover:bg-rose-100'
-                                          : key === 'savings'
-                                            ? 'bg-emerald-50 hover:bg-emerald-100'
-                                            : 'bg-indigo-50 hover:bg-indigo-100'
-                                          }`}
-                                      >
-                                        <p className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mb-1">{key}</p>
-                                        <p className={`text-xl font-black transition-colors duration-300 ${key === 'bills'
-                                          ? 'text-rose-600 group-hover:text-rose-700'
-                                          : key === 'savings'
-                                            ? 'text-emerald-500 group-hover:text-emerald-600'
-                                            : 'text-indigo-600 group-hover:text-indigo-700'
-                                          }`}>
-                                          {data.percent}%
-                                        </p>
-                                      </div>
-                                    ))}
-                                  </div>
-                                )}
-                              </div>
-                            </div>
+                            {/* Financial Strategy and Target Allocations removed as requested */}
                           </div>
                         </div>
                       </div>
@@ -2984,53 +2799,53 @@ export default function User() {
                             )}
 
                             {!kycStatus && !kycStatusLoading && (
-                              <div className="p-4 bg-purple-50 border border-purple-100 rounded-lg mb-6 text-sm text-purple-700">
+                              <div className="p-4 bg-purple-50 border border-purple-100 rounded-lg mb-6 text-base text-purple-700">
                                 Provide the required details to start your Unit KYC verification.
                               </div>
                             )}
 
                             {(user?.unitKYC || user?.ssn || user?.occupation || user?.annualIncome || user?.sourceOfIncome) && (
                               <div className="space-y-4 mb-6">
-                                <h3 className="text-sm font-semibold text-gray-700 border-b border-gray-200 pb-2">KYC Information</h3>
+                                <h3 className="text-[15.5px] font-bold text-gray-900 border-b border-gray-200 pb-2">KYC Information</h3>
 
                                 {user?.occupation && (
                                   <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Occupation</label>
+                                    <label className="block text-base font-medium text-gray-700 mb-1">Occupation</label>
                                     <p className="text-gray-900">{user.occupation.replace(/([A-Z])/g, ' $1').trim()}</p>
                                   </div>
                                 )}
 
                                 {user?.annualIncome && (
                                   <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Annual Income</label>
+                                    <label className="block text-base font-medium text-gray-700 mb-1">Annual Income</label>
                                     <p className="text-gray-900">{user.annualIncome.replace(/([A-Z])/g, ' $1').trim()}</p>
                                   </div>
                                 )}
 
                                 {user?.sourceOfIncome && (
                                   <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Source of Income</label>
+                                    <label className="block text-base font-medium text-gray-700 mb-1">Source of Income</label>
                                     <p className="text-gray-900">{user.sourceOfIncome.replace(/([A-Z])/g, ' $1').trim()}</p>
                                   </div>
                                 )}
 
                                 {user?.ssn && (
                                   <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">SSN</label>
+                                    <label className="block text-base font-medium text-gray-700 mb-1">SSN</label>
                                     <p className="text-gray-900">•••-••-{user.ssn.slice(-4)}</p>
                                   </div>
                                 )}
 
                                 {user?.passport && (
                                   <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">Passport</label>
+                                    <label className="block text-base font-medium text-gray-700 mb-1">Passport</label>
                                     <p className="text-gray-900">•••••••{user.passport.slice(-4)}</p>
                                   </div>
                                 )}
 
                                 {user?.unitKYC?.address && (
                                   <div>
-                                    <label className="block text-sm font-medium text-gray-700 mb-1">KYC Address</label>
+                                    <label className="block text-base font-medium text-gray-700 mb-1">KYC Address</label>
                                     <p className="text-gray-900">
                                       {[
                                         user.unitKYC.address.street,
@@ -3047,21 +2862,21 @@ export default function User() {
 
                             {kycStatus && (
                               <div className="space-y-6">
-                                <h3 className="text-sm font-semibold text-gray-700 border-b border-gray-200 pb-2">KYC Status</h3>
+                                <h3 className="text-[15.5px] font-bold text-gray-900 border-b border-gray-200 pb-2">KYC Status</h3>
 
                                 <div className="space-y-4">
                                   {/* KYC Completion Status */}
                                   <div className="flex items-center justify-between p-3 bg-slate-50 border border-slate-200 rounded-lg shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
                                     <div>
-                                      <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
-                                      <p className={`text-sm font-semibold ${kycStatus.isComplete ? 'text-green-600' : 'text-yellow-600'}`}>
+                                      <label className="block text-base font-medium text-gray-700 mb-1">Status</label>
+                                      <p className={`text-base font-semibold ${kycStatus.isComplete ? 'text-green-600' : 'text-yellow-600'}`}>
                                         {kycStatus.isComplete ? '✓ Complete' : '⚠ Incomplete'}
                                       </p>
                                     </div>
                                     {kycStatus.kycCompleted && kycStatus.completedAt && (
                                       <div className="text-right">
-                                        <p className="text-xs text-gray-500">Completed</p>
-                                        <p className="text-xs text-gray-600">
+                                        <p className="text-sm text-gray-500">Completed</p>
+                                        <p className="text-sm text-gray-600">
                                           {new Date(kycStatus.completedAt).toLocaleDateString()}
                                         </p>
                                       </div>
@@ -3071,7 +2886,7 @@ export default function User() {
                                   {/* Unit Customer Status */}
                                   {kycStatus.hasUnitCustomer !== undefined && (
                                     <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
-                                      <label className="block text-sm font-medium text-gray-700 mb-1">Unit Customer</label>
+                                      <label className="block text-base font-medium text-gray-700 mb-1">Unit Customer</label>
                                       <p className="text-gray-900">
                                         {kycStatus.hasUnitCustomer ? (
                                           <span className="text-green-600 font-semibold">✓ Linked</span>
@@ -3080,10 +2895,10 @@ export default function User() {
                                         )}
                                       </p>
                                       {kycStatus.unitCustomerId && (
-                                        <p className="text-xs text-gray-600 mt-1 font-mono">ID: {kycStatus.unitCustomerId}</p>
+                                        <p className="text-sm text-gray-600 mt-1 font-mono">ID: {kycStatus.unitCustomerId}</p>
                                       )}
                                       {kycStatus.unitCustomer && typeof kycStatus.unitCustomer === 'object' && (
-                                        <div className="mt-2 space-y-1 text-xs text-gray-700">
+                                        <div className="mt-2 space-y-1 text-sm text-gray-700">
                                           {kycStatus.unitCustomer.type && (
                                             <p>Type: <span className="font-medium">{kycStatus.unitCustomer.type}</span></p>
                                           )}
@@ -3175,7 +2990,7 @@ export default function User() {
                                   {/* Profile Verification Details */}
                                   {kycStatus.profile && (
                                     <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
-                                      <label className="block text-sm font-medium text-gray-700 mb-2">Profile Verification</label>
+                                      <label className="block text-base font-medium text-gray-700 mb-2">Profile Verification</label>
                                       <div className="grid grid-cols-2 gap-2">
                                         {kycStatus.profile.hasDateOfBirth !== undefined && (
                                           <div className="flex items-center gap-2 text-sm">
@@ -3348,10 +3163,10 @@ export default function User() {
                           {/* Connected Accounts Summary */}
                           <div className="mt-4">
                             <div className="flex items-center justify-between p-4 bg-slate-50 border border-slate-200 rounded-lg mb-4">
-                              <div className="text-sm text-gray-600">
+                              <div className="text-base text-gray-600">
                                 {userPlaidLoading ? 'Loading accounts…' : `${userPlaidAccounts?.length || 0} bank account${(userPlaidAccounts?.length || 0) !== 1 ? 's' : ''} connected`}
                               </div>
-                              <div className="text-sm font-semibold text-gray-900">
+                              <div className="text-base font-semibold text-gray-900">
                                 Total Balance: ${(userPlaidTotal || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                               </div>
                             </div>
@@ -3376,7 +3191,7 @@ export default function User() {
                                             <div className="font-semibold text-gray-900 truncate">
                                               {account.institution_name || account.institution?.name || 'Bank'}
                                             </div>
-                                            <div className="text-sm text-gray-600 truncate">
+                                            <div className="text-base text-gray-600 truncate">
                                               {account.name || account.account_name || 'Account'}
                                             </div>
                                           </div>
@@ -3384,14 +3199,14 @@ export default function User() {
 
                                         <div className="grid grid-cols-2 gap-4 mt-3">
                                           <div>
-                                            <div className="text-xs text-gray-500 uppercase tracking-wide">Account Type</div>
-                                            <div className="text-sm font-medium text-gray-900 capitalize">
+                                            <div className="text-sm text-gray-500 uppercase tracking-wide">Account Type</div>
+                                            <div className="text-base font-medium text-gray-900 capitalize">
                                               {account.type || 'Unknown'} {account.subtype ? `• ${account.subtype}` : ''}
                                             </div>
                                           </div>
                                           <div>
-                                            <div className="text-xs text-gray-500 uppercase tracking-wide">Account Number</div>
-                                            <div className="text-sm font-medium text-gray-900">
+                                            <div className="text-sm text-gray-500 uppercase tracking-wide">Account Number</div>
+                                            <div className="text-base font-medium text-gray-900">
                                               {(() => {
                                                 const isNumeric = (str) => str && /^\d+$/.test(str.toString());
                                                 const extractLastFourDigits = (str) => {
@@ -3421,14 +3236,14 @@ export default function User() {
 
                                         <div className="grid grid-cols-2 gap-4 mt-3">
                                           <div>
-                                            <div className="text-xs text-gray-500 uppercase tracking-wide">Current Balance</div>
-                                            <div className="text-lg font-bold text-gray-900">
+                                            <div className="text-sm text-gray-500 uppercase tracking-wide">Current Balance</div>
+                                            <div className="text-xl font-bold text-gray-900">
                                               ${(account.balances?.current || account.current_balance || account.balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                                             </div>
                                           </div>
                                           <div>
-                                            <div className="text-xs text-gray-500 uppercase tracking-wide">Available Balance</div>
-                                            <div className="text-lg font-bold text-green-600">
+                                            <div className="text-sm text-gray-500 uppercase tracking-wide">Available Balance</div>
+                                            <div className="text-xl font-bold text-green-600">
                                               ${(account.balances?.available || account.available_balance || account.balance || 0).toLocaleString('en-US', { minimumFractionDigits: 2 })}
                                             </div>
                                           </div>
@@ -3436,10 +3251,10 @@ export default function User() {
 
                                         {account.is_active !== undefined && (
                                           <div className="mt-3">
-                                            <div className="text-xs text-gray-500 uppercase tracking-wide">Status</div>
+                                            <div className="text-sm text-gray-500 uppercase tracking-wide">Status</div>
                                             <div className="flex items-center gap-2">
                                               <div className={`w-2 h-2 rounded-full ${account.is_active ? 'bg-green-500' : 'bg-red-500'}`}></div>
-                                              <span className="text-sm font-medium text-gray-900">
+                                              <span className="text-base font-medium text-gray-900">
                                                 {account.is_active ? 'Active' : 'Inactive'}
                                               </span>
                                             </div>
@@ -3537,14 +3352,14 @@ export default function User() {
                                     <div className="flex items-start">
                                       <div className="flex-1 min-w-0">
                                         <div className="flex items-center justify-between gap-2 mb-0.5">
-                                          <div className="font-semibold text-gray-900 text-sm">{activity.title}</div>
-                                          <div className="text-xs text-gray-500 whitespace-nowrap">{activity.timestamp}</div>
+                                          <div className="font-semibold text-gray-900 text-base">{activity.title}</div>
+                                          <div className="text-sm text-gray-500 whitespace-nowrap">{activity.timestamp}</div>
                                         </div>
-                                        <div className="text-xs text-gray-600 mb-1.5">{activity.description}</div>
+                                        <div className="text-sm text-gray-600 mb-1.5">{activity.description}</div>
 
                                         {/* Additional Details - Compact inline format */}
                                         {activity.details && (
-                                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
+                                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                                             {Object.entries(activity.details).slice(0, 3).map(([key, value]) => (
                                               <span key={key} className="text-gray-600">
                                                 <span className="text-gray-500">{key.replace(/([A-Z])/g, ' $1').trim().split(' ')[0]}:</span> <span className="font-medium text-gray-900">{value}</span>
@@ -3555,7 +3370,7 @@ export default function User() {
 
                                         {/* Full Timestamp - Compact */}
                                         {activity.fullTimestamp && (
-                                          <div className="mt-1 text-xs text-gray-400 flex items-center gap-1">
+                                          <div className="mt-1 text-sm text-gray-400 flex items-center gap-1">
                                             <Calendar className="w-3 h-3" />
                                             <span>{activity.fullTimestamp}</span>
                                           </div>
@@ -3578,8 +3393,8 @@ export default function User() {
                           <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 cursor-pointer shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
                             <div className="flex items-center justify-between">
                               <div>
-                                <div className="font-semibold text-gray-900 text-sm">Last Login</div>
-                                <div className="text-xs text-gray-600 mt-1">
+                                <div className="font-semibold text-gray-900 text-base">Last Login</div>
+                                <div className="text-sm text-gray-600 mt-1">
                                   {user?.lastLogin ? new Date(user.lastLogin).toLocaleDateString('en-US', {
                                     year: 'numeric',
                                     month: 'numeric',
@@ -3602,8 +3417,8 @@ export default function User() {
                           <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 cursor-pointer shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
                             <div className="flex items-center justify-between">
                               <div>
-                                <div className="font-semibold text-gray-900 text-sm">Password</div>
-                                <div className="text-xs text-gray-600 mt-1">
+                                <div className="font-semibold text-gray-900 text-base">Password</div>
+                                <div className="text-sm text-gray-600 mt-1">
                                   {user?.passwordChangedAt ?
                                     `Last changed ${new Date(user.passwordChangedAt).toLocaleDateString('en-US', {
                                       year: 'numeric',
@@ -3622,7 +3437,7 @@ export default function User() {
                               </div>
                               <button
                                 onClick={() => setIsPasswordResetOpen(true)}
-                                className="px-3 py-1.5 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md text-xs font-medium"
+                                className="px-3 py-1.5 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-lg hover:from-purple-700 hover:to-purple-900 transition-all shadow-sm hover:shadow-md text-sm font-medium"
                               >
                                 Change Password
                               </button>
@@ -3633,8 +3448,8 @@ export default function User() {
                           <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 cursor-pointer shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
                             <div className="flex items-center">
                               <div className="flex-1">
-                                <div className="font-semibold text-gray-900 text-sm">Two-Factor Authentication</div>
-                                <div className="text-xs text-gray-500">Add an extra layer of security to your account</div>
+                                <div className="font-semibold text-gray-900 text-base">Two-Factor Authentication</div>
+                                <div className="text-sm text-gray-500">Add an extra layer of security to your account</div>
                               </div>
                               <button
                                 onClick={handleToggle2FA}
@@ -3659,14 +3474,14 @@ export default function User() {
                           <div className="bg-red-50 border border-red-200 rounded-xl p-3 cursor-pointer shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
                             <div className="flex items-center justify-between">
                               <div>
-                                <div className="font-semibold text-gray-900 text-sm">Delete Account</div>
-                                <div className="text-xs text-gray-600 mt-1">
+                                <div className="font-semibold text-gray-900 text-base">Delete Account</div>
+                                <div className="text-sm text-gray-600 mt-1">
                                   Permanently delete your account and all associated data
                                 </div>
                               </div>
                               <button
                                 onClick={() => setIsDeleteAccountOpen(true)}
-                                className="px-3 py-1.5 bg-gradient-to-r from-red-600 to-red-800 text-white rounded-lg hover:from-red-700 hover:to-red-900 transition-all shadow-sm hover:shadow-md text-xs font-medium"
+                                className="px-3 py-1.5 bg-gradient-to-r from-red-600 to-red-800 text-white rounded-lg hover:from-red-700 hover:to-red-900 transition-all shadow-sm hover:shadow-md text-sm font-medium"
                               >
                                 Delete Account
                               </button>
@@ -3690,20 +3505,20 @@ export default function User() {
                         >
                           <div className="mb-4">
                             <h3 className="text-base font-bold text-gray-900 mb-1">Subscription</h3>
-                            <p className="text-xs text-gray-500">Manage your subscription plan</p>
+                            <p className="text-sm text-gray-500">Manage your subscription plan</p>
                           </div>
 
                           <div className="bg-slate-50 border border-slate-200 rounded-lg p-4 mb-4 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
                             <div className="flex items-center justify-between mb-3">
                               <div>
-                                <div className="text-xs text-gray-500 mb-1">Current Plan</div>
+                                <div className="text-sm text-gray-500 mb-1">Current Plan</div>
                                 <div className="text-xl font-bold text-gray-900 capitalize">
                                   {(user?.subscriptionTier || user?.subscription_tier || 'Free').charAt(0).toUpperCase() + (user?.subscriptionTier || user?.subscription_tier || 'Free').slice(1)}
                                 </div>
                               </div>
                               <div className="text-right">
-                                <div className="text-xs text-gray-500 mb-1">Status</div>
-                                <div className={`text-sm font-semibold ${(user?.subscriptionTier || user?.subscription_tier) === 'free' || !(user?.subscriptionTier || user?.subscription_tier)
+                                <div className="text-sm text-gray-500 mb-1">Status</div>
+                                <div className={`text-base font-semibold ${(user?.subscriptionTier || user?.subscription_tier) === 'free' || !(user?.subscriptionTier || user?.subscription_tier)
                                   ? 'text-gray-600'
                                   : 'text-green-600'
                                   }`}>
@@ -3716,8 +3531,8 @@ export default function User() {
 
                             {(user?.subscriptionExpiresAt || user?.subscription_expires_at) && (
                               <div className="mt-3 pt-3 border-t border-purple-200">
-                                <div className="text-xs text-gray-500 mb-1">Expires</div>
-                                <div className="text-sm font-medium text-gray-900">
+                                <div className="text-sm text-gray-500 mb-1">Expires</div>
+                                <div className="text-base font-medium text-gray-900">
                                   {new Date(user.subscriptionExpiresAt || user.subscription_expires_at).toLocaleDateString('en-US', {
                                     year: 'numeric',
                                     month: 'long',
@@ -3729,34 +3544,34 @@ export default function User() {
 
                             {!(user?.subscriptionTier || user?.subscription_tier) || (user?.subscriptionTier || user?.subscription_tier) === 'free' ? (
                               <div className="mt-3 pt-3 border-t border-purple-200">
-                                <div className="text-xs text-gray-500 mb-1">Expires</div>
-                                <div className="text-sm font-medium text-gray-900">Never</div>
+                                <div className="text-sm text-gray-500 mb-1">Expires</div>
+                                <div className="text-base font-medium text-gray-900">Never</div>
                               </div>
                             ) : null}
                           </div>
 
                           {(user?.subscriptionId || user?.subscription_id) && (
                             <div className="mb-4 p-3 bg-slate-50 border border-slate-200 rounded-lg shadow-sm hover:shadow-md transition-all duration-300">
-                              <div className="text-xs text-gray-500 mb-1">Subscription ID</div>
-                              <div className="text-sm font-mono text-gray-900">{user.subscriptionId || user.subscription_id}</div>
+                              <div className="text-sm text-gray-500 mb-1">Subscription ID</div>
+                              <div className="text-base font-mono text-gray-900">{user.subscriptionId || user.subscription_id}</div>
                             </div>
                           )}
 
                           {(user?.stripeCustomerId || user?.stripe_customer_id) && (
                             <div className="mb-4 p-3 bg-slate-50 border border-slate-200 rounded-xl shadow-sm hover:shadow-md transition-all duration-300">
-                              <div className="text-xs text-gray-500 mb-1">Stripe Customer ID</div>
-                              <div className="text-sm font-mono text-gray-900">{user.stripeCustomerId || user.stripe_customer_id}</div>
+                              <div className="text-sm text-gray-500 mb-1">Stripe Customer ID</div>
+                              <div className="text-base font-mono text-gray-900">{user.stripeCustomerId || user.stripe_customer_id}</div>
                             </div>
                           )}
 
                           {((user?.subscriptionTier || user?.subscription_tier) === 'free' || !(user?.subscriptionTier || user?.subscription_tier)) && (
                             <>
-                              <p className="text-sm text-gray-600 mb-4">
+                              <p className="text-base text-gray-600 mb-4">
                                 Upgrade to unlock AI autopilot, unlimited buckets, and premium features.
                               </p>
                               <button
                                 onClick={() => window.location.href = '/pricing'}
-                                className="w-full bg-gradient-to-r from-purple-600 to-purple-800 text-white font-semibold py-2.5 px-6 rounded-xl hover:from-purple-700 hover:to-purple-900 transition-all shadow-lg hover:shadow-xl text-sm"
+                                className="w-full bg-gradient-to-r from-purple-600 to-purple-800 text-white font-semibold py-2.5 px-6 rounded-xl hover:from-purple-700 hover:to-purple-900 transition-all shadow-lg hover:shadow-xl text-base"
                               >
                                 Upgrade Plan
                               </button>
@@ -3771,7 +3586,7 @@ export default function User() {
                               >
                                 Manage Subscription
                               </button>
-                              <p className="text-xs text-gray-500 text-center">
+                              <p className="text-sm text-gray-500 text-center">
                                 Visit the pricing page to manage or cancel your subscription
                               </p>
                             </div>
@@ -3831,7 +3646,7 @@ export default function User() {
                 {/* Main Content Area */}
                 <div className="flex-1 p-6 overflow-y-auto">
                   <div className="flex items-center justify-between mb-6">
-                    <h2 className="text-2xl font-bold text-gray-900">User Details</h2>
+                    <h2 className="text-[20px] font-bold text-black">User Details</h2>
                     <button
                       onClick={() => setOpenUserDetailsModal(false)}
                       className="text-gray-400 hover:text-gray-600 transition-colors"

@@ -144,7 +144,7 @@ const FinancialHealthScoreHub = ({ score, healthLevel }) => {
 
           {/* Center Display */}
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-            <p className="text-[11px] font-bold text-slate-500 uppercase tracking-[0.12em] mb-1.5 leading-tight">
+            <p className="text-[11px] font-black text-slate-500 uppercase tracking-widest mb-1.5 leading-tight">
               FINANCIAL HEALTH<br />SCORE
             </p>
             <span className="text-[76px] font-black text-[#1e293b] leading-none mb-1.5">
@@ -301,10 +301,10 @@ const SavingsRateCard = ({ rate = 0 }) => (
   </Card>
 );
 
-const FocusCard = ({ type = 1 }) => (
+const FocusCard = ({ type = 1, title = "This Week's Priority" }) => (
   <Card className="border-0 shadow-xl bg-white rounded-2xl p-4 pb-6 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl cursor-pointer">
     <div className="flex items-center gap-3 mb-3">
-      <span className="font-extrabold text-[19px] text-[#111827]">Focus for This Week</span>
+      <span className="font-extrabold text-[19px] text-[#111827]">{title}</span>
     </div>
 
     <div className="flex-1 space-y-3">
@@ -449,15 +449,12 @@ const CategoryPieChart = ({ transactions }) => {
   const total = categoryData.reduce((sum, item) => sum + item.value, 0);
 
   return (
-    <div className="relative rounded-2xl h-full overflow-hidden border border-white/20 shadow-2xl bg-white/10 backdrop-blur-2xl">
+    <div className="relative rounded-2xl h-full overflow-hidden border border-slate-200 shadow-xl bg-white">
       {/* 1. Vibrant Backdrop (Gradient Blobs) */}
-      <div className="absolute top-[-20%] left-[-20%] w-[80%] h-[80%] rounded-full bg-purple-500/30 blur-[80px]" />
-      <div className="absolute bottom-[-20%] right-[-20%] w-[80%] h-[80%] rounded-full bg-blue-500/30 blur-[80px]" />
-      <div className="absolute top-[20%] right-[10%] w-[40%] h-[40%] rounded-full bg-pink-500/30 blur-[60px]" />
+      <div className="absolute -top-12 -right-12 w-48 h-48 bg-slate-50 rounded-full blur-3xl opacity-50 z-0" />
+      <div className="absolute -bottom-12 -left-12 w-48 h-48 bg-slate-50 rounded-full blur-3xl opacity-50 z-0" />
 
       {/* 2. Frosted Glass Texture (Noise/Sheen) */}
-      <div className="absolute inset-0 bg-white/5" />
-      <div className="absolute inset-0 bg-gradient-to-br from-white/20 to-transparent pointer-events-none" />
 
       <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
         <CardHeader className="pl-4 pr-6 pb-2 pt-6">
@@ -504,13 +501,13 @@ const CategoryPieChart = ({ transactions }) => {
                       data={categoryData}
                       cx="50%"
                       cy="50%"
-                      innerRadius={60}
-                      outerRadius={80}
-                      paddingAngle={4}
+                      innerRadius={72}
+                      outerRadius={92}
+                      paddingAngle={5}
                       labelLine={false}
                       label={({ cx, cy, midAngle, innerRadius, outerRadius, percent, index }) => {
                         const RADIAN = Math.PI / 180;
-                        const radius = outerRadius + 10;
+                        const radius = outerRadius + 18;
                         const x = cx + radius * Math.cos(-midAngle * RADIAN);
                         const y = cy + radius * Math.sin(-midAngle * RADIAN);
 
@@ -556,6 +553,8 @@ const CategoryPieChart = ({ transactions }) => {
                     />
                   </PieChart>
                 </ResponsiveContainer>
+
+                {/* Total text removed as requested */}
               </div>
 
               <div className="mt-4 mx-2 bg-white/95 rounded-xl p-5 shadow-xl border border-white/20">
@@ -4325,7 +4324,7 @@ export default function AnalyticsV2() {
                     {/* Column 1: Primary Insights (Left) */}
                     <div className="space-y-6 flex flex-col">
                       <SpendingPaceCard trend={12} daysRemaining={7} />
-                      <FocusCard type={1} />
+                      <FocusCard type={1} title="Strategic Focus" />
                     </div>
 
                     {/* Column 2: Secondary Insights (Right) */}

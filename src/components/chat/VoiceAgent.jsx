@@ -312,6 +312,7 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
                     playAudioQueue();
                 }
                 setIsSpeaking(true);
+                setIsListening(false);
                 // Eyes look up with a slight roll while the assistant speaks
                 setEyeState({ dx: 1.5, dy: -3, roll: 8 });
                 try { window.dispatchEvent(new CustomEvent('voice-state', { detail: { speaking: true, listening: false } })); } catch { }
@@ -319,6 +320,7 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
 
             case 'audio.done':
                 setIsSpeaking(false);
+                setIsListening(true);
                 // Return to listening look
                 setEyeState({ dx: -1, dy: 2.5, roll: -6 });
                 try { window.dispatchEvent(new CustomEvent('voice-state', { detail: { speaking: false, listening: true } })); } catch { }
@@ -643,28 +645,6 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
                     </div>
 
                     <div className="flex items-center gap-3">
-                        <AnimatePresence>
-                            {isConnected && (
-                                <motion.div
-                                    initial={{ scale: 0, opacity: 0 }}
-                                    animate={{ scale: 1, opacity: 1 }}
-                                    exit={{ scale: 0, opacity: 0 }}
-                                    className="flex items-center gap-2 px-3 py-1.5 bg-green-100 text-green-700 rounded-full text-sm font-medium"
-                                >
-                                    <motion.div
-                                        animate={{ scale: [1, 1.2, 1] }}
-                                        transition={{
-                                            duration: 1.5,
-                                            repeat: Infinity,
-                                            ease: "easeInOut"
-                                        }}
-                                    >
-                                        <Activity className="w-4 h-4" />
-                                    </motion.div>
-                                    Connected
-                                </motion.div>
-                            )}
-                        </AnimatePresence>
 
                         <motion.button
                             whileHover={{ scale: 1.1, rotate: 90 }}
@@ -720,13 +700,13 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
                         className="text-center mt-4"
                     >
                         <p className="text-lg font-semibold text-gray-800 mb-1">
-                            {isListening ? 'Listening...' :
-                                isSpeaking ? 'Speaking...' :
+                            {isSpeaking ? 'Speaking...' :
+                                isListening ? 'Listening...' :
                                     isConnected ? 'Ready to chat' : 'Not connected'}
                         </p>
                         <p className="text-sm text-gray-600">
-                            {isListening ? 'Speak naturally into your microphone' :
-                                isSpeaking ? 'AI is responding to your message' :
+                            {isSpeaking ? 'AI is responding to your message' :
+                                isListening ? 'Speak naturally into your microphone' :
                                     isConnected ? 'Click the microphone to start talking' : 'Click connect to start'}
                         </p>
                     </motion.div>
@@ -857,15 +837,6 @@ const VoiceAgent = ({ isOpen, onClose, userId, conversationId = null, sessionId 
                         ))}
                     </div>
 
-                    {/* Speaking Indicator */}
-                    {isSpeaking && (
-                        <div className="flex items-center justify-center gap-2 mt-4 text-blue-600">
-                            <Volume2 className="w-5 h-5 animate-pulse" />
-                            <span className="text-sm">Speaking...</span>
-                        </div>
-                    )}
-
-                    {/* Listening indicator intentionally removed per design request */}
                 </div>
 
                 {/* Controls */}

@@ -2310,25 +2310,29 @@ export default function BudgetDashboard() {
             <Card className="relative z-10 bg-transparent border-0 shadow-none h-full">
               <CardContent className="px-6 pt-4 pb-5 flex flex-col h-full">
                 {/* Header */}
-                <div className="flex items-center justify-between mb-3 flex-shrink-0">
+                <div className="flex items-center justify-between mb-6 flex-shrink-0">
                   <div className="text-slate-900 text-[18.5px] font-black tracking-tight">Budget Categories</div>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      className="relative bg-slate-50 border-slate-200 text-slate-900 hover:bg-slate-100 hover:border-slate-300 transition-all rounded-md px-3 py-1.5 text-xs font-black tracking-tighter shadow-none flex items-center gap-2 group overflow-hidden"
+                      onClick={() => {
+                        setAiRecommendations(null);
+                        setShowAIModal(true);
+                      }}
+                    >
+                      <div className="absolute inset-0 bg-gradient-to-r from-indigo-500/5 to-purple-500/5 opacity-0 group-hover:opacity-100 transition-opacity" />
+                      <span className="relative z-10">Create Budget</span>
+                    </Button>
+                    <Button
+                      className="bg-slate-50 hover:bg-slate-100 text-slate-900 border border-slate-200 rounded-md px-3 py-1.5 text-xs font-black tracking-tighter shadow-none transition-all active:scale-95 flex items-center gap-2"
+                      onClick={() => setShowBudgetModal(true)}
+                    >
+                      <span>Edit Budget</span>
+                    </Button>
+                  </div>
                 </div>
 
-                {/* Buttons Section - Top Spending Categories and Category Breakdown */}
-                <div className="flex gap-4 mb-3 flex-shrink-0">
-                  <button
-                    onClick={() => setShowTopSpendingModal(true)}
-                    className="relative px-4 py-3 rounded-md text-sm font-black text-slate-900 flex items-center gap-2 flex-1 justify-center transition-all bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 active:bg-slate-200 tracking-tighter"
-                  >
-                    <span>Budget vs Actual</span>
-                  </button>
-                  <button
-                    onClick={() => setShowCategoryBreakdownModal(true)}
-                    className="relative px-4 py-3 rounded-md text-sm font-black text-slate-900 flex items-center gap-2 flex-1 justify-center transition-all bg-slate-50 border border-slate-200 hover:bg-slate-100 hover:border-slate-300 active:bg-slate-200 tracking-tighter"
-                  >
-                    <span>Breakdown</span>
-                  </button>
-                </div>
 
                 {/* Budget Categories List - Two Column Grid with Scrollable */}
                 <style dangerouslySetInnerHTML={{
@@ -2364,7 +2368,7 @@ export default function BudgetDashboard() {
                 <div
                   className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4 overflow-y-auto pr-2 budget-categories-scroll flex-grow"
                   style={{
-                    maxHeight: '320px',
+                    maxHeight: '420px',
                     scrollbarWidth: 'thin',
                     scrollbarColor: '#CBD5E1 transparent',
                   }}
@@ -2378,21 +2382,20 @@ export default function BudgetDashboard() {
                         const budgetFormatted = cat.budget > 0 ? formatCurrency(cat.budget) : '$0';
                         const percentageText = cat.budget > 0 ? Math.round((cat.spent / cat.budget) * 100) : 0;
                         const isDiscretionary = cat.categoryType === 'discretionary';
+                        const colors = ['bg-indigo-500', 'bg-emerald-500', 'bg-amber-500', 'bg-rose-500', 'bg-sky-500', 'bg-purple-500'];
+                        const colorClass = colors[index % colors.length];
 
                         return (
-                          <div key={index} className="bg-white px-4 py-2 rounded-md border border-slate-200 shadow-sm transition-all hover:scale-[1.01]">
+                          <div key={index} className="relative bg-white pl-5 pr-4 py-4 rounded-xl border border-slate-200 shadow-sm transition-all hover:scale-[1.01] overflow-hidden">
+                            <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${colorClass}`} />
                             <div className="flex items-center justify-between mb-2">
                               <div className="flex items-center gap-2">
-                                <span className="text-sm font-black text-slate-900 tracking-tight">{cat.name}</span>
-                                {isDiscretionary ? (
+                                <span className="text-[15px] font-black text-slate-900 tracking-tight">{cat.name}</span>
+                                {isDiscretionary && (
                                   <span className="text-sm px-2 py-0.5 bg-purple-500/10 text-purple-700 rounded-full font-black tracking-tighter">Discretionary</span>
-                                ) : cat.categoryType === 'ai-recommended' ? (
-                                  <span className="text-sm px-2 py-0.5 bg-indigo-500/10 text-indigo-700 rounded-full font-black tracking-tighter">AI Rec</span>
-                                ) : (
-                                  <span className="text-sm px-2 py-0.5 bg-blue-500/10 text-blue-700 rounded-full font-black tracking-tighter">Smart</span>
                                 )}
                               </div>
-                              <span className="text-sm font-black text-slate-900">{cat.percentage}%</span>
+                              <span className="text-[15px] font-black text-slate-900">{cat.percentage}%</span>
                             </div>
                             <div className="text-sm font-black text-slate-500 mb-2">
                               {spentFormatted} <span className="text-slate-300">/</span> {budgetFormatted} <span className="text-slate-400 font-medium opacity-60 ml-1">({percentageText}%)</span>
@@ -2418,33 +2421,32 @@ export default function BudgetDashboard() {
                         const percentageText = cat.budget > 0 ? Math.round((cat.spent / cat.budget) * 100) : 0;
                         const isDiscretionary = cat.categoryType === 'discretionary';
                         const isLaptop = cat.name.toLowerCase().includes('laptop') || cat.name.toLowerCase().includes('computer');
+                        const colors = ['bg-indigo-500', 'bg-emerald-500', 'bg-amber-500', 'bg-rose-500', 'bg-sky-500', 'bg-purple-500'];
+                        const colorClass = colors[(index + (budgetCategoriesData.allDashBudges?.length || 0)) % colors.length];
 
                         return (
-                          <div key={index} className="bg-white px-4 py-2 rounded-md border border-slate-200 shadow-sm transition-all hover:scale-[1.01]">
+                          <div key={index} className="relative bg-white pl-5 pr-4 py-4 rounded-xl border border-slate-200 shadow-sm transition-all hover:scale-[1.01] overflow-hidden">
+                            <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${colorClass}`} />
                             <div className="flex items-center justify-between mb-2">
                               <div className="flex items-center gap-2">
                                 {isLaptop ? (
                                   <>
                                     <Laptop className="w-4 h-4 text-pink-500" />
                                     <div className="flex flex-col">
-                                      <span className="text-sm font-black text-slate-900 tracking-tight">{cat.name}</span>
+                                      <span className="text-[15px] font-black text-slate-900 tracking-tight">{cat.name}</span>
                                       <span className="text-sm font-black text-slate-400 tracking-widest">Laptop Fund</span>
                                     </div>
                                   </>
                                 ) : (
                                   <>
-                                    <span className="text-sm font-black text-slate-900 tracking-tight">{cat.name}</span>
-                                    {isDiscretionary ? (
+                                    <span className="text-[15px] font-black text-slate-900 tracking-tight">{cat.name}</span>
+                                    {isDiscretionary && (
                                       <span className="text-sm px-2 py-0.5 bg-purple-500/10 text-purple-700 rounded-full font-black tracking-tighter">Discretionary</span>
-                                    ) : cat.categoryType === 'ai-recommended' ? (
-                                      <span className="text-sm px-2 py-0.5 bg-indigo-500/10 text-indigo-700 rounded-full font-black tracking-tighter">AI Rec</span>
-                                    ) : (
-                                      <span className="text-sm px-2 py-0.5 bg-blue-500/10 text-blue-700 rounded-full font-black tracking-tighter">Smart</span>
                                     )}
                                   </>
                                 )}
                               </div>
-                              <span className="text-sm font-black text-slate-900">{cat.percentage}%</span>
+                              <span className="text-[15px] font-black text-slate-900">{cat.percentage}%</span>
                             </div>
                             {isLaptop ? (
                               <>
@@ -2485,26 +2487,6 @@ export default function BudgetDashboard() {
                   )}
                 </div>
 
-                {/* Action Buttons Section */}
-                <div className="flex justify-end mt-auto pt-8 gap-4">
-                  <Button
-                    variant="outline"
-                    className="relative bg-slate-50 border-slate-200 text-slate-900 hover:bg-slate-100 hover:border-slate-300 transition-all rounded-md px-6 py-2.5 text-sm font-black tracking-tighter shadow-none flex items-center gap-2 group overflow-hidden"
-                    onClick={() => {
-                      setAiRecommendations(null);
-                      setShowAIModal(true);
-                    }}
-                  >
-                    <div className="absolute inset-0 bg-gradient-to-r from-indigo-500/5 to-purple-500/5 opacity-0 group-hover:opacity-100 transition-opacity" />
-                    <span className="relative z-10">Insights</span>
-                  </Button>
-                  <Button
-                    className="bg-slate-50 hover:bg-slate-100 text-slate-900 border border-slate-200 rounded-md px-8 py-2.5 text-sm font-black tracking-tighter shadow-none transition-all active:scale-95 flex items-center gap-2"
-                    onClick={() => setShowBudgetModal(true)}
-                  >
-                    <span>Create Budget</span>
-                  </Button>
-                </div>
               </CardContent>
             </Card>
           </motion.div>
@@ -2715,9 +2697,9 @@ export default function BudgetDashboard() {
                 <CardTitle className="text-slate-900 text-[18.5px] font-black tracking-tight mb-1">Monthly Budget Overview</CardTitle>
               </CardHeader>
               <CardContent className="space-y-2 pt-1 pb-0" style={{ position: 'relative', zIndex: 20 }}>
-                <div className="grid grid-cols-2 gap-8 h-full" style={{ position: 'relative', zIndex: 20 }}>
+                <div className="grid grid-cols-3 gap-8 h-full" style={{ position: 'relative', zIndex: 20 }}>
                   {/* Left: Pie Chart with Categories */}
-                  <div className="flex flex-col items-center gap-2">
+                  <div className="col-span-2 flex flex-col items-center gap-2">
                     {/* Pie Chart */}
                     <div className="flex-shrink-0 relative -mt-2">
                       {monthlyOverviewDonutData.length > 0 ? (
@@ -2869,7 +2851,7 @@ export default function BudgetDashboard() {
                     </div>
 
                     {/* Category names below the chart */}
-                    <div className="w-full grid grid-cols-2 gap-x-4 gap-y-2 pt-2">
+                    <div className="w-full grid grid-cols-3 gap-x-4 gap-y-2 pt-2">
                       {monthlyOverviewDonutData.map((item, index) => {
                         return (
                           <div
@@ -2884,7 +2866,7 @@ export default function BudgetDashboard() {
                               }}
                             />
                             {/* Category name */}
-                            <span className="text-sm font-black text-slate-500 tracking-tighter leading-none truncate">
+                            <span className="text-sm font-black text-slate-500 tracking-tighter leading-none w-20 whitespace-normal block text-left">
                               {item.label}
                             </span>
                           </div>
