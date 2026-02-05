@@ -149,7 +149,7 @@ const CashFlowKPIStripNew = ({ forecastData }) => {
     if (!normalizedForecastPoints.length) {
       if (!forecastData) return 0;
       const period = (forecastData.period || "monthly").toLowerCase();
-      const days = period === "weekly" ? 7 : period === "yearly" ? 365 : 30;
+      const days = period === "weekly" ? 7 : period === "yearly" ? 365 : period === "half-yearly" ? 180 : 30;
       const income = Number(
         summary.totalIncome ?? forecastData.incomePrediction ?? 0
       );
@@ -293,47 +293,39 @@ const HeroCashFlowChart = ({ forecastData }) => {
     // Filter and process points based on period
     const getProcessedPoints = () => {
       if (!points.length) return [];
-
       const now = new Date();
-      // Ensure we're comparing dates correctly (ignoring time for start dates)
       const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 
-      // 1. Filter/Slice points based on selected period
-      // We use slicing to ensure we always show data if available, avoiding strict date filtering issues
-      let filtered = [...points];
+      const isWeekly = forecastData?.period === 'weekly';
+      const isMonthly = forecastData?.period === 'monthly';
+      const isHalfYearly = forecastData?.period === 'half-yearly';
+      const isYearly = forecastData?.period === 'yearly';
 
-      if (forecastData?.period === 'weekly') {
-        // Show next 7 data points (Days)
-        filtered = filtered.slice(0, 7);
-      } else if (forecastData?.period === 'monthly') {
-        // Show next 30 data points (Days)
-        filtered = filtered.slice(0, 30);
-      } else if (forecastData?.period === 'half-yearly') {
-        // Show next 6 data points (Months)
-        filtered = filtered.slice(0, 6);
-      } else if (forecastData?.period === 'yearly') {
-        // Show next 12 data points (Months)
-        filtered = filtered.slice(0, 12);
-      }
+      // 1. Filter points to only include from today onwards
+      let filtered = points.filter(p => {
+        if (!p.date) return true;
+        const d = new Date(p.date);
+        return d >= today;
+      });
 
       // 2. Map metadata
       return filtered.map((p, idx) => {
         const dateObj = p.date ? new Date(p.date) : new Date();
         let xKey, label, monthLabel;
 
-        if (forecastData?.period === 'weekly') {
+        if (isWeekly) {
           xKey = format(dateObj, 'yyyy-MM-dd');
-          label = format(dateObj, 'EEEE, MMM d'); // Monday, Jan 12
-          monthLabel = format(dateObj, 'EEE'); // Axis: Mon
-        } else if (forecastData?.period === 'monthly') {
+          label = format(dateObj, 'EEEE, MMM d');
+          monthLabel = format(dateObj, 'MMM d');
+        } else if (isMonthly) {
           xKey = format(dateObj, 'yyyy-MM-dd');
-          label = format(dateObj, 'MMM d, yyyy'); // Jan 12, 2026
-          monthLabel = format(dateObj, 'd'); // Axis: 12
+          label = format(dateObj, 'MMM d, yyyy');
+          monthLabel = format(dateObj, 'MMM d');
         } else {
           // Half-Yearly / Yearly
           xKey = format(dateObj, 'yyyy-MM');
-          label = format(dateObj, 'MMMM yyyy'); // January 2026
-          monthLabel = format(dateObj, 'MMM'); // Axis: Jan
+          label = format(dateObj, 'MMMM yyyy');
+          monthLabel = format(dateObj, 'MMM yyyy');
         }
 
         return {
@@ -442,14 +434,32 @@ const HeroCashFlowChart = ({ forecastData }) => {
       });
     }
 
-    // Show month ticks only when month changes (skip crossing points)
+    // Show month ticks based on period resolution
+    const isYearlyOrHalf = forecastData?.period === 'yearly' || forecastData?.period === 'half-yearly';
+    const isMonthly = forecastData?.period === 'monthly';
+    const isWeekly = forecastData?.period === 'weekly';
+
     let lastMonthKey = null;
-    withCrossings.forEach((d) => {
+    let tickCounter = 0;
+
+    withCrossings.forEach((d, idx) => {
       if (d.isCross) return;
-      if (d.monthKey && d.monthKey !== lastMonthKey) {
+
+      if (isYearlyOrHalf) {
+        // Show every month
         d.showMonthTick = true;
-        lastMonthKey = d.monthKey;
+      } else if (isMonthly) {
+        // Show every 5th day or month change
+        if (tickCounter % 5 === 0 || (d.monthKey && d.monthKey !== lastMonthKey)) {
+          d.showMonthTick = true;
+        }
+        tickCounter++;
+      } else if (isWeekly) {
+        // Show every day
+        d.showMonthTick = true;
       }
+
+      if (d.monthKey) lastMonthKey = d.monthKey;
     });
 
     return withCrossings;
@@ -1212,7 +1222,7 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
             Savings & Goals
           </CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4 px-5 pb-5">
+        <CardContent className="flex flex-col h-full space-y-6 px-5 pb-2">
           {/* Savings Section */}
           <div className="space-y-2 bg-white/60 backdrop-blur-md rounded-2xl p-4 border border-white/40 shadow-sm">
             <div className="flex items-center justify-between mb-4">
@@ -1229,7 +1239,7 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
           </div>
 
           {/* Predictive Velocity Section */}
-          <div className="space-y-4">
+          <div className="flex flex-col flex-1 space-y-4">
             <div className="flex flex-col gap-0.5 mb-2 px-1">
               <span className="text-sm font-black text-slate-900 tracking-tight">
                 Cash Flow Velocity
@@ -1426,14 +1436,14 @@ const GoalsAndSavings = ({ goals, transactions, forecastData, bills, loading }) 
             {/* Spacer div for spacing after graph */}
             <div style={{ height: '0' }}></div>
 
-            <div className="text-sm font-black text-slate-500 tracking-tight -mt-4 px-1">
+            <div className="text-sm font-black text-slate-500 tracking-tight mt-2 px-1">
               {last30DaysMessage}
             </div>
 
             {/* Set a Goal Button */}
             <button
               onClick={() => navigate('/goals')}
-              className="w-full py-1 px-4 bg-white hover:bg-slate-50 text-slate-900 font-black text-[16px] rounded-2xl transition-all tracking-tight shadow-sm border border-slate-200 active:scale-[0.98] mt-12 mb-2"
+              className="w-full py-1 px-4 bg-white hover:bg-slate-50 text-slate-900 font-black text-[16px] rounded-2xl transition-all tracking-tight shadow-sm border border-slate-200 active:scale-[0.98] mt-auto mb-0"
             >
               Set a Goal
             </button>
@@ -1746,7 +1756,7 @@ const CategoryBreakdown = ({ transactions = [], forecastData, bills = [] }) => {
         {/* Fixed vs Flexible Spend This Month */}
         {categoryData.totalExpenses > 0 && (
           <div className="pt-2 border-t border-white/40">
-            <div className="mb-4 text-sm font-black text-slate-900 tracking-tight px-1">
+            <div className="mb-6 text-sm font-black text-slate-900 tracking-tight px-1">
               Spending Mix This Month
             </div>
             <div className="space-y-3">
@@ -2318,7 +2328,10 @@ export default function NewCashFlow() {
   // Inject the *selected* period UI state into data so Chart knows how to filter
   const forecastData = useMemo(() => {
     if (!rawForecastData) return null;
-    return { ...rawForecastData, period: forecastPeriod };
+    const periods = rawForecastData.periods || {};
+    // Try to get resolution-specific data first, then fall back to root
+    const dataForPeriod = periods[forecastPeriod] || rawForecastData;
+    return { ...dataForPeriod, period: forecastPeriod };
   }, [rawForecastData, forecastPeriod]);
 
   // Loading state management
@@ -2328,7 +2341,8 @@ export default function NewCashFlow() {
 
   // Define dropdown options
   const dropdownOptions = useMemo(() => [
-    { value: 'half-yearly', label: 'Half-Yearly' },
+    { value: 'weekly', label: 'Weekly' },
+    { value: 'monthly', label: 'Monthly' },
     { value: 'yearly', label: 'Yearly' }
   ], []);
 

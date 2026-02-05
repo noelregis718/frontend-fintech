@@ -285,10 +285,14 @@ function Bills() {
         return false;
       }
 
-      // Filter by allowed categories only (utilities and other essential bills)
+      // Filter by allowed categories for Plaid bills, but allow ALL manually created bills
+      const isPersisted = bill.isPersisted;
       const billCategory = (bill.category || 'others').toLowerCase();
       const isAllowedCategory = ALLOWED_BILL_CATEGORIES.includes(billCategory);
-      if (!isAllowedCategory) {
+
+      // If it's a Plaid bill (not persisted), enforce strict category filtering
+      // If it's a manual bill (persisted), show it regardless of category
+      if (!isPersisted && !isAllowedCategory) {
         console.log('🚫 Bill excluded (not in allowed categories):', bill.name, 'category:', billCategory);
         return false;
       }
@@ -1579,8 +1583,8 @@ function Bills() {
       return {
         id: hasRealId ? (raw.id || raw.bill_id || raw._id) : `${idx}`,
         isPersisted: hasRealId,
-        name: raw.name || raw.merchant || raw.vendor || raw.description || 'Bill',
-        vendor: raw.vendor || raw.merchant || raw.name || '',
+        name: raw.name || raw.billName || raw.title || raw.merchant || raw.vendor || raw.description || 'Bill',
+        vendor: raw.vendor || raw.merchant || raw.name || raw.billName || '',
         amount,
         dueDate: due ? new Date(due).toISOString() : null,
         nextDueDate: raw.nextDueDate || raw.next_due_date || null,
@@ -2214,6 +2218,11 @@ function Bills() {
       });
       setFormError('');
       toast.success('Bill created successfully');
+
+      // Refresh all data to show the new bill
+      await refetch();
+      fetchSummaryData();
+      fetchUpcomingBills(upcomingDays);
     } catch (error) {
       console.error("Error creating bill:", error);
       setFormError('Failed to create bill. Please try again.');
@@ -3191,7 +3200,9 @@ function Bills() {
                                 <div className="flex items-start justify-between mb-4">
                                   <div>
                                     <h3 className="font-semibold text-gray-900">{bill.name}</h3>
-                                    <p className="text-sm text-gray-500">{bill.vendor}</p>
+                                    {bill.vendor && bill.vendor !== bill.name && (
+                                      <p className="text-sm text-gray-500">{bill.vendor}</p>
+                                    )}
                                   </div>
                                   <Badge
                                     variant={getEffectiveStatus(bill) === 'paid' ? 'default' : 'secondary'}

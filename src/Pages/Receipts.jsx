@@ -108,12 +108,12 @@ const UnifiedReceiptSearch = ({ onSearchResults }) => {
             <Button
               onClick={handleSearch}
               disabled={isSearching}
-              className="bg-white hover:bg-slate-50 text-slate-900 border border-slate-200 h-11 px-6 rounded-md font-black uppercase text-[10px] tracking-widest transition-all shadow-lg hover:shadow-indigo-500/10 active:scale-95"
+              className="bg-white hover:bg-slate-50 text-slate-900 border border-slate-200 h-11 px-6 rounded-md font-bold text-[13px] tracking-tight transition-all shadow-lg hover:shadow-indigo-500/10 active:scale-95"
             >
               {isSearching ? (
                 <Loader2 className="w-4 h-4 mr-2 animate-spin" />
               ) : null}
-              {isSearching ? 'Searching' : 'Search'}
+              {isSearching ? 'Search' : 'Search'}
             </Button>
           </div>
         </CardContent>
@@ -230,7 +230,7 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
         <CardContent className="p-0">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
             {/* Total Receipts */}
-            <div className="p-4 rounded-lg bg-white border border-gray-200 shadow-sm transition-all duration-300 hover:shadow-md">
+            <div className="p-4 rounded-lg bg-white border border-gray-200 shadow-md transition-all duration-300 hover:shadow-lg">
               <div className="flex items-start justify-between">
                 <div className="space-y-1">
                   <p className="text-sm font-medium text-slate-500">Total File Count</p>
@@ -240,7 +240,7 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
             </div>
 
             {/* Total Amount */}
-            <div className="p-4 rounded-lg bg-white border border-gray-200 shadow-sm transition-all duration-300 hover:shadow-md">
+            <div className="p-4 rounded-lg bg-white border border-gray-200 shadow-md transition-all duration-300 hover:shadow-lg">
               <div className="flex items-start justify-between">
                 <div className="space-y-1">
                   <p className="text-sm font-medium text-slate-500">Gross Volume</p>
@@ -250,7 +250,7 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
             </div>
 
             {/* Average Amount */}
-            <div className="p-4 rounded-lg bg-white border border-gray-200 shadow-sm transition-all duration-300 hover:shadow-md">
+            <div className="p-4 rounded-lg bg-white border border-gray-200 shadow-md transition-all duration-300 hover:shadow-lg">
               <div className="flex items-start justify-between">
                 <div className="space-y-1">
                   <p className="text-sm font-medium text-slate-500">Average Value</p>
@@ -260,7 +260,7 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
             </div>
 
             {/* Matched Transactions */}
-            <div className="p-4 rounded-lg bg-white border border-gray-200 shadow-sm transition-all duration-300 hover:shadow-md">
+            <div className="p-4 rounded-lg bg-white border border-gray-200 shadow-md transition-all duration-300 hover:shadow-lg">
               <div className="flex items-start justify-between">
                 <div className="space-y-1">
                   <p className="text-sm font-medium text-slate-500">Matched Rate</p>
@@ -273,7 +273,7 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
           {/* Processing Stats */}
           <div className="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
             {/* Successful */}
-            <div className="p-4 rounded-lg bg-white border border-gray-200 shadow-sm transition-all duration-300 hover:shadow-md">
+            <div className="p-4 rounded-lg bg-white border border-gray-200 shadow-md transition-all duration-300 hover:shadow-lg">
               <div className="flex items-center gap-3 mb-2">
                 <span className="text-sm font-medium text-slate-500">Successful</span>
               </div>
@@ -283,7 +283,7 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
             </div>
 
             {/* Pending */}
-            <div className="p-4 rounded-lg bg-white border border-gray-200 shadow-sm transition-all duration-300 hover:shadow-md">
+            <div className="p-4 rounded-lg bg-white border border-gray-200 shadow-md transition-all duration-300 hover:shadow-lg">
               <div className="flex items-center gap-3 mb-2">
                 <span className="text-sm font-medium text-slate-500">Pending</span>
               </div>
@@ -293,7 +293,7 @@ const ReceiptAnalytics = ({ refreshKey = 0 }) => {
             </div>
 
             {/* Failed */}
-            <div className="p-4 rounded-lg bg-white border border-gray-200 shadow-sm transition-all duration-300 hover:shadow-md">
+            <div className="p-4 rounded-lg bg-white border border-gray-200 shadow-md transition-all duration-300 hover:shadow-lg">
               <div className="flex items-center gap-3 mb-2">
                 <span className="text-sm font-medium text-slate-500">Failed</span>
               </div>

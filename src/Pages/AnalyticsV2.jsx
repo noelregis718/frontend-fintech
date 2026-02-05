@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+﻿import React, { useEffect, useMemo, useState } from "react";
 import {
   ResponsiveContainer,
   PieChart,
@@ -24,6 +24,7 @@ import {
   ReferenceLine,
   ComposedChart,
 } from "recharts";
+import { useNavigate } from "react-router-dom";
 import { Chart, ChartTooltip, ChartTooltipContent } from "../components/ui/scatter-chart";
 import * as d3 from "d3";
 import { Delaunay } from "d3-delaunay";
@@ -178,11 +179,11 @@ const FinancialHealthScoreHub = ({ score, healthLevel }) => {
                 <span className="text-[16px] font-bold text-[#374151]">Consistent income</span>
               </div>
               <div className="flex items-center gap-5">
-                <span className="text-[#f43f5e] text-[26px] font-black w-6 flex justify-center">−</span>
+                <span className="text-[#f43f5e] text-[26px] font-black w-6 flex justify-center">-</span>
                 <span className="text-[16px] font-bold text-[#374151]">No active savings</span>
               </div>
               <div className="flex items-center gap-5">
-                <span className="text-[#f43f5e] text-[26px] font-black w-6 flex justify-center">−</span>
+                <span className="text-[#f43f5e] text-[26px] font-black w-6 flex justify-center">-</span>
                 <span className="text-[16px] font-bold text-[#374151]">
                   Spending up <span className="text-[#ef4444] font-black">16%</span> this week
                 </span>
@@ -262,7 +263,7 @@ const KPITile = ({ title, value, subValue, icon: Icon, color, trend, iconBg, cha
   );
 };
 
-const SpendingPaceCard = ({ trend = 12, daysRemaining = 7 }) => (
+const SpendingPaceCard = ({ trend = 12, daysRemaining = 7, onViewBreakdown }) => (
   <Card className="border-0 shadow-xl bg-white rounded-2xl p-5 pb-4 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl cursor-pointer">
     <div className="flex items-center gap-2 mb-2">
       <span className="font-extrabold text-[16px] text-[#111827]">Spending Pace</span>
@@ -277,7 +278,13 @@ const SpendingPaceCard = ({ trend = 12, daysRemaining = 7 }) => (
       <div className="w-full bg-slate-100 h-[6px] rounded-full overflow-hidden">
         <div className="bg-[#059669] h-full w-[60%] opacity-60" />
       </div>
-      <button className="mt-3 text-[15px] font-bold text-[#3730a3] flex items-center gap-1.5 hover:opacity-80 transition-opacity">
+      <button
+        onClick={(e) => {
+          e.stopPropagation();
+          onViewBreakdown?.();
+        }}
+        className="mt-3 text-[15px] font-bold text-[#3730a3] flex items-center gap-1.5 hover:opacity-80 transition-opacity"
+      >
         View Spending Breakdown <ChevronRight className="w-4 h-4" />
       </button>
     </div>
@@ -301,60 +308,66 @@ const SavingsRateCard = ({ rate = 0 }) => (
   </Card>
 );
 
-const FocusCard = ({ type = 1, title = "This Week's Priority" }) => (
-  <Card className="border-0 shadow-xl bg-white rounded-2xl p-4 pb-6 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl cursor-pointer">
-    <div className="flex items-center gap-3 mb-3">
-      <span className="font-extrabold text-[19px] text-[#111827]">{title}</span>
-    </div>
+const FocusCard = ({ type = 1, title = "This Week's Priority" }) => {
+  const navigate = useNavigate();
+  return (
+    <Card className="border-0 shadow-xl bg-white rounded-2xl p-4 pb-6 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl cursor-pointer">
+      <div className="flex items-center gap-3 mb-3">
+        <span className="font-extrabold text-[19px] text-[#111827]">{title}</span>
+      </div>
 
-    <div className="flex-1 space-y-3">
-      {type === 1 ? (
-        <Button className="w-full bg-[#eef2ff] hover:bg-[#e0e7ff] text-[#3730a3] border-0 font-extrabold rounded-2xl h-12 text-[17px] shadow-sm transition-all mb-3">
-          Set Up Auto-Save
-        </Button>
-      ) : (
-        <div className="space-y-3">
-          <p className="text-[17px] font-medium leading-relaxed text-[#374151]">
-            Your <span className="font-bold text-[#111827]">dining spending</span> is up <span className="text-[#059669] font-bold">30%</span> compared to last week. Try to cut back by <span className="font-bold text-[#111827]">$35</span> to stay on track.
-          </p>
-          <Button className="w-full bg-[#f1f5f9] hover:bg-[#e2e8f0] text-[#475569] border-0 font-extrabold rounded-2xl h-12 text-[17px] shadow-sm transition-all">
-            Review Dining Expenses
+      <div className="flex-1 space-y-3">
+        {type === 1 ? (
+          <Button
+            onClick={() => navigate('/goals', { state: { openAddGoal: true } })}
+            className="w-full bg-[#eef2ff] hover:bg-[#e0e7ff] text-[#3730a3] border-0 font-extrabold rounded-2xl h-12 text-[17px] shadow-sm transition-all mb-3"
+          >
+            Set Up Auto-Save
           </Button>
-        </div>
-      )}
+        ) : (
+          <div className="space-y-3">
+            <p className="text-[17px] font-medium leading-relaxed text-[#374151]">
+              Your <span className="font-bold text-[#111827]">dining spending</span> is up <span className="text-[#059669] font-bold">30%</span> compared to last week. Try to cut back by <span className="font-bold text-[#111827]">$35</span> to stay on track.
+            </p>
+            <Button className="w-full bg-[#f1f5f9] hover:bg-[#e2e8f0] text-[#475569] border-0 font-extrabold rounded-2xl h-12 text-[17px] shadow-sm transition-all">
+              Review Dining Expenses
+            </Button>
+          </div>
+        )}
 
-      {type === 1 && (
-        <div className="pt-4 border-t border-slate-200 mt-8 space-y-3 relative">
-          <div className="absolute top-0 left-0 w-1/3 h-[6px] bg-[#059669]" />
+        {type === 1 && (
+          <div className="pt-4 border-t border-slate-200 mt-8 space-y-3 relative">
+            <div className="absolute top-0 left-0 w-1/3 h-[6px] bg-[#059669]" />
 
-          <h4 className="text-[17px] font-medium text-[#4b5563]">This week <span className="text-slate-400">vs</span> last week</h4>
+            <h4 className="text-[17px] font-medium text-[#4b5563]">This week <span className="text-slate-400">vs</span> last week</h4>
 
-          <div className="grid grid-cols-2 relative items-center">
-            <div className="absolute left-1/2 top-0 bottom-0 w-[1px] bg-slate-100 -translate-x-1/2" />
+            <div className="grid grid-cols-2 relative items-center">
+              <div className="absolute left-1/2 top-0 bottom-0 w-[1px] bg-slate-100 -translate-x-1/2" />
 
-            <div className="pr-4 space-y-0.5">
-              <div className="flex items-center justify-between">
-                <span className="font-bold text-[16px] text-[#111827]">Spending.</span>
-                <span className="text-[#059669] font-bold text-[16px]">+30%</span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="text-[#059669] font-bold text-[18px] tracking-tight">+ $236</span>
-                <div className="flex items-center gap-0.5 text-[#111827] text-[15px] font-medium">
-                  <ArrowUp className="w-3.5 h-3.5" /> 30%
+              <div className="pr-4 space-y-0.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-bold text-[16px] text-[#111827]">Spending.</span>
+                  <span className="text-[#059669] font-bold text-[16px]">+30%</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-[#059669] font-bold text-[18px] tracking-tight">+ $236</span>
+                  <div className="flex items-center gap-0.5 text-[#111827] text-[15px] font-medium">
+                    <ArrowUp className="w-3.5 h-3.5" /> 30%
+                  </div>
                 </div>
               </div>
-            </div>
 
-            <div className="pl-6 space-y-0.5">
-              <p className="text-[16px] font-medium text-[#4b5563]">Subscriptions</p>
-              <p className="text-[16px] font-medium text-[#4b5563]">No change</p>
+              <div className="pl-6 space-y-0.5">
+                <p className="text-[16px] font-medium text-[#4b5563]">Subscriptions</p>
+                <p className="text-[16px] font-medium text-[#4b5563]">No change</p>
+              </div>
             </div>
           </div>
-        </div>
-      )}
-    </div>
-  </Card>
-);
+        )}
+      </div>
+    </Card>
+  );
+};
 
 const RefundsSnapshotCard = ({ amount = 0 }) => {
   const data = [
@@ -392,7 +405,7 @@ const RefundsSnapshotCard = ({ amount = 0 }) => {
   );
 };
 
-// Map 0–1 ratio to heat color from green → yellow → red
+// Map 0â€“1 ratio to heat color from green â†’ yellow â†’ red
 const getHeatColor = (ratio) => {
   const t = Math.max(0, Math.min(1, ratio || 0));
   // 0 = green (120deg), 1 = red (0deg)
@@ -400,53 +413,245 @@ const getHeatColor = (ratio) => {
   return `hsl(${hue}, 80%, 45%)`;
 };
 
+// --- New Spending Breakdown Modal Component ---
+const SpendingBreakdownDialog = ({ isOpen, onOpenChange, data }) => {
+  const [hoveredCategory, setHoveredCategory] = useState(null);
+  const [categoryHover, setCategoryHover] = useState(null);
+
+  const total = useMemo(() => data.reduce((sum, item) => sum + (item.value || 0), 0), [data]);
+
+  if (!data || data.length === 0) return null;
+
+  return (
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="text-xl font-bold text-gray-900">Category Breakdown Details</DialogTitle>
+          <DialogDescription className="text-sm text-gray-600">
+            Visual breakdown of spending categories - Last 30 days
+          </DialogDescription>
+        </DialogHeader>
+        <div className="mt-4">
+          <div className="flex flex-col items-center">
+            {/* Chart Section */}
+            <div className="relative h-80 flex items-center justify-center mb-6 w-full">
+              {/* Tooltip */}
+              {categoryHover && (
+                <div
+                  className="absolute -mt-24 bg-white text-gray-900 text-sm px-3 py-2 rounded-md border border-gray-200 shadow-md z-10"
+                  style={{ left: categoryHover.x, top: categoryHover.y }}
+                >
+                  <div className="font-semibold">{categoryHover.category}</div>
+                  <div className="text-xs text-gray-600">${categoryHover.amount.toLocaleString()} • {categoryHover.percentage}%</div>
+                </div>
+              )}
+              {(() => {
+                if (!total || data.length === 0) {
+                  return <div className="text-gray-500">No category data available</div>;
+                }
+
+                const categories = data.slice(0, 10);
+                const radius = 100;
+                const cx = 150;
+                const cy = 150;
+                let startAngle = 0;
+
+                const colorPalette = [
+                  '#ef4444', '#f97316', '#eab308', '#84cc16', '#22c55e', '#10b981', '#14b8a6', '#06b6d4',
+                  '#0ea5e9', '#3b82f6', '#6366f1', '#8b5cf6', '#a855f7', '#d946ef', '#ec4899', '#f43f5e',
+                  '#f59e0b', '#f97316', '#fb923c', '#fb7185', '#f87171', '#ef4444', '#dc2626', '#b91c1c',
+                  '#7c2d12', '#92400e', '#78350f', '#713f12', '#854d0e', '#a16207', '#ca8a04', '#eab308',
+                  '#84cc16', '#65a30d', '#4d7c0f', '#365314', '#1e3a8a', '#1e40af', '#2563eb', '#3b82f6',
+                  '#60a5fa', '#93c5fd', '#dbeafe', '#7c3aed', '#6d28d9', '#5b21b6', '#4c1d95', '#3730a3',
+                  '#4338ca', '#6366f1', '#818cf8', '#a78bfa', '#c4b5fd', '#ddd6fe', '#ede9fe', '#f3e8ff',
+                  '#0d9488', '#14b8a6', '#2dd4bf', '#5eead4', '#99f6e4', '#ccfbf1', '#cffafe', '#a5f3fc',
+                  '#67e8f9', '#22d3ee', '#06b6d4', '#0891b2', '#0e7490', '#155e75', '#164e63', '#134e4a',
+                  '#065f46', '#047857', '#059669', '#10b981', '#34d399', '#6ee7b7', '#a7f3d0', '#d1fae5',
+                  '#374151', '#4b5563', '#6b7280', '#9ca3af', '#d1d5db', '#e5e7eb', '#f3f4f6', '#f9fafb'
+                ];
+
+                const arcData = categories.map((item, idx) => {
+                  const value = item.value || 0;
+                  const slice = value / total;
+                  const angle = slice * Math.PI * 2;
+                  const endAngle = startAngle + angle;
+
+                  const midAngle = startAngle + angle / 2;
+                  let labelRadius = radius + (angle > Math.PI / 6 ? 45 : 40);
+                  let labelX = cx + labelRadius * Math.cos(midAngle);
+                  let labelY = cy + labelRadius * Math.sin(midAngle);
+                  const percentage = Math.round(slice * 100);
+
+                  startAngle = endAngle;
+
+                  return {
+                    item,
+                    idx,
+                    value,
+                    slice,
+                    angle,
+                    endAngle,
+                    midAngle,
+                    labelX,
+                    labelY,
+                    labelRadius,
+                    percentage
+                  };
+                });
+
+                const arcs = arcData.map((arc, idx) => {
+                  let { labelY, labelX, percentage } = arc;
+
+                  if (percentage <= 1 && labelX > cx) {
+                    const labelsAbove = arcData.filter((a, i) =>
+                      i < idx &&
+                      a.percentage <= 1 &&
+                      Math.abs(a.labelX - labelX) < 20 &&
+                      a.labelY < labelY &&
+                      a.labelX > cx
+                    );
+                    if (labelsAbove.length > 0) {
+                      labelY += 8;
+                    }
+                  }
+
+                  const x1 = cx + radius * Math.cos(arc.midAngle - arc.angle / 2);
+                  const y1 = cy + radius * Math.sin(arc.midAngle - arc.angle / 2);
+                  const x2 = cx + radius * Math.cos(arc.midAngle + arc.angle / 2);
+                  const y2 = cy + radius * Math.sin(arc.midAngle + arc.angle / 2);
+                  const largeArc = arc.angle > Math.PI ? 1 : 0;
+                  const path = `M ${cx} ${cy} L ${x1} ${y1} A ${radius} ${radius} 0 ${largeArc} 1 ${x2} ${y2} Z`;
+
+                  const color = arc.item.color || colorPalette[idx % colorPalette.length];
+
+                  return {
+                    path,
+                    color,
+                    labelX,
+                    labelY,
+                    label: `${percentage}%`,
+                    name: arc.item.name,
+                    amount: arc.value,
+                    percentage
+                  };
+                });
+
+                return (
+                  <svg width="100%" height="100%" viewBox="0 0 300 300" className="drop-shadow-sm">
+                    {arcs.map((a, i) => (
+                      <motion.g key={i} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.1 }}>
+                        <path
+                          d={a.path}
+                          fill={a.color}
+                          stroke="#ffffff"
+                          strokeWidth="2"
+                          className="transition-opacity cursor-pointer"
+                          opacity={hoveredCategory ? (hoveredCategory === a.name ? 1 : 0.45) : 1}
+                          onMouseMove={(e) => {
+                            const rect = e.currentTarget.ownerSVGElement.getBoundingClientRect();
+                            const x = e.clientX - rect.left + 10;
+                            const y = e.clientY - rect.top + 10;
+                            setCategoryHover({ x, y, category: a.name || 'Category', amount: Math.round(a.amount || 0), percentage: a.percentage });
+                            setHoveredCategory(a.name || null);
+                          }}
+                          onMouseLeave={() => { setCategoryHover(null); setHoveredCategory(null); }}
+                        />
+                        {a.label && a.percentage > 0 && (
+                          <text
+                            x={a.labelX}
+                            y={a.labelY}
+                            fontSize="11"
+                            fontWeight="700"
+                            textAnchor="middle"
+                            fill={a.color}
+                            className="drop-shadow-sm"
+                            style={{
+                              filter: 'drop-shadow(0 1px 2px rgba(0,0,0,0.1))',
+                              pointerEvents: 'none'
+                            }}
+                          >
+                            {a.label}
+                          </text>
+                        )}
+                      </motion.g>
+                    ))}
+
+                    <circle cx={cx} cy={cy} r="40" fill="#ffffff" stroke="#e5e7eb" strokeWidth="2" />
+                    <text x={cx} y={cy - 5} fontSize="14" fontWeight="bold" textAnchor="middle" fill="#374151">
+                      Total
+                    </text>
+                    <text x={cx} y={cy + 15} fontSize="18" fontWeight="bold" textAnchor="middle" fill="#1f2937">
+                      ${Math.round(total).toLocaleString()}
+                    </text>
+                  </svg>
+                );
+              })()}
+            </div>
+
+            {/* Category Details Below Chart */}
+            <div className="w-full bg-white rounded-2xl p-6 shadow-xl border border-slate-200">
+              <div className="space-y-4">
+                {data
+                  .slice()
+                  .sort((a, b) => (b.value || 0) - (a.value || 0))
+                  .map((item, idx) => {
+                    const percentage = total > 0 ? Math.round(((item.value || 0) / total) * 100) : 0;
+                    const colorPalette = [
+                      '#ef4444', '#f97316', '#eab308', '#84cc16', '#22c55e', '#10b981', '#14b8a6', '#06b6d4',
+                      '#0ea5e9', '#3b82f6', '#6366f1', '#8b5cf6', '#a855f7', '#d946ef', '#ec4899', '#f43f5e',
+                      '#f59e0b', '#f97316', '#fb923c', '#fb7185', '#f87171', '#ef4444', '#dc2626', '#b91c1c'
+                    ];
+                    const color = item.color || colorPalette[idx % colorPalette.length];
+
+                    return (
+                      <div
+                        key={idx}
+                        className={`flex items-center justify-between p-3 rounded-xl transition-all ${hoveredCategory === item.name
+                          ? 'bg-white shadow-md scale-[1.02] z-10'
+                          : 'hover:bg-white/50'
+                          }`}
+                        onMouseEnter={() => setHoveredCategory(item.name || null)}
+                        onMouseLeave={() => setHoveredCategory(null)}
+                      >
+                        <div className="flex items-center gap-3 flex-1 min-w-0">
+                          <div
+                            className="w-3 h-3 rounded-full flex-shrink-0 shadow-sm"
+                            style={{ backgroundColor: color }}
+                          ></div>
+                          <span className="text-sm font-bold text-slate-700 truncate">
+                            {item.name || 'Other'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-4 ml-4">
+                          <span className="text-sm font-black text-slate-900">
+                            ${Number(item.value || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })}
+              </div>
+            </div>
+          </div>
+        </div>
+
+
+      </DialogContent>
+    </Dialog>
+  );
+};
+
 // Category Pie Chart Component
-const CategoryPieChart = ({ transactions }) => {
-  const [showTrends, setShowTrends] = useState(false);
-  const categoryData = useMemo(() => {
-    if (!transactions || transactions.length === 0) return [];
+const CategoryPieChart = ({ data, onShowTrends }) => {
+  if (!data || data.length === 0) {
+    return (
+      <div className="relative rounded-2xl h-full overflow-hidden border border-slate-200 shadow-xl bg-white flex items-center justify-center">
+        <div className="text-sm text-slate-400">No category data available</div>
+      </div>
+    );
+  }
 
-    const categoryMap = new Map();
-    const thirtyDaysAgo = new Date();
-    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
-    transactions.forEach((tx) => {
-      const txDate = new Date(tx.date || tx.createdAt || tx.posted_at);
-      if (txDate < thirtyDaysAgo) return;
-
-      const amount = Math.abs(Number(tx.amount || 0));
-      if (amount <= 0) return;
-
-      const category = tx.category || tx.personal_finance_category?.primary || "Other";
-      const current = categoryMap.get(category) || 0;
-      categoryMap.set(category, current + amount);
-    });
-
-    // Calculate total first
-    const allCategories = Array.from(categoryMap.entries()).map(([name, value]) => ({
-      name: name.charAt(0).toUpperCase() + name.slice(1),
-      value: Math.round(value),
-    }));
-
-    const total = allCategories.reduce((sum, item) => sum + item.value, 0);
-
-    // Filter categories that are more than 5% of total
-    const filteredCategories = allCategories.filter((item) => {
-      const percentage = (item.value / total) * 100;
-      return percentage >= 5;
-    });
-
-    const colors = ["#3B82F6", "#8B5CF6", "#EC4899", "#F59E0B", "#10B981", "#6366F1", "#EF4444", "#14B8A6"];
-
-    return filteredCategories
-      .map((item, index) => ({
-        ...item,
-        color: colors[index % colors.length],
-      }))
-      .sort((a, b) => b.value - a.value);
-  }, [transactions]);
-
-  const total = categoryData.reduce((sum, item) => sum + item.value, 0);
+  const total = data.reduce((sum, item) => sum + item.value, 0);
 
   return (
     <div className="relative rounded-2xl h-full overflow-hidden border border-slate-200 shadow-xl bg-white">
@@ -469,14 +674,14 @@ const CategoryPieChart = ({ transactions }) => {
               variant="outline"
               size="sm"
               className="h-6 px-2.5 rounded-full bg-white border-slate-200 hover:bg-white/90 text-slate-900 transition-all shadow-sm group mt-0.5 mr-[-12px]"
-              onClick={() => setShowTrends(true)}
+              onClick={() => onShowTrends?.(true)}
             >
               <span className="text-[9px] font-bold">Trends</span>
             </Button>
           </div>
         </CardHeader>
         <CardContent className="px-2 pt-0 pb-6 flex-1 flex flex-col">
-          {categoryData.length === 0 ? (
+          {data.length === 0 ? (
             <div className="flex h-64 items-center justify-center text-sm text-white/50">
               No category data available
             </div>
@@ -484,7 +689,7 @@ const CategoryPieChart = ({ transactions }) => {
             <>
               <div className="flex items-center justify-center min-h-[250px]">
                 <ResponsiveContainer width="100%" height={250}>
-                  <PieChart margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
+                  <PieChart data={data} margin={{ top: 0, right: 0, left: 0, bottom: 0 }}>
                     <defs>
                       <filter id="pieDropShadow" x="-50%" y="-50%" width="200%" height="200%">
                         <feGaussianBlur in="SourceAlpha" stdDeviation="5" result="blur" />
@@ -498,11 +703,11 @@ const CategoryPieChart = ({ transactions }) => {
                       </filter>
                     </defs>
                     <Pie
-                      data={categoryData}
+                      data={data}
                       cx="50%"
                       cy="50%"
-                      innerRadius={72}
-                      outerRadius={92}
+                      innerRadius={60}
+                      outerRadius={80}
                       paddingAngle={5}
                       labelLine={false}
                       label={({ cx, cy, midAngle, innerRadius, outerRadius, percent, index }) => {
@@ -515,7 +720,7 @@ const CategoryPieChart = ({ transactions }) => {
                           <text
                             x={x}
                             y={y}
-                            fill={categoryData[index].color}
+                            fill={data[index].color}
                             textAnchor={x > cx ? "start" : "end"}
                             dominantBaseline="central"
                             className="text-[12px] font-black"
@@ -528,7 +733,7 @@ const CategoryPieChart = ({ transactions }) => {
                       dataKey="value"
                       filter="url(#pieDropShadow)"
                     >
-                      {categoryData.map((entry, index) => (
+                      {data.map((entry, index) => (
                         <Cell key={`cell-${index}`} fill={entry.color} stroke="none" />
                       ))}
                     </Pie>
@@ -537,7 +742,7 @@ const CategoryPieChart = ({ transactions }) => {
                       content={({ active, payload }) => {
                         if (active && payload && payload.length) {
                           return (
-                            <div className="bg-white border border-slate-200 rounded-xl p-3 shadow-2xl transform -translate-y-full pointer-events-none">
+                            <div className="bg-white !opacity-100 border border-slate-200 rounded-xl p-3 shadow-2xl transform -translate-y-full pointer-events-none relative z-[100]">
                               <div className="flex items-center gap-2 mb-1">
                                 <div className="w-2 h-2 rounded-full" style={{ backgroundColor: payload[0].payload.color }} />
                                 <p className="text-[12px] font-black text-slate-900 uppercase tracking-tight">{payload[0].name}</p>
@@ -557,9 +762,9 @@ const CategoryPieChart = ({ transactions }) => {
                 {/* Total text removed as requested */}
               </div>
 
-              <div className="mt-4 mx-2 bg-white/95 rounded-xl p-5 shadow-xl border border-white/20">
+              <div className="mt-4 mx-2 bg-slate-50 rounded-xl p-5 shadow-xl border border-slate-200">
                 <div className="space-y-3.5">
-                  {categoryData.slice(0, 4).map((item, index) => (
+                  {data.slice(0, 4).map((item, index) => (
                     <div key={index} className="flex items-center gap-3">
                       <div className="w-2.5 h-2.5 rounded-full shadow-sm brightness-[0.85]" style={{ backgroundColor: item.color }} />
                       <span className="text-[12px] font-bold text-slate-700">{item.name}</span>
@@ -575,22 +780,7 @@ const CategoryPieChart = ({ transactions }) => {
         </CardContent>
       </Card>
 
-      {/* Spending Trends Modal */}
-      <Dialog open={showTrends} onOpenChange={setShowTrends}>
-        <DialogContent className="max-w-4xl p-0 overflow-hidden border-0 bg-slate-50/95 backdrop-blur-xl rounded-[32px] shadow-2xl">
-          <div className="p-8">
-            <div className="mb-6">
-              <h2 className="text-2xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-                Spending Trends
-              </h2>
 
-            </div>
-            <div className="bg-white rounded-[24px] p-6 shadow-sm border border-slate-200/50">
-              <TimeTrendLineChart transactions={transactions} isModal />
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 };
@@ -755,11 +945,11 @@ const getSimpleCategory = (tx) => {
     return "Financial & Fees";
   }
 
-  // Unclassified – let treemap skip instead of showing a generic "Other"
+  // Unclassified â€“ let treemap skip instead of showing a generic "Other"
   return null;
 };
 
-// Category → Company/Place Spending Treemap Heatmap (TradingView-style)
+// Category â†’ Company/Place Spending Treemap Heatmap (TradingView-style)
 const CategoryHeatmapTreemap = ({ transactions }) => {
   const { treemapData, grandTotal } = useMemo(() => {
     if (!transactions || transactions.length === 0) return { treemapData: null, grandTotal: 0 };
@@ -884,6 +1074,7 @@ const CategoryHeatmapTreemap = ({ transactions }) => {
   );
 };
 
+
 // Spending Habits Component (The "Card")
 const SpendingHabits = ({ transactions }) => {
   const [selectedHabit, setSelectedHabit] = useState(null);
@@ -893,29 +1084,29 @@ const SpendingHabits = ({ transactions }) => {
     {
       id: "late_night",
       title: "Late-Night Food Delivery",
-      icon: "🍔",
+      icon: "ðŸ”",
       count: 9,
       total: 342,
       trend: 48,
-      timeframe: "Mostly between 9–11 PM",
+      timeframe: "Mostly between 9â€“11 PM",
       color: "bg-orange-100 text-orange-600",
       accent: "text-orange-500"
     },
     {
       id: "coffee",
       title: "Morning Coffee Runs",
-      icon: "☕",
+      icon: "â˜•",
       count: 15,
       total: 75,
       trend: "more than usual",
-      timeframe: "Typically 7–8 AM",
+      timeframe: "Typically 7â€“8 AM",
       color: "bg-blue-100 text-blue-600",
       accent: "text-blue-500"
     },
     {
       id: "weekend_rides",
       title: "Weekend Rideshares",
-      icon: "🚗",
+      icon: "ðŸš—",
       count: 6,
       total: 180,
       trend: 60,
@@ -969,7 +1160,7 @@ const SpendingHabits = ({ transactions }) => {
                   <h4 className="font-bold text-slate-800 text-[15px]">{habit.title}</h4>
                   <div className="flex items-center gap-2 mt-1">
                     <span className="text-xs font-semibold text-slate-500">
-                      {habit.count} times this month · <span className="text-slate-900 font-bold">${habit.total} total</span>
+                      {habit.count} times this month Â· <span className="text-slate-900 font-bold">${habit.total} total</span>
                     </span>
                     {typeof habit.trend === 'number' && (
                       <span className="flex items-center text-[10px] font-bold text-rose-500">
@@ -1002,7 +1193,7 @@ const SpendingHabits = ({ transactions }) => {
                 <div>
                   <h2 className="text-2xl font-black tracking-tight">{selectedHabit.title}</h2>
                   <p className="text-sm text-slate-400 font-medium">
-                    {selectedHabit.count} orders this month · ${selectedHabit.total} total
+                    {selectedHabit.count} orders this month Â· ${selectedHabit.total} total
                   </p>
                 </div>
               </div>
@@ -1253,11 +1444,11 @@ const SpendingHabitsContainer = ({ transactions }) => {
     {
       id: "late_night",
       title: "Late-Night Food Delivery",
-      icon: "🍔",
+      icon: "ðŸ”",
       count: 9,
       total: 342,
       trend: 48,
-      timeframe: "Mostly between 9–11 PM",
+      timeframe: "Mostly between 9â€“11 PM",
       color: "bg-orange-100 text-orange-600",
       accent: "text-orange-500",
       impact: 27,
@@ -1266,11 +1457,11 @@ const SpendingHabitsContainer = ({ transactions }) => {
     {
       id: "coffee",
       title: "Morning Coffee Runs",
-      icon: "☕",
+      icon: "â˜•",
       count: 15,
       total: 75,
       trend: "more than usual",
-      timeframe: "Typically 7–8 AM",
+      timeframe: "Typically 7â€“8 AM",
       color: "bg-blue-100 text-blue-600",
       accent: "text-blue-500",
       impact: 8,
@@ -1279,7 +1470,7 @@ const SpendingHabitsContainer = ({ transactions }) => {
     {
       id: "weekend_rides",
       title: "Weekend Rideshares",
-      icon: "🚗",
+      icon: "ðŸš—",
       count: 6,
       total: 180,
       trend: 60,
@@ -1318,14 +1509,13 @@ const SpendingHabitsContainer = ({ transactions }) => {
                 }`}
             >
               <div className="flex items-start gap-4">
-                <div className="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-xl shadow-inner border border-slate-200 group-hover:scale-110 transition-transform">
+                <div className="w-10 h-10 rounded-xl bg-slate-50 flex items-center justify-center text-xl shadow-inner border border-slate-200 group-hover:scale-110 transition-transform hidden">
                   {habit.icon}
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between mb-0.5">
                     <h4 className="font-black text-slate-900 text-[13px] tracking-tight">{habit.title}</h4>
                     <span className="text-[10px] font-black text-rose-600 flex items-center gap-0.5">
-                      <span className="text-xs">↑</span>
                       {typeof habit.trend === 'number' ? `${habit.trend}%` : 'High'}
                     </span>
                   </div>
@@ -1333,7 +1523,6 @@ const SpendingHabitsContainer = ({ transactions }) => {
                     <span className="font-bold text-slate-500 tracking-tighter">
                       {habit.count} {habit.id === 'weekend_rides' ? 'trips' : 'times'}
                     </span>
-                    <span className="text-slate-300">•</span>
                     <span className="text-slate-900 font-black">${habit.total} total</span>
                   </div>
                   <div className="text-[9px] text-slate-400 mt-2 font-bold uppercase tracking-tight">
@@ -1360,15 +1549,13 @@ const SpendingHabitsContainer = ({ transactions }) => {
       <div className="flex-1 flex flex-col relative z-10 bg-white/50">
         <div className="p-4 h-full flex flex-col text-slate-900 relative z-10">
           <div className="flex flex-col items-center mb-2">
-            <div className="w-16 h-16 rounded-[24px] bg-white/60 flex items-center justify-center mb-4 border border-white/60 shadow-xl backdrop-blur-md">
+            <div className="w-16 h-16 rounded-[24px] bg-white/60 flex items-center justify-center mb-4 border border-white/60 shadow-xl backdrop-blur-md hidden">
               <span className="text-3xl drop-shadow-lg">{selectedHabit.icon}</span>
             </div>
             <h2 className="text-xl font-black tracking-tight text-slate-900 mb-2">{selectedHabit.title}</h2>
             <div className="flex items-center gap-2 text-[10px] font-bold text-slate-500 uppercase tracking-widest">
               <span className="text-slate-700">{selectedHabit.count} occurrences</span>
-              <span className="opacity-30">•</span>
               <span className="text-slate-700">${selectedHabit.total} spent</span>
-              <span className="opacity-30">•</span>
               <span className="text-orange-600 bg-orange-100 px-1.5 py-0.5 rounded-md">Trend +{selectedHabit.trend}%</span>
             </div>
           </div>
@@ -1413,7 +1600,7 @@ const SpendingHabitsContainer = ({ transactions }) => {
                   return (
                     <>
                       <path
-                        d={`M ${points.map(p => `${p.x}% ${p.y}%`).join(' L ')}`}
+                        d={`M ${points.map(p => `${p.x} ${p.y}`).join(' L ')}`}
                         fill="none"
                         stroke="rgba(148, 163, 184, 0.5)"
                         strokeWidth="1.5"
@@ -2285,7 +2472,7 @@ const MerchantAnalysis = ({ transactions, standalone = false }) => {
                   {merchant.name}
                 </div>
                 <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
-                  {merchant.count} transaction{merchant.count !== 1 ? "s" : ""} • {merchant.category}
+                  {merchant.count} transaction{merchant.count !== 1 ? "s" : ""} â€¢ {merchant.category}
                 </div>
               </div>
               <div className="text-right ml-4">
@@ -4085,8 +4272,10 @@ const AdvancedInsightsToggleCard = ({ transactions }) => {
 };
 
 export default function AnalyticsV2() {
-  const { isAuthenticated, loading: authLoading } = useAuth();
   const [period, setPeriod] = useState("monthly");
+  const [showSpendingModal, setShowSpendingModal] = useState(false);
+  const [showTrends, setShowTrends] = useState(false);
+  const { isAuthenticated, loading: authLoading } = useAuth();
 
   // Refactored to use shared context for instant loading
   const {
@@ -4117,6 +4306,63 @@ export default function AnalyticsV2() {
     }));
     return [...(contextTransactions || []), ...fromReceipts];
   }, [contextTransactions, contextReceipts]);
+
+  // --- Category Spending Calculation (Shared) ---
+  const categorySpendingData = useMemo(() => {
+    if (!transactionsForScatter || transactionsForScatter.length === 0) return [];
+
+    const categoryMap = new Map();
+    const thirtyDaysAgo = new Date();
+    thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+
+    transactionsForScatter.forEach((tx) => {
+      const txDate = new Date(tx.date || tx.createdAt || tx.posted_at);
+      if (txDate < thirtyDaysAgo) return;
+
+      const amount = Math.abs(Number(tx.amount || 0));
+      if (amount <= 0) return;
+
+      const category = tx.category || tx.personal_finance_category?.primary || "Other";
+      const current = categoryMap.get(category) || 0;
+      categoryMap.set(category, current + amount);
+    });
+
+    // Calculate total first for percentage filtering
+    const allCategories = Array.from(categoryMap.entries()).map(([name, value]) => ({
+      name: name.charAt(0).toUpperCase() + name.slice(1),
+      value: Math.round(value),
+    }));
+
+    const total = allCategories.reduce((sum, item) => sum + item.value, 0);
+
+    const colors = [
+      "#3B82F6", "#8B5CF6", "#EC4899", "#F59E0B", "#10B981", "#6366F1", "#EF4444", "#14B8A6",
+      "#f97316", "#eab308", "#84cc16", "#22c55e", "#10b981", "#14b8a6", "#06b6d4"
+    ];
+
+    return allCategories
+      .sort((a, b) => b.value - a.value)
+      .map((item, index) => ({
+        ...item,
+        color: colors[index % colors.length],
+        percentage: total > 0 ? Math.round((item.value / total) * 100) : 0
+      }));
+  }, [transactionsForScatter]);
+
+  // Filtered version for the small pie chart (threshold of 5%)
+  const pieChartData = useMemo(() => {
+    if (!categorySpendingData || categorySpendingData.length === 0) return [];
+
+    // Filter categories that are more than 5% of total for the small pie
+    const filtered = categorySpendingData.filter((item) => item.percentage >= 5);
+
+    // If we have data and everything was filtered (all small), show all anyway or top 5
+    if (categorySpendingData.length > 0 && filtered.length === 0) {
+      return categorySpendingData.slice(0, 5);
+    }
+
+    return filtered;
+  }, [categorySpendingData]);
 
   // --- Financial Health Calculations ---
   const financialMetrics = useMemo(() => {
@@ -4280,145 +4526,172 @@ export default function AnalyticsV2() {
   }
 
   return (
-    <PageWrapper title="Analytics" wrapperClassName="bg-[#F5F5FA] px-6 pt-6 pb-10" contentClassName="space-y-6 w-full">
-      {/* Page Header */}
-      <div className="-mt-3 mb-2 pb-3 border-b border-gray-300 -mx-6 px-6">
-        <h1 className="text-lg font-bold text-gray-900 mb-1">Analytics</h1>
-        <p className="text-[13.5px] text-gray-600 font-medium leading-tight">
-          Deep dive into spending patterns, trends, and financial behavior
-        </p>
-      </div>
+    <>
+      <PageWrapper title="Analytics" wrapperClassName="bg-[#F5F5FA] px-6 pt-6 pb-10" contentClassName="space-y-6 w-full">
+        {/* Page Header */}
+        <div className="-mt-3 mb-2 pb-3 border-b border-gray-300 -mx-6 px-6">
+          <h1 className="text-lg font-bold text-gray-900 mb-1">Analytics</h1>
+          <p className="text-[13.5px] text-gray-600 font-medium leading-tight">
+            Deep dive into spending patterns, trends, and financial behavior
+          </p>
+        </div>
 
-      {/* Main Content Container - Styling Removed */}
-      <div className="">
-        <div className="space-y-4">
-          {loading ? (
-            <div className="flex h-72 items-center justify-center">
-              <div className="text-center text-slate-500">
-                <Loader2 className="mx-auto mb-3 h-8 w-8 animate-spin text-purple-500" />
-                Loading analytics from backend...
+        {/* Main Content Container - Styling Removed */}
+        <div className="">
+          <div className="space-y-4">
+            {loading ? (
+              <div className="flex h-72 items-center justify-center">
+                <div className="text-center text-slate-500">
+                  <Loader2 className="mx-auto mb-3 h-8 w-8 animate-spin text-purple-500" />
+                  Loading analytics from backend...
+                </div>
               </div>
-            </div>
-          ) : error ? (
-            <div className="flex h-72 items-center justify-center">
-              <div className="flex items-center gap-3 rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
-                <AlertCircle className="h-4 w-4" />
-                <span>{error}</span>
+            ) : error ? (
+              <div className="flex h-72 items-center justify-center">
+                <div className="flex items-center gap-3 rounded-lg border border-rose-100 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                  <AlertCircle className="h-4 w-4" />
+                  <span>{error}</span>
+                </div>
               </div>
-            </div>
-          ) : (
-            <>
-              {/* --- Redesigned Analytics V2 Top Section --- */}
-              <div className="mb-6 mt-2">
-                <div className="grid grid-cols-1 xl:grid-cols-[1fr_2.1fr] gap-6 items-stretch">
-                  {/* Left Column: Financial Health Score Card */}
-                  <div className="flex flex-col">
-                    <FinancialHealthScoreHub
-                      score={financialMetrics.score}
-                      healthLevel={financialMetrics.healthLevel}
-                    />
-                  </div>
-
-                  {/* Right Column: Insights Grid */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    {/* Column 1: Primary Insights (Left) */}
-                    <div className="space-y-6 flex flex-col">
-                      <SpendingPaceCard trend={12} daysRemaining={7} />
-                      <FocusCard type={1} title="Strategic Focus" />
+            ) : (
+              <>
+                {/* --- Redesigned Analytics V2 Top Section --- */}
+                <div className="mb-6 mt-2">
+                  <div className="grid grid-cols-1 xl:grid-cols-[1fr_2.1fr] gap-6 items-stretch">
+                    {/* Left Column: Financial Health Score Card */}
+                    <div className="flex flex-col">
+                      <FinancialHealthScoreHub
+                        score={financialMetrics.score}
+                        healthLevel={financialMetrics.healthLevel}
+                      />
                     </div>
 
-                    {/* Column 2: Secondary Insights (Right) */}
-                    <div className="space-y-6 flex flex-col">
-                      <SavingsRateCard rate={financialMetrics.savingsRate} />
-                      <div className="flex-1 space-y-6 flex flex-col">
-                        <FocusCard type={2} />
-                        <RefundsSnapshotCard amount={financialMetrics.totalRefunds} />
+                    {/* Right Column: Insights Grid */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                      {/* Column 1: Primary Insights (Left) */}
+                      <div className="space-y-6 flex flex-col">
+                        <SpendingPaceCard
+                          trend={12}
+                          daysRemaining={7}
+                          onViewBreakdown={() => setShowSpendingModal(true)}
+                        />
+                        <FocusCard type={1} title="Strategic Focus" />
+                      </div>
+
+                      {/* Column 2: Secondary Insights (Right) */}
+                      <div className="space-y-6 flex flex-col">
+                        <SavingsRateCard rate={financialMetrics.savingsRate} />
+                        <div className="flex-1 space-y-6 flex flex-col">
+                          <FocusCard type={2} />
+                          <RefundsSnapshotCard amount={financialMetrics.totalRefunds} />
+                        </div>
                       </div>
                     </div>
                   </div>
                 </div>
-              </div>
 
-              {/* Row 1: Category Pie Chart & Spending Habits Split */}
-              <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
-                <motion.div
-                  className="xl:col-span-3"
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3 }}
-                  whileHover={{ y: -5 }}
-                >
-                  <CategoryPieChart transactions={transactionsForScatter} />
-                </motion.div>
-                <motion.div
-                  className="xl:col-span-9"
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3, delay: 0.1 }}
-                  whileHover={{ y: -5 }}
-                >
-                  <SpendingHabitsContainer transactions={transactionsForScatter} />
-                </motion.div>
-              </div>
+                {/* Row 1: Category Pie Chart & Spending Habits Split */}
+                <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
+                  <motion.div
+                    className="xl:col-span-3"
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.3 }}
+                    whileHover={{ y: -5 }}
+                  >
+                    <CategoryPieChart data={pieChartData} onShowTrends={setShowTrends} />
+                  </motion.div>
+                  <motion.div
+                    className="xl:col-span-9"
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.3, delay: 0.1 }}
+                    whileHover={{ y: -5 }}
+                  >
+                    <SpendingHabitsContainer transactions={transactionsForScatter} />
+                  </motion.div>
+                </div>
 
-              {/* Row 2: Scatter Insights & Advanced Trends */}
-              <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 mt-6">
-                <motion.div
-                  className="xl:col-span-8 h-full"
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3 }}
-                  whileHover={{ y: -5 }}
-                >
-                  <ScatterInsightsCard transactions={transactionsForScatter} />
-                </motion.div>
-                <motion.div
-                  className="xl:col-span-4 h-full"
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3, delay: 0.1 }}
-                  whileHover={{ y: -5 }}
-                >
-                  <AdvancedInsightsToggleCard transactions={transactionsForScatter} />
-                </motion.div>
-              </div>
+                {/* Row 2: Scatter Insights & Advanced Trends */}
+                <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 mt-6">
+                  <motion.div
+                    className="xl:col-span-8 h-full"
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.3 }}
+                    whileHover={{ y: -5 }}
+                  >
+                    <ScatterInsightsCard transactions={transactionsForScatter} />
+                  </motion.div>
+                  <motion.div
+                    className="xl:col-span-4 h-full"
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.3, delay: 0.1 }}
+                    whileHover={{ y: -5 }}
+                  >
+                    <AdvancedInsightsToggleCard transactions={transactionsForScatter} />
+                  </motion.div>
+                </div>
 
-              {/* Row 3: Cash Flow, Debt Utilization, and Savings Contributions */}
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3 }}
-                  whileHover={{ y: -5 }}
-                >
-                  <CashFlowForecastCard
-                    transactions={transactionsForScatter}
-                    apiForecast={forecastData}
-                    realBalance={currentBalance}
-                  />
-                </motion.div>
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3, delay: 0.1 }}
-                  whileHover={{ y: -5 }}
-                >
-                  <DebtCreditUtilizationCard />
-                </motion.div>
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3, delay: 0.2 }}
-                  whileHover={{ y: -5 }}
-                >
-                  <SavingsInvestmentCard goals={goals} />
-                </motion.div>
-              </div>
-            </>
-          )}
+                {/* Row 3: Cash Flow, Debt Utilization, and Savings Contributions */}
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
+                  <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.3 }}
+                    whileHover={{ y: -5 }}
+                  >
+                    <CashFlowForecastCard
+                      transactions={transactionsForScatter}
+                      apiForecast={forecastData}
+                      realBalance={currentBalance}
+                    />
+                  </motion.div>
+                  <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.3, delay: 0.1 }}
+                    whileHover={{ y: -5 }}
+                  >
+                    <DebtCreditUtilizationCard />
+                  </motion.div>
+                  <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.3, delay: 0.2 }}
+                    whileHover={{ y: -5 }}
+                  >
+                    <SavingsInvestmentCard goals={goals} />
+                  </motion.div>
+                </div>
+              </>
+            )}
+          </div>
         </div>
-      </div>
-    </PageWrapper>
+      </PageWrapper>
+
+      <SpendingBreakdownDialog
+        isOpen={showSpendingModal}
+        onOpenChange={setShowSpendingModal}
+        data={categorySpendingData}
+      />
+
+      <Dialog open={showTrends} onOpenChange={setShowTrends}>
+        <DialogContent className="sm:max-w-4xl max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-2xl font-black tracking-tight">Financial Trends</DialogTitle>
+            <DialogDescription className="text-sm font-black text-slate-500 uppercase tracking-widest">
+              Spending Patterns Over Time
+            </DialogDescription>
+          </DialogHeader>
+          <div className="py-4">
+            <TimeTrendLineChart transactions={transactionsForScatter} isModal={true} />
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }
+
 

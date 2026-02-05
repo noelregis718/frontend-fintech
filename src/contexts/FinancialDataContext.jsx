@@ -254,9 +254,30 @@ const fetchRecurringTransactions = async () => {
 
 const fetchForecast = async () => {
   try {
-    const response = await CashFlowService.getForecast({ period: 'monthly' });
-    if (response?.success && response.data) {
-      return response.data;
+    // Fetch all supported resolutions to ensure each view has its optimal dataset
+    const resolutions = ['weekly', 'monthly', 'half-yearly', 'yearly'];
+    const results = await Promise.all(
+      resolutions.map(period => CashFlowService.getForecast({ period }))
+    );
+
+    const weeklyRes = results[0]?.success ? results[0].data : null;
+    const monthlyRes = results[1]?.success ? results[1].data : null;
+    const halfRes = results[2]?.success ? results[2].data : null;
+    const yearlyRes = results[3]?.success ? results[3].data : null;
+
+    if (weeklyRes || monthlyRes || halfRes || yearlyRes) {
+      // Use monthly or whatever is available as the base summary
+      const baseData = monthlyRes || halfRes || yearlyRes || weeklyRes;
+
+      return {
+        ...baseData,
+        periods: {
+          weekly: weeklyRes || monthlyRes,
+          monthly: monthlyRes,
+          "half-yearly": halfRes || yearlyRes,
+          yearly: yearlyRes
+        }
+      };
     }
     return null;
   } catch (error) {

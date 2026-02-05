@@ -49,7 +49,7 @@ import { toast } from "react-hot-toast";
 import GoalDetailModal from "../components/dashboard/GoalDetailModal";
 import ProgressHistoryModal from "../components/dashboard/ProgressHistoryModal";
 import AISuggestionsWidget from "../components/dashboard/AISuggestionsWidget";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { useSidebar } from "../components/ui/sidebar";
 
 export default function Goals() {
@@ -133,7 +133,17 @@ export default function Goals() {
   // Get authentication state
   const { user, isAuthenticated, loading: authLoading } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const { isOpen } = useSidebar();
+
+  // Auto-open modal if navigated from Analytics with state
+  useEffect(() => {
+    if (location.state?.openAddGoal) {
+      setShowForm(true);
+      // Optional: clear state to prevent re-opening on manual refresh if desired
+      // navigate(location.pathname, { replace: true, state: {} });
+    }
+  }, [location.state, navigate]);
 
   // Use the hook instead of Redux
   const {
@@ -541,10 +551,10 @@ export default function Goals() {
         <motion.div
           whileHover={{ y: -5 }}
           transition={{ duration: 0.3 }}
-          className="bg-white rounded-2xl p-6 shadow-xl border border-gray-100 hover:shadow-2xl transition-all duration-300 group flex flex-col justify-between min-h-[120px]"
+          className="bg-white rounded-2xl px-6 pb-4 pt-4 shadow-xl border border-gray-100 hover:shadow-2xl transition-all duration-300 group flex flex-col gap-4 min-h-[120px]"
         >
-          <p className="text-sm font-medium text-slate-500 mb-2">Total Saved</p>
-          <div className="flex items-end justify-between">
+          <p className="text-lg font-medium text-slate-500 mb-0">Total Saved</p>
+          <div className="flex items-center justify-between">
             <p className="text-3xl font-bold text-slate-900 tracking-tight">
               ${analyticsData?.totalCurrentAmount?.toLocaleString() || 0}
             </p>
@@ -555,10 +565,10 @@ export default function Goals() {
         <motion.div
           whileHover={{ y: -5 }}
           transition={{ duration: 0.3 }}
-          className="bg-white rounded-2xl p-6 shadow-xl border border-gray-100 hover:shadow-2xl transition-all duration-300 group flex flex-col justify-between min-h-[120px]"
+          className="bg-white rounded-2xl px-6 pb-4 pt-4 shadow-xl border border-gray-100 hover:shadow-2xl transition-all duration-300 group flex flex-col gap-4 min-h-[120px]"
         >
-          <p className="text-sm font-medium text-slate-500 mb-2">Total Target</p>
-          <div className="flex items-end justify-between">
+          <p className="text-lg font-medium text-slate-500 mb-0">Total Target</p>
+          <div className="flex items-center justify-between">
             <p className="text-3xl font-bold text-slate-900 tracking-tight">
               ${analyticsData?.totalTargetAmount?.toLocaleString() || 0}
             </p>
@@ -569,10 +579,10 @@ export default function Goals() {
         <motion.div
           whileHover={{ y: -5 }}
           transition={{ duration: 0.3 }}
-          className="bg-white rounded-2xl p-6 shadow-xl border border-gray-100 hover:shadow-2xl transition-all duration-300 group flex flex-col justify-between min-h-[120px]"
+          className="bg-white rounded-2xl px-6 pb-4 pt-4 shadow-xl border border-gray-100 hover:shadow-2xl transition-all duration-300 group flex flex-col gap-4 min-h-[120px]"
         >
-          <p className="text-sm font-medium text-slate-500 mb-2">Monthly Auto-Save</p>
-          <div className="flex items-end justify-between">
+          <p className="text-lg font-medium text-slate-500 mb-0">Monthly Auto-Save</p>
+          <div className="flex items-center justify-between">
             <p className="text-3xl font-bold text-slate-900 tracking-tight">
               ${analyticsData?.totalMonthlyContributions?.toLocaleString() || 0}
             </p>
@@ -611,51 +621,50 @@ export default function Goals() {
                 key={goal.id}
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
-                whileHover={{ scale: 1.02, y: -5 }}
+                whileHover={{ y: -5 }}
+                transition={{ duration: 0.3 }}
                 className="cursor-pointer group"
                 onClick={() => openGoalModal(goal)}
               >
                 <div className="bg-white/95 rounded-[16px] p-6 shadow-lg hover:shadow-2xl border border-white/20 transition-all duration-300 h-full flex flex-col">
                   <div className="flex items-start justify-between gap-3 mb-4">
-                    <h3 className="text-lg font-black text-slate-900 tracking-tight leading-tight line-clamp-2">
+                    <h3 className="text-[22px] font-black text-slate-900 tracking-tight leading-tight line-clamp-2">
                       {goal.title}
                     </h3>
-                    <Badge className={`${categoryInfo?.color} font-bold uppercase tracking-wider text-[9px] px-2 py-0.5 rounded-md border-0 shadow-sm`}>
-                      {categoryInfo?.label}
-                    </Badge>
+
                   </div>
 
                   {goal.description && (
-                    <p className="text-[11px] text-slate-500 font-medium mb-3 line-clamp-2">{goal.description}</p>
+                    <p className="text-[15px] text-slate-500 font-medium mb-3 line-clamp-2">{goal.description}</p>
                   )}
 
                   {!goal.description && <div className="mb-2"></div>}
 
                   <div className="mt-auto space-y-3">
                     <div>
-                      <div className="flex items-center justify-between text-[11px] font-bold text-slate-500 uppercase tracking-wide mb-1.5">
+                      <div className="flex items-center justify-between text-[13px] font-bold text-slate-500 uppercase tracking-wide mb-1.5">
                         <span>Progress</span>
                         <span className="text-slate-900 tracking-tight">${goal.current_amount.toLocaleString()} / ${goal.target_amount.toLocaleString()}</span>
                       </div>
                       <Progress value={progress} className="h-2 bg-slate-100" indicatorClassName="bg-slate-900" />
-                      <div className="text-[10px] text-slate-400 font-medium text-center mt-1.5">
+                      <div className="text-[13px] text-slate-400 font-medium text-center mt-1.5">
                         {progress.toFixed(2)}% complete
                       </div>
                     </div>
 
                     <div className="space-y-2 pt-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] text-slate-500 font-medium">Monthly Contribution</span>
-                        <span className="text-[11px] font-black text-slate-900">${goal.monthly_contribution.toLocaleString()}</span>
+                        <span className="text-[13px] text-slate-500 font-medium">Monthly Contribution</span>
+                        <span className="text-[15px] font-black text-slate-900">${goal.monthly_contribution.toLocaleString()}</span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] text-slate-500 font-medium">Target Date</span>
-                        <span className="text-[11px] font-black text-slate-900">{format(new Date(goal.target_date), 'MMM d, yyyy')}</span>
+                        <span className="text-[13px] text-slate-500 font-medium">Target Date</span>
+                        <span className="text-[15px] font-black text-slate-900">{format(new Date(goal.target_date), 'MMM d, yyyy')}</span>
                       </div>
                       {daysRemaining > 0 && (
                         <div className="flex items-center justify-between">
-                          <span className="text-[11px] text-slate-500 font-medium">Days Remaining</span>
-                          <span className="text-[11px] font-black text-slate-900">{daysRemaining} days</span>
+                          <span className="text-[13px] text-slate-500 font-medium">Days Remaining</span>
+                          <span className="text-[15px] font-black text-slate-900">{daysRemaining} days</span>
                         </div>
                       )}
                     </div>
@@ -664,7 +673,7 @@ export default function Goals() {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="flex-1 bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-bold text-[10px] h-8 rounded-lg"
+                        className="flex-1 bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-bold text-[11px] h-8 rounded-lg"
                         onClick={(e) => { e.stopPropagation(); handleEdit(goal); }}
                       >
                         Edit
@@ -672,7 +681,7 @@ export default function Goals() {
                       <Button
                         size="sm"
                         variant="outline"
-                        className="flex-1 bg-rose-50 border-rose-100 text-rose-600 hover:bg-rose-100 hover:text-rose-700 font-bold text-[10px] h-8 rounded-lg"
+                        className="flex-1 bg-rose-50 border-rose-100 text-rose-600 hover:bg-rose-100 hover:text-rose-700 font-bold text-[11px] h-8 rounded-lg"
                         onClick={(e) => { e.stopPropagation(); handleDelete(goal.id); }}
                       >
                         Delete

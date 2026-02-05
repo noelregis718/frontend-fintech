@@ -77,6 +77,19 @@ import { useBills } from '../hooks/useBills';
 import { useReceipts } from '../hooks/useReceipts';
 import { useTransactions } from '../hooks/useTransactions';
 
+// Helper to format category names for display (from "food_and_drink" to "Food & Drink")
+const formatCategoryName = (name) => {
+  if (!name) return 'Other';
+  return name
+    .split(/[_ ]+/)
+    .map(word => {
+      const lowerWord = word.toLowerCase();
+      if (lowerWord === 'and') return '&';
+      return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+    })
+    .join(' ');
+};
+
 export default function BudgetDashboard() {
   const { user, isAuthenticated } = useAuth();
   const { transactions: contextTransactions } = useFinancialDataContext();
@@ -217,6 +230,7 @@ export default function BudgetDashboard() {
     lookbackDays: 90,
     autoCreate: false
   });
+  const [showAIConfig, setShowAIConfig] = useState(false);
   const [agendaItems, setAgendaItems] = useState([]);
   const [newTodo, setNewTodo] = useState('');
   const [agendaForm, setAgendaForm] = useState({
@@ -367,6 +381,7 @@ export default function BudgetDashboard() {
       const response = await BudgetService.generateAIBudget(user.id, aiConfig);
       if (response.success) {
         setAiRecommendations(response.data);
+        setShowAIConfig(false);
         setShowAIModal(true);
         toast.success("Budget recommendations generated!");
       } else {
@@ -2077,7 +2092,8 @@ export default function BudgetDashboard() {
     return allCategories.map((cat, index) => ({
       label: cat.name,
       value: cat.spent,
-      color: colorPalette[index % colorPalette.length]
+      color: colorPalette[index % colorPalette.length],
+      categoryType: cat.categoryType
     }));
   }, [budgetCategoriesData]);
 
@@ -2240,12 +2256,19 @@ export default function BudgetDashboard() {
 
           <div className="relative z-10 flex flex-row items-center justify-between gap-12">
             {/* Left Section - Budget Details & Daily Spending Limit */}
-            <div className="flex items-center gap-12">
+            <div className="flex items-center gap-6">
 
 
               <div className="flex flex-col">
                 <div className="text-slate-900 text-[18.5px] font-black tracking-tight mb-2 leading-none">Daily Spending Limit</div>
                 <div className="text-[27px] font-black text-indigo-600 tracking-tight leading-none mt-1">{budgetBurnRate.formattedLimit}</div>
+              </div>
+
+              <div className="w-px h-10 bg-slate-100" />
+
+              <div className="flex flex-col">
+                <div className="text-slate-900 text-[18.5px] font-black tracking-tight mb-2 leading-none">Total Budget Progress</div>
+                <div className="text-[27px] font-black text-indigo-600 tracking-tight leading-none mt-1">{Math.round(monthlyBudgetPercentage)}%</div>
               </div>
             </div>
 
@@ -2269,7 +2292,7 @@ export default function BudgetDashboard() {
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-6 items-center">
                   {/* SAVINGS AVAILABLE Section */}
                   <div className="bg-white/80 px-4 py-2 rounded-xl border border-slate-200 shadow-sm">
-                    <div className="text-sm font-black text-slate-500 tracking-tighter mb-1">Savings Available</div>
+                    <div className="text-sm font-black text-slate-500 tracking-tighter mb-1">Total Budget</div>
                     <div className="flex items-baseline gap-2">
                       <div className="text-2xl font-black text-slate-900">
                         {formatCurrency(totalBudget || 4500)}
@@ -2278,17 +2301,17 @@ export default function BudgetDashboard() {
                     </div>
                   </div>
 
-                  {/* PROGRESS Section */}
-                  <div className="px-4">
-                    <div className="text-[18.5px] font-black text-slate-500 tracking-tighter mb-1">
-                      Progress <span className="text-slate-500 ml-1">{Math.round(daysWorked.percentage)}%</span>
+                  {/* Spacer to maintain original width of the first box */}
+                  <div />
+
+                  <div className="flex flex-col items-end pr-4">
+                    <div className="text-[24px] font-black text-indigo-600 tracking-tight leading-none">
+                      {formatCurrency(monthlyTotalSpending).replace('$', '')} / {formatCurrency(totalBudget || 4500).replace('$', '')}
                     </div>
-                    <div className="text-sm font-black text-slate-700 leading-tight">
-                      Monthly Days Completed
+                    <div className="text-[13.5px] font-black text-slate-400 mt-1">
+                      Budget utilized
                     </div>
                   </div>
-
-                  {/* TREND Section */}
 
                 </div>
               </CardContent>
@@ -2317,10 +2340,9 @@ export default function BudgetDashboard() {
                       variant="outline"
                       className="relative bg-slate-50 border-slate-200 text-slate-900 hover:bg-slate-100 hover:border-slate-300 transition-all rounded-md px-3 py-1.5 text-xs font-black tracking-tighter shadow-none flex items-center gap-2 group overflow-hidden"
                       onClick={() => {
-                        setAiRecommendations(null);
+                        setShowAIConfig(true);
                         setShowAIModal(true);
-                      }}
-                    >
+                      }}>
                       <div className="absolute inset-0 bg-gradient-to-r from-indigo-500/5 to-purple-500/5 opacity-0 group-hover:opacity-100 transition-opacity" />
                       <span className="relative z-10">Create Budget</span>
                     </Button>
@@ -2390,9 +2412,10 @@ export default function BudgetDashboard() {
                             <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${colorClass}`} />
                             <div className="flex items-center justify-between mb-2">
                               <div className="flex items-center gap-2">
-                                <span className="text-[15px] font-black text-slate-900 tracking-tight">{cat.name}</span>
+                                <span className="text-[15px] font-black text-slate-900 tracking-tight">{formatCategoryName(cat.name)}</span>
+
                                 {isDiscretionary && (
-                                  <span className="text-sm px-2 py-0.5 bg-purple-500/10 text-purple-700 rounded-full font-black tracking-tighter">Discretionary</span>
+                                  <span className="text-[10px] px-2 py-0.5 bg-purple-500/10 text-purple-700 rounded-full font-black tracking-tighter">Discretionary</span>
                                 )}
                               </div>
                               <span className="text-[15px] font-black text-slate-900">{cat.percentage}%</span>
@@ -2403,7 +2426,7 @@ export default function BudgetDashboard() {
                             <Progress
                               value={cat.percentage}
                               className="h-1.5 bg-slate-100"
-                              style={{ '--progress-fill': cat.percentage > 90 ? '#ef4444' : '#6366f1' }}
+                              indicatorClassName={cat.percentage >= 100 ? 'bg-rose-500' : (cat.percentage > 90 ? 'bg-amber-500' : 'bg-indigo-600')}
                             />
                           </div>
                         );
@@ -2433,15 +2456,16 @@ export default function BudgetDashboard() {
                                   <>
                                     <Laptop className="w-4 h-4 text-pink-500" />
                                     <div className="flex flex-col">
-                                      <span className="text-[15px] font-black text-slate-900 tracking-tight">{cat.name}</span>
+                                      <span className="text-[15px] font-black text-slate-900 tracking-tight">{formatCategoryName(cat.name)}</span>
                                       <span className="text-sm font-black text-slate-400 tracking-widest">Laptop Fund</span>
                                     </div>
                                   </>
                                 ) : (
                                   <>
-                                    <span className="text-[15px] font-black text-slate-900 tracking-tight">{cat.name}</span>
+                                    <span className="text-[15px] font-black text-slate-900 tracking-tight">{formatCategoryName(cat.name)}</span>
+
                                     {isDiscretionary && (
-                                      <span className="text-sm px-2 py-0.5 bg-purple-500/10 text-purple-700 rounded-full font-black tracking-tighter">Discretionary</span>
+                                      <span className="text-[10px] px-2 py-0.5 bg-purple-500/10 text-purple-700 rounded-full font-black tracking-tighter">Discretionary</span>
                                     )}
                                   </>
                                 )}
@@ -2460,7 +2484,11 @@ export default function BudgetDashboard() {
                                   </Button>
                                 </div>
                                 <div className="flex items-center gap-2">
-                                  <Progress value={cat.percentage} className="h-1.5 bg-slate-100 flex-1" />
+                                  <Progress
+                                    value={cat.percentage}
+                                    className="h-1.5 bg-slate-100 flex-1"
+                                    indicatorClassName={cat.percentage >= 100 ? 'bg-rose-500' : (cat.percentage > 90 ? 'bg-amber-500' : 'bg-indigo-600')}
+                                  />
                                   <div className="flex items-center gap-1 opacity-60">
                                     <div className="w-2 h-2 rounded-full bg-blue-500"></div>
                                     <span className="text-sm font-black text-slate-600">Details</span>
@@ -2473,7 +2501,11 @@ export default function BudgetDashboard() {
                                 <div className="text-sm font-black text-slate-500 mb-2">
                                   {spentFormatted} <span className="text-slate-300">/</span> {budgetFormatted} <span className="text-slate-400 font-medium opacity-60 ml-1">({percentageText}%)</span>
                                 </div>
-                                <Progress value={cat.percentage} className="h-1.5 bg-slate-100" />
+                                <Progress
+                                  value={cat.percentage}
+                                  className="h-1.5 bg-slate-100"
+                                  indicatorClassName={cat.percentage >= 100 ? 'bg-rose-500' : (cat.percentage > 90 ? 'bg-amber-500' : 'bg-indigo-600')}
+                                />
                               </>
                             )}
                           </div>
@@ -2695,15 +2727,20 @@ export default function BudgetDashboard() {
             <Card className="relative z-20 bg-transparent border-0 shadow-none h-full" style={{ isolation: 'isolate' }}>
               <CardHeader className="pb-0">
                 <CardTitle className="text-slate-900 text-[18.5px] font-black tracking-tight mb-1">Monthly Budget Overview</CardTitle>
+                <style>{`
+                  .no-scrollbar::-webkit-scrollbar {
+                    display: none;
+                  }
+                `}</style>
               </CardHeader>
               <CardContent className="space-y-2 pt-1 pb-0" style={{ position: 'relative', zIndex: 20 }}>
                 <div className="grid grid-cols-3 gap-8 h-full" style={{ position: 'relative', zIndex: 20 }}>
                   {/* Left: Pie Chart with Categories */}
-                  <div className="col-span-2 flex flex-col items-center gap-2">
+                  <div className="col-span-2 flex flex-col items-start gap-2 pl-4">
                     {/* Pie Chart */}
-                    <div className="flex-shrink-0 relative -mt-2">
+                    <div className="flex-shrink-0 relative mt-4">
                       {monthlyOverviewDonutData.length > 0 ? (
-                        <div className="relative w-[240px] h-[240px] flex items-center justify-center">
+                        <div className="relative w-[280px] h-[280px] flex items-center justify-center">
                           {(() => {
                             const categories = monthlyOverviewDonutData;
                             const total = monthlyTotalSpending;
@@ -2711,10 +2748,10 @@ export default function BudgetDashboard() {
                               return <div className="text-gray-500 text-sm font-black text-center">No monthly spending<br /><span className="text-sm font-black opacity-60">Try adding transactions</span></div>;
                             }
 
-                            const outerRadius = 100;
-                            const innerRadius = 70;
-                            const cx = 120;
-                            const cy = 120;
+                            const outerRadius = 120;
+                            const innerRadius = 85;
+                            const cx = 140;
+                            const cy = 140;
                             let startAngle = 0;
 
                             const categoryColorMap = new Map();
@@ -2782,9 +2819,9 @@ export default function BudgetDashboard() {
                             return (
                               <>
                                 <svg
-                                  width="240"
-                                  height="240"
-                                  viewBox="0 0 240 240"
+                                  width="280"
+                                  height="280"
+                                  viewBox="0 0 280 280"
                                   className="drop-shadow-sm"
                                   onMouseLeave={() => setHoveredCategory(null)}
                                 >
@@ -2809,11 +2846,11 @@ export default function BudgetDashboard() {
                                   ))}
 
                                   {/* Center circle - Always show Total */}
-                                  <circle cx={cx} cy={cy} r="70" fill="#ffffff" stroke="#e5e7eb" strokeWidth="1.5" />
-                                  <text x={cx} y={cy - 6} fontSize="16" fontWeight="900" textAnchor="middle" fill="#374151">
+                                  <circle cx={cx} cy={cy} r="85" fill="#ffffff" stroke="#e5e7eb" strokeWidth="1.5" />
+                                  <text x={cx} y={cy - 14} fontSize="18" fontWeight="900" textAnchor="middle" fill="#374151">
                                     Total
                                   </text>
-                                  <text x={cx} y={cy + 16} fontSize="20" fontWeight="900" textAnchor="middle" fill="#1f2937">
+                                  <text x={cx} y={cy + 16} fontSize="24" fontWeight="900" textAnchor="middle" fill="#1f2937">
                                     {formatCurrency(total).replace('$', '')}
                                   </text>
                                 </svg>
@@ -2831,7 +2868,7 @@ export default function BudgetDashboard() {
                                   >
                                     <div className="flex items-center gap-2 mb-1">
                                       <div className="w-2 h-2 rounded-full" style={{ backgroundColor: hoveredCategory.color }}></div>
-                                      <span className="text-sm font-black tracking-wide">{hoveredCategory.name}</span>
+                                      <span className="text-sm font-black tracking-wide">{formatCategoryName(hoveredCategory.name)}</span>
                                     </div>
                                     <div className="text-sm font-black pl-4">
                                       {formatCurrency(hoveredCategory.value)}
@@ -2849,70 +2886,37 @@ export default function BudgetDashboard() {
                         </div>
                       )}
                     </div>
-
-                    {/* Category names below the chart */}
-                    <div className="w-full grid grid-cols-3 gap-x-4 gap-y-2 pt-2">
-                      {monthlyOverviewDonutData.map((item, index) => {
-                        return (
-                          <div
-                            key={item.label}
-                            className="flex items-center gap-2"
-                          >
-                            {/* Colored square/dot matching the chart segment */}
-                            <div
-                              className="w-2.5 h-2.5 rounded-full flex-shrink-0 shadow-sm"
-                              style={{
-                                backgroundColor: item.color,
-                              }}
-                            />
-                            {/* Category name */}
-                            <span className="text-sm font-black text-slate-500 tracking-tighter leading-none w-20 whitespace-normal block text-left">
-                              {item.label}
-                            </span>
-                          </div>
-                        );
-                      })}
-                    </div>
                   </div>
 
-                  <div className="h-full flex flex-col justify-between pb-0">
-                    <div className="relative bg-slate-50 p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col">
-                      <div className="relative z-10 text-[15.5px] font-black text-slate-900 tracking-tight mb-2">Budget Progress</div>
-                      <div className="relative z-10 space-y-3">
-                        <div className="relative">
-                          <Progress
-                            value={Math.round(monthlyBudgetPercentage)}
-                            className="h-5 bg-white border border-slate-200"
-                            style={{ '--progress-fill': Math.round(monthlyBudgetPercentage) > 90 ? '#ef4444' : '#6366f1' }}
-                          />
-                          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                            <span className="text-[11px] font-black text-white drop-shadow-sm">{Math.round(monthlyBudgetPercentage)}%</span>
+                  {/* Right: Legend Panel */}
+                  <div className="h-full flex flex-col pb-0 w-full -ml-8 mt-3">
+                    <div className="relative flex flex-col h-full overflow-hidden">
+                      <div
+                        className="space-y-2 overflow-y-auto pr-1 flex-1 no-scrollbar pb-2"
+                        style={{
+                          scrollbarWidth: 'none',
+                          msOverflowStyle: 'none'
+                        }}
+                      >
+                        {monthlyOverviewDonutData.map((item, index) => (
+                          <div key={item.label} className="flex items-center group py-0.5">
+                            <div className="flex items-center gap-2 min-w-0">
+                              <div
+                                className="w-2 h-2 rounded-full flex-shrink-0 shadow-sm"
+                                style={{ backgroundColor: item.color }}
+                              />
+                              <span className="text-[13.5px] font-black text-slate-700 group-hover:text-slate-900 transition-colors truncate tracking-tight">
+                                {formatCategoryName(item.label)}
+                              </span>
+                            </div>
                           </div>
-                        </div>
+                        ))}
 
-                        <div className="flex items-center justify-between pt-1">
-                          <span className="flex items-center gap-2">
-                            <div className="w-2.5 h-2.5 rounded-full bg-slate-400 shadow-sm" />
-                            <div className="flex flex-col">
-                              <span className="text-[11px] font-medium text-slate-500">Spent</span>
-                              <span className="text-xs font-black text-slate-900">{formatCurrency(monthlyExpenseRatio?.monthlyExpenses || 0)}</span>
-                            </div>
-                          </span>
-                          <span className="flex items-center gap-2">
-                            <div className="w-2.5 h-2.5 rounded-full bg-indigo-500 shadow-sm" />
-                            <div className="flex flex-col items-end">
-                              <span className="text-[11px] font-medium text-slate-500">Limit</span>
-                              <span className="text-xs font-black text-indigo-600">{formatCurrency(totalBudget || 0)}</span>
-                            </div>
-                          </span>
-                        </div>
-
-                        <Button
-                          className="relative z-10 w-full bg-white hover:bg-slate-50 text-slate-900 border border-slate-200 text-[11px] font-black py-2.5 h-auto mt-1 rounded-xl tracking-tighter shadow-sm hover:shadow-md transition-all active:scale-95"
-                          onClick={() => setShowGoalForm(true)}
-                        >
-                          Set Goal
-                        </Button>
+                        {monthlyOverviewDonutData.length === 0 && (
+                          <div className="flex flex-col items-center justify-center h-24 text-center">
+                            <div className="text-[11px] font-black text-slate-300">No data</div>
+                          </div>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -3962,13 +3966,13 @@ export default function BudgetDashboard() {
               Budget Assistant
             </DialogTitle>
             <DialogDescription className="text-sm font-black text-slate-500">
-              {aiRecommendations
+              {aiRecommendations && !showAIConfig
                 ? `Based on your ${aiConfig.method === 'ai-powered' ? 'spending patterns' : 'financial goals'}, we recommend the following monthly allocations.`
                 : "Configure how you want the system to generate your budget recommendations."}
             </DialogDescription>
           </DialogHeader>
 
-          {!aiRecommendations ? (
+          {showAIConfig || !aiRecommendations ? (
             <div className="space-y-4 py-4">
               <div className="space-y-2">
                 <Label className="text-sm font-black">Generation Method</Label>
@@ -4046,7 +4050,7 @@ export default function BudgetDashboard() {
                 <div className="flex items-center justify-between border-b pb-1">
                   <h3 className="text-sm font-semibold text-gray-700">Category Recommendations</h3>
                   <button
-                    onClick={() => setAiRecommendations(null)}
+                    onClick={() => setShowAIConfig(true)}
                     className="text-sm font-black text-indigo-600 hover:underline"
                   >
                     Adjust Settings
@@ -4174,9 +4178,9 @@ export default function BudgetDashboard() {
                 </div>
                 <Button
                   onClick={addRichAgendaItem}
-                  className="h-11 w-11 shrink-0 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white shadow-lg shadow-purple-500/20 active:scale-95 transition-all flex items-center justify-center"
+                  className="h-11 w-11 shrink-0 rounded-lg bg-white hover:bg-slate-50 text-slate-900 border border-slate-200 shadow-none active:scale-95 transition-all flex items-center justify-center"
                 >
-                  <Plus className="w-5 h-5" />
+                  <Plus className="w-5 h-5 text-slate-600" />
                 </Button>
               </div>
             </div>
@@ -4245,7 +4249,7 @@ export default function BudgetDashboard() {
           <div className="mt-8 pt-6 border-t border-slate-100 flex justify-end">
             <Button
               onClick={() => setShowAgendaModal(false)}
-              className="px-8 h-12 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-bold shadow-xl shadow-purple-500/20 active:scale-95 transition-all text-base"
+              className="px-8 h-12 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-900 font-bold border border-slate-300 shadow-none active:scale-95 transition-all text-base"
             >
               Close Details
             </Button>
