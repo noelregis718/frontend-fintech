@@ -159,29 +159,33 @@ export class ChatService {
 		console.log('🚀 ChatService.sendMessage - Using documented endpoint with proper parameters');
 		const conversationId = payload?.conversationId || payload?.conversation_id;
 		
-		// Build proper payload based on the ChatMessage schema
+		// Build minimal payload that matches backend expectations
+		// Backend expects: message, conversationId (optional), metadata (optional), suggestionsCount (optional)
 		const messagePayload = {
-			// Required fields from ChatMessage schema
 			message: payload.message || payload.text || payload.content || '',
-			sender: payload.sender || 'user',
-			messageType: payload.messageType || 'text',
-			
-			// Optional fields from ChatMessage schema
-			...(payload.userId && { userId: payload.userId }),
-			...(conversationId && { conversationId: conversationId }),
-			...(payload.metadata && { metadata: payload.metadata }),
-			...(payload.aiModel && { aiModel: payload.aiModel }),
-			...(payload.processingTime && { processingTime: payload.processingTime }),
-			...(payload.feedbackRating && { feedbackRating: payload.feedbackRating }),
-			...(payload.isSensitive !== undefined && { isSensitive: payload.isSensitive }),
-			...(payload.parentMessageId && { parentMessageId: payload.parentMessageId }),
-			
-			// Timestamps
-			createdAt: new Date().toISOString()
 		};
 
+		// Only add optional fields if they exist
+		if (conversationId) {
+			messagePayload.conversationId = conversationId;
+		}
+		
+		if (payload.metadata) {
+			messagePayload.metadata = payload.metadata;
+		}
+		
+		if (payload.suggestionsCount !== undefined) {
+			messagePayload.suggestionsCount = payload.suggestionsCount;
+		}
+
 		console.log('🔍 Calling documented endpoint: POST /chat/messages');
-		console.log('🔍 Payload:', messagePayload);
+		console.log('🔍 Payload:', {
+			hasMessage: !!messagePayload.message,
+			messageLength: messagePayload.message?.length,
+			hasConversationId: !!messagePayload.conversationId,
+			hasMetadata: !!messagePayload.metadata,
+			metadataKeys: messagePayload.metadata ? Object.keys(messagePayload.metadata) : []
+		});
 
 		try {
 			// Single API call to the documented endpoint with extended timeout for AI processing

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { PlaidService } from '../services/api/plaidService';
 
 /**
@@ -21,6 +21,7 @@ export function usePlaidData(options = {}) {
   const [error, setError] = useState(null);
   const [lastFetched, setLastFetched] = useState(null);
   const [isRequestInProgress, setIsRequestInProgress] = useState(false);
+  const isRequestInProgressRef = useRef(false);
 
   // Fetch connected Plaid items (bank connections)
   const fetchPlaidItems = useCallback(async () => {
@@ -150,11 +151,12 @@ export function usePlaidData(options = {}) {
     if (!isAuthenticated) return;
     
     // Prevent multiple simultaneous requests
-    if (isRequestInProgress) {
+    if (isRequestInProgressRef.current) {
       console.log('⚠️ usePlaidData: Request already in progress, skipping...');
       return;
     }
 
+    isRequestInProgressRef.current = true;
     setIsRequestInProgress(true);
     setLoading(true);
     setError(null);
@@ -180,23 +182,25 @@ export function usePlaidData(options = {}) {
     } finally {
       setLoading(false);
       setIsRequestInProgress(false);
+      isRequestInProgressRef.current = false;
     }
-  }, [isAuthenticated, fetchPlaidItems, fetchAccountBalances, isRequestInProgress]);
+  }, [isAuthenticated, fetchPlaidItems, fetchAccountBalances]);
 
   // Load data only once when authenticated - remove auto-refresh
   useEffect(() => {
     if (isAuthenticated) {
       // Load data only once, no auto-refresh to prevent multiple requests
-      console.log('🔄 usePlaidData: Loading Plaid data once...', { isAuthenticated, isRequestInProgress });
+      console.log('🔄 usePlaidData: Loading Plaid data once...', { isAuthenticated });
       fetchAllPlaidData();
     } else {
-      // Clear data when not authenticated
-      console.log('🔄 usePlaidData: Clearing data - not authenticated');
-      setPlaidItems([]);
-      setAccountBalances([]);
-      setTotalBalance(0);
-      setError(null);
-      setLastFetched(null);
+      // Only clear data if it's currently populated to avoid infinite re-renders
+      // (setting state to a new [] creates a new reference, which destabilizes
+      // the useCallback dependency chain and re-triggers this effect)
+      setPlaidItems(prev => prev.length > 0 ? [] : prev);
+      setAccountBalances(prev => prev.length > 0 ? [] : prev);
+      setTotalBalance(prev => prev !== 0 ? 0 : prev);
+      setError(prev => prev !== null ? null : prev);
+      setLastFetched(prev => prev !== null ? null : prev);
     }
   }, [isAuthenticated, fetchAllPlaidData]);
 

@@ -1,34 +1,203 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Send, MessageCircle } from 'lucide-react';
-import { Button } from './ui/button'; // Assuming this exists, based on other files
-import { Input } from './ui/input';   // Assuming this exists
-import { cn } from '../lib/utils'; // Assuming this exists
+import { X, Send, MessageCircle, Loader2 } from 'lucide-react';
+import { useLocation } from 'react-router-dom';
+import { cn } from '../lib/utils';
+import { buildPageContext } from '../utils/pageContextBuilder';
+import { ChatService } from '../services/api/chatService';
+import { useFinancialDataContext } from '../contexts/FinancialDataContext';
+import toast from 'react-hot-toast';
 
 export default function AIWidget() {
+    const location = useLocation();
     const [isOpen, setIsOpen] = useState(false);
-    const [messages, setMessages] = useState([
-        { id: 1, type: 'agent', text: 'Hello! I am your personal financial agent. I am monitoring your budget and optimizing your cash flow in the background.' }
-    ]);
+    const [messages, setMessages] = useState([]);
     const [inputValue, setInputValue] = useState('');
+    const [isLoading, setIsLoading] = useState(false);
+    const [conversationId, setConversationId] = useState(null);
+    const [conversationLoaded, setConversationLoaded] = useState(false);
+    const messagesEndRef = useRef(null);
 
-    const handleSendMessage = (e) => {
+    // Use the shared FinancialDataContext instead of individual hooks
+    // This avoids duplicate API calls and infinite render loops
+    const {
+        plaidAccounts = [],
+        plaidTotalBalance = 0,
+        plaidLoading = false,
+        transactions = [],
+        transactionsLoading = false,
+        receipts = [],
+        receiptsLoading = false,
+        forecastData = null,
+        forecastLoading = false,
+        isLoading: contextLoading = false,
+    } = useFinancialDataContext();
+
+    // Get user from localStorage (memoize to prevent re-renders)
+    const [user] = useState(() => {
+        try {
+            return JSON.parse(localStorage.getItem('user') || '{}');
+        } catch {
+            return {};
+        }
+    });
+
+    // Memoize the load conversation function
+    const loadConversationMessages = useCallback(async (convId) => {
+        if (!convId) return;
+        
+        try {
+            const response = await ChatService.getConversation(convId);
+            if (response?.data?.messages) {
+                const formattedMessages = response.data.messages.map(msg => ({
+                    id: msg.id,
+                    type: msg.sender === 'user' ? 'user' : 'agent',
+                    text: msg.message
+                }));
+                setMessages(formattedMessages);
+            }
+        } catch (error) {
+            console.error('Failed to load conversation:', error);
+        }
+    }, []);
+
+    // Load conversation ID from localStorage only once on mount
+    useEffect(() => {
+        const savedConversationId = localStorage.getItem('ankfin_widget_conversation_id');
+        if (savedConversationId && !conversationLoaded) {
+            setConversationId(savedConversationId);
+            loadConversationMessages(savedConversationId);
+            setConversationLoaded(true);
+        }
+    }, [loadConversationMessages, conversationLoaded]);
+
+    // Auto-scroll to bottom when messages change
+    useEffect(() => {
+        scrollToBottom();
+    }, [messages]);
+
+    const scrollToBottom = () => {
+        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    };
+
+    const handleSendMessage = async (e) => {
         e.preventDefault();
-        if (!inputValue.trim()) return;
+        if (!inputValue.trim() || isLoading) return;
 
-        const newMessage = { id: Date.now(), type: 'user', text: inputValue };
-        setMessages(prev => [...prev, newMessage]);
+        const userMessage = inputValue.trim();
         setInputValue('');
 
-        // Simulate agent response
-        setTimeout(() => {
-            setMessages(prev => [...prev, {
+        // Add user message to UI
+        const userMsgObj = { 
+            id: Date.now(), 
+            type: 'user', 
+            text: userMessage 
+        };
+        setMessages(prev => [...prev, userMsgObj]);
+        setIsLoading(true);
+
+        try {
+            // Build page context with safe defaults from shared context
+            const pageContext = buildPageContext({
+                pathname: location.pathname,
+                user: user || {},
+                bills: [],  // Bills loaded lazily by backend tools if needed
+                goals: [],  // Goals loaded lazily by backend tools if needed
+                transactions: Array.isArray(transactions) ? transactions : [],
+                receipts: Array.isArray(receipts) ? receipts : [],
+                plaidData: { 
+                    accounts: Array.isArray(plaidAccounts) ? plaidAccounts : [], 
+                    totalBalance: plaidTotalBalance || 0 
+                },
+                cashFlowData: forecastData || null
+            });
+
+            console.log('📊 Sending page context to AI:', {
+                currentPage: location.pathname,
+                contextKeys: Object.keys(pageContext),
+                hasConversationId: !!conversationId
+            });
+
+            // Send message to backend with page context
+            const payload = {
+                message: userMessage,
+                metadata: {
+                    app_context: pageContext,
+                    currentPage: location.pathname,
+                    exchangeType: 'text'
+                }
+            };
+
+            // Only include conversationId if it exists
+            if (conversationId) {
+                payload.conversationId = conversationId;
+            }
+
+            console.log('📤 Sending message payload:', {
+                hasMessage: !!payload.message,
+                messageLength: payload.message?.length,
+                hasMetadata: !!payload.metadata,
+                hasConversationId: !!payload.conversationId,
+                metadataKeys: payload.metadata ? Object.keys(payload.metadata) : []
+            });
+
+            const response = await ChatService.sendMessage(payload);
+
+            console.log('✅ Received response:', {
+                hasData: !!response?.data,
+                conversationId: response?.data?.conversationId,
+                messageLength: response?.data?.message?.length
+            });
+
+            // Save conversation ID
+            if (response?.data?.conversationId && !conversationId) {
+                setConversationId(response.data.conversationId);
+                localStorage.setItem('ankfin_widget_conversation_id', response.data.conversationId);
+            }
+
+            // Add AI response to UI
+            const aiMessage = {
+                id: response.data.id || Date.now() + 1,
+                type: 'agent',
+                text: response.data.message
+            };
+            setMessages(prev => [...prev, aiMessage]);
+
+        } catch (error) {
+            console.error('❌ Failed to send message:', {
+                status: error.response?.status,
+                statusText: error.response?.statusText,
+                errorData: error.response?.data,
+                message: error.message
+            });
+            
+            // Show error message
+            const errorMsg = {
                 id: Date.now() + 1,
                 type: 'agent',
-                text: "I'm analyzing that request against your current spending patterns..."
-            }]);
-        }, 1000);
+                text: error.response?.data?.error?.message || error.response?.data?.message || 'Sorry, I encountered an error. Please try again.'
+            };
+            setMessages(prev => [...prev, errorMsg]);
+            
+            if (error.response?.status === 402) {
+                toast.error('Insufficient credits. Please purchase more Clarity Credits (C2).');
+            } else if (error.response?.status === 400) {
+                toast.error('Invalid request. Please check your input and try again.');
+            } else {
+                toast.error('Failed to send message. Please try again.');
+            }
+        } finally {
+            setIsLoading(false);
+        }
     };
+
+    const handleNewConversation = () => {
+        setMessages([]);
+        setConversationId(null);
+        localStorage.removeItem('ankfin_widget_conversation_id');
+    };
+
+    const dataLoading = contextLoading;
 
     return (
         <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end">
@@ -45,10 +214,19 @@ export default function AIWidget() {
                         <div className="bg-slate-900 p-4 flex items-center justify-between">
                             <div className="flex items-center gap-3">
                                 <div>
-                                    <h3 className="text-white font-bold text-sm">FinAgent Pro</h3>
+                                    <h3 className="text-white font-bold text-sm">AI Assistant</h3>
                                     <div className="flex items-center gap-1.5">
-                                        <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
-                                        <span className="text-xs text-slate-300 font-medium">Agent Active</span>
+                                        {dataLoading ? (
+                                            <>
+                                                <Loader2 className="w-2 h-2 text-yellow-500 animate-spin" />
+                                                <span className="text-xs text-slate-300 font-medium">Loading context...</span>
+                                            </>
+                                        ) : (
+                                            <>
+                                                <span className="w-2 h-2 rounded-full bg-green-500 animate-pulse" />
+                                                <span className="text-xs text-slate-300 font-medium">Page-aware on {location.pathname}</span>
+                                            </>
+                                        )}
                                     </div>
                                 </div>
                             </div>
@@ -60,11 +238,16 @@ export default function AIWidget() {
                             </button>
                         </div>
 
-                        {/* Agent Status Bar */}
-
-
                         {/* Chat Area */}
                         <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/50">
+                            {messages.length === 0 && (
+                                <div className="text-center text-slate-500 text-sm mt-8">
+                                    <MessageCircle className="w-12 h-12 mx-auto mb-2 text-slate-300" />
+                                    <p>Ask me anything about your finances on this page!</p>
+                                    <p className="text-xs mt-1">I can see all the data you're viewing.</p>
+                                </div>
+                            )}
+                            
                             {messages.map((msg) => (
                                 <div
                                     key={msg.id}
@@ -85,6 +268,16 @@ export default function AIWidget() {
                                     </div>
                                 </div>
                             ))}
+                            
+                            {isLoading && (
+                                <div className="flex justify-start">
+                                    <div className="bg-white border border-slate-200 p-3 rounded-2xl rounded-tl-sm shadow-sm">
+                                        <Loader2 className="w-4 h-4 animate-spin text-indigo-600" />
+                                    </div>
+                                </div>
+                            )}
+                            
+                            <div ref={messagesEndRef} />
                         </div>
 
                         {/* Input Area */}
@@ -92,19 +285,32 @@ export default function AIWidget() {
                             <form onSubmit={handleSendMessage} className="relative">
                                 <input
                                     type="text"
-                                    placeholder="Ask your agent to perform a task..."
+                                    placeholder="Ask about what you see on this page..."
                                     value={inputValue}
                                     onChange={(e) => setInputValue(e.target.value)}
-                                    className="w-full pl-4 pr-12 py-3 bg-slate-50 border-0 rounded-xl text-sm font-medium placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition-all"
+                                    disabled={isLoading || dataLoading}
+                                    className="w-full pl-4 pr-12 py-3 bg-slate-50 border-0 rounded-xl text-sm font-medium placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 transition-all disabled:opacity-50"
                                 />
                                 <button
                                     type="submit"
                                     className="absolute right-2 top-1/2 -translate-y-1/2 p-1.5 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors shadow-md disabled:opacity-50 disabled:cursor-not-allowed"
-                                    disabled={!inputValue.trim()}
+                                    disabled={!inputValue.trim() || isLoading || dataLoading}
                                 >
-                                    <Send className="w-4 h-4" />
+                                    {isLoading ? (
+                                        <Loader2 className="w-4 h-4 animate-spin" />
+                                    ) : (
+                                        <Send className="w-4 h-4" />
+                                    )}
                                 </button>
                             </form>
+                            {messages.length > 0 && (
+                                <button
+                                    onClick={handleNewConversation}
+                                    className="text-xs text-slate-500 hover:text-slate-700 mt-2"
+                                >
+                                    Start new conversation
+                                </button>
+                            )}
                         </div>
                     </motion.div>
                 )}
@@ -129,7 +335,7 @@ export default function AIWidget() {
 
                 {!isOpen && (
                     <span className="absolute right-full mr-4 top-1/2 -translate-y-1/2 bg-slate-900 text-white text-xs font-bold px-3 py-1.5 rounded-lg whitespace-nowrap opacity-0 group-hover:opacity-100 transition-all duration-300 pointer-events-none translate-x-2 group-hover:translate-x-0 shadow-lg">
-                        AI Agent
+                        AI Agent (Page-Aware)
                     </span>
                 )}
             </motion.button>

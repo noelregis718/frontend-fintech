@@ -433,6 +433,48 @@ export class BudgetService {
             };
         }
     }
+
+    /**
+     * Get spending breakdown by category
+     * @param {string} userId - User ID
+     * @param {Object} options - Query options
+     * @param {string} options.startDate - Start date (ISO format)
+     * @param {string} options.endDate - End date (ISO format)
+     * @returns {Promise<Object>} Spending breakdown by category
+     */
+    static async getSpendingByCategory(userId, options = {}) {
+        console.log('🚀 BudgetService.getSpendingByCategory - Fetching spending for user:', userId, options);
+
+        try {
+            const params = new URLSearchParams();
+            if (options.startDate) params.append('startDate', options.startDate);
+            if (options.endDate) params.append('endDate', options.endDate);
+
+            const response = await apiClient.get(`/budgets/${userId}/spending-by-category?${params.toString()}`);
+
+            console.log('✅ BudgetService.getSpendingByCategory - Success:', response.data);
+
+            // Handle nested response structure: { success: true, data: {...} }
+            let spendingData = response.data;
+            if (response.data && response.data.success && response.data.data) {
+                spendingData = response.data.data;
+            }
+
+            return {
+                success: true,
+                data: spendingData,
+                message: 'Spending by category retrieved successfully'
+            };
+        } catch (error) {
+            console.error('❌ BudgetService.getSpendingByCategory - Error:', error.response?.data || error.message);
+
+            return {
+                success: false,
+                data: null,
+                error: error.response?.data?.error || error.message || 'Failed to fetch spending by category'
+            };
+        }
+    }
 }
 
 export default BudgetService;
