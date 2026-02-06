@@ -34,6 +34,60 @@ export class AnalyticsService {
 		console.log('✅ AnalyticsService.getNetWorth - Response:', response.data);
 		return response;
 	}
+	// Analytics Summary (KPIs)
+	static async getAnalyticsSummary() {
+		console.log('🚀 AnalyticsService.getAnalyticsSummary - Calling real backend');
+		const response = await apiClient.get('/analytics/summary');
+		console.log('✅ AnalyticsService.getAnalyticsSummary - Response:', response.data);
+		return response;
+	}
+	// Spending Habits Analysis
+	static async getSpendingHabits() {
+		console.log('🚀 AnalyticsService.getSpendingHabits - Calling real backend');
+		const response = await apiClient.get('/analytics/habits');
+		console.log('✅ AnalyticsService.getSpendingHabits - Response:', response.data);
+		return response;
+	}
+
+	// Health Score Analysis
+	static async getHealthScore() {
+		console.log('🚀 AnalyticsService.getHealthScore - Calling real backend');
+		const response = await apiClient.get('/analytics/health-score');
+		console.log('✅ AnalyticsService.getHealthScore - Response:', response.data);
+		return response;
+	}
+
+	// Spending Pace Analysis
+	static async getSpendingPace() {
+		console.log('🚀 AnalyticsService.getSpendingPace - Calling real backend');
+		const response = await apiClient.get('/analytics/spending-pace');
+		console.log('✅ AnalyticsService.getSpendingPace - Response:', response.data);
+		return response;
+	}
+
+	// Weekly Insights Analysis
+	static async getWeeklyInsights() {
+		console.log('🚀 AnalyticsService.getWeeklyInsights - Calling real backend');
+		const response = await apiClient.get('/analytics/weekly-insights');
+		console.log('✅ AnalyticsService.getWeeklyInsights - Response:', response.data);
+		return response;
+	}
+
+	// Savings Rate Analysis
+	static async getSavingsRate() {
+		console.log('🚀 AnalyticsService.getSavingsRate - Calling real backend');
+		const response = await apiClient.get('/analytics/savings-rate');
+		console.log('✅ AnalyticsService.getSavingsRate - Response:', response.data);
+		return response;
+	}
+
+	// Refunds Summary
+	static async getRefundsSummary() {
+		console.log('🚀 AnalyticsService.getRefundsSummary - Calling real backend');
+		const response = await apiClient.get('/analytics/refunds-summary');
+		console.log('✅ AnalyticsService.getRefundsSummary - Response:', response.data);
+		return response;
+	}
 }
 
 

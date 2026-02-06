@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 import { InsightsService } from "../services/api/insightsService";
-import { AlertTriangle, AlertCircle, TrendingUp, CheckCircle, X, Lightbulb, ThumbsUp } from "lucide-react";
+import { AlertTriangle, AlertCircle, TrendingUp, CheckCircle, X, Lightbulb, ThumbsUp, Sparkles } from "lucide-react";
 
 // New dashboard components
 import DashboardGreeting from "../components/dashboard/DashboardGreeting";
@@ -33,6 +33,7 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const [timePeriod, setTimePeriod] = useState('month');
   const [searchKeyword, setSearchKeyword] = useState('');
+  const [generationResult, setGenerationResult] = useState(null);
 
   // Command Palette Mappings
   const commands = useMemo(() => ({
@@ -92,7 +93,7 @@ export default function Dashboard() {
     queryKey: ['notifications', 'unread', user?.id],
     queryFn: async () => {
       try {
-        const response = await InsightsService.getInsights({ status: 'unread', limit: 5 });
+        const response = await InsightsService.getInsights({ status: 'active', limit: 20, offset: 0 });
         const payload = response?.data?.data || response?.data || {};
         const insights = payload.insights || (Array.isArray(payload) ? payload : []);
         return insights;
@@ -121,7 +122,7 @@ export default function Dashboard() {
     staleTime: 60000, // 1 minute
   });
 
-  const unreadCount = notifications.length;
+  const unreadCount = insightsSummary?.unreadCount ?? notifications.length;
 
   console.log('🔄 Dashboard: Financial data from context:', {
     accounts: plaidAccounts?.length || 0,
@@ -153,6 +154,16 @@ export default function Dashboard() {
         categories: ['spending'],
         forceRefresh: false,
         priority: 'high'
+      }).then(response => {
+        if (response.data?.success) {
+          console.log('✅ Dashboard: Insights generated successfully');
+          setGenerationResult(response.data.data);
+          // Refresh insights data
+          refetchNotifications();
+          // We can also refetch the summary if we had the refetch function exposed, 
+          // or just rely on the query invalidation if we used useQueryClient.
+          // For now, let's just log.
+        }
       }).catch(err => {
         console.warn('⚠️ Dashboard: Insight generation trigger failed:', err);
       });
@@ -188,11 +199,16 @@ export default function Dashboard() {
 
     try {
       const insightIds = notifications.map(n => n.id);
-      await InsightsService.bulkUpdateInsightsStatus({
+      const response = await InsightsService.bulkUpdateInsightsStatus({
         insightIds,
-        status: 'read'
+        status: 'read',
+        note: 'Batch update from dashboard'
       });
-      refetchNotifications();
+
+      if (response.data?.success) {
+        console.log(`✅ Dashboard: ${response.data.message}`);
+        refetchNotifications();
+      }
     } catch (err) {
       console.error('Failed to mark all notifications as read:', err);
     }
@@ -312,10 +328,57 @@ export default function Dashboard() {
                     </div>
 
                     <div className="max-h-[420px] overflow-y-auto overflow-x-hidden py-0 no-scrollbar">
+                      {/* Generation Summary Section - Show regardless of insightsSummary */}
+                      {generationResult?.userFinancialSummary && (
+                        <div className="p-4 bg-white border-b border-gray-100">
+                          <h5 className="text-[10px] font-bold text-indigo-900 mb-2 flex items-center gap-1.5">
+                            <Sparkles className="w-3 h-3 text-indigo-500" />
+                            Latest Analysis
+                          </h5>
+                          <div className="grid grid-cols-2 gap-2 text-[10px]">
+                            <div className="bg-indigo-50/50 p-2 rounded-lg">
+                              <span className="text-gray-500 block">Income</span>
+                              <span className="font-black text-gray-900">${generationResult.userFinancialSummary.monthlyIncome}</span>
+                            </div>
+                            <div className="bg-indigo-50/50 p-2 rounded-lg">
+                              <span className="text-gray-500 block">Expenses</span>
+                              <span className="font-black text-gray-900">${Number(generationResult.userFinancialSummary.monthlyExpenses).toFixed(0)}</span>
+                            </div>
+                            <div className="bg-indigo-50/50 p-2 rounded-lg">
+                              <span className="text-gray-500 block">Net Flow</span>
+                              <span className={`font-black ${generationResult.userFinancialSummary.netCashFlow >= 0 ? 'text-green-600' : 'text-red-500'}`}>
+                                {generationResult.userFinancialSummary.netCashFlow >= 0 ? '+' : ''}${Number(generationResult.userFinancialSummary.netCashFlow).toFixed(0)}
+                              </span>
+                            </div>
+                            <div className="bg-indigo-50/50 p-2 rounded-lg">
+                              <span className="text-gray-500 block">Trend</span>
+                              <span className="font-black text-gray-900 capitalize">{generationResult.userFinancialSummary.spendingTrend}</span>
+                            </div>
+                            <div className="bg-indigo-50/50 p-2 rounded-lg">
+                              <span className="text-gray-500 block">Savings Rate</span>
+                              <span className={`font-black ${generationResult.userFinancialSummary.savingsRate >= 0 ? 'text-green-600' : 'text-red-500'}`}>
+                                {Number(generationResult.userFinancialSummary.savingsRate).toFixed(1)}%
+                              </span>
+                            </div>
+                            <div className="bg-indigo-50/50 p-2 rounded-lg col-span-2 flex items-center justify-between">
+                              <div>
+                                <span className="text-gray-500 block">Data Quality</span>
+                                <span className="font-black text-gray-900">{generationResult.dataQuality?.score}%</span>
+                              </div>
+                              <div className="text-[9px] text-gray-400 text-right">
+                                {(generationResult.dataQuality?.factors || []).length} Factors
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
                       {/* Insights Summary Section */}
                       {insightsSummary && (
                         <div className="p-4 bg-slate-50/50 border-b border-gray-100">
                           <h4 className="text-[10px] font-black tracking-wider text-gray-400 mb-3">Insights Overview</h4>
+
+                          {/* Generation Summary Section - Moved up */}
                           <div className="grid grid-cols-2 gap-2">
                             <div className="bg-white p-2.5 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-center hover:bg-gray-50 transition-all">
                               <div className="flex items-center gap-1.5 mb-1">
@@ -344,6 +407,13 @@ export default function Dashboard() {
                                 <p className="text-[11px] font-bold text-gray-500 leading-none">Positive</p>
                               </div>
                               <p className="text-sm font-black text-gray-900 ml-5">{insightsSummary.positiveCount || 0}</p>
+                            </div>
+                            <div className="col-span-2 bg-white p-2.5 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-center hover:bg-gray-50 transition-all">
+                              <div className="flex items-center gap-1.5 mb-1">
+                                <AlertTriangle className="w-3 h-3 text-red-500" />
+                                <p className="text-[11px] font-bold text-gray-500 leading-none">High Priority</p>
+                              </div>
+                              <p className="text-sm font-black text-gray-900 ml-5">{insightsSummary.highPriorityCount || 0}</p>
                             </div>
                           </div>
                         </div>

@@ -41,6 +41,7 @@ import { useGoals } from "../hooks/useGoals";
 import { useFinancialDataContext } from "../contexts/FinancialDataContext";
 import PageWrapper from "../components/layout/PageWrapper";
 import "jspdf-autotable";
+import { AnalyticsService } from "../services/api/analyticsService";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowUpRight,
@@ -64,6 +65,7 @@ import {
   FileText,
   ChevronRight,
   ArrowUp,
+  ArrowDown,
   X,
   Lightbulb
 } from "lucide-react";
@@ -87,7 +89,7 @@ const formatCurrencyFull = (value) => {
 
 // --- Financial Health Score Components ---
 
-const FinancialHealthScoreHub = ({ score, healthLevel }) => {
+const FinancialHealthScoreHub = ({ score, healthLevel, drivers = [] }) => {
   const size = 280;
   const center = size / 2;
   const radius = 115; // Balanced radius
@@ -170,24 +172,24 @@ const FinancialHealthScoreHub = ({ score, healthLevel }) => {
             </h3>
 
             <div className="space-y-1.5 mb-0">
-              <div className="flex items-center gap-5">
-                <span className="text-[#10b981] text-[26px] font-black w-6 flex justify-center">+</span>
-                <span className="text-[16px] font-bold text-[#374151]">Low debt utilization</span>
-              </div>
-              <div className="flex items-center gap-5">
-                <span className="text-[#10b981] text-[26px] font-black w-6 flex justify-center">+</span>
-                <span className="text-[16px] font-bold text-[#374151]">Consistent income</span>
-              </div>
-              <div className="flex items-center gap-5">
-                <span className="text-[#f43f5e] text-[26px] font-black w-6 flex justify-center">-</span>
-                <span className="text-[16px] font-bold text-[#374151]">No active savings</span>
-              </div>
-              <div className="flex items-center gap-5">
-                <span className="text-[#f43f5e] text-[26px] font-black w-6 flex justify-center">-</span>
-                <span className="text-[16px] font-bold text-[#374151]">
-                  Spending up <span className="text-[#ef4444] font-black">16%</span> this week
-                </span>
-              </div>
+              {drivers && drivers.length > 0 ? (
+                drivers.map((driver, index) => (
+                  <div key={index} className="flex items-center gap-5">
+                    <span
+                      className={`text-[26px] font-black w-6 flex justify-center ${driver.type === 'positive' ? 'text-[#10b981]' : 'text-[#f43f5e]'
+                        }`}
+                    >
+                      {driver.type === 'positive' ? '+' : '-'}
+                    </span>
+                    <span className="text-[16px] font-bold text-[#374151]">
+                      {driver.label}
+                      {driver.detail && <span className={`font-black ml-1 ${driver.type === 'positive' ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>{driver.detail}</span>}
+                    </span>
+                  </div>
+                ))
+              ) : (
+                <p className="text-slate-400 text-sm">No significant drivers detected.</p>
+              )}
             </div>
           </div>
         </CardContent>
@@ -196,9 +198,9 @@ const FinancialHealthScoreHub = ({ score, healthLevel }) => {
   );
 };
 
-const KPITile = ({ title, value, subValue, icon: Icon, color, trend, iconBg, chartData, chartColor, isGlassy }) => {
+const KPITile = ({ title, value, subValue, icon: Icon, color, trend, iconBg, chartData, chartColor, isGlassy, className }) => {
   return (
-    <div className="relative p-3 rounded-xl group overflow-hidden transition-all duration-300 hover:translate-y-[-2px] hover:shadow-2xl flex items-center justify-between min-h-[85px]"
+    <div className={`relative p-3 rounded-xl group overflow-hidden transition-all duration-300 hover:translate-y-[-2px] hover:shadow-2xl flex items-center justify-between min-h-[85px] ${className || ''}`}
       style={{
         backgroundColor: isGlassy ? 'rgba(255, 255, 255, 0.45)' : 'rgba(255, 255, 255, 0.7)',
         backdropFilter: isGlassy ? 'blur(12px) saturate(120%)' : 'none',
@@ -221,56 +223,60 @@ const KPITile = ({ title, value, subValue, icon: Icon, color, trend, iconBg, cha
           <h3 className="text-lg font-bold text-slate-900 tracking-tight">{title}</h3>
         </div>
 
-        <div className="space-y-0.5">
-          <div className="text-xl font-black text-slate-900 tracking-tight flex items-baseline gap-1.5">
-            {value}
-            {trend && (
-              <span className={`flex items-center gap-0.5 text-[8px] font-bold px-1 py-0.5 rounded-full ${trend > 0 ? 'bg-emerald-100 text-emerald-600' : 'bg-rose-100 text-rose-600'}`}>
-                {trend > 0 ? <ArrowUpRight className="w-2 h-2" /> : <ArrowDownRight className="w-2 h-2" />}
-                {Math.abs(trend)}%
-              </span>
-            )}
-          </div>
-          <div className="text-[9px] font-medium text-slate-400">{subValue}</div>
+        <div className="text-xl font-black text-slate-900 tracking-tight flex items-baseline gap-1.5">
+          {value}
+          {!!trend && (
+            <span className={`flex items-center gap-0.5 text-[8px] font-bold px-1 py-0.5 rounded-full ${trend > 0 ? 'bg-emerald-100 text-emerald-600' : 'bg-rose-100 text-rose-600'}`}>
+              {trend > 0 ? <ArrowUpRight className="w-2 h-2" /> : <ArrowDownRight className="w-2 h-2" />}
+              {Math.abs(trend)}%
+            </span>
+          )}
         </div>
+        <div className="text-[9px] font-medium text-slate-400">{subValue}</div>
       </div>
 
-      {/* Sparkline Chart on the Right */}
-      <div className="relative w-28 h-12 overflow-hidden pointer-events-none opacity-80 mr-[-8px]">
-        {chartData && chartData.length > 0 && (
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={chartData}>
-              <defs>
-                <linearGradient id={`gradient-${title.replace(/\s+/g, '')}`} x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor={chartColor} stopOpacity={0.4} />
-                  <stop offset="95%" stopColor={chartColor} stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <Area
-                type="monotone"
-                dataKey="value"
-                stroke={chartColor}
-                strokeWidth={2}
-                fillOpacity={1}
-                fill={`url(#gradient-${title.replace(/\s+/g, '')})`}
-                isAnimationActive={false}
-              />
-            </AreaChart>
-          </ResponsiveContainer>
-        )}
-      </div>
-    </div>
+
+
+      {/* Sparkline Chart on the Right - Standard for others */}
+      {
+        title !== "Wealth Velocity" && (
+          <div className="relative w-28 h-12 overflow-hidden pointer-events-none opacity-80 mr-[-8px]">
+            {chartData && chartData.length > 0 && (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={chartData}>
+                  <defs>
+                    <linearGradient id={`gradient-${title.replace(/\s+/g, '')}`} x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor={chartColor} stopOpacity={0.4} />
+                      <stop offset="95%" stopColor={chartColor} stopOpacity={0} />
+                    </linearGradient>
+                  </defs>
+                  <Area
+                    type="monotone"
+                    dataKey="value"
+                    stroke={chartColor}
+                    strokeWidth={2}
+                    fillOpacity={1}
+                    fill={`url(#gradient-${title.replace(/\s+/g, '')})`}
+                    isAnimationActive={false}
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
+          </div>
+        )
+      }
+    </div >
   );
 };
 
-const SpendingPaceCard = ({ trend = 12, daysRemaining = 7, onViewBreakdown }) => (
+const SpendingPaceCard = ({ trend = 0, status = 'faster', daysRemaining = 7, onViewBreakdown }) => (
   <Card className="border-0 shadow-xl bg-white rounded-2xl p-5 pb-4 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl cursor-pointer">
     <div className="flex items-center gap-2 mb-2">
       <span className="font-extrabold text-[16px] text-[#111827]">Spending Pace</span>
     </div>
     <div className="flex-1">
       <h3 className="text-[28px] font-bold leading-tight text-[#111827] mb-3">
-        You're spending <span className="text-[#059669]">{trend}% faster</span> than last month
+        You're spending <span className="text-[#059669]">{trend}% {status}</span> than last month
       </h3>
       <p className="text-[14px] text-slate-500 font-medium mb-4">
         {daysRemaining} days until you exceed your budget
@@ -308,63 +314,71 @@ const SavingsRateCard = ({ rate = 0 }) => (
   </Card>
 );
 
-const FocusCard = ({ type = 1, title = "This Week's Priority" }) => {
+const FocusCard = ({ type = 1, title = "This Week's Priority", data }) => {
   const navigate = useNavigate();
+
+  const categoryFocus = data?.category_focus || {};
+  const weeklyComparison = data?.weekly_comparison || {};
+
+  const topCategory = {
+    name: categoryFocus.category ? categoryFocus.category.charAt(0).toUpperCase() + categoryFocus.category.slice(1) : "Spending",
+    pctChange: weeklyComparison.spending_change_percentage || 0,
+    dollarChange: weeklyComparison.spending_change_amount || 0,
+    subStatus: weeklyComparison.subscriptions_status || "No change"
+  };
+
+  const isPositive = topCategory.dollarChange > 0; // "Positive" here means spending INCREASED (bad mostly, but valid metric)
+  const colorClass = isPositive ? "text-[#059669]" : "text-[#10b981]"; // Emerald for increase
+
   return (
-    <Card className="border-0 shadow-xl bg-white rounded-2xl p-4 pb-6 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl cursor-pointer">
-      <div className="flex items-center gap-3 mb-3">
+    <Card className="border-0 shadow-xl bg-white rounded-2xl p-5 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl cursor-pointer min-h-[200px]">
+      <div className="flex items-center justify-between mb-4">
         <span className="font-extrabold text-[19px] text-[#111827]">{title}</span>
       </div>
 
-      <div className="flex-1 space-y-3">
-        {type === 1 ? (
+      {type === 1 ? (
+        <div className="flex flex-col h-full">
           <Button
             onClick={() => navigate('/goals', { state: { openAddGoal: true } })}
-            className="w-full bg-[#eef2ff] hover:bg-[#e0e7ff] text-[#3730a3] border-0 font-extrabold rounded-2xl h-12 text-[17px] shadow-sm transition-all mb-3"
+            className="w-full bg-[#eef2ff] hover:bg-[#e0e7ff] text-[#3730a3] border-0 font-extrabold rounded-xl h-12 text-[16px] shadow-sm transition-all mb-5"
           >
             Set Up Auto-Save
           </Button>
-        ) : (
-          <div className="space-y-3">
-            <p className="text-[17px] font-medium leading-relaxed text-[#374151]">
-              Your <span className="font-bold text-[#111827]">dining spending</span> is up <span className="text-[#059669] font-bold">30%</span> compared to last week. Try to cut back by <span className="font-bold text-[#111827]">$35</span> to stay on track.
-            </p>
-            <Button className="w-full bg-[#f1f5f9] hover:bg-[#e2e8f0] text-[#475569] border-0 font-extrabold rounded-2xl h-12 text-[17px] shadow-sm transition-all">
-              Review Dining Expenses
-            </Button>
-          </div>
-        )}
 
-        {type === 1 && (
-          <div className="pt-4 border-t border-slate-200 mt-8 space-y-3 relative">
-            <div className="absolute top-0 left-0 w-1/3 h-[6px] bg-[#059669]" />
+          <div className="w-1/3 h-1.5 bg-[#10b981] rounded-full mb-4"></div>
 
-            <h4 className="text-[17px] font-medium text-[#4b5563]">This week <span className="text-slate-400">vs</span> last week</h4>
+          <h4 className="text-[17px] font-medium text-[#4b5563] mb-3">This week <span className="text-slate-400">vs</span> last week</h4>
 
-            <div className="grid grid-cols-2 relative items-center">
-              <div className="absolute left-1/2 top-0 bottom-0 w-[1px] bg-slate-100 -translate-x-1/2" />
-
-              <div className="pr-4 space-y-0.5">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-[16px] text-[#111827]">Spending.</span>
-                  <span className="text-[#059669] font-bold text-[16px]">+30%</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span className="text-[#059669] font-bold text-[18px] tracking-tight">+ $236</span>
-                  <div className="flex items-center gap-0.5 text-[#111827] text-[15px] font-medium">
-                    <ArrowUp className="w-3.5 h-3.5" /> 30%
-                  </div>
-                </div>
+          <div className="flex items-start justify-between">
+            <div className="w-1/2 pr-.4 space-y-0.5">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-[16px] text-[#111827]">Spending.</span>
               </div>
-
-              <div className="pl-6 space-y-0.5">
-                <p className="text-[16px] font-medium text-[#4b5563]">Subscriptions</p>
-                <p className="text-[16px] font-medium text-[#4b5563]">No change</p>
+              <div className="flex items-center justify-between">
+                <span className={`${colorClass} font-bold text-[19px]`}>{isPositive ? '+' : ''} ${Math.abs(topCategory.dollarChange)}</span>
+                <div className="flex items-center gap-0.5 text-[#111827] text-[15px] font-medium">
+                  {/* Arrow logic depends on existing code in file or previously defined isPositive/pctChange */}
+                  {topCategory.pctChange > 0 ? <ArrowUp className="w-3.5 h-3.5" /> : <ArrowDown className="w-3.5 h-3.5" />} {Math.abs(topCategory.pctChange)}%
+                </div>
               </div>
             </div>
+            <div className="space-y-0.5 text-right w-1/2">
+              <div className="font-medium text-[16px] text-[#4b5563]">{topCategory.name}</div>
+              <div className="font-medium text-[16px] text-[#4b5563]">{topCategory.subStatus}</div>
+            </div>
           </div>
-        )}
-      </div>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {/* Type 2 Content (unchanged or similar update if needed) */}
+          <p className="text-[17px] font-medium leading-relaxed text-[#374151]">
+            Your <span className="font-bold text-[#111827]">{categoryFocus.category || "dining spending"}</span> is up <span className="text-[#059669] font-bold">{categoryFocus.percentage_change || 30}%</span> compared to last week. Try to cut back by <span className="font-bold text-[#111827]">${categoryFocus.recommendation_amount || 35}</span> to stay on track.
+          </p>
+          <Button className="w-full bg-[#f1f5f9] hover:bg-[#e2e8f0] text-[#475569] border-0 font-extrabold rounded-2xl h-12 text-[17px] shadow-sm transition-all">
+            {categoryFocus.action_label || "Review Expenses"}
+          </Button>
+        </div>
+      )}
     </Card>
   );
 };
@@ -1075,172 +1089,7 @@ const CategoryHeatmapTreemap = ({ transactions }) => {
 };
 
 
-// Spending Habits Component (The "Card")
-const SpendingHabits = ({ transactions }) => {
-  const [selectedHabit, setSelectedHabit] = useState(null);
 
-  // Demo habits based on provided image
-  const habits = [
-    {
-      id: "late_night",
-      title: "Late-Night Food Delivery",
-      icon: "ðŸ”",
-      count: 9,
-      total: 342,
-      trend: 48,
-      timeframe: "Mostly between 9â€“11 PM",
-      color: "bg-orange-100 text-orange-600",
-      accent: "text-orange-500"
-    },
-    {
-      id: "coffee",
-      title: "Morning Coffee Runs",
-      icon: "â˜•",
-      count: 15,
-      total: 75,
-      trend: "more than usual",
-      timeframe: "Typically 7â€“8 AM",
-      color: "bg-blue-100 text-blue-600",
-      accent: "text-blue-500"
-    },
-    {
-      id: "weekend_rides",
-      title: "Weekend Rideshares",
-      icon: "ðŸš—",
-      count: 6,
-      total: 180,
-      trend: 60,
-      timeframe: "Fri & Sat nights",
-      color: "bg-indigo-100 text-indigo-600",
-      accent: "text-indigo-500"
-    }
-  ];
-
-  return (
-    <div
-      className="relative rounded-2xl h-full overflow-hidden"
-      style={{
-        backgroundColor: "rgba(255, 255, 255, 0.4)",
-        backdropFilter: "blur(24px) saturate(140%)",
-        WebkitBackdropFilter: "blur(24px) saturate(140%)",
-        border: "1px solid rgba(255, 255, 255, 0.4)",
-        boxShadow: "0 20px 25px -5px rgba(0, 0, 0, 0.1), 0 8px 10px -6px rgba(0, 0, 0, 0.1)",
-      }}
-    >
-      {/* Glossy Texture Overlay */}
-      <div className="absolute inset-0 bg-gradient-to-br from-white/30 via-transparent to-transparent pointer-events-none" />
-
-      <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
-        <CardHeader className="p-6 pb-2">
-          <div className="flex items-center gap-3">
-            <div className="p-2 bg-purple-100 rounded-lg">
-              <Zap className="w-5 h-5 text-purple-600" />
-            </div>
-            <div>
-              <CardTitle className="text-xl font-bold text-slate-800 tracking-tight">
-                Spending Habits <span className="text-slate-400 font-medium text-sm ml-1">(Last 30 Days)</span>
-              </CardTitle>
-              <p className="text-xs text-slate-500 font-medium mt-0.5">Patterns we've noticed based on your behavior</p>
-            </div>
-          </div>
-        </CardHeader>
-
-        <CardContent className="p-6 pt-4 space-y-3 flex-1">
-          {habits.map((habit) => (
-            <button
-              key={habit.id}
-              onClick={() => setSelectedHabit(habit)}
-              className="w-full text-left p-4 rounded-2xl bg-white/60 border border-white/80 hover:bg-white/90 hover:shadow-xl transition-all duration-300 group"
-            >
-              <div className="flex items-start gap-4">
-                <div className={`w-10 h-10 rounded-xl flex items-center justify-center text-xl ${habit.color} shadow-sm group-hover:scale-110 transition-transform`}>
-                  {habit.icon}
-                </div>
-                <div className="flex-1">
-                  <h4 className="font-bold text-slate-800 text-[15px]">{habit.title}</h4>
-                  <div className="flex items-center gap-2 mt-1">
-                    <span className="text-xs font-semibold text-slate-500">
-                      {habit.count} times this month Â· <span className="text-slate-900 font-bold">${habit.total} total</span>
-                    </span>
-                    {typeof habit.trend === 'number' && (
-                      <span className="flex items-center text-[10px] font-bold text-rose-500">
-                        <ArrowUpRight className="w-3 h-3" /> {habit.trend}% vs usual
-                      </span>
-                    )}
-                  </div>
-                  <p className="text-[11px] font-medium text-slate-400 mt-0.5">{habit.timeframe}</p>
-                </div>
-              </div>
-            </button>
-          ))}
-          <div className="pt-2 text-center">
-            <Button variant="ghost" className="rounded-2xl text-slate-400 text-xs font-bold hover:bg-slate-50/50">
-              View Details <ArrowUpRight className="ml-1 w-3 h-3" />
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Habit Detail Modal */}
-      <Dialog open={!!selectedHabit} onOpenChange={() => setSelectedHabit(null)}>
-        <DialogContent className="max-w-md p-0 overflow-hidden border-0 bg-slate-900/95 backdrop-blur-2xl rounded-[32px] shadow-2xl text-white">
-          {selectedHabit && (
-            <div className="p-8">
-              <div className="flex items-center gap-4 mb-8">
-                <div className={`w-14 h-14 rounded-2xl flex items-center justify-center text-3xl ${selectedHabit.color}`}>
-                  {selectedHabit.icon}
-                </div>
-                <div>
-                  <h2 className="text-2xl font-black tracking-tight">{selectedHabit.title}</h2>
-                  <p className="text-sm text-slate-400 font-medium">
-                    {selectedHabit.count} orders this month Â· ${selectedHabit.total} total
-                  </p>
-                </div>
-              </div>
-
-              {/* Peak Times Visualization (Simplified Dot pattern) */}
-              <div className="relative py-8 border-y border-white/10 mb-8">
-                <div className="flex justify-between items-center text-[10px] font-black text-slate-500 uppercase tracking-widest mb-4">
-                  <span>JAN</span>
-                  <span>12 AM</span>
-                </div>
-                <div className="flex justify-between gap-1 h-3 mb-8">
-                  {[...Array(24)].map((_, i) => (
-                    <div
-                      key={i}
-                      className={`h-2 flex-1 rounded-full transition-all duration-500 ${i > 16 && i < 22 ? 'bg-orange-500 shadow-[0_0_12px_rgba(249,115,22,0.6)] scale-150' : 'bg-white/20'
-                        }`}
-                    />
-                  ))}
-                </div>
-                <div className="mt-4 flex flex-col items-center">
-                  <span className="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-4">Peak Times</span>
-                  <div className="w-full h-8 bg-gradient-to-r from-slate-800 via-orange-500/40 to-slate-800 rounded-lg relative overflow-hidden flex items-center justify-between px-4">
-                    <span className="text-[10px] font-bold text-slate-400">6 PM</span>
-                    <span className="text-[10px] font-bold text-white">9 PM</span>
-                    <span className="text-[10px] font-bold text-slate-400">12 AM</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="text-center">
-                <p className="text-slate-300 text-sm font-medium">
-                  This habit made up <span className="text-white font-black text-lg">27%</span> of your discretionary spending this month.
-                </p>
-              </div>
-
-              <div className="mt-8 flex justify-center gap-2">
-                {[...Array(5)].map((_, i) => (
-                  <div key={i} className={`w-1.5 h-1.5 rounded-full ${i === 2 ? 'bg-white' : 'bg-white/20'}`} />
-                ))}
-              </div>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
-    </div>
-  );
-};
 
 // Time Trend Line Chart Component (Modified for Modal use)
 const TimeTrendLineChart = ({ transactions, isModal = false }) => {
@@ -1438,17 +1287,17 @@ const TimeTrendLineChart = ({ transactions, isModal = false }) => {
 };
 
 // Spending Habits Component - Splitting into List and Detail
-const SpendingHabitsContainer = ({ transactions }) => {
+const SpendingHabitsContainer = ({ transactions, habitsData }) => {
   // Demo habits based on provided image
-  const habits = [
+  const defaultHabits = [
     {
       id: "late_night",
       title: "Late-Night Food Delivery",
-      icon: "ðŸ”",
+      icon: "🍔",
       count: 9,
       total: 342,
       trend: 48,
-      timeframe: "Mostly between 9â€“11 PM",
+      timeframe: "Mostly between 9–11 PM",
       color: "bg-orange-100 text-orange-600",
       accent: "text-orange-500",
       impact: 27,
@@ -1457,11 +1306,11 @@ const SpendingHabitsContainer = ({ transactions }) => {
     {
       id: "coffee",
       title: "Morning Coffee Runs",
-      icon: "â˜•",
+      icon: "☕",
       count: 15,
       total: 75,
       trend: "more than usual",
-      timeframe: "Typically 7â€“8 AM",
+      timeframe: "Typically 7–8 AM",
       color: "bg-blue-100 text-blue-600",
       accent: "text-blue-500",
       impact: 8,
@@ -1470,7 +1319,7 @@ const SpendingHabitsContainer = ({ transactions }) => {
     {
       id: "weekend_rides",
       title: "Weekend Rideshares",
-      icon: "ðŸš—",
+      icon: "🚗",
       count: 6,
       total: 180,
       trend: 60,
@@ -1482,7 +1331,41 @@ const SpendingHabitsContainer = ({ transactions }) => {
     }
   ];
 
-  const [selectedHabit, setSelectedHabit] = useState(habits[0]);
+  const habits = useMemo(() => {
+    const defaultColors = [
+      { color: "bg-orange-100 text-orange-600", accent: "text-orange-500" },
+      { color: "bg-blue-100 text-blue-600", accent: "text-blue-500" },
+      { color: "bg-indigo-100 text-indigo-600", accent: "text-indigo-500" },
+      { color: "bg-purple-100 text-purple-600", accent: "text-purple-500" },
+      { color: "bg-emerald-100 text-emerald-600", accent: "text-emerald-500" },
+      { color: "bg-rose-100 text-rose-600", accent: "text-rose-500" },
+    ];
+
+    return (habitsData || defaultHabits).map((h, i) => ({
+      ...h,
+      timeframe: h.timeframe || h.peakTime,
+      // API returns trend as number, default has string/number mixed logic in component, but safety check is good
+      // API returns percentageOfCategory, default uses impact
+      impactValue: h.percentageOfCategory !== undefined ? h.percentageOfCategory : h.impact,
+      dailyIntensity: h.dailyIntensity || null,
+      color: h.color || defaultColors[i % defaultColors.length].color,
+      accent: h.accent || defaultColors[i % defaultColors.length].accent
+    }));
+  }, [habitsData]);
+
+  const [selectedHabitId, setSelectedHabitId] = useState(null);
+  const selectedHabit = habits.find(h => h.id === selectedHabitId) || habits[0];
+
+  useEffect(() => {
+    if (habitsData && habitsData.length > 0 && !selectedHabitId) {
+      setSelectedHabitId(habitsData[0].id);
+    }
+  }, [habitsData]);
+
+  // Handler for selection
+  const handleSelectHabit = (habit) => {
+    setSelectedHabitId(habit.id);
+  };
 
   return (
     <div className="relative rounded-2xl h-full overflow-hidden border border-slate-200 shadow-2xl flex flex-col xl:flex-row bg-white">
@@ -1502,7 +1385,7 @@ const SpendingHabitsContainer = ({ transactions }) => {
           {habits.map((habit) => (
             <button
               key={habit.id}
-              onClick={() => setSelectedHabit(habit)}
+              onClick={() => handleSelectHabit(habit)}
               className={`w-full text-left p-4 rounded-2xl transition-all duration-300 group border ${selectedHabit?.id === habit.id
                 ? 'bg-white shadow-2xl border-white translate-x-1 ring-4 ring-white/20'
                 : 'bg-white/60 border-white/40 hover:bg-white/80 shadow-xl'
@@ -1578,19 +1461,26 @@ const SpendingHabitsContainer = ({ transactions }) => {
                   const points = [...Array(24)].map((_, i) => {
                     const x = (i / 23) * 100;
                     let heightFactor = 0;
-                    const isActive = (selectedHabit.id === 'late_night' && i > 15 && i < 23) ||
-                      (selectedHabit.id === 'coffee' && i > 5 && i < 11) ||
-                      (selectedHabit.id === 'weekend_rides' && (i > 18 || i < 3));
 
-                    if (isActive) {
-                      if (selectedHabit.id === 'late_night') heightFactor = 1 - Math.abs(i - 20) / 4;
-                      else if (selectedHabit.id === 'coffee') heightFactor = 1 - Math.abs(i - 8) / 3;
-                      else if (selectedHabit.id === 'weekend_rides') {
-                        const dist = i > 12 ? Math.abs(i - 23) : Math.abs(i + 1);
-                        heightFactor = 1 - dist / 4;
-                      }
+                    if (selectedHabit.dailyIntensity && selectedHabit.dailyIntensity.length === 24) {
+                      // Use API provided intensity (0-100 scale usually, normalize to 0-1)
+                      heightFactor = selectedHabit.dailyIntensity[i] / 100;
                     } else {
-                      heightFactor = Math.sin(i * 0.5) * 0.1;
+                      // Fallback to demo logic
+                      const isActive = (selectedHabit.id === 'late_night' && i > 15 && i < 23) ||
+                        (selectedHabit.id === 'coffee' && i > 5 && i < 11) ||
+                        (selectedHabit.id === 'weekend_rides' && (i > 18 || i < 3));
+
+                      if (isActive) {
+                        if (selectedHabit.id === 'late_night') heightFactor = 1 - Math.abs(i - 20) / 4;
+                        else if (selectedHabit.id === 'coffee') heightFactor = 1 - Math.abs(i - 8) / 3;
+                        else if (selectedHabit.id === 'weekend_rides') {
+                          const dist = i > 12 ? Math.abs(i - 23) : Math.abs(i + 1);
+                          heightFactor = 1 - dist / 4;
+                        }
+                      } else {
+                        heightFactor = Math.sin(i * 0.5) * 0.1;
+                      }
                     }
 
                     const y = 65 - (Math.max(0, heightFactor) * 50);
@@ -1681,7 +1571,7 @@ const SpendingHabitsContainer = ({ transactions }) => {
           <div className="pt-6 border-t border-slate-200 mt-4">
             <div className="flex items-center gap-4 p-3 bg-white/60 rounded-2xl shadow-sm border border-white/50">
               <div className="p-2.5 rounded-xl bg-slate-900 text-white shrink-0 shadow-lg">
-                <span className="text-lg font-black">{selectedHabit.impact}%</span>
+                <span className="text-lg font-black">{selectedHabit.impactValue}%</span>
               </div>
               <p className="text-[11px] text-slate-600 leading-relaxed font-bold uppercase tracking-tight">
                 This habit represents <span className="text-slate-900 font-black decoration-orange-300 decoration-2 underline-offset-2">significant discretionary leverage</span> against your monthly cash flow.
@@ -2041,7 +1931,7 @@ const SpendingVelocityChart = ({ transactions }) => {
                 dot={(props) => {
                   if (props.payload.date === "Today") {
                     return (
-                      <circle cx={props.cx} cy={props.cy} r={4} fill="white" stroke="#3b82f6" strokeWidth={2} />
+                      <circle key="today-dot" cx={props.cx} cy={props.cy} r={4} fill="white" stroke="#3b82f6" strokeWidth={2} />
                     );
                   }
                   return null;
@@ -3133,7 +3023,7 @@ const VoronoiSpendCard = ({ spending, transactions }) => {
     </div>
   );
 };
-const CashFlowForecastCard = ({ transactions, apiForecast, realBalance }) => {
+const CashFlowForecastCard = ({ transactions, apiForecast, realBalance, totalRefunds }) => {
   const { forecastData, totals } = useMemo(() => {
     const items = [];
     const now = new Date();
@@ -3430,8 +3320,8 @@ const CashFlowForecastCard = ({ transactions, apiForecast, realBalance }) => {
               <div className="flex items-center gap-2">
 
                 <div className="flex flex-col min-w-0">
-                  <span className="text-[9px] font-black text-slate-400 uppercase tracking-tighter truncate leading-none mb-1">Safety Floor</span>
-                  <span className="text-[11px] font-black text-slate-900">${Math.round(forecastData[0]?.danger || 0).toLocaleString()}</span>
+                  <span className="text-[9px] font-black text-slate-400 uppercase tracking-tighter truncate leading-none mb-1">Refunds</span>
+                  <span className="text-[11px] font-black text-slate-900">${(totalRefunds || 0).toLocaleString()}</span>
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -4276,6 +4166,7 @@ export default function AnalyticsV2() {
   const [showSpendingModal, setShowSpendingModal] = useState(false);
   const [showTrends, setShowTrends] = useState(false);
   const { isAuthenticated, loading: authLoading } = useAuth();
+  const [showBreakdown, setShowBreakdown] = useState(false); // For SpendingPaceCard
 
   // Refactored to use shared context for instant loading
   const {
@@ -4287,6 +4178,182 @@ export default function AnalyticsV2() {
     transactions: contextTransactions,
     receipts: contextReceipts
   } = useFinancialDataContext();
+
+  // --- Analytics Summary Data State ---
+  const [analyticsSummary, setAnalyticsSummary] = useState(null);
+
+  // --- Weekly Insights Data State ---
+  const [weeklyInsightsData, setWeeklyInsightsData] = useState(null);
+
+  useEffect(() => {
+    const fetchWeeklyInsights = async () => {
+      try {
+        const response = await AnalyticsService.getWeeklyInsights();
+        if (response.data?.success) {
+          setWeeklyInsightsData(response.data.data);
+        }
+      } catch (error) {
+        console.error("Failed to fetch weekly insights:", error);
+      }
+    };
+    fetchWeeklyInsights();
+  }, []);
+  // --- End Weekly Insights Data State ---
+
+  // --- Savings Rate Data State ---
+  const [savingsRateData, setSavingsRateData] = useState(null);
+  useEffect(() => {
+    const fetchSavingsRate = async () => {
+      try {
+        const response = await AnalyticsService.getSavingsRate();
+        if (response.data?.success) {
+          setSavingsRateData(response.data.data);
+        }
+      } catch (error) {
+        console.error("Failed to fetch savings rate:", error);
+      }
+    };
+    fetchSavingsRate();
+  }, []);
+  // --- End Savings Rate Data State ---
+
+  // --- Refunds Data State ---
+  const [refundsData, setRefundsData] = useState(null);
+  useEffect(() => {
+    const fetchRefunds = async () => {
+      try {
+        const response = await AnalyticsService.getRefundsSummary();
+        if (response.data?.success) {
+          setRefundsData(response.data.data);
+        }
+      } catch (error) {
+        console.error("Failed to fetch refunds summary:", error);
+      }
+    };
+    fetchRefunds();
+  }, []);
+  // --- End Refunds Data State ---
+
+  useEffect(() => {
+    const fetchSummary = async () => {
+      try {
+        const response = await AnalyticsService.getAnalyticsSummary();
+        if (response.data?.success) {
+          setAnalyticsSummary(response.data.data);
+        }
+      } catch (error) {
+        console.error("Failed to fetch analytics summary:", error);
+      }
+    };
+    fetchSummary();
+  }, []);
+
+  // This part is inside the Layout in original file, I need to check where KPITile is rendered.
+  // Let's modify the place where kpiData is defined or used to include the fetched data.
+
+  const kpiData = useMemo(() => {
+    // Process trends for sparklines
+    const processTrend = (data) => data?.map(item => ({ value: item.value || 0 })) || [];
+
+    // Use fetched data if available, otherwise fall back on calculated or summary
+    const wealthTrend = analyticsSummary?.trends?.wealthVelocity || [];
+
+    // Inject refunds into wealth Velocity chart data for display in tile
+    const wealthChartData = processTrend(wealthTrend);
+    // @ts-ignore
+    wealthChartData.refundTotal = refundsData?.totalRefunds || 0;
+
+    return {
+      wealthVelocity: {
+        value: analyticsSummary?.wealthVelocity ?? "0", // Fallback
+        trend: analyticsSummary?.trends?.wealthVelocity?.[analyticsSummary.trends.wealthVelocity.length - 1]?.value || 0,
+        chartData: wealthChartData
+      },
+      savingsRate: {
+        // Use the specific API data if available
+        value: savingsRateData?.rate !== undefined ? savingsRateData.rate : (analyticsSummary?.savingsRate ?? 0),
+        chartData: processTrend(analyticsSummary?.trends?.savingsRate)
+      },
+      budgetUtilization: {
+        value: analyticsSummary?.budgetUtilization ?? 0,
+        trend: analyticsSummary?.trends?.budgetStatus?.[analyticsSummary.trends.budgetStatus.length - 1]?.value || 0,
+        daysRemaining: 7
+      },
+      totalRefunds: {
+        value: refundsData?.totalRefunds !== undefined ? refundsData.totalRefunds : (analyticsSummary?.totalRefunds ?? 0),
+        chartData: processTrend(analyticsSummary?.trends?.refunds)
+      }
+    };
+  }, [analyticsSummary, savingsRateData, refundsData]);
+
+  // Now, locate where SavingsRateCard is used and pass the correct data
+  // It seems SavingsRateCard is used in the UI section, likely replacing a placeholder
+  // Check lines around 4600+ in a real scenario, but based on view_file I need to find the render
+
+
+  // --- End Analytics Summary Data State ---
+
+  // --- Spending Habits Data State ---
+  const [habitsData, setHabitsData] = useState(null);
+
+  useEffect(() => {
+    const fetchHabits = async () => {
+      try {
+        const response = await AnalyticsService.getSpendingHabits();
+        if (response.data?.success) {
+          setHabitsData(response.data.data.habits);
+        }
+      } catch (error) {
+        console.error("Failed to fetch spending habits:", error);
+      }
+    };
+    fetchHabits();
+  }, []);
+  // --- End Spending Habits Data State ---
+
+  // --- Health Score Data State ---
+  const [healthScoreData, setHealthScoreData] = useState(null);
+
+  useEffect(() => {
+    const fetchHealthScore = async () => {
+      try {
+        const response = await AnalyticsService.getHealthScore();
+        if (response.data?.success) {
+          setHealthScoreData(response.data.data);
+        }
+      } catch (error) {
+        console.error("Failed to fetch health score:", error);
+      }
+    };
+    fetchHealthScore();
+  }, []);
+  // --- End Health Score Data State ---
+
+  // --- Spending Pace Data State ---
+  const [spendingPaceData, setSpendingPaceData] = useState(null);
+
+  useEffect(() => {
+    const fetchSpendingPace = async () => {
+      try {
+        const response = await AnalyticsService.getSpendingPace();
+        if (response.data?.success) {
+          setSpendingPaceData(response.data.data);
+        }
+      } catch (error) {
+        console.error("Failed to fetch spending pace:", error);
+      }
+    };
+    fetchSpendingPace();
+  }, []);
+  // --- End Spending Pace Data State ---
+
+
+
+
+
+
+
+
 
   const { bills } = useBills({}, isAuthenticated);
   const { goals } = useGoals({}, isAuthenticated);
@@ -4561,8 +4628,9 @@ export default function AnalyticsV2() {
                     {/* Left Column: Financial Health Score Card */}
                     <div className="flex flex-col">
                       <FinancialHealthScoreHub
-                        score={financialMetrics.score}
-                        healthLevel={financialMetrics.healthLevel}
+                        score={healthScoreData ? healthScoreData.score : financialMetrics.score}
+                        healthLevel={healthScoreData ? healthScoreData.level : financialMetrics.healthLevel}
+                        drivers={healthScoreData ? healthScoreData.drivers : []}
                       />
                     </div>
 
@@ -4571,19 +4639,43 @@ export default function AnalyticsV2() {
                       {/* Column 1: Primary Insights (Left) */}
                       <div className="space-y-6 flex flex-col">
                         <SpendingPaceCard
-                          trend={12}
-                          daysRemaining={7}
+                          trend={spendingPaceData ? spendingPaceData.trend_percentage : (kpiData.budgetUtilization?.value || 0)}
+                          daysRemaining={spendingPaceData ? spendingPaceData.days_until_limit : (kpiData.budgetUtilization?.daysRemaining || 7)}
+                          status={spendingPaceData ? spendingPaceData.status : 'faster'}
                           onViewBreakdown={() => setShowSpendingModal(true)}
                         />
-                        <FocusCard type={1} title="Strategic Focus" />
+                        <FocusCard
+                          type={1}
+                          title="Strategic Focus"
+                          data={weeklyInsightsData}
+                        />
                       </div>
 
                       {/* Column 2: Secondary Insights (Right) */}
                       <div className="space-y-6 flex flex-col">
-                        <SavingsRateCard rate={financialMetrics.savingsRate} />
+                        <SavingsRateCard rate={kpiData.savingsRate?.value || 0} />
                         <div className="flex-1 space-y-6 flex flex-col">
-                          <FocusCard type={2} />
-                          <RefundsSnapshotCard amount={financialMetrics.totalRefunds} />
+                          <FocusCard
+                            type={2}
+                            title="Action Needed"
+                            data={weeklyInsightsData}
+                          />
+                          <KPITile
+                            title="Wealth Velocity"
+                            value={
+                              <span className="flex items-baseline">
+                                {kpiData.wealthVelocity?.value || "0.0"}
+                              </span>
+                            }
+                            subValue="Income vs Expense Ratio"
+                            icon={Zap}
+                            color="#8b5cf6"
+                            trend={Number(kpiData.wealthVelocity?.trend || 0)}
+                            iconBg="bg-violet-100"
+                            chartData={kpiData.wealthVelocity?.chartData}
+                            chartColor="#8b5cf6"
+                            className="min-h-[130px] p-6 pb-3"
+                          />
                         </div>
                       </div>
                     </div>
@@ -4608,7 +4700,7 @@ export default function AnalyticsV2() {
                     transition={{ duration: 0.3, delay: 0.1 }}
                     whileHover={{ y: -5 }}
                   >
-                    <SpendingHabitsContainer transactions={transactionsForScatter} />
+                    <SpendingHabitsContainer transactions={transactionsForScatter} habitsData={habitsData} />
                   </motion.div>
                 </div>
 
@@ -4646,6 +4738,7 @@ export default function AnalyticsV2() {
                       transactions={transactionsForScatter}
                       apiForecast={forecastData}
                       realBalance={currentBalance}
+                      totalRefunds={kpiData.totalRefunds?.value}
                     />
                   </motion.div>
                   <motion.div

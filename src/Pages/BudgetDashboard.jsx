@@ -16,6 +16,7 @@ import { useBudget } from '../hooks/useBudget';
 import { BudgetService } from '../services/api/budgetService';
 import { BudgetAdjustmentModal } from '../components/budget/BudgetAdjustmentModal';
 import BudgetTopRow from '../components/budget/BudgetTopRow';
+import BudgetSummaryModal from '../components/budget/BudgetSummaryModal';
 import PageWrapper from '../components/layout/PageWrapper';
 import BasicDatePicker from '../components/ui/calendar-1';
 import { toast } from 'react-hot-toast';
@@ -95,6 +96,10 @@ export default function BudgetDashboard() {
   const { transactions: contextTransactions } = useFinancialDataContext();
   const { budget, categories, loading: budgetLoading, fetchBudget, saveBudget, updateBudget } = useBudget({ autoFetch: true });
   const { goals } = useGoals({}, true);
+
+  // Recommendation Editing State
+  const [editingRecommendation, setEditingRecommendation] = useState(null);
+  const [isEditRecModalOpen, setIsEditRecModalOpen] = useState(false);
 
   // Additional hooks for comprehensive data
   const { bills } = useBills({}, isAuthenticated);
@@ -212,6 +217,7 @@ export default function BudgetDashboard() {
     priority: "medium"
   });
   const [showAgendaModal, setShowAgendaModal] = useState(false);
+  const [showSummaryModal, setShowSummaryModal] = useState(false);
 
   const [goalFormError, setGoalFormError] = useState('');
   const [isAIGenerating, setIsAIGenerating] = useState(false);
@@ -239,50 +245,194 @@ export default function BudgetDashboard() {
     category: 'General',
     date: format(new Date(), 'yyyy-MM-dd')
   });
+  const [editingItemId, setEditingItemId] = useState(null);
 
-  const toggleTodo = (id) => {
-    setAgendaItems(items => items.map(item =>
-      item.id === id ? { ...item, completed: !item.completed } : item
-    ));
-  };
-
-  const deleteTodo = (id) => {
-    setAgendaItems(items => items.filter(item => item.id !== id));
-  };
-
-  const addTodo = (e) => {
-    if (e.key === 'Enter' && newTodo.trim()) {
-      setAgendaItems([...agendaItems, {
-        id: Date.now(),
-        text: newTodo.trim(),
-        completed: false,
-        date: new Date(),
-        category: "General",
-        amount: 0
-      }]);
-      setNewTodo('');
-    }
-  };
-
-  const addRichAgendaItem = () => {
-    if (!agendaForm.text.trim()) return;
-    const newItem = {
-      id: Date.now(),
-      text: agendaForm.text,
-      amount: parseFloat(agendaForm.amount) || 0,
-      category: agendaForm.category || 'General',
-      date: new Date(agendaForm.date),
-      completed: false
-    };
-    setAgendaItems(prev => [...prev, newItem]);
+  const resetAgendaForm = () => {
     setAgendaForm({
       text: '',
       amount: '',
       category: 'General',
       date: format(new Date(), 'yyyy-MM-dd')
     });
+    setEditingItemId(null);
   };
 
+  const handleEditClick = (item) => {
+    setAgendaForm({
+      text: item.text,
+      amount: item.amount || '',
+      category: item.category || 'General',
+      date: format(new Date(item.date || item.dueDate), 'yyyy-MM-dd')
+    });
+    setEditingItemId(item.id);
+  };
+
+  const toggleTodo = async (id) => {
+    // Find the item to toggle
+    const itemToToggle = agendaItems.find(item => item.id === id);
+    if (!itemToToggle) return;
+
+    // Optimistic update
+    const previousItems = [...agendaItems];
+    const updatedItems = agendaItems.map(item =>
+      item.id === id ? { ...item, completed: !item.completed } : item
+    );
+    setAgendaItems(updatedItems);
+
+    try {
+      const response = await BudgetService.updateAgendaItem(id, {
+        completed: !itemToToggle.completed
+      });
+
+      if (!response.success) {
+        // Revert on failure
+        setAgendaItems(previousItems);
+        toast.error('Failed to update item status');
+      }
+    } catch (error) {
+      console.error('Error toggling agenda item:', error);
+      // Revert on error
+      setAgendaItems(previousItems);
+      toast.error('An error occurred');
+    }
+  };
+
+  const deleteTodo = async (id) => {
+    // Optimistic delete
+    const previousItems = [...agendaItems];
+    setAgendaItems(items => items.filter(item => item.id !== id));
+
+    try {
+      const response = await BudgetService.deleteAgendaItem(id);
+      if (response.success) {
+        toast.success('Agenda item deleted');
+      } else {
+        // Revert
+        setAgendaItems(previousItems);
+        toast.error(response.error || 'Failed to delete item');
+      }
+    } catch (error) {
+      console.error('Error deleting item:', error);
+      setAgendaItems(previousItems);
+      toast.error('An error occurred');
+    }
+  };
+
+  const addTodo = async (e) => {
+    if ((e.key === 'Enter' || e.type === 'click') && newTodo.trim() && user?.id) {
+      const agendaData = {
+        text: newTodo,
+        completed: false,
+        dueDate: new Date().toISOString(), // Default to today
+        priority: 'medium', // Default priority
+        category: 'general' // Default category
+      };
+
+      try {
+        const response = await BudgetService.createAgendaItem(user.id, agendaData);
+        if (response.success) {
+          setAgendaItems([...agendaItems, response.data]);
+          setNewTodo('');
+          toast.success('Agenda item added');
+        } else {
+          toast.error(response.error || 'Failed to add item');
+        }
+      } catch (error) {
+        console.error('Error adding agenda item:', error);
+        toast.error('An error occurred');
+      }
+    }
+  };
+
+  const addRichAgendaItem = async () => {
+    if (!agendaForm.text.trim()) return;
+
+    if (editingItemId) {
+      // Update existing item
+      const updates = {
+        text: agendaForm.text,
+        amount: parseFloat(agendaForm.amount) || 0,
+        category: agendaForm.category || 'General',
+        dueDate: new Date(agendaForm.date).toISOString()
+      };
+
+      try {
+        const response = await BudgetService.updateAgendaItem(editingItemId, updates);
+        if (response.success) {
+          setAgendaItems(prev => prev.map(item => item.id === editingItemId ? response.data : item));
+          toast.success('Agenda item updated');
+          resetAgendaForm();
+        } else {
+          toast.error(response.error || 'Failed to update item');
+        }
+      } catch (error) {
+        console.error('Error updating agenda item:', error);
+        toast.error('An error occurred');
+      }
+    } else {
+      // Create new item
+      const newItem = {
+        text: agendaForm.text,
+        amount: parseFloat(agendaForm.amount) || 0,
+        category: agendaForm.category || 'General',
+        dueDate: new Date(agendaForm.date).toISOString(),
+        priority: 'medium',
+        completed: false
+      };
+
+      try {
+        const response = await BudgetService.createAgendaItem(user.id, newItem);
+        if (response.success) {
+          setAgendaItems(prev => [...prev, response.data]);
+          toast.success('Agenda item added');
+          resetAgendaForm();
+        } else {
+          toast.error(response.error || 'Failed to add item');
+        }
+      } catch (error) {
+        console.error('Error creating agenda item:', error);
+        toast.error('An error occurred');
+      }
+    }
+  };
+
+  const handleSaveRecommendation = async () => {
+    if (!editingRecommendation) return;
+
+    // 1. Update local state
+    const currentCategories = [...(aiRecommendations.categories || [])];
+    const index = editingRecommendation.originalIndex;
+
+    if (index >= 0 && index < currentCategories.length) {
+      currentCategories[index] = {
+        ...currentCategories[index],
+        name: editingRecommendation.name,
+        budgetAmount: parseFloat(editingRecommendation.budgetAmount),
+        description: editingRecommendation.description
+      };
+
+      setAiRecommendations({
+        ...aiRecommendations,
+        categories: currentCategories
+      });
+
+      // 2. Call API
+      try {
+        await BudgetService.updateBudgetRecommendations({
+          recommendations: currentCategories,
+          metadata: {
+            version: "2.0",
+            lastUpdated: new Date().toISOString()
+          }
+        });
+        toast.success("Recommendation updated");
+        setIsEditRecModalOpen(false);
+      } catch (error) {
+        console.error("Failed to update recommendation:", error);
+        toast.error("Failed to save changes");
+      }
+    }
+  };
   const goalCategories = [
     { value: "emergency", label: "Emergency Fund", icon: AlertTriangle, iconColor: "text-red-500" },
     { value: "general", label: "General Savings", icon: DollarSign, iconColor: "text-yellow-600" },
@@ -303,7 +453,9 @@ export default function BudgetDashboard() {
 
     // Filter by selected month
     const filtered = agendaItems.filter(item => {
-      const itemDate = new Date(item.date);
+      const dateStr = item.date || item.dueDate;
+      if (!dateStr) return false;
+      const itemDate = new Date(dateStr);
       return itemDate >= startOfMonth && itemDate <= endOfMonth;
     });
 
@@ -312,7 +464,8 @@ export default function BudgetDashboard() {
       // Handle potential invalid dates safely
       let dateKey;
       try {
-        dateKey = format(new Date(item.date), 'yyyy-MM-dd');
+        const dateStr = item.date || item.dueDate;
+        dateKey = format(new Date(dateStr), 'yyyy-MM-dd');
       } catch (e) {
         dateKey = format(new Date(), 'yyyy-MM-dd');
       }
@@ -359,7 +512,27 @@ export default function BudgetDashboard() {
     }));
   }, [transactions, selectedMonth]);
 
-  // Fetch budget on mount
+  // Fetch agenda items on mount using the new API endpoint
+  useEffect(() => {
+    const fetchAgenda = async () => {
+      if (user?.id) {
+        try {
+          const response = await BudgetService.getBudgetAgenda(user.id);
+          if (response.success) {
+            setAgendaItems(response.data);
+          }
+        } catch (error) {
+          console.error('Failed to fetch agenda items:', error);
+          // Fallback to empty array or keep default state if needed
+          setAgendaItems([]);
+        }
+      }
+    };
+
+    fetchAgenda();
+  }, [user?.id]);
+
+  // Initial Data Fetch
   useEffect(() => {
     if (user?.id && fetchBudget) {
       fetchBudget();
@@ -2230,7 +2403,7 @@ export default function BudgetDashboard() {
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.4 }}
-        className="-mb-3 pb-3 border-b border-gray-300 -mx-6 px-6 -mt-3"
+        className="-mb-3 pb-3 border-b border-gray-300 -mx-6 px-6 -mt-3 flex items-center justify-between"
       >
         <div>
           <h1 className="text-lg font-bold text-slate-900">
@@ -2239,6 +2412,15 @@ export default function BudgetDashboard() {
           <p className="text-gray-600 mt-1 text-[13.5px] font-medium">
             Manage your spending limits and track expenses across categories.
           </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <Button
+            className="bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 shadow-sm"
+            onClick={() => setShowSummaryModal(true)}
+          >
+            <FileText className="w-4 h-4 mr-2" />
+            Summary
+          </Button>
         </div>
       </motion.div>
 
@@ -2542,9 +2724,9 @@ export default function BudgetDashboard() {
                 <CardTitle className="text-slate-900 text-[18.5px] font-black tracking-tight">Agenda</CardTitle>
                 <button
                   onClick={() => setShowAgendaModal(true)}
-                  className="px-3 py-1 bg-slate-50 rounded-md border border-slate-200 shadow-none text-sm font-black text-slate-500 hover:text-slate-700 hover:bg-slate-100 hover:border-slate-300 transition-all tracking-tighter"
+                  className="px-3 py-1 bg-slate-50 rounded-md border border-slate-200 shadow-none text-sm font-black text-slate-500 hover:text-slate-700 hover:bg-slate-100 hover:border-slate-300 transition-all tracking-tight"
                 >
-                  View All Details
+                  View all details
                 </button>
               </CardHeader>
               <CardContent className="space-y-1 pt-6" style={{ maxHeight: '390px', overflowY: 'auto' }}>
@@ -3538,11 +3720,11 @@ export default function BudgetDashboard() {
                     '#7c2d12', '#92400e', '#78350f', '#713f12', '#854d0e', '#a16207', '#ca8a04', '#eab308',
                     '#84cc16', '#65a30d', '#4d7c0f', '#365314', '#1e3a8a', '#1e40af', '#2563eb', '#3b82f6',
                     '#60a5fa', '#93c5fd', '#dbeafe', '#7c3aed', '#6d28d9', '#5b21b6', '#4c1d95', '#3730a3',
-                    '#4338ca', '#6366f1', '#818cf8', '#a78bfa', '#c4b5fd', '#ddd6fe', '#ede9fe', '#f3e8ff',
-                    '#0d9488', '#14b8a6', '#2dd4bf', '#5eead4', '#99f6e4', '#ccfbf1', '#cffafe', '#a5f3fc',
-                    '#67e8f9', '#22d3ee', '#06b6d4', '#0891b2', '#0e7490', '#155e75', '#164e63', '#134e4a',
-                    '#065f46', '#047857', '#059669', '#10b981', '#34d399', '#6ee7b7', '#a7f3d0', '#d1fae5',
-                    '#374151', '#4b5563', '#6b7280', '#9ca3af', '#d1d5db', '#e5e7eb', '#f3f4f6', '#f9fafb'
+                    '#4338ca', '#6366f1', '#818cf8', '#a78bfa', '#c4b5fd', '#ddd6fe', '#f3e8ff', '#0d9488',
+                    '#14b8a6', '#2dd4bf', '#5eead4', '#99f6e4', '#ccfbf1', '#cffafe', '#a5f3fc', '#67e8f9',
+                    '#22d3ee', '#06b6d4', '#0891b2', '#0e7490', '#155e75', '#164e63', '#134e4a', '#065f46',
+                    '#047857', '#059669', '#10b981', '#34d399', '#6ee7b7', '#a7f3d0', '#d1fae5', '#374151',
+                    '#4b5563', '#6b7280', '#9ca3af', '#d1d5db', '#e5e7eb', '#f3f4f6', '#f9fafb'
                   ];
 
                   const categoryColorMap = new Map();
@@ -3750,7 +3932,7 @@ export default function BudgetDashboard() {
       <Dialog open={showBudgetStatusModal} onOpenChange={setShowBudgetStatusModal}>
         <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="text-xl font-bold text-gray-900">Budget Status Summary</DialogTitle>
+            <DialogTitle className="text-3xl font-black bg-gradient-to-r from-gray-900 to-gray-500 bg-clip-text text-transparent tracking-tight">Budget Status Summary</DialogTitle>
             <DialogDescription className="text-sm font-black text-gray-600">
               Overview of all your budget categories and their current status
             </DialogDescription>
@@ -3760,15 +3942,15 @@ export default function BudgetDashboard() {
             <div className="grid grid-cols-3 gap-4 mb-6">
               <div className="bg-white border border-slate-200 rounded-lg p-3 text-center shadow-sm">
                 <div className="text-2xl font-black text-slate-900">{budgetStatusSummary.overBudget}</div>
-                <div className="text-sm text-slate-500 font-black uppercase tracking-wider mt-1">Over Budget</div>
+                <div className="text-sm text-slate-500 font-black tracking-tight mt-1">Over budget</div>
               </div>
               <div className="bg-white border border-slate-200 rounded-lg p-3 text-center shadow-sm">
                 <div className="text-2xl font-black text-slate-900">{budgetStatusSummary.onTrack}</div>
-                <div className="text-sm text-slate-500 font-black uppercase tracking-wider mt-1">Approaching Limit</div>
+                <div className="text-sm text-slate-500 font-black tracking-tight mt-1">Approaching limit</div>
               </div>
               <div className="bg-white border border-slate-200 rounded-lg p-3 text-center shadow-sm">
                 <div className="text-2xl font-black text-slate-900">{budgetStatusSummary.underBudget}</div>
-                <div className="text-sm text-slate-500 font-black uppercase tracking-wider mt-1">Under Budget</div>
+                <div className="text-sm text-slate-500 font-black tracking-tight mt-1">Under budget</div>
               </div>
             </div>
 
@@ -3851,11 +4033,11 @@ export default function BudgetDashboard() {
                     const isExpanded = expandedCategories.has(categoryId);
 
                     // Determine status text
-                    let statusText = 'Under Budget';
+                    let statusText = 'Under budget';
                     if (percentage >= 100) {
-                      statusText = 'Over Budget';
+                      statusText = 'Over budget';
                     } else if (percentage >= 80) {
-                      statusText = 'Approaching Limit';
+                      statusText = 'Approaching limit';
                     }
 
                     return (
@@ -3870,7 +4052,7 @@ export default function BudgetDashboard() {
                             <div className="flex items-center gap-3 flex-1 min-w-0">
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-2">
-                                  <div className="font-black text-slate-900 truncate text-sm">{cat.name}</div>
+                                  <div className="font-black text-slate-900 truncate text-sm">{formatCategoryName(cat.name)}</div>
                                   <span className="text-sm text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full font-black">
                                     {transactionCount} {transactionCount === 1 ? 'transaction' : 'transactions'}
                                   </span>
@@ -3878,7 +4060,7 @@ export default function BudgetDashboard() {
                                 <div className="text-sm text-slate-500 mt-1 font-black">
                                   {spentFormatted} / {budgetFormatted} ({percentage}%)
                                 </div>
-                                <div className="text-sm font-black text-slate-500 uppercase tracking-wider mt-1">
+                                <div className="text-sm font-black text-slate-500 tracking-tight mt-1">
                                   {statusText}
                                 </div>
                               </div>
@@ -3886,7 +4068,7 @@ export default function BudgetDashboard() {
                             <div className="flex items-center gap-3 ml-4">
                               <div className="text-right">
                                 <div className="text-lg font-black text-slate-900">{percentage}%</div>
-                                <div className="text-sm text-slate-400 font-black uppercase tracking-wider">Used</div>
+                                <div className="text-sm text-slate-400 font-black tracking-tight">Used</div>
                               </div>
                               <button
                                 onClick={() => {
@@ -4058,7 +4240,14 @@ export default function BudgetDashboard() {
                 </div>
                 <div className="space-y-2">
                   {aiRecommendations.categories?.map((cat, idx) => (
-                    <div key={idx} className="flex items-center justify-between p-2 hover:bg-gray-50 rounded-md transition-colors border border-transparent hover:border-gray-200">
+                    <div
+                      key={idx}
+                      className="flex items-center justify-between p-2 hover:bg-gray-50 rounded-md transition-colors border border-transparent hover:border-gray-200 cursor-pointer"
+                      onClick={() => {
+                        setEditingRecommendation({ ...cat, originalIndex: idx });
+                        setIsEditRecModalOpen(true);
+                      }}
+                    >
                       <div className="flex flex-col">
                         <span className="text-sm font-black text-gray-900">{cat.name}</span>
                         {cat.description && <span className="text-sm font-black text-gray-500 italic">{cat.description}</span>}
@@ -4112,10 +4301,10 @@ export default function BudgetDashboard() {
           <DialogHeader className="pb-1 border-b border-gray-100 flex-row items-center justify-between space-y-0">
             <div>
               <DialogTitle className="text-3xl font-black bg-gradient-to-r from-gray-900 to-gray-500 bg-clip-text text-transparent tracking-tight">
-                Agenda Details
+                Agenda details
               </DialogTitle>
-              <DialogDescription className="text-gray-400 font-black text-sm tracking-wide mt-0.5 uppercase">
-                {format(selectedMonth, 'MMMM yyyy')} • {agendaItems.length} Transactions
+              <DialogDescription className="text-gray-400 font-black text-sm tracking-wide mt-0.5">
+                {format(selectedMonth, 'MMMM yyyy')} • {agendaItems.length} agenda items
               </DialogDescription>
             </div>
           </DialogHeader>
@@ -4124,7 +4313,7 @@ export default function BudgetDashboard() {
           <div className="bg-slate-50/80 p-6 rounded-[24px] border border-gray-100 mt-0 shadow-sm relative z-20">
             <div className="grid grid-cols-12 gap-3 items-end">
               <div className="col-span-3">
-                <label className="text-sm font-black text-slate-500 mb-2 block px-1">Scheduled Date</label>
+                <label className="text-sm font-black text-slate-500 mb-2 block px-1">Scheduled date</label>
                 <div className="relative group">
                   <DatePickerComponent
                     value={agendaForm.date}
@@ -4134,13 +4323,32 @@ export default function BudgetDashboard() {
                 </div>
               </div>
               <div className="col-span-3">
-                <label className="text-sm font-black text-slate-500 mb-2 block px-1">Budget Group</label>
+                <label className="text-sm font-black text-slate-500 mb-2 block px-1">Budget group</label>
                 <div className="relative group">
                   <ModernDropdown
-                    options={categories.map(cat => ({
-                      value: cat.name || cat.category || 'Uncategorized',
-                      label: cat.name || cat.category || 'Uncategorized'
-                    }))}
+                    options={(() => {
+                      // Get AI recommended categories safely
+                      const aiCats = aiRecommendations?.categories?.map(c => c.name) || [];
+
+
+                      // existing user categories
+                      const existingOptions = categories.map(cat => ({
+                        value: cat.name || cat.category || 'Uncategorized',
+                        label: cat.name || cat.category || 'Uncategorized'
+                      }));
+
+                      // Filter out duplicates (case insensitive)
+                      const existingValues = new Set(existingOptions.map(o => o.value.toLowerCase()));
+
+                      const recommendedOptions = aiCats
+                        .filter(cat => !existingValues.has(cat.toLowerCase()))
+                        .map(cat => ({
+                          value: cat,
+                          label: cat
+                        }));
+
+                      return [...existingOptions, ...recommendedOptions];
+                    })()}
                     value={agendaForm.category}
                     onChange={val => setAgendaForm({ ...agendaForm, category: val })}
                     placeholder="Category"
@@ -4149,7 +4357,7 @@ export default function BudgetDashboard() {
                 </div>
               </div>
               <div className="col-span-4">
-                <label className="text-sm font-black text-slate-500 mb-2 block px-1">Transaction Description</label>
+                <label className="text-sm font-black text-slate-500 mb-2 block px-1">Transaction description</label>
                 <div className="relative group">
                   <input
                     type="text"
@@ -4164,24 +4372,31 @@ export default function BudgetDashboard() {
                 <div className="flex-1">
                   <label className="text-sm font-black text-slate-500 mb-2 block px-1">Amount</label>
                   <div className="relative group">
-                    <div className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-green-500 transition-colors">
-                      <DollarSign className="w-3 h-3" />
-                    </div>
                     <input
                       type="number"
-                      placeholder="0"
+                      placeholder="Amount"
                       value={agendaForm.amount}
                       onChange={e => setAgendaForm({ ...agendaForm, amount: e.target.value })}
-                      className="w-full h-11 text-sm font-black text-slate-700 bg-white border-slate-200 rounded-lg pl-8 pr-3 focus:ring-4 focus:ring-purple-500/10 focus:border-purple-500 transition-all placeholder:text-slate-300 shadow-sm"
+                      className="w-full h-11 text-sm font-black text-slate-700 bg-white border-slate-200 rounded-lg px-4 focus:ring-4 focus:ring-purple-500/10 focus:border-purple-500 transition-all placeholder:text-slate-300 shadow-sm"
                     />
                   </div>
                 </div>
                 <Button
                   onClick={addRichAgendaItem}
-                  className="h-11 w-11 shrink-0 rounded-lg bg-white hover:bg-slate-50 text-slate-900 border border-slate-200 shadow-none active:scale-95 transition-all flex items-center justify-center"
+                  className="h-12 w-12 shrink-0 rounded-xl bg-white hover:bg-slate-50 text-slate-900 border-2 border-slate-200 shadow-sm active:scale-95 transition-all flex items-center justify-center"
                 >
-                  <Plus className="w-5 h-5 text-slate-600" />
+                  <Plus className={`w-6 h-6 text-black ${editingItemId ? 'rotate-45' : ''} transition-transform duration-300 hidden`} />
+                  {editingItemId ? <CheckCircle className="w-6 h-6 text-green-600" /> : <Plus className="w-6 h-6 text-black" />}
                 </Button>
+                {editingItemId && (
+                  <Button
+                    onClick={resetAgendaForm}
+                    variant="ghost"
+                    className="h-11 px-3 shrink-0 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-700 active:scale-95 transition-all flex items-center justify-center"
+                  >
+                    <X className="w-5 h-5" />
+                  </Button>
+                )}
               </div>
             </div>
           </div>
@@ -4192,7 +4407,7 @@ export default function BudgetDashboard() {
                 groupedAgendaByDate.map((group) => (
                   <div key={group.date} className="space-y-3">
                     <div className="flex items-center gap-4 px-2 mb-2">
-                      <span className="text-sm font-black text-slate-400 uppercase tracking-widest">{group.formattedDate}</span>
+                      <span className="text-sm font-black text-slate-400 tracking-tight">{group.formattedDate}</span>
                       <div className="h-px flex-1 bg-slate-100" />
                     </div>
                     {group.items.map((item, itemIdx) => (
@@ -4203,26 +4418,26 @@ export default function BudgetDashboard() {
                         className="group flex items-center justify-between p-4 bg-white hover:bg-slate-50/50 rounded-xl border border-slate-100 transition-all duration-200 hover:shadow-sm hover:border-indigo-100"
                       >
                         <div className="flex items-center gap-5">
-                          <div className={`p-2.5 rounded-lg bg-slate-50 group-hover:bg-white border border-slate-200 transition-colors`}>
-                            {(() => {
-                              const cat = categories.find(c => (c.name || c.category) === item.category);
-                              const IconComp = cat?.icon || LayoutGrid;
-                              return <IconComp className="w-5 h-5 text-slate-600" />;
-                            })()}
-                          </div>
+
                           <div className="flex flex-col gap-0.5">
                             <span className="text-sm font-black text-slate-900 leading-tight">{item.text}</span>
                             <div className="flex items-center gap-2">
-                              <span className="text-sm font-black text-indigo-500 uppercase tracking-tighter bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-100/50">{item.category}</span>
-                              <span className="text-sm text-slate-400 font-black">{format(new Date(item.date), 'hh:mm a')}</span>
+                              <span className="text-sm font-black text-indigo-500 tracking-tight bg-indigo-50 px-2 py-0.5 rounded-md border border-indigo-100/50">{formatCategoryName(item.category)}</span>
+                              <span className="text-sm text-slate-400 font-black">{format(new Date(item.date || item.dueDate), 'hh:mm a')}</span>
                             </div>
                           </div>
                         </div>
                         <div className="text-right flex items-center gap-6">
                           <div className="flex flex-col items-end">
-                            <span className="text-[16px] font-black text-slate-900 tracking-tight">{formatCurrency(Math.abs(item.amount))}</span>
-                            <span className="text-sm font-black text-slate-400 uppercase tracking-wider">Scheduled</span>
+                            <span className="text-[16px] font-black text-slate-900 tracking-tight">{formatCurrency(Math.abs(Number(item.amount) || 0))}</span>
+                            <span className="text-sm font-black text-slate-400 tracking-tight">Scheduled</span>
                           </div>
+                          <button
+                            onClick={() => handleEditClick(item)}
+                            className="p-2.5 text-slate-300 hover:text-indigo-500 hover:bg-indigo-50 rounded-lg opacity-0 group-hover:opacity-100 transition-all transform translate-x-2 group-hover:translate-x-0"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </button>
                           <button
                             onClick={() => deleteTodo(item.id)}
                             className="p-2.5 text-slate-300 hover:text-red-500 hover:bg-red-50 rounded-lg opacity-0 group-hover:opacity-100 transition-all transform translate-x-2 group-hover:translate-x-0"
@@ -4249,14 +4464,69 @@ export default function BudgetDashboard() {
           <div className="mt-8 pt-6 border-t border-slate-100 flex justify-end">
             <Button
               onClick={() => setShowAgendaModal(false)}
-              className="px-8 h-12 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-900 font-bold border border-slate-300 shadow-none active:scale-95 transition-all text-base"
+              className="px-8 h-12 rounded-lg bg-slate-50 hover:bg-slate-100 text-slate-900 font-black border border-slate-300 shadow-none active:scale-95 transition-all text-base"
             >
-              Close Details
+              Close details
             </Button>
           </div>
         </DialogContent>
       </Dialog>
-    </PageWrapper >
+      <BudgetSummaryModal
+        isOpen={showSummaryModal}
+        onClose={() => setShowSummaryModal(false)}
+        userId={user?.id}
+      />
+      {/* Recommendation Edit Modal */}
+      <Dialog open={isEditRecModalOpen} onOpenChange={setIsEditRecModalOpen}>
+        <DialogContent className="sm:max-w-[425px]">
+          <DialogHeader>
+            <DialogTitle>Edit Recommendation</DialogTitle>
+            <DialogDescription>
+              Adjust the AI-suggested category details.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="name" className="text-right">
+                Category
+              </Label>
+              <Input
+                id="name"
+                value={editingRecommendation?.name || ''}
+                onChange={(e) => setEditingRecommendation({ ...editingRecommendation, name: e.target.value })}
+                className="col-span-3"
+              />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="amount" className="text-right">
+                Budget
+              </Label>
+              <Input
+                id="amount"
+                type="number"
+                value={editingRecommendation?.budgetAmount || ''}
+                onChange={(e) => setEditingRecommendation({ ...editingRecommendation, budgetAmount: e.target.value })}
+                className="col-span-3"
+              />
+            </div>
+            <div className="grid grid-cols-4 items-center gap-4">
+              <Label htmlFor="description" className="text-right">
+                Description
+              </Label>
+              <Input
+                id="description"
+                value={editingRecommendation?.description || ''}
+                onChange={(e) => setEditingRecommendation({ ...editingRecommendation, description: e.target.value })}
+                className="col-span-3"
+              />
+            </div>
+          </div>
+          <div className="flex justify-end gap-3">
+            <Button variant="outline" onClick={() => setIsEditRecModalOpen(false)}>Cancel</Button>
+            <Button onClick={handleSaveRecommendation}>Save Changes</Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </PageWrapper>
   );
 }
-

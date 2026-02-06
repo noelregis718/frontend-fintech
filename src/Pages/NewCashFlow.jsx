@@ -36,13 +36,16 @@ const formatShortDate = (iso) => {
     .toLocaleDateString("en-US", { month: "short", day: "2-digit" });
 };
 
-const CashFlowKPIStripNew = ({ forecastData }) => {
+const CashFlowKPIStripNew = ({ forecastData, runwayData }) => {
   const baseForecast = forecastData?.forecasts?.base || {};
   const summary = baseForecast.summary || forecastData?.summary || {};
   const runway = baseForecast.runway || {};
 
   const netCashFlow = Number(summary.netCashFlow ?? summary.net_change ?? 0);
-  const runwayDays = Number(runway.runwayDays ?? forecastData?.runwayDays ?? 0);
+  // Prefer API runwayDays if available, otherwise fall back to forecast data
+  const runwayDays = (runwayData && runwayData.runwayDays != null)
+    ? Number(runwayData.runwayDays)
+    : Number(runway.runwayDays ?? forecastData?.runwayDays ?? 0);
   const estimatedSavings = Number(
     summary.totalSavings ??
     forecastData?.savingsPrediction ??
@@ -84,16 +87,38 @@ const CashFlowKPIStripNew = ({ forecastData }) => {
   }, [baseForecast, forecastData]);
 
   const status = useMemo(() => {
+    // 1. Prefer API Runway Data if available
+    if (runwayData?.severity) {
+      const sev = runwayData.severity.toLowerCase();
+      let tone = "neutral";
+      if (sev === 'healthy' || sev === 'good') tone = "good";
+      else if (sev === 'warning' || sev === 'watch') tone = "warning";
+      else if (sev === 'critical' || sev === 'at_risk' || sev === 'bad') tone = "bad";
+
+      return {
+        label: runwayData.severity.charAt(0).toUpperCase() + runwayData.severity.slice(1).replace('_', ' '),
+        tone
+      };
+    }
+
     if (!forecastData) return { label: "Loading", tone: "neutral" };
     if (runwayDays >= 60 && netCashFlow >= 0) return { label: "Healthy", tone: "good" };
     if (runwayDays >= 30 && netCashFlow >= -100) return { label: "Watch", tone: "warning" };
     if (runwayDays > 0) return { label: "At Risk", tone: "bad" };
     return { label: "Unknown", tone: "neutral" };
-  }, [forecastData, runwayDays, netCashFlow]);
+  }, [forecastData, runwayDays, netCashFlow, runwayData]);
 
   // Next break point: the next future date where balance is at or below zero,
   // or a derived date based on runwayDays when detailed points are unavailable.
   const nextBreakPointDate = useMemo(() => {
+    // 1. If we have runwayDays from the API, calculate it as Today + RunwayDays
+    if (runwayData && runwayData.runwayDays != null) {
+      const d = new Date();
+      d.setHours(0, 0, 0, 0); // Start from beginning of today
+      d.setDate(d.getDate() + Number(runwayData.runwayDays));
+      return d.toISOString();
+    }
+
     const today = new Date();
     today.setHours(0, 0, 0, 0);
 
@@ -140,7 +165,7 @@ const CashFlowKPIStripNew = ({ forecastData }) => {
     const breakPoint = futurePoints.find((p) => p.balance <= 0);
 
     return (breakPoint || futurePoints[0]).date.toISOString();
-  }, [forecastData, normalizedForecastPoints, runway.runwayDate]);
+  }, [forecastData, normalizedForecastPoints, runway.runwayDate, runwayData]);
 
   // Safe to spend today: based on how much positive cushion exists in the future path.
   // Falls back to summary income/expense when no detailed forecast points exist.
@@ -641,7 +666,7 @@ const HeroCashFlowChart = ({ forecastData }) => {
       <ResponsiveContainer width="100%" height={280}>
         <ComposedChart
           data={chartData}
-          margin={{ top: 20, right: 20, left: 8, bottom: 10 }}
+          margin={{ top: 20, right: 50, left: 8, bottom: 10 }}
         >
           <defs>
             {/* Value-based intensity across X (lighter when smaller, darker when larger) */}
@@ -2310,6 +2335,22 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
 export default function NewCashFlow() {
   const { user, isAuthenticated, loading: authLoading } = useAuth();
   const [forecastPeriod, setForecastPeriod] = useState("half-yearly"); // Default to Half-Yearly
+  const [runwayData, setRunwayData] = useState(null);
+
+  useEffect(() => {
+    const fetchRunway = async () => {
+      if (!isAuthenticated) return;
+      try {
+        const response = await CashFlowService.getRunway();
+        if (response.success) {
+          setRunwayData(response.data);
+        }
+      } catch (error) {
+        console.error("Failed to fetch runway:", error);
+      }
+    };
+    fetchRunway();
+  }, [isAuthenticated]);
 
   const { goals, loading: goalsLoading } = useGoals({}, isAuthenticated);
   // Using shared context for instant loading of both transactions and forecast
@@ -2398,14 +2439,9 @@ export default function NewCashFlow() {
           className="rounded-2xl pt-2 pb-6"
         >
           <div className="space-y-6">
-            {/* KPI Strip - Shows loading state or data */}
-            <div className="relative">
-              {loading && !forecastData ? (
-                <div className="absolute inset-0 z-10 flex items-center justify-center bg-white/50 backdrop-blur-sm rounded-2xl">
-                  <Loader2 className="w-8 h-8 animate-spin text-purple-500" />
-                </div>
-              ) : null}
-              <CashFlowKPIStripNew forecastData={forecastData} />
+            {/* KPI Strip */}
+            <div className="mb-8">
+              <CashFlowKPIStripNew forecastData={forecastData} runwayData={runwayData} />
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] gap-8 items-stretch w-full">
@@ -2434,8 +2470,6 @@ export default function NewCashFlow() {
                           Cash Flow Forecast
                         </CardTitle>
                       </div>
-
-                      {/* Forecast Period Dropdown */}
                       <div className="w-64">
                         <ModernDropdown
                           value={forecastPeriod}

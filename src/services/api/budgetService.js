@@ -108,6 +108,18 @@ export class BudgetService {
     }
 
     /**
+     * Update budget recommendations
+     * @param {Object} data - Recommendations and metadata
+     * @returns {Promise<Object>} Updated recommendations
+     */
+    static async updateBudgetRecommendations(data) {
+        console.log('🚀 BudgetService.updateBudgetRecommendations - Sending update:', data);
+        const response = await apiClient.put('/budgets/recommendations', data);
+        console.log('✅ BudgetService.updateBudgetRecommendations - Success:', response.data);
+        return response;
+    }
+
+    /**
      * Update existing budget
      * @param {string} budgetId - Budget ID
      * @param {Object} updates - Fields to update (amount, autoRollover, notes, isActive)
@@ -401,6 +413,47 @@ export class BudgetService {
     }
 
     /**
+     * Get budget period summary (week/month/year)
+     * @param {string} userId - User ID
+     * @param {string} period - Time period (week, month, year)
+     * @param {string} year - Target date/year (optional)
+     * @returns {Promise<Object>} Budget summary for period
+     */
+    static async getPeriodSummary(userId, period = 'month', year = null) {
+        console.log('🚀 BudgetService.getPeriodSummary - Fetching summary:', { userId, period, year });
+
+        try {
+            const params = new URLSearchParams();
+            if (period) params.append('period', period);
+            if (year) params.append('year', year);
+
+            const response = await apiClient.get(`/budgets/${userId}/period-summary?${params.toString()}`);
+
+            console.log('✅ BudgetService.getPeriodSummary - Success:', response.data);
+
+            // Handle nested response structure: { success: true, data: {...} }
+            let summaryData = response.data;
+            if (response.data && response.data.success && response.data.data) {
+                summaryData = response.data.data;
+            }
+
+            return {
+                success: true,
+                data: summaryData,
+                message: 'Budget period summary retrieved successfully'
+            };
+        } catch (error) {
+            console.error('❌ BudgetService.getPeriodSummary - Error:', error.response?.data || error.message);
+
+            return {
+                success: false,
+                data: null,
+                error: error.response?.data?.error || error.message || 'Failed to fetch budget period summary'
+            };
+        }
+    }
+
+    /**
      * Generate AI-powered budget recommendations
      * @param {string} userId - User ID
      * @param {Object} options - Generation options
@@ -472,6 +525,146 @@ export class BudgetService {
                 success: false,
                 data: null,
                 error: error.response?.data?.error || error.message || 'Failed to fetch spending by category'
+            };
+        }
+    }
+
+    /**
+     * Get budget agenda items
+     * @param {string} userId - User ID
+     * @returns {Promise<Object>} Agenda items
+     */
+    static async getBudgetAgenda(userId) {
+        console.log('🚀 BudgetService.getBudgetAgenda - Fetching agenda for user:', userId);
+
+        try {
+            const response = await apiClient.get(`/budgets/${userId}/agenda`);
+
+            console.log('✅ BudgetService.getBudgetAgenda - Success:', response.data);
+
+            // Handle nested response structure: { success: true, data: [] }
+            let agendaData = response.data;
+            if (response.data && response.data.success && response.data.data) {
+                agendaData = response.data.data;
+            }
+
+            return {
+                success: true,
+                data: Array.isArray(agendaData) ? agendaData : [],
+                message: 'Agenda retrieved successfully'
+            };
+        } catch (error) {
+            console.error('❌ BudgetService.getBudgetAgenda - Error:', error.response?.data || error.message);
+
+            return {
+                success: false,
+                data: [],
+                error: error.response?.data?.error || error.message || 'Failed to fetch agenda'
+            };
+        }
+    }
+
+    /**
+     * Create agenda item
+     * @param {string} userId - User ID
+     * @param {Object} agendaData - Agenda item details
+     * @param {string} agendaData.text - Task description
+     * @param {string} agendaData.dueDate - Due date (ISO format)
+     * @param {string} agendaData.priority - Priority (low, medium, high)
+     * @param {string} agendaData.category - Category (optional)
+     * @returns {Promise<Object>} Created agenda item
+     */
+    static async createAgendaItem(userId, agendaData) {
+        console.log('🚀 BudgetService.createAgendaItem - Creating agenda item:', { userId, agendaData });
+
+        try {
+            const response = await apiClient.post(`/budgets/${userId}/agenda`, agendaData);
+
+            console.log('✅ BudgetService.createAgendaItem - Success:', response.data);
+
+            // Handle nested response structure: { success: true, data: {...}, message: "..." }
+            let itemData = response.data;
+            if (response.data && response.data.success && response.data.data) {
+                itemData = response.data.data;
+            }
+
+            return {
+                success: true,
+                data: itemData,
+                message: response.data?.message || 'Agenda item created successfully'
+            };
+        } catch (error) {
+            console.error('❌ BudgetService.createAgendaItem - Error:', error.response?.data || error.message);
+
+            return {
+                success: false,
+                data: null,
+                error: error.response?.data?.error || error.message || 'Failed to create agenda item'
+            };
+        }
+    }
+
+    /**
+     * Update agenda item
+     * @param {string} itemId - Agenda item ID
+     * @param {Object} updates - Fields to update (text, completed, etc.)
+     * @returns {Promise<Object>} Updated agenda item
+     */
+    static async updateAgendaItem(itemId, updates) {
+        console.log('🚀 BudgetService.updateAgendaItem - Updating agenda item:', { itemId, updates });
+
+        try {
+            const response = await apiClient.patch(`/budgets/agenda/${itemId}`, updates);
+
+            console.log('✅ BudgetService.updateAgendaItem - Success:', response.data);
+
+            // Handle nested response structure: { success: true, data: {...}, message: "..." }
+            let itemData = response.data;
+            if (response.data && response.data.success && response.data.data) {
+                itemData = response.data.data;
+            }
+
+            return {
+                success: true,
+                data: itemData,
+                message: response.data?.message || 'Agenda item updated successfully'
+            };
+        } catch (error) {
+            console.error('❌ BudgetService.updateAgendaItem - Error:', error.response?.data || error.message);
+
+            return {
+                success: false,
+                data: null,
+                error: error.response?.data?.error || error.message || 'Failed to update agenda item'
+            };
+        }
+    }
+
+    /**
+     * Delete agenda item
+     * @param {string} itemId - Agenda item ID
+     * @returns {Promise<Object>} Deletion result
+     */
+    static async deleteAgendaItem(itemId) {
+        console.log('🚀 BudgetService.deleteAgendaItem - Deleting agenda item:', itemId);
+
+        try {
+            const response = await apiClient.delete(`/budgets/agenda/${itemId}`);
+
+            console.log('✅ BudgetService.deleteAgendaItem - Success:', response.data);
+
+            return {
+                success: true,
+                data: response.data,
+                message: response.data?.message || 'Agenda item deleted successfully'
+            };
+        } catch (error) {
+            console.error('❌ BudgetService.deleteAgendaItem - Error:', error.response?.data || error.message);
+
+            return {
+                success: false,
+                data: null,
+                error: error.response?.data?.error || error.message || 'Failed to delete agenda item'
             };
         }
     }
