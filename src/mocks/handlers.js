@@ -25,6 +25,31 @@ export const handlers = [
     });
   }),
 
+  http.delete('/api/users/profile', async ({ request }) => {
+    try {
+      const body = await request.json();
+      console.log('🎭 MSW: Deleting user profile with password:', body?.password);
+
+      // Simple mock validation: accept any password for now, or check for the specific one
+      if (body?.password) {
+        return HttpResponse.json({
+          success: true,
+          message: 'User profile and all associated data have been permanently deleted.'
+        });
+      }
+
+      return HttpResponse.json({
+        success: false,
+        message: 'Password is required for account deletion.'
+      }, { status: 400 });
+    } catch (error) {
+      return HttpResponse.json({
+        success: false,
+        message: 'Malformed request body'
+      }, { status: 400 });
+    }
+  }),
+
   // Authentication
   http.post('/api/auth/login', async ({ request }) => {
     const body = await request.json();

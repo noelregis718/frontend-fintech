@@ -668,6 +668,53 @@ export class BudgetService {
             };
         }
     }
+    /**
+     * Get budget trend summary
+     * @returns {Promise<Object>} Trend summary
+     */
+    static async getTrendSummary() {
+        console.log('🚀 BudgetService.getTrendSummary - Fetching trend summary');
+        try {
+            const response = await apiClient.get('/budget/trend-summary');
+            console.log('✅ BudgetService.getTrendSummary - Success:', response.data);
+            return {
+                success: true,
+                data: response.data.data || response.data,
+                message: 'Trend summary retrieved successfully'
+            };
+        } catch (error) {
+            console.error('❌ BudgetService.getTrendSummary - Error:', error);
+            return {
+                success: false,
+                data: null,
+                error: error.message || 'Failed to fetch trend summary'
+            };
+        }
+    }
+
+    /**
+     * Get financial health summary
+     * @returns {Promise<Object>} Financial health summary
+     */
+    static async getFinancialHealthSummary() {
+        console.log('🚀 BudgetService.getFinancialHealthSummary - Fetching health summary');
+        try {
+            const response = await apiClient.get('/budget/financial-health-summary');
+            console.log('✅ BudgetService.getFinancialHealthSummary - Success:', response.data);
+            return {
+                success: true,
+                data: response.data.data || response.data,
+                message: 'Financial health summary retrieved successfully'
+            };
+        } catch (error) {
+            console.error('❌ BudgetService.getFinancialHealthSummary - Error:', error);
+            return {
+                success: false,
+                data: null,
+                error: error.message || 'Failed to fetch financial health summary'
+            };
+        }
+    }
 }
 
 export default BudgetService;

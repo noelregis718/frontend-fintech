@@ -63,9 +63,9 @@ export default function ModernDropdown({
         />
       </button>
 
-      <div className={`absolute top-full left-0 right-0 mt-2 z-[9999] rounded-xl border border-gray-200 bg-white shadow-xl ring-1 ring-black/5 transition-all duration-200 ${open ? 'opacity-100 visible translate-y-0' : 'opacity-0 invisible translate-y-2'
+      <div className={`absolute bottom-full left-0 right-0 mb-1 z-[9999] rounded-xl border border-gray-200 bg-white shadow-xl ring-1 ring-black/5 transition-all duration-200 ${open ? 'opacity-100 visible translate-y-0' : 'opacity-0 invisible translate-y-2'
         }`}>
-        <div className={`p-2 ${options.length > 5 ? 'max-h-64 overflow-y-auto modern-dropdown-scroll' : ''}`}>
+        <div className={`p-2 ${options.length > 5 ? 'max-h-60 overflow-y-auto modern-dropdown-scroll' : ''}`}>
           {options.map((option, index) => (
             <button
               key={option.value}

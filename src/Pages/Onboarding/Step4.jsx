@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { User, DollarSign, Target, TrendingUp, Calendar, MapPin, Phone, Shield, Briefcase, FileText } from 'lucide-react';
+import { DollarSign, Trash2, Shield, Calendar } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../../services/auth/AuthContext';
 import { hasCompletedOnboarding, getOnboardingRedirectRoute } from '../../services/storage/onboardingStorage';
@@ -26,7 +26,7 @@ export default function OnboardingStep4() {
 
       try {
         const progressResponse = await userService.getOnboardingProgress();
-        
+
         if (progressResponse.success && progressResponse.data) {
           const { currentStep: step, completed } = progressResponse.data;
 
@@ -44,7 +44,7 @@ export default function OnboardingStep4() {
               return;
             }
           }
-          
+
           // If user has already completed step4 and moved forward, redirect to next step
           if (step && ['step5', 'step6', 'step7'].includes(step)) {
             const redirectRoute = getOnboardingRedirectRoute(user, progressResponse.data);
@@ -68,7 +68,7 @@ export default function OnboardingStep4() {
 
     checkProgress();
   }, [isAuthenticated, user, navigate]);
-  
+
   // Form state
   const [formData, setFormData] = useState({
     fullName: user?.fullName || '',
@@ -96,24 +96,25 @@ export default function OnboardingStep4() {
 
   // Financial goals options
   const goalOptions = [
-    { id: 'emergency_fund', label: 'Emergency Fund', icon: '🛡️' },
-    { id: 'retirement', label: 'Retirement Planning', icon: '🏖️' },
-    { id: 'home_purchase', label: 'Home Purchase', icon: '🏠' },
-    { id: 'debt_payoff', label: 'Debt Payoff', icon: '💳' },
-    { id: 'education', label: 'Education Fund', icon: '🎓' },
-    { id: 'vacation', label: 'Vacation Fund', icon: '✈️' },
-    { id: 'investment', label: 'Investment Growth', icon: '📈' },
-    { id: 'business', label: 'Business Startup', icon: '🚀' }
+    { id: 'emergency_fund', label: 'Emergency Fund' },
+    { id: 'retirement', label: 'Retirement Planning' },
+    { id: 'home_purchase', label: 'Home Purchase' },
+    { id: 'debt_payoff', label: 'Debt Payoff' },
+    { id: 'education', label: 'Education Fund' },
+    { id: 'vacation', label: 'Vacation Fund' },
+    { id: 'investment', label: 'Investment Growth' },
+    { id: 'business', label: 'Business Startup' }
   ];
 
   // Source of income options - Unit API enum values
   const sourceOfIncomeOptions = [
-    { value: 'EmploymentOrPayrollIncome', label: 'Employment or Payroll', icon: '💼' },
-    { value: 'PartTimeOrContractorIncome', label: 'Part-Time or Contractor', icon: '🧑‍🔧' },
-    { value: 'InheritancesAndGifts', label: 'Inheritances & Gifts', icon: '🎁' },
-    { value: 'PersonalInvestments', label: 'Personal Investments', icon: '📈' },
-    { value: 'BusinessOwnershipInterests', label: 'Business Ownership Interests', icon: '🏢' },
-    { value: 'GovernmentBenefits', label: 'Government Benefits', icon: '🏛️' }
+    { value: 'EmploymentOrPayrollIncome', label: 'Employment or Payroll' },
+    { value: 'PartTimeOrContractorIncome', label: 'Part-Time or Contractor' },
+    { value: 'InheritancesAndGifts', label: 'Inheritances & Gifts' },
+    { value: 'PersonalInvestments', label: 'Personal Investments' },
+    { value: 'BusinessOwnershipInterests', label: 'Business Ownership Interests' },
+    { value: 'GovernmentBenefits', label: 'Government Benefits' },
+    { value: 'Other', label: 'Other' }
   ];
 
   // Occupation options - Unit API enum values (common ones)
@@ -140,7 +141,8 @@ export default function OnboardingStep4() {
     { value: 'PilotDriverOperator', label: 'Pilot / Driver / Operator' },
     { value: 'SalesRepresentativeBrokerAgent', label: 'Sales Representative / Broker / Agent' },
     { value: 'ScientistOrTechnologist', label: 'Scientist or Technologist' },
-    { value: 'Student', label: 'Student' }
+    { value: 'Student', label: 'Student' },
+    { value: 'Other', label: 'Other' }
   ];
 
   // Annual income options - Unit API enum values
@@ -153,67 +155,67 @@ export default function OnboardingStep4() {
     { value: 'Over250k', label: 'Over $250k' }
   ];
 
-const ZIP_CODE_REGEX = /^\d{5}(?:-\d{4})?$/;
+  const ZIP_CODE_REGEX = /^\d{5}(?:-\d{4})?$/;
 
-// Normalize postal code to 5 digits for Unit API (extract first 5 digits)
-const normalizePostalCodeForUnit = (postalCode) => {
-  if (!postalCode) return '';
-  const cleaned = String(postalCode).trim().replace(/-/g, '');
-  return cleaned.substring(0, 5);
-};
+  // Normalize postal code to 5 digits for Unit API (extract first 5 digits)
+  const normalizePostalCodeForUnit = (postalCode) => {
+    if (!postalCode) return '';
+    const cleaned = String(postalCode).trim().replace(/-/g, '');
+    return cleaned.substring(0, 5);
+  };
 
   // US States for address
   const usStates = [
-  { value: 'AL', label: 'Alabama' },
-  { value: 'AK', label: 'Alaska' },
-  { value: 'AZ', label: 'Arizona' },
-  { value: 'AR', label: 'Arkansas' },
-  { value: 'CA', label: 'California' },
-  { value: 'CO', label: 'Colorado' },
-  { value: 'CT', label: 'Connecticut' },
-  { value: 'DE', label: 'Delaware' },
-  { value: 'FL', label: 'Florida' },
-  { value: 'GA', label: 'Georgia' },
-  { value: 'HI', label: 'Hawaii' },
-  { value: 'ID', label: 'Idaho' },
-  { value: 'IL', label: 'Illinois' },
-  { value: 'IN', label: 'Indiana' },
-  { value: 'IA', label: 'Iowa' },
-  { value: 'KS', label: 'Kansas' },
-  { value: 'KY', label: 'Kentucky' },
-  { value: 'LA', label: 'Louisiana' },
-  { value: 'ME', label: 'Maine' },
-  { value: 'MD', label: 'Maryland' },
-  { value: 'MA', label: 'Massachusetts' },
-  { value: 'MI', label: 'Michigan' },
-  { value: 'MN', label: 'Minnesota' },
-  { value: 'MS', label: 'Mississippi' },
-  { value: 'MO', label: 'Missouri' },
-  { value: 'MT', label: 'Montana' },
-  { value: 'NE', label: 'Nebraska' },
-  { value: 'NV', label: 'Nevada' },
-  { value: 'NH', label: 'New Hampshire' },
-  { value: 'NJ', label: 'New Jersey' },
-  { value: 'NM', label: 'New Mexico' },
-  { value: 'NY', label: 'New York' },
-  { value: 'NC', label: 'North Carolina' },
-  { value: 'ND', label: 'North Dakota' },
-  { value: 'OH', label: 'Ohio' },
-  { value: 'OK', label: 'Oklahoma' },
-  { value: 'OR', label: 'Oregon' },
-  { value: 'PA', label: 'Pennsylvania' },
-  { value: 'RI', label: 'Rhode Island' },
-  { value: 'SC', label: 'South Carolina' },
-  { value: 'SD', label: 'South Dakota' },
-  { value: 'TN', label: 'Tennessee' },
-  { value: 'TX', label: 'Texas' },
-  { value: 'UT', label: 'Utah' },
-  { value: 'VT', label: 'Vermont' },
-  { value: 'VA', label: 'Virginia' },
-  { value: 'WA', label: 'Washington' },
-  { value: 'WV', label: 'West Virginia' },
-  { value: 'WI', label: 'Wisconsin' },
-  { value: 'WY', label: 'Wyoming' }
+    { value: 'AL', label: 'Alabama' },
+    { value: 'AK', label: 'Alaska' },
+    { value: 'AZ', label: 'Arizona' },
+    { value: 'AR', label: 'Arkansas' },
+    { value: 'CA', label: 'California' },
+    { value: 'CO', label: 'Colorado' },
+    { value: 'CT', label: 'Connecticut' },
+    { value: 'DE', label: 'Delaware' },
+    { value: 'FL', label: 'Florida' },
+    { value: 'GA', label: 'Georgia' },
+    { value: 'HI', label: 'Hawaii' },
+    { value: 'ID', label: 'Idaho' },
+    { value: 'IL', label: 'Illinois' },
+    { value: 'IN', label: 'Indiana' },
+    { value: 'IA', label: 'Iowa' },
+    { value: 'KS', label: 'Kansas' },
+    { value: 'KY', label: 'Kentucky' },
+    { value: 'LA', label: 'Louisiana' },
+    { value: 'ME', label: 'Maine' },
+    { value: 'MD', label: 'Maryland' },
+    { value: 'MA', label: 'Massachusetts' },
+    { value: 'MI', label: 'Michigan' },
+    { value: 'MN', label: 'Minnesota' },
+    { value: 'MS', label: 'Mississippi' },
+    { value: 'MO', label: 'Missouri' },
+    { value: 'MT', label: 'Montana' },
+    { value: 'NE', label: 'Nebraska' },
+    { value: 'NV', label: 'Nevada' },
+    { value: 'NH', label: 'New Hampshire' },
+    { value: 'NJ', label: 'New Jersey' },
+    { value: 'NM', label: 'New Mexico' },
+    { value: 'NY', label: 'New York' },
+    { value: 'NC', label: 'North Carolina' },
+    { value: 'ND', label: 'North Dakota' },
+    { value: 'OH', label: 'Ohio' },
+    { value: 'OK', label: 'Oklahoma' },
+    { value: 'OR', label: 'Oregon' },
+    { value: 'PA', label: 'Pennsylvania' },
+    { value: 'RI', label: 'Rhode Island' },
+    { value: 'SC', label: 'South Carolina' },
+    { value: 'SD', label: 'South Dakota' },
+    { value: 'TN', label: 'Tennessee' },
+    { value: 'TX', label: 'Texas' },
+    { value: 'UT', label: 'Utah' },
+    { value: 'VT', label: 'Vermont' },
+    { value: 'VA', label: 'Virginia' },
+    { value: 'WA', label: 'Washington' },
+    { value: 'WV', label: 'West Virginia' },
+    { value: 'WI', label: 'Wisconsin' },
+    { value: 'WY', label: 'Wyoming' }
   ];
 
   const handleInputChange = (field, value) => {
@@ -361,7 +363,7 @@ const normalizePostalCodeForUnit = (postalCode) => {
     }
 
     setLoading(true);
-    
+
     try {
       // Update profile data with ALL fields from Step 4 including unit linking details
       const profileData = {
@@ -375,7 +377,7 @@ const normalizePostalCodeForUnit = (postalCode) => {
         dateOfBirth: formData.dateOfBirth || '',
         address: formData.address?.trim() ? { address: formData.address.trim() } : {},
         preferences: {},
-        
+
         // Unit linking details - ALL fields from Step 4
         ssn: formData.idType === 'ssn' ? formData.ssn.trim() : null,
         passportNumber: formData.idType === 'passport' ? formData.passportNumber.trim() : null,
@@ -384,7 +386,7 @@ const normalizePostalCodeForUnit = (postalCode) => {
         sourceOfIncome: formData.sourceOfIncome.trim() || '',
         idType: formData.idType || 'ssn',
         unitLinkingComplete: true,
-        
+
         // Additional Step 4 fields
         unitLinkingData: {
           ssn: formData.idType === 'ssn' ? formData.ssn.trim() : null,
@@ -398,7 +400,7 @@ const normalizePostalCodeForUnit = (postalCode) => {
       };
 
       console.log('🔄 Sending ALL Step 4 data to backend:', profileData);
-      
+
       // Prepare Unit KYC data
       const unitKYCData = {
         dateOfBirth: formData.dateOfBirth,
@@ -429,10 +431,10 @@ const normalizePostalCodeForUnit = (postalCode) => {
         userService.updateProfile(profileData),
         userService.completeUnitKYC(unitKYCData)
       ]);
-      
+
       if (profileResponse.success && kycResponse.success) {
         console.log('✅ ALL Step 4 data and Unit KYC saved to backend successfully');
-        
+
         // Update the user context with new data (merge both responses)
         if (updateUser) {
           const mergedData = {
@@ -441,36 +443,36 @@ const normalizePostalCodeForUnit = (postalCode) => {
           };
           updateUser(mergedData);
         }
-        
+
         toast.success('Profile and Unit KYC information saved successfully!');
-        
+
         // Track progress: Update to step4 (unit connection is part of step4)
         if (user) {
           await trackOnboardingProgress('step5', user, false);
         }
-        
+
         navigate('/onboarding/step-5');
       } else {
         // Check which call failed
         if (!profileResponse.success) {
           console.error('❌ Profile update failed:', profileResponse.error);
-          const errorMessage = profileResponse.error?.message || 
-                              (typeof profileResponse.error === 'string' ? profileResponse.error : 'Failed to update profile');
+          const errorMessage = profileResponse.error?.message ||
+            (typeof profileResponse.error === 'string' ? profileResponse.error : 'Failed to update profile');
           toast.error(`Profile update failed: ${errorMessage}`);
         }
         if (!kycResponse.success) {
           console.error('❌ Unit KYC completion failed:', kycResponse.error);
-          const errorMessage = kycResponse.error?.message || 
-                              (typeof kycResponse.error === 'string' ? kycResponse.error : 'Failed to complete Unit KYC');
+          const errorMessage = kycResponse.error?.message ||
+            (typeof kycResponse.error === 'string' ? kycResponse.error : 'Failed to complete Unit KYC');
           toast.error(`Unit KYC failed: ${errorMessage}`);
         }
       }
     } catch (error) {
       console.error('❌ Profile update error:', error);
-      
+
       // Extract detailed error information
       let errorMessage = 'Failed to update profile. Please try again.';
-      
+
       if (error?.response?.data?.error?.message) {
         errorMessage = error.response.data.error.message;
       } else if (error?.response?.data?.message) {
@@ -478,13 +480,13 @@ const normalizePostalCodeForUnit = (postalCode) => {
       } else if (error?.message) {
         errorMessage = error.message;
       }
-      
+
       // Show specific validation errors if available
       if (error?.response?.data?.error?.errors && Array.isArray(error.response.data.error.errors)) {
         const validationErrors = error.response.data.error.errors.map(err => err.message || err).join(', ');
         errorMessage = `Validation errors: ${validationErrors}`;
       }
-      
+
       toast.error(errorMessage);
     } finally {
       setLoading(false);
@@ -516,7 +518,7 @@ const normalizePostalCodeForUnit = (postalCode) => {
 
         {/* Progress Bar */}
         <div className="h-2 w-full rounded-full bg-purple-200 overflow-hidden mb-6">
-          <div className="h-full bg-purple-600 transition-all duration-300" style={{width: '57.1%'}} />
+          <div className="h-full bg-purple-600 transition-all duration-300" style={{ width: '57.1%' }} />
         </div>
 
         {/* Main Content */}
@@ -524,12 +526,9 @@ const normalizePostalCodeForUnit = (postalCode) => {
           {/* Personal Information */}
           <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
             <div className="flex items-center gap-3 mb-6">
-              <div className="w-10 h-10 bg-purple-100 rounded-lg flex items-center justify-center">
-                <User className="w-5 h-5 text-purple-600" />
-              </div>
-              <h2 className="text-lg font-semibold text-gray-900">Personal Information</h2>
+              <h2 className="text-lg font-bold text-gray-900">Personal Information</h2>
             </div>
-            
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Full Name *</label>
@@ -541,7 +540,7 @@ const normalizePostalCodeForUnit = (postalCode) => {
                   placeholder="Enter your full name"
                 />
               </div>
-              
+
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Phone Number *</label>
                 <input
@@ -552,7 +551,7 @@ const normalizePostalCodeForUnit = (postalCode) => {
                   placeholder="+1 (555) 123-4567"
                 />
               </div>
-              
+
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Date of Birth *</label>
                 <DatePicker
@@ -562,26 +561,23 @@ const normalizePostalCodeForUnit = (postalCode) => {
                   triggerClassName="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
                 />
               </div>
-              
+
             </div>
           </div>
 
           {/* Unit KYC Address Section */}
           <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
             <div className="flex items-center gap-3 mb-6">
-              <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
-                <MapPin className="w-5 h-5 text-blue-600" />
-              </div>
               <div>
-                <h2 className="text-lg font-semibold text-gray-900">Address Information</h2>
+                <h2 className="text-lg font-bold text-gray-900">Address Information</h2>
                 <p className="text-sm text-gray-500">Required for Unit KYC verification</p>
               </div>
             </div>
 
-          <div className="mb-6 rounded-lg border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800">
-            Unit-powered banking is currently available only for US addresses. Please confirm your mailing address is located in the United States.
-          </div>
-            
+            <div className="mb-6 rounded-lg border border-yellow-200 bg-yellow-50 px-4 py-3 text-sm text-yellow-800">
+              Unit-powered banking is currently available only for US addresses. Please confirm your mailing address is located in the United States.
+            </div>
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="md:col-span-2">
                 <label className="block text-sm font-medium text-gray-700 mb-2">Street Address *</label>
@@ -593,7 +589,7 @@ const normalizePostalCodeForUnit = (postalCode) => {
                   placeholder="123 Main Street"
                 />
               </div>
-              
+
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">City *</label>
                 <input
@@ -604,7 +600,7 @@ const normalizePostalCodeForUnit = (postalCode) => {
                   placeholder="New York"
                 />
               </div>
-              
+
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">State *</label>
                 <ModernDropdown
@@ -615,7 +611,7 @@ const normalizePostalCodeForUnit = (postalCode) => {
                   triggerClassName="w-full"
                 />
               </div>
-              
+
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Postal Code *</label>
                 <input
@@ -657,7 +653,7 @@ const normalizePostalCodeForUnit = (postalCode) => {
                   title="Enter a valid US ZIP code (12345 or 12345-6789)"
                 />
               </div>
-              
+
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Country</label>
                 <input
@@ -675,15 +671,12 @@ const normalizePostalCodeForUnit = (postalCode) => {
           {/* Unit Linking Details */}
           <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
             <div className="flex items-center gap-3 mb-6">
-              <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
-                <Shield className="w-5 h-5 text-blue-600" />
-              </div>
               <div>
-                <h2 className="text-lg font-semibold text-gray-900">Identity Verification</h2>
+                <h2 className="text-lg font-bold text-gray-900">Identity Verification</h2>
                 <p className="text-sm text-gray-500">Required for enhanced features and savings goals</p>
               </div>
             </div>
-            
+
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">ID Type *</label>
@@ -691,29 +684,25 @@ const normalizePostalCodeForUnit = (postalCode) => {
                   <button
                     type="button"
                     onClick={() => handleInputChange('idType', 'ssn')}
-                    className={`p-3 rounded-lg border-2 transition-all text-left ${
-                      formData.idType === 'ssn'
-                        ? 'border-blue-500 bg-blue-50 text-blue-700'
-                        : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'
-                    }`}
+                    className={`p-3 rounded-lg border-2 transition-all text-left ${formData.idType === 'ssn'
+                      ? 'border-blue-500 bg-blue-50 text-blue-700'
+                      : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'
+                      }`}
                   >
                     <div className="flex items-center gap-2">
-                      <FileText className="w-4 h-4" />
-                      <span className="text-sm font-medium">SSN</span>
+                      <span className="text-sm font-semibold">SSN</span>
                     </div>
                   </button>
                   <button
                     type="button"
                     onClick={() => handleInputChange('idType', 'passport')}
-                    className={`p-3 rounded-lg border-2 transition-all text-left ${
-                      formData.idType === 'passport'
-                        ? 'border-blue-500 bg-blue-50 text-blue-700'
-                        : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'
-                    }`}
+                    className={`p-3 rounded-lg border-2 transition-all text-left ${formData.idType === 'passport'
+                      ? 'border-blue-500 bg-blue-50 text-blue-700'
+                      : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'
+                      }`}
                   >
                     <div className="flex items-center gap-2">
-                      <FileText className="w-4 h-4" />
-                      <span className="text-sm font-medium">Passport</span>
+                      <span className="text-sm font-semibold">Passport</span>
                     </div>
                   </button>
                 </div>
@@ -751,15 +740,12 @@ const normalizePostalCodeForUnit = (postalCode) => {
           {/* Employment & Income */}
           <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
             <div className="flex items-center gap-3 mb-6">
-              <div className="w-10 h-10 bg-green-100 rounded-lg flex items-center justify-center">
-                <Briefcase className="w-5 h-5 text-green-600" />
-              </div>
               <div>
-                <h2 className="text-lg font-semibold text-gray-900">Employment & Income</h2>
+                <h2 className="text-lg font-bold text-gray-900">Employment & Income</h2>
                 <p className="text-sm text-gray-500">Required for financial services</p>
               </div>
             </div>
-            
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Occupation *</label>
@@ -771,7 +757,7 @@ const normalizePostalCodeForUnit = (postalCode) => {
                   triggerClassName="w-full"
                 />
               </div>
-              
+
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Source of Income *</label>
                 <ModernDropdown
@@ -782,7 +768,7 @@ const normalizePostalCodeForUnit = (postalCode) => {
                   triggerClassName="w-full"
                 />
               </div>
-              
+
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Annual Income *</label>
                 <ModernDropdown
@@ -793,7 +779,7 @@ const normalizePostalCodeForUnit = (postalCode) => {
                   triggerClassName="w-full"
                 />
               </div>
-              
+
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">Monthly Income *</label>
                 <div className="relative">
@@ -823,18 +809,17 @@ const normalizePostalCodeForUnit = (postalCode) => {
                 <p className="text-sm text-gray-500">Select your financial objectives</p>
               </div>
             </div>
-            
+
             <div className="grid grid-cols-2 gap-3">
               {goalOptions.map((goal) => (
                 <button
                   key={goal.id}
                   type="button"
                   onClick={() => handleGoalToggle(goal.id)}
-                  className={`p-3 rounded-lg border-2 transition-all text-left ${
-                    formData.financialGoals.includes(goal.id)
-                      ? 'border-purple-500 bg-purple-50 text-purple-700'
-                      : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'
-                  }`}
+                  className={`p-3 rounded-lg border-2 transition-all text-left ${formData.financialGoals.includes(goal.id)
+                    ? 'border-purple-500 bg-purple-50 text-purple-700'
+                    : 'border-gray-200 bg-white text-gray-600 hover:border-gray-300'
+                    }`}
                 >
                   <div className="flex items-center gap-2">
                     <span className="text-lg">{goal.icon}</span>
@@ -852,7 +837,7 @@ const normalizePostalCodeForUnit = (postalCode) => {
               <div>
                 <h3 className="text-sm font-semibold text-blue-900 mb-1">Your Information is Secure</h3>
                 <p className="text-xs text-blue-700">
-                  All your personal and financial information is encrypted and stored securely. 
+                  All your personal and financial information is encrypted and stored securely.
                   We use bank-level security to protect your data and never share it with third parties.
                 </p>
               </div>
@@ -864,14 +849,14 @@ const normalizePostalCodeForUnit = (postalCode) => {
         <div className="fixed left-0 right-0 bottom-0 border-t border-gray-200 bg-white">
           <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <button 
-                onClick={() => navigate('/onboarding/step-3')} 
+              <button
+                onClick={() => navigate('/onboarding/step-3')}
                 className="text-sm text-gray-500 hover:text-gray-700"
               >
                 Back
               </button>
             </div>
-            <button 
+            <button
               onClick={handleContinue}
               disabled={loading || !isFormComplete}
               className="inline-flex items-center justify-center px-5 py-2 rounded-lg bg-gradient-to-r from-purple-600 to-purple-800 text-white text-sm font-semibold hover:from-purple-700 hover:to-purple-900 transition-all disabled:opacity-50 disabled:cursor-not-allowed"

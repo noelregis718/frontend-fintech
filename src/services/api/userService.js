@@ -123,12 +123,12 @@ class UserService {
       let response;
       let lastError;
       
-      // Try different route combinations - prioritize PUT /users/profile as shown in API docs
+      // Try different route combinations - prioritize PATCH /users/profile as requested
       const routesToTry = [
-        { method: 'put', path: '/users/profile' }, // Primary endpoint from API docs: PUT /api/users/profile
-        { method: 'patch', path: '/users/profile' },
-        { method: 'put', path: '/user/profile' },
-        { method: 'patch', path: '/user/profile' }
+        { method: 'patch', path: '/users/profile' }, // Primary endpoint: PATCH /api/users/profile
+        { method: 'put', path: '/users/profile' },
+        { method: 'patch', path: '/user/profile' },
+        { method: 'put', path: '/user/profile' }
       ];
       
       for (const route of routesToTry) {
@@ -449,10 +449,96 @@ class UserService {
   }
 
   /**
+   * Get user memory settings
+   * @returns {Promise<Object>} API response
+   */
+  async getMemorySettings() {
+    try {
+      console.log('🔄 UserService: Fetching memory settings');
+      const response = await apiClient.get('/users/memory-settings');
+      
+      const result = (response?.data && response.data.data !== undefined) 
+        ? response.data.data 
+        : response?.data;
+        
+      console.log('✅ UserService: Memory settings fetched:', result);
+      
+      return {
+        success: true,
+        data: result
+      };
+    } catch (error) {
+       console.error('❌ UserService: Failed to fetch memory settings:', error);
+       return {
+         success: false,
+         error: error?.response?.data?.message || error?.message || 'Failed to fetch memory settings'
+       };
+    }
+  }
+
+  /**
+   * Update user memory settings
+   * @param {boolean} enabled - Whether memory is enabled
+   * @returns {Promise<Object>} API response
+   */
+  async updateMemorySettings(enabled) {
+    try {
+      console.log('🔄 UserService: Updating memory settings:', enabled);
+      const response = await apiClient.patch('/users/memory-settings', {
+        memoryEnabled: enabled
+      });
+      
+      console.log('✅ UserService: Memory settings updated:', response.data);
+      
+      return {
+        success: true,
+        data: response.data
+      };
+    } catch (error) {
+       console.error('❌ UserService: Failed to update memory settings:', error);
+       return {
+         success: false,
+         error: error?.response?.data?.message || error?.message || 'Failed to update memory settings'
+       };
+    }
+  }
+
+  /**
+   * Clear user memory/personalization data
+   * @returns {Promise<Object>} API response
+   */
+  async clearUserMemory() {
+    try {
+      console.log('🔄 UserService: Clearing user memory');
+      const response = await apiClient.delete('/users/memory');
+      
+      console.log('✅ UserService: Memory cleared:', response.data);
+      
+      return {
+        success: true,
+        data: response.data
+      };
+    } catch (error) {
+       console.error('❌ UserService: Failed to clear memory:', error);
+       return {
+         success: false,
+         error: error?.response?.data?.message || error?.message || 'Failed to clear memory'
+       };
+    }
+  }
+
+  /**
    * Delete user profile and all associated data
    * @param {string} password - User's current password for confirmation
    * @returns {Promise<Object>} API response
    */
+  /**
+   * Alias for deleteAccount to match requirements
+   */
+  async deleteProfile(password) {
+    return this.deleteAccount(password);
+  }
+
   async deleteAccount(password) {
     try {
       console.log('🔄 UserService: Deleting user account');
@@ -503,7 +589,38 @@ class UserService {
 
       console.log('🔄 UserService: Sending payload to backend:', payload);
 
-      const response = await apiClient.put('/users/onboarding/progress', payload);
+      console.log('🔄 UserService: Sending payload to backend:', payload);
+
+      let response;
+      let lastError;
+      
+      // Try different route combinations - prioritize PATCH /users/onboarding/progress
+      const routesToTry = [
+        { method: 'patch', path: '/users/onboarding/progress' },
+        { method: 'put', path: '/users/onboarding/progress' }
+      ];
+      
+      for (const route of routesToTry) {
+        try {
+          console.log(`🔄 UserService: Trying ${route.method.toUpperCase()} ${route.path}...`);
+          response = await apiClient[route.method](route.path, payload);
+          console.log(`✅ UserService: Success with ${route.method.toUpperCase()} ${route.path}`);
+          break; // Success, exit loop
+        } catch (error) {
+          lastError = error;
+          const status = error.response?.status;
+          // Continue to next route if 404/405, otherwise throw immediately
+          if (status !== 404 && status !== 405) {
+            console.error(`❌ UserService: Non-404/405 error with ${route.method.toUpperCase()} ${route.path}:`, status);
+            throw error;
+          }
+          console.log(`⚠️ UserService: ${route.method.toUpperCase()} ${route.path} returned ${status || 'unknown'}, trying next route...`);
+        }
+      }
+      
+      if (!response) {
+         throw lastError || new Error('Failed to update onboarding progress');
+      }
 
       const result = (response?.data && response.data.data !== undefined)
         ? response.data.data

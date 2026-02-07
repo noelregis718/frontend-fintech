@@ -4,7 +4,7 @@ import { useAuth } from '../../services/auth/AuthContext';
 import { hasCompletedOnboarding, getOnboardingRedirectRoute } from '../../services/storage/onboardingStorage';
 import { trackOnboardingProgress } from '../../utils/onboardingProgress';
 import userService from '../../services/api/userService';
-import { CreditCard, PiggyBank, X, Edit3 } from 'lucide-react';
+import { X, Edit3 } from 'lucide-react';
 
 function SplitRow({ icon, title, desc, percent, amount, color, onClick }) {
   const colorMap = {
@@ -16,14 +16,13 @@ function SplitRow({ icon, title, desc, percent, amount, color, onClick }) {
   const badge = colorMap[color || 'slate'];
 
   return (
-    <div 
+    <div
       onClick={onClick}
       className="flex items-center justify-between rounded-xl border border-gray-200 bg-white px-4 py-3 hover:shadow-md hover:border-purple-300 transition-all duration-300 cursor-pointer group"
     >
       <div className="flex items-start gap-2">
-        <span className={`flex h-6 w-6 items-center justify-center rounded-full ${badge}`}>{icon}</span>
         <div>
-          <div className="text-sm font-semibold text-gray-900">{title}</div>
+          <div className="text-sm font-bold text-gray-900">{title}</div>
           <div className="text-xs text-gray-500">{desc}</div>
         </div>
       </div>
@@ -96,8 +95,8 @@ function EditModal({ isOpen, onClose, category, allocations, onSave, isSaving, m
                 onChange={(e) => {
                   const amount = parseFloat(e.target.value) || 0;
                   const percentage = monthlyIncome > 0 ? Math.round((amount / monthlyIncome) * 100) : 0;
-                  setTempValues(prev => ({ 
-                    ...prev, 
+                  setTempValues(prev => ({
+                    ...prev,
                     amount: e.target.value,
                     percent: percentage.toString()
                   }));
@@ -109,11 +108,11 @@ function EditModal({ isOpen, onClose, category, allocations, onSave, isSaving, m
               />
             </div>
             {parseFloat(tempValues.amount) > monthlyIncome && (
-              <p className="mt-1 text-sm text-red-600">
-                ⚠️ Amount cannot exceed monthly income of ${monthlyIncome.toLocaleString()}
+              <p className="mt-1 text-sm text-red-600 font-medium">
+                Amount cannot exceed monthly income of ${monthlyIncome.toLocaleString()}
               </p>
-          )}
-        </div>
+            )}
+          </div>
 
         </div>
 
@@ -134,7 +133,7 @@ function EditModal({ isOpen, onClose, category, allocations, onSave, isSaving, m
           </button>
         </div>
       </div>
-      </div>
+    </div>
   );
 }
 
@@ -142,7 +141,7 @@ export default function OnboardingStep5() {
   const navigate = useNavigate();
   const { user, isAuthenticated } = useAuth();
   const [checkingProgress, setCheckingProgress] = useState(true);
-  
+
   // Fetch onboarding progress and redirect if needed
   useEffect(() => {
     const checkProgress = async () => {
@@ -153,7 +152,7 @@ export default function OnboardingStep5() {
 
       try {
         const progressResponse = await userService.getOnboardingProgress();
-        
+
         if (progressResponse.success && progressResponse.data) {
           const { currentStep: step, completed } = progressResponse.data;
 
@@ -185,7 +184,7 @@ export default function OnboardingStep5() {
 
     checkProgress();
   }, [isAuthenticated, user, navigate]);
-  
+
   // Get income data from localStorage
   const [incomeData, setIncomeData] = useState(() => {
     try {
@@ -198,20 +197,20 @@ export default function OnboardingStep5() {
   });
 
   const monthlyIncome = incomeData.monthlyIncome || 5000;
-  
+
   // Calculate default allocation values based on income
   const defaultAllocations = {
-    bills: { 
-      percent: '50', 
-      amount: Math.round(monthlyIncome * 0.5).toString() 
+    bills: {
+      percent: '50',
+      amount: Math.round(monthlyIncome * 0.5).toString()
     },
-    savings: { 
-      percent: '30', 
-      amount: Math.round(monthlyIncome * 0.3).toString() 
+    savings: {
+      percent: '30',
+      amount: Math.round(monthlyIncome * 0.3).toString()
     },
-    discretionary: { 
-      percent: '20', 
-      amount: Math.round(monthlyIncome * 0.2).toString() 
+    discretionary: {
+      percent: '20',
+      amount: Math.round(monthlyIncome * 0.2).toString()
     }
   };
 
@@ -261,19 +260,19 @@ export default function OnboardingStep5() {
 
   const handleSave = (category, values) => {
     setIsSaving(true);
-    
+
     const amount = parseFloat(values.amount) || 0;
-    
+
     // Calculate percentage based on monthly income
     const percentage = monthlyIncome > 0 ? Math.round((amount / monthlyIncome) * 100) : 0;
-    
+
     // Validate that amount doesn't exceed monthly income
     if (amount > monthlyIncome) {
       alert(`Amount cannot exceed your monthly income of $${monthlyIncome.toLocaleString()}. Please enter a smaller amount.`);
       setIsSaving(false);
       return;
     }
-    
+
     const newAllocations = {
       ...allocations,
       [category]: {
@@ -281,20 +280,20 @@ export default function OnboardingStep5() {
         amount: amount.toString()
       }
     };
-    
+
     // Check if total allocations exceed income
     const totalAllocated = Object.values(newAllocations).reduce((sum, allocation) => {
       return sum + (parseFloat(allocation.amount) || 0);
     }, 0);
-    
+
     if (totalAllocated > monthlyIncome) {
       alert(`Total allocations ($${totalAllocated.toLocaleString()}) cannot exceed your monthly income ($${monthlyIncome.toLocaleString()}). Please adjust your amounts.`);
       setIsSaving(false);
       return;
     }
-    
+
     setAllocations(newAllocations);
-    
+
     // Also save to localStorage immediately
     try {
       localStorage.setItem('ankfin_allocations', JSON.stringify(newAllocations));
@@ -302,7 +301,7 @@ export default function OnboardingStep5() {
     } catch (error) {
       console.error('Error saving allocations to localStorage:', error);
     }
-    
+
     // Reset saving state after a brief delay
     setTimeout(() => {
       setIsSaving(false);
@@ -360,7 +359,7 @@ export default function OnboardingStep5() {
 
         {/* Progress Bar */}
         <div className="h-2 w-full rounded-full bg-purple-200 overflow-hidden mb-5">
-          <div className="h-full bg-purple-600" style={{width: '71%'}} />
+          <div className="h-full bg-purple-600" style={{ width: '71%' }} />
         </div>
 
         {/* Card Container - Compact Design */}
@@ -370,19 +369,11 @@ export default function OnboardingStep5() {
               Every paycheck will be automatically divided into bills, savings, and spending buckets.
             </p>
 
-            {/* Center Logo - Smaller */}
-            <div className="flex items-center justify-center mb-3">
-              <div className="w-14 h-14 flex items-center justify-center">
-                <img 
-                  src="/789.png" 
-                  alt="Split Engine" 
-                  className="w-10 h-10 object-contain"
-                />
-              </div>
-            </div>
+            {/* Removed Central Logo */}
+            <div className="mb-3 h-4" />
 
             <p className="text-gray-600 mb-3 text-sm">Configure how your paycheck should be automatically divided. You can adjust these anytime.</p>
-            
+
             {/* Income vs Allocations Summary - Compact */}
             <div className="mb-4 p-3 bg-gray-50 rounded-lg border border-gray-200">
               <div className="flex items-center justify-between mb-1">
@@ -399,46 +390,42 @@ export default function OnboardingStep5() {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-gray-700">Remaining:</span>
-                <span className={`text-sm font-bold ${
-                  monthlyIncome - Object.values(allocations).reduce((sum, allocation) => sum + (parseFloat(allocation.amount) || 0), 0) >= 0 
-                    ? 'text-green-600' 
-                    : 'text-red-600'
-                }`}>
+                <span className={`text-sm font-bold ${monthlyIncome - Object.values(allocations).reduce((sum, allocation) => sum + (parseFloat(allocation.amount) || 0), 0) >= 0
+                  ? 'text-green-600'
+                  : 'text-red-600'
+                  }`}>
                   ${(monthlyIncome - Object.values(allocations).reduce((sum, allocation) => sum + (parseFloat(allocation.amount) || 0), 0)).toLocaleString()}
                 </span>
               </div>
               {Object.values(allocations).reduce((sum, allocation) => sum + (parseFloat(allocation.amount) || 0), 0) > monthlyIncome && (
                 <div className="mt-2 p-2 bg-red-50 border border-red-200 rounded">
-                  <p className="text-xs text-red-700 font-medium">
-                    ⚠️ Your total allocations exceed your monthly income. Please adjust your amounts.
+                  <p className="text-xs text-red-700 font-bold">
+                    Your total allocations exceed your monthly income. Please adjust your amounts.
                   </p>
                 </div>
               )}
             </div>
 
             <div className="space-y-2 text-left max-w-2xl mx-auto">
-              <SplitRow 
-                icon={<CreditCard className="w-4 h-4" />}
-                title="Bills & Essentials" 
-                desc="Rent, utilities, groceries" 
+              <SplitRow
+                title="Bills & Essentials"
+                desc="Rent, utilities, groceries"
                 percent={`${allocations.bills.percent}%`}
                 amount={`$${parseFloat(allocations.bills.amount).toLocaleString()}`}
                 color="rose"
                 onClick={() => handleBoxClick('bills')}
               />
-              <SplitRow 
-                icon={<PiggyBank className="w-4 h-4" />}
-                title="Savings & Goals" 
-                desc="Emergency fund, goals" 
+              <SplitRow
+                title="Savings & Goals"
+                desc="Emergency fund, goals"
                 percent={`${allocations.savings.percent}%`}
                 amount={`$${parseFloat(allocations.savings.amount).toLocaleString()}`}
                 color="emerald"
                 onClick={() => handleBoxClick('savings')}
               />
-              <SplitRow 
-                icon="$" 
-                title="Discretionary Spending" 
-                desc="Entertainment, dining" 
+              <SplitRow
+                title="Discretionary Spending"
+                desc="Entertainment, dining"
                 percent={`${allocations.discretionary.percent}%`}
                 amount={`$${parseFloat(allocations.discretionary.amount).toLocaleString()}`}
                 color="indigo"
@@ -466,7 +453,7 @@ export default function OnboardingStep5() {
               <button onClick={() => navigate('/onboarding/step-4')} className="text-sm text-gray-500 hover:text-gray-700">Back</button>
               <button onClick={() => navigate('/app')} className="text-sm text-gray-500 hover:text-gray-700">Skip Setup</button>
             </div>
-            <button 
+            <button
               onClick={async () => {
                 try {
                   // Save allocations to backend (NEW - enables AI budget generation)
@@ -476,13 +463,13 @@ export default function OnboardingStep5() {
                     budgetingMethod: 'percentage',
                     defaultAllocations: allocations
                   });
-                  
+
                   console.log('Allocations saved to backend:', allocations);
                 } catch (error) {
                   console.error('Error saving allocations:', error);
                   // Continue anyway - data is in localStorage
                 }
-                
+
                 if (user) {
                   await trackOnboardingProgress('step6', user, false);
                 }

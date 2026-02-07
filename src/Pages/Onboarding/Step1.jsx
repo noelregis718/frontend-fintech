@@ -4,7 +4,7 @@ import { useAuth } from '../../services/auth/AuthContext';
 import { hasCompletedOnboarding, getOnboardingRedirectRoute } from '../../services/storage/onboardingStorage';
 import { trackOnboardingProgress } from '../../utils/onboardingProgress';
 import userService from '../../services/api/userService';
-import { Bot, Mail, CheckCircle, AlertTriangle, Loader2, X } from 'lucide-react';
+import { Bot, Mail, CheckCircle, AlertTriangle, Loader2, X, Shield } from 'lucide-react';
 import { AuthService } from '../../services/api/authService';
 import toast from 'react-hot-toast';
 import { createPortal } from 'react-dom';
@@ -21,6 +21,7 @@ export default function OnboardingStep1() {
     status: null,
     message: ''
   });
+  const [hasConsented, setHasConsented] = useState(false);
 
   // Check if email is verified and show modal if not
   useEffect(() => {
@@ -115,34 +116,68 @@ export default function OnboardingStep1() {
             </p>
 
 
-            {/* Center Icon */}
-            <div className="flex items-center justify-center mt-8 mb-6">
-              <div className="w-20 h-20 rounded-2xl flex items-center justify-center">
-                <Bot className="w-10 h-10 text-purple-600" />
-              </div>
-            </div>
-
             {/* Feature Cards */}
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mt-6">
               {/* AI-Powered */}
               <div className="rounded-2xl border border-purple-200 bg-purple-50 p-6 text-center hover:shadow-lg hover:border-purple-300 transition-all duration-300 cursor-pointer">
-                <div className="text-purple-600 text-2xl mb-3">🧠</div>
                 <div className="font-semibold text-gray-900">AI-Powered</div>
                 <div className="text-sm text-gray-600 mt-2">Smart forecasting and optimization</div>
               </div>
 
               {/* Automated */}
               <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-6 text-center hover:shadow-lg hover:border-emerald-300 transition-all duration-300 cursor-pointer">
-                <div className="text-emerald-600 text-2xl mb-3">⚡</div>
                 <div className="font-semibold text-gray-900">Automated</div>
                 <div className="text-sm text-gray-600 mt-2">Hands-off money management</div>
               </div>
 
               {/* Secure */}
               <div className="rounded-2xl border border-cyan-200 bg-cyan-50 p-6 text-center hover:shadow-lg hover:border-cyan-300 transition-all duration-300 cursor-pointer">
-                <div className="text-cyan-600 text-2xl mb-3">🛡️</div>
                 <div className="font-semibold text-gray-900">Secure</div>
                 <div className="text-sm text-gray-600 mt-2">Bank-level security & privacy</div>
+              </div>
+            </div>
+
+            {/* Premium Data Consent Section */}
+            <div className="mt-10 p-8 rounded-3xl bg-slate-50 border border-slate-200 text-left relative overflow-hidden group hover:border-purple-200 transition-all duration-500 shadow-sm hover:shadow-xl hover:-translate-y-1">
+              <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
+                <Shield className="w-24 h-24 text-purple-600" />
+              </div>
+
+              <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                <div className="w-8 h-8 rounded-lg bg-purple-100 flex items-center justify-center">
+                  <Shield className="w-4 h-4 text-purple-600" />
+                </div>
+                Data Connectivity & Privacy Consent
+              </h3>
+
+              <div className="space-y-4 text-sm text-gray-600 leading-relaxed">
+                <p>
+                  To provide you with real-time financial insights and automated account management, AnkFin utilizes world-class infrastructure:
+                </p>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm transition-all hover:shadow-md">
+                    <span className="block font-bold text-gray-900 mb-1">Financial Data (Plaid)</span>
+                    We connect securely to your bank via <span className="text-purple-600 font-medium">Plaid</span> to analyze transactions and identify recurring patterns. Your credentials are never stored on our servers.
+                  </div>
+                  <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-sm transition-all hover:shadow-md">
+                    <span className="block font-bold text-gray-900 mb-1">Banking Services (Unit)</span>
+                    We partner with <span className="text-indigo-600 font-medium">Unit</span> to provide modern banking features, secure KYC verification, and integrated financial operations.
+                  </div>
+                </div>
+
+                <p className="pt-2">
+                  By continuing, you acknowledge that you have read and agree to our <span className="text-purple-600 cursor-pointer hover:underline font-medium">Terms of Service</span> and <span className="text-purple-600 cursor-pointer hover:underline font-medium">Privacy Policy</span>, and you consent to sharing necessary data with our partners for these purposes.
+                </p>
+              </div>
+
+              <div className="mt-6 flex items-center gap-3 p-4 bg-white rounded-2xl border border-slate-100 shadow-sm cursor-pointer" onClick={() => setHasConsented(!hasConsented)}>
+                <div className={`w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-all ${hasConsented ? 'bg-purple-600 border-purple-600' : 'bg-white border-gray-300'}`}>
+                  {hasConsented && <CheckCircle className="w-4 h-4 text-white" />}
+                </div>
+                <span className={`text-sm font-medium transition-colors ${hasConsented ? 'text-gray-900' : 'text-gray-500'}`}>
+                  I consent to the connection and processing of my financial data by Plaid and Unit.
+                </span>
               </div>
             </div>
           </div>
@@ -162,7 +197,11 @@ export default function OnboardingStep1() {
                 }
                 navigate('/onboarding/step-2');
               }}
-              className="inline-flex items-center justify-center px-5 py-2 rounded-lg bg-gradient-to-r from-purple-600 to-purple-800 text-white text-sm font-semibold hover:from-purple-700 hover:to-purple-900 transition-all"
+              disabled={!hasConsented}
+              className={`inline-flex items-center justify-center px-6 py-2.5 rounded-xl text-white text-sm font-bold shadow-lg transition-all duration-300 ${hasConsented
+                  ? 'bg-gradient-to-r from-purple-600 via-purple-700 to-indigo-600 hover:shadow-purple-200 hover:scale-[1.02] active:scale-[0.98]'
+                  : 'bg-gray-400 cursor-not-allowed grayscale'
+                }`}
             >
               Continue
               <span className="ml-2">→</span>

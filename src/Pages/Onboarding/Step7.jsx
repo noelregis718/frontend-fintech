@@ -4,7 +4,7 @@ import { useAuth } from '../../services/auth/AuthContext';
 import { hasCompletedOnboarding, getOnboardingRedirectRoute } from '../../services/storage/onboardingStorage';
 import { trackOnboardingProgress } from '../../utils/onboardingProgress';
 import userService from '../../services/api/userService';
-import { CheckCircle, ArrowRight, Target } from 'lucide-react';
+import { ArrowRight } from 'lucide-react';
 
 export default function OnboardingStep7() {
   const navigate = useNavigate();
@@ -21,7 +21,7 @@ export default function OnboardingStep7() {
 
       try {
         const progressResponse = await userService.getOnboardingProgress();
-        
+
         if (progressResponse.success && progressResponse.data) {
           const { currentStep: step, completed } = progressResponse.data;
 
@@ -60,13 +60,13 @@ export default function OnboardingStep7() {
       if (user) {
         // Update backend
         const response = await trackOnboardingProgress('completed', user, true);
-        
+
         // Also try the completeOnboarding method
         await userService.completeOnboarding();
-        
+
         console.log('✅ Onboarding marked as completed');
       }
-      
+
       // Navigate to dashboard
       navigate('/app');
     } catch (error) {
@@ -101,7 +101,7 @@ export default function OnboardingStep7() {
 
         {/* Progress Bar */}
         <div className="h-2 w-full rounded-full bg-purple-200 overflow-hidden mb-6">
-          <div className="h-full bg-purple-600" style={{width: '100%'}} />
+          <div className="h-full bg-purple-600" style={{ width: '100%' }} />
         </div>
 
         {/* Main Content - Compact Design */}
@@ -112,21 +112,14 @@ export default function OnboardingStep7() {
               Start chatting with your AI financial assistant and let automation handle the rest.
             </p>
 
-            {/* Central Success Icon */}
-            <div className="flex items-center justify-center mb-6">
-              <div className="w-18 h-18 bg-teal-500 rounded-2xl flex items-center justify-center">
-                <CheckCircle className="w-10 h-10 text-white" />
-              </div>
-            </div>
+            {/* Removed Success Icon */}
+            <div className="mb-6 h-4" />
 
             {/* Feature Status Cards */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-2xl mx-auto mb-6">
               {/* Split Engine Active Card */}
               <div className="bg-green-50 border border-green-200 rounded-xl p-5 text-center">
                 <div className="flex justify-center mb-3">
-                  <div className="w-8 h-8 bg-green-600 rounded-full flex items-center justify-center">
-                    <CheckCircle className="w-5 h-5 text-white" />
-                  </div>
                 </div>
                 <h3 className="font-bold text-gray-900 mb-2">Split Engine Active</h3>
                 <p className="text-sm text-gray-600">Your paychecks will be automatically sorted</p>
@@ -135,9 +128,6 @@ export default function OnboardingStep7() {
               {/* Goals Configured Card */}
               <div className="bg-purple-50 border border-purple-200 rounded-xl p-5 text-center">
                 <div className="flex justify-center mb-3">
-                  <div className="w-8 h-8 bg-purple-600 rounded-full flex items-center justify-center">
-                    <Target className="w-5 h-5 text-white" />
-                  </div>
                 </div>
                 <h3 className="font-bold text-gray-900 mb-2">Goals Configured</h3>
                 <p className="text-sm text-gray-600">0 savings buckets created</p>
@@ -158,14 +148,14 @@ export default function OnboardingStep7() {
         <div className="fixed left-0 right-0 bottom-0 border-t border-gray-200 bg-white">
           <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <button 
-                onClick={() => navigate('/onboarding/step-6')} 
+              <button
+                onClick={() => navigate('/onboarding/step-6')}
                 className="text-sm text-gray-500 hover:text-gray-700"
               >
                 Back
               </button>
             </div>
-            <button 
+            <button
               onClick={handleComplete}
               className="inline-flex items-center justify-center px-6 py-3 rounded-lg bg-gradient-to-r from-purple-600 to-purple-800 text-white text-base font-semibold hover:from-purple-700 hover:to-purple-900 transition-all"
             >

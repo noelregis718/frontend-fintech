@@ -1,7 +1,7 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { User as UserIcon, Camera, CreditCard, Settings, Shield, Calendar, Phone, Mail, MapPin, Edit, Plus, CheckCircle, Clock, Save, X, Lock, Eye, EyeOff, Loader2, Target, LogOut, ArrowLeft, Search, Home, Building2 } from 'lucide-react';
+import { User as UserIcon, Camera, CreditCard, Settings, Shield, Calendar, Phone, Mail, MapPin, Edit, Plus, CheckCircle, Clock, Save, X, Lock, Eye, EyeOff, Loader2, Target, LogOut, ArrowLeft, Search, Home, Building2, Trash2 } from 'lucide-react';
 import { useAuth } from '../services/auth/AuthContext';
 import { PlaidService } from '../services/api/plaidService';
 import { useFinancialDataContext } from '../contexts/FinancialDataContext';
@@ -36,7 +36,8 @@ const UNIT_SOURCE_OF_INCOME_OPTIONS = [
   { value: 'InheritancesAndGifts', label: 'Inheritances & Gifts' },
   { value: 'PersonalInvestments', label: 'Personal Investments' },
   { value: 'BusinessOwnershipInterests', label: 'Business Ownership Interests' },
-  { value: 'GovernmentBenefits', label: 'Government Benefits' }
+  { value: 'GovernmentBenefits', label: 'Government Benefits' },
+  { value: 'Other', label: 'Other' }
 ];
 
 const UNIT_OCCUPATION_OPTIONS = [
@@ -62,7 +63,8 @@ const UNIT_OCCUPATION_OPTIONS = [
   { value: 'PilotDriverOperator', label: 'Pilot / Driver / Operator' },
   { value: 'SalesRepresentativeBrokerAgent', label: 'Sales Representative / Broker / Agent' },
   { value: 'ScientistOrTechnologist', label: 'Scientist or Technologist' },
-  { value: 'Student', label: 'Student' }
+  { value: 'Student', label: 'Student' },
+  { value: 'Other', label: 'Other' }
 ];
 
 const UNIT_ANNUAL_INCOME_OPTIONS = [
@@ -304,6 +306,13 @@ export default function User() {
     }
   }, [shouldOpenPlaid]);
 
+  // Reset blur when panel changes
+  useEffect(() => {
+    if (openPanel === 'userDetails') {
+      setIsDetailsBlurred(true);
+    }
+  }, [openPanel]);
+
   const [autoSavingsEnabled, setAutoSavingsEnabled] = useState(true);
   const [splitEngineEnabled, setSplitEngineEnabled] = useState(true);
   const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
@@ -321,6 +330,11 @@ export default function User() {
   const [recurringData, setRecurringData] = useState(null);
   const [mortgageLoading, setMortgageLoading] = useState(false);
   const [recurringLoading, setRecurringLoading] = useState(false);
+
+  // Memory settings state
+  const [memoryEnabled, setMemoryEnabled] = useState(false);
+  const [memoryLoading, setMemoryLoading] = useState(false);
+  const [isClearingMemory, setIsClearingMemory] = useState(false);
 
   // Dropdown states
   const [payFrequencyOpen, setPayFrequencyOpen] = useState(false);
@@ -350,6 +364,8 @@ export default function User() {
     addressCountry: 'US'
   });
 
+  const [isDetailsBlurred, setIsDetailsBlurred] = useState(true);
+
   const stateOptions = useMemo(() => US_STATE_OPTIONS, []);
 
   // Load Unit KYC status
@@ -373,6 +389,42 @@ export default function User() {
       setKycStatus(null);
     } finally {
       setKycStatusLoading(false);
+    }
+  };
+
+  // Load memory settings
+  const loadMemorySettings = async () => {
+    if (!isAuthenticated) return;
+    setMemoryLoading(true);
+    try {
+      const response = await userService.getMemorySettings();
+      if (response.success && response.data) {
+        setMemoryEnabled(response.data.memoryEnabled);
+      }
+    } catch (error) {
+      console.error('Failed to load memory settings:', error);
+    } finally {
+      setMemoryLoading(false);
+    }
+  };
+
+  const handleToggleMemory = async () => {
+    const newState = !memoryEnabled;
+    // Optimistic update
+    setMemoryEnabled(newState);
+
+    try {
+      const response = await userService.updateMemorySettings(newState);
+      if (response.success) {
+        toast.success(newState ? 'AI Memory enabled' : 'AI Memory disabled');
+      } else {
+        // Revert on failure
+        setMemoryEnabled(!newState);
+        toast.error('Failed to update memory settings');
+      }
+    } catch (error) {
+      setMemoryEnabled(!newState);
+      toast.error('Failed to update memory settings');
     }
   };
 
@@ -598,7 +650,13 @@ export default function User() {
         const riskTolerance = profile.riskTolerance || profile.risk_tolerance || 'low';
 
         // Handle financialGoals - check both camelCase and snake_case
-        const financialGoals = profile.financialGoals || profile.financial_goals || [];
+        let financialGoals = profile.financialGoals || profile.financial_goals || [];
+        if (Array.isArray(financialGoals)) {
+          // Filter out invalid "string" placeholder that might come from backend/swagger defaults
+          financialGoals = financialGoals.filter(g => g && typeof g === 'string' && g.toLowerCase() !== 'string');
+        } else {
+          financialGoals = [];
+        }
 
         const newProfileData = {
           firstName: firstName,
@@ -754,6 +812,7 @@ export default function User() {
     if (isAuthenticated && !loading) {
       loadUserProfile();
       loadKYCStatus();
+      loadMemorySettings();
     }
   }, [isAuthenticated, loading]);
 
@@ -1111,7 +1170,7 @@ export default function User() {
       if (Number.isFinite(mi)) basePayload.monthlyIncome = mi;
 
       const st = Number(profileData.savingsTarget);
-      if (Number.isFinite(st) && st > 0) basePayload.savingsTarget = st;
+      if (Number.isFinite(st) && st >= 0) basePayload.savingsTarget = st;
 
       // Optional strings
       if (profileData.phone) basePayload.phone = String(profileData.phone);
@@ -1242,7 +1301,12 @@ export default function User() {
         const riskTolerance = apiProfile.riskTolerance || apiProfile.risk_tolerance || profileData.riskTolerance || 'low';
 
         // Handle financialGoals
-        const financialGoals = apiProfile.financialGoals || apiProfile.financial_goals || profileData.financialGoals || [];
+        let financialGoals = apiProfile.financialGoals || apiProfile.financial_goals || profileData.financialGoals || [];
+        if (Array.isArray(financialGoals)) {
+          financialGoals = financialGoals.filter(g => g && typeof g === 'string' && g.toLowerCase() !== 'string');
+        } else {
+          financialGoals = [];
+        }
 
         // Handle address - check both camelCase and snake_case field names, preserve existing if not in response
         let address = {
@@ -1312,6 +1376,7 @@ export default function User() {
         setProfileData(updatedProfileData);
         setOriginalProfileData(updatedProfileData);
         setIsEditingProfile(false);
+        setIsDetailsBlurred(true);
 
         if (typeof toast !== 'undefined') {
           toast.success('Profile updated successfully');
@@ -2071,7 +2136,30 @@ export default function User() {
       console.error('❌ Error fetching mortgage data:', error);
       toast.error(error.message || 'Failed to fetch mortgage data');
     } finally {
-      setMortgageLoading(false);
+      setMemoryLoading(false);
+    }
+  };
+
+  const handleClearMemory = async () => {
+    if (!window.confirm('Are you sure you want to clear all AI memory data? This cannot be undone.')) {
+      return;
+    }
+
+    setIsClearingMemory(true);
+    try {
+      const response = await userService.clearUserMemory();
+      if (response.success) {
+        toast.success('AI memory cleared successfully');
+        // Refresh memory settings
+        loadMemorySettings();
+      } else {
+        throw new Error(response.error);
+      }
+    } catch (error) {
+      console.error('❌ Error clearing memory:', error);
+      toast.error(error.message || 'Failed to clear AI memory');
+    } finally {
+      setIsClearingMemory(false);
     }
   };
 
@@ -2101,7 +2189,7 @@ export default function User() {
   // Add error boundary for rendering
   // try {
   return (
-    <PageWrapper wrapperClassName="bg-[#F5F5FA]" contentClassName="space-y-6">
+    <PageWrapper wrapperClassName="bg-[#F5F5FA]" contentClassName="space-y-6 pb-3">
       <div className="space-y-6">
         {/* Page header */}
         <div className="mb-4">
@@ -2268,6 +2356,23 @@ export default function User() {
                   </svg>
                 </button>
 
+                {/* Memory Option */}
+                <button
+                  onClick={() => setOpenPanel('memory')}
+                  className={`w-full flex items-center justify-between p-4 rounded-lg transition-colors group ${openPanel === 'memory' ? 'bg-purple-50 border border-purple-200' : 'hover:bg-gray-50'
+                    }`}
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="text-left">
+                      <div className={`text-[18.5px] font-black ${openPanel === 'memory' ? 'text-purple-900' : 'text-black'}`}>Memory</div>
+                      <div className="text-sm text-gray-500">Manage personalization</div>
+                    </div>
+                  </div>
+                  <svg className="w-5 h-5 text-gray-400 group-hover:text-gray-600 transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
+                  </svg>
+                </button>
+
                 {/* Account Option */}
                 <button
                   onClick={() => setOpenPanel('account')}
@@ -2300,6 +2405,7 @@ export default function User() {
                       {openPanel === 'bank' && 'Bank Connections'}
                       {openPanel === 'activity' && 'Recent Activity'}
                       {openPanel === 'security' && 'Security'}
+                      {openPanel === 'memory' && 'Memorization'}
                       {openPanel === 'account' && 'Account'}
                     </h2>
                     {openPanel === 'bank' && (
@@ -2314,7 +2420,15 @@ export default function User() {
                       </Button>
                     )}
                     {openPanel === 'userDetails' && (
-                      <div>
+                      <div className="flex items-center gap-4">
+                        <button
+                          onClick={() => setIsDetailsBlurred(!isDetailsBlurred)}
+                          className="flex items-center gap-2 text-gray-500 hover:text-gray-700 transition-colors bg-white px-3 py-1.5 rounded-lg border border-gray-200 shadow-sm"
+                          title={isDetailsBlurred ? "Show details" : "Blur details"}
+                        >
+                          {isDetailsBlurred ? <Eye className="w-4 h-4" /> : <EyeOff className="w-4 h-4" />}
+                          {isDetailsBlurred ? "Show" : "Hide"}
+                        </button>
                         {!isEditingProfile ? (
                           <button
                             onClick={handleProfileEdit}
@@ -2341,6 +2455,7 @@ export default function User() {
                               onClick={() => {
                                 setProfileData(originalProfileData);
                                 setIsEditingProfile(false);
+                                setIsDetailsBlurred(true);
                               }}
                               className="flex items-center gap-2 text-gray-600 hover:text-gray-700 transition-colors"
                             >
@@ -2353,23 +2468,86 @@ export default function User() {
                     )}
                   </div>
                   <div className="flex-1 overflow-y-auto p-6">
+                    {openPanel === 'memory' && (
+                      <div className="space-y-6 animate-in fade-in duration-300">
+                        <div className="flex items-center justify-between mb-6">
+                          <h2 className="text-2xl font-bold text-gray-900">Memorization Settings</h2>
+                        </div>
+
+                        <div className="bg-slate-50 rounded-xl border border-slate-200 p-6 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
+                          <div className="flex items-center justify-between">
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-2">
+                                <h3 className="text-lg font-semibold text-gray-900">Personalized Memorization</h3>
+                                {memoryLoading && <Loader2 className="w-4 h-4 animate-spin text-purple-600" />}
+                              </div>
+                              <p className="text-gray-500 max-w-md">
+                                Allow the AI assistant to remember your preferences and conversation patterns to provide personalized assistance.
+                                Disabling this will clear existing memories.
+                              </p>
+                            </div>
+
+                            <button
+                              onClick={handleToggleMemory}
+                              disabled={memoryLoading}
+                              className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-purple-500 focus:ring-offset-2 ${memoryEnabled ? 'bg-purple-600' : 'bg-gray-200'
+                                }`}
+                            >
+                              <span
+                                className={`inline-block h-5 w-5 transform rounded-full bg-white transition-transform ${memoryEnabled ? 'translate-x-6' : 'translate-x-1'
+                                  }`}
+                              />
+                            </button>
+                          </div>
+
+                          <div className="mt-6 pt-6 border-t border-gray-100 flex items-center justify-between">
+                            <div>
+                              <h4 className="text-sm font-medium text-gray-900">Clear Data</h4>
+                              <p className="text-sm text-gray-500">Permanently delete all learned preferences and conversation history.</p>
+                            </div>
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              onClick={handleClearMemory}
+                              disabled={isClearingMemory}
+                            >
+                              {isClearingMemory ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : <Trash2 className="w-4 h-4 mr-2" />}
+                              Clear Data
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
                     {openPanel === 'userDetails' && (
                       <div className="space-y-6">
 
                         <div
-                          className="rounded-xl relative overflow-hidden p-6"
+                          className="rounded-xl relative p-6 transition-all duration-500 overflow-hidden"
                           style={{
-                            backgroundColor: 'rgba(255, 255, 255, 0.5)',
-                            backdropFilter: 'blur(10px)',
-                            WebkitBackdropFilter: 'blur(10px)',
-                            border: '1px solid rgba(100, 116, 139, 0.9)',
+                            backgroundColor: isDetailsBlurred ? 'rgba(255, 255, 255, 0.65)' : 'rgba(255, 255, 255, 0.5)',
+                            backdropFilter: isDetailsBlurred ? 'blur(35px)' : 'blur(0px)',
+                            WebkitBackdropFilter: isDetailsBlurred ? 'blur(35px)' : 'blur(0px)',
+                            border: isDetailsBlurred ? '1px solid rgba(100, 116, 139, 0.4)' : '1px solid rgba(100, 116, 139, 0.9)',
                             boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
                           }}
                         >
+                          {isDetailsBlurred && (
+                            <div
+                              className="absolute inset-0 z-50 transition-all duration-300 pointer-events-auto cursor-pointer"
+                              onClick={() => setIsDetailsBlurred(false)}
+                            />
+                          )}
                           <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-xl pointer-events-none" />
                           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-xl pointer-events-none" />
                           <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-xl pointer-events-none" />
-                          <div className="relative z-10">
+                          <div
+                            className="relative z-10 transition-all duration-500"
+                            style={{
+                              filter: isDetailsBlurred ? 'blur(12px)' : 'none',
+                              opacity: isDetailsBlurred ? 0.6 : 1
+                            }}
+                          >
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                               {/* Financial Information */}
                               <div className="space-y-4 min-w-0">
@@ -2427,27 +2605,6 @@ export default function User() {
                                   )}
                                 </div>
 
-                                <div>
-                                  <label className="block text-base font-medium text-gray-700 mb-1">Payday Dates</label>
-                                  {isEditingProfile ? (
-                                    <input
-                                      type="text"
-                                      value={Array.isArray(profileData.paydayDates) ? profileData.paydayDates.join(', ') : '1, 15'}
-                                      onChange={(e) => {
-                                        const dates = e.target.value.split(',').map(d => parseInt(d.trim())).filter(d => !isNaN(d) && d >= 1 && d <= 31);
-                                        setProfileData(prev => ({ ...prev, paydayDates: dates }));
-                                      }}
-                                      className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                                      placeholder="e.g., 1, 15"
-                                    />
-                                  ) : (
-                                    <p className="text-gray-900">
-                                      {Array.isArray(profileData.paydayDates) && profileData.paydayDates.length > 0
-                                        ? profileData.paydayDates.map(d => `${d}${d === 1 ? 'st' : d === 2 ? 'nd' : d === 3 ? 'rd' : 'th'}`).join(', ')
-                                        : '1st, 15th'}
-                                    </p>
-                                  )}
-                                </div>
 
                                 <div>
                                   <label className="block text-base font-medium text-gray-700 mb-1">Savings Target</label>
@@ -3362,7 +3519,7 @@ export default function User() {
                                           <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
                                             {Object.entries(activity.details).slice(0, 3).map(([key, value]) => (
                                               <span key={key} className="text-gray-600">
-                                                <span className="text-gray-500">{key.replace(/([A-Z])/g, ' $1').trim().split(' ')[0]}:</span> <span className="font-medium text-gray-900">{value}</span>
+                                                <span className="text-gray-500">{key.replace(/([A-Z])/g, ' $1').trim().charAt(0).toUpperCase() + key.replace(/([A-Z])/g, ' $1').trim().slice(1).toLowerCase()}:</span> <span className="font-medium text-gray-900">{value}</span>
                                               </span>
                                             ))}
                                           </div>
@@ -3471,16 +3628,24 @@ export default function User() {
                           </div>
 
                           {/* Delete Account Card */}
-                          <div className="bg-red-50 border border-red-200 rounded-xl p-3 cursor-pointer shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
+                          <div
+                            onClick={() => setIsDeleteAccountOpen(true)}
+                            className="bg-slate-50 border border-slate-200 rounded-xl p-3 cursor-pointer shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
+                          >
                             <div className="flex items-center justify-between">
-                              <div>
-                                <div className="font-semibold text-gray-900 text-base">Delete Account</div>
-                                <div className="text-sm text-gray-600 mt-1">
-                                  Permanently delete your account and all associated data
+                              <div className="flex items-center gap-3">
+                                <div>
+                                  <div className="font-semibold text-gray-900 text-base">Delete Account</div>
+                                  <div className="text-sm text-gray-600 mt-1">
+                                    Permanently delete your account and all associated data
+                                  </div>
                                 </div>
                               </div>
                               <button
-                                onClick={() => setIsDeleteAccountOpen(true)}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setIsDeleteAccountOpen(true);
+                                }}
                                 className="px-3 py-1.5 bg-gradient-to-r from-red-600 to-red-800 text-white rounded-lg hover:from-red-700 hover:to-red-900 transition-all shadow-sm hover:shadow-md text-sm font-medium"
                               >
                                 Delete Account
@@ -3608,14 +3773,17 @@ export default function User() {
                             <h3 className="text-base font-bold text-gray-900 mb-1">Account Actions</h3>
                             <p className="text-xs text-gray-500">Manage your session and account</p>
                           </div>
-                          <button
-                            onClick={handleLogout}
-                            disabled={isLoggingOut}
-                            className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-gradient-to-r from-red-600 to-red-700 text-white rounded-xl hover:from-red-700 hover:to-red-800 transition-all shadow-sm hover:shadow-md text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
-                            <LogOut className="w-4 h-4" />
-                            {isLoggingOut ? 'Logging out...' : 'Logout'}
-                          </button>
+                          <div className="space-y-3">
+                            <button
+                              onClick={handleLogout}
+                              disabled={isLoggingOut}
+                              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-gradient-to-r from-slate-600 to-slate-700 text-white rounded-xl hover:from-slate-700 hover:to-slate-800 transition-all shadow-sm hover:shadow-md text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              <LogOut className="w-4 h-4" />
+                              {isLoggingOut ? 'Logging out...' : 'Logout'}
+                            </button>
+
+                          </div>
                         </div>
                       </div>
                     )}
@@ -5655,98 +5823,72 @@ export default function User() {
             )}
 
             {/* Delete Account Modal */}
-            {isDeleteAccountOpen && createPortal(
-              <AnimatePresence>
-                <motion.div
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 1 }}
-                  exit={{ opacity: 0 }}
-                  className="fixed inset-0 flex items-center justify-center p-4 z-[9999] bg-black/60"
-                  onClick={handleDeleteAccountCancel}
-                >
-                  <motion.div
-                    initial={{ scale: 0.95, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    exit={{ scale: 0.95, opacity: 0 }}
-                    className="bg-white rounded-2xl p-6 w-full max-w-md shadow-xl"
-                    onClick={(e) => e.stopPropagation()}
+            <Dialog open={isDeleteAccountOpen} onOpenChange={setIsDeleteAccountOpen}>
+              <DialogContent className="sm:max-w-md bg-white p-6 rounded-2xl">
+                <DialogHeader className="mb-4">
+                  <DialogTitle className="text-xl font-bold text-gray-900">Delete Account</DialogTitle>
+                  <DialogDescription className="text-sm text-gray-600">
+                    This action is permanent and cannot be undone.
+                  </DialogDescription>
+                </DialogHeader>
+
+                <div className="space-y-4">
+                  <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+                    <p className="text-sm text-gray-700 mb-2">
+                      <strong className="text-red-600">Warning:</strong> All your data including transactions, goals, and bills will be permanently removed.
+                    </p>
+                  </div>
+
+                  <div className="space-y-2">
+                    <label className="block text-sm font-medium text-gray-700">
+                      Enter your password to confirm
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showDeletePassword ? "text" : "password"}
+                        value={deleteAccountPassword}
+                        onChange={(e) => setDeleteAccountPassword(e.target.value)}
+                        className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent text-sm"
+                        placeholder="Enter your current password"
+                        autoFocus
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowDeletePassword(!showDeletePassword)}
+                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                      >
+                        {showDeletePassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <DialogFooter className="mt-6 flex gap-3">
+                  <DialogClose asChild>
+                    <button
+                      type="button"
+                      className="flex-1 px-4 py-2 bg-gradient-to-r from-gray-500 to-gray-600 text-white rounded-lg hover:from-gray-600 hover:to-gray-700 transition-all shadow-sm hover:shadow-md text-sm font-medium"
+                    >
+                      Cancel
+                    </button>
+                  </DialogClose>
+                  <button
+                    onClick={handleDeleteAccount}
+                    disabled={deleteAccountLoading || !deleteAccountPassword}
+                    className="flex-1 px-4 py-2 bg-gradient-to-r from-red-600 to-red-800 text-white rounded-lg hover:from-red-700 hover:to-red-900 transition-all shadow-sm hover:shadow-md text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
                   >
-                    <div className="flex items-center justify-between mb-4">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 bg-red-100 rounded-full flex items-center justify-center">
-                          <Shield className="w-5 h-5 text-red-600" />
-                        </div>
-                        <h3 className="text-lg font-bold text-gray-900">Delete Account</h3>
-                      </div>
-                      <button
-                        onClick={handleDeleteAccountCancel}
-                        className="text-gray-400 hover:text-gray-600 transition-colors"
-                      >
-                        <X className="w-5 h-5" />
-                      </button>
-                    </div>
-
-                    <div className="space-y-4">
-                      <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-                        <p className="text-sm text-gray-700 mb-2">
-                          <strong className="text-red-600">Warning:</strong> This action cannot be undone.
-                        </p>
-                        <p className="text-xs text-gray-600">
-                          Permanently deleting your account will remove all your data including transactions, goals, bills, and other associated information.
-                        </p>
-                      </div>
-
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 mb-1">
-                          Enter your password to confirm
-                        </label>
-                        <div className="relative">
-                          <input
-                            type={showDeletePassword ? "text" : "password"}
-                            value={deleteAccountPassword}
-                            onChange={(e) => setDeleteAccountPassword(e.target.value)}
-                            className="w-full px-3 py-2 pr-10 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-red-500 focus:border-transparent text-sm"
-                            placeholder="Enter your current password"
-                            autoFocus
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setShowDeletePassword(!showDeletePassword)}
-                            className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                          >
-                            {showDeletePassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="flex gap-3 mt-6">
-                      <button
-                        onClick={handleDeleteAccountCancel}
-                        className="flex-1 px-4 py-2 bg-gradient-to-r from-gray-500 to-gray-600 text-white rounded-lg hover:from-gray-600 hover:to-gray-700 transition-all shadow-sm hover:shadow-md text-sm font-medium"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        onClick={handleDeleteAccount}
-                        disabled={deleteAccountLoading || !deleteAccountPassword}
-                        className="flex-1 px-4 py-2 bg-gradient-to-r from-red-600 to-red-800 text-white rounded-lg hover:from-red-700 hover:to-red-900 transition-all shadow-sm hover:shadow-md text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
-                      >
-                        {deleteAccountLoading ? (
-                          <>
-                            <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
-                            Deleting...
-                          </>
-                        ) : (
-                          'Delete Account'
-                        )}
-                      </button>
-                    </div>
-                  </motion.div>
-                </motion.div>
-              </AnimatePresence>,
-              document.body
-            )}
+                    {deleteAccountLoading ? (
+                      <>
+                        <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                        Deleting...
+                      </>
+                    ) : (
+                      'Delete Account'
+                    )}
+                  </button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
 
             {/* Disable 2FA Modal */}
             {isDisable2FAModalOpen && createPortal(

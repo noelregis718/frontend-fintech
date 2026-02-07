@@ -2196,53 +2196,71 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
     };
   }, [forecastData, summary, netCashFlow, runwayDays, finalBalance, transactions, bills]);
 
-  // Top 10 income sources from last 30 days (credit transactions grouped by source)
+  // Top 5 income sources from last 30 days (credit transactions grouped by source)
   const topIncomeSources = useMemo(() => {
-    if (!transactions || !transactions.length) return [];
+    // Initialize results array
+    let result = [];
 
-    const now = new Date();
-    const thirtyDaysAgo = new Date(now);
-    thirtyDaysAgo.setDate(now.getDate() - 30);
-    thirtyDaysAgo.setHours(0, 0, 0, 0);
+    if (transactions && transactions.length > 0) {
+      const now = new Date();
+      const thirtyDaysAgo = new Date(now);
+      thirtyDaysAgo.setDate(now.getDate() - 30);
+      thirtyDaysAgo.setHours(0, 0, 0, 0);
 
-    // Group credit transactions by source name and sum amounts
-    const incomeMap = new Map();
-    let totalIncome = 0;
+      // Group credit transactions by source name and sum amounts
+      const incomeMap = new Map();
+      let totalIncomeInWindow = 0;
 
-    transactions.forEach((tx) => {
-      if (!isCreditTransaction(tx)) return;
+      transactions.forEach((tx) => {
+        if (!isCreditTransaction(tx)) return;
 
-      const date = new Date(tx.date || tx.createdAt || tx.posted_at);
-      if (Number.isNaN(date.getTime()) || date < thirtyDaysAgo) return;
+        const date = new Date(tx.date || tx.createdAt || tx.posted_at);
+        if (Number.isNaN(date.getTime()) || date < thirtyDaysAgo) return;
 
-      const amount = getTransactionAmountAbs(tx);
-      if (!Number.isFinite(amount) || amount <= 0) return;
+        const amount = getTransactionAmountAbs(tx);
+        if (!Number.isFinite(amount) || amount <= 0) return;
 
-      const name =
-        tx.employer_name ||
-        tx.merchantName ||
-        tx.merchant_name ||
-        tx.name ||
-        tx.description ||
-        (Array.isArray(tx.category) ? tx.category[0] : tx.category) ||
-        "Income";
+        // Prioritize specific merchant info, then generic names/categories
+        const name = (
+          tx.employer_name ||
+          tx.merchantName ||
+          tx.merchant_name ||
+          tx.merchant ||
+          tx.name ||
+          tx.description ||
+          (Array.isArray(tx.category) ? tx.category[0] : tx.category) ||
+          "Income"
+        ).trim() || "Income";
 
-      const sourceName = String(name).trim() || "Income";
-      incomeMap.set(sourceName, (incomeMap.get(sourceName) || 0) + amount);
-      totalIncome += amount;
-    });
+        incomeMap.set(name, (incomeMap.get(name) || 0) + amount);
+        totalIncomeInWindow += amount;
+      });
 
-    if (!incomeMap.size || totalIncome <= 0) return [];
+      if (totalIncomeInWindow > 0) {
+        // Convert to array, sort by amount (highest first), and take top 5
+        result = Array.from(incomeMap.entries())
+          .map(([name, amount]) => ({
+            name,
+            amount,
+            // Calculate percentage relative to the 30-day total income found
+            pct: Math.round((amount / totalIncomeInWindow) * 100),
+          }))
+          .sort((a, b) => b.amount - a.amount)
+          .slice(0, 5);
+      }
+    }
 
-    // Convert to array, sort by amount (highest first), and take top 5
-    return Array.from(incomeMap.entries())
-      .map(([name, amount]) => ({
-        name,
-        amount,
-        pct: Math.round((amount / totalIncome) * 100),
-      }))
-      .sort((a, b) => b.amount - a.amount)
-      .slice(0, 5);
+    // Always pad to exactly 5 items to maintain UI consistency
+    while (result.length < 5) {
+      result.push({
+        name: "—",
+        amount: 0,
+        pct: 0,
+        isPlaceholder: true
+      });
+    }
+
+    return result;
   }, [transactions]);
 
   return (
@@ -2283,27 +2301,21 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
               </div>
             </CardHeader>
             <CardContent className="px-6 pb-8">
-              {topIncomeSources.length > 0 ? (
-                <div className="space-y-4">
-                  {topIncomeSources.map((item, index) => (
-                    <div
-                      key={`${item.name}-${index}`}
-                      className="flex items-center justify-between bg-white/40 rounded-xl px-4 py-3 border border-white/20 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md cursor-pointer"
-                    >
-                      <span className="text-sm font-black text-slate-500 tracking-tight max-w-[50%] leading-tight">
-                        {item.name}
-                      </span>
-                      <span className="text-sm font-black text-slate-900 whitespace-nowrap tabular-nums">
-                        {formatCurrency(item.amount)} <span className="text-indigo-600 ml-1">({item.pct}%)</span>
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="flex items-center justify-center h-40 text-sm text-slate-400">
-                  No income data in last 30 days
-                </div>
-              )}
+              <div className="space-y-4">
+                {topIncomeSources.map((item, index) => (
+                  <div
+                    key={`${item.name}-${index}`}
+                    className={`flex items-center justify-between bg-white/40 rounded-xl px-4 py-3 border border-white/20 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md cursor-pointer ${item.isPlaceholder ? 'opacity-50' : ''}`}
+                  >
+                    <span className="text-sm font-black text-slate-500 tracking-tight max-w-[50%] leading-tight">
+                      {item.name}
+                    </span>
+                    <span className="text-sm font-black text-slate-900 whitespace-nowrap tabular-nums">
+                      {formatCurrency(item.amount)} <span className="text-indigo-600 ml-1">({item.pct}%)</span>
+                    </span>
+                  </div>
+                ))}
+              </div>
             </CardContent>
           </Card>
         </motion.div>

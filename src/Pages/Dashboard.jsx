@@ -35,6 +35,7 @@ export default function Dashboard() {
   const [searchKeyword, setSearchKeyword] = useState('');
   const [generationResult, setGenerationResult] = useState(null);
 
+
   // Command Palette Mappings
   const commands = useMemo(() => ({
     'bills': () => navigate('/bills'),
@@ -261,6 +262,7 @@ export default function Dashboard() {
       await loadMore(searchResults.searchParams);
     }
   };
+
 
 
   return (
@@ -606,6 +608,7 @@ export default function Dashboard() {
               </div>
             </motion.div>
           </div>
+
         </div>
       </div>
 

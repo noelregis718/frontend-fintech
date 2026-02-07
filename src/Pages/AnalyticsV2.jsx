@@ -93,7 +93,7 @@ const FinancialHealthScoreHub = ({ score, healthLevel, drivers = [] }) => {
   const size = 280;
   const center = size / 2;
   const radius = 115; // Balanced radius
-  const strokeWidth = 28; // Unified, sleek thickness
+  const strokeWidth = 22; // Unified, sleek thickness
   const circumference = 2 * Math.PI * radius;
 
   return (
@@ -101,7 +101,7 @@ const FinancialHealthScoreHub = ({ score, healthLevel, drivers = [] }) => {
       {/* Top Gauge Section - Floating with Overlap */}
       <div className="relative z-20 flex flex-col items-center">
         {/* Background Decorative Circle (Tighter fit) */}
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-[52%] w-[290px] h-[290px] rounded-full border border-slate-200 bg-white shadow-[0_10px_40px_rgba(0,0,0,0.04)] z-0" />
+        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[290px] h-[290px] rounded-full border border-slate-200 bg-white shadow-[0_10px_40px_rgba(0,0,0,0.04)] z-0" />
 
         <div className="relative z-10" style={{ width: size, height: size }}>
           {/* Arc Gauge SVG */}
@@ -179,10 +179,10 @@ const FinancialHealthScoreHub = ({ score, healthLevel, drivers = [] }) => {
                       className={`text-[26px] font-black w-6 flex justify-center ${driver.type === 'positive' ? 'text-[#10b981]' : 'text-[#f43f5e]'
                         }`}
                     >
-                      {driver.type === 'positive' ? '+' : '-'}
+                      •
                     </span>
                     <span className="text-[16px] font-bold text-[#374151]">
-                      {driver.label}
+                      {driver.label && driver.detail ? driver.label.replace(driver.detail, '').replace(/\s+/g, ' ').trim() : driver.label}
                       {driver.detail && <span className={`font-black ml-1 ${driver.type === 'positive' ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>{driver.detail}</span>}
                     </span>
                   </div>
@@ -320,11 +320,20 @@ const FocusCard = ({ type = 1, title = "This Week's Priority", data }) => {
   const categoryFocus = data?.category_focus || {};
   const weeklyComparison = data?.weekly_comparison || {};
 
+  const rawCategory = categoryFocus.category || "Spending";
+  const percentageStr = categoryFocus.percentage_change ? `${categoryFocus.percentage_change}%` : "";
+
+  // Remove the percentage from the name if it's already there to "trim the response"
+  const cleanCategoryName = rawCategory
+    .replace(new RegExp(percentageStr, 'g'), '')
+    .replace(/\s+/g, ' ')
+    .trim();
+
   const topCategory = {
-    name: categoryFocus.category ? categoryFocus.category.charAt(0).toUpperCase() + categoryFocus.category.slice(1) : "Spending",
+    name: cleanCategoryName.charAt(0).toUpperCase() + cleanCategoryName.slice(1),
     pctChange: weeklyComparison.spending_change_percentage || 0,
     dollarChange: weeklyComparison.spending_change_amount || 0,
-    subStatus: weeklyComparison.subscriptions_status || "No change"
+    subStatus: categoryFocus.percentage_change ? `${categoryFocus.percentage_change > 0 ? '+' : ''}${categoryFocus.percentage_change}%` : "0%"
   };
 
   const isPositive = topCategory.dollarChange > 0; // "Positive" here means spending INCREASED (bad mostly, but valid metric)
@@ -356,15 +365,12 @@ const FocusCard = ({ type = 1, title = "This Week's Priority", data }) => {
               </div>
               <div className="flex items-center justify-between">
                 <span className={`${colorClass} font-bold text-[19px]`}>{isPositive ? '+' : ''} ${Math.abs(topCategory.dollarChange)}</span>
-                <div className="flex items-center gap-0.5 text-[#111827] text-[15px] font-medium">
-                  {/* Arrow logic depends on existing code in file or previously defined isPositive/pctChange */}
-                  {topCategory.pctChange > 0 ? <ArrowUp className="w-3.5 h-3.5" /> : <ArrowDown className="w-3.5 h-3.5" />} {Math.abs(topCategory.pctChange)}%
-                </div>
+
               </div>
             </div>
             <div className="space-y-0.5 text-right w-1/2">
               <div className="font-medium text-[16px] text-[#4b5563]">{topCategory.name}</div>
-              <div className="font-medium text-[16px] text-[#4b5563]">{topCategory.subStatus}</div>
+              <div className="font-bold text-[16px] text-[#4b5563]">{topCategory.subStatus}</div>
             </div>
           </div>
         </div>
@@ -466,8 +472,8 @@ const SpendingBreakdownDialog = ({ isOpen, onOpenChange, data }) => {
 
                 const categories = data.slice(0, 10);
                 const radius = 100;
-                const cx = 150;
-                const cy = 150;
+                const cx = 170;
+                const cy = 170;
                 let startAngle = 0;
 
                 const colorPalette = [
@@ -551,7 +557,7 @@ const SpendingBreakdownDialog = ({ isOpen, onOpenChange, data }) => {
                 });
 
                 return (
-                  <svg width="100%" height="100%" viewBox="0 0 300 300" className="drop-shadow-sm">
+                  <svg width="100%" height="100%" viewBox="0 0 340 340" className="drop-shadow-sm">
                     {arcs.map((a, i) => (
                       <motion.g key={i} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: i * 0.1 }}>
                         <path
@@ -620,9 +626,9 @@ const SpendingBreakdownDialog = ({ isOpen, onOpenChange, data }) => {
                     return (
                       <div
                         key={idx}
-                        className={`flex items-center justify-between p-3 rounded-xl transition-all ${hoveredCategory === item.name
-                          ? 'bg-white shadow-md scale-[1.02] z-10'
-                          : 'hover:bg-white/50'
+                        className={`flex items-center justify-between p-3 rounded-xl transition-all border border-transparent ${hoveredCategory === item.name
+                          ? 'bg-white shadow-md scale-[1.02] z-10 border-slate-100' // Hover active style
+                          : 'bg-slate-50 hover:bg-slate-100' // Default grey style
                           }`}
                         onMouseEnter={() => setHoveredCategory(item.name || null)}
                         onMouseLeave={() => setHoveredCategory(null)}
@@ -1166,10 +1172,10 @@ const TimeTrendLineChart = ({ transactions, isModal = false }) => {
               tick={{ dy: 20 }}
             >
               <Label
-                value="Timeline (Month)"
+                value="Timeline (month)"
                 offset={45}
                 position="bottom"
-                style={{ fill: '#64748b', fontSize: 13, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}
+                style={{ fill: '#64748b', fontSize: 13, fontWeight: 900, letterSpacing: '-0.025em' }}
               />
             </XAxis>
             <YAxis
@@ -1181,11 +1187,11 @@ const TimeTrendLineChart = ({ transactions, isModal = false }) => {
               tick={{ dx: -20 }}
             >
               <Label
-                value="Spending Amount ($)"
+                value="Spending amount ($)"
                 angle={-90}
                 position="left"
                 offset={50}
-                style={{ textAnchor: 'middle', fill: '#64748b', fontSize: 13, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.05em' }}
+                style={{ textAnchor: 'middle', fill: '#64748b', fontSize: 13, fontWeight: 900, letterSpacing: '-0.025em' }}
               />
             </YAxis>
             <Tooltip
@@ -1858,10 +1864,10 @@ const SpendingVelocityChart = ({ transactions }) => {
       </div>
 
       {/* Main Chart Section - White Box */}
-      <div className="bg-slate-50 rounded-2xl border border-slate-200 shadow-xl pt-2 pb-2 pl-4 pr-8 relative mx-6 hover:shadow-2xl transition-all duration-300">
+      <div className="bg-slate-50 rounded-2xl border border-slate-200 shadow-xl pt-2 pb-2 pl-2 pr-2 relative mx-4 hover:shadow-2xl transition-all duration-300">
         <div className="h-[210px] w-full">
           <Chart config={velocityConfig} className="h-full w-full">
-            <AreaChart data={velocityData} margin={{ top: 10, right: 20, left: 20, bottom: 65 }}>
+            <AreaChart data={velocityData} margin={{ top: 10, right: 8, left: 0, bottom: 30 }}>
               <defs>
                 <linearGradient id="velocityGradient" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.2} />
@@ -1872,39 +1878,23 @@ const SpendingVelocityChart = ({ transactions }) => {
               <XAxis
                 dataKey="date"
                 ticks={xTicks}
-                axisLine={false}
+                axisLine={true}
                 tickLine={false}
                 stroke="#94a3b8"
                 tick={{ fill: '#64748b', fontSize: 10, fontWeight: 600 }}
                 tickMargin={12}
                 dy={10}
-              >
-                <Label
-                  value="Date"
-                  offset={-30}
-                  position="insideBottom"
-                  className="text-[9px] font-black uppercase tracking-tighter fill-slate-400"
-                  style={{ textAnchor: 'middle' }}
-                />
-              </XAxis>
+              />
               <YAxis
                 domain={[0, sharedMax]}
-                axisLine={false}
+                axisLine={true}
                 tickLine={false}
                 stroke="#94a3b8"
                 tick={{ fill: '#64748b', fontSize: 10, fontWeight: 600 }}
                 tickFormatter={(val) => `$${Math.round(val)}`}
-                tickMargin={12}
-              >
-                <Label
-                  value="Amount ($)"
-                  angle={-90}
-                  position="insideLeft"
-                  offset={0}
-                  className="text-[9px] font-black uppercase tracking-tighter fill-slate-400"
-                  style={{ textAnchor: 'middle' }}
-                />
-              </YAxis>
+                tickMargin={8}
+                width={45}
+              />
               <ChartTooltip
                 content={<VelocityTooltip />}
                 cursor={{ stroke: '#cbd5e1', strokeWidth: 1, strokeDasharray: '4 4' }}
@@ -1943,8 +1933,8 @@ const SpendingVelocityChart = ({ transactions }) => {
       </div>
 
       {/* Bottom Baseline Section - White Box */}
-      <div className="bg-slate-50 rounded-2xl border border-slate-200 shadow-xl py-3 pl-4 pr-8 flex-1 flex flex-col justify-center mx-6 mb-6 hover:shadow-2xl transition-all duration-300">
-        <div className="flex items-center justify-between mb-2">
+      <div className="bg-slate-50 rounded-2xl border border-slate-200 shadow-xl py-3 pl-2 pr-2 flex-1 flex flex-col justify-center mx-4 mb-4 hover:shadow-2xl transition-all duration-300">
+        <div className="flex items-center justify-between mb-2 pl-1 pr-4">
           <div className="flex items-center gap-2">
             <div>
               <span className="block text-[11px] font-black text-slate-700 uppercase tracking-wide">Baseline Spend</span>
@@ -1958,7 +1948,7 @@ const SpendingVelocityChart = ({ transactions }) => {
           <Chart config={baselineConfig} className="h-full w-full">
             <AreaChart
               data={velocityData}
-              margin={{ top: 5, right: 20, left: 20, bottom: 0 }}
+              margin={{ top: 5, right: 8, left: 5, bottom: 0 }}
               onMouseMove={(e) => {
                 // Ensure tooltip shows on hover
               }}
@@ -2172,10 +2162,10 @@ const FixedVsDiscretionaryChart = ({ transactions }) => {
         </div>
       </div>
 
-      <div className="bg-slate-50 rounded-2xl border border-slate-200 shadow-xl pt-6 pb-2 px-2 mt-1 mx-6 hover:shadow-2xl transition-all duration-300">
+      <div className="bg-slate-50 rounded-2xl border border-slate-200 shadow-xl pt-6 pb-2 pl-2 pr-2 mt-1 mx-4 hover:shadow-2xl transition-all duration-300">
         <div className="h-[250px] w-full">
           <Chart config={splitConfig} className="h-full w-full">
-            <AreaChart data={splitData} margin={{ top: 10, right: 25, left: 35, bottom: 60 }}>
+            <AreaChart data={splitData} margin={{ top: 10, right: 8, left: 0, bottom: 30 }}>
               <defs>
                 <linearGradient id="discGradientFull" x1="0" y1="0" x2="0" y2="1">
                   <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.6} />
@@ -2190,39 +2180,23 @@ const FixedVsDiscretionaryChart = ({ transactions }) => {
               <XAxis
                 dataKey="date"
                 ticks={xTicks}
-                axisLine={false}
+                axisLine={true}
                 tickLine={false}
                 stroke="#94a3b8"
                 tick={{ fill: '#64748b', fontSize: 10, fontWeight: 600 }}
                 tickMargin={12}
                 dy={10}
-              >
-                <Label
-                  value="Date"
-                  offset={-30}
-                  position="insideBottom"
-                  className="text-[9px] font-black uppercase tracking-tighter fill-slate-400"
-                  style={{ textAnchor: 'middle' }}
-                />
-              </XAxis>
+              />
               <YAxis
                 domain={[0, 'auto']}
-                axisLine={false}
+                axisLine={true}
                 tickLine={false}
                 stroke="#94a3b8"
                 tick={{ fill: '#64748b', fontSize: 10, fontWeight: 600 }}
                 tickFormatter={(val) => `$${Math.round(val)}`}
-                tickMargin={12}
-              >
-                <Label
-                  value="Amount ($)"
-                  angle={-90}
-                  position="insideLeft"
-                  offset={0}
-                  className="text-[9px] font-black uppercase tracking-tighter fill-slate-400"
-                  style={{ textAnchor: 'middle' }}
-                />
-              </YAxis>
+                tickMargin={8}
+                width={45}
+              />
               <ChartTooltip content={<SplitTooltip />} position={{ y: -130 }} />
               <Area
                 type="monotone"
@@ -3710,23 +3684,23 @@ const ScatterInsightsCard = ({ transactions }) => {
             </div>
 
             <div className="flex items-center gap-2">
-              <div className="relative inline-flex items-center bg-slate-100/50 rounded-lg p-1 gap-1 border border-slate-200/50">
+              <div className="relative inline-flex items-center bg-slate-100/50 rounded-lg p-1 gap-1 border border-slate-200/50 w-[200px]">
                 <span
                   className={`absolute h-[calc(100%-8px)] bg-purple-600 rounded-md shadow-sm transition-all duration-300 ease-in-out ${viewMode === 'scatter'
                     ? 'left-1'
-                    : 'left-[calc(50%+4px)]'
+                    : 'left-[calc(50%+2px)]'
                     }`}
-                  style={{ width: 'calc(50% - 6px)' }}
+                  style={{ width: 'calc(50% - 4px)' }}
                 />
                 <button
                   onClick={() => setViewMode('scatter')}
-                  className={`relative px-4 py-1.5 text-[10px] font-black uppercase rounded-md transition-colors duration-300 z-10 ${viewMode === 'scatter' ? 'text-white' : 'text-slate-500 hover:text-slate-900'}`}
+                  className={`relative flex-1 py-1.5 text-[10px] font-black uppercase rounded-md transition-colors duration-300 z-10 ${viewMode === 'scatter' ? 'text-white' : 'text-slate-500 hover:text-slate-900'}`}
                 >
                   Scatter
                 </button>
                 <button
                   onClick={() => setViewMode('merchants')}
-                  className={`relative px-4 py-1.5 text-[10px] font-black uppercase rounded-md transition-colors duration-300 z-10 ${viewMode === 'merchants' ? 'text-white' : 'text-slate-500 hover:text-slate-900'}`}
+                  className={`relative flex-1 py-1.5 text-[10px] font-black uppercase rounded-md transition-colors duration-300 z-10 ${viewMode === 'merchants' ? 'text-white' : 'text-slate-500 hover:text-slate-900'}`}
                 >
                   Merchants
                 </button>
@@ -4774,8 +4748,8 @@ export default function AnalyticsV2() {
         <DialogContent className="sm:max-w-4xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-2xl font-black tracking-tight">Financial Trends</DialogTitle>
-            <DialogDescription className="text-sm font-black text-slate-500 uppercase tracking-widest">
-              Spending Patterns Over Time
+            <DialogDescription className="text-sm font-black text-slate-500 tracking-tight">
+              Spending patterns over time
             </DialogDescription>
           </DialogHeader>
           <div className="py-4">

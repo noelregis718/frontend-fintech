@@ -4,7 +4,6 @@ import { useAuth } from '../../services/auth/AuthContext';
 import { hasCompletedOnboarding, getOnboardingRedirectRoute } from '../../services/storage/onboardingStorage';
 import { trackOnboardingProgress } from '../../utils/onboardingProgress';
 import userService from '../../services/api/userService';
-import { TrendingUp, Target, Sparkles, Clock } from 'lucide-react';
 
 export default function OnboardingStep6() {
   const navigate = useNavigate();
@@ -21,7 +20,7 @@ export default function OnboardingStep6() {
 
       try {
         const progressResponse = await userService.getOnboardingProgress();
-        
+
         if (progressResponse.success && progressResponse.data) {
           const { currentStep: step, completed } = progressResponse.data;
 
@@ -56,7 +55,6 @@ export default function OnboardingStep6() {
 
   const features = [
     {
-      icon: <Clock className="w-6 h-6" />,
       title: "Split Engine",
       description: "Automatically divides every paycheck into bills, savings, and spending buckets based on your goals and spending patterns.",
       tag: "Always Active",
@@ -65,7 +63,6 @@ export default function OnboardingStep6() {
       iconColor: "text-purple-600"
     },
     {
-      icon: <TrendingUp className="w-6 h-6" />,
       title: "Cash Flow Forecasting",
       description: "Predicts your future cash flow using machine learning, helping you avoid surprises and plan ahead.",
       tag: "94% Accuracy",
@@ -74,7 +71,6 @@ export default function OnboardingStep6() {
       iconColor: "text-green-600"
     },
     {
-      icon: <Target className="w-6 h-6" />,
       title: "Goal Automation",
       description: "Creates separate savings buckets for each goal and automatically transfers money based on your priorities.",
       tag: "Smart Transfers",
@@ -83,7 +79,6 @@ export default function OnboardingStep6() {
       iconColor: "text-blue-600"
     },
     {
-      icon: <Sparkles className="w-6 h-6" />,
       title: "Behavioral Nudges",
       description: "Sends smart reminders and suggestions to help you build healthy financial habits and avoid overspending.",
       tag: "Personalized",
@@ -118,7 +113,7 @@ export default function OnboardingStep6() {
 
         {/* Progress Bar */}
         <div className="h-2 w-full rounded-full bg-purple-200 overflow-hidden mb-6">
-          <div className="h-full bg-purple-600" style={{width: '85%'}} />
+          <div className="h-full bg-purple-600" style={{ width: '85%' }} />
         </div>
 
         {/* Main Content - Compact Design */}
@@ -136,9 +131,6 @@ export default function OnboardingStep6() {
                   className={`${feature.bgColor} rounded-xl border border-gray-200 p-5 text-left transition-all duration-300 hover:shadow-md hover:scale-102`}
                 >
                   <div className="flex items-start gap-3">
-                    <div className={`w-10 h-10 ${feature.bgColor} rounded-lg flex items-center justify-center ${feature.iconColor}`}>
-                      {feature.icon}
-                    </div>
                     <div className="flex-1">
                       <h3 className="text-base font-semibold text-gray-900 mb-1">{feature.title}</h3>
                       <p className="text-sm text-gray-600 mb-2">{feature.description}</p>
@@ -157,20 +149,20 @@ export default function OnboardingStep6() {
         <div className="fixed left-0 right-0 bottom-0 border-t border-gray-200 bg-white">
           <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <button 
-                onClick={() => navigate('/onboarding/step-5')} 
+              <button
+                onClick={() => navigate('/onboarding/step-5')}
                 className="text-sm text-gray-500 hover:text-gray-700"
               >
                 Back
               </button>
-              <button 
-                onClick={() => navigate('/app')} 
+              <button
+                onClick={() => navigate('/app')}
                 className="text-sm text-gray-500 hover:text-gray-700"
               >
                 Skip Setup
               </button>
             </div>
-            <button 
+            <button
               onClick={async () => {
                 if (user) {
                   await trackOnboardingProgress('step7', user, false);

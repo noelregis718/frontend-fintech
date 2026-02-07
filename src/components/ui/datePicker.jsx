@@ -30,40 +30,6 @@ export default function DatePicker({ value, onChange, placeholder = "Select date
   const [view, setView] = useState(() => parsed || new Date());
   const pickerRef = useRef(null);
   const dropdownRef = useRef(null);
-  const [position, setPosition] = useState({ top: undefined, left: 0, bottom: undefined });
-
-  // Calculate position when opening
-  useEffect(() => {
-    if (open && pickerRef.current) {
-      const rect = pickerRef.current.getBoundingClientRect();
-      const scrollY = window.scrollY;
-      // Position below the button
-      // Check if it fits below, otherwise flip (simplified: just below for now as requested fix is cutoff)
-      // Actually, fixed positioning is relative to viewport, so we use rect.bottom directly.
-      // But let's check for bottom edge of screen.
-      const dropdownHeight = 320; // Approx height
-      const spaceBelow = window.innerHeight - rect.bottom;
-
-
-      // Default: Position below
-      let styleState = {
-        top: rect.bottom + 8,
-        left: rect.left,
-        bottom: undefined
-      };
-
-      // If not enough space below, show above (using bottom positioning to stick close to input)
-      if (spaceBelow < dropdownHeight && rect.top > dropdownHeight) {
-        styleState = {
-          top: undefined,
-          left: rect.left,
-          bottom: window.innerHeight - rect.top + 8
-        };
-      }
-
-      setPosition(styleState);
-    }
-  }, [open]);
 
   // Close picker when clicking outside
   useEffect(() => {
@@ -148,18 +114,12 @@ export default function DatePicker({ value, onChange, placeholder = "Select date
         </span>
       </button>
 
-      {open && createPortal(
+      {open && (
         <div
           ref={dropdownRef}
-          style={{
-            top: position.top !== undefined ? `${position.top}px` : undefined,
-            bottom: position.bottom !== undefined ? `${position.bottom}px` : undefined,
-            left: `${position.left}px`,
-            position: 'fixed'
-          }}
-          className={`z-[9999] w-72 rounded-lg border border-gray-200 bg-white shadow-xl ring-1 ring-black/5 block`}
+          className="absolute bottom-full left-0 mb-2 z-[9999] w-72 rounded-lg border border-gray-200 bg-white shadow-xl ring-1 ring-black/5 block"
         >
-          <div className="p-3">
+          <div className="p-3 pb-5">
             {!showYearPicker ? (
               <>
                 <div className="flex items-center justify-between mb-2">
@@ -211,7 +171,7 @@ export default function DatePicker({ value, onChange, placeholder = "Select date
                 {/* Year Selection */}
                 <div className="mb-4">
                   <div className="text-xs font-medium text-gray-700 mb-2">Year</div>
-                  <div className="max-h-32 overflow-y-auto border border-gray-200 rounded-lg">
+                  <div className="max-h-24 overflow-y-auto border border-gray-200 rounded-lg">
                     <div className="grid grid-cols-4 gap-1 p-2">
                       {years.map(year => (
                         <button
@@ -231,7 +191,7 @@ export default function DatePicker({ value, onChange, placeholder = "Select date
                 </div>
 
                 {/* Month Selection */}
-                <div>
+                <div className="mb-4">
                   <div className="text-xs font-medium text-gray-700 mb-2">Month</div>
                   <div className="grid grid-cols-3 gap-1">
                     {months.map((month, index) => (
@@ -253,7 +213,7 @@ export default function DatePicker({ value, onChange, placeholder = "Select date
             )}
           </div>
         </div>
-        , document.body)}
+      )}
     </div>
   );
 }
