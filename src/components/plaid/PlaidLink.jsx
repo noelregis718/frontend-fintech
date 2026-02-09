@@ -1,4 +1,4 @@
-import React, { useCallback, useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect, forwardRef } from 'react';
 import { usePlaidLink } from 'react-plaid-link';
 import { PlaidService } from '../../services/api/plaidService';
 import { getDefaultLinkTokenPayload } from '../../config/plaid';
@@ -8,7 +8,7 @@ import { Loader2, CreditCard } from 'lucide-react';
 import { useAuth } from '../../services/auth/AuthContext';
 import { useFinancialDataContext } from '../../contexts/FinancialDataContext';
 
-export default function PlaidLink({ onSuccess, onExit, onError, className = '', buttonText = 'Connect Bank Account' }) {
+const PlaidLink = forwardRef(({ onSuccess, onExit, onError, className = '', buttonText = 'Connect Bank Account' }, ref) => {
 	const { user, isAuthenticated } = useAuth();
 	const [linkToken, setLinkToken] = useState(null);
 	const [isCreatingToken, setIsCreatingToken] = useState(false);
@@ -324,23 +324,29 @@ export default function PlaidLink({ onSuccess, onExit, onError, className = '', 
 		: `w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-semibold ${className}`;
 
 	return (
-		<Button onClick={handleClick} disabled={loading} className={buttonClass}>
-			{hasFailed ? (
-				<>
-					<CreditCard className="w-5 h-5 mr-2" />
-					Retry Connection
-				</>
-			) : loading ? (
-				<>
-					<Loader2 className="w-5 h-5 mr-2 animate-spin" />
-					{isCreatingToken ? 'Preparing...' : 'Connecting...'}
-				</>
-			) : (
-				<>
-					<CreditCard className="w-5 h-5 mr-2" />
-					{buttonText}
-				</>
-			)}
-		</Button>
+		<div ref={ref}>
+			<Button onClick={handleClick} disabled={loading} className={buttonClass}>
+				{hasFailed ? (
+					<>
+						<CreditCard className="w-5 h-5 mr-2" />
+						Retry Connection
+					</>
+				) : loading ? (
+					<>
+						<Loader2 className="w-5 h-5 mr-2 animate-spin" />
+						{isCreatingToken ? 'Preparing...' : 'Connecting...'}
+					</>
+				) : (
+					<>
+						<CreditCard className="w-5 h-5 mr-2" />
+						{buttonText}
+					</>
+				)}
+			</Button>
+		</div>
 	);
-}
+});
+
+PlaidLink.displayName = 'PlaidLink';
+
+export default PlaidLink;

@@ -657,6 +657,34 @@ class UserService {
   }
 
   /**
+   * Delete user account
+   * @param {string} password - Current password for verification
+   * @returns {Promise<Object>} API response
+   */
+  async deleteAccount(password) {
+    try {
+      console.log('🔄 UserService: Deleting user account');
+
+      const response = await apiClient.delete('/users/profile', {
+        data: { password }
+      });
+
+      console.log('✅ UserService: Account deleted successfully');
+
+      return {
+        success: true,
+        data: response.data
+      };
+    } catch (error) {
+      console.error('❌ UserService: Failed to delete account:', error);
+      return {
+        success: false,
+        error: error?.response?.data?.message || error?.message || 'Failed to delete account'
+      };
+    }
+  }
+
+  /**
    * Get onboarding progress
    * @returns {Promise<Object>} API response with onboarding progress
    */

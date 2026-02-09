@@ -2196,72 +2196,78 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
     };
   }, [forecastData, summary, netCashFlow, runwayDays, finalBalance, transactions, bills]);
 
-  // Top 5 income sources from last 30 days (credit transactions grouped by source)
-  const topIncomeSources = useMemo(() => {
-    // Initialize results array
-    let result = [];
+  // Avoidable Expenses (Non-essential spending < $50)
+  const avoidableExpenses = useMemo(() => {
+    const REQUIRED_ITEMS = 5;
+    const MAX_AMOUNT = 100;
 
-    if (transactions && transactions.length > 0) {
-      const now = new Date();
-      const thirtyDaysAgo = new Date(now);
-      thirtyDaysAgo.setDate(now.getDate() - 30);
-      thirtyDaysAgo.setHours(0, 0, 0, 0);
+    const now = new Date();
+    const thirtyDaysAgo = new Date(now);
+    thirtyDaysAgo.setDate(now.getDate() - 30);
+    thirtyDaysAgo.setHours(0, 0, 0, 0);
 
-      // Group credit transactions by source name and sum amounts
-      const incomeMap = new Map();
-      let totalIncomeInWindow = 0;
+    const nonEssentialKeywords = [
+      "STARBUCKS", "CAFE", "DINING", "RESTAURANT", "FOOD", "EATS", "GRUBHUB", "DOORDASH",
+      "UBER EATS", "MC DONALDS", "WENDYS", "BURGER KING", "CHIPOTLE", "DUNKIN", "COFFEE",
+      "ENTERTAINMENT", "NETFLIX", "SPOTIFY", "HULU", "DISNEY PLUS", "GAMING", "STEAM",
+      "PLAYSTATION", "XBOX", "SHOPPING", "AMAZON", "TARGET", "WALMART"
+    ];
 
-      transactions.forEach((tx) => {
-        if (!isCreditTransaction(tx)) return;
+    const avoidable = (transactions || []).filter((tx) => {
+      // Must be a spending transaction (debit)
+      if (!isDebitTransaction(tx)) return false;
 
-        const date = new Date(tx.date || tx.createdAt || tx.posted_at);
-        if (Number.isNaN(date.getTime()) || date < thirtyDaysAgo) return;
+      // Must be within the last 30 days
+      const txDate = new Date(tx.date || tx.createdAt || tx.posted_at);
+      if (Number.isNaN(txDate.getTime()) || txDate < thirtyDaysAgo) return false;
 
-        const amount = getTransactionAmountAbs(tx);
-        if (!Number.isFinite(amount) || amount <= 0) return;
+      const amount = getTransactionAmountAbs(tx);
+      if (amount <= 0) return false;
 
-        // Prioritize specific merchant info, then generic names/categories
-        const name = (
-          tx.employer_name ||
-          tx.merchantName ||
-          tx.merchant_name ||
-          tx.merchant ||
-          tx.name ||
-          tx.description ||
-          (Array.isArray(tx.category) ? tx.category[0] : tx.category) ||
-          "Income"
-        ).trim() || "Income";
+      // Filter by the user's specific "avoidable" categories
+      const primaryCat = (tx.personal_finance_category?.primary ||
+        (Array.isArray(tx.category) ? tx.category[0] : tx.category) ||
+        "").toUpperCase();
 
-        incomeMap.set(name, (incomeMap.get(name) || 0) + amount);
-        totalIncomeInWindow += amount;
-      });
+      const targetCategories = [
+        "FOOD_AND_DRINK",
+        "GENERAL_MERCHANDISE",
+        "GENERAL_SERVICES",
+        "TRANSPORTATION"
+      ];
 
-      if (totalIncomeInWindow > 0) {
-        // Convert to array, sort by amount (highest first), and take top 5
-        result = Array.from(incomeMap.entries())
-          .map(([name, amount]) => ({
-            name,
-            amount,
-            // Calculate percentage relative to the 30-day total income found
-            pct: Math.round((amount / totalIncomeInWindow) * 100),
-          }))
-          .sort((a, b) => b.amount - a.amount)
-          .slice(0, 5);
-      }
-    }
+      // Check if the transaction belongs to any of the target categories
+      if (targetCategories.some(cat => primaryCat.includes(cat))) return true;
 
-    // Always pad to exactly 5 items to maintain UI consistency
-    while (result.length < 5) {
-      result.push({
+      // Heuristic keyword fallback for these categories
+      const name = String(tx.name || tx.description || "").toUpperCase();
+      if (nonEssentialKeywords.some(kw => name.includes(kw))) return true;
+
+      return false;
+    });
+
+    // Sort by largest among the "avoidable" (top leaks)
+    const sorted = avoidable
+      .map(tx => ({
+        name: tx.merchantName || tx.merchant || tx.name || tx.description || "Misc Expense",
+        amount: getTransactionAmountAbs(tx),
+        isPlaceholder: false
+      }))
+      .sort((a, b) => b.amount - a.amount)
+      .slice(0, REQUIRED_ITEMS);
+
+    // Pad with placeholders
+    while (sorted.length < REQUIRED_ITEMS) {
+      sorted.push({
         name: "—",
         amount: 0,
-        pct: 0,
         isPlaceholder: true
       });
     }
 
-    return result;
+    return sorted;
   }, [transactions]);
+
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -2281,37 +2287,33 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
         </div>
       </motion.div>
 
-      {/* Middle column: Dynogress and date picker */}
+      {/* Middle column: Avoidable Expenses and date picker */}
       <div className="flex flex-col gap-8">
+        {/* Avoidable Expenses Tile */}
         <motion.div
           whileHover={{ y: -5 }}
           transition={{ duration: 0.3 }}
           className="relative rounded-2xl overflow-hidden hover:shadow-2xl transition-all duration-300 bg-white border border-slate-100 shadow-xl">
-
-
           <Card className="relative z-10 bg-transparent border-0 shadow-none rounded-2xl min-h-[316px]">
             <CardHeader className="pb-3 px-6 pt-6">
               <div className="flex items-center justify-between w-full">
                 <div>
-                  <CardTitle className="text-[18.5px] font-black text-slate-900 tracking-tight">Top Income Sources</CardTitle>
+                  <CardTitle className="text-[18.5px] font-black text-rose-600 tracking-tight">Avoidable Expenses</CardTitle>
                 </div>
-                <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-sm font-black tracking-tight self-start mt-1">
-                  Last 30 Days
-                </span>
               </div>
             </CardHeader>
             <CardContent className="px-6 pb-8">
               <div className="space-y-4">
-                {topIncomeSources.map((item, index) => (
+                {avoidableExpenses.map((item, index) => (
                   <div
                     key={`${item.name}-${index}`}
                     className={`flex items-center justify-between bg-white/40 rounded-xl px-4 py-3 border border-white/20 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-md cursor-pointer ${item.isPlaceholder ? 'opacity-50' : ''}`}
                   >
-                    <span className="text-sm font-black text-slate-500 tracking-tight max-w-[50%] leading-tight">
+                    <span className="text-sm font-black text-slate-500 tracking-tight leading-tight flex-1 mr-4">
                       {item.name}
                     </span>
-                    <span className="text-sm font-black text-slate-900 whitespace-nowrap tabular-nums">
-                      {formatCurrency(item.amount)} <span className="text-indigo-600 ml-1">({item.pct}%)</span>
+                    <span className="text-sm font-black text-rose-600 whitespace-nowrap tabular-nums">
+                      {item.amount > 0 ? formatCurrency(item.amount) : "—"}
                     </span>
                   </div>
                 ))}
@@ -2320,6 +2322,7 @@ const DynogressAndImpact = ({ forecastData, transactions = [], bills = [] }) => 
           </Card>
         </motion.div>
 
+        {/* Date picker below */}
         <motion.div
           whileHover={{ y: -5 }}
           transition={{ duration: 0.3 }}

@@ -23,7 +23,7 @@ function formatDisplayDate(dateString) {
   }
 }
 
-export default function DatePicker({ value, onChange, placeholder = "Select date", triggerClassName = "" }) {
+export default function DatePicker({ value, onChange, placeholder = "Select date", triggerClassName = "", side = "bottom" }) {
   const [open, setOpen] = useState(false);
   const [showYearPicker, setShowYearPicker] = useState(false);
   const parsed = value ? new Date(value) : null;
@@ -117,7 +117,7 @@ export default function DatePicker({ value, onChange, placeholder = "Select date
       {open && (
         <div
           ref={dropdownRef}
-          className="absolute bottom-full left-0 mb-2 z-[9999] w-72 rounded-lg border border-gray-200 bg-white shadow-xl ring-1 ring-black/5 block"
+          className={`absolute ${side === 'bottom' ? 'top-full mt-2' : 'bottom-full mb-2'} left-0 z-[9999] w-72 rounded-lg border border-gray-200 bg-white shadow-xl ring-1 ring-black/5 block`}
         >
           <div className="p-3 pb-5">
             {!showYearPicker ? (
