@@ -5,7 +5,7 @@ import { Button } from '../ui/button';
 import { Input } from '../ui/input';
 import { Label } from '../ui/label';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '../ui/select';
-import DatePicker from '../ui/datePicker';
+import DatePicker from '../ui/date-picker';
 import FormError from '../common/FormError';
 
 const AddBillModal = ({

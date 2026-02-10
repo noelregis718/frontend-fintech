@@ -45,7 +45,7 @@ export default function AIWidget() {
     // Memoize the load conversation function
     const loadConversationMessages = useCallback(async (convId) => {
         if (!convId) return;
-        
+
         try {
             const response = await ChatService.getConversation(convId);
             if (response?.data?.messages) {
@@ -88,10 +88,10 @@ export default function AIWidget() {
         setInputValue('');
 
         // Add user message to UI
-        const userMsgObj = { 
-            id: Date.now(), 
-            type: 'user', 
-            text: userMessage 
+        const userMsgObj = {
+            id: Date.now(),
+            type: 'user',
+            text: userMessage
         };
         setMessages(prev => [...prev, userMsgObj]);
         setIsLoading(true);
@@ -105,9 +105,9 @@ export default function AIWidget() {
                 goals: [],  // Goals loaded lazily by backend tools if needed
                 transactions: Array.isArray(transactions) ? transactions : [],
                 receipts: Array.isArray(receipts) ? receipts : [],
-                plaidData: { 
-                    accounts: Array.isArray(plaidAccounts) ? plaidAccounts : [], 
-                    totalBalance: plaidTotalBalance || 0 
+                plaidData: {
+                    accounts: Array.isArray(plaidAccounts) ? plaidAccounts : [],
+                    totalBalance: plaidTotalBalance || 0
                 },
                 cashFlowData: forecastData || null
             });
@@ -170,7 +170,7 @@ export default function AIWidget() {
                 errorData: error.response?.data,
                 message: error.message
             });
-            
+
             // Show error message
             const errorMsg = {
                 id: Date.now() + 1,
@@ -178,7 +178,7 @@ export default function AIWidget() {
                 text: error.response?.data?.error?.message || error.response?.data?.message || 'Sorry, I encountered an error. Please try again.'
             };
             setMessages(prev => [...prev, errorMsg]);
-            
+
             if (error.response?.status === 402) {
                 toast.error('Insufficient credits. Please purchase more Clarity Credits (C2).');
             } else if (error.response?.status === 400) {
@@ -247,7 +247,7 @@ export default function AIWidget() {
                                     <p className="text-xs mt-1">I can see all the data you're viewing.</p>
                                 </div>
                             )}
-                            
+
                             {messages.map((msg) => (
                                 <div
                                     key={msg.id}
@@ -268,7 +268,7 @@ export default function AIWidget() {
                                     </div>
                                 </div>
                             ))}
-                            
+
                             {isLoading && (
                                 <div className="flex justify-start">
                                     <div className="bg-white border border-slate-200 p-3 rounded-2xl rounded-tl-sm shadow-sm">
@@ -276,7 +276,7 @@ export default function AIWidget() {
                                     </div>
                                 </div>
                             )}
-                            
+
                             <div ref={messagesEndRef} />
                         </div>
 

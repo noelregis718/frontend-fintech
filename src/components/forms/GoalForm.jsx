@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '.
 import { SavingsGoalService } from '../../services/api/savingsGoalService';
 import { goalSchema } from '../../validation/goalSchema';
 import toast from 'react-hot-toast';
-import DatePicker from '../ui/datePicker';
+import DatePicker from '../ui/date-picker';
 
 export default function GoalForm({ onCreated, editingGoal = null, onUpdated }) {
 	const [form, setForm] = useState({ 

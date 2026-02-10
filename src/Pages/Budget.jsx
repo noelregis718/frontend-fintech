@@ -1,4 +1,4 @@
-﻿import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -166,7 +166,7 @@ export default function Budget() {
   // Subscribe to automatic data refresh (every 15 minutes or on token refresh)
   useDataRefresh(() => {
     if (isAuthenticated && user?.id) {
-      console.log('🔄 Budget: Auto-refreshing budget data...');
+      console.log('?? Budget: Auto-refreshing budget data...');
       Promise.all([
         fetchBudget && fetchBudget(),
         fetchCategories && fetchCategories(),
@@ -176,7 +176,7 @@ export default function Budget() {
           endDate: new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).toISOString().split('T')[0]
         })
       ]).catch(error => {
-        console.error('❌ Budget: Error during auto-refresh:', error);
+        console.error('? Budget: Error during auto-refresh:', error);
       });
     }
   }, [isAuthenticated, user?.id, fetchBudget, fetchCategories, fetchSummary, fetchSpending]);
@@ -202,13 +202,13 @@ export default function Budget() {
         0
       );
       if (Number.isFinite(budgetAmount) && budgetAmount >= 0) {
-        console.log('💰 Budget - Setting currentBudget from backendBudget:', budgetAmount);
+        console.log('?? Budget - Setting currentBudget from backendBudget:', budgetAmount);
         setCurrentBudget(budgetAmount);
       }
     } else if (backendSummary?.totalBudget) {
       const summaryBudget = parseFloat(backendSummary.totalBudget);
       if (Number.isFinite(summaryBudget) && summaryBudget >= 0) {
-        console.log('💰 Budget - Setting currentBudget from backendSummary:', summaryBudget);
+        console.log('?? Budget - Setting currentBudget from backendSummary:', summaryBudget);
         setCurrentBudget(summaryBudget);
       }
     }
@@ -217,7 +217,7 @@ export default function Budget() {
   // Fetch budget from GET /api/budgets/{userId} endpoint when modal opens
   useEffect(() => {
     if (showBudgetModal && user?.id && fetchBudget) {
-      console.log('🔄 Budget Modal - Fetching budget from GET /api/budgets/{userId} for user:', user.id);
+      console.log('?? Budget Modal - Fetching budget from GET /api/budgets/{userId} for user:', user.id);
       fetchBudget();
     }
   }, [showBudgetModal, user?.id, fetchBudget]);
@@ -226,7 +226,7 @@ export default function Budget() {
   useEffect(() => {
     if (user?.id && isAuthenticated) {
       setIsLoadingBudgetFromEndpoint(true);
-      console.log('🔄 Budget Page - Fetching budget from GET /api/budgets/{userId} for Budget Allocated, user:', user.id);
+      console.log('?? Budget Page - Fetching budget from GET /api/budgets/{userId} for Budget Allocated, user:', user.id);
 
       BudgetService.getBudget(user.id)
         .then((result) => {
@@ -241,19 +241,19 @@ export default function Budget() {
             );
 
             if (Number.isFinite(budgetAmount) && budgetAmount >= 0) {
-              console.log('✅ Budget Page - Fetched budget from endpoint for Budget Allocated:', budgetAmount);
+              console.log('? Budget Page - Fetched budget from endpoint for Budget Allocated:', budgetAmount);
               setBudgetFromEndpoint(budgetAmount);
             } else {
-              console.log('⚠️ Budget Page - Invalid budget amount from endpoint');
+              console.log('?? Budget Page - Invalid budget amount from endpoint');
               setBudgetFromEndpoint(0);
             }
           } else {
-            console.log('⚠️ Budget Page - Failed to fetch budget from endpoint');
+            console.log('?? Budget Page - Failed to fetch budget from endpoint');
             setBudgetFromEndpoint(0);
           }
         })
         .catch((error) => {
-          console.error('❌ Budget Page - Error fetching budget from endpoint:', error);
+          console.error('? Budget Page - Error fetching budget from endpoint:', error);
           setBudgetFromEndpoint(0);
         })
         .finally(() => {
@@ -503,7 +503,7 @@ export default function Budget() {
   const [monthlyIncome, setMonthlyIncome] = useState(0);
   const [monthlySpending, setMonthlySpending] = useState(0);
 
-  // Remove full-page loader — render immediately like other pages
+  // Remove full-page loader � render immediately like other pages
 
   // Calculate available money to spend after all expenses from Plaid accounts
   const { available: availableMoney, totalExpenses: calculatedCurrentSpending } = useMemo(() => {
@@ -599,7 +599,7 @@ export default function Budget() {
       return;
     }
 
-    console.log('ðŸ" Syncing backend budget data:', { backendBudget, backendSummary });
+    console.log('�" Syncing backend budget data:', { backendBudget, backendSummary });
 
     const backendBudgetRaw = backendBudget?.amount ?? backendBudget?.totalAmount ?? backendBudget?.totalBudget ?? backendBudget?.budgetAmount;
     const backendBudgetAmount = parseFloat(backendBudgetRaw);
@@ -763,7 +763,7 @@ export default function Budget() {
   // Pre-fetch all budget data in parallel for instant modal loading
   useEffect(() => {
     if (isAuthenticated && user?.id && backendBudget && fetchCategories && fetchSummary && fetchSpending) {
-      console.log('âš¡ Pre-fetching all budget data (categories, summary, spending) in parallel...');
+      console.log('⚡ Pre-fetching all budget data (categories, summary, spending) in parallel...');
 
       // Fetch all data in parallel for maximum speed
       Promise.all([
@@ -948,7 +948,7 @@ export default function Budget() {
       setLoading(true);
 
       // Debug: Log Plaid balance
-      console.log('ðŸ" Budget: calculateBudgetData called with plaidTotalBalance =', plaidTotalBalance);
+      console.log('�" Budget: calculateBudgetData called with plaidTotalBalance =', plaidTotalBalance);
 
       // Only use actual backend budget values - no fallbacks
       const MONTHLY_BUDGET = (userBudgetSettings?.monthlyBudget && backendBudget?.id) ? userBudgetSettings.monthlyBudget : 0;
@@ -1242,7 +1242,7 @@ export default function Budget() {
         .sort((a, b) => b.amount - a.amount)
         .slice(0, 10); // Top 10 categories
 
-      console.log('ðŸ" Category Overview (DEDUPLICATED):', {
+      console.log('�" Category Overview (DEDUPLICATED):', {
         totalReceiptsInTransactions: receiptIdsInTransactions.size,
         totalReceiptsRaw: currentMonthReceipts.length,
         categories: categories.map(c => ({
@@ -1379,7 +1379,7 @@ export default function Budget() {
           id: 'payday-preview',
           type: 'info',
           title: 'Payday Incoming',
-          message: `Payday coming up â€" here's a preview of how your updated budget will look after bills and savings.`,
+          message: `Payday coming up �" here's a preview of how your updated budget will look after bills and savings.`,
           impact: `$${Math.round(notAvailable)} not available`,
           impactValue: notAvailable,
           primaryAction: 'View Breakdown',
@@ -1639,7 +1639,7 @@ export default function Budget() {
   // Add new category - connects to POST /api/budgets/{userId}/categories
   const handleAddCategory = async (category) => {
     if (!user?.id) {
-      console.error('âŒ User not authenticated');
+      console.error('❌ User not authenticated');
       toast.error('You must be logged in to add a category.');
       return { success: false, error: 'User not authenticated' };
     }
@@ -1667,7 +1667,7 @@ export default function Budget() {
       transactionCategory: categoryName
     };
 
-    console.log('âž• Adding category via POST /api/budgets/{userId}/categories:', {
+    console.log('➕ Adding category via POST /api/budgets/{userId}/categories:', {
       userId: user.id,
       categoryData
     });
@@ -1676,7 +1676,7 @@ export default function Budget() {
       const result = await addCategory(categoryData);
 
       if (result.success) {
-        console.log('âœ… Category added successfully:', result.data);
+        console.log('✅ Category added successfully:', result.data);
         // Show success message
         toast.success('Category added successfully');
         // Refresh all budget-related data to update Spending Overview
@@ -1712,7 +1712,7 @@ export default function Budget() {
         }
         return { success: true };
       } else {
-        console.error('âŒ Failed to add category:', result.error);
+        console.error('❌ Failed to add category:', result.error);
         toast.error(result.error || 'Failed to add category. Please try again.');
         // NO FALLBACK - categories should only come from backend
         return { success: false, error: result.error };
@@ -1738,7 +1738,7 @@ export default function Budget() {
       (backendCategories && backendCategories.some(c => c.name?.toLowerCase() === name.toLowerCase()));
 
     if (categoryExists) {
-      console.warn('âš ï¸ Category already exists');
+      console.warn('� ️ Category already exists');
       toast.error('This category already exists');
       return { success: false, error: 'Category already exists' };
     }
@@ -1755,7 +1755,7 @@ export default function Budget() {
   // Update category budget - now connects to backend
   const handleUpdateCategory = async (id, updates) => {
     if (!user?.id) {
-      console.error('âŒ User not authenticated');
+      console.error('❌ User not authenticated');
       return;
     }
 
@@ -1775,13 +1775,13 @@ export default function Budget() {
         ...(updates.order !== undefined && { order: updates.order })
       };
 
-    console.log('🔄 Updating category:', { categoryId, updateData, smartCategories });
+    console.log('?? Updating category:', { categoryId, updateData, smartCategories });
 
     try {
       const result = await updateCategory(categoryId, updateData);
 
       if (result.success) {
-        console.log('✅ Category updated successfully:', result.data);
+        console.log('? Category updated successfully:', result.data);
         // Refresh all budget-related data to update Spending Overview
         if (fetchBudget) {
           await fetchBudget();
@@ -1817,7 +1817,7 @@ export default function Budget() {
         toast.success('Category updated successfully');
         return { success: true };
       } else {
-        console.error('âŒ Failed to update category:', result.error);
+        console.error('❌ Failed to update category:', result.error);
         // Show error message
         toast.error(result.error || 'Failed to update category. Please try again.');
         // NO FALLBACK - refresh from backend instead
@@ -1837,7 +1837,7 @@ export default function Budget() {
   // Open delete confirmation modal
   const openDeleteModal = (id, type = 'smart') => {
     if (!user?.id) {
-      console.error('âŒ User not authenticated');
+      console.error('❌ User not authenticated');
       toast.error('You must be logged in to delete a category.');
       return;
     }
@@ -1846,7 +1846,7 @@ export default function Budget() {
     const categoryId = String(id);
 
     if (!categoryId || categoryId === 'undefined' || categoryId === 'null') {
-      console.error('âŒ Invalid category ID:', id);
+      console.error('❌ Invalid category ID:', id);
       toast.error('Invalid category ID. Cannot delete category.');
       return;
     }
@@ -1868,7 +1868,7 @@ export default function Budget() {
       const result = await deleteCategory(categoryToDelete);
 
       if (result.success) {
-        console.log('✅ Category deleted successfully');
+        console.log('? Category deleted successfully');
         // Refresh all budget-related data to update Spending Overview
         if (fetchBudget) {
           await fetchBudget();
@@ -1920,7 +1920,7 @@ export default function Budget() {
         setCategoryToDelete(null);
         setCategoryToDeleteType(null);
       } else {
-        console.error('âŒ Failed to delete category:', result.error);
+        console.error('❌ Failed to delete category:', result.error);
         toast.error(result.error || 'Failed to delete category. Please try again.');
       }
     } catch (error) {
@@ -1958,7 +1958,7 @@ export default function Budget() {
     return 'dollar-sign';
   };
 
-  // Calculate income allocation (Income â†' Expenses â†' Bills â†' Savings)
+  // Calculate income allocation (Income �' Expenses �' Bills �' Savings)
   useEffect(() => {
     if (!plaidLoading && !billsLoading && !transactionsLoading) {
       // Only use actual user income - no Plaid balance fallback
@@ -2119,11 +2119,11 @@ export default function Budget() {
       });
 
       if (result.success) {
-        console.log('âœ… Category added successfully:', result.data);
+        console.log('✅ Category added successfully:', result.data);
         // Refresh budget summary to get updated data
         await fetchSummary();
       } else {
-        console.error('âŒ Failed to add category:', result.error);
+        console.error('❌ Failed to add category:', result.error);
         // Fallback to local state if backend fails
         const newCategory = {
           id: Date.now(),
@@ -2154,10 +2154,10 @@ export default function Budget() {
       });
 
       if (result.success) {
-        console.log('âœ… Category updated successfully:', result.data);
+        console.log('✅ Category updated successfully:', result.data);
         await fetchSummary();
       } else {
-        console.error('âŒ Failed to update category:', result.error);
+        console.error('❌ Failed to update category:', result.error);
         // Fallback to local state
         setDiscretionaryCategories(discretionaryCategories.map(cat =>
           cat.id === id ? { ...cat, budget: parseFloat(budgetAmount) || 0 } : cat
@@ -2618,7 +2618,7 @@ export default function Budget() {
         categories
       };
     } catch (error) {
-      console.error(`❌ Error fetching period data for ${period}:`, error);
+      console.error(`? Error fetching period data for ${period}:`, error);
       // Fall back to local calculation if API fails
       return calculatePeriodDataLocal(period);
     }
@@ -2949,7 +2949,7 @@ export default function Budget() {
         spendingChange
       });
     } catch (error) {
-      console.error('❌ Error comparing periods:', error);
+      console.error('? Error comparing periods:', error);
       toast.error('Failed to fetch comparison data. Please try again.');
     } finally {
       setCompareLoading(false);
@@ -3720,7 +3720,7 @@ export default function Budget() {
         0
       ) || 0;
 
-      console.log('📊 Budget Modal - Setting currentBudget:', latestBudgetAmount, 'from backendBudget:', backendBudget);
+      console.log('?? Budget Modal - Setting currentBudget:', latestBudgetAmount, 'from backendBudget:', backendBudget);
       setCurrentBudget(latestBudgetAmount);
       setShowBudgetModal(true);
     } catch (error) {

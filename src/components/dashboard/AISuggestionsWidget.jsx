@@ -7,8 +7,8 @@ import { Button } from '../ui/button';
 import { Card, CardContent } from '../ui/card';
 import { Badge } from '../ui/badge';
 import { toast } from 'react-hot-toast';
-import DatePicker from '../ui/datePicker';
-import ModernDropdown from '../ui/modernDropdown';
+import DatePicker from '../ui/date-picker';
+import ModernDropdown from '../ui/modern-dropdown';
 
 const AISuggestionsWidget = React.forwardRef(({ onGoalCreated, isFloating = true, showFloatingButton = true, className = '' }, ref) => {
   const [isOpen, setIsOpen] = useState(false);

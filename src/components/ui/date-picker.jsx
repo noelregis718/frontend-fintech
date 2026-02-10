@@ -217,3 +217,5 @@ export default function DatePicker({ value, onChange, placeholder = "Select date
     </div>
   );
 }
+
+export { DatePicker as DatePickerComponent };

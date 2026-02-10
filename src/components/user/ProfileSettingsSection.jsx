@@ -2,8 +2,8 @@ import React from 'react';
 import { Loader2 } from 'lucide-react';
 
 import { US_STATE_OPTIONS } from './UserConstants';
-import DatePicker from '../ui/datePicker';
-import ModernDropdown from '../ui/modernDropdown';
+import DatePicker from '../ui/date-picker';
+import ModernDropdown from '../ui/modern-dropdown';
 
 const ProfileSettingsSection = ({
     isDetailsBlurred,

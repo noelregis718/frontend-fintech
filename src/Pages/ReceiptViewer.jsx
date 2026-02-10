@@ -18,7 +18,7 @@ import {
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { useAuth } from '../services/auth/AuthContext';
-import DatePicker from '../components/ui/datePicker';
+import DatePicker from '../components/ui/date-picker';
 import { ReceiptService } from '../services/api/receiptService';
 import { toast } from 'react-hot-toast';
 import { motion } from 'framer-motion';

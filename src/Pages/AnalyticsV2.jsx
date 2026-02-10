@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   ResponsiveContainer,
   PieChart,
@@ -70,7 +70,7 @@ import {
   Lightbulb
 } from "lucide-react";
 import { format } from "date-fns";
-import DatePicker from "../components/ui/datePicker";
+import DatePicker from "../components/ui/date-picker";
 import jsPDF from "jspdf";
 
 const formatCurrency = (value) => {

@@ -6,8 +6,8 @@ import { useAuth } from '../../services/auth/AuthContext';
 import { hasCompletedOnboarding, getOnboardingRedirectRoute } from '../../services/storage/onboardingStorage';
 import userService from '../../services/api/userService';
 import { trackOnboardingProgress } from '../../utils/onboardingProgress';
-import DatePicker from '../../components/ui/datePicker';
-import ModernDropdown from '../../components/ui/modernDropdown';
+import DatePicker from '../../components/ui/date-picker';
+import ModernDropdown from '../../components/ui/modern-dropdown';
 
 export default function OnboardingStep4() {
   const navigate = useNavigate();

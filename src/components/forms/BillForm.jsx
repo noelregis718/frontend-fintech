@@ -5,7 +5,7 @@ import { Label } from '../../components/ui/label';
 import { BillService } from '../../services/api/billService';
 import { billCreateSchema } from '../../validation/billSchema';
 import toast from 'react-hot-toast';
-import DatePicker from '../ui/datePicker';
+import DatePicker from '../ui/date-picker';
 
 export default function BillForm({ onCreated }) {
 	const [form, setForm] = useState({ 

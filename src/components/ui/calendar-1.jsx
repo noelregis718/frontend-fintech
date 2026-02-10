@@ -238,7 +238,7 @@ export default function BasicDatePicker({ onDateSelect, forecastData, transactio
                                 let isCurrentMonth = true;
 
                                 if (day) {
-                                  // Determine the visible month/year from the date-picker API
+                                  // Determine the visible month/year from the DatePicker API
                                   const viewValue = api.focusedValue || api.visibleRange?.start || parseDate(new Date());
                                   let viewMonth;
                                   let viewYear;

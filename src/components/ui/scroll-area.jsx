@@ -42,7 +42,7 @@ function ScrollBar({
       )}
       {...props}
     >
-      <ScrollAreaPrimitive.ScrollAreaThumb className="relative flex-1 rounded-full bg-border" />
+      <ScrollAreaPrimitive.ScrollAreaThumb className="relative flex-1 rounded-full bg-slate-300/60 hover:bg-slate-400/80 transition-colors" />
     </ScrollAreaPrimitive.ScrollAreaScrollbar>
   );
 }

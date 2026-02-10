@@ -65,10 +65,9 @@ export const usePlaidBills = () => {
         return; // Skip this bill - already paid
       }
 
-      // Calculate average interval and day of month from previous transactions
+      // Calculate intervals for frequency and "too early" checks
       const intervals = [];
       const dayOfMonth = [];
-
       for (let i = 0; i < transactions.length - 1; i++) {
         const diff = transactions[i].txDate - transactions[i + 1].txDate;
         intervals.push(diff);
@@ -77,16 +76,30 @@ export const usePlaidBills = () => {
       dayOfMonth.push(transactions[transactions.length - 1].txDate.getDate());
 
       const avgInterval = intervals.reduce((sum, interval) => sum + interval, 0) / intervals.length;
-      const avgDayOfMonth = Math.round(dayOfMonth.reduce((sum, day) => sum + day, 0) / dayOfMonth.length);
+      const avgDaysInterval = avgInterval / (1000 * 60 * 60 * 24);
 
-      // Calculate expected due date based on pattern
-      // Use the day of month from previous transactions, in the current or next month
-      let expectedDueDate = new Date(currentYear, currentMonth, avgDayOfMonth);
+      // Calculate day of month consistency
+      const lastDay = transactions[0].txDate.getDate();
+      
+      // Strict check: Are all (or most) previous transactions on the same day?
+      // We allow a 2-day margin for weekend/holiday shifts.
+      const isConsistent = dayOfMonth.every(d => Math.abs(d - lastDay) <= 2 || Math.abs(d - lastDay) >= 28); // Handle month-end wraps
+      
+      if (!isConsistent) {
+        console.log(`❌ ${merchant} - inconsistent day of month pattern (${dayOfMonth.join(', ')}), skipping projection`);
+        return;
+      }
+
+      // Use the most recent transaction's day as the anchor for the "Same Day" logic
+      const anchorDay = lastDay;
+
+      // Calculate expected due date based on the consistent day
+      let expectedDueDate = new Date(currentYear, currentMonth, anchorDay);
       expectedDueDate.setHours(0, 0, 0, 0);
 
       // If the expected day has already passed this month, move to next month
       if (expectedDueDate < today) {
-        expectedDueDate = new Date(currentYear, currentMonth + 1, avgDayOfMonth);
+        expectedDueDate = new Date(currentYear, currentMonth + 1, anchorDay);
         expectedDueDate.setHours(0, 0, 0, 0);
       }
 
@@ -94,13 +107,11 @@ export const usePlaidBills = () => {
       const lastTxDate = new Date(latest.txDate);
       lastTxDate.setHours(0, 0, 0, 0);
       const daysSinceLastTx = Math.floor((today - lastTxDate) / (1000 * 60 * 60 * 24));
-      const avgDaysInterval = avgInterval / (1000 * 60 * 60 * 24);
 
       // Only show if we're approaching or past the expected interval
-      // If the last transaction was very recent (less than half the interval), don't show yet
       if (daysSinceLastTx < avgDaysInterval * 0.5) {
-        console.log(`⏳ ${merchant} - too early to show (last paid ${daysSinceLastTx} days ago, interval is ${avgDaysInterval} days)`);
-        return; // Too early to show this bill
+        console.log(`⏳ ${merchant} - too early to show (last paid ${daysSinceLastTx} days ago, interval is ${avgDaysInterval.toFixed(1)} days)`);
+        return;
       }
 
       // Determine category - handle both string and array formats

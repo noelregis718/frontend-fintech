@@ -5,7 +5,7 @@ import { X, Loader2, CheckCircle } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import { Label } from '../../ui/label';
-import DatePicker from '../../ui/datePicker';
+import DatePicker from '../../ui/date-picker';
 
 const PaymentModal = ({
     isOpen,
