@@ -2,7 +2,7 @@ import React, { useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { User as UserIcon, Lock, CreditCard } from 'lucide-react';
 import { useAuth } from '../services/auth/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 
 // UI Components
@@ -52,8 +52,9 @@ export default function User() {
   const navigate = useNavigate();
   const fileInputRef = useRef(null);
 
+  const location = useLocation();
   // Redesigned layout state
-  const [openPanel, setOpenPanel] = React.useState('userDetails');
+  const [openPanel, setOpenPanel] = React.useState(location.state?.activeTab || 'userDetails');
   const [isDetailsBlurred, setIsDetailsBlurred] = React.useState(true);
   const [recentActivity, setRecentActivity] = React.useState([]);
 
@@ -164,6 +165,12 @@ export default function User() {
   } = financial;
 
   // Initialize data
+  useEffect(() => {
+    if (location.state?.activeTab) {
+      setOpenPanel(location.state.activeTab);
+    }
+  }, [location.state]);
+
   useEffect(() => {
     if (isAuthenticated && !loading) {
       loadUserProfile();

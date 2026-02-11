@@ -2,8 +2,9 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import TransactionStatusMix from '../transactions/TransactionStatusMix';
 import AvoidableExpensesList from '../transactions/AvoidableExpensesList';
+import CashFlowCalendar from '../transactions/CashFlowCalendar';
 import ByCategoryRadar from '../transactions/ByCategoryRadar';
-import BasicDatePicker from '../../ui/calendar-1';
+// import BasicDatePicker from '../../ui/calendar-1';
 
 const DynogressLayout = ({ transactions, forecastData, bills }) => {
     return (
@@ -16,9 +17,7 @@ const DynogressLayout = ({ transactions, forecastData, bills }) => {
             {/* Middle column */}
             <div className="flex flex-col gap-8">
                 <AvoidableExpensesList transactions={transactions} />
-                <motion.div whileHover={{ y: -5 }} transition={{ duration: 0.3 }} className="relative rounded-2xl overflow-hidden hover:shadow-2xl transition-all duration-300 bg-white border border-slate-100 shadow-xl">
-                    <BasicDatePicker forecastData={forecastData} transactions={transactions} />
-                </motion.div>
+                <CashFlowCalendar transactions={transactions} />
             </div>
 
             {/* Right tile */}

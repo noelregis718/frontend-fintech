@@ -182,13 +182,13 @@ export default function TransactionsOverviewGraph({
 
   return (
     <div
-      className="relative rounded-2xl h-full overflow-hidden flex flex-col min-h-[400px] border border-slate-100 shadow-xl bg-white hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
+      className="relative rounded-2xl overflow-hidden flex flex-col border border-slate-100 shadow-xl bg-white hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
     >
       {/* 1. Vibrant Backdrop (Gradient Blobs) - Same as Budget/SavingGoals */}
 
 
       {/* Content */}
-      <Card className="relative z-10 bg-transparent border-0 shadow-none h-full flex flex-col min-h-[400px]">
+      <Card className="relative z-10 bg-transparent border-0 shadow-none flex flex-col">
         <CardHeader className="flex-shrink-0 pb-3 pt-6 px-6">
           <div>
             <CardTitle className="text-slate-900 text-[18.5px] font-black tracking-tight mb-0">
@@ -251,8 +251,8 @@ export default function TransactionsOverviewGraph({
           </div>
         </CardHeader>
 
-        <CardContent className="flex-1 overflow-hidden flex flex-col min-h-0 pt-0 pb-6 px-6">
-          <div className="h-full w-full flex-1 min-h-0" style={{ minHeight: '340px' }}>
+        <CardContent className="overflow-hidden flex flex-col min-h-0 pt-0 pb-6 px-6">
+          <div className="w-full" style={{ height: '354px' }}>
             {chartData.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={displayData} margin={{ top: 10, right: 10, left: -20, bottom: 20 }}>

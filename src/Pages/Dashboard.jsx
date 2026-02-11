@@ -9,7 +9,7 @@ import { AlertTriangle, AlertCircle, TrendingUp, CheckCircle, X, Lightbulb, Thum
 import DashboardGreeting from "../components/dashboard/DashboardGreeting";
 import SummaryBoxes from "../components/dashboard/SummaryBoxes";
 import TransactionsOverviewGraph from "../components/dashboard/TransactionsOverviewGraph";
-import Budget from "../components/dashboard/Budget";
+import BudgetOverviewWidget from "../components/dashboard/BudgetOverviewWidget";
 import RecentTransactions from "../components/dashboard/RecentTransactions";
 import SavingGoalsOverview from "../components/dashboard/SavingGoalsOverview";
 import UserAvatar from "../components/common/UserAvatar";
@@ -559,12 +559,12 @@ export default function Dashboard() {
           />
 
           {/* Main Content Grid: Graph + Summary */}
-          <div className="grid lg:grid-cols-3 gap-6 items-stretch">
-            {/* Transactions Overview Graph - Reverted to 2/3 width */}
+          <div className="grid lg:grid-cols-3 gap-6 items-start">
+            {/* Transactions Overview Graph - 2/3 width */}
             <motion.div
               whileHover={{ y: -5 }}
               transition={{ duration: 0.3 }}
-              className="lg:col-span-2 h-full min-h-[400px] hover:shadow-2xl transition-all duration-300 rounded-2xl"
+              className="lg:col-span-2 hover:shadow-2xl transition-all duration-300 rounded-2xl"
             >
               <TransactionsOverviewGraph
                 transactions={realTransactions || []}
@@ -572,18 +572,15 @@ export default function Dashboard() {
               />
             </motion.div>
 
-            {/* Budget - Reverted to 1/3 width */}
+            {/* Budget Widget - 1/3 width */}
             <motion.div
               whileHover={{ y: -5 }}
               transition={{ duration: 0.3 }}
-              className="lg:col-span-1 flex hover:shadow-2xl transition-all duration-300 rounded-2xl"
+              className="lg:col-span-1 hover:shadow-2xl transition-all duration-300 rounded-2xl"
             >
-              <div className="w-full h-full">
-                <Budget
-                  transactions={realTransactions || []}
-                />
-              </div>
+              <BudgetOverviewWidget transactions={realTransactions || []} />
             </motion.div>
+
           </div>
 
           {/* Recent Transactions and Saving Goals Section - Reverted to 2/3 width */}

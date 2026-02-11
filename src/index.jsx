@@ -43,6 +43,7 @@ const renderApp = () => {
                 <App />
                 <Toaster
                   position="top-right"
+                  containerStyle={{ zIndex: 99999 }}
                   toastOptions={{
                     success: {
                       icon: null,

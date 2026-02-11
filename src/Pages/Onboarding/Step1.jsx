@@ -92,19 +92,19 @@ export default function OnboardingStep1() {
 
   return (
     <div className="min-h-screen bg-white">
-      <div className="max-w-6xl mx-auto px-6 pt-12 pb-20">
+      <div className="max-w-6xl mx-auto px-6 pt-6 pb-20">
         {/* Header */}
         <div className="flex items-start justify-between mb-6">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Welcome to Your Financial Operating System</h1>
             <p className="text-sm text-gray-500 mt-1">Meet your AI CFO that never sleeps</p>
           </div>
-          <div className="text-xs px-3 py-1 rounded-full bg-purple-100 text-purple-700 group cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-200/50 hover:bg-purple-200">Step 1 of 7</div>
+          <div className="text-xs px-3 py-1 rounded-full bg-purple-100 text-purple-700 group cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-200/50 hover:bg-purple-200">Step 1 of 6</div>
         </div>
 
         {/* Progress Bar */}
         <div className="h-2 w-full rounded-full bg-purple-200 overflow-hidden mb-8">
-          <div className="h-full bg-purple-600 transition-all duration-300" style={{ width: '14.3%' }} />
+          <div className="h-full bg-purple-600 transition-all duration-300" style={{ width: '16.6%' }} />
         </div>
 
         {/* Card Container */}
@@ -139,14 +139,8 @@ export default function OnboardingStep1() {
 
             {/* Premium Data Consent Section */}
             <div className="mt-10 p-8 rounded-3xl bg-slate-50 border border-slate-200 text-left relative overflow-hidden group hover:border-purple-200 transition-all duration-500 shadow-sm hover:shadow-xl hover:-translate-y-1">
-              <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
-                <Shield className="w-24 h-24 text-purple-600" />
-              </div>
 
               <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-                <div className="w-8 h-8 rounded-lg bg-purple-100 flex items-center justify-center">
-                  <Shield className="w-4 h-4 text-purple-600" />
-                </div>
                 Data Connectivity & Privacy Consent
               </h3>
 
@@ -171,9 +165,13 @@ export default function OnboardingStep1() {
                 </p>
               </div>
 
-              <div className="mt-6 flex items-center gap-3 p-4 bg-white rounded-2xl border border-slate-100 shadow-sm cursor-pointer" onClick={() => setHasConsented(!hasConsented)}>
-                <div className={`w-6 h-6 rounded-lg border-2 flex items-center justify-center transition-all ${hasConsented ? 'bg-purple-600 border-purple-600' : 'bg-white border-gray-300'}`}>
-                  {hasConsented && <CheckCircle className="w-4 h-4 text-white" />}
+              <div className="mt-8 flex items-center gap-4 p-5 bg-white rounded-2xl border border-slate-100 shadow-sm cursor-pointer hover:border-purple-200 transition-all group/consent" onClick={() => setHasConsented(!hasConsented)}>
+                <div className={`w-6 h-6 rounded-md border-2 flex items-center justify-center transition-all duration-300 ${hasConsented ? 'bg-purple-600 border-purple-600 shadow-lg shadow-purple-200 scale-110' : 'bg-slate-50 border-slate-200'}`}>
+                  {hasConsented && (
+                    <svg className="w-4 h-4 text-white animate-in zoom-in-50 duration-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={4}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
+                    </svg>
+                  )}
                 </div>
                 <span className={`text-sm font-medium transition-colors ${hasConsented ? 'text-gray-900' : 'text-gray-500'}`}>
                   I consent to the connection and processing of my financial data by Plaid and Unit.
@@ -187,7 +185,7 @@ export default function OnboardingStep1() {
         <div className="fixed left-0 right-0 bottom-0 border-t border-gray-200 bg-white">
           <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <button onClick={() => navigate(-1)} className="text-sm text-gray-500 hover:text-gray-700">Back</button>
+              <button onClick={() => navigate('/signup?tab=signup')} className="text-sm text-gray-500 hover:text-gray-700">Back</button>
             </div>
             <button
               onClick={async () => {
@@ -199,8 +197,8 @@ export default function OnboardingStep1() {
               }}
               disabled={!hasConsented}
               className={`inline-flex items-center justify-center px-6 py-2.5 rounded-xl text-white text-sm font-bold shadow-lg transition-all duration-300 ${hasConsented
-                  ? 'bg-gradient-to-r from-purple-600 via-purple-700 to-indigo-600 hover:shadow-purple-200 hover:scale-[1.02] active:scale-[0.98]'
-                  : 'bg-gray-400 cursor-not-allowed grayscale'
+                ? 'bg-gradient-to-r from-purple-600 via-purple-700 to-indigo-600 hover:shadow-purple-200 hover:scale-[1.02] active:scale-[0.98]'
+                : 'bg-gray-400 cursor-not-allowed grayscale'
                 }`}
             >
               Continue
@@ -233,30 +231,25 @@ export default function OnboardingStep1() {
             </button>
 
             {/* Modal Content */}
-            <div className="relative p-8">
+            <div className="relative p-10">
               {/* Header */}
-              <div className="flex items-start gap-5 mb-6">
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-purple-500 to-indigo-600 flex items-center justify-center flex-shrink-0 shadow-lg shadow-purple-200">
-                  <Mail className="w-8 h-8 text-white" />
-                </div>
-                <div className="flex-1 pt-1">
-                  <p className="text-xs font-bold text-purple-600 uppercase tracking-wider mb-2">VERIFY YOUR EMAIL</p>
-                  <h2 className="text-xl font-bold text-gray-900 leading-tight">
-                    Check <span className="text-purple-600">{user?.email || 'your inbox'}</span> to confirm your account
-                  </h2>
-                </div>
+              <div className="text-center mb-8">
+                <p className="text-[11px] font-black text-purple-600 uppercase tracking-[0.2em] mb-3">Verify Your Email</p>
+                <h2 className="text-2xl font-black text-slate-900 mb-2 leading-tight">
+                  Check <span className="text-purple-600">{user?.email || 'your inbox'}</span>
+                </h2>
+                <p className="text-lg font-bold text-slate-500">to confirm your account</p>
               </div>
 
               {/* Description */}
-              <div className="bg-gray-50 rounded-xl p-4 mb-6 border border-gray-100">
-                <p className="text-sm text-gray-700 leading-relaxed">
-                  We&apos;ve sent a verification link to your email. Click the button inside that email to activate your AnkFin account.
-                  You&apos;ll need to verify before continuing with onboarding.
+              <div className="bg-slate-50 rounded-2xl p-6 mb-8 border border-slate-100/50 shadow-sm inner-shadow">
+                <p className="text-[14px] text-slate-600 leading-relaxed font-medium text-center">
+                  We&apos;ve sent a verification link to your email. Click the button inside that email to activate your account and continue your onboarding.
                 </p>
               </div>
 
               {/* Resend Button */}
-              <div className="space-y-4">
+              <div className="space-y-6">
                 <button
                   onClick={async () => {
                     if (!user?.email) {
@@ -276,41 +269,38 @@ export default function OnboardingStep1() {
                     }
                   }}
                   disabled={resendState.loading}
-                  className="w-full inline-flex items-center justify-center px-6 py-3.5 rounded-xl bg-gradient-to-r from-purple-600 via-purple-700 to-indigo-600 text-white text-sm font-bold hover:from-purple-700 hover:via-purple-800 hover:to-indigo-700 transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed shadow-lg shadow-purple-200 hover:shadow-xl hover:shadow-purple-300 hover:scale-[1.02] active:scale-[0.98]"
+                  className="w-full inline-flex items-center justify-center px-8 py-4 rounded-md bg-slate-300 text-slate-900 text-sm font-black hover:bg-slate-400 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed border border-slate-400 shadow-sm hover:shadow-md hover:scale-[1.01] active:scale-[0.99]"
                 >
                   {resendState.loading ? (
                     <>
-                      <Loader2 className="w-5 h-5 mr-2 animate-spin" />
+                      <Loader2 className="w-5 h-5 mr-3 animate-spin" />
                       Sending...
                     </>
                   ) : (
-                    <>
-                      <Mail className="w-4 h-4 mr-2" />
-                      Resend verification email
-                    </>
+                    'Resend verification email'
                   )}
                 </button>
 
-                <p className="text-xs text-gray-500 text-center">
-                  Didn&apos;t get the email? Check spam or promotions folders.
+                <p className="text-[11px] text-slate-400 text-center font-bold uppercase tracking-wider">
+                  Didn&apos;t get the email? Check spam or promotions.
                 </p>
               </div>
 
-              {/* Status Messages */}
+              {/* Status Messages - Modernized */}
               {resendState.status === 'success' && (
-                <div className="flex items-center gap-3 text-sm text-green-700 mt-5 p-4 bg-gradient-to-r from-green-50 to-emerald-50 rounded-xl border border-green-200 shadow-sm animate-in slide-in-from-top-2 duration-200">
-                  <div className="w-8 h-8 rounded-full bg-green-100 flex items-center justify-center flex-shrink-0">
-                    <CheckCircle className="w-5 h-5 text-green-600" />
+                <div className="flex items-center gap-3 text-sm text-emerald-700 mt-8 p-4 bg-emerald-50 rounded-2xl border border-emerald-100 shadow-sm animate-in fade-in slide-in-from-top-4 duration-500">
+                  <div className="w-8 h-8 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0">
+                    <CheckCircle className="w-5 h-5 text-emerald-600" />
                   </div>
-                  <span className="font-medium">{resendState.message}</span>
+                  <span className="font-bold">{resendState.message}</span>
                 </div>
               )}
               {resendState.status === 'error' && (
-                <div className="flex items-center gap-3 text-sm text-red-700 mt-5 p-4 bg-gradient-to-r from-red-50 to-rose-50 rounded-xl border border-red-200 shadow-sm animate-in slide-in-from-top-2 duration-200">
-                  <div className="w-8 h-8 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0">
-                    <AlertTriangle className="w-5 h-5 text-red-600" />
+                <div className="flex items-center gap-3 text-sm text-rose-700 mt-8 p-4 bg-rose-50 rounded-2xl border border-rose-100 shadow-sm animate-in fade-in slide-in-from-top-4 duration-500">
+                  <div className="w-8 h-8 rounded-full bg-rose-100 flex items-center justify-center flex-shrink-0">
+                    <AlertTriangle className="w-5 h-5 text-rose-600" />
                   </div>
-                  <span className="font-medium">{resendState.message}</span>
+                  <span className="font-bold">{resendState.message}</span>
                 </div>
               )}
             </div>

@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { SavingsGoalService } from '../../services/api/savingsGoalService';
 import { Button } from '../ui/button';
+import { useNavigate } from 'react-router-dom';
 import { Card, CardContent } from '../ui/card';
 import { Badge } from '../ui/badge';
 import { toast } from 'react-hot-toast';
@@ -11,6 +12,7 @@ import DatePicker from '../ui/date-picker';
 import ModernDropdown from '../ui/modern-dropdown';
 
 const AISuggestionsWidget = React.forwardRef(({ onGoalCreated, isFloating = true, showFloatingButton = true, className = '' }, ref) => {
+  const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const [suggestions, setSuggestions] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -51,9 +53,17 @@ const AISuggestionsWidget = React.forwardRef(({ onGoalCreated, isFloating = true
         console.error('🤖 AI suggestions failed:', response);
         setError('Failed to load AI suggestions');
       }
-    } catch (error) {
-      console.error('Error fetching AI suggestions:', error);
-      setError('Failed to load AI suggestions');
+    } catch (err) {
+      console.error('Error fetching AI suggestions:', err);
+      const status = err?.response?.status || err?.status;
+      if (status === 403) {
+        setError({
+          message: err.response?.data?.message || 'Bank account setup incomplete. Please contact support.',
+          isAccessError: true
+        });
+      } else {
+        setError('Failed to load AI suggestions');
+      }
     } finally {
       setLoading(false);
     }
@@ -394,11 +404,40 @@ const AISuggestionsWidget = React.forwardRef(({ onGoalCreated, isFloating = true
                 )}
 
                 {error && (
-                  <div className="text-center py-8">
-                    <div className="text-red-500 mb-2">Failed to load suggestions</div>
-                    <Button onClick={fetchSuggestions} variant="outline" size="sm">
-                      Try Again
-                    </Button>
+                  <div className="text-center py-12 px-6">
+                    <div className="bg-red-50 rounded-2xl p-6 border border-red-100 max-w-md mx-auto">
+                      <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <X className="w-6 h-6 text-red-600" />
+                      </div>
+                      <h4 className="text-red-900 font-bold mb-2">
+                        {error.isAccessError ? 'Access Restricted' : 'Unable to load suggestions'}
+                      </h4>
+                      <p className="text-red-600 text-sm mb-6 leading-relaxed">
+                        {typeof error === 'string' ? error : error.message}
+                      </p>
+                      <div className="flex flex-col gap-2">
+                        {!error.isAccessError && (
+                          <Button onClick={fetchSuggestions} className="bg-red-600 hover:bg-red-700 text-white rounded-xl py-6 font-bold">
+                            Try Again
+                          </Button>
+                        )}
+                        {error.isAccessError && (
+                          <Button
+                            onClick={() => navigate('/user', { state: { activeTab: 'kyc' } })}
+                            className="bg-slate-900 hover:bg-slate-800 text-white rounded-xl py-6 font-bold"
+                          >
+                            Go to Account Setup
+                          </Button>
+                        )}
+                        <Button
+                          onClick={() => setIsOpen(false)}
+                          variant="ghost"
+                          className="text-slate-500 hover:text-slate-700 font-medium"
+                        >
+                          Cancel
+                        </Button>
+                      </div>
+                    </div>
                   </div>
                 )}
 

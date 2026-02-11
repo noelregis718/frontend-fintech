@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { DollarSign, Trash2, Shield, Calendar } from 'lucide-react';
+import { DollarSign, Trash2, Shield, Calendar, Target, Eye, EyeOff } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { useAuth } from '../../services/auth/AuthContext';
 import { hasCompletedOnboarding, getOnboardingRedirectRoute } from '../../services/storage/onboardingStorage';
@@ -15,6 +15,7 @@ export default function OnboardingStep4() {
   const [loading, setLoading] = useState(false);
   const [checkingProgress, setCheckingProgress] = useState(true);
   const [attemptedSubmit, setAttemptedSubmit] = useState(false);
+  const [showSSN, setShowSSN] = useState(false);
 
   // Fetch onboarding progress and redirect if needed
   useEffect(() => {
@@ -79,6 +80,7 @@ export default function OnboardingStep4() {
     dateOfBirth: user?.dateOfBirth || '',
     address: user?.address || '',
     financialGoals: user?.financialGoals || [],
+    otherGoal: user?.otherGoal || '',
     // Unit linking details
     ssn: user?.ssn || '',
     passportNumber: user?.passportNumber || '',
@@ -103,7 +105,8 @@ export default function OnboardingStep4() {
     { id: 'education', label: 'Education Fund' },
     { id: 'vacation', label: 'Vacation Fund' },
     { id: 'investment', label: 'Investment Growth' },
-    { id: 'business', label: 'Business Startup' }
+    { id: 'business', label: 'Business Startup' },
+    { id: 'other', label: 'Other' }
   ];
 
   // Source of income options - Unit API enum values
@@ -280,214 +283,76 @@ export default function OnboardingStep4() {
     setAttemptedSubmit(true);
 
     if (!isFormComplete) {
-      toast.error('Please complete all required fields before continuing.');
-      return;
-    }
-
-    // Basic validation
-    if (!formData.fullName.trim()) {
-      toast.error('Please enter your full name');
-      return;
-    }
-
-    if (!formData.monthlyIncome || formData.monthlyIncome <= 0) {
-      toast.error('Please enter a valid monthly income');
-      return;
-    }
-
-    // Unit linking validation
-    if (!formData.dateOfBirth) {
-      toast.error('Please enter your date of birth');
-      return;
-    }
-
-    if (!formData.phone.trim()) {
-      toast.error('Please enter your phone number');
-      return;
-    }
-
-    if (formData.idType === 'ssn' && !formData.ssn.trim()) {
-      toast.error('Please enter your SSN');
-      return;
-    }
-
-    if (formData.idType === 'passport' && !formData.passportNumber.trim()) {
-      toast.error('Please enter your passport number');
-      return;
-    }
-
-    if (!formData.occupation) {
-      toast.error('Please select your occupation');
-      return;
-    }
-
-    if (!formData.annualIncome) {
-      toast.error('Please select your annual income range');
-      return;
-    }
-
-    if (!formData.sourceOfIncome) {
-      toast.error('Please select your source of income');
-      return;
-    }
-
-    // Address validation for Unit KYC
-    if (!formData.addressStreet.trim()) {
-      toast.error('Please enter your street address');
-      return;
-    }
-
-    if (!formData.addressCity.trim()) {
-      toast.error('Please enter your city');
-      return;
-    }
-
-    if (!formData.addressState.trim()) {
-      toast.error('Please select your state');
-      return;
-    }
-
-    if (!formData.addressPostalCode.trim()) {
-      toast.error('Please enter your postal code');
-      return;
-    }
-
-    if (!ZIP_CODE_REGEX.test(formData.addressPostalCode.trim())) {
-      toast.error('Enter a valid US ZIP code (12345 or 12345-6789)');
-      return;
-    }
-
-    if (formData.addressCountry && formData.addressCountry !== 'US') {
-      toast.error('Unit banking is currently available only for US residents.');
+      toast.error('Please fill out all required fields to continue');
       return;
     }
 
     setLoading(true);
-
     try {
-      // Update profile data with ALL fields from Step 4 including unit linking details
+      // 1. Update user profile details
       const profileData = {
-        // Basic profile fields (API structure)
-        fullName: formData.fullName.trim(),
-        monthlyIncome: parseFloat(formData.monthlyIncome) || 0,
-        savingsTarget: parseFloat(formData.savingsTarget) || 0,
-        riskTolerance: formData.riskTolerance || 'medium',
-        financialGoals: Array.isArray(formData.financialGoals) ? formData.financialGoals : [],
-        phone: formData.phone.trim() || '',
-        dateOfBirth: formData.dateOfBirth || '',
-        address: formData.address?.trim() ? { address: formData.address.trim() } : {},
-        preferences: {},
-
-        // Unit linking details - ALL fields from Step 4
-        ssn: formData.idType === 'ssn' ? formData.ssn.trim() : null,
-        passportNumber: formData.idType === 'passport' ? formData.passportNumber.trim() : null,
-        occupation: formData.occupation.trim() || '',
-        annualIncome: parseFloat(formData.annualIncome) || 0,
-        sourceOfIncome: formData.sourceOfIncome.trim() || '',
-        idType: formData.idType || 'ssn',
-        unitLinkingComplete: true,
-
-        // Additional Step 4 fields
-        unitLinkingData: {
-          ssn: formData.idType === 'ssn' ? formData.ssn.trim() : null,
-          passportNumber: formData.idType === 'passport' ? formData.passportNumber.trim() : null,
-          occupation: formData.occupation.trim(),
-          annualIncome: parseFloat(formData.annualIncome),
-          sourceOfIncome: formData.sourceOfIncome.trim(),
-          idType: formData.idType,
-          unitLinkingComplete: true
+        fullName: formData.fullName,
+        phone: formData.phone,
+        dateOfBirth: formData.dateOfBirth,
+        monthlyIncome: formData.monthlyIncome,
+        savingsTarget: formData.savingsTarget,
+        riskTolerance: formData.riskTolerance,
+        financialGoals: formData.financialGoals,
+        otherGoal: formData.otherGoal,
+        address: {
+          street: formData.addressStreet,
+          city: formData.addressCity,
+          state: formData.addressState,
+          zipCode: formData.addressPostalCode,
+          country: formData.addressCountry || 'US'
         }
       };
 
-      console.log('🔄 Sending ALL Step 4 data to backend:', profileData);
+      const profileResponse = await userService.updateProfile(profileData);
+      if (!profileResponse.success) {
+        throw new Error(profileResponse.error || 'Failed to update profile');
+      }
 
-      // Prepare Unit KYC data
-      const unitKYCData = {
+      // 2. Complete Unit KYC verification
+      const kycData = {
         dateOfBirth: formData.dateOfBirth,
-        phone: formData.phone.trim(),
+        phone: formData.phone,
+        ssn: formData.idType === 'ssn' ? formData.ssn : undefined,
+        passport: formData.idType === 'passport' ? formData.passportNumber : undefined,
         occupation: formData.occupation,
         annualIncome: formData.annualIncome,
         sourceOfIncome: formData.sourceOfIncome,
         address: {
-          street: formData.addressStreet.trim(),
-          city: formData.addressCity.trim(),
-          state: formData.addressState.trim(),
+          street: formData.addressStreet,
+          city: formData.addressCity,
+          state: formData.addressState,
           postalCode: normalizePostalCodeForUnit(formData.addressPostalCode),
           country: formData.addressCountry || 'US'
         }
       };
 
-      // Add SSN or passport based on ID type
-      if (formData.idType === 'ssn') {
-        unitKYCData.ssn = formData.ssn.trim();
-      } else {
-        unitKYCData.passport = formData.passportNumber.trim();
+      const kycResponse = await userService.completeUnitKYC(kycData);
+      if (!kycResponse.success) {
+        throw new Error(kycResponse.error || 'Failed to complete identity verification');
       }
 
-      console.log('🔄 Unit KYC data:', unitKYCData);
-
-      // Call both APIs: update profile and complete Unit KYC
-      const [profileResponse, kycResponse] = await Promise.all([
-        userService.updateProfile(profileData),
-        userService.completeUnitKYC(unitKYCData)
-      ]);
-
-      if (profileResponse.success && kycResponse.success) {
-        console.log('✅ ALL Step 4 data and Unit KYC saved to backend successfully');
-
-        // Update the user context with new data (merge both responses)
+      // 3. Track progress and update local auth state
+      if (user) {
+        await trackOnboardingProgress('step5', user, false);
         if (updateUser) {
-          const mergedData = {
-            ...profileResponse.data,
-            unitKYC: kycResponse.data
-          };
-          updateUser(mergedData);
-        }
-
-        toast.success('Profile and Unit KYC information saved successfully!');
-
-        // Track progress: Update to step4 (unit connection is part of step4)
-        if (user) {
-          await trackOnboardingProgress('step5', user, false);
-        }
-
-        navigate('/onboarding/step-5');
-      } else {
-        // Check which call failed
-        if (!profileResponse.success) {
-          console.error('❌ Profile update failed:', profileResponse.error);
-          const errorMessage = profileResponse.error?.message ||
-            (typeof profileResponse.error === 'string' ? profileResponse.error : 'Failed to update profile');
-          toast.error(`Profile update failed: ${errorMessage}`);
-        }
-        if (!kycResponse.success) {
-          console.error('❌ Unit KYC completion failed:', kycResponse.error);
-          const errorMessage = kycResponse.error?.message ||
-            (typeof kycResponse.error === 'string' ? kycResponse.error : 'Failed to complete Unit KYC');
-          toast.error(`Unit KYC failed: ${errorMessage}`);
+          updateUser({
+            ...user,
+            ...profileData,
+            onboardingStep: 'step5'
+          });
         }
       }
+
+      toast.success('Information saved successfully!');
+      navigate('/onboarding/step-5');
     } catch (error) {
-      console.error('❌ Profile update error:', error);
-
-      // Extract detailed error information
-      let errorMessage = 'Failed to update profile. Please try again.';
-
-      if (error?.response?.data?.error?.message) {
-        errorMessage = error.response.data.error.message;
-      } else if (error?.response?.data?.message) {
-        errorMessage = error.response.data.message;
-      } else if (error?.message) {
-        errorMessage = error.message;
-      }
-
-      // Show specific validation errors if available
-      if (error?.response?.data?.error?.errors && Array.isArray(error.response.data.error.errors)) {
-        const validationErrors = error.response.data.error.errors.map(err => err.message || err).join(', ');
-        errorMessage = `Validation errors: ${validationErrors}`;
-      }
-
-      toast.error(errorMessage);
+      console.error('❌ Step 4 handlesContinue Error:', error);
+      toast.error(error.message || 'An error occurred while saving your information');
     } finally {
       setLoading(false);
     }
@@ -506,19 +371,19 @@ export default function OnboardingStep4() {
 
   return (
     <div className="min-h-screen bg-white">
-      <div className="max-w-6xl mx-auto px-6 pt-8 pb-24">
+      <div className="max-w-6xl mx-auto px-6 pt-6 pb-24">
         {/* Header */}
         <div className="flex items-start justify-between mb-4">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Tell Us About Yourself</h1>
             <p className="text-sm text-gray-500 mt-1">Help us personalize your financial experience</p>
           </div>
-          <div className="text-xs px-3 py-1 rounded-full bg-purple-100 text-purple-700 group cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-200/50 hover:bg-purple-200">Step 4 of 7</div>
+          <div className="text-xs px-3 py-1 rounded-full bg-purple-100 text-purple-700 group cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-200/50 hover:bg-purple-200">Step 4 of 6</div>
         </div>
 
         {/* Progress Bar */}
         <div className="h-2 w-full rounded-full bg-purple-200 overflow-hidden mb-6">
-          <div className="h-full bg-purple-600 transition-all duration-300" style={{ width: '57.1%' }} />
+          <div className="h-full bg-purple-600 transition-all duration-300" style={{ width: '66.6%' }} />
         </div>
 
         {/* Main Content */}
@@ -711,14 +576,27 @@ export default function OnboardingStep4() {
               {formData.idType === 'ssn' && (
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">Social Security Number *</label>
-                  <input
-                    type="text"
-                    value={formData.ssn}
-                    onChange={(e) => handleInputChange('ssn', e.target.value)}
-                    className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
-                    placeholder="XXX-XX-XXXX"
-                    maxLength="11"
-                  />
+                  <div className="relative">
+                    <input
+                      type={showSSN ? "text" : "password"}
+                      value={formData.ssn}
+                      onChange={(e) => handleInputChange('ssn', e.target.value)}
+                      className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent pr-12"
+                      placeholder="XXX-XX-XXXX"
+                      maxLength="11"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowSSN(!showSSN)}
+                      className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600 focus:outline-none"
+                    >
+                      {showSSN ? (
+                        <EyeOff className="w-5 h-5" />
+                      ) : (
+                        <Eye className="w-5 h-5" />
+                      )}
+                    </button>
+                  </div>
                 </div>
               )}
 
@@ -801,16 +679,13 @@ export default function OnboardingStep4() {
           {/* Financial Goals */}
           <div className="bg-white rounded-2xl border border-gray-200 p-6 shadow-sm">
             <div className="flex items-center gap-3 mb-6">
-              <div className="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
-                <Target className="w-5 h-5 text-blue-600" />
-              </div>
               <div>
                 <h2 className="text-lg font-semibold text-gray-900">Financial Goals</h2>
                 <p className="text-sm text-gray-500">Select your financial objectives</p>
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-2 gap-3 mb-4">
               {goalOptions.map((goal) => (
                 <button
                   key={goal.id}
@@ -822,18 +697,29 @@ export default function OnboardingStep4() {
                     }`}
                 >
                   <div className="flex items-center gap-2">
-                    <span className="text-lg">{goal.icon}</span>
                     <span className="text-sm font-medium">{goal.label}</span>
                   </div>
                 </button>
               ))}
             </div>
+
+            {formData.financialGoals.includes('other') && (
+              <div className="mt-4 animate-in fade-in slide-in-from-top-2 duration-300">
+                <label className="block text-sm font-medium text-gray-700 mb-2">Please specify your other goal</label>
+                <input
+                  type="text"
+                  value={formData.otherGoal}
+                  onChange={(e) => handleInputChange('otherGoal', e.target.value)}
+                  className="w-full px-4 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-purple-500 focus:border-transparent"
+                  placeholder="e.g. Travel around the world"
+                />
+              </div>
+            )}
           </div>
 
           {/* Security Notice */}
           <div className="bg-blue-50 border border-blue-200 rounded-xl p-4">
             <div className="flex items-start gap-3">
-              <Shield className="w-5 h-5 text-blue-600 mt-0.5" />
               <div>
                 <h3 className="text-sm font-semibold text-blue-900 mb-1">Your Information is Secure</h3>
                 <p className="text-xs text-blue-700">
@@ -850,7 +736,12 @@ export default function OnboardingStep4() {
           <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
             <div className="flex items-center gap-4">
               <button
-                onClick={() => navigate('/onboarding/step-3')}
+                onClick={async () => {
+                  if (user) {
+                    await trackOnboardingProgress('step3', user, false);
+                  }
+                  navigate('/onboarding/step-3');
+                }}
                 className="text-sm text-gray-500 hover:text-gray-700"
               >
                 Back

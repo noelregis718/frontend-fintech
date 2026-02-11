@@ -7,7 +7,8 @@ export default function ModernDropdown({
   options = [],
   placeholder = "Select an option",
   triggerClassName = "",
-  disabled = false
+  disabled = false,
+  direction = "down"
 }) {
   const [open, setOpen] = useState(false);
   const dropdownRef = useRef(null);
@@ -63,7 +64,7 @@ export default function ModernDropdown({
         />
       </button>
 
-      <div className={`absolute bottom-full left-0 right-0 mb-1 z-[9999] rounded-xl border border-gray-200 bg-white shadow-xl ring-1 ring-black/5 transition-all duration-200 ${open ? 'opacity-100 visible translate-y-0' : 'opacity-0 invisible translate-y-2'
+      <div className={`absolute ${direction === 'up' ? 'bottom-full mb-1' : 'top-full mt-1'} left-0 right-0 z-[9999] rounded-xl border border-gray-200 bg-white shadow-xl ring-1 ring-black/5 transition-all duration-200 ${open ? 'opacity-100 visible translate-y-0' : 'opacity-0 invisible translate-y-2'
         }`}>
         <div className={`p-2 ${options.length > 5 ? 'max-h-60 overflow-y-auto modern-dropdown-scroll' : ''}`}>
           {options.map((option, index) => (

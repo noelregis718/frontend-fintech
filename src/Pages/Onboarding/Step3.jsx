@@ -125,10 +125,10 @@ export default function OnboardingStep3() {
     }
   };
 
-  // Handle continue button click - requires bank connection
+  // Handle continue button click
   const handleContinue = async () => {
     if (!isConnected) {
-      toast.error('Please connect your bank account to continue.');
+      toast.error('Please connect your bank account to continue');
       return;
     }
 
@@ -151,38 +151,37 @@ export default function OnboardingStep3() {
 
   return (
     <div className="min-h-screen bg-white">
-      <div className="max-w-6xl mx-auto px-6 pt-8 pb-24">
+      <div className="max-w-6xl mx-auto px-6 pt-6 pb-24">
         {/* Header */}
         <div className="flex items-start justify-between mb-4">
           <div>
             <h1 className="text-2xl font-bold text-gray-900">Connect Your Financial Accounts</h1>
             <p className="text-sm text-gray-500 mt-1">Secure, encrypted, and private</p>
           </div>
-          <div className="text-xs px-3 py-1 rounded-full bg-purple-100 text-purple-700 group cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-200/50 hover:bg-purple-200">Step 3 of 7</div>
+          <div className="text-xs px-3 py-1 rounded-full bg-purple-100 text-purple-700 group cursor-pointer transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-purple-200/50 hover:bg-purple-200">Step 3 of 6</div>
         </div>
 
         {/* Progress Bar */}
-        <div className="h-2 w-full rounded-full bg-purple-200 overflow-hidden mb-6">
-          <div className="h-full bg-purple-600 transition-all duration-300" style={{ width: '42.9%' }} />
+        <div className="h-2 w-full rounded-full bg-purple-200 overflow-hidden mb-8">
+          <div className="h-full bg-purple-600 transition-all duration-300" style={{ width: '50%' }} />
         </div>
 
         {/* Card Container */}
         <div className="rounded-2xl border border-gray-200 bg-white shadow-sm">
           <div className="px-8 py-10 text-center">
             <p className="text-gray-600 max-w-3xl mx-auto">
-              We use bank-level security to safely connect your accounts and provide real-time insights.
+              We use bank-level security to safely connect your accounts and provide real-time insights:
             </p>
 
-            {/* Removed Central Lock Icon */}
-            <div className="mt-8 mb-6 h-4" />
-
-            {/* Security badges */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 text-center mb-8 max-w-md mx-auto">
-              <div className="flex items-center justify-center">
-                <div className="text-sm text-gray-900 font-semibold uppercase tracking-tight">256-bit Encryption</div>
-              </div>
-              <div className="flex items-center justify-center">
-                <div className="text-sm text-gray-900 font-semibold uppercase tracking-tight">Read-Only Access</div>
+            {/* Insights Section - Continued from sentence */}
+            <div className="max-w-md mx-auto mb-8 mt-4">
+              <div className="inline-flex flex-col items-start gap-2">
+                <div className="flex items-center gap-2 text-sm text-gray-600 font-medium">
+                  <span>1. 256-BIT ENCRYPTION</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm text-gray-600 font-medium">
+                  <span>2. READ-ONLY ACCESS</span>
+                </div>
               </div>
             </div>
 
@@ -219,7 +218,17 @@ export default function OnboardingStep3() {
         <div className="fixed left-0 right-0 bottom-0 border-t border-gray-200 bg-white">
           <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between">
             <div className="flex items-center gap-4">
-              <button onClick={() => navigate('/onboarding/step-2')} className="text-sm text-gray-500 hover:text-gray-700">Back</button>
+              <button
+                onClick={async () => {
+                  if (user) {
+                    await trackOnboardingProgress('step2', user, false);
+                  }
+                  navigate('/onboarding/step-2');
+                }}
+                className="text-sm text-gray-500 hover:text-gray-700"
+              >
+                Back
+              </button>
             </div>
             <button
               onClick={handleContinue}
@@ -229,11 +238,6 @@ export default function OnboardingStep3() {
               Continue<span className="ml-2">→</span>
             </button>
           </div>
-          {!isConnected && (
-            <div className="max-w-6xl mx-auto px-6 pb-3 text-xs text-red-500">
-              Please connect your bank account to continue.
-            </div>
-          )}
         </div>
       </div>
     </div>
