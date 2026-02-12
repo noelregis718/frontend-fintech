@@ -433,7 +433,7 @@ export default function SummaryBoxes({
           exit={{ opacity: 0, x: -20 }}
           whileHover={{ y: -5 }}
           transition={{ duration: 0.3 }}
-          onClick={() => navigate('/bills')}
+          onClick={() => navigate('/card-details')}
           className="relative rounded-2xl overflow-hidden shadow-xl flex flex-col h-full hover:shadow-2xl transition-all duration-300 group bg-[#CDEE66] cursor-pointer"
         >
           {/* Card Content */}

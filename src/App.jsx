@@ -39,6 +39,7 @@ const About = React.lazy(() => import('./Pages/About'));
 const Privacy = React.lazy(() => import('./Pages/Privacy'));
 const Terms = React.lazy(() => import('./Pages/Terms'));
 const Security = React.lazy(() => import('./Pages/Security'));
+const CardDetails = React.lazy(() => import('./Pages/CardDetails'));
 
 function App() {
   return (
@@ -82,6 +83,7 @@ function App() {
           <Route path="/taxes/*" element={<AppLayout />} />
           <Route path="/upgrade/*" element={<AppLayout />} />
           <Route path="/user/*" element={<AppLayout />} />
+          <Route path="/card-details/*" element={<AppLayout />} />
         </Routes>
       </Suspense>
     </Router>

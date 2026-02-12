@@ -17,6 +17,7 @@ const Receipts = React.lazy(() => import('./Pages/Receipts'));
 const Taxes = React.lazy(() => import('./Pages/Taxes'));
 const Upgrade = React.lazy(() => import('./Pages/Upgrade'));
 const UserPage = React.lazy(() => import('./Pages/User'));
+const CardDetails = React.lazy(() => import('./Pages/CardDetails'));
 
 // Route to component mapping
 const getComponentForPath = (pathname) => {
@@ -50,6 +51,8 @@ const getComponentForPath = (pathname) => {
       return <Upgrade />;
     case '/user':
       return <UserPage />;
+    case '/card-details':
+      return <CardDetails />;
     default:
       return <Dashboard />; // Default to dashboard
   }
