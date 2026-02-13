@@ -267,18 +267,18 @@ const fetchForecast = async () => {
     const halfYearlyRes = results[3]?.success ? results[3].data : null;
     const yearlyRes = results[4]?.success ? results[4].data : null;
 
-    if (weeklyRes || monthlyRes || quarterlyRes || yearlyRes) {
+    if (weeklyRes || monthlyRes || quarterlyRes || halfYearlyRes || yearlyRes) {
       // Use monthly or whatever is available as the base summary
-      const baseData = monthlyRes || quarterlyRes || yearlyRes || weeklyRes;
+      const baseData = monthlyRes || halfYearlyRes || quarterlyRes || yearlyRes || weeklyRes;
 
       return {
         ...baseData,
         periods: {
           weekly: weeklyRes || monthlyRes,
-          monthly: monthlyRes,
-          "half-yearly": halfYearlyRes || yearlyRes,
-          quarterly: quarterlyRes || yearlyRes,
-          yearly: yearlyRes
+          monthly: monthlyRes || quarterlyRes || weeklyRes,
+          "half-yearly": halfYearlyRes || yearlyRes || monthlyRes || quarterlyRes,
+          quarterly: quarterlyRes || yearlyRes || monthlyRes,
+          yearly: yearlyRes || halfYearlyRes || monthlyRes
         }
       };
     }

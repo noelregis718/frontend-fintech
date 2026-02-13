@@ -391,21 +391,30 @@ export class CashFlowService {
 		const forecasts = backendData.forecasts || {};
 		let baseForecast = [];
 		
-		if (forecasts.base && forecasts.base.projections && Array.isArray(forecasts.base.projections)) {
-			baseForecast = forecasts.base.projections;
+		if (forecasts.base && (forecasts.base.projections || forecasts.base.forecast)) {
+			baseForecast = forecasts.base.projections || forecasts.base.forecast;
+		} else if (backendData.projections || backendData.forecast) {
+			// Fallback to root level if base is missing
+			baseForecast = backendData.projections || backendData.forecast;
 		}
 		
 		// Transform backend forecast data to frontend chart format
-		return baseForecast.map((projection, index) => ({
-			day: projection.periodNumber || index + 1,
-			date: projection.date || new Date().toISOString().split('T')[0],
-			balance: projection.endingBalance || projection.runningBalance || projection.startingBalance || 0,
-			income: projection.predictedIncome || 0,
-			expenses: projection.predictedExpenses || 0,
-			savings: projection.breakdown?.savingsContributions || 0,
-			billsDue: projection.breakdown?.bills || 0,
-			netCashFlow: projection.netCashFlow || 0
-		}));
+		return baseForecast.map((projection, index) => {
+			const income = projection.predictedIncome || projection.income || 0;
+			const expenses = projection.predictedExpenses || projection.expenses || 0;
+			const netCashFlow = projection.netCashFlow || (income - expenses);
+			
+			return {
+				day: projection.periodNumber || index + 1,
+				date: projection.date || new Date().toISOString().split('T')[0],
+				balance: projection.endingBalance || projection.runningBalance || projection.startingBalance || projection.balance || 0,
+				income,
+				expenses,
+				savings: projection.breakdown?.savingsContributions || projection.savings || 0,
+				billsDue: projection.breakdown?.bills || projection.bills || 0,
+				netCashFlow
+			};
+		});
 	}
 
 	// Get spending analytics summary

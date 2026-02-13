@@ -8,6 +8,7 @@ import PageWrapper from '../components/layout/PageWrapper';
 import { Card } from '../components/ui/card';
 import { ScrollArea } from '../components/ui/scroll-area';
 import { Button } from '../components/ui/button';
+import { useSidebar } from '../components/ui/sidebar';
 import ChatMessageList from '../components/chat/ChatMessageList.jsx';
 import ChatInput from '../components/chat/ChatInput.jsx';
 import ChatLandingPage from '../components/chat/ChatLandingPage.jsx';
@@ -114,6 +115,9 @@ export default function Chat() {
     deriveTitleFromMessages: history.deriveTitleFromMessages
   });
 
+  const { isOpen: isMainNavOpen } = useSidebar();
+  const isFullWidthMode = !isSidebarVisible && !isMainNavOpen;
+
   // Automatically hide landing page only if there are already messages in the list
   // but let it persist otherwise until user clicks
   useEffect(() => {
@@ -188,8 +192,8 @@ export default function Chat() {
 
   return (
     <PageWrapper wrapperClassName="!p-0 overflow-hidden">
-      <div className="flex w-full h-[100vh] bg-slate-50 p-4 box-border overflow-hidden">
-        <Card className="flex-1 flex flex-row bg-white border-none shadow-2xl rounded-[32px] overflow-hidden relative">
+      <div className={`flex w-full h-[100vh] box-border overflow-hidden transition-all duration-300 ${isFullWidthMode ? 'p-0 bg-white' : 'p-4 bg-slate-50'}`}>
+        <Card className={`flex-1 flex flex-row bg-white border-none overflow-hidden relative transition-all duration-300 ${isFullWidthMode ? 'rounded-none shadow-none' : 'shadow-2xl rounded-[32px]'}`}>
 
           {/* Landing Page Overlay - Full Page within the Card */}
           <AnimatePresence>
@@ -238,9 +242,9 @@ export default function Chat() {
                 </div>
 
                 <ScrollArea className="flex-1">
-                  <div className="border-b border-slate-100">
+                  <div className="border-b border-gray-300">
                     {conversationGroups.map(([groupName, items]) => (
-                      <div key={groupName} className="divide-y divide-slate-100">
+                      <div key={groupName} className="divide-y divide-gray-300">
                         {items.map((conv) => (
                           <button
                             key={conv.id}
@@ -280,7 +284,7 @@ export default function Chat() {
 
           {/* RIGHT MAIN CONTENT */}
           <div className="flex-1 flex flex-col bg-white relative">
-            <header className={`px-4 border-b border-slate-100 bg-white/90 backdrop-blur-sm sticky top-0 z-10 shrink-0 flex items-center justify-between h-[92px]`}>
+            <header className={`px-6 border-b border-slate-100 bg-white/90 backdrop-blur-sm sticky top-0 z-10 shrink-0 flex items-center justify-between h-[92px]`}>
               <div className="flex items-center gap-4">
                 {!isSidebarVisible && (
                   <>
@@ -307,9 +311,9 @@ export default function Chat() {
 
                   <button
                     onClick={() => history.handleNewChat(messages.messages, messages.setMessages)}
-                    className="w-8 h-8 flex items-center justify-center rounded-lg bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#475569] border border-[#E2E8F0] shadow-sm transition-all transform hover:-translate-y-0.5 active:scale-95"
+                    className="w-6 h-6 flex items-center justify-center rounded-lg bg-[#F1F5F9] hover:bg-[#E2E8F0] text-[#475569] border border-[#E2E8F0] shadow-sm transition-all transform hover:-translate-y-0.5 active:scale-95"
                   >
-                    <Plus className="w-4 h-4 stroke-[2.5]" />
+                    <Plus className="w-3 h-3 stroke-[2.5]" />
                   </button>
                 </div>
 
@@ -392,6 +396,7 @@ export default function Chat() {
                   fileInputRef={fileInputRef}
                   isSidebarOpen={true}
                   fixed={false}
+                  isFullWidthMode={isFullWidthMode}
                 />
               </div>
             </div>

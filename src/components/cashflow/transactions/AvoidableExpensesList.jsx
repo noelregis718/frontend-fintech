@@ -15,16 +15,16 @@ const AvoidableExpensesList = ({ transactions = [] }) => {
     const avoidableExpenses = useMemo(() => {
         const REQUIRED_ITEMS = 5;
         const now = new Date();
-        const thirtyDaysAgo = new Date(now);
-        thirtyDaysAgo.setDate(now.getDate() - 30);
-        thirtyDaysAgo.setHours(0, 0, 0, 0);
+        const ninetyDaysAgo = new Date(now);
+        ninetyDaysAgo.setDate(now.getDate() - 90);
+        ninetyDaysAgo.setHours(0, 0, 0, 0);
 
         const keywords = ["STARBUCKS", "CAFE", "DINING", "RESTAURANT", "FOOD", "EATS", "GRUBHUB", "DOORDASH", "UBER EATS", "MC DONALDS", "WENDYS", "BURGER KING", "CHIPOTLE", "DUNKIN", "COFFEE", "ENTERTAINMENT", "NETFLIX", "SPOTIFY", "HULU", "DISNEY PLUS", "GAMING", "STEAM", "PLAYSTATION", "XBOX", "SHOPPING", "AMAZON", "TARGET", "WALMART"];
 
         const avoidable = transactions.filter((tx) => {
             if (!isDebitTransaction(tx)) return false;
             const d = new Date(tx.date || tx.createdAt);
-            if (Number.isNaN(d.getTime()) || d < thirtyDaysAgo) return false;
+            if (Number.isNaN(d.getTime()) || d < ninetyDaysAgo) return false;
             const amt = getTransactionAmountAbs(tx);
             if (amt <= 0) return false;
 
@@ -34,11 +34,37 @@ const AvoidableExpensesList = ({ transactions = [] }) => {
             return keywords.some(kw => name.includes(kw));
         });
 
-        const sorted = avoidable.map(tx => ({
+        // Map to standard format
+        const mapped = avoidable.map(tx => ({
             name: tx.merchantName || tx.name || tx.description || "Misc Expense",
             amount: getTransactionAmountAbs(tx),
             isPlaceholder: false
-        })).sort((a, b) => b.amount - a.amount).slice(0, REQUIRED_ITEMS);
+        }));
+
+        // Sort by amount descending
+        mapped.sort((a, b) => b.amount - a.amount);
+
+        // Deduplicate by name (aggressive word matching)
+        const unique = [];
+        const seenWords = new Set();
+
+        const getTokens = (str) => {
+            return str.toUpperCase().split(/[^A-Z0-9]+/g).filter(w => w.length > 2 && !["THE", "AND", "INC", "LLC", "PVT", "LTD", "COM", "WWW"].includes(w));
+        };
+
+        for (const item of mapped) {
+            const tokens = getTokens(item.name);
+            // If any significant word has been seen, skip this item
+            const isDuplicate = tokens.some(token => seenWords.has(token));
+
+            if (!isDuplicate) {
+                tokens.forEach(token => seenWords.add(token));
+                unique.push(item);
+                if (unique.length >= REQUIRED_ITEMS) break;
+            }
+        }
+
+        const sorted = unique;
 
         while (sorted.length < REQUIRED_ITEMS) {
             sorted.push({ name: "—", amount: 0, isPlaceholder: true });

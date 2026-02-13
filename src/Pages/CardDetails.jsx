@@ -29,8 +29,6 @@ export default function CardDetails() {
     const userData = {
         name: 'Noel Regis',
         email: 'noelregis718@gmail.com',
-        memberSince: '2024',
-        status: 'Premium',
         address: '123 Finance Way, New York, NY',
         phone: '+1 (555) 000-0000'
     };
@@ -53,27 +51,22 @@ export default function CardDetails() {
                 className="mb-1 pb-0 border-b border-gray-300 -mx-6 px-6"
             >
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pt-1 pb-3">
-                    <div className="flex items-center gap-4">
-                        <Button variant="ghost" onClick={() => navigate(-1)} className="bg-white text-gray-500 hover:bg-gray-50 font-bold border border-gray-200 text-xs px-3 h-8 shadow-sm rounded-lg transition-colors">
-                            Back
-                        </Button>
-                        <div>
-                            <h1 className="text-[17.5px] font-bold text-gray-900 leading-tight">
-                                Card Insights
-                            </h1>
-                            <p className="text-gray-600 text-[13.5px] font-medium leading-tight">
-                                Account details and credit health overview.
-                            </p>
-                        </div>
+                    <div>
+                        <h1 className="text-[17.5px] font-bold text-gray-900 leading-tight">
+                            Card Insights
+                        </h1>
+                        <p className="text-gray-600 text-[13.5px] font-medium leading-tight">
+                            Account details and credit health overview.
+                        </p>
                     </div>
                     <div className="flex gap-3">
                         <button
                             onClick={() => navigate('/bills')}
-                            className="bg-white text-gray-500 border border-gray-200 hover:bg-gray-50 shadow-sm transition-all active:scale-95 font-bold tracking-tight text-[10px] h-8 px-4 rounded-lg flex items-center justify-center"
+                            className="bg-white text-black border border-gray-200 hover:bg-gray-50 shadow-sm transition-all active:scale-95 font-medium tracking-tight text-sm h-10 px-6 rounded-lg flex items-center justify-center"
                         >
                             Pay Now
                         </button>
-                        <Button variant="outline" className="bg-white text-gray-500 border-gray-200 hover:bg-gray-50 font-bold tracking-tight text-[10px] h-8 px-4 rounded-lg transition-colors">
+                        <Button variant="outline" className="bg-white text-black border-gray-200 hover:bg-gray-50 font-medium tracking-tight text-sm h-10 px-6 rounded-lg transition-colors">
                             Statements
                         </Button>
                     </div>
@@ -93,7 +86,7 @@ export default function CardDetails() {
                         <div className="relative z-10 h-full flex flex-col justify-between">
                             <div className="flex justify-between items-start">
                                 <div className="space-y-1">
-                                    <p className="text-xs uppercase tracking-widest text-gray-400 font-bold">ANKFIN PREMIUM</p>
+                                    <p className="text-xs uppercase tracking-widest text-gray-400 font-black">ANKFIN PREMIUM</p>
                                 </div>
                                 <Badge className="bg-white text-black border-0 font-bold uppercase tracking-widest text-[10px]">Active</Badge>
                             </div>
@@ -104,11 +97,11 @@ export default function CardDetails() {
                                 </p>
                                 <div className="flex justify-between items-end">
                                     <div className="space-y-1">
-                                        <p className="text-[10px] uppercase text-gray-500 font-bold tracking-widest">Holder</p>
+                                        <p className="text-[10px] uppercase text-gray-500 font-black tracking-widest">Holder</p>
                                         <p className="text-sm font-bold tracking-wide uppercase">{cardData.holderName}</p>
                                     </div>
                                     <div className="text-right space-y-1">
-                                        <p className="text-[10px] uppercase text-gray-500 font-bold tracking-widest">Expires</p>
+                                        <p className="text-[10px] uppercase text-gray-500 font-black tracking-widest">Expires</p>
                                         <p className="text-sm font-bold uppercase">{cardData.expDate}</p>
                                     </div>
                                 </div>
@@ -117,26 +110,22 @@ export default function CardDetails() {
                     </motion.div>
 
                     {/* User Profile Info */}
-                    <Card className="border border-gray-200 shadow-sm hover:shadow-md bg-white rounded-xl transition-all duration-300 hover:-translate-y-1">
+                    <Card className="border border-gray-200 shadow-xl hover:shadow-xl bg-white rounded-xl transition-all duration-300 hover:-translate-y-1">
                         <CardHeader className="pb-4 border-b border-gray-100 mb-4">
                             <CardTitle className="text-[18.5px] font-black tracking-tight">Account Holder</CardTitle>
                         </CardHeader>
                         <CardContent className="space-y-5">
                             <div>
-                                <p className="text-[10px] text-gray-500 uppercase font-bold tracking-widest mb-1">Email</p>
+                                <p className="text-[10px] text-gray-500 uppercase font-black tracking-tight mb-1">Email</p>
                                 <p className="text-sm text-gray-900 font-bold">{userData.email}</p>
                             </div>
                             <div>
-                                <p className="text-[10px] text-gray-500 uppercase font-bold tracking-widest mb-1">Phone</p>
+                                <p className="text-[10px] text-gray-500 uppercase font-black tracking-tight mb-1">Phone</p>
                                 <p className="text-sm text-gray-900 font-bold">{userData.phone}</p>
                             </div>
                             <div>
-                                <p className="text-[10px] text-gray-500 uppercase font-bold tracking-widest mb-1">Address</p>
+                                <p className="text-[10px] text-gray-500 uppercase font-black tracking-tight mb-1">Address</p>
                                 <p className="text-sm text-gray-900 font-bold leading-relaxed">{userData.address}</p>
-                            </div>
-                            <div className="pt-4 flex justify-between items-center border-t border-gray-100">
-                                <div className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">Since {userData.memberSince}</div>
-                                <Badge variant="outline" className="border-gray-200 text-gray-900 font-bold uppercase tracking-widest text-[9px]">{userData.status}</Badge>
                             </div>
                         </CardContent>
                     </Card>
@@ -146,81 +135,78 @@ export default function CardDetails() {
                 <div className="lg:col-span-2 space-y-8">
                     {/* Quick Stats Grid */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
-                        <Card className="border border-gray-200 shadow-sm hover:shadow-md bg-white flex flex-col justify-center rounded-xl transition-all duration-300 hover:-translate-y-1">
+                        <Card className="border border-gray-200 shadow-xl hover:shadow-xl bg-white flex flex-col justify-center rounded-xl transition-all duration-300 hover:-translate-y-1">
                             <CardContent className="p-6">
-                                <p className="text-[10px] text-gray-500 font-bold tracking-tight mb-2">Balance</p>
-                                <h2 className="text-[27px] font-black text-gray-900">${cardData.balance.toLocaleString()}</h2>
-                                <div className="mt-2 text-[10px] text-red-600 font-bold tracking-widest">+2.4% Monthly</div>
+                                <p className="text-sm font-black tracking-tight text-gray-500 mb-2">Balance</p>
+                                <h2 className="text-[16.5px] font-black text-gray-900">${cardData.balance.toLocaleString()}</h2>
+                                <div className="mt-2 text-[11px] text-red-600 font-black tracking-tight">+2.4% Monthly</div>
                             </CardContent>
                         </Card>
 
-                        <Card className="border border-gray-200 shadow-sm hover:shadow-md bg-white flex flex-col justify-center rounded-xl transition-all duration-300 hover:-translate-y-1">
+                        <Card className="border border-gray-200 shadow-xl hover:shadow-xl bg-white flex flex-col justify-center rounded-xl transition-all duration-300 hover:-translate-y-1">
                             <CardContent className="p-6">
-                                <p className="text-[10px] text-gray-500 font-bold tracking-tight mb-2">Available</p>
-                                <h2 className="text-[27px] font-black text-gray-900">${cardData.available.toLocaleString()}</h2>
-                                <div className="mt-2 text-[10px] text-gray-400 font-bold tracking-tight">Limit: ${cardData.limit.toLocaleString()}</div>
+                                <p className="text-sm font-black tracking-tight text-gray-500 mb-2">Available</p>
+                                <h2 className="text-[16.5px] font-black text-gray-900">${cardData.available.toLocaleString()}</h2>
+                                <div className="mt-2 text-[11px] text-gray-500 font-black tracking-tight">Limit: ${cardData.limit.toLocaleString()}</div>
                             </CardContent>
                         </Card>
 
-                        <Card className="border border-gray-200 shadow-sm hover:shadow-md bg-white flex flex-col justify-center rounded-xl transition-all duration-300 hover:-translate-y-1">
+                        <Card className="border border-gray-200 shadow-xl hover:shadow-xl bg-white flex flex-col justify-center rounded-xl transition-all duration-300 hover:-translate-y-1">
                             <CardContent className="p-6">
-                                <p className="text-[10px] text-gray-500 font-bold tracking-tight mb-2">Rewards</p>
-                                <h2 className="text-[27px] font-black text-gray-900">${cardData.totalRewards.toLocaleString()}</h2>
-                                <div className="mt-2 text-[10px] text-indigo-600 font-bold tracking-widest">{cardData.rewardsRate}</div>
+                                <p className="text-sm font-black tracking-tight text-gray-500 mb-2">Rewards</p>
+                                <h2 className="text-[16.5px] font-black text-gray-900">${cardData.totalRewards.toLocaleString()}</h2>
+                                <div className="mt-2 text-[11px] text-indigo-600 font-black tracking-tight">{cardData.rewardsRate}</div>
                             </CardContent>
                         </Card>
                     </div>
 
                     {/* Utilization & Payment Info */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                        <Card className="border border-gray-200 shadow-sm hover:shadow-md bg-white overflow-hidden rounded-xl transition-all duration-300 hover:-translate-y-1">
-                            <CardHeader className="bg-gray-50/50 pb-6 border-b border-gray-100">
+                        <Card className="border border-gray-200 shadow-xl hover:shadow-xl bg-white overflow-hidden rounded-xl transition-all duration-300 hover:-translate-y-1">
+                            <CardHeader className="bg-gray-50/50 pb-2">
                                 <CardTitle className="text-[18.5px] font-black tracking-tight">Utilization</CardTitle>
-                                <CardDescription className="text-[11px] font-bold tracking-tight text-gray-400">Current limit usage percentage</CardDescription>
+                                <CardDescription className="text-[11px] font-black tracking-tight text-gray-400">Current limit usage percentage</CardDescription>
                             </CardHeader>
-                            <CardContent className="pt-8 space-y-6">
-                                <div className="flex justify-between items-end mb-2">
-                                    <div>
-                                        <span className="text-[27px] font-black text-gray-900">{cardData.utilization}%</span>
-                                    </div>
-                                    <Badge className={cardData.utilization < 30 ? 'bg-green-50 text-green-700 border-green-100 font-bold tracking-widest' : 'bg-yellow-50 text-yellow-700 border-yellow-100 font-bold tracking-widest'}>
-                                        {cardData.utilization < 30 ? 'Optimal' : 'Average'}
-                                    </Badge>
+                            <CardContent className="pt-0 space-y-2">
+                                <div className="flex items-center">
+                                    <span className="text-[32px] font-black text-gray-900">{cardData.utilization}%</span>
                                 </div>
+                                <div className="h-1" />
                                 <Progress value={cardData.utilization} className="h-3 bg-gray-100 rounded-lg overflow-hidden" />
-                                <p className="text-xs text-gray-500 font-bold leading-relaxed border-l-2 border-indigo-200 pl-4 py-1 tracking-tight">
+                                <div className="h-3" />
+                                <p className="text-xs text-gray-500 font-black leading-relaxed border-l-2 border-indigo-200 pl-4 py-1 tracking-tight">
                                     Maintaining utilization below 30% improves credit score stability.
                                 </p>
                             </CardContent>
                         </Card>
 
-                        <Card className="border border-gray-200 shadow-sm hover:shadow-md bg-white overflow-hidden rounded-xl transition-all duration-300 hover:-translate-y-1">
-                            <CardHeader className="bg-gray-50/50 pb-6 border-b border-gray-100">
+                        <Card className="border border-gray-200 shadow-xl hover:shadow-xl bg-white overflow-hidden rounded-xl transition-all duration-300 hover:-translate-y-1">
+                            <CardHeader className="bg-gray-50/50 pb-2">
                                 <CardTitle className="text-[18.5px] font-black tracking-tight">Payment</CardTitle>
-                                <CardDescription className="text-[11px] font-bold tracking-tight text-gray-400">Upcoming obligations and details</CardDescription>
+                                <CardDescription className="text-[11px] font-black tracking-tight text-gray-400">Upcoming obligations and details</CardDescription>
                             </CardHeader>
-                            <CardContent className="pt-8 space-y-6">
-                                <div className="space-y-4">
-                                    <div className="flex justify-between items-center bg-gray-50 p-4 border border-gray-100 rounded-lg">
+                            <CardContent className="pt-1 space-y-4">
+                                <div className="space-y-2">
+                                    <div className="flex justify-between items-center bg-gray-100 p-3 border border-gray-200 rounded-lg">
                                         <div>
-                                            <p className="text-[10px] text-gray-500 font-bold tracking-widest mb-1">Due Date</p>
+                                            <p className="text-[10px] text-gray-500 font-black tracking-tight mb-1">Due Date</p>
                                             <p className="text-[16.5px] font-black text-gray-900">
                                                 {new Date(cardData.nextDueDate).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
                                             </p>
                                         </div>
                                         <div className="text-right">
-                                            <p className="text-[10px] text-gray-500 font-bold tracking-widest mb-1">Minimum</p>
+                                            <p className="text-[10px] text-gray-500 font-black tracking-tight mb-1">Minimum</p>
                                             <p className="text-[16.5px] font-black text-gray-900">${cardData.minPayment.toFixed(2)}</p>
                                         </div>
                                     </div>
-
-                                    <div className="grid grid-cols-2 gap-4">
-                                        <div className="p-3 border border-gray-100 bg-white rounded-lg">
-                                            <p className="text-[9px] text-gray-400 font-bold tracking-widest mb-1">Statement</p>
+                                    <div className="h-1" />
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <div className="p-2.5 border border-gray-200 bg-gray-100 rounded-lg">
+                                            <p className="text-[9px] text-gray-400 font-black tracking-tight mb-1">Statement</p>
                                             <p className="text-sm font-bold text-gray-900">${cardData.statementBalance.toFixed(2)}</p>
                                         </div>
-                                        <div className="p-3 border border-gray-100 bg-white rounded-lg">
-                                            <p className="text-[9px] text-gray-400 font-bold tracking-widest mb-1">Rate (APR)</p>
+                                        <div className="p-2.5 border border-gray-200 bg-gray-100 rounded-lg">
+                                            <p className="text-[9px] text-gray-400 font-black tracking-tight mb-1">Rate (APR)</p>
                                             <p className="text-sm font-bold text-gray-900">{cardData.apr}</p>
                                         </div>
                                     </div>
@@ -230,28 +216,28 @@ export default function CardDetails() {
                     </div>
 
                     {/* Recent Spending */}
-                    <Card className="border border-gray-200 shadow-sm hover:shadow-md bg-white rounded-xl transition-all duration-300 hover:-translate-y-1">
+                    <Card className="border border-gray-200 shadow-xl hover:shadow-xl bg-white rounded-xl transition-all duration-300 hover:-translate-y-1">
                         <CardHeader className="flex flex-row items-center justify-between border-b border-gray-100">
                             <CardTitle className="text-[18.5px] font-black tracking-tight">History</CardTitle>
                             <Button variant="link" className="text-gray-500 font-bold tracking-tight text-[11px] hover:no-underline hover:text-gray-700 transition-colors">
                                 View All
                             </Button>
                         </CardHeader>
-                        <CardContent className="pt-2">
+                        <CardContent className="pt-0">
                             <div className="divide-y divide-gray-50">
                                 {recentTransactions.map((tx) => (
-                                    <div key={tx.id} className="py-5 flex items-center justify-between hover:bg-gray-50 transition-all px-2 rounded-lg">
+                                    <div key={tx.id} className="py-2 flex items-center justify-between hover:bg-gray-50 transition-all px-2 rounded-lg">
                                         <div className="flex items-center gap-4">
                                             <div>
                                                 <p className="font-bold text-gray-900 tracking-tight">
                                                     {tx.merchant.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ')}
                                                 </p>
                                                 <div className="flex items-center gap-2">
-                                                    <span className="text-[10px] text-gray-400 font-bold tracking-tight">
+                                                    <span className="text-[10px] text-gray-400 font-black tracking-tight">
                                                         {tx.date.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ')}
                                                     </span>
                                                     <span className="text-[10px] text-gray-300 font-bold">/</span>
-                                                    <span className="text-[10px] text-gray-500 font-bold tracking-tight">
+                                                    <span className="text-[10px] text-gray-500 font-black tracking-tight">
                                                         {tx.category.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ')}
                                                     </span>
                                                 </div>
@@ -269,6 +255,6 @@ export default function CardDetails() {
                     </Card>
                 </div>
             </div>
-        </PageWrapper>
+        </PageWrapper >
     );
 }

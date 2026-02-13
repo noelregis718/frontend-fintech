@@ -55,7 +55,8 @@ const ChatInput = ({
     handleFileChange,
     fileInputRef,
     isSidebarOpen,
-    fixed = true
+    fixed = true,
+    isFullWidthMode = false
 }) => {
     const handleKeyDown = (e) => {
         if (e.key === 'Enter' && !e.shiftKey) {
@@ -66,11 +67,11 @@ const ChatInput = ({
 
     const containerClasses = fixed
         ? `fixed bottom-0 ${isSidebarOpen ? 'left-[320px]' : 'left-0'} right-0 p-4 transition-all duration-300 z-10 bg-[#EFF2F6]/80 backdrop-blur-sm border-t border-slate-200/60`
-        : `w-full py-4 px-4 z-10 bg-[#EFF2F6] border-t border-slate-200/60`;
+        : `w-full py-4 px-4 z-10 bg-[#EFF2F6] border-t border-slate-200/60 transition-all duration-300 ${isFullWidthMode ? 'px-6 bg-white' : 'px-4'}`;
 
     return (
         <div className={containerClasses}>
-            <div className="max-w-5xl mx-auto">
+            <div className={isFullWidthMode ? "w-full" : "max-w-5xl mx-auto"}>
                 <ChatAttachments attachments={attachments} removeAttachment={removeAttachment} />
                 <div className="bg-white border border-[#E2E8F0] shadow-sm rounded-xl overflow-hidden flex items-center px-4 py-1.5 gap-2 transition-all focus-within:shadow-md focus-within:border-indigo-200">
                     <input

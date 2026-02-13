@@ -189,6 +189,7 @@ export default function BudgetDashboard() {
             <BudgetFinancialOverview
               monthlyOverviewDonutData={monthlyOverviewDonutData}
               monthlyTotalSpending={monthlyTotalSpending}
+              totalBudget={totalBudget}
               formatCurrency={formatCurrency}
               formatCategoryName={formatCategoryName}
             />
@@ -242,12 +243,16 @@ export default function BudgetDashboard() {
               setCalendarWeekOffset={setCalendarWeekOffset}
               monthlyCalendarData={monthlyCalendarData}
               formatCurrency={formatCurrency}
+              transactions={transactions}
+              selectedMonth={selectedMonth}
+              formatCategoryName={formatCategoryName}
             />
           </div>
         </div>
 
         <BudgetModals
           {...modalState}
+          user={user}
           isAIGenerating={isAIGenerating}
           handleGenerateAIBudget={handleGenerateAIBudget}
           aiRecommendations={aiRecommendations}
@@ -271,6 +276,7 @@ export default function BudgetDashboard() {
           categories={categories}
           budget={budget}
           totalBudget={totalBudget}
+          saveBudget={saveBudget}
           handleSaveBudget={saveBudget}
           handleDeleteBudget={deleteBudget}
           handleCategoryAdded={addCategory}

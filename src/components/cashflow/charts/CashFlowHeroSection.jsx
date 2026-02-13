@@ -48,7 +48,6 @@ const CashFlowHeroSection = ({ forecastData, forecastPeriod, setForecastPeriod, 
     const dropdownOptions = [
         { value: 'weekly', label: 'Weekly' },
         { value: 'monthly', label: 'Monthly' },
-        { value: 'half-yearly', label: 'Half-Yearly' },
         { value: 'yearly', label: 'Yearly' }
     ];
 

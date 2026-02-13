@@ -406,10 +406,10 @@ export const useBudgetTransactions = ({
     const colors = ['#3B82F6', '#8B5CF6', '#EC4899', '#F59E0B', '#10B981', '#6366F1', '#EF4444', '#14B8A6'];
     return all.map((c, i) => ({
       label: c.name,
-      value: c.spent,
+      value: c.budget, // Use budget instead of spent
       color: colors[i % colors.length],
       categoryType: c.categoryType
-    }));
+    })).filter(item => item.value > 0).sort((a, b) => b.value - a.value); // Filter out zero budgets
   }, [budgetCategoriesData]);
 
   return {

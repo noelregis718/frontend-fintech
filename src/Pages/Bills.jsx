@@ -83,7 +83,7 @@ function Bills() {
   // Filter & View State
   const [filterStatus, setFilterStatus] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
-  const [upcomingDays, setUpcomingDays] = useState(30);
+  // const [upcomingDays, setUpcomingDays] = useState(30); // REMOVED
   const [calendarMonth, setCalendarMonth] = useState(new Date());
 
   // Modal Visibility State
@@ -207,44 +207,23 @@ function Bills() {
     return matchingTx ? 'paid' : 'unpaid';
   }, [recentTransactions]);
 
-  const calculateUpcomingBills = useCallback((billsList, days = upcomingDays) => {
-    if (!billsList || billsList.length === 0) return [];
-
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-    const futureDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + days);
-    futureDate.setHours(23, 59, 59, 999);
-
-    return billsList.filter(bill => {
-      // Only include non-paid bills
-      if (getEffectiveStatus(bill) === 'paid') return false;
-
-      const isPersisted = bill.isPersisted;
-      const billCategory = (bill.category || 'others').toLowerCase();
-      const isAllowedCategory = ALLOWED_BILL_CATEGORIES.includes(billCategory);
-
-      if (!isPersisted && !isAllowedCategory) return false;
-
-      const rawDue = bill.nextDueDate || bill.next_due_date || bill.dueDate || bill.due_date;
-      if (!rawDue) return false;
-
-      const dueDate = new Date(rawDue);
-      if (isNaN(dueDate.getTime())) return false;
-
-      const due = new Date(dueDate.getFullYear(), dueDate.getMonth(), dueDate.getDate());
-      return due >= today && due <= futureDate;
-    }).sort((a, b) => {
-      const dateA = new Date(a.nextDueDate || a.next_due_date || a.dueDate || a.due_date);
-      const dateB = new Date(b.nextDueDate || b.next_due_date || b.dueDate || b.due_date);
-      return dateA - dateB;
-    });
-  }, [upcomingDays, getEffectiveStatus]);
-
   const calculateSummaryFromBills = useCallback((billsList) => {
     if (!billsList || billsList.length === 0) {
       return { totalActiveBills: 0, totalMonthlyAmount: 0, upcomingBills: 0, overdueBills: 0, aiDetectedBills: 0, calendarView: 0 };
     }
-    const activeBills = billsList.filter(bill => getEffectiveStatus(bill) !== 'paid');
+
+    // Strict Current Month Filter for Summary too (Metrics should match List)
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    endOfMonth.setHours(23, 59, 59, 999);
+
+    const activeBills = billsList.filter(bill => {
+      if (getEffectiveStatus(bill) === 'paid') return false;
+      const d = new Date(bill.nextDueDate || bill.dueDate);
+      return d >= startOfMonth && d <= endOfMonth;
+    });
+
     const totalAmount = activeBills.reduce((sum, bill) => sum + (parseFloat(bill.amount) || 0), 0);
     const aiDetected = billsList.filter(bill => bill.aiDetected).length;
 
@@ -252,9 +231,9 @@ function Bills() {
       totalActiveBills: activeBills.length,
       totalMonthlyAmount: totalAmount,
       upcomingBills: activeBills.length,
-      overdueBills: billsList.filter(b => getEffectiveStatus(b) === 'overdue').length,
+      overdueBills: billsList.filter(b => getEffectiveStatus(b) === 'overdue' && new Date(b.nextDueDate || b.dueDate) >= startOfMonth && new Date(b.nextDueDate || b.dueDate) <= endOfMonth).length,
       aiDetectedBills: aiDetected,
-      calendarView: billsList.length  // Total count of all bills
+      calendarView: billsList.length  // Total count of all bills remains for calendar context if needed
     };
   }, [getEffectiveStatus]);
 
@@ -266,9 +245,30 @@ function Bills() {
     const normalizedBackend = (bills || []).map(b => ({ ...b, isPersisted: true }));
     const allBills = [...normalizedBackend, ...allPlaidBills];
 
-    const upcomingFiltered = calculateUpcomingBills(allBills, upcomingDays);
-    setUpcomingBills(upcomingFiltered);
+    // Calculate "Left for the month" range - STRICT Current Month
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+    const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+    endOfMonth.setHours(23, 59, 59, 999);
 
+    // Filter for Unpaid & Current Month Only
+    const billsLeftForMonth = allBills.filter(bill => {
+      // Must be unpaid
+      if (getEffectiveStatus(bill) === 'paid') return false;
+
+      const d = new Date(bill.nextDueDate || bill.dueDate);
+
+      // Strict month check: Must be in current month, start to finish
+      // This includes overdue bills from earlier this month if they are unpaid
+      return d >= startOfMonth && d <= endOfMonth;
+    }).sort((a, b) => new Date(a.nextDueDate || a.dueDate) - new Date(b.nextDueDate || b.dueDate));
+
+    setUpcomingBills(billsLeftForMonth);
+
+    // Summary should reflect the filtered view? Or overall stats?
+    // User wants "only current month". So summary should probably match.
+    // calculateSummaryFromBills now handles this filtering internally if we pass it allBills? 
+    // No, I updated calculateSummaryFromBills to filter internally.
     const summary = calculateSummaryFromBills(allBills);
     setSummaryCardsData(summary);
 
@@ -279,7 +279,11 @@ function Bills() {
       const d = new Date(bill.nextDueDate || bill.dueDate);
       const dateKey = format(d, 'yyyy-MM-dd');
       calData[dateKey] = [...(calData[dateKey] || []), bill];
+    });
 
+    // Populate Weekly Schedule ONLY with bills left for the month
+    billsLeftForMonth.forEach(bill => {
+      const d = new Date(bill.nextDueDate || bill.dueDate);
       const dayName = d.toLocaleDateString('en-US', { weekday: 'long' });
       if (!scheduleData[dayName]) {
         scheduleData[dayName] = { amount: 0, bills: [] };
@@ -291,7 +295,7 @@ function Bills() {
     setUpcomingBillsCalendarData(calData);
     setBillsByDayOfWeek(scheduleData);
     setCalendarBillsData(allBills);
-  }, [extractPlaidBillsFromTransactions, calculateUpcomingBills, calculateSummaryFromBills, upcomingDays]);
+  }, [extractPlaidBillsFromTransactions, calculateSummaryFromBills, getEffectiveStatus]);
 
   const fetchUpcomingBills = useCallback(async () => {
     setUpcomingLoading(true);
@@ -437,8 +441,25 @@ function Bills() {
     }
   };
 
+  const [aiScanLoading, setAiScanLoading] = useState(false);
+
   const handleRunAiDetection = async () => {
-    setShowAiDetectionModal(true);
+    setAiScanLoading(true);
+    // setShowAiDetectionModal(true); // Disable modal for inline results
+    try {
+      const response = await BillService.detectBills(aiDetectionParams);
+      if (response.data) {
+        setAiDetectionResults(response.data);
+      }
+    } catch (error) {
+      console.error("AI Scan failed:", error);
+      toast.error("Failed to run AI scan. Please try again.");
+      // Close modal on error if no previous results, or keep open? 
+      // Better to keep open so user isn't jarred, maybe show error state inside modal?
+      // For now, let's just toast and maybe stop loading.
+    } finally {
+      setAiScanLoading(false);
+    }
   };
 
   // -------------------------------------------------------------------------
@@ -485,13 +506,19 @@ function Bills() {
         <BillsList
           upcomingLoading={upcomingLoading}
           upcomingBills={upcomingBills}
-          upcomingDays={upcomingDays}
+          // upcomingDays={upcomingDays} // REMOVED
           filterStatus={filterStatus}
           searchTerm={searchTerm} // BillsList doesn't usually take searchTerm, check component
           getEffectiveStatus={getEffectiveStatus}
           onBillClick={openBillDetails}
           handleGetBillDetails={openBillDetails}
           handleDeleteBill={handleDeleteBill}
+
+          // AI Props
+          aiScanLoading={aiScanLoading}
+          aiDetectionResults={aiDetectionResults}
+          onScanAgain={handleRunAiDetection}
+          onDismissAiResults={() => setAiDetectionResults(null)}
 
           // Saved Payment Methods Props
           savedPaymentMethods={savedPaymentMethods}
@@ -567,6 +594,7 @@ function Bills() {
         results={aiDetectionResults}
         params={aiDetectionParams}
         onScanAgain={handleRunAiDetection}
+        loading={aiScanLoading}
       />
 
       <AutopayModal

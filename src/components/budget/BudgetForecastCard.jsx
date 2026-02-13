@@ -19,7 +19,7 @@ const BudgetForecastCard = ({
             <Card className="relative z-20 bg-transparent border-0 shadow-none h-full">
                 <CardContent className="px-5 pt-4 pb-4 h-full flex flex-col">
                     <div className="text-slate-900 text-[18.5px] font-black tracking-tight mb-3">Forecast & Pressure</div>
-                    <div className="mb-8 bg-slate-50 p-2 rounded-xl border border-slate-200 shadow-none">
+                    <div className="mb-8 mt-1 bg-slate-50 p-2 rounded-xl border border-slate-200 shadow-none">
                         <div className="text-sm font-black text-slate-500 mb-0.5">Left to Spend</div>
                         <div className={`text-[20px] font-black ${budgetBurnRate.monthlyBudget - budgetBurnRate.monthlyExpenses >= 0 ? 'text-slate-900' : 'text-red-600'} tracking-tight`}>
                             {(() => {
@@ -29,7 +29,7 @@ const BudgetForecastCard = ({
                         </div>
                     </div>
 
-                    <div className="mb-3 pl-1 -mt-4">
+                    <div className="mb-3 pl-1 -mt-1">
                         <div className="flex items-center gap-3 mb-4">
                             <div className="w-1 h-12 bg-indigo-500 rounded-full shadow-[0_0_10px_rgba(99,102,241,0.5)]" />
                             <div className="flex gap-2.5">
@@ -65,7 +65,7 @@ const BudgetForecastCard = ({
                                 })()}
                             </div>
                         </div>
-                        <div className="flex flex-col pl-5">
+                        <div className="flex flex-col pl-5 mt-1">
                             <div className="text-sm font-black text-slate-500 tracking-tighter mb-1.5">Spending Radar / 10 Days</div>
                             <div className="flex items-center gap-3">
                                 <div className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-slate-200" /><span className="text-sm font-medium text-slate-500">Steady</span></div>

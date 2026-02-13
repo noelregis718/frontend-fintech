@@ -39,7 +39,13 @@ const BillsList = ({
     handleStripePayment,
     confirmPaymentIntent,
     fetchPaymentStatus,
-    createSubscriptionForBill
+    createSubscriptionForBill,
+
+    // AI Props
+    aiScanLoading,
+    aiDetectionResults,
+    onScanAgain,
+    onDismissAiResults
 }) => {
     // Filter bills locally if needed (though parent does it too)
     // Parent passes filtered 'upcomingBills', so we just render them.
@@ -73,6 +79,86 @@ const BillsList = ({
                         </div>
                     ) : (
                         <>
+                            {/* Inline AI Scan Results */}
+                            {(aiScanLoading || aiDetectionResults) && (
+                                <div className="mb-8 bg-purple-50/50 rounded-2xl border border-purple-100 p-6">
+                                    <div className="flex items-center justify-between mb-4">
+                                        <div className="flex items-center gap-2">
+                                            <div className="p-2 bg-purple-100 rounded-lg">
+                                                {aiScanLoading ? (
+                                                    <Loader2 className="w-5 h-5 text-purple-600 animate-spin" />
+                                                ) : (
+                                                    <Receipt className="w-5 h-5 text-purple-600" />
+                                                )}
+                                            </div>
+                                            <div>
+                                                <h3 className="text-base font-bold text-gray-900">
+                                                    {aiScanLoading ? 'Scanning Transactions...' : 'AI Detected Bills'}
+                                                </h3>
+                                                {!aiScanLoading && (
+                                                    <p className="text-xs text-gray-500">
+                                                        Found {aiDetectionResults?.detected || 0} potential recurring bills
+                                                    </p>
+                                                )}
+                                            </div>
+                                        </div>
+                                        {!aiScanLoading && (
+                                            <div className="flex items-center gap-2">
+                                                <Button
+                                                    variant="ghost"
+                                                    size="sm"
+                                                    onClick={onDismissAiResults}
+                                                    className="text-gray-400 hover:text-gray-600 h-8 px-2"
+                                                >
+                                                    Dismiss
+                                                </Button>
+                                                <Button
+                                                    size="sm"
+                                                    onClick={onScanAgain}
+                                                    className="bg-purple-600 hover:bg-purple-700 text-white h-8 px-3 text-xs"
+                                                >
+                                                    Scan Again
+                                                </Button>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {!aiScanLoading && aiDetectionResults?.patterns && (
+                                        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                                            {aiDetectionResults.patterns.map((pattern, idx) => {
+                                                const amount = pattern.amount || pattern.estimated_amount || 0;
+                                                const confidence = Math.round(pattern.confidence || pattern.aiAnalysis?.confidence || 0);
+
+                                                return (
+                                                    <div key={idx} className="bg-white rounded-xl p-4 border border-purple-100 shadow-sm flex flex-col gap-3">
+                                                        <div className="flex justify-between items-start">
+                                                            <div className="font-bold text-gray-900 capitalize">{pattern.merchant || pattern.name}</div>
+                                                            <div className={`text-[10px] px-2 py-0.5 rounded-full font-bold bg-green-100 text-green-700`}>
+                                                                {confidence}% Match
+                                                            </div>
+                                                        </div>
+                                                        <div className="flex items-baseline gap-1">
+                                                            <span className="text-lg font-bold text-gray-900">${parseFloat(amount).toFixed(2)}</span>
+                                                            <span className="text-xs text-gray-500 font-medium capitalize">/ {pattern.frequency || 'month'}</span>
+                                                        </div>
+                                                        <Button
+                                                            className="w-full mt-auto bg-gray-900 text-white h-8 text-xs font-medium hover:bg-gray-800"
+                                                            onClick={() => {
+                                                                // Logic to add this bill would go here
+                                                                // For now just console log or toast
+                                                                console.log('Adding bill from AI:', pattern);
+                                                            }}
+                                                        >
+                                                            Add Bill
+                                                        </Button>
+                                                    </div>
+                                                );
+                                            })}
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+
                             <SavedPaymentMethods
                                 loadingPaymentMethods={loadingPaymentMethods}
                                 paymentMethodsError={paymentMethodsError}

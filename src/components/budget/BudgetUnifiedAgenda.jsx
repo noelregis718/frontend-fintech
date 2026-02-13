@@ -4,6 +4,7 @@ import { format, lastDayOfMonth } from 'date-fns';
 import { CheckSquare, Square, Trash2, Plus, ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { Card, CardHeader, CardTitle, CardContent } from '../ui/card';
 import { Button } from '../ui/button';
+import BudgetStatusModal from './BudgetStatusModal';
 
 const BudgetUnifiedAgenda = ({
     // Agenda Props
@@ -18,6 +19,9 @@ const BudgetUnifiedAgenda = ({
     // Status Props
     budgetStatusSummary,
     setShowBudgetModal,
+    transactions,
+    selectedMonth,
+    formatCategoryName,
 
     // Calendar Props
     calendarWeekOffset,
@@ -27,6 +31,7 @@ const BudgetUnifiedAgenda = ({
 }) => {
     // 0 = Days 1-15, 1 = Days 16-End
     const [viewPeriod, setViewPeriod] = useState(0);
+    const [showStatusModal, setShowStatusModal] = useState(false);
 
     const handleNextPeriod = () => {
         if (viewPeriod === 0) {
@@ -128,10 +133,10 @@ const BudgetUnifiedAgenda = ({
 
                             <Button
                                 variant="outline"
-                                className="mb-6 w-full py-2 h-auto flex items-center justify-center gap-1 border-slate-200 hover:bg-slate-50 hover:border-slate-300 shadow-sm"
-                                onClick={() => setShowBudgetModal(true)}
+                                className="mb-6 w-full py-2 h-auto flex items-center justify-center gap-1.5 border-slate-200 hover:bg-slate-50 hover:border-slate-300 shadow-sm group"
+                                onClick={() => setShowStatusModal(true)}
                             >
-                                <span className="text-xs font-black text-slate-700">Set Budget</span>
+                                <span className="text-xs font-black text-slate-700 group-hover:text-slate-900 transition-colors">Status</span>
                             </Button>
 
                             {budgetStatusSummary.total > 0 ? (
@@ -224,6 +229,15 @@ const BudgetUnifiedAgenda = ({
                     </div>
                 </CardContent>
             </Card>
+
+            <BudgetStatusModal
+                isOpen={showStatusModal}
+                onClose={() => setShowStatusModal(false)}
+                transactions={transactions}
+                selectedMonth={selectedMonth}
+                formatCurrency={formatCurrency}
+                formatCategoryName={formatCategoryName}
+            />
         </motion.div>
     );
 };

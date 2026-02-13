@@ -58,7 +58,7 @@ const BudgetCategoryGrid = ({
           `}} />
 
                     <div
-                        className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4 overflow-y-auto pr-2 budget-categories-scroll flex-grow relative"
+                        className="grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-3 overflow-y-auto pr-2 budget-categories-scroll flex-grow relative"
                         style={{ maxHeight: '420px', scrollbarWidth: 'thin', scrollbarColor: '#CBD5E1 transparent' }}
                     >
                         {(!budgetCategoriesData.allDashBudges?.length && !budgetCategoriesData.allTrakletCategories?.length) ? (
@@ -75,23 +75,21 @@ const BudgetCategoryGrid = ({
                                     {budgetCategoriesData.allDashBudges?.map((cat, index) => {
                                         const colors = ['bg-indigo-500', 'bg-emerald-500', 'bg-amber-500', 'bg-rose-500', 'bg-sky-500', 'bg-purple-500'];
                                         return (
-                                            <div key={index} className="relative bg-white pl-5 pr-4 py-4 rounded-xl border border-slate-200 shadow-sm transition-all hover:scale-[1.01] overflow-hidden">
-                                                <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${colors[index % colors.length]}`} />
-                                                <div className="flex items-center justify-between mb-2">
+                                            <div key={index} className="relative bg-white pl-4 pr-3 py-2.5 rounded-lg border border-slate-200 shadow-sm transition-all hover:scale-[1.01] overflow-hidden">
+                                                <div className={`absolute left-0 top-0 bottom-0 w-1 ${colors[index % colors.length]}`} />
+                                                <div className="flex items-center justify-between mb-1.5">
                                                     <div className="flex items-center gap-2">
-                                                        <span className="text-[15px] font-black text-slate-900 tracking-tight">{formatCategoryName(cat.name)}</span>
-                                                        {cat.categoryType === 'discretionary' && (
-                                                            <span className="text-[10px] px-2 py-0.5 bg-purple-500/10 text-purple-700 rounded-full font-black tracking-tighter">Discretionary</span>
-                                                        )}
+                                                        <span className="text-xs font-black text-slate-900 tracking-tight">{formatCategoryName(cat.name)}</span>
+
                                                     </div>
-                                                    <span className="text-[15px] font-black text-slate-900">{cat.percentage}%</span>
+                                                    <span className="text-xs font-black text-slate-900">{cat.percentage}%</span>
                                                 </div>
-                                                <div className="text-sm font-black text-slate-500 mb-2">
+                                                <div className="text-[10px] font-black text-slate-500 mb-1.5">
                                                     {formatCurrency(cat.spent)} <span className="text-slate-300">/</span> {formatCurrency(cat.budget)}
                                                 </div>
                                                 <Progress
                                                     value={cat.percentage}
-                                                    className="h-1.5 bg-slate-100"
+                                                    className="h-1 bg-slate-100"
                                                     indicatorClassName={cat.percentage >= 100 ? 'bg-rose-500' : (cat.percentage > 90 ? 'bg-amber-500' : 'bg-indigo-600')}
                                                 />
                                             </div>
@@ -105,49 +103,47 @@ const BudgetCategoryGrid = ({
                                         const colors = ['bg-indigo-500', 'bg-emerald-500', 'bg-amber-500', 'bg-rose-500', 'bg-sky-500', 'bg-purple-500'];
                                         const isLaptop = cat.name.toLowerCase().includes('laptop') || cat.name.toLowerCase().includes('computer');
                                         return (
-                                            <div key={index} className="relative bg-white pl-5 pr-4 py-4 rounded-xl border border-slate-200 shadow-sm transition-all hover:scale-[1.01] overflow-hidden">
-                                                <div className={`absolute left-0 top-0 bottom-0 w-1.5 ${colors[(index + (budgetCategoriesData.allDashBudges?.length || 0)) % colors.length]}`} />
-                                                <div className="flex items-center justify-between mb-2">
+                                            <div key={index} className="relative bg-white pl-4 pr-3 py-2.5 rounded-lg border border-slate-200 shadow-sm transition-all hover:scale-[1.01] overflow-hidden">
+                                                <div className={`absolute left-0 top-0 bottom-0 w-1 ${colors[(index + (budgetCategoriesData.allDashBudges?.length || 0)) % colors.length]}`} />
+                                                <div className="flex items-center justify-between mb-1.5">
                                                     <div className="flex items-center gap-2">
                                                         {isLaptop ? (
                                                             <>
-                                                                <Laptop className="w-4 h-4 text-pink-500" />
+                                                                <Laptop className="w-3 h-3 text-pink-500" />
                                                                 <div className="flex flex-col">
-                                                                    <span className="text-[15px] font-black text-slate-900 tracking-tight">{formatCategoryName(cat.name)}</span>
-                                                                    <span className="text-sm font-black text-slate-400 tracking-widest">Laptop Fund</span>
+                                                                    <span className="text-xs font-black text-slate-900 tracking-tight">{formatCategoryName(cat.name)}</span>
+                                                                    <span className="text-[10px] font-black text-slate-400 tracking-widest">Laptop Fund</span>
                                                                 </div>
                                                             </>
                                                         ) : (
                                                             <>
-                                                                <span className="text-[15px] font-black text-slate-900 tracking-tight">{formatCategoryName(cat.name)}</span>
-                                                                {cat.categoryType === 'discretionary' && (
-                                                                    <span className="text-[10px] px-2 py-0.5 bg-purple-500/10 text-purple-700 rounded-full font-black tracking-tighter">Discretionary</span>
-                                                                )}
+                                                                <span className="text-xs font-black text-slate-900 tracking-tight">{formatCategoryName(cat.name)}</span>
+
                                                             </>
                                                         )}
                                                     </div>
-                                                    <span className="text-[15px] font-black text-slate-900">{cat.percentage}%</span>
+                                                    <span className="text-xs font-black text-slate-900">{cat.percentage}%</span>
                                                 </div>
                                                 {isLaptop ? (
                                                     <>
-                                                        <div className="flex items-center justify-between mb-2">
-                                                            <Button size="sm" className="bg-white hover:bg-slate-50 text-slate-900 border border-slate-200 text-sm font-black px-3 py-1 h-auto rounded-lg tracking-wider" onClick={() => setShowGoalForm(true)}>+ Set Goal</Button>
+                                                        <div className="flex items-center justify-between mb-1.5">
+                                                            <Button size="sm" className="bg-white hover:bg-slate-50 text-slate-900 border border-slate-200 text-xs font-black px-2 py-0.5 h-auto rounded-md tracking-wider" onClick={() => setShowGoalForm(true)}>+ Set Goal</Button>
                                                         </div>
                                                         <div className="flex items-center gap-2">
-                                                            <Progress value={cat.percentage} className="h-1.5 bg-slate-100 flex-1" />
+                                                            <Progress value={cat.percentage} className="h-1 bg-slate-100 flex-1" />
                                                             <div className="flex items-center gap-1 opacity-60">
-                                                                <div className="w-2 h-2 rounded-full bg-blue-500"></div>
-                                                                <span className="text-sm font-black text-slate-600">Details</span>
-                                                                <ArrowRight className="w-3 h-3 text-slate-600" />
+                                                                <div className="w-1.5 h-1.5 rounded-full bg-blue-500"></div>
+                                                                <span className="text-[10px] font-black text-slate-600">Details</span>
+                                                                <ArrowRight className="w-2.5 h-2.5 text-slate-600" />
                                                             </div>
                                                         </div>
                                                     </>
                                                 ) : (
                                                     <>
-                                                        <div className="text-sm font-black text-slate-500 mb-2">
+                                                        <div className="text-[10px] font-black text-slate-500 mb-1.5">
                                                             {formatCurrency(cat.spent)} <span className="text-slate-300">/</span> {formatCurrency(cat.budget)}
                                                         </div>
-                                                        <Progress value={cat.percentage} className="h-1.5 bg-slate-100" />
+                                                        <Progress value={cat.percentage} className="h-1 bg-slate-100" />
                                                     </>
                                                 )}
                                             </div>

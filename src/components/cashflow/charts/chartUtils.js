@@ -57,17 +57,24 @@ export const processChartData = (forecastData) => {
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const isWeekly = forecastData?.period === 'weekly';
   const isMonthly = forecastData?.period === 'monthly';
+  const isHalfYearly = forecastData?.period === 'half-yearly';
+  const isYearly = forecastData?.period === 'yearly';
 
   let runningBalance = 0;
   let lastMonthKey = null;
   let tickCounter = 0;
 
   const base = points
-    .filter(p => !p.date || new Date(p.date) >= today)
+    .filter(p => {
+      if (!p.date) return true;
+      const pDate = new Date(p.date);
+      // Include any date today or in the future, OR any date within the current month/year
+      return pDate >= today || (pDate.getFullYear() === today.getFullYear() && pDate.getMonth() === today.getMonth());
+    })
     .map((p) => {
       const dateObj = p.date ? new Date(p.date) : new Date();
-      let label = isWeekly ? format(dateObj, 'EEEE, MMM d') : isMonthly ? format(dateObj, 'MMM d, yyyy') : format(dateObj, 'MMMM yyyy');
-      let monthLabel = isWeekly || isMonthly ? format(dateObj, 'MMM d') : format(dateObj, 'MMM yyyy');
+      let label = isWeekly ? format(dateObj, 'EEEE, MMM d') : (isMonthly || isHalfYearly) ? format(dateObj, 'MMM d, yyyy') : format(dateObj, 'MMMM yyyy');
+      let monthLabel = (isWeekly || isMonthly || isHalfYearly) ? format(dateObj, 'MMM d') : format(dateObj, 'MMM yyyy');
 
       return {
         xKey: format(dateObj, 'yyyy-MM-dd'),

@@ -95,6 +95,7 @@ const ChatMessageList = ({
                         </div>
                     </motion.div>
                 )}
+                <div ref={bottomRef} className="h-0 w-full" />
             </div>
         </ScrollArea>
     );

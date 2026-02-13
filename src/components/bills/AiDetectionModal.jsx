@@ -10,7 +10,8 @@ const AiDetectionModal = ({
     onClose,
     results,
     params,
-    onScanAgain
+    onScanAgain,
+    loading = false
 }) => {
     if (!isOpen) return null;
 
@@ -30,7 +31,15 @@ const AiDetectionModal = ({
                     className="mx-auto max-w-6xl w-full px-4 pb-4 max-h-[80vh] flex flex-col"
                     onClick={(e) => e.stopPropagation()}
                 >
-                    {results && (
+                    {loading ? (
+                        <div className="bg-white rounded-[24px] shadow-2xl p-12 flex flex-col items-center justify-center border border-gray-100 min-h-[400px]">
+                            <div className="animate-spin rounded-full h-16 w-16 border-b-4 border-purple-600 mb-6"></div>
+                            <h3 className="text-xl font-bold text-gray-900 mb-2">Analyzing Transactions...</h3>
+                            <p className="text-gray-500 text-center max-w-md">
+                                Our AI is scanning your recent history to find recurring bill patterns. This may take a moment.
+                            </p>
+                        </div>
+                    ) : results && (
                         <div className="bg-white rounded-[24px] shadow-2xl overflow-hidden flex flex-col border border-gray-100">
                             {/* Header */}
                             <div className="p-6 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">

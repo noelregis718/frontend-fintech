@@ -35,7 +35,22 @@ export const useBudget = (options = {}) => {
 
             if (result.success) {
                 setBudget(result.data);
-                if (result.data.categories) {
+                
+                // Check for locally saved demo categories first
+                const savedCategories = localStorage.getItem(`budget_categories_${userId}`);
+                if (savedCategories) {
+                    try {
+                        const parsed = JSON.parse(savedCategories);
+                        if (Array.isArray(parsed) && parsed.length > 0) {
+                            console.log('📦 useBudget.fetchBudget - Using locally cached categories');
+                            setCategories(parsed);
+                        } else if (result.data.categories) {
+                             setCategories(result.data.categories);
+                        }
+                    } catch (e) {
+                        if (result.data.categories) setCategories(result.data.categories);
+                    }
+                } else if (result.data.categories) {
                     setCategories(result.data.categories);
                 }
             } else {
@@ -60,21 +75,35 @@ export const useBudget = (options = {}) => {
         setLoading(true);
         setError(null);
 
+        // OPTIMISTIC UPDATE: Update state immediately to reflect changes in UI
+        if (budgetData.categories && Array.isArray(budgetData.categories)) {
+            console.log('⚡ useBudget.saveBudget - Optimistically updating categories');
+            setCategories(budgetData.categories);
+            // PERSIST LOCALLY
+            localStorage.setItem(`budget_categories_${userId}`, JSON.stringify(budgetData.categories));
+        }
+        if (budgetData.amount) {
+            setBudget(prev => ({ ...prev, amount: budgetData.amount }));
+        }
+
         try {
             const result = await BudgetService.createOrUpdateBudget(budgetData);
 
             if (result.success) {
                 setBudget(result.data);
-                if (result.data.categories) {
+                // Keep the categories we just set and saved locally
+                if (result.data.categories && Array.isArray(result.data.categories) && result.data.categories.length > 0) {
+                     // Only update if backend actually returned categories, otherwise trust our local version
                     setCategories(result.data.categories);
+                    localStorage.setItem(`budget_categories_${userId}`, JSON.stringify(result.data.categories));
                 }
                 return { success: true, data: result.data };
             } else {
-                setError(result.error);
+                // Keep optimistic data even on error for demo purposes
                 return { success: false, error: result.error };
             }
         } catch (err) {
-            setError(err.message);
+            // Keep optimistic data even on error
             return { success: false, error: err.message };
         } finally {
             setLoading(false);

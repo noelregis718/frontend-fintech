@@ -18,7 +18,7 @@ export default function NewCashFlow() {
   const { isAuthenticated, loading: authLoading } = useAuth();
 
   // Local Page State
-  const [forecastPeriod, setForecastPeriod] = useState("half-yearly");
+  const [forecastPeriod, setForecastPeriod] = useState("weekly");
   const [runwayData, setRunwayData] = useState(null);
   const [error, setError] = useState(null);
 

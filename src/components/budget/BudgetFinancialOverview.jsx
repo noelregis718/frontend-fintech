@@ -3,14 +3,18 @@ import { createPortal } from 'react-dom';
 import { motion } from 'framer-motion';
 import { Card, CardHeader, CardTitle, CardContent } from '../ui/card';
 
-const BudgetFinancialOverview = ({
+export default function BudgetFinancialOverview({
     monthlyOverviewDonutData,
     monthlyTotalSpending,
+    totalBudget,
     formatCurrency,
     formatCategoryName
-}) => {
+}) {
     const [hoveredCategory, setHoveredCategory] = useState(null);
     const [tooltipPos, setTooltipPos] = useState({ x: 0, y: 0 });
+
+    // Use totalBudget for the center text if available (representing the plan), otherwise spending
+    const centerAmount = totalBudget > 0 ? totalBudget : monthlyTotalSpending;
 
     return (
         <motion.div
@@ -25,23 +29,23 @@ const BudgetFinancialOverview = ({
                 <CardContent className="space-y-2 pt-1 pb-0">
                     <div className="grid grid-cols-3 gap-8 h-full">
                         <div className="col-span-2 flex flex-col items-start gap-2 pl-4">
-                            <div className="flex-shrink-0 relative mt-4">
+                            <div className="flex-shrink-0 relative -mt-2">
                                 {monthlyOverviewDonutData.length > 0 ? (
-                                    <div className="relative w-[280px] h-[280px] flex items-center justify-center">
+                                    <div className="relative w-[250px] h-[250px] flex items-center justify-center">
                                         <svg
-                                            width="280"
-                                            height="280"
-                                            viewBox="0 0 280 280"
+                                            width="250"
+                                            height="250"
+                                            viewBox="0 0 250 250"
                                             className="drop-shadow-sm"
                                             onMouseLeave={() => setHoveredCategory(null)}
                                         >
                                             {(() => {
                                                 const categories = monthlyOverviewDonutData;
-                                                const total = monthlyTotalSpending;
-                                                const outerRadius = 120;
-                                                const innerRadius = 85;
-                                                const cx = 140;
-                                                const cy = 140;
+                                                const total = categories.reduce((sum, cat) => sum + (cat.value || 0), 0);
+                                                const outerRadius = 105;
+                                                const innerRadius = 75;
+                                                const cx = 125;
+                                                const cy = 125;
                                                 let startAngle = 0;
 
                                                 return categories.map((cat, i) => {
@@ -49,7 +53,6 @@ const BudgetFinancialOverview = ({
                                                     const slice = value / (total || 1);
                                                     const angle = slice * Math.PI * 2;
                                                     const endAngle = startAngle + angle;
-                                                    const midAngle = startAngle + angle / 2;
 
                                                     const x1 = cx + innerRadius * Math.cos(startAngle);
                                                     const y1 = cy + innerRadius * Math.sin(startAngle);
@@ -63,7 +66,6 @@ const BudgetFinancialOverview = ({
                                                     const largeArc = angle > Math.PI ? 1 : 0;
                                                     const path = `M ${x1} ${y1} L ${x2} ${y2} A ${outerRadius} ${outerRadius} 0 ${largeArc} 1 ${x3} ${y3} L ${x4} ${y4} A ${innerRadius} ${innerRadius} 0 ${largeArc} 0 ${x1} ${y1} Z`;
 
-                                                    const currentStart = startAngle;
                                                     startAngle = endAngle;
 
                                                     return (
@@ -85,9 +87,9 @@ const BudgetFinancialOverview = ({
                                                     );
                                                 });
                                             })()}
-                                            <circle cx="140" cy="140" r="85" fill="#ffffff" stroke="#e5e7eb" strokeWidth="1.5" />
-                                            <text x="140" y="126" fontSize="18" fontWeight="900" textAnchor="middle" fill="#374151">Total</text>
-                                            <text x="140" y="156" fontSize="24" fontWeight="900" textAnchor="middle" fill="#1f2937">{formatCurrency(monthlyTotalSpending).replace('$', '')}</text>
+                                            <circle cx="125" cy="125" r="75" fill="#ffffff" stroke="#e5e7eb" strokeWidth="1.5" />
+                                            <text x="125" y="115" fontSize="16" fontWeight="900" textAnchor="middle" fill="#374151">Total</text>
+                                            <text x="125" y="145" fontSize="22" fontWeight="900" textAnchor="middle" fill="#1f2937">{formatCurrency(centerAmount).replace('$', '')}</text>
                                         </svg>
                                         {hoveredCategory && createPortal(
                                             <div
@@ -104,7 +106,7 @@ const BudgetFinancialOverview = ({
                                         )}
                                     </div>
                                 ) : (
-                                    <div className="w-[280px] h-[280px] flex items-center justify-center text-gray-500 text-sm font-black text-center">No monthly spending</div>
+                                    <div className="w-[250px] h-[250px] flex items-center justify-center text-gray-500 text-sm font-black text-center">No monthly spending</div>
                                 )}
                             </div>
                         </div>
@@ -129,4 +131,4 @@ const BudgetFinancialOverview = ({
     );
 };
 
-export default BudgetFinancialOverview;
+

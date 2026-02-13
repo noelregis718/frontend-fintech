@@ -233,7 +233,7 @@ const BudgetOverviewWidget = ({ transactions = [] }) => {
     }, [spentSoFar, budgetTotal, avgDailySpend, categorySpending, currentMonth]);
 
     return (
-        <div className="bg-white rounded-2xl shadow-sm border border-slate-100 p-4 flex flex-col">
+        <div className="bg-white rounded-2xl shadow-xl border border-slate-100 p-4 flex flex-col hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
             <div className="flex justify-between items-center mb-3">
                 <h2 className="text-slate-900 text-[18.5px] font-black tracking-tight">Budget</h2>
                 <p className="text-[11px] text-slate-400 font-bold">

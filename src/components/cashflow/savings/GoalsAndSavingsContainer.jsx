@@ -105,7 +105,7 @@ const GoalsAndSavingsContainer = ({ goals, transactions, forecastData, bills, lo
                         <div className="text-sm font-black text-slate-500 tracking-tight mt-2 px-1">{last30DaysMessage}</div>
                         <button
                             onClick={() => navigate('/goals')}
-                            className="w-full py-1 px-4 bg-white hover:bg-slate-50 text-slate-900 font-black text-[16px] rounded-2xl transition-all tracking-tight shadow-sm border border-slate-200 active:scale-[0.98] mt-auto mb-0"
+                            className="w-full py-1 px-4 bg-white hover:bg-slate-50 text-black font-black text-[16px] rounded-lg transition-all tracking-tight shadow-sm border border-slate-200 active:scale-[0.98] mt-auto mb-0"
                         >
                             Set a Goal
                         </button>

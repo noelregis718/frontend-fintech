@@ -38,7 +38,7 @@ const BudgetAgendaDetailsModal = ({
                     </div>
                 </DialogHeader>
 
-                <div className="bg-white p-6 rounded-[24px] border border-slate-200 mt-6 shadow-sm relative z-20">
+                <div className="bg-white p-6 rounded-xl border border-slate-200 mt-.5 shadow-sm relative z-20">
                     <div className="grid grid-cols-12 gap-3 items-end">
                         <div className="col-span-3">
                             <label className="text-sm font-black text-slate-500 mb-2 block px-1">Scheduled Date</label>
@@ -61,7 +61,7 @@ const BudgetAgendaDetailsModal = ({
                                 triggerClassName="w-full h-11 rounded-lg border-slate-200 bg-white text-sm font-black shadow-sm"
                             />
                         </div>
-                        <div className="col-span-4">
+                        <div className="col-span-5">
                             <label className="text-sm font-black text-slate-500 mb-2 block px-1">Transaction Description</label>
                             <input
                                 type="text"
@@ -71,17 +71,7 @@ const BudgetAgendaDetailsModal = ({
                                 placeholder="Enter description..."
                             />
                         </div>
-                        <div className="col-span-2 flex gap-2">
-                            <div className="flex-1">
-                                <label className="text-sm font-black text-slate-500 mb-2 block px-1">Amount</label>
-                                <input
-                                    type="number"
-                                    value={agendaForm.amount}
-                                    onChange={e => setAgendaForm({ ...agendaForm, amount: e.target.value })}
-                                    className="w-full h-11 text-sm font-black bg-white border-slate-200 rounded-lg px-2 shadow-sm text-center"
-                                    placeholder="$ 0"
-                                />
-                            </div>
+                        <div className="col-span-1 flex gap-2 justify-end items-end">
                             <div className="flex flex-col justify-end">
                                 <Button onClick={addRichAgendaItem} className="h-11 w-11 shrink-0 rounded-xl bg-white border-2 border-slate-200 shadow-sm hover:bg-slate-50">
                                     {editingItemId ? <CheckCircle className="w-5 h-5 text-green-600" /> : <Plus className="w-5 h-5 text-slate-600" />}
@@ -116,10 +106,7 @@ const BudgetAgendaDetailsModal = ({
                                             </div>
                                         </div>
                                         <div className="flex items-center gap-6">
-                                            <div className="text-right">
-                                                <div className="text-sm font-black text-slate-900">{formatCurrency(Math.abs(Number(item.amount) || 0))}</div>
-                                                <div className="text-[10px] font-black text-slate-400">Scheduled</div>
-                                            </div>
+
                                             <button onClick={() => handleEditClick(item)} className="p-2 text-slate-300 hover:text-indigo-500 rounded-lg opacity-0 group-hover:opacity-100 transition-all"><Edit className="w-4 h-4" /></button>
                                             <button onClick={() => deleteTodo(item.id)} className="p-2 text-slate-300 hover:text-red-500 rounded-lg opacity-0 group-hover:opacity-100 transition-all"><Trash2 className="w-4 h-4" /></button>
                                         </div>

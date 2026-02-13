@@ -8,11 +8,11 @@ import { toast } from 'react-hot-toast';
  * Handles Stripe customer creation and setup for payment processing
  */
 export function StripeCustomerSetup({ onCustomerReady, onError, className = "" }) {
-	const { 
-		customer, 
-		loading, 
-		error, 
-		createOrRetrieveCustomer, 
+	const {
+		customer,
+		loading,
+		error,
+		createOrRetrieveCustomer,
 		isCustomerSetUp,
 		getCustomerId,
 		getCustomerEmail,
@@ -51,15 +51,15 @@ export function StripeCustomerSetup({ onCustomerReady, onError, className = "" }
 	 */
 	const handleInitializeCustomer = async () => {
 		console.log('🔄 StripeCustomerSetup.handleInitializeCustomer - Initializing customer');
-		
+
 		setIsInitializing(true);
-		
+
 		try {
 			const result = await createOrRetrieveCustomer();
-			
+
 			if (result.success) {
 				console.log('✅ StripeCustomerSetup.handleInitializeCustomer - Customer ready:', result.data);
-				toast.success('Payment setup ready!');
+				// toast.success('Payment setup ready!');
 			} else {
 				console.error('❌ StripeCustomerSetup.handleInitializeCustomer - Failed:', result.error);
 				toast.error(result.error || 'Failed to setup payment processing');

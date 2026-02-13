@@ -334,7 +334,6 @@ export default function Dashboard() {
                       {generationResult?.userFinancialSummary && (
                         <div className="p-4 bg-white border-b border-gray-100">
                           <h5 className="text-[10px] font-bold text-indigo-900 mb-2 flex items-center gap-1.5">
-                            <Sparkles className="w-3 h-3 text-indigo-500" />
                             Latest Analysis
                           </h5>
                           <div className="grid grid-cols-2 gap-2 text-[10px]">
