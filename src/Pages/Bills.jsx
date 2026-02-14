@@ -4,6 +4,7 @@ import { BillService } from "../services/api/billService";
 import { TransactionService } from "../services/api/transactionService";
 import { useBills } from "../hooks/useBills";
 import { usePlaidBills } from "../hooks/bills/usePlaidBills";
+import { useLiabilityBills } from "../hooks/bills/useLiabilityBills";
 import { useBillPaymentLogic } from "../hooks/bills/useBillPaymentLogic";
 import { useAuth } from "../services/auth/AuthContext";
 import { toast } from "react-hot-toast";
@@ -35,6 +36,7 @@ function Bills() {
   // -------------------------------------------------------------------------
   const { isAuthenticated } = useAuth();
   const { extractPlaidBillsFromTransactions } = usePlaidBills();
+  const { liabilityBills, liabilityLoading, refetchLiabilityBills } = useLiabilityBills(isAuthenticated);
 
   // Payment Logic Hook
   const {
@@ -243,7 +245,24 @@ function Bills() {
   const processBillsData = useCallback((bills, transactions) => {
     const allPlaidBills = extractPlaidBillsFromTransactions(transactions);
     const normalizedBackend = (bills || []).map(b => ({ ...b, isPersisted: true }));
-    const allBills = [...normalizedBackend, ...allPlaidBills];
+
+    // Merge: backend bills + transaction-derived bills + Plaid liability bills
+    // Deduplicate liability bills against backend bills (by vendor name + similar amount)
+    const dedupedLiabilityBills = (liabilityBills || []).filter(lb => {
+      const lbVendor = (lb.vendor || lb.name || '').toLowerCase();
+      const lbAmount = parseFloat(lb.amount) || 0;
+      // Check if a backend bill already covers this liability
+      const alreadyTracked = normalizedBackend.some(bb => {
+        const bbVendor = (bb.vendor || bb.name || '').toLowerCase();
+        const bbAmount = parseFloat(bb.amount) || 0;
+        return lbVendor && bbVendor && (
+          bbVendor.includes(lbVendor) || lbVendor.includes(bbVendor)
+        ) && Math.abs(bbAmount - lbAmount) < 5;
+      });
+      return !alreadyTracked;
+    });
+
+    const allBills = [...normalizedBackend, ...allPlaidBills, ...dedupedLiabilityBills];
 
     // Calculate "Left for the month" range - STRICT Current Month
     const now = new Date();
@@ -295,7 +314,7 @@ function Bills() {
     setUpcomingBillsCalendarData(calData);
     setBillsByDayOfWeek(scheduleData);
     setCalendarBillsData(allBills);
-  }, [extractPlaidBillsFromTransactions, calculateSummaryFromBills, getEffectiveStatus]);
+  }, [extractPlaidBillsFromTransactions, calculateSummaryFromBills, getEffectiveStatus, liabilityBills]);
 
   const fetchUpcomingBills = useCallback(async () => {
     setUpcomingLoading(true);

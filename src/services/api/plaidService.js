@@ -665,6 +665,25 @@ export class PlaidService {
 			};
 		}
 	}
+
+	// Get Liabilities as Bills - transforms Plaid liabilities into bill-shaped objects
+	static async getLiabilitiesAsBills() {
+		try {
+			const response = await apiClient.get('/plaid/liabilities-as-bills');
+			return {
+				success: true,
+				data: response.data?.data || response.data,
+				message: 'Liabilities as bills fetched successfully'
+			};
+		} catch (error) {
+			console.error('❌ PlaidService.getLiabilitiesAsBills - Error:', error.response?.data || error.message);
+			return {
+				success: false,
+				data: null,
+				error: error.response?.data?.message || error.message || 'Failed to fetch liabilities as bills'
+			};
+		}
+	}
 }
 
 // Note: All Plaid API credentials are handled securely by the backend

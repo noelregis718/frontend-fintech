@@ -123,7 +123,8 @@ const BankAccountsSection = ({
 
     const needsLiabilitiesConsent = (account) => {
         const type = (account.type || '').toLowerCase();
-        if (type !== 'credit') return false;
+        // Plaid liabilities covers: credit cards, student loans, auto loans, mortgages
+        if (type !== 'credit' && type !== 'loan') return false;
         const item = getItemForAccount(account);
         if (!item) return false;
         return !item.lastLiabilitiesSync && !item.last_liabilities_sync;
