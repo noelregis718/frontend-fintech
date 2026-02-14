@@ -216,10 +216,12 @@ export default function AnalyticsV2() {
     // Use fetched data if available, otherwise fall back on calculated or summary
     const wealthTrend = analyticsSummary?.trends?.wealthVelocity || [];
 
-    // Inject refunds into wealth Velocity chart data for display in tile
+    // Inject trends into wealth Velocity chart data
     const wealthChartData = processTrend(wealthTrend);
-    // @ts-ignore
-    wealthChartData.refundTotal = refundsData?.totalRefunds || 0;
+    if (wealthChartData.length > 0) {
+      // @ts-ignore
+      wealthChartData.refundTotal = refundsData?.totalRefunds || 0;
+    }
 
     return {
       wealthVelocity: {
@@ -400,8 +402,14 @@ export default function AnalyticsV2() {
     // This is more actionable than raw cash flow.
 
     // 2. Savings Rate & Budget Adherence
-    // Use the combined transactions + receipts for more accuracy
-    const txs = transactionsForScatter || [];
+    // Filter for current month to match Dashboard's default 'month' period
+    const now = new Date();
+    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    const txs = (transactionsForScatter || []).filter(tx => {
+      const txDate = new Date(tx.date || tx.createdAt || tx.posted_at);
+      return txDate >= startOfMonth && txDate <= now;
+    });
 
     let monthlyIncome = 0;
     let monthlyExpenses = 0;
@@ -412,9 +420,6 @@ export default function AnalyticsV2() {
       const category = String(tx.category || '').toLowerCase();
       const isRefund = tx.isRefund || type === 'refund' || category.includes('refund');
 
-      // Logic from transactionClassification: 
-      // Negative amount is usually income (credit), Positive is expense (debit)
-      // EXCEPT for receipts which are force-negated in transactionsForScatter but should be treated as expenses
       if (tx.id?.startsWith('receipt_')) {
         monthlyExpenses += Math.abs(amount);
       } else if (isRefund) {
@@ -428,7 +433,7 @@ export default function AnalyticsV2() {
 
     const totalInflow = monthlyIncome + totalRefunds;
     const savingsAmount = Math.max(0, totalInflow - monthlyExpenses);
-    const savingsRate = totalInflow > 0 ? Math.round((savingsAmount / totalInflow) * 100) : 0;
+    const savingsRate = totalInflow > 0 ? (savingsAmount / totalInflow) * 100 : 0;
 
     // 3. Budget Adherence (against bills)
     const fixedCosts = (bills || []).reduce((sum, b) => sum + (Number(b.amount) || 0), 0);
@@ -437,16 +442,27 @@ export default function AnalyticsV2() {
     // 4. Runway / Cushion
     const runwayDays = Number(baseForecast?.runway?.runwayDays ?? forecastData?.runwayDays ?? 0);
 
-    // Health Score Logic (same as BudgetDashboard)
-    const expenseRatio = monthlyIncome > 0 ? (monthlyExpenses / monthlyIncome) * 100 : 0;
-    let expenseScore = expenseRatio <= 50 ? 40 : expenseRatio <= 70 ? 30 : expenseRatio <= 90 ? 20 : expenseRatio <= 100 ? 10 : 0;
-    let savingsScore = savingsRate >= 20 ? 30 : savingsRate >= 15 ? 25 : savingsRate >= 10 ? 20 : savingsRate >= 5 ? 15 : savingsRate > 0 ? 10 : 0;
-    let budgetScore = budgetUtilization <= 80 ? 20 : budgetUtilization <= 90 ? 18 : budgetUtilization <= 100 ? 15 : budgetUtilization <= 110 ? 10 : 10; // min 10
-    let emergencyFundScore = runwayDays >= 90 ? 10 : runwayDays >= 60 ? 8 : runwayDays >= 30 ? 5 : 0;
+    // Health Score Logic (Matching Dashboard/SummaryBoxes logic exactly)
+    let totalScore = 50; // Base score
+    if (savingsRate > 20) totalScore += 30;
+    else if (savingsRate > 15) totalScore += 25;
+    else if (savingsRate > 10) totalScore += 20;
+    else if (savingsRate > 5) totalScore += 15;
+    else if (savingsRate > 0) totalScore += 10;
+    else totalScore -= 10;
 
-    const totalScore = expenseScore + savingsScore + budgetScore + emergencyFundScore;
-    const roundedScore = Math.round(Math.max(0, Math.min(100, totalScore)));
-    const healthLevel = roundedScore >= 80 ? 'Excellent' : roundedScore >= 65 ? 'Good' : roundedScore >= 50 ? 'Fair' : 'Poor';
+    if (currentBalance > 10000) totalScore += 20;
+    else if (currentBalance > 5000) totalScore += 15;
+    else if (currentBalance > 1000) totalScore += 10;
+    else if (currentBalance > 0) totalScore += 5;
+
+    const roundedScore = Math.max(0, Math.min(100, totalScore));
+
+    let healthLevel = 'Low';
+    if (roundedScore >= 90) healthLevel = 'Great';
+    else if (roundedScore >= 75) healthLevel = 'Good';
+    else if (roundedScore >= 60) healthLevel = 'Fair';
+    else if (roundedScore >= 40) healthLevel = 'Poor';
 
     // 5. Wealth Velocity Calculation
     // We'll define this as the "Rate of Wealth Accumulation"
@@ -586,8 +602,8 @@ export default function AnalyticsV2() {
                     {/* Left Column: Financial Health Score Card */}
                     <div className="flex flex-col">
                       <FinancialHealthScoreHub
-                        score={healthScoreData ? healthScoreData.score : financialMetrics.score}
-                        healthLevel={healthScoreData ? healthScoreData.level : financialMetrics.healthLevel}
+                        score={financialMetrics.score}
+                        healthLevel={financialMetrics.healthLevel}
                         drivers={healthScoreData ? healthScoreData.drivers : []}
                       />
                     </div>
@@ -625,7 +641,7 @@ export default function AnalyticsV2() {
                                 {kpiData.wealthVelocity?.value || "0.0"}
                               </span>
                             }
-                            subValue="Income vs Expense Ratio"
+                            subValue="Income vs Expense Spikes"
                             color="#8b5cf6"
                             trend={Number(kpiData.wealthVelocity?.trend || 0)}
                             chartData={kpiData.wealthVelocity?.chartData}

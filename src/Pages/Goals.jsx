@@ -14,6 +14,7 @@ import { goalSchema } from "../validation/goalSchema";
 import { useGoals } from "../hooks/useGoals";
 import { useAuth } from "../services/auth/AuthContext";
 import { useDataRefresh } from "../hooks/useDataRefresh";
+import userService from "../services/api/userService";
 
 // UI Components
 import PageWrapper from "../components/layout/PageWrapper";
@@ -31,6 +32,8 @@ export default function Goals() {
   const [showHistoryModal, setShowHistoryModal] = useState(false);
   const [analyticsData, setAnalyticsData] = useState(null);
   const [accessError, setAccessError] = useState(null);
+  const [kycStatus, setKycStatus] = useState(null);
+  const [kycLoading, setKycLoading] = useState(false);
   const [formData, setFormData] = useState({
     title: "", description: "", target_amount: "", target_date: "",
     monthly_contribution: "", category: "other", priority: "medium"
@@ -51,20 +54,46 @@ export default function Goals() {
     } catch (error) {
       console.error('Error fetching analytics:', error);
       const status = error?.response?.status || error?.status;
-      if (status === 403) setAccessError(error?.response?.data?.message || error?.message || 'Bank account setup incomplete.');
+      if (status === 403) {
+        // Only set access error if we don't have a confirmed KYC status yet or if KYC is definitely incomplete
+        setAccessError(error?.response?.data?.message || error?.message || 'Bank account setup incomplete.');
+      }
       else toast.error('Failed to load goal analytics.');
+    }
+  };
+
+  const fetchKycStatus = async () => {
+    if (!isAuthenticated) return;
+    setKycLoading(true);
+    try {
+      const response = await userService.getUnitKYCStatus();
+      if (response.success) {
+        setKycStatus(response.data);
+      }
+    } catch (error) {
+      console.error('Error fetching KYC status in Goals:', error);
+    } finally {
+      setKycLoading(false);
     }
   };
 
   useEffect(() => {
     if (isAuthenticated && !authLoading) {
-      const timeoutId = setTimeout(() => { refetch(); fetchAnalytics(); }, 2000);
+      const timeoutId = setTimeout(() => {
+        refetch();
+        fetchAnalytics();
+        fetchKycStatus();
+      }, 2000);
       return () => clearTimeout(timeoutId);
     }
   }, [isAuthenticated, authLoading, refetch]);
 
   useDataRefresh(() => {
-    if (isAuthenticated && !authLoading) { refetch(); fetchAnalytics(); }
+    if (isAuthenticated && !authLoading) {
+      refetch();
+      fetchAnalytics();
+      fetchKycStatus();
+    }
   }, [isAuthenticated, authLoading, refetch]);
 
   useEffect(() => {
@@ -124,11 +153,19 @@ export default function Goals() {
         <div className="flex gap-3">
           <Button onClick={() => setShowHistoryModal(true)} variant="outline" className="bg-white"><Clock className="w-4 h-4 mr-2" />History</Button>
           <Button onClick={() => aiWidgetRef.current?.open()} variant="outline" className="bg-white">Suggestions</Button>
-          <Button onClick={() => setShowForm(true)} className="bg-gradient-to-r from-purple-600 to-indigo-600 text-white" disabled={!!accessError}><Plus className="w-4 h-4 mr-2" />Add Goal</Button>
+          <Button
+            onClick={() => setShowForm(true)}
+            variant="outline"
+            className="bg-white text-gray-800 border-gray-300 hover:bg-gray-50"
+            disabled={accessError && !(kycStatus?.isComplete || kycStatus?.hasUnitCustomer || kycStatus?.unitCustomerId)}
+          >
+            <Plus className="w-4 h-4 mr-2" />Add Goal
+          </Button>
         </div>
       </div>
 
-      {accessError && (
+      {/* Check if we should show the warning banner */}
+      {(accessError && !(kycStatus?.isComplete || kycStatus?.hasUnitCustomer || kycStatus?.unitCustomerId)) && (
         <div className="p-4 bg-yellow-50 border border-yellow-200 rounded-2xl flex justify-between items-center">
           <p className="text-sm text-yellow-800 font-medium">Unit account required. {accessError}</p>
           <Button variant="outline" onClick={() => navigate('/user', { state: { activeTab: 'kyc' } })} className="border-yellow-300">Review Setup</Button>
@@ -141,7 +178,7 @@ export default function Goals() {
         goalList={goalList} loading={loading}
         onOpenGoal={(goal) => { setSelectedGoal(goal); setIsGoalModalOpen(true); }}
         onEdit={handleEdit} onDelete={deleteGoal} onShowForm={() => setShowForm(true)}
-        accessError={accessError}
+        accessError={kycStatus?.isComplete || kycStatus?.hasUnitCustomer || kycStatus?.unitCustomerId ? null : accessError}
       />
 
 

@@ -372,7 +372,7 @@ export const SpendingVelocityChart = ({ transactions }) => {
 
     return (
         <div className="h-full flex flex-col gap-4">
-            <h3 className="text-lg font-bold text-slate-700 tracking-tight ml-4">Spending Velocity</h3>
+            <h3 className="text-lg font-bold text-slate-700 tracking-tight">Spending Velocity</h3>
             <div className="bg-slate-50 rounded-2xl border border-slate-200 p-2 relative hover:shadow-md transition-all duration-300">
                 <div className="h-[200px] w-full">
                     <Chart config={{ amount: { label: "Spending", color: "#3b82f6" }, baseline: { label: "Baseline", color: "#cbd5e1" } }} className="h-full w-full">
@@ -461,7 +461,7 @@ export const FixedVsDiscretionaryChart = ({ transactions }) => {
 
     return (
         <div className="h-full flex flex-col gap-4">
-            <h3 className="text-lg font-bold text-slate-700 tracking-tight ml-4">Discretionary vs Fixed Spend</h3>
+            <h3 className="text-lg font-bold text-slate-700 tracking-tight">Discretionary vs Fixed Spend</h3>
             <div className="bg-slate-50 rounded-2xl border border-slate-200 pt-6 pb-2 pl-2 pr-2 relative hover:shadow-md transition-all duration-300">
                 <div className="h-[250px] w-full">
                     <Chart config={{ fixed: { label: "Fixed", color: "#3b82f6" }, discretionary: { label: "Discretionary", color: "#f59e0b" } }} className="h-full w-full">
@@ -775,7 +775,7 @@ export const ScatterInsightsCard = ({ transactions }) => {
                     {viewMode === 'scatter' ? (
                         <div className="w-full h-[380px]">
                             <ResponsiveContainer width="100%" height="100%">
-                                <ScatterChart margin={{ top: 20, right: 45, bottom: 50, left: 35 }}>
+                                <ScatterChart margin={{ top: 28, right: 33, bottom: 50, left: 23 }}>
                                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
                                     <XAxis type="number" dataKey="x" name="Days Since" stroke="#94a3b8" fontSize={10} tick={{ fill: '#64748b' }}><Label value="Days since Transaction" offset={-25} position="insideBottom" className="text-[9px] font-black uppercase tracking-tighter fill-slate-400" /></XAxis>
                                     <YAxis type="number" dataKey="amount" name="Value" stroke="#94a3b8" fontSize={10} tickFormatter={(v) => `$${v}`} tick={{ fill: '#64748b' }}><Label value="Value ($)" angle={-90} position="insideLeft" offset={-10} className="text-[9px] font-black uppercase tracking-tighter fill-slate-400" /></YAxis>
@@ -796,7 +796,7 @@ export const ScatterInsightsCard = ({ transactions }) => {
                     )}
                 </CardContent>
             </Card>
-            <Dialog open={showReportBuilder} onOpenChange={setShowReportBuilder}><DialogContent className="sm:max-w-2xl p-0 overflow-hidden"><CustomReportBuilder transactions={transactions} onClose={() => setShowReportBuilder(false)} /></DialogContent></Dialog>
+            <Dialog open={showReportBuilder} onOpenChange={setShowReportBuilder}><DialogContent className="sm:max-w-2xl p-0"><CustomReportBuilder transactions={transactions} onClose={() => setShowReportBuilder(false)} /></DialogContent></Dialog>
             <Dialog open={showAllMerchantsModal} onOpenChange={setShowAllMerchantsModal}><DialogContent className="sm:max-w-3xl max-h-[85vh] overflow-hidden flex flex-col p-6"><DialogHeader><DialogTitle className="text-xl font-black text-slate-900">All Spending Locations</DialogTitle></DialogHeader><div className="flex-1 overflow-y-auto pr-2"><MerchantAnalysis transactions={transactions} standalone={true} /></div></DialogContent></Dialog>
         </div>
     );
@@ -811,13 +811,17 @@ export const TimeOfDaySpendDistribution = ({ transactions }) => {
         const grid = Array.from({ length: 7 }, () => Array.from({ length: 4 }, () => ({ value: 0, merchants: [] })));
         if (!transactions || transactions.length === 0) return { heatData: grid, maxIntensity: 1 };
 
-        const thirtyDaysAgo = new Date();
-        thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
+        const now = new Date();
+        const currentMonth = now.getMonth();
+        const currentYear = now.getFullYear();
 
         transactions.forEach(tx => {
             if (isCreditTransaction(tx)) return;
             const date = new Date(tx.createdAt || tx.posted_at || tx.date);
-            if (isNaN(date.getTime()) || date < thirtyDaysAgo) return;
+            if (isNaN(date.getTime())) return;
+
+            // Filter for current month and year only
+            if (date.getMonth() !== currentMonth || date.getFullYear() !== currentYear) return;
 
             const amount = Math.abs(Number(tx.amount || 0));
             const dayIdx = date.getDay();
@@ -851,7 +855,7 @@ export const TimeOfDaySpendDistribution = ({ transactions }) => {
 
     return (
         <div className="flex flex-col h-full">
-            <h3 className="text-lg font-bold text-slate-700 tracking-tight ml-4 mb-4">Monthly Activity Distribution</h3>
+            <h3 className="text-lg font-bold text-slate-700 tracking-tight mb-4">Monthly Spend Distribution</h3>
 
             <div className="bg-slate-50 rounded-2xl border border-slate-200 p-1.5 flex-1">
                 <div className="grid grid-cols-5 border-l border-t border-slate-200 rounded-lg overflow-hidden h-full">
@@ -912,12 +916,12 @@ export const AdvancedInsightsToggleCard = ({ transactions }) => {
                     <CardTitle className="text-xl font-bold text-slate-900 tracking-tight">
                         Advanced Trends
                     </CardTitle>
-                    <div className="flex bg-slate-100/80 backdrop-blur-sm p-1 rounded-xl border border-slate-200/50">
+                    <div className="flex bg-slate-100/80 backdrop-blur-sm p-0.5 rounded-xl border border-slate-200/50 ml-auto mr-[-8px]">
                         {['VELOCITY', 'SPLIT', 'TIME'].map((v) => (
                             <button
                                 key={v}
                                 onClick={() => setView(v.toLowerCase())}
-                                className={`px-2.5 py-1 rounded-lg text-[9px] font-black tracking-tight transition-all uppercase ${view === v.toLowerCase() ? 'bg-white text-slate-900 shadow-sm border border-slate-200/50' : 'text-slate-400 hover:text-slate-600'}`}
+                                className={`px-2 py-0.5 rounded-lg text-[8px] font-black tracking-tight transition-all uppercase ${view === v.toLowerCase() ? 'bg-white text-slate-900 shadow-sm border border-slate-200/50' : 'text-slate-400 hover:text-slate-600'}`}
                             >
                                 {v}
                             </button>

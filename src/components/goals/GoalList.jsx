@@ -17,7 +17,8 @@ export const GoalList = ({ goalList, loading, onOpenGoal, onEdit, onDelete, onSh
                 <p className="text-slate-500 mb-4 font-medium text-sm">Get started by creating your first savings goal.</p>
                 <Button
                     onClick={onShowForm}
-                    className="bg-slate-900 text-white hover:bg-slate-800 rounded-xl px-6 font-bold uppercase tracking-wide text-xs"
+                    variant="outline"
+                    className="bg-white text-gray-800 border-gray-300 hover:bg-gray-50 rounded-lg px-6 font-medium text-xs"
                     disabled={Boolean(accessError)}
                 >
                     <Plus className="w-3 h-3 mr-2" />

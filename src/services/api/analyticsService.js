@@ -88,6 +88,17 @@ export class AnalyticsService {
 		console.log('✅ AnalyticsService.getRefundsSummary - Response:', response.data);
 		return response;
 	}
+
+	// Income Breakdown
+	static async getIncomeBreakdown(params = { period: 'monthly' }) {
+		const query = new URLSearchParams({
+			period: params.period || 'monthly'
+		}).toString();
+		console.log('🚀 AnalyticsService.getIncomeBreakdown - Calling real backend:', `/analytics/income-breakdown?${query}`);
+		const response = await apiClient.get(`/analytics/income-breakdown?${query}`);
+		console.log('✅ AnalyticsService.getIncomeBreakdown - Response:', response.data);
+		return response;
+	}
 }
 
 

@@ -7,7 +7,7 @@ import { usePlaidBills } from "../hooks/bills/usePlaidBills";
 import { useBillPaymentLogic } from "../hooks/bills/useBillPaymentLogic";
 import { useAuth } from "../services/auth/AuthContext";
 import { toast } from "react-hot-toast";
-import { format } from "date-fns";
+import { format, isAfter, isBefore, isSameDay, endOfMonth, parseISO, startOfDay, isValid } from "date-fns";
 
 // Components
 import PageWrapper from "../components/layout/PageWrapper";
@@ -120,7 +120,7 @@ function Bills() {
   const [editFormLoading, setEditFormLoading] = useState(false);
   const [aiDetectionResults, setAiDetectionResults] = useState(null);
   const [aiDetectionParams, setAiDetectionParams] = useState({
-    lookbackMonths: 3,
+    lookbackMonths: 6,
     minOccurrences: 2,
     confidenceThreshold: 70
   });
@@ -170,7 +170,7 @@ function Bills() {
     tomorrow.setDate(tomorrow.getDate() + 1);
 
     if (dueDate < today) return 'overdue';
-    if (dueDate <= tomorrow) return 'due_soon';
+    if (dueDate <= tomorrow) return 'pending';
 
     return 'pending';
   }, [recentTransactions]); // dependency on checkBillPaymentStatus closure
@@ -449,14 +449,48 @@ function Bills() {
     try {
       const response = await BillService.detectBills(aiDetectionParams);
       if (response.data) {
-        setAiDetectionResults(response.data);
+        let patterns = response.data.patterns || [];
+
+        // Filter logic:
+        // Show only bills which are after today's date or today for the current month
+        // 1. Get current date (start of day)
+        // 2. Get end of current month
+        // 3. Filter patterns where next_due_date represents a date >= today AND <= end of month
+
+        const now = startOfDay(new Date());
+        const endOfMonthDate = endOfMonth(now);
+
+
+        const filteredPatterns = patterns.filter(pattern => {
+          const dueDateStr = pattern.aiAnalysis?.next_due_date || pattern.next_due_date;
+          if (!dueDateStr || dueDateStr === 'N/A' || dueDateStr === 'unknown') return false;
+
+          const dueDate = parseISO(dueDateStr);
+          if (!isValid(dueDate)) return false;
+
+          // Check if due date is >= today AND <= end of month
+          // Note: isAfter returns false if dates are equal, so we check >= manually or use isSameDay
+          const isFutureOrToday = isAfter(dueDate, now) || isSameDay(dueDate, now);
+          const isWithinCurrentMonth = isBefore(dueDate, endOfMonthDate) || isSameDay(dueDate, endOfMonthDate);
+
+          return isFutureOrToday && isWithinCurrentMonth;
+        });
+
+        if (filteredPatterns.length > 0) {
+          toast.success(`Found ${filteredPatterns.length} potential bills.`);
+          setAiDetectionResults({
+            ...response.data,
+            patterns: filteredPatterns,
+            detected: filteredPatterns.length
+          });
+        } else {
+          toast.success("No new bills detected in the current period.");
+          setAiDetectionResults(null);
+        }
       }
     } catch (error) {
       console.error("AI Scan failed:", error);
       toast.error("Failed to run AI scan. Please try again.");
-      // Close modal on error if no previous results, or keep open? 
-      // Better to keep open so user isn't jarred, maybe show error state inside modal?
-      // For now, let's just toast and maybe stop loading.
     } finally {
       setAiScanLoading(false);
     }
@@ -467,11 +501,12 @@ function Bills() {
   // -------------------------------------------------------------------------
   return (
     <PageWrapper wrapperClassName="bg-[#F5F5FA] px-6 pt-3 pb-4" contentClassName="space-y-4">
-      <div className="space-y-4 pb-8">
+      <div className="space-y-6 pb-8">
         <BillsHeader
+          isScanning={aiScanLoading}
           filterStatus={filterStatus}
           setFilterStatus={setFilterStatus}
-          onScanClick={() => setShowAiDetectionModal(true)}
+          onScanClick={handleRunAiDetection}
           onAddClick={() => setShowAddForm(true)}
           onAutopayClick={() => setShowAutopayModal(true)}
         />

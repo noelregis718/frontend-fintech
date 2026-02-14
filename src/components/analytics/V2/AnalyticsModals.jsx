@@ -1,8 +1,8 @@
 import React, { useState, useMemo } from "react";
 import { format } from "date-fns";
 import { motion } from "framer-motion";
-import jsPDF from "jspdf";
-import "jspdf-autotable";
+import { jsPDF } from "jspdf";
+import autoTable from "jspdf-autotable";
 import {
     FileDown,
     X,
@@ -219,7 +219,7 @@ export const CustomReportBuilder = ({ transactions, onClose }) => {
                 (String(tx.type || "").toLowerCase() === "income" ? "Income" : "Expense")
             ]);
 
-            (doc).autoTable({
+            autoTable(doc, {
                 startY: y,
                 head: [["Date", "Merchant", "Category", "Amount", "Type"]],
                 body: tableData,
@@ -234,11 +234,10 @@ export const CustomReportBuilder = ({ transactions, onClose }) => {
     };
 
     return (
-        <div className="relative rounded-2xl h-full overflow-hidden bg-white border border-slate-200 shadow-xl">
+        <div className="relative rounded-2xl h-full bg-white border border-slate-200 shadow-xl">
             <Card className="bg-transparent border-0">
                 <CardHeader className="flex flex-row items-center justify-between pb-4">
                     <CardTitle className="flex items-center gap-2 text-lg font-bold"><FileDown className="w-5 h-5" />Custom Report Builder</CardTitle>
-                    <Button variant="ghost" size="icon" onClick={onClose}><X className="w-4 h-4" /></Button>
                 </CardHeader>
                 <CardContent className="space-y-4">
                     <div>

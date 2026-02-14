@@ -1,6 +1,6 @@
 import apiClient from './apiClient';
 
-class UserService {
+export class UserService {
   /**
    * Update user profile
    * @param {Object} profileData - User profile data to update

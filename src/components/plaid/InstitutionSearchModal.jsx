@@ -154,9 +154,7 @@ export default function InstitutionSearchModal({ isOpen, onClose }) {
                         <Card className="border-l-4 border-l-blue-500 hover:shadow-md transition-shadow">
                           <CardContent className="p-4">
                             <div className="flex items-start gap-3">
-                              <div className="p-2 bg-blue-100 rounded-lg flex-shrink-0">
-                                <Building2 className="w-5 h-5 text-blue-600" />
-                              </div>
+
 
                               <div className="flex-1 min-w-0">
                                 <div className="flex items-start justify-between mb-3">

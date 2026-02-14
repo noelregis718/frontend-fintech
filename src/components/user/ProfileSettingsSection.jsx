@@ -193,7 +193,7 @@ const ProfileSettingsSection = ({
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                                         {[
                                             { value: 'vacation', label: 'Vacation' },
-                                            { value: 'house', label: 'House' },
+                                            { value: 'home_purchase', label: 'Home Purchase' },
                                             { value: 'retirement', label: 'Retirement' },
                                             { value: 'education', label: 'Education' },
                                             { value: 'emergency', label: 'Emergency Fund' },
@@ -231,7 +231,8 @@ const ProfileSettingsSection = ({
                                                 // Map JSON values to readable text
                                                 const goalMap = {
                                                     'vacation': 'Vacation',
-                                                    'house': 'House',
+                                                    'house': 'Home Purchase',
+                                                    'home_purchase': 'Home Purchase',
                                                     'retirement': 'Retirement',
                                                     'education': 'Education',
                                                     'emergency': 'Emergency Fund',
@@ -262,7 +263,7 @@ const ProfileSettingsSection = ({
                         <div className="space-y-4 min-w-0">
                             <h3 className="text-[15.5px] font-bold text-gray-900 border-b border-gray-200 pb-2">Personal Information</h3>
 
-                            <div>
+                            <div className="space-y-4">
                                 <div>
                                     <label className="block text-base font-medium text-gray-700 mb-1">First Name</label>
                                     {isEditingProfile ? (
@@ -434,10 +435,7 @@ const ProfileSettingsSection = ({
                                     )}
                                 </div>
 
-                                <div>
-                                    <label className="block text-base font-medium text-gray-700 mb-1">Account Created</label>
-                                    <p className="text-gray-900">{profileData.createdAt ? new Date(profileData.createdAt).toLocaleDateString() : 'Not set'}</p>
-                                </div>
+
                             </div>
                         </div>
                     </div>

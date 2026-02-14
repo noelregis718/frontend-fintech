@@ -154,7 +154,7 @@ const KycSection = ({
                                     <div className="p-3 bg-slate-50 border border-slate-200 rounded-lg shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300">
                                         <label className="block text-base font-medium text-gray-700 mb-1">Unit Customer</label>
                                         <p className="text-gray-900 flex items-center justify-between">
-                                            {kycStatus.hasUnitCustomer ? (
+                                            {(kycStatus.hasUnitCustomer || kycStatus.unitCustomerId || kycStatus.isComplete) ? (
                                                 <span className="text-green-600 font-semibold">✓ Linked</span>
                                             ) : (
                                                 <>

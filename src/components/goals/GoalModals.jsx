@@ -141,7 +141,7 @@ export const GoalFormModal = ({ showForm, editingGoal, formData, setFormData, fo
                         </div>
                         <div className="md:col-span-2 flex gap-3 pt-4">
                             <Button type="button" variant="outline" onClick={onReset} className="flex-1 h-11 font-bold">Cancel</Button>
-                            <Button type="submit" className="flex-1 h-11 font-bold bg-slate-900 text-white hover:bg-slate-800">
+                            <Button type="submit" variant="secondary" className="flex-1 h-11 font-bold bg-gray-200 text-gray-900">
                                 {editingGoal ? 'Update Goal' : 'Create Goal'}
                             </Button>
                         </div>

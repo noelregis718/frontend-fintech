@@ -325,7 +325,7 @@ const ReceiptUploader = ({ onUploadSuccess }) => {
                             </div>
 
                             <div className="flex items-center gap-4">
-                                <Button onClick={extractData} disabled={isProcessing || !selectedFile} className="bg-slate-900 text-white font-black uppercase text-[10px] tracking-widest transition-all shadow-lg active:scale-95">
+                                <Button onClick={extractData} disabled={isProcessing || !selectedFile} variant="secondary" className="bg-gray-200 text-gray-900">
                                     {isProcessing ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : null}
                                     {isProcessing ? 'Processing' : 'Extract Data'}
                                 </Button>

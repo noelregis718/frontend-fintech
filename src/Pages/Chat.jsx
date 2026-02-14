@@ -220,57 +220,61 @@ export default function Chat() {
                 animate={{ width: 340, opacity: 1 }}
                 exit={{ width: 0, opacity: 0 }}
                 transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-                className="border-r border-slate-100 flex flex-col bg-slate-50/30 overflow-hidden shrink-0"
+                className="border-r border-slate-100 flex flex-col bg-slate-50/30 overflow-hidden shrink-0 w-[340px] max-w-[340px]"
               >
                 {/* App Header (Moved to Sidebar) */}
                 <div className="h-[92px] pl-[18px] pr-6 flex items-center justify-between border-b border-slate-100 bg-white shrink-0">
-                  <h1 className="text-xl font-semibold text-[#334155] tracking-tight">AI Financial Advisor</h1>
+                  <h1 className="text-xl font-semibold text-[#334155] tracking-tight truncate">AI Financial Advisor</h1>
                   <button
                     onClick={() => setIsSidebarVisible(false)}
-                    className="w-10 h-10 flex items-center justify-center rounded-xl bg-slate-50 text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-all border border-slate-200/50"
+                    className="w-10 h-10 flex items-center justify-center rounded-xl bg-slate-50 text-slate-500 hover:text-slate-700 hover:bg-slate-100 transition-all border border-slate-200/50 shrink-0"
                   >
                     <ChevronLeft className="w-5 h-5" />
                   </button>
                 </div>
 
                 {/* Conversations Header */}
-                <div className="bg-[#EFF2F6] pl-[18px] pr-6 py-5 border-b border-slate-100">
-                  <div className="">
-                    <h2 className="text-[16px] font-semibold text-slate-600">Conversations</h2>
-                    <p className="text-[14px] font-medium text-slate-400 mt-0.5">{history.conversations.length} conversations</p>
+                <div className="bg-[#EFF2F6] pl-[18px] pr-6 py-5 border-b border-slate-100 shrink-0">
+                  <div className="min-w-0">
+                    <h2 className="text-[16px] font-semibold text-slate-600 truncate">Conversations</h2>
+                    <p className="text-[14px] font-medium text-slate-400 mt-0.5 truncate">{history.conversations.length} conversations</p>
                   </div>
                 </div>
 
-                <ScrollArea className="flex-1">
-                  <div className="border-b border-gray-300">
+                <ScrollArea className="flex-1 w-full overflow-x-hidden">
+                  <div className="w-full border-b border-gray-200">
                     {conversationGroups.map(([groupName, items]) => (
-                      <div key={groupName} className="divide-y divide-gray-300">
+                      <div key={groupName} className="divide-y divide-gray-200 w-full overflow-hidden">
                         {items.map((conv) => (
                           <button
                             key={conv.id}
                             onClick={() => history.handleConversationSelect(conv, messages.setMessages)}
-                            className={`w-full text-left py-2.5 px-4 transition-all group relative border-l-2 ${history.currentChatId === conv.id
+                            className={`w-full text-left py-3 px-4 transition-all group relative border-l-2 flex flex-col min-w-0 ${history.currentChatId === conv.id
                               ? 'bg-[#E8EBF4] border-indigo-600'
                               : 'bg-white hover:bg-slate-50 border-transparent'
                               }`}
                           >
-                            {/* Title */}
-                            <div className="flex justify-between items-start mb-0.5">
-                              <span className={`text-[14px] font-bold tracking-tight ${history.currentChatId === conv.id ? 'text-[#0F172A]' : 'text-[#1E293B]'}`}>
-                                {conv.title || 'Untitled Session'}
-                              </span>
-                            </div>
+                            <div className="w-full min-w-0 max-w-full flex flex-col pointer-events-none">
+                              {/* Title Wrapper */}
+                              <div className="w-full min-w-0 flex items-center justify-between mb-0.5">
+                                <span className={`text-[14px] font-bold tracking-tight truncate block pr-2 ${history.currentChatId === conv.id ? 'text-[#0F172A]' : 'text-[#1E293B]'}`}>
+                                  {conv.title || 'Untitled Session'}
+                                </span>
+                              </div>
 
-                            {/* Preview */}
-                            <p className={`text-[12px] line-clamp-2 leading-relaxed mb-1.5 font-medium ${history.currentChatId === conv.id ? 'text-[#475569]' : 'text-[#64748B]'}`}>
-                              {conv.lastMessage?.message || "No messages yet"}
-                            </p>
+                              {/* Preview Wrapper */}
+                              <div className="w-full min-w-0 mb-1.5">
+                                <p className={`text-[12px] line-clamp-2 leading-relaxed font-medium pointer-events-none ${history.currentChatId === conv.id ? 'text-[#475569]' : 'text-[#64748B]'}`}>
+                                  {conv.lastMessage?.message || "No messages yet"}
+                                </p>
+                              </div>
 
-                            {/* Metadata */}
-                            <div className="flex items-center gap-1.5 text-[12px] font-bold text-[#94A3B8]">
-                              <span>{conv.messageCount || 0} messages</span>
-                              <span className="w-1 h-1 rounded-full bg-current opacity-40"></span>
-                              <span>{new Date(conv.updatedAt || conv.createdAt).toLocaleDateString()}</span>
+                              {/* Metadata Wrapper */}
+                              <div className="flex items-center gap-1.5 text-[11px] font-bold text-[#94A3B8] w-full min-w-0">
+                                <span className="truncate shrink">{conv.messageCount || 0} messages</span>
+                                <span className="w-1 h-1 rounded-full bg-current opacity-30 shrink-0"></span>
+                                <span className="truncate shrink">{new Date(conv.updatedAt || conv.createdAt).toLocaleDateString()}</span>
+                              </div>
                             </div>
                           </button>
                         ))}

@@ -150,7 +150,7 @@ const AddBillModal = ({
                             >
                                 Cancel
                             </Button>
-                            <Button type="submit" className="flex-1">
+                            <Button type="submit" variant="secondary" className="flex-1 bg-gray-200 text-gray-900">
                                 Add Bill
                             </Button>
                         </div>

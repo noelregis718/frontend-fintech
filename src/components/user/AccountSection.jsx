@@ -10,7 +10,7 @@ const AccountSection = ({
         <div className="space-y-6">
             {/* Subscription Details */}
             <div
-                className="rounded-[24px] relative overflow-hidden p-6"
+                className="rounded-xl relative overflow-hidden p-6"
                 style={{
                     backgroundColor: 'rgba(255, 255, 255, 0.5)',
                     backdropFilter: 'blur(10px)',
@@ -111,7 +111,7 @@ const AccountSection = ({
 
             {/* Account Actions */}
             <div
-                className="rounded-[24px] relative overflow-hidden p-6"
+                className="rounded-xl relative overflow-hidden p-6"
                 style={{
                     backgroundColor: 'rgba(255, 255, 255, 0.5)',
                     backdropFilter: 'blur(10px)',
@@ -128,7 +128,7 @@ const AccountSection = ({
                     <button
                         onClick={handleLogout}
                         disabled={isLoggingOut}
-                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-gradient-to-r from-slate-600 to-slate-700 text-white rounded-xl hover:from-slate-700 hover:to-slate-800 transition-all shadow-sm hover:shadow-md text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-gradient-to-r from-purple-600 to-purple-800 text-white rounded-xl hover:from-purple-700 hover:to-purple-900 transition-all shadow-lg hover:shadow-xl text-sm font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         <LogOut className="w-4 h-4" />
                         {isLoggingOut ? 'Logging out...' : 'Logout'}

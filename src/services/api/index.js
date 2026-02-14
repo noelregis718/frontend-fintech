@@ -11,5 +11,6 @@ export { CashFlowService } from './cashFlowService';
 export { AnalyticsService } from './analyticsService';
 export { InsightsService } from './insightsService';
 export { SystemService } from './systemService';
+export { default as NotificationService } from './notificationService';
 
 

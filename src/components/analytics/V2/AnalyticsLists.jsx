@@ -14,6 +14,13 @@ export const SpendingHabitsContainer = ({ transactions, habitsData }) => {
     const habits = useMemo(() => {
         if (!habitsData || habitsData.length === 0) return [];
 
+        const sanitizeTitle = (title) => {
+            if (!title) return "Spending Pattern";
+            // Remove "null" (case insensitive) and clean up spaces
+            let sanitized = title.replace(/\s*null\s*/gi, ' ').replace(/\s+/g, ' ').trim();
+            return sanitized || "Spending Pattern";
+        };
+
         const defaultColors = [
             { color: "bg-orange-100 text-orange-600", accent: "text-orange-500" },
             { color: "bg-blue-100 text-blue-600", accent: "text-blue-500" },
@@ -25,6 +32,7 @@ export const SpendingHabitsContainer = ({ transactions, habitsData }) => {
 
         return habitsData.map((h, i) => ({
             ...h,
+            title: sanitizeTitle(h.title),
             timeframe: h.peakTime || "Various",
             impactValue: h.percentageOfCategory !== undefined ? h.percentageOfCategory : 0,
             color: defaultColors[i % defaultColors.length].color,
@@ -47,29 +55,26 @@ export const SpendingHabitsContainer = ({ transactions, habitsData }) => {
 
     return (
         <div className="relative rounded-2xl h-full overflow-hidden border border-slate-200 shadow-xl flex flex-col xl:flex-row bg-white">
-            <div className="xl:w-[300px] flex flex-col border-r border-slate-100 relative z-10 shrink-0">
-                <div className="p-3 pl-5 pb-1"><h3 className="text-[14px] font-black text-slate-900 uppercase tracking-wider">Spending Habits</h3></div>
-                <div className="p-2.5 pt-1.5 space-y-2 flex-1 overflow-y-auto custom-scrollbar">
+            <div className="xl:w-[420px] flex flex-col border-r border-slate-100 relative z-10 shrink-0">
+                <div className="pt-6 pl-5 pb-4"><h3 className="text-lg font-bold text-slate-900 tracking-tight">Spending Habits</h3></div>
+                <div className="p-3 pt-4 space-y-3 flex-1 overflow-y-auto custom-scrollbar">
                     {habits.map((habit) => (
                         <button
                             key={habit.id}
                             onClick={() => setSelectedHabitId(habit.id)}
-                            className={`w-full text-left p-2.5 rounded-xl transition-all border ${selectedHabit?.id === habit.id ? 'bg-white shadow-md border-slate-200 translate-x-1 ring-2 ring-slate-50' : 'bg-white/60 border-transparent hover:bg-slate-50 shadow-sm'}`}
+                            className={`w-full text-left p-4 rounded-xl transition-all border ${selectedHabit?.id === habit.id ? 'bg-slate-50 shadow-md border-slate-400 ring-4 ring-slate-100 translate-x-1 z-10 relative' : 'bg-slate-50 border-slate-100 hover:bg-slate-50 hover:border-slate-200 shadow-sm'}`}
                         >
-                            <div className="flex items-start gap-2.5">
-                                <div className="w-8 h-8 flex items-center justify-center text-xl shrink-0">
-                                    {habit.icon || "📊"}
-                                </div>
+                            <div className="flex items-start">
                                 <div className="flex-1 min-w-0">
-                                    <h4 className="font-black text-[14px] text-slate-900 leading-[1.1] mb-1">{habit.title}</h4>
-                                    <div className="flex items-center gap-x-1.5 text-[10px] mb-1.5">
+                                    <h4 className="font-bold text-[16px] text-slate-900 leading-tight mb-1 truncate">{habit.title}</h4>
+                                    <div className="flex items-center gap-x-1.5 text-[11px] mb-1">
                                         <span className="font-bold text-slate-500">{habit.count} {habit.countLabel}</span>
                                         <div className="w-1 h-1 rounded-full bg-slate-200" />
                                         <span className="font-black text-slate-900">${Math.round(Number(habit.total)).toLocaleString()}</span>
                                     </div>
                                     <div className="flex items-center justify-between">
-                                        <div className="text-[8px] text-slate-400 font-bold uppercase tracking-wider">{habit.timeframe}</div>
-                                        <span className={`text-[9px] font-black uppercase ${habit.trend > 0 ? 'text-rose-600' : 'text-slate-400'}`}>
+                                        <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">{habit.timeframe}</div>
+                                        <span className={`text-[10px] font-black uppercase ${habit.trend > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
                                             {habit.trendDisplay}
                                         </span>
                                     </div>
@@ -77,107 +82,124 @@ export const SpendingHabitsContainer = ({ transactions, habitsData }) => {
                             </div>
                         </button>
                     ))}
-                    <div className="pt-2 flex justify-center pb-1">
-                        <Button variant="outline" className="h-7 text-slate-900 font-bold text-[9px] uppercase px-4 rounded-lg shadow-sm border-slate-200 hover:bg-slate-50 transition-all group flex items-center gap-1">
-                            Expand Analysis <ChevronRight className="w-3 h-3 group-hover:translate-x-0.5" />
-                        </Button>
-                    </div>
+                    {habits.length > 5 && (
+                        <div className="pt-2 flex justify-center pb-1">
+                            <Button variant="outline" className="h-7 text-slate-900 font-bold text-[9px] uppercase px-4 rounded-lg shadow-sm border-slate-200 hover:bg-slate-50 transition-all group flex items-center gap-1">
+                                Expand Analysis <ChevronRight className="w-3 h-3 group-hover:translate-x-0.5" />
+                            </Button>
+                        </div>
+                    )}
                 </div>
             </div>
 
-            <div className="flex-1 flex flex-col bg-slate-50/20 p-5 relative z-10">
-                <div className="flex flex-col items-start mb-6 w-full">
-                    <div className="flex items-center gap-4 w-full">
-                        <div className="w-14 h-14 flex items-center justify-center text-4xl shrink-0">
-                            {selectedHabit.icon || "📊"}
-                        </div>
-                        <div className="flex-1 min-w-0">
-                            <h2 className="text-xl font-black text-slate-900 mb-1 leading-tight">{selectedHabit.title}</h2>
-                            <div className="flex items-center gap-3 text-[9px] font-black text-slate-400 uppercase tracking-widest">
-                                <span className="flex items-center gap-1"><div className="w-1 h-1 rounded-full bg-slate-300" />{selectedHabit.count} {selectedHabit.countLabel}</span>
-                                <span className="flex items-center gap-1"><div className="w-1 h-1 rounded-full bg-slate-300" />${Math.round(Number(selectedHabit.total)).toLocaleString()} spent</span>
-                                <span className="flex items-center gap-1 text-rose-500 font-black"><div className="w-1 h-1 rounded-full bg-rose-500" />{selectedHabit.trendDisplay}</span>
-                            </div>
-                        </div>
+            <div className="flex-1 flex flex-col bg-slate-50/20 p-4 relative z-10">
+                <div className="flex flex-col items-center mb-4 w-full text-center">
+                    <div className="flex items-center gap-2 mb-1.5">
+                        <span className="text-xl">{selectedHabit.icon}</span>
+                        <h2 className="text-lg font-bold text-slate-900 leading-tight">{selectedHabit.title}</h2>
                     </div>
+
+                    <div className="w-full h-px bg-slate-100 mb-1.5" />
+
+                    <div className="flex items-center justify-center gap-2 text-[9px] font-bold text-slate-500 uppercase tracking-wider">
+                        <span>{selectedHabit.count} {selectedHabit.countLabel} this month</span>
+                        <span className="text-slate-300">•</span>
+                        <span>${Math.round(Number(selectedHabit.total)).toLocaleString()} total</span>
+                        <span className="text-slate-300">•</span>
+                        <span className={selectedHabit.trend > 0 ? "text-orange-500" : "text-emerald-500"}>
+                            {selectedHabit.trendDisplay} vs usual
+                        </span>
+                    </div>
+
+                    <div className="w-full h-px bg-slate-100 mt-1.5 mb-6" />
                 </div>
 
-                <div className="flex-1 flex flex-col justify-center gap-6 py-2">
-                    <div className="relative h-28 bg-white/50 rounded-2xl border border-white p-4 shadow-sm overflow-hidden">
-                        <svg className="absolute inset-x-0 top-4 bottom-6 w-full h-full p-1 overflow-visible" preserveAspectRatio="none">
-                            <defs>
-                                <linearGradient id="habitLineGradient" x1="0" y1="0" x2="0" y2="1">
-                                    <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.2} />
-                                    <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
-                                </linearGradient>
-                            </defs>
+                <div className="flex-1 flex flex-col justify-center w-full px-2">
+                    {/* Sparkline with dots */}
+                    <div className="relative h-20 w-full mb-8">
+                        <svg className="w-full h-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none">
                             {(() => {
-                                const intensity = selectedHabit.dailyIntensity || Array(24).fill(0);
+                                const intensity = selectedHabit.dailyIntensity || Array(20).fill(20 + Math.random() * 30);
                                 const points = intensity.map((val, i) => ({
-                                    x: (i / 23) * 100,
-                                    y: 80 - (val / 100) * 70
+                                    x: (i / (intensity.length - 1)) * 100,
+                                    y: 80 - (val / 100) * 60
                                 }));
                                 const pathD = `M ${points.map(p => `${p.x} ${p.y}`).join(' L ')}`;
-                                const areaD = `${pathD} L 100 100 L 0 100 Z`;
                                 return (
                                     <>
-                                        <path d={areaD} fill="url(#habitLineGradient)" opacity="0.5" />
                                         <path
                                             d={pathD}
                                             fill="none"
-                                            stroke="#3b82f6"
-                                            strokeWidth="2.5"
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
+                                            stroke="#e2e8f0"
+                                            strokeWidth="1.5"
                                         />
+                                        {points.map((p, i) => (
+                                            <circle
+                                                key={i}
+                                                cx={p.x}
+                                                cy={p.y}
+                                                r="1.2"
+                                                fill="white"
+                                                stroke="#cbd5e1"
+                                                strokeWidth="0.8"
+                                                className={i === 12 ? "fill-orange-400 stroke-orange-200 r-[2]" : ""}
+                                            />
+                                        ))}
                                     </>
                                 );
                             })()}
                         </svg>
-                        <div className="absolute bottom-2 left-5 right-5 flex justify-between text-[8px] font-black text-slate-400 uppercase tracking-widest">
-                            <span>Morning Activity</span>
-                            <span>Evening Peak</span>
+                        <div className="flex justify-between mt-1 text-[8px] font-bold text-slate-400 uppercase tracking-widest px-1">
+                            <span>Jan</span>
+                            <span>12 AM</span>
                         </div>
                     </div>
 
-                    <div className="w-full">
-                        <div className="flex justify-between gap-1.5 h-16 items-end mb-3">
-                            {[...Array(24)].map((_, i) => {
-                                const isPeak = (selectedHabit.id === 'late_night_food' && i >= 18 && i <= 22) || (selectedHabit.id === 'subscription_pattern' && i === 7) || (i > 8 && i < 14);
+                    {/* Peak Times Heatmap Bar */}
+                    <div className="w-full mb-8">
+                        <div className="flex items-center gap-3 mb-4">
+                            <div className="flex-1 h-px bg-slate-100" />
+                            <span className="text-[9px] font-bold text-slate-400 uppercase tracking-widest whitespace-nowrap">Peak Times</span>
+                            <div className="flex-1 h-px bg-slate-100" />
+                        </div>
+
+                        <div className="flex gap-1 h-8 w-full mb-3">
+                            {[...Array(15)].map((_, i) => {
+                                const intensityArr = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 0.9, 1, 0.8, 0.6, 0.4, 0.3, 0.2, 0.1];
+                                const opacity = intensityArr[i] || 0.1;
                                 return (
                                     <div
                                         key={i}
-                                        className={`flex-1 rounded-sm transition-all duration-500 ${isPeak ? 'shadow-md shadow-orange-100' : 'opacity-40'}`}
+                                        className="flex-1 rounded-sm shadow-sm border border-black/5"
                                         style={{
-                                            height: `${15 + (isPeak ? 85 : 5 + Math.random() * 20)}%`,
-                                            backgroundColor: isPeak ? '#f97316' : '#94a3b8'
+                                            backgroundColor: `rgba(${selectedHabit.id === 'late_night_food' ? '249, 115, 22' : '59, 130, 246'}, ${opacity * 0.6})`
                                         }}
                                     />
                                 );
                             })}
                         </div>
-                        <div className="flex justify-between items-center text-[8px] font-black text-slate-400 px-1 uppercase tracking-widest">
-                            <span>00:00</span>
-                            <span className="text-orange-500 font-black px-2 py-0.5 bg-orange-50 rounded-full border border-orange-100/30">
-                                Peak: {selectedHabit.timeframe}
-                            </span>
-                            <span>23:59</span>
+
+                        <div className="flex justify-between text-[9px] font-bold text-slate-400 px-1 uppercase tracking-widest">
+                            <span>6 PM</span>
+                            <span>9 PM</span>
+                            <span>12 AM</span>
                         </div>
+                    </div>
+
+                    {/* Impact phrasing */}
+                    <div className="w-full h-px bg-slate-100 mb-4" />
+                    <div className="text-center px-4">
+                        <p className="text-[11px] text-slate-600 font-medium leading-tight">
+                            This habit made up <span className="text-slate-900 font-bold">{selectedHabit.impactValue}%</span> of your discretionary spending this month.
+                        </p>
                     </div>
                 </div>
 
-                <div className="pt-5 border-t border-slate-100 w-full mt-auto">
-                    <div className="flex items-center gap-4 p-4 bg-white shadow-sm rounded-2xl border border-slate-100">
-                        <div className="w-12 h-12 rounded-xl bg-slate-900 flex items-center justify-center text-white shadow-lg shrink-0">
-                            <span className="text-lg font-black">{selectedHabit.impactValue}%</span>
-                        </div>
-                        <div className="flex-1">
-                            <h4 className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mb-0.5">Impact Analysis</h4>
-                            <p className="text-[12px] text-slate-700 font-bold leading-tight">
-                                This represents <span className="text-slate-900 font-black underline decoration-orange-400 decoration-2 underline-offset-2">{selectedHabit.impact}</span> leverage within its category.
-                            </p>
-                        </div>
-                    </div>
+                {/* Pagination Dots */}
+                <div className="flex justify-center gap-1.5 mt-auto pt-4">
+                    {[...Array(4)].map((_, i) => (
+                        <div key={i} className={`w-1.5 h-1.5 rounded-full ${i === 2 ? 'bg-slate-400' : 'bg-slate-200'}`} />
+                    ))}
                 </div>
             </div>
         </div>
@@ -206,14 +228,14 @@ export const TopMerchantsList = ({ transactions, timeRange, setTimeRange, onView
 
     return (
         <div className="flex flex-col h-full">
-            <div className="flex items-center justify-between mb-4 px-6 mt-2">
+            <div className="flex items-center justify-between mb-6 px-2 mt-4">
                 <div className="inline-flex rounded-lg bg-slate-100/80 p-1 scale-90 origin-left">
                     <button onClick={() => setTimeRange("30d")} className={`px-3 py-1 text-[10px] font-bold rounded-md ${timeRange === "30d" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}>30 DAYS</button>
                     <button onClick={() => setTimeRange("7d")} className={`px-3 py-1 text-[10px] font-bold rounded-md ${timeRange === "7d" ? "bg-white text-slate-900 shadow-sm" : "text-slate-500"}`}>7 DAYS</button>
                 </div>
                 <Button variant="ghost" size="sm" onClick={onViewAll} className="text-[10px] uppercase font-bold text-purple-600 h-7 px-2">View All</Button>
             </div>
-            <div className="flex-1 overflow-y-auto px-6 custom-scrollbar">
+            <div className="flex-1 overflow-y-auto px-2 custom-scrollbar">
                 {barChartData.length === 0 ? <div className="flex h-40 items-center justify-center text-xs text-slate-400">No data available</div> : (
                     <div className="space-y-4">
                         {barChartData.map((m, i) => (

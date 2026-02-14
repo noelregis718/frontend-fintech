@@ -48,7 +48,8 @@ const BillsHeader = ({
                         </Button>
                         <Button
                             onClick={onAddClick}
-                            className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white"
+                            variant="outline"
+                            className="bg-white text-gray-800 border-gray-300 hover:bg-gray-50"
                         >
                             <Plus className="w-4 h-4 mr-2" />
                             Add Bill

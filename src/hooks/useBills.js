@@ -46,19 +46,19 @@ export function useBills(initialParams = {}, isAuthenticated = false) {
 			vendor: bill.vendor || bill.merchant,
 			vendorLogoUrl: bill.vendorLogoUrl,
 			amount: typeof bill.amount === 'string' ? parseFloat(bill.amount) : bill.amount,
-			dueDate: bill.dueDate,
+			dueDate: bill.dueDate || bill.due_date,
 			category: bill.category || 'utilities',
 			frequency: bill.frequency || bill.recurringFrequency || 'monthly',
 			autopayEnabled: bill.autopayEnabled ?? false,
 			status: bill.status || 'pending',
-			lastPaidDate: bill.lastPaidDate || null,
-			lastPaidAmount: bill.lastPaidAmount || null,
-			notificationDaysBefore: bill.notificationDaysBefore || null,
-			lateFeeAmount: bill.lateFeeAmount || null,
+			lastPaidDate: bill.lastPaidDate || bill.last_paid_date || null,
+			lastPaidAmount: bill.lastPaidAmount || bill.last_paid_amount || null,
+			notificationDaysBefore: bill.notificationDaysBefore || bill.notification_days_before || bill.notifications_days_before || null,
+			lateFeeAmount: bill.lateFeeAmount || bill.late_fee_amount || null,
 			notes: bill.notes || null,
-			createdAt: bill.createdAt,
-			updatedAt: bill.updatedAt,
-			nextDueDate: bill.nextDueDate || bill.dueDate
+			createdAt: bill.createdAt || bill.created_at,
+			updatedAt: bill.updatedAt || bill.updated_at,
+			nextDueDate: bill.nextDueDate || bill.next_due_date || bill.dueDate || bill.due_date
 		};
 
 		console.log('✅ transformBill - Transformed bill:', transformedBill.id, 'Final status:', transformedBill.status);

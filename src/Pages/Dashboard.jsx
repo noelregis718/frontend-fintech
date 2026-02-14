@@ -2,17 +2,22 @@ import React, { useEffect, useState, useMemo, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
-import { InsightsService } from "../services/api/insightsService";
-import { AlertTriangle, AlertCircle, TrendingUp, CheckCircle, X, Lightbulb, ThumbsUp, Sparkles } from "lucide-react";
+import { InsightsService, NotificationService, AnalyticsService } from "../services/api";
+import { AlertTriangle, AlertCircle, TrendingUp, CheckCircle, X, Lightbulb, ThumbsUp, Sparkles, Clock, Calendar } from "lucide-react";
+import { differenceInCalendarDays, parseISO, startOfDay, isValid, isAfter, isSameMonth, endOfMonth } from 'date-fns';
 
 // New dashboard components
 import DashboardGreeting from "../components/dashboard/DashboardGreeting";
+import FlaggedTransactionsWidget from "../components/dashboard/FlaggedTransactionsWidget";
 import SummaryBoxes from "../components/dashboard/SummaryBoxes";
 import TransactionsOverviewGraph from "../components/dashboard/TransactionsOverviewGraph";
 import BudgetOverviewWidget from "../components/dashboard/BudgetOverviewWidget";
 import RecentTransactions from "../components/dashboard/RecentTransactions";
 import SavingGoalsOverview from "../components/dashboard/SavingGoalsOverview";
 import UserAvatar from "../components/common/UserAvatar";
+import NotificationDetailsModal from "../components/dashboard/NotificationDetailsModal";
+import IncomeBreakdownModal from "../components/dashboard/IncomeBreakdownModal";
+import { useBills } from "../hooks/useBills";
 
 // Keep these for future use (calendar, split, goals) - not imported in main view
 // import AIInsights from "../components/dashboard/AIInsights";
@@ -23,6 +28,13 @@ import AdvancedSearchModal from "../components/transactions/AdvancedSearchModal"
 import SearchResults from "../components/transactions/SearchResults";
 import { useAdvancedSearch } from "../hooks/useAdvancedSearch";
 import PageWrapper from "../components/layout/PageWrapper";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogBody,
+} from "../components/ui/dialog";
 
 import { useAuth } from "../services/auth/AuthContext";
 import { useFinancialDataContext } from "../contexts/FinancialDataContext";
@@ -34,6 +46,10 @@ export default function Dashboard() {
   const [timePeriod, setTimePeriod] = useState('month');
   const [searchKeyword, setSearchKeyword] = useState('');
   const [generationResult, setGenerationResult] = useState(null);
+  const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false);
+  const [isIncomeModalOpen, setIsIncomeModalOpen] = useState(false);
+  const [incomeData, setIncomeData] = useState(null);
+  const [incomeLoading, setIncomeLoading] = useState(false);
 
 
   // Command Palette Mappings
@@ -68,7 +84,7 @@ export default function Dashboard() {
     }
   };
 
-  console.log('🔄 Dashboard: Component rendered, isAuthenticated:', isAuthenticated, 'authLoading:', authLoading);
+  console.log('🔄 Dashboard: Component rendered, isAuthenticated:', isAuthenticated, 'authLoading:', authLoading, 'isNotificationModalOpen:', isNotificationModalOpen);
 
   // Use centralized financial data context
   const {
@@ -89,15 +105,20 @@ export default function Dashboard() {
     refetchAll
   } = useFinancialDataContext();
 
-  // Fetch real unread notifications (insights)
-  const { data: notifications = [], refetch: refetchNotifications } = useQuery({
-    queryKey: ['notifications', 'unread', user?.id],
+  // Use specialized endpoint for strictly upcoming notifications
+  // This respects backend logic for what constitutes "upcoming"
+  // Reverting to standard useBills as upcoming endpoint might be empty for some users
+  const { bills } = useBills({ limit: 100 }, isAuthenticated);
+
+  // Fetch real unread notifications from /api/notifications
+  const { data: realNotifications = [], refetch: refetchNotifications } = useQuery({
+    queryKey: ['notifications', 'all', user?.id],
     queryFn: async () => {
       try {
-        const response = await InsightsService.getInsights({ status: 'active', limit: 20, offset: 0 });
+        const response = await NotificationService.getNotifications({ limit: 50, offset: 0 });
         const payload = response?.data?.data || response?.data || {};
-        const insights = payload.insights || (Array.isArray(payload) ? payload : []);
-        return insights;
+        const items = payload.notifications || (Array.isArray(payload) ? payload : []);
+        return items;
       } catch (err) {
         console.warn('⚠️ Dashboard: Failed to fetch notifications:', err);
         return [];
@@ -105,6 +126,35 @@ export default function Dashboard() {
     },
     enabled: !!isAuthenticated && !authLoading,
     staleTime: 30000,
+  });
+
+  // Extract the first flagged notification for the widget (more aggressive search)
+  const flaggedNotification = useMemo(() => {
+    if (!Array.isArray(realNotifications) || realNotifications.length === 0) return null;
+
+    // Log all types to help debug
+    console.log('🔔 Dashboard: Notification types available:', realNotifications.map(n => n.type));
+
+    const flag = realNotifications.find(n =>
+      (n.type?.toLowerCase().includes('flag') ||
+        n.type === 'income_flag' ||
+        n.flagType) &&
+      n.status === 'unread'
+    );
+
+    if (flag) {
+      console.log('🚩 Dashboard: Found flagged notification matching criteria:', flag);
+    } else {
+      console.warn('⚠️ Dashboard: No unread flagged notifications found in:', realNotifications.length, 'items');
+    }
+    return flag;
+  }, [realNotifications]);
+
+  console.log('🔔 Dashboard: All unread notifications:', realNotifications.filter(n => n.status === 'unread'));
+  console.log('🔔 Dashboard: Notifications state:', {
+    total: realNotifications?.length,
+    unread: realNotifications?.filter(n => n.status === 'unread').length,
+    hasFlag: !!flaggedNotification
   });
 
   // Fetch insights summary
@@ -123,7 +173,97 @@ export default function Dashboard() {
     staleTime: 60000, // 1 minute
   });
 
-  const unreadCount = insightsSummary?.unreadCount ?? notifications.length;
+  // Calculate bill notifications
+  const billNotifications = useMemo(() => {
+    // Log the raw data to debug
+    console.log('🔄 Dashboard: Raw bills from hook:', bills?.length);
+
+    if (!bills || bills.length === 0) return [];
+
+    // Normalize bills to ensure consistent field access (camelCase vs snake_case)
+    const normalizedBills = bills.map(bill => ({
+      ...bill,
+      name: bill.name || bill.merchant,
+      amount: typeof bill.amount === 'string' ? parseFloat(bill.amount) : bill.amount,
+      dueDate: bill.dueDate || bill.due_date || bill.nextDueDate || bill.next_due_date,
+      // notificationDaysBefore is no longer used for strict filtering, but kept for reference
+      notificationDaysBefore: bill.notificationDaysBefore || bill.notification_days_before || bill.notifications_days_before || 3
+    }));
+
+    const today = startOfDay(new Date());
+
+    return normalizedBills.filter(bill => {
+      // Basic validity check only
+      if (!bill.dueDate) return false;
+      const dueDate = parseISO(bill.dueDate);
+      if (!isValid(dueDate)) return false;
+
+      // Filter out paid bills
+      if (bill.status === 'paid') return false;
+
+      // Filter: Show bills in the current month but *after* today's date (strictly future pending)
+      // This excludes today and overdue bills, as requested ("after today's date")
+      const isFutureInMonth = isAfter(dueDate, today) && isSameMonth(dueDate, today);
+
+      return isFutureInMonth;
+    }).map(bill => {
+      const dueDate = parseISO(bill.dueDate);
+      const daysUntilDue = differenceInCalendarDays(dueDate, today);
+
+      let message = '';
+      let type = 'alert';
+      let badgeText = '';
+
+      if (daysUntilDue < 0) {
+        message = `Overdue by ${Math.abs(daysUntilDue)} day${Math.abs(daysUntilDue) === 1 ? '' : 's'}`;
+        type = 'critical';
+      } else if (daysUntilDue === 0) {
+        message = 'Due today';
+        badgeText = 'Today';
+      } else if (daysUntilDue === 1) {
+        message = 'Due tomorrow';
+        badgeText = '1 day';
+        type = 'warning';
+      } else {
+        message = `Due in ${daysUntilDue} days`;
+        badgeText = `${daysUntilDue} days`;
+      }
+
+      return {
+        id: `bill-${bill.id || bill._id}`,
+        type: type,
+        title: bill.name,
+        message: `${message} - $${bill.amount}`,
+        dueDate: bill.dueDate, // Pass explicit due date
+        createdAt: new Date().toISOString(),
+        isBill: true,
+        data: bill,
+        daysUntilDue: daysUntilDue,
+        badgeText: badgeText
+      };
+    });
+  }, [bills]);
+
+  // Merge notifications
+  const allNotifications = useMemo(() => {
+    // Combine bill notifications and API notifications
+    const combined = [...billNotifications, ...realNotifications];
+    // Sort: Bills first (urgent ones), then insights by date
+    return combined.sort((a, b) => {
+      // If both are bills, sort by daysUntilDue
+      if (a.isBill && b.isBill) {
+        return a.daysUntilDue - b.daysUntilDue;
+      }
+      // If one is bill and distinctively urgent (<= 1 day), prioritize it
+      if (a.isBill && a.daysUntilDue <= 1) return -1;
+      if (b.isBill && b.daysUntilDue <= 1) return 1;
+
+      // Fallback to createdAt
+      return new Date(b.createdAt) - new Date(a.createdAt);
+    });
+  }, [billNotifications, realNotifications]);
+
+  const unreadCount = (insightsSummary?.unreadCount ?? (Array.isArray(realNotifications) ? realNotifications.filter(n => n.status === 'unread').length : 0)) + billNotifications.length;
 
   console.log('🔄 Dashboard: Financial data from context:', {
     accounts: plaidAccounts?.length || 0,
@@ -141,11 +281,10 @@ export default function Dashboard() {
   useDataRefresh(() => {
     if (isAuthenticated) {
       console.log('🔄 Dashboard: Auto-refreshing financial data...');
-      refetchAll && refetchAll().catch(error => {
-        console.error('❌ Dashboard: Error during auto-refresh:', error);
-      });
+      refetchAll && refetchAll();
+      refetchNotifications && refetchNotifications();
     }
-  }, [isAuthenticated, refetchAll]);
+  }, [isAuthenticated, refetchAll, refetchNotifications]);
 
   // Automatic insight generation on mount
   useEffect(() => {
@@ -186,20 +325,43 @@ export default function Dashboard() {
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
+  // Fetch income breakdown data
+  const handleOpenIncomeModal = async () => {
+    setIsIncomeModalOpen(true);
+    setIncomeLoading(true);
+    try {
+      const response = await AnalyticsService.getIncomeBreakdown({ period: 'monthly' });
+      const payload = response?.data?.data || response?.data || {};
+      if (payload && typeof payload === 'object') {
+        setIncomeData(payload);
+      }
+    } catch (err) {
+      console.warn('⚠️ Dashboard: Failed to fetch income breakdown:', err);
+    } finally {
+      setIncomeLoading(false);
+    }
+  };
+
   const handleMarkAsRead = async (id) => {
     try {
-      await InsightsService.updateInsightStatus(id, 'read');
+      // Check if it's a notification from the new service or an old insight
+      const isNotification = realNotifications.some(n => n.id === id);
+      if (isNotification) {
+        await NotificationService.updateStatus(id, 'read');
+      } else {
+        await InsightsService.updateInsightStatus(id, 'read');
+      }
       refetchNotifications();
     } catch (err) {
-      console.error('Failed to mark notification as read:', err);
+      console.error('Failed to mark as read:', err);
     }
   };
 
   const handleMarkAllAsRead = async () => {
-    if (notifications.length === 0) return;
+    if (realNotifications.length === 0) return;
 
     try {
-      const insightIds = notifications.map(n => n.id);
+      const insightIds = realNotifications.filter(n => n.status === 'unread').map(n => n.id);
       const response = await InsightsService.bulkUpdateInsightsStatus({
         insightIds,
         status: 'read',
@@ -216,12 +378,25 @@ export default function Dashboard() {
   };
 
   const handleDismissInsight = async (e, id) => {
-    e.stopPropagation();
+    if (e && e.stopPropagation) e.stopPropagation();
     try {
-      await InsightsService.updateInsightStatus(id, 'dismissed');
+      const isNotification = realNotifications.some(n => n.id === id);
+      if (isNotification) {
+        await NotificationService.updateStatus(id, 'dismissed');
+      } else {
+        await InsightsService.updateInsightStatus(id, 'dismissed');
+      }
       refetchNotifications();
     } catch (err) {
-      console.error('Failed to dismiss notification:', err);
+      console.error('Failed to dismiss:', err);
+    }
+  };
+
+  const handleNotificationClick = (notification) => {
+    if (notification.isBill) {
+      navigate('/bills');
+    } else {
+      handleMarkAsRead(notification.id);
     }
   };
 
@@ -276,11 +451,20 @@ export default function Dashboard() {
       >
         <div className="flex items-center justify-between w-full">
           {/* Left Side: Greeting and Subtext */}
-          <div className="flex items-center gap-6">
+          <div className="flex items-center gap-11">
             <DashboardGreeting
               user={user}
               timePeriod={timePeriod}
               onTimePeriodChange={setTimePeriod}
+            />
+            <FlaggedTransactionsWidget
+              notification={flaggedNotification}
+              onConfirm={() => flaggedNotification && handleMarkAsRead(flaggedNotification.id)}
+              onDismiss={() => flaggedNotification && handleDismissInsight({ stopPropagation: () => { } }, flaggedNotification.id)}
+              onViewAll={() => {
+                console.log('🚀 Dashboard: Widget triggered onViewAll');
+                setIsNotificationModalOpen(true);
+              }}
             />
           </div>
 
@@ -297,7 +481,7 @@ export default function Dashboard() {
                   <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
                 </svg>
                 {unreadCount > 0 && (
-                  <span className="absolute -top-1 -right-1 w-4.5 h-4.5 bg-indigo-600 text-white text-[9px] font-bold rounded-full flex items-center justify-center border-2 border-white shadow-sm">
+                  <span className="absolute -top-1 -right-1 text-black text-[10px] font-extrabold flex items-center justify-center leading-none">
                     {unreadCount > 99 ? '99+' : unreadCount}
                   </span>
                 )}
@@ -422,34 +606,36 @@ export default function Dashboard() {
 
                       <div className="p-3 bg-white/30">
                         <h4 className="text-[10px] font-black tracking-wider text-gray-400 mb-2 px-1">Recent Activity</h4>
-                        {notifications.length > 0 ? (
-                          notifications.map((n) => (
+                        {allNotifications.length > 0 ? (
+                          allNotifications.map((n) => (
                             <div
                               key={n.id}
                               className="px-4 py-3 hover:bg-indigo-50/50 transition-colors cursor-pointer group relative border-l-2 border-transparent hover:border-indigo-500"
-                              onClick={() => handleMarkAsRead(n.id)}
+                              onClick={() => handleNotificationClick(n)}
                             >
                               <div className="flex gap-3">
-                                <div className={`w-8 h-8 rounded-lg flex-shrink-0 flex items-center justify-center ${n.type === 'alert' ? 'bg-red-50 text-red-500' : n.type === 'insight' ? 'bg-amber-50 text-amber-500' : 'bg-blue-50 text-blue-500'}`}>
-                                  {n.type === 'alert' ? (
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" /><line x1="12" y1="9" x2="12" y2="13" /><line x1="12" y1="17" x2="12.01" y2="17" /></svg>
-                                  ) : n.type === 'insight' ? (
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><circle cx="12" cy="12" r="10" /><line x1="12" y1="16" x2="12" y2="12" /><line x1="12" y1="8" x2="12.01" y2="8" /></svg>
-                                  ) : (
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
-                                  )}
-                                </div>
-                                <div className="flex flex-col min-w-0">
-                                  <span className="text-[11px] font-bold text-gray-900 leading-tight mb-0.5 truncate group-hover:text-indigo-600 transition-colors">{n.title}</span>
+                                <div className="flex flex-col min-w-0 flex-1">
+                                  <div className="flex justify-between items-start">
+                                    <span className="text-[11px] font-bold text-gray-900 leading-tight mb-0.5 truncate group-hover:text-indigo-600 transition-colors">{n.title}</span>
+                                    {n.isBill && n.badgeText && (
+                                      <span className={`text-[8px] font-black px-1.5 py-0.5 rounded-md ${n.daysUntilDue <= 1 ? 'bg-red-100 text-red-700' : 'bg-orange-100 text-orange-700'}`}>
+                                        {n.badgeText}
+                                      </span>
+                                    )}
+                                  </div>
                                   <p className="text-[10px] text-gray-500 leading-normal line-clamp-2">{n.message}</p>
-                                  <span className="text-[9px] text-gray-400 mt-1 font-medium">{new Date(n.createdAt).toLocaleDateString()}</span>
+                                  <span className="text-[9px] text-gray-400 mt-1 font-medium">
+                                    {n.isBill && n.dueDate ? new Date(n.dueDate).toLocaleDateString() : new Date(n.createdAt).toLocaleDateString()}
+                                  </span>
                                 </div>
-                                <button
-                                  onClick={(e) => handleDismissInsight(e, n.id)}
-                                  className="absolute right-2 top-2 p-1 text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
-                                >
-                                  <X size={12} />
-                                </button>
+                                {!n.isBill && (
+                                  <button
+                                    onClick={(e) => handleDismissInsight(e, n.id)}
+                                    className="absolute right-2 top-2 p-1 text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
+                                  >
+                                    <X size={12} />
+                                  </button>
+                                )}
                               </div>
                             </div>
                           ))
@@ -468,8 +654,8 @@ export default function Dashboard() {
                       </div>
                     </div>
 
-                    {notifications.length > 0 && (
-                      <div className="p-3 border-t border-gray-100 bg-gray-50/50 text-center">
+                    {allNotifications.length > 0 && (
+                      <div className="p-3 border-t border-gray-100 bg-gray-50/50 text-center hidden">
                         <button className="text-[10px] font-bold text-indigo-600 hover:text-indigo-700 transition-colors">
                           View All Activity
                         </button>
@@ -555,6 +741,7 @@ export default function Dashboard() {
             onTimePeriodChange={setTimePeriod}
             plaidAccounts={plaidAccounts || []}
             user={user}
+            onIncomeClick={handleOpenIncomeModal}
           />
 
           {/* Main Content Grid: Graph + Summary */}
@@ -627,6 +814,23 @@ export default function Dashboard() {
         onClose={handleCloseAdvancedSearch}
         onSearch={handleAdvancedSearch}
         loading={searchLoading}
+      />
+
+      {/* Notification Details Modal */}
+      <NotificationDetailsModal
+        isOpen={isNotificationModalOpen}
+        onOpenChange={setIsNotificationModalOpen}
+        notifications={allNotifications}
+        onMarkRead={handleMarkAsRead}
+        onDismiss={handleDismissInsight}
+      />
+
+      {/* Income Breakdown Modal */}
+      <IncomeBreakdownModal
+        isOpen={isIncomeModalOpen}
+        onOpenChange={setIsIncomeModalOpen}
+        data={incomeData}
+        loading={incomeLoading}
       />
     </PageWrapper>
   );

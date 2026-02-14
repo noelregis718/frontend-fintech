@@ -18,26 +18,6 @@ export default function RecentTransactions({ transactions }) {
   const [selectedAccountId, setSelectedAccountId] = useState('all');
   const { plaidAccounts } = useFinancialDataContext();
 
-  // Create account lookup map to match transaction accountId with institutionName
-  const accountLookupMap = useMemo(() => {
-    const map = new Map();
-    // Ensure accounts is always an array, defaulting to empty array if valid data is missing
-    const accounts = (plaidAccounts && Array.isArray(plaidAccounts)) ? plaidAccounts : [];
-
-    accounts.forEach((account) => {
-      if (!account) return;
-
-      const accountId = account.accountId || account.id;
-      if (accountId) {
-        map.set(accountId, {
-          institutionName: account.institutionName || account.name || null,
-          accountName: account.name || account.officialName || null
-        });
-      }
-    });
-    return map;
-  }, [plaidAccounts]);
-
   // Get unique accounts from the transactions list for the dropdown
   // Fetch accounts directly from PlaidService to ensure name consistency with Connected Accounts page
   const [fetchedAccounts, setFetchedAccounts] = useState([]);
@@ -75,6 +55,38 @@ export default function RecentTransactions({ transactions }) {
 
     fetchAccounts();
   }, []);
+
+  // Create account lookup map to match transaction accountId with institutionName
+  const accountLookupMap = useMemo(() => {
+    const map = new Map();
+
+    // 1. Fill from fetchedAccounts (populated from Plaid items)
+    if (Array.isArray(fetchedAccounts)) {
+      fetchedAccounts.forEach(acc => {
+        if (acc.id) {
+          map.set(acc.id, {
+            institutionName: acc.institution,
+            accountName: acc.name
+          });
+        }
+      });
+    }
+
+    // 2. Fallback: context data (plaidAccounts)
+    const accounts = (plaidAccounts && Array.isArray(plaidAccounts)) ? plaidAccounts : [];
+    accounts.forEach((account) => {
+      if (!account) return;
+      const accountId = account.accountId || account.id;
+      if (accountId && !map.has(accountId)) {
+        map.set(accountId, {
+          institutionName: account.institutionName || account.institution_name || account.name || null,
+          accountName: account.name || account.officialName || null
+        });
+      }
+    });
+
+    return map;
+  }, [plaidAccounts, fetchedAccounts]);
 
   // Get unique accounts for the dropdown, using the directly fetched accounts
   const uniqueAccounts = useMemo(() => {
@@ -136,26 +148,39 @@ export default function RecentTransactions({ transactions }) {
   };
 
   const getBankName = (transaction) => {
-    // First try to get institution_name from transaction itself
-    if (transaction?.institution_name) {
-      return transaction.institution_name;
-    }
+    // First try to get institution names from transaction itself (supporting both camelCase and snake_case)
+    if (transaction?.institutionName) return transaction.institutionName;
+    if (transaction?.institution_name) return transaction.institution_name;
+    if (transaction?.bank_name) return transaction.bank_name;
 
     // Try to get from account lookup map using account_id
-    const accountId = transaction?.account_id || transaction?.accountId || transaction?.account?.account_id || transaction?.account?.id;
+    const accountId = transaction?.account_id ||
+      transaction?.accountId ||
+      transaction?.persistent_account_id ||
+      transaction?.account?.account_id ||
+      transaction?.account?.id;
+
     if (accountId) {
       const accountInfo = accountLookupMap.get(accountId);
-      if (accountInfo?.institution_name) {
-        return accountInfo.institution_name;
+      if (accountInfo?.institutionName) {
+        return accountInfo.institutionName;
       }
     }
 
     // Fallback to other possible fields
-    return transaction?.bank_name ||
+    const nameFallback = transaction?.account?.institutionName ||
       transaction?.account?.institution_name ||
       transaction?.account?.name ||
-      transaction?.account_name ||
-      'Bank Account';
+      transaction?.account_name;
+
+    if (nameFallback) return nameFallback;
+
+    // If we have an ID but no name, show ID's last 4 as a better fallback than generic string
+    if (accountId && typeof accountId === 'string' && accountId.length > 4) {
+      return `Account (...${accountId.slice(-4)})`;
+    }
+
+    return 'Bank Account';
   };
 
   const formatTransactionName = (name) => {
@@ -331,11 +356,11 @@ export default function RecentTransactions({ transactions }) {
               <Table className="w-full">
                 <TableHeader className="sticky top-0 z-10">
                   <TableRow className="bg-slate-100/50 border-b border-slate-200">
-                    <TableHead className="text-[15px] font-black text-slate-500 tracking-tight py-2.5 px-3">Merchant</TableHead>
-                    <TableHead className="text-[15px] font-black text-slate-500 tracking-tight py-2.5 px-2">Bank Name</TableHead>
-                    <TableHead className="text-[15px] font-black text-slate-500 tracking-tight py-2.5 px-2 text-center">Date</TableHead>
-                    <TableHead className="text-[15px] font-black text-slate-500 tracking-tight py-2.5 px-2 text-right">Amount</TableHead>
-                    <TableHead className="text-[15px] font-black text-slate-500 tracking-tight py-2.5 pl-2 pr-10 text-right">Status</TableHead>
+                    <TableHead className="text-[15px] font-black text-slate-500 tracking-tight py-2.5 px-3 whitespace-nowrap">Merchant</TableHead>
+                    <TableHead className="text-[15px] font-black text-slate-500 tracking-tight py-2.5 px-2 whitespace-nowrap">Bank Name</TableHead>
+                    <TableHead className="text-[15px] font-black text-slate-500 tracking-tight py-2.5 px-2 text-center whitespace-nowrap">Date</TableHead>
+                    <TableHead className="text-[15px] font-black text-slate-500 tracking-tight py-2.5 px-2 text-right whitespace-nowrap">Amount</TableHead>
+                    <TableHead className="text-[15px] font-black text-slate-500 tracking-tight py-2.5 pl-2 pr-10 text-right whitespace-nowrap">Status</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -350,14 +375,17 @@ export default function RecentTransactions({ transactions }) {
                     // Get merchant logo URL from transaction (Plaid sends it as merchantLogoUrl at root level)
                     const merchantLogoUrl = transaction?.merchantLogoUrl || null;
 
-                    // Debug: Log first few transactions to verify merchantLogoUrl is present
+                    // Debug: Log first few transactions with full details
                     if (index < 3) {
-                      console.log(`🔍 RecentTransactions - Transaction ${index}:`, {
+                      const accId = transaction?.account_id || transaction?.accountId || transaction?.account?.account_id || transaction?.account?.id;
+                      console.log(`🔍 RecentTransactions [LOG] - TX ${index}:`, {
                         id: transaction?.id,
-                        description: transaction?.description,
-                        merchant: transaction?.merchant,
-                        merchantLogoUrl: transaction?.merchantLogoUrl,
-                        hasLogo: !!transaction?.merchantLogoUrl,
+                        desc: transaction?.description,
+                        accId,
+                        resolvedBank: getBankName(transaction),
+                        txInstitution: transaction?.institutionName || transaction?.institution_name,
+                        txBank: transaction?.bank_name,
+                        lookupResult: accId ? accountLookupMap.get(accId) : 'N/A',
                         allKeys: Object.keys(transaction || {})
                       });
                     }
@@ -402,7 +430,7 @@ export default function RecentTransactions({ transactions }) {
                             </span>
                           </div>
                         </TableCell>
-                        <TableCell className="text-gray-600 text-[15px] py-2.5 px-2 whitespace-nowrap">
+                        <TableCell className="text-gray-900 text-[14px] font-medium py-2.5 px-2 whitespace-nowrap">
                           {getBankName(transaction)}
                         </TableCell>
                         <TableCell className="text-gray-600 text-[15px] py-2.5 px-2 whitespace-nowrap text-center">

@@ -242,7 +242,8 @@ export default function User() {
           <p className="text-gray-600 dark:text-gray-400 mb-6">Please log in to view your profile.</p>
           <Button
             onClick={() => navigate('/login')}
-            className="w-full bg-gradient-to-r from-purple-600 to-purple-800 text-white"
+            variant="secondary"
+            className="w-full bg-gray-200 text-gray-900"
           >
             Go to Login
           </Button>

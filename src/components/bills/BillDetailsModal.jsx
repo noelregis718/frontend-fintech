@@ -63,7 +63,9 @@ const BillDetailsModal = ({
                                     <div className="flex items-center justify-between">
                                         <div className="space-y-1">
                                             <h3 className="text-[22px] font-black text-black leading-tight">{bill.name}</h3>
-                                            <p className="text-sm font-bold text-slate-500">{bill.vendor}</p>
+                                            {bill.vendor && bill.name.toLowerCase() !== bill.vendor.toLowerCase() && (
+                                                <p className="text-sm font-bold text-slate-500">{bill.vendor}</p>
+                                            )}
                                         </div>
                                         <div className="text-right space-y-2">
                                             <p className="text-3xl font-black text-black tracking-tight tabular-nums">${bill.amount}</p>
@@ -110,14 +112,7 @@ const BillDetailsModal = ({
                                                     {format(new Date(bill.dueDate), 'MMM d, yyyy')}
                                                 </span>
                                             </div>
-                                            {bill.nextDueDate && (
-                                                <div className="flex justify-between items-center group">
-                                                    <span className="text-sm font-bold text-gray-400">Next Due</span>
-                                                    <span className="text-base font-black text-black">
-                                                        {format(new Date(bill.nextDueDate), 'MMM d, yyyy')}
-                                                    </span>
-                                                </div>
-                                            )}
+
                                         </div>
                                     </div>
 
@@ -221,55 +216,7 @@ const BillDetailsModal = ({
                                     </div>
                                 </div>
 
-                                <div className="grid grid-cols-1 md:grid-cols-2 gap-8 pt-6 border-t border-gray-100">
-                                    {/* Settings Info */}
-                                    <div className="space-y-4">
-                                        <h4 className="text-sm font-black text-black tracking-tight border-b border-gray-100 pb-2">Settings</h4>
-                                        <div className="space-y-4">
-                                            <div className="flex justify-between items-center">
-                                                <span className="text-sm font-bold text-gray-400">Recurring</span>
-                                                <span className="text-base font-black text-black">{bill.isRecurring ? 'Yes' : 'No'}</span>
-                                            </div>
-                                            <div className="flex justify-between items-center">
-                                                <span className="text-sm font-bold text-gray-400">Ai Detected</span>
-                                                <span className="text-base font-black text-black">{bill.aiDetected ? 'Yes' : 'No'}</span>
-                                            </div>
-                                            <div className="flex justify-between items-center">
-                                                <span className="text-sm font-bold text-gray-400">Notification</span>
-                                                <span className="text-base font-black text-black">{bill.notificationDaysBefore} Days</span>
-                                            </div>
-                                            <div className="flex justify-between items-center">
-                                                <span className="text-sm font-bold text-gray-400">Late Fee</span>
-                                                <span className="text-base font-black text-black">${bill.lateFeeAmount}</span>
-                                            </div>
-                                        </div>
-                                    </div>
 
-                                    {/* Activity Log / Timestamps */}
-                                    <div className="space-y-4">
-                                        <h4 className="text-sm font-black text-black tracking-tight border-b border-gray-100 pb-2">Activity Log</h4>
-                                        <div className="space-y-4">
-                                            <div className="flex justify-between items-center">
-                                                <span className="text-sm font-bold text-gray-400">Created</span>
-                                                <span className="text-base font-black text-black">
-                                                    {bill.createdAt ? format(new Date(bill.createdAt), 'MMM d, yyyy') : 'N/A'}
-                                                </span>
-                                            </div>
-                                            <div className="flex justify-between items-center">
-                                                <span className="text-sm font-bold text-gray-400">Last Sync</span>
-                                                <span className="text-base font-black text-black">
-                                                    {bill.updatedAt ? format(new Date(bill.updatedAt), 'MMM d, yyyy') : 'N/A'}
-                                                </span>
-                                            </div>
-                                            <div className="flex justify-between items-center">
-                                                <span className="text-sm font-bold text-gray-400">Reminder</span>
-                                                <span className={`text-base font-black ${bill.reminderSent ? 'text-blue-600' : 'text-gray-300'}`}>
-                                                    {bill.reminderSent ? 'Sent' : 'Not sent'}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </div>
 
                                 {/* Notes */}
                                 {bill.notes && (

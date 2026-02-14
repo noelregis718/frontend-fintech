@@ -67,17 +67,17 @@ export const FinancialHealthScoreHub = ({ score, healthLevel, drivers = [] }) =>
                     </div>
                 </div>
             </div>
-            <Card className="border-0 shadow-xl bg-white rounded-2xl overflow-hidden w-full -mt-[70px] z-10">
-                <CardContent className="pt-24 pb-6 px-6 flex flex-col items-center">
+            <Card className="border-0 shadow-xl bg-white rounded-2xl overflow-hidden w-full -mt-[26px] z-10">
+                <CardContent className="pt-16 pb-6 px-6 flex flex-col items-center">
                     <div className="w-full text-left -mt-4">
-                        <h3 className="text-[24px] font-extrabold text-[#111827] leading-tight mb-1">
+                        <h3 className="text-[24px] font-extrabold text-[#111827] leading-tight mb-5">
                             What's driving your score
                         </h3>
-                        <div className="space-y-1.5 mb-0">
+                        <div className="space-y-0.5 mb-0">
                             {drivers && drivers.length > 0 ? (
                                 drivers.map((driver, index) => (
-                                    <div key={index} className="flex items-center gap-5">
-                                        <span className={`text-[26px] font-black w-6 flex justify-center ${driver.type === 'positive' ? 'text-[#10b981]' : 'text-[#f43f5e]'}`}>•</span>
+                                    <div key={index} className="flex items-center gap-3">
+                                        <span className={`text-[22px] font-black w-6 flex justify-center ${driver.type === 'positive' ? 'text-[#10b981]' : 'text-[#f43f5e]'}`}>•</span>
                                         <span className="text-[16px] font-bold text-[#374151]">
                                             {driver.label && driver.detail ? driver.label.replace(driver.detail, '').replace(/\s+/g, ' ').trim() : driver.label}
                                             {driver.detail && <span className={`font-black ml-1 ${driver.type === 'positive' ? 'text-[#10b981]' : 'text-[#ef4444]'}`}>{driver.detail}</span>}
@@ -123,23 +123,34 @@ export const KPITile = ({ title, value, subValue, icon: Icon, color, trend, icon
                 </div>
                 <div className="text-[9px] font-medium text-slate-400">{subValue}</div>
             </div>
-            {title !== "Wealth Velocity" && (
-                <div className="relative w-28 h-12 overflow-hidden pointer-events-none opacity-80 mr-[-8px]">
-                    {chartData && chartData.length > 0 && (
-                        <ResponsiveContainer width="100%" height="100%">
-                            <AreaChart data={chartData}>
-                                <defs>
-                                    <linearGradient id={`gradient-${title.replace(/\s+/g, '')}`} x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="5%" stopColor={chartColor} stopOpacity={0.4} />
-                                        <stop offset="95%" stopColor={chartColor} stopOpacity={0} />
-                                    </linearGradient>
-                                </defs>
-                                <Area type="monotone" dataKey="value" stroke={chartColor} strokeWidth={2} fillOpacity={1} fill={`url(#gradient-${title.replace(/\s+/g, '')})`} isAnimationActive={false} />
-                            </AreaChart>
-                        </ResponsiveContainer>
-                    )}
-                </div>
-            )}
+            <div className="relative w-28 h-12 overflow-hidden mr-[-8px]">
+                {chartData && chartData.length > 0 && (
+                    <ResponsiveContainer width="100%" height="100%">
+                        <AreaChart data={chartData}>
+                            <defs>
+                                <linearGradient id={`gradient-${title.replace(/\s+/g, '')}`} x1="0" y1="0" x2="0" y2="1">
+                                    <stop offset="5%" stopColor={chartColor} stopOpacity={0.4} />
+                                    <stop offset="95%" stopColor={chartColor} stopOpacity={0} />
+                                </linearGradient>
+                            </defs>
+                            <Tooltip
+                                content={({ active, payload }) => {
+                                    if (active && payload && payload.length) {
+                                        return (
+                                            <div className="bg-white/90 backdrop-blur-sm border border-slate-200 px-2 py-1 rounded-lg shadow-xl text-[10px] font-black text-slate-700">
+                                                {payload[0].value.toFixed(1)}
+                                            </div>
+                                        );
+                                    }
+                                    return null;
+                                }}
+                                cursor={false}
+                            />
+                            <Area type="monotone" dataKey="value" stroke={chartColor} strokeWidth={2} fillOpacity={1} fill={`url(#gradient-${title.replace(/\s+/g, '')})`} isAnimationActive={false} />
+                        </AreaChart>
+                    </ResponsiveContainer>
+                )}
+            </div>
         </div>
     );
 };

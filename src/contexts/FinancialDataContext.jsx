@@ -61,7 +61,6 @@ const annotateTransactions = (transactions = [], itemId = null, item = null) => 
     const amount = typeof tx.amount === 'string' ? Number(tx.amount) : Number(tx.amount ?? 0);
     const derivedId =
       tx.transactionId ||
-      tx.transactionId ||
       tx.id ||
       tx._id ||
       `${itemId || 'plaid'}-${tx.date || Date.now()}-${index}`;
@@ -73,7 +72,8 @@ const annotateTransactions = (transactions = [], itemId = null, item = null) => 
       amount: Number.isFinite(amount) ? amount : 0,
       item_id: tx.item_id || tx.itemId || itemId || null,
       source: tx.source || 'plaid',
-      institution_name: tx.institution_name || institutionName,
+      institution_name: tx.institution_name || tx.institutionName || institutionName,
+      institutionName: tx.institutionName || tx.institution_name || institutionName,
       account_id: tx.account_id || tx.accountId || tx.account?.account_id || null,
       account_name: tx.account_name || tx.account?.name || null,
       // Explicitly preserve merchantLogoUrl from Plaid response
@@ -174,7 +174,7 @@ const fetchPlaidTransactions = async () => {
         });
       }
 
-      all = all.concat(batch);
+      all = all.concat(annotateTransactions(batch));
 
       const pagination = payload?.pagination;
       if (pagination && typeof pagination.hasMore === 'boolean') {

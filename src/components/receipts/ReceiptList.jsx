@@ -39,7 +39,7 @@ const ReceiptList = ({
         >
             <div className="relative z-10">
                 <Card className="bg-transparent shadow-none border-0">
-                    <CardHeader className="p-0 mb-6">
+                    <CardHeader className="p-0 mb-3">
                         <div className="flex flex-col">
                             <CardTitle className="text-slate-900 text-lg font-bold tracking-tight">
                                 {isSearchMode ? 'Search Results' : 'Recent Receipts'}
@@ -61,7 +61,7 @@ const ReceiptList = ({
                             </div>
                         </div>
                     </CardHeader>
-                    <CardContent>
+                    <CardContent className="p-0">
                         <div className="space-y-2.5">
                             {isSearchMode ? (
                                 searchResults.length === 0 ? (
@@ -134,7 +134,7 @@ const ReceiptItem = ({ receipt, onClick, onOpen, onDelete }) => {
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0 }}
-            className="flex items-center justify-between p-3 border border-gray-100 bg-white rounded-xl shadow-sm hover:shadow-md hover:-translate-y-0.5 cursor-pointer transition-all duration-200"
+            className="flex items-center justify-between p-3 border border-slate-600 bg-white rounded-md shadow-sm hover:shadow-md hover:-translate-y-0.5 cursor-pointer transition-all duration-200"
             onClick={onClick}
         >
             <div className="flex items-center gap-3">
@@ -152,20 +152,20 @@ const ReceiptItem = ({ receipt, onClick, onOpen, onDelete }) => {
                 </div>
             </div>
             <div className="flex items-center gap-2">
-                <span className={`text-sm rounded-full px-3 py-1 ${receipt.processingStatus === 'completed' ? 'bg-green-100 text-green-800' :
-                        receipt.processingStatus === 'processing' ? 'bg-blue-100 text-blue-800' :
-                            receipt.processingStatus === 'failed' ? 'bg-red-100 text-red-800' :
-                                'bg-yellow-100 text-yellow-800'
+                <span className={`text-sm rounded-full px-3 py-1 capitalize ${receipt.processingStatus === 'completed' ? 'bg-green-100 text-green-800' :
+                    receipt.processingStatus === 'processing' ? 'bg-blue-100 text-blue-800' :
+                        receipt.processingStatus === 'failed' ? 'bg-red-100 text-red-800' :
+                            'bg-yellow-100 text-yellow-800'
                     }`}>
                     {receipt.processingStatus || 'pending'}
                 </span>
                 {receipt.imageUrl && (
-                    <button onClick={onOpen} className="px-3 py-1.5 rounded-md hover:bg-slate-100 text-slate-600">
-                        <span className="text-[10px] font-black uppercase tracking-widest">View</span>
+                    <button onClick={onOpen} className="px-3 py-1 rounded-full bg-slate-100 text-slate-800 transition-colors font-medium text-xs hover:bg-slate-200">
+                        View
                     </button>
                 )}
-                <button onClick={onDelete} className="px-3 py-1.5 rounded-md hover:bg-rose-50 text-rose-500">
-                    <span className="text-[10px] font-black uppercase tracking-widest">Delete</span>
+                <button onClick={onDelete} className="px-3 py-1 rounded-full bg-red-100 text-red-800 transition-colors font-medium text-xs hover:bg-red-200">
+                    Delete
                 </button>
             </div>
         </motion.div>
