@@ -26,14 +26,17 @@ export class BalanceService {
 
 			// Extract accounts from items response directly (avoid additional API calls)
 			let rawAccounts = [];
-			items.forEach(item => {
+				items.forEach(item => {
 				if (item.accounts && Array.isArray(item.accounts)) {
-					// Add institution info from parent item to each account
-					const institutionName = item.institutionName || item.name || 'Bank';
+					// Add institution info and item ID from parent item to each account
+					const institutionName = item.institutionName || item.institution_name || item.name || 'Bank';
+					const parentItemId = item.id || item.item_id || item.itemId || null;
 					item.accounts.forEach(account => {
 						rawAccounts.push({
 							...account,
-							institutionName: account.institutionName || institutionName
+							institutionName: account.institutionName || institutionName,
+							institution_name: account.institution_name || institutionName,
+							item_id: account.item_id || parentItemId,
 						});
 					});
 				}
@@ -63,15 +66,19 @@ export class BalanceService {
 			(rawAccounts || []).forEach((account, index) => {
 				const currentBalance = (account.balances?.current ?? account.currentBalance ?? account.balance ?? account.current ?? 0) || 0;
 				const availableBalance = (account.balances?.available ?? account.availableBalance ?? account.available ?? currentBalance) || currentBalance;
+				const instName = account.institutionName || account.institution_name || account.bankName || 'Bank';
 				processedAccounts.push({
-					accountId: account.accountId || account.id,
+					accountId: account.accountId || account.account_id || account.id,
+					account_id: account.account_id || account.accountId || account.id,
+					item_id: account.item_id || null,
 					accountName: account.name || account.officialName || account.accountName || `Account ${index + 1}`,
 					name: account.name || account.officialName || account.accountName || `Account ${index + 1}`,
 					mask: account.mask || null,
 					balance: currentBalance,
 					currentBalance: currentBalance,
 					availableBalance: availableBalance,
-					institutionName: account.institutionName || account.bankName || 'Bank',
+					institutionName: instName,
+					institution_name: instName,
 					accountType: account.type || account.accountType,
 					type: account.type || account.accountType,
 					subtype: account.subtype || account.accountSubtype,

@@ -588,6 +588,34 @@ export class PlaidService {
 		}
 	}
 
+	// Create Update Mode Link Token - Backend proxy only
+	// Used to add additional product consent (e.g., liabilities) to existing Plaid items
+	static async createUpdateModeLinkToken(plaidItemId, additionalProducts = ['liabilities']) {
+		console.log('🚀 PlaidService.createUpdateModeLinkToken - Backend proxy only');
+		
+		try {
+			const response = await apiClient.post(`/plaid/items/${plaidItemId}/update-link-token`, {
+				additionalProducts
+			});
+			
+			console.log('✅ PlaidService.createUpdateModeLinkToken - Success:', response.data);
+			
+			return {
+				success: true,
+				data: response.data?.data || response.data,
+				message: 'Update mode link token created successfully'
+			};
+		} catch (error) {
+			console.error('❌ PlaidService.createUpdateModeLinkToken - Error:', error.response?.data || error.message);
+			
+			return {
+				success: false,
+				data: null,
+				error: error.response?.data?.error_message || error.response?.data?.message || error.message || 'Failed to create update mode link token'
+			};
+		}
+	}
+
 	// Get Auth Data (Routing/Account Numbers) for ACH Transfers - Backend proxy only
 	static async getItemAuth(plaidItemId) {
 		console.log('🚀 PlaidService.getItemAuth - Backend proxy only');

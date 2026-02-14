@@ -1,5 +1,6 @@
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { usePlaidLink } from 'react-plaid-link';
 import { PlaidService } from '../../services/api/plaidService';
 import { toast } from 'react-hot-toast';
 import { Card, CardContent } from '../ui/card';
@@ -16,9 +17,81 @@ import {
   Loader2,
   Eye,
   EyeOff,
-  ExternalLink
+  ExternalLink,
+  ShieldCheck
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+
+/**
+ * PlaidUpdateButton - Opens Plaid Link in update mode to grant additional product consent
+ */
+function PlaidUpdateButton({ itemId, institutionName, onSuccess }) {
+  const [updateToken, setUpdateToken] = useState(null);
+  const [isLoading, setIsLoading] = useState(false);
+
+  const onPlaidSuccess = useCallback(async (publicToken, metadata) => {
+    console.log('✅ Plaid update mode completed for', institutionName);
+    toast.success(`${institutionName} permissions updated successfully! Credit data will sync shortly.`);
+    setUpdateToken(null);
+    if (onSuccess) onSuccess(itemId);
+  }, [institutionName, itemId, onSuccess]);
+
+  const onPlaidExit = useCallback((err) => {
+    if (err) {
+      console.warn('⚠️ Plaid update mode exited with error:', err);
+    }
+    setUpdateToken(null);
+    setIsLoading(false);
+  }, []);
+
+  const { open, ready } = usePlaidLink({
+    token: updateToken,
+    onSuccess: onPlaidSuccess,
+    onExit: onPlaidExit,
+  });
+
+  // Auto-open when token is ready
+  useEffect(() => {
+    if (updateToken && ready) {
+      open();
+    }
+  }, [updateToken, ready, open]);
+
+  const handleClick = async () => {
+    setIsLoading(true);
+    try {
+      const response = await PlaidService.createUpdateModeLinkToken(itemId);
+      if (response.success && response.data?.link_token) {
+        setUpdateToken(response.data.link_token);
+      } else {
+        toast.error('Failed to initialize permissions update');
+        setIsLoading(false);
+      }
+    } catch (err) {
+      console.error('❌ Failed to create update link token:', err);
+      toast.error('Failed to initialize permissions update');
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <Button
+      onClick={handleClick}
+      variant="outline"
+      size="sm"
+      disabled={isLoading}
+      className="text-amber-600 hover:text-amber-700 hover:bg-amber-50 border-amber-200"
+      title="Grant credit data access for detailed debt tracking"
+    >
+      {isLoading ? (
+        <Loader2 className="w-4 h-4 animate-spin" />
+      ) : (
+        <ShieldCheck className="w-4 h-4" />
+      )}
+      <span className="ml-1.5 text-xs">Update Permissions</span>
+    </Button>
+  );
+}
 
 /**
  * ConnectedAccountsList Component - Displays connected bank accounts and their details
@@ -369,6 +442,19 @@ export default function ConnectedAccountsList({
                   </div>
                   
                   <div className="flex items-center gap-2 ml-4">
+                    {/* Show Update Permissions button for items with credit accounts that haven't synced liabilities */}
+                    {!account.lastLiabilitiesSync && !account.last_liabilities_sync && 
+                     account.accounts?.some(acc => (acc.type || '').toLowerCase() === 'credit') && (
+                      <PlaidUpdateButton
+                        itemId={account.id}
+                        institutionName={account.institutionName || account.institution?.name || 'Bank'}
+                        onSuccess={() => {
+                          loadConnectedAccounts();
+                          if (onAccountRefreshed) onAccountRefreshed(account.id);
+                        }}
+                      />
+                    )}
+
                     <Button
                       onClick={() => refreshAccount(account.id)}
                       variant="outline"

@@ -1,8 +1,77 @@
-import React from 'react';
-import { Loader2, Building2 } from 'lucide-react';
+import React, { useState, useEffect, useCallback } from 'react';
+import { Loader2, Building2, ShieldCheck } from 'lucide-react';
+import { usePlaidLink } from 'react-plaid-link';
 import PlaidLink from '../plaid/PlaidLink';
 import { toast } from 'react-hot-toast';
 import { PlaidService } from '../../services/api/plaidService';
+
+/**
+ * PlaidUpdatePermissionsButton - Opens Plaid Link in update mode to grant liabilities consent
+ */
+function PlaidUpdatePermissionsButton({ plaidItemId, institutionName, onSuccess }) {
+    const [updateToken, setUpdateToken] = useState(null);
+    const [isLoading, setIsLoading] = useState(false);
+
+    const onPlaidSuccess = useCallback(async () => {
+        toast.success(`${institutionName} permissions updated! Credit data will sync shortly.`);
+        setUpdateToken(null);
+        setIsLoading(false);
+        if (onSuccess) onSuccess();
+    }, [institutionName, onSuccess]);
+
+    const onPlaidExit = useCallback((err) => {
+        if (err) console.warn('Plaid update mode exited with error:', err);
+        setUpdateToken(null);
+        setIsLoading(false);
+    }, []);
+
+    const { open, ready } = usePlaidLink({
+        token: updateToken,
+        onSuccess: onPlaidSuccess,
+        onExit: onPlaidExit,
+    });
+
+    useEffect(() => {
+        if (updateToken && ready) open();
+    }, [updateToken, ready, open]);
+
+    const handleClick = async () => {
+        if (!plaidItemId) {
+            toast.error('Cannot update permissions — missing item ID');
+            return;
+        }
+        setIsLoading(true);
+        try {
+            const response = await PlaidService.createUpdateModeLinkToken(plaidItemId);
+            if (response.success && response.data?.link_token) {
+                setUpdateToken(response.data.link_token);
+            } else {
+                toast.error('Failed to initialize permissions update');
+                setIsLoading(false);
+            }
+        } catch (err) {
+            console.error('Failed to create update link token:', err);
+            toast.error('Failed to initialize permissions update');
+            setIsLoading(false);
+        }
+    };
+
+    return (
+        <button
+            onClick={handleClick}
+            disabled={isLoading}
+            className="px-3 py-2 text-xs font-medium rounded-lg bg-amber-50 text-amber-700 hover:bg-amber-100 border border-amber-200 transition-colors flex items-center gap-1.5 disabled:opacity-50"
+            title="Grant credit data access for detailed debt tracking (APR, minimum payments, due dates)"
+        >
+            {isLoading ? (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+                <ShieldCheck className="w-3.5 h-3.5" />
+            )}
+            Update Permissions
+        </button>
+    );
+}
 
 const BankAccountsSection = ({
     userPlaidAccounts,
@@ -15,6 +84,56 @@ const BankAccountsSection = ({
     refetchUserTransactions,
     refetchAllFinancialData
 }) => {
+    // Load Plaid items to get lastLiabilitiesSync and item IDs for update-mode flow
+    const [plaidItems, setPlaidItems] = useState([]);
+
+    useEffect(() => {
+        (async () => {
+            try {
+                const res = await PlaidService.getItems();
+                let items = [];
+                const raw = res?.data;
+                if (Array.isArray(raw)) items = raw;
+                else if (Array.isArray(raw?.items)) items = raw.items;
+                else if (Array.isArray(raw?.data)) items = raw.data;
+                setPlaidItems(items);
+            } catch { }
+        })();
+    }, [userPlaidAccounts]);
+
+    // Helper: find the Plaid item for an account
+    const getItemForAccount = (account) => {
+        const instName = account.institution_name || account.institutionName || account.institution?.name || '';
+        const accountId = account.account_id || account.accountId || account.id || '';
+        const itemId = account.item_id || account.itemId || '';
+
+        return plaidItems.find(it => {
+            // Match by item_id first (most reliable)
+            if (itemId && (it.id === itemId || it.itemId === itemId || it.item_id === itemId)) return true;
+            // Match by institution name (handle both camelCase and snake_case)
+            const itemInst = it.institutionName || it.institution_name || it.name || '';
+            if (instName && instName !== 'Bank' && itemInst === instName) return true;
+            // Match by account_id within the item's accounts array
+            if (accountId && Array.isArray(it.accounts)) {
+                return it.accounts.some(a => (a.account_id || a.id) === accountId);
+            }
+            return false;
+        });
+    };
+
+    const needsLiabilitiesConsent = (account) => {
+        const type = (account.type || '').toLowerCase();
+        if (type !== 'credit') return false;
+        const item = getItemForAccount(account);
+        if (!item) return false;
+        return !item.lastLiabilitiesSync && !item.last_liabilities_sync;
+    };
+
+    const getPlaidItemId = (account) => {
+        const item = getItemForAccount(account);
+        return item?.id || item?.item_id || null;
+    };
+
     return (
         <div className="space-y-6">
             <p className="text-gray-600 mb-4">Connect your bank account securely via Plaid.</p>
@@ -137,6 +256,16 @@ const BankAccountsSection = ({
                                         </div>
 
                                         <div className="ml-4 flex flex-col gap-2">
+                                            {needsLiabilitiesConsent(account) && (
+                                                <PlaidUpdatePermissionsButton
+                                                    plaidItemId={getPlaidItemId(account)}
+                                                    institutionName={account.institution_name || account.institution?.name || 'Bank'}
+                                                    onSuccess={async () => {
+                                                        try { await refetchUserPlaid(); } catch { }
+                                                        try { await refetchAllFinancialData?.(); } catch { }
+                                                    }}
+                                                />
+                                            )}
                                             <button
                                                 onClick={async () => {
                                                     if (!window.confirm(`Are you sure you want to disconnect ${account.institution_name || account.institution?.name || 'this bank account'}?`)) return;

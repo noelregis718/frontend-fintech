@@ -7,7 +7,7 @@ export const PLAID_CONFIG = {
   baseUrl: '/plaid',
   
   // Default products for link token creation
-  defaultProducts: ['transactions'],
+  defaultProducts: ['transactions', 'liabilities'],
   
   // Default country codes
   defaultCountryCodes: ['US'],

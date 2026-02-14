@@ -107,8 +107,8 @@ const PlaidLink = forwardRef(({ onSuccess, onExit, onError, className = '', butt
 
 	// Build payload following previous working implementation pattern
 	const buildCreateTokenPayload = () => {
-		// Minimal payload structure that worked in previous implementation
-		return {};
+		// Only send products — backend handles all other config (credentials, client_name, etc.)
+		return { products: ['transactions', 'liabilities'] };
 	};
 
 	// Fetch Link token following Plaid API Documentation
