@@ -168,24 +168,6 @@ const EditBillModal = ({
                             {/* Additional Settings Row */}
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div className="space-y-4">
-                                    <div className="flex items-center space-x-2">
-                                        <Switch
-                                            id="edit-isRecurring"
-                                            checked={formData.isRecurring || false}
-                                            onCheckedChange={(checked) => setFormData({ ...formData, isRecurring: checked })}
-                                        />
-                                        <Label htmlFor="edit-isRecurring">Recurring Bill</Label>
-                                    </div>
-                                    <div className="flex items-center space-x-2">
-                                        <Switch
-                                            id="edit-autopayEnabled"
-                                            checked={formData.autopayEnabled || false}
-                                            onCheckedChange={(checked) => setFormData({ ...formData, autopayEnabled: checked })}
-                                        />
-                                        <Label htmlFor="edit-autopayEnabled">Enable Auto-pay</Label>
-                                    </div>
-                                </div>
-                                <div className="space-y-4">
                                     <div>
                                         <Label htmlFor="edit-notes">Notes (Optional)</Label>
                                         <textarea

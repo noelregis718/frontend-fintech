@@ -3,6 +3,7 @@ import { useAuth } from "../services/auth/AuthContext";
 import { useFinancialDataContext } from "../contexts/FinancialDataContext";
 import PageWrapper from "../components/layout/PageWrapper";
 import { CashFlowService } from "../services/api/cashFlowService";
+import BudgetService from "../services/api/budgetService";
 import { useGoals } from "../hooks/useGoals";
 import { useBills } from "../hooks/useBills";
 import { motion } from "framer-motion";
@@ -14,11 +15,12 @@ import CashFlowHeroSection from "../components/cashflow/charts/CashFlowHeroSecti
 import GoalsAndSavingsContainer from "../components/cashflow/savings/GoalsAndSavingsContainer";
 import DynogressLayout from "../components/cashflow/layout/DynogressLayout";
 
+
 export default function NewCashFlow() {
   const { isAuthenticated, loading: authLoading } = useAuth();
 
   // Local Page State
-  const [forecastPeriod, setForecastPeriod] = useState("weekly");
+  const [forecastPeriod, setForecastPeriod] = useState("daily");
   const [runwayData, setRunwayData] = useState(null);
   const [error, setError] = useState(null);
 
@@ -46,6 +48,22 @@ export default function NewCashFlow() {
     };
     fetchRunway();
   }, [isAuthenticated]);
+
+  // Fetch Financial Health Summary
+  const [financialHealthData, setFinancialHealthData] = useState(null);
+  useEffect(() => {
+    const fetchHealthSummary = async () => {
+      try {
+        const response = await BudgetService.getFinancialHealthSummary();
+        if (response.success) {
+          setFinancialHealthData(response.data);
+        }
+      } catch (error) {
+        console.error("Failed to fetch financial health summary:", error);
+      }
+    };
+    fetchHealthSummary();
+  }, []);
 
   // Inject selected period into forecast data
   const forecastData = useMemo(() => {
@@ -77,7 +95,11 @@ export default function NewCashFlow() {
 
         <div className="rounded-2xl pt-2 pb-6">
           <div className="space-y-6">
-            <CashFlowKPIStrip forecastData={forecastData} runwayData={runwayData} />
+            <CashFlowKPIStrip
+              forecastData={forecastData}
+              runwayData={runwayData}
+              financialHealthData={financialHealthData}
+            />
 
             <div className="grid grid-cols-1 md:grid-cols-[280px_1fr] gap-8 items-stretch w-full">
               <div className="w-full">
@@ -98,6 +120,8 @@ export default function NewCashFlow() {
                 graphLoading={forecastLoading}
               />
             </div>
+
+
 
             <DynogressLayout
               forecastData={forecastData}

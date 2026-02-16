@@ -6,6 +6,7 @@ import { useBills } from "../hooks/useBills";
 import { usePlaidBills } from "../hooks/bills/usePlaidBills";
 import { useLiabilityBills } from "../hooks/bills/useLiabilityBills";
 import { useBillPaymentLogic } from "../hooks/bills/useBillPaymentLogic";
+import { useDashboardPlaid } from "../hooks/useDashboardPlaid";
 import { useAuth } from "../services/auth/AuthContext";
 import { toast } from "react-hot-toast";
 import { format, isAfter, isBefore, isSameDay, endOfMonth, parseISO, startOfDay, isValid } from "date-fns";
@@ -37,6 +38,12 @@ function Bills() {
   const { isAuthenticated } = useAuth();
   const { extractPlaidBillsFromTransactions } = usePlaidBills();
   const { liabilityBills, liabilityLoading, refetchLiabilityBills } = useLiabilityBills(isAuthenticated);
+  const { plaidAccounts, loading: accountsLoading } = useDashboardPlaid();
+
+  // Filter & View State
+  const [filterStatus, setFilterStatus] = useState("all");
+  const [selectedAccountId, setSelectedAccountId] = useState("all");
+  const [searchTerm, setSearchTerm] = useState("");
 
   // Payment Logic Hook
   const {
@@ -83,9 +90,7 @@ function Bills() {
   const [summaryLoading, setSummaryLoading] = useState(true);
 
   // Filter & View State
-  const [filterStatus, setFilterStatus] = useState("all");
-  const [searchTerm, setSearchTerm] = useState("");
-  // const [upcomingDays, setUpcomingDays] = useState(30); // REMOVED
+  // (Moved up)
   const [calendarMonth, setCalendarMonth] = useState(new Date());
 
   // Modal Visibility State
@@ -145,7 +150,7 @@ function Bills() {
     bills: backendBills,
     loading: billsLoading,
     error: billsError,
-    refreshBills
+    refetch: refreshBills
   } = useBills(backendParams, isAuthenticated);
 
   // -------------------------------------------------------------------------
@@ -361,7 +366,13 @@ function Bills() {
   const handleAddBill = async (e) => {
     e.preventDefault();
     try {
-      const validated = billCreateSchema.parse(formData);
+      const dataToValidate = {
+        ...formData,
+        amount: parseFloat(formData.amount || '0'),
+        notificationDaysBefore: parseInt(formData.notificationDaysBefore || 3),
+        lateFeeAmount: parseFloat(formData.lateFeeAmount || 0)
+      };
+      const validated = billCreateSchema.parse(dataToValidate);
       await BillService.createBill(validated);
       toast.success("Bill added successfully");
       setShowAddForm(false);
@@ -423,7 +434,7 @@ function Bills() {
     // We'll create a local state for this specific action to be safe.
     setProcessingSimplePayment(bill.id);
     try {
-      await BillService.markAsPaid(bill.id);
+      await BillService.markBillAsPaid(bill.id);
       toast.success(`Marked ${bill.name} as paid`);
       refreshBills();
       fetchUpcomingBills();
@@ -557,48 +568,66 @@ function Bills() {
 
         <StripeCustomerSetup />
 
-        <BillsList
-          upcomingLoading={upcomingLoading}
-          upcomingBills={upcomingBills}
-          // upcomingDays={upcomingDays} // REMOVED
-          filterStatus={filterStatus}
-          searchTerm={searchTerm} // BillsList doesn't usually take searchTerm, check component
-          getEffectiveStatus={getEffectiveStatus}
-          onBillClick={openBillDetails}
-          handleGetBillDetails={openBillDetails}
-          handleDeleteBill={handleDeleteBill}
+        {(() => {
+          const filteredDisplayBills = upcomingBills.filter(bill => {
+            // 1. Account Filter
+            if (selectedAccountId !== 'all') {
+              const billAccountId = bill.accountId || bill.account_id;
+              if (billAccountId !== selectedAccountId) return false;
+            }
+            return true;
+          });
 
-          // AI Props
-          aiScanLoading={aiScanLoading}
-          aiDetectionResults={aiDetectionResults}
-          onScanAgain={handleRunAiDetection}
-          onDismissAiResults={() => setAiDetectionResults(null)}
+          return (
+            <BillsList
+              upcomingLoading={upcomingLoading}
+              upcomingBills={filteredDisplayBills}
+              // upcomingDays={upcomingDays} // REMOVED
+              filterStatus={filterStatus}
+              searchTerm={searchTerm} // BillsList doesn't usually take searchTerm, check component
+              getEffectiveStatus={getEffectiveStatus}
+              onBillClick={openBillDetails}
+              handleGetBillDetails={openBillDetails}
+              handleDeleteBill={handleDeleteBill}
 
-          // Saved Payment Methods Props
-          savedPaymentMethods={savedPaymentMethods}
-          loadingPaymentMethods={loadingPaymentMethods}
-          paymentMethodsError={paymentMethodsError}
-          savingPaymentMethods={savingPaymentMethods}
-          savePaymentMethodForFuture={savePaymentMethodForFuture}
-          savePaymentMethodErrors={savePaymentMethodErrors}
+              // Account Props
+              plaidAccounts={plaidAccounts}
+              selectedAccountId={selectedAccountId}
+              setSelectedAccountId={setSelectedAccountId}
 
-          // Payment Props
-          processingBills={processingBills}
-          loadingPaymentStatuses={loadingPaymentStatuses}
-          confirmingPayments={confirmingPayments}
-          creatingSubscriptions={creatingSubscriptions}
-          paymentConfirmations={paymentConfirmations}
-          paymentConfirmationErrors={paymentConfirmationErrors}
-          subscriptionCreations={subscriptionCreations}
-          subscriptionCreationErrors={subscriptionCreationErrors}
-          paymentStatuses={paymentStatuses}
-          paymentStatusErrors={paymentStatusErrors}
+              // AI Props
+              aiScanLoading={aiScanLoading}
+              aiDetectionResults={aiDetectionResults}
+              onScanAgain={handleRunAiDetection}
+              onDismissAiResults={() => setAiDetectionResults(null)}
 
-          handleStripePayment={handleStripePayment}
-          confirmPaymentIntent={confirmPaymentIntent}
-          fetchPaymentStatus={fetchPaymentStatus}
-          createSubscriptionForBill={createSubscriptionForBill}
-        />
+              // Saved Payment Methods Props
+              savedPaymentMethods={savedPaymentMethods}
+              loadingPaymentMethods={loadingPaymentMethods}
+              paymentMethodsError={paymentMethodsError}
+              savingPaymentMethods={savingPaymentMethods}
+              savePaymentMethodForFuture={savePaymentMethodForFuture}
+              savePaymentMethodErrors={savePaymentMethodErrors}
+
+              // Payment Props
+              processingBills={processingBills}
+              loadingPaymentStatuses={loadingPaymentStatuses}
+              confirmingPayments={confirmingPayments}
+              creatingSubscriptions={creatingSubscriptions}
+              paymentConfirmations={paymentConfirmations}
+              paymentConfirmationErrors={paymentConfirmationErrors}
+              subscriptionCreations={subscriptionCreations}
+              subscriptionCreationErrors={subscriptionCreationErrors}
+              paymentStatuses={paymentStatuses}
+              paymentStatusErrors={paymentStatusErrors}
+
+              handleStripePayment={handleStripePayment}
+              confirmPaymentIntent={confirmPaymentIntent}
+              fetchPaymentStatus={fetchPaymentStatus}
+              createSubscriptionForBill={createSubscriptionForBill}
+            />
+          );
+        })()}
       </div>
 
       {/* Modals */}

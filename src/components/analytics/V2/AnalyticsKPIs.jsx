@@ -68,12 +68,12 @@ export const FinancialHealthScoreHub = ({ score, healthLevel, drivers = [] }) =>
                 </div>
             </div>
             <Card className="border-0 shadow-xl bg-white rounded-2xl overflow-hidden w-full -mt-[26px] z-10">
-                <CardContent className="pt-16 pb-6 px-6 flex flex-col items-center">
+                <CardContent className="pt-16 pb-3.5 px-6 flex flex-col items-center">
                     <div className="w-full text-left -mt-4">
-                        <h3 className="text-[24px] font-extrabold text-[#111827] leading-tight mb-5">
+                        <h3 className="text-[21px] font-extrabold text-[#111827] leading-tight mb-2">
                             What's driving your score
                         </h3>
-                        <div className="space-y-0.5 mb-0">
+                        <div className="space-y-[1px] mb-0">
                             {drivers && drivers.length > 0 ? (
                                 drivers.map((driver, index) => (
                                     <div key={index} className="flex items-center gap-3">
@@ -121,7 +121,7 @@ export const KPITile = ({ title, value, subValue, icon: Icon, color, trend, icon
                         </span>
                     )}
                 </div>
-                <div className="text-[9px] font-medium text-slate-400">{subValue}</div>
+                <div className="text-[11px] font-bold text-slate-400 leading-tight pr-2">{subValue}</div>
             </div>
             <div className="relative w-28 h-12 overflow-hidden mr-[-8px]">
                 {chartData && chartData.length > 0 && (
@@ -155,25 +155,109 @@ export const KPITile = ({ title, value, subValue, icon: Icon, color, trend, icon
     );
 };
 
-export const SpendingPaceCard = ({ trend = 0, status = 'faster', daysRemaining = 7, onViewBreakdown }) => (
-    <Card className="border-0 shadow-xl bg-white rounded-2xl p-5 pb-4 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl cursor-pointer">
-        <div className="flex items-center gap-2 mb-2">
-            <span className="font-extrabold text-[16px] text-[#111827]">Spending Pace</span>
-        </div>
-        <div className="flex-1">
-            <h3 className="text-[28px] font-bold leading-tight text-[#111827] mb-3">
-                You're spending <span className="text-[#059669]">{trend}% {status}</span> than last month
-            </h3>
-            <p className="text-[14px] text-slate-500 font-medium mb-4">{daysRemaining} days until you exceed your budget</p>
-            <div className="w-full bg-slate-100 h-[6px] rounded-full overflow-hidden">
-                <div className="bg-[#059669] h-full w-[60%] opacity-60" />
+export const SpendingPaceCard = ({ onViewBreakdown }) => {
+    const [paceData, setPaceData] = React.useState(null);
+    const [loading, setLoading] = React.useState(true);
+
+    React.useEffect(() => {
+        const fetchSpendingPace = async () => {
+            try {
+                // Import AnalyticsService dynamically
+                const { AnalyticsService } = await import('../../../services/api/analyticsService');
+                const response = await AnalyticsService.getSpendingPace();
+                if (response.data?.success) {
+                    setPaceData(response.data.data);
+                }
+            } catch (error) {
+                console.error("Failed to fetch spending pace:", error);
+            } finally {
+                setLoading(false);
+            }
+        };
+        fetchSpendingPace();
+    }, []);
+
+    if (loading) {
+        return (
+            <Card className="border-0 shadow-xl bg-white rounded-2xl p-4 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl cursor-pointer">
+                <div className="flex items-center justify-center h-36">
+                    <div className="animate-pulse text-slate-400">Loading...</div>
+                </div>
+            </Card>
+        );
+    }
+
+    if (!paceData) {
+        return (
+            <Card className="border-0 shadow-xl bg-white rounded-2xl p-4 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl cursor-pointer">
+                <div className="flex items-center gap-2 mb-1.5">
+                    <span className="font-extrabold text-[16px] text-[#111827]">Spending Pace</span>
+                </div>
+                <div className="flex-1">
+                    <p className="text-sm text-slate-500">No data available</p>
+                </div>
+            </Card>
+        );
+    }
+
+    const { trend_percentage, days_until_limit, budget_utilization, status } = paceData;
+    const isIncreasing = trend_percentage > 0;
+    const statusColor = status === 'on_track' ? 'text-emerald-600' : status === 'at_risk' ? 'text-amber-600' : 'text-rose-600';
+    const statusText = status.replace('_', ' ');
+
+    return (
+        <Card
+            onClick={onViewBreakdown}
+            className="border-0 shadow-xl bg-white rounded-2xl p-4 pb-3.5 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl cursor-pointer"
+        >
+            <div className="flex items-center gap-2 mb-2">
+                <span className="font-extrabold text-[17px] text-[#111827]">Spending Pace</span>
             </div>
-            <button onClick={(e) => { e.stopPropagation(); onViewBreakdown?.(); }} className="mt-3 text-[15px] font-bold text-[#3730a3] flex items-center gap-1.5 hover:opacity-80 transition-opacity">
-                View Spending Breakdown <ChevronRight className="w-4 h-4" />
-            </button>
-        </div>
-    </Card>
-);
+            <div className="flex-1">
+                <h3 className="text-[26px] font-bold leading-tight text-[#111827] mb-2.5">
+                    You're spending{' '}
+                    <span className={`font-black ${isIncreasing ? 'text-rose-600' : 'text-emerald-600'}`}>
+                        {Math.abs(trend_percentage)}%
+                    </span>{' '}
+                    <span className={`font-bold ${statusColor}`}>{statusText}</span>{' '}
+                    than last month
+                </h3>
+                <p className="text-[13.5px] text-slate-700 font-medium mb-3">
+                    {days_until_limit < 0 ? (
+                        <>
+                            <span className="font-black text-rose-600">{Math.abs(days_until_limit)} days</span> over your budget
+                        </>
+                    ) : (
+                        <>
+                            <span className="font-black text-slate-900">{days_until_limit} days</span> until you exceed your budget
+                        </>
+                    )}
+                </p>
+
+                {/* Budget Progress Bar */}
+                <div className="space-y-1.5">
+                    <div className="flex justify-between items-center">
+                        <span className="text-[11px] font-bold text-slate-500">Budget Used</span>
+                        <span className="text-[11px] font-bold text-slate-700">{budget_utilization}%</span>
+                    </div>
+                    <div className="w-full bg-slate-100 h-[5px] rounded-full overflow-hidden">
+                        <div
+                            className={`h-full transition-all duration-500 ${budget_utilization > 100 ? 'bg-rose-500' :
+                                budget_utilization > 80 ? 'bg-amber-500' :
+                                    'bg-emerald-500'
+                                }`}
+                            style={{ width: `${Math.min(budget_utilization, 100)}%` }}
+                        />
+                    </div>
+                </div>
+
+                <button onClick={(e) => { e.stopPropagation(); onViewBreakdown?.(); }} className="mt-2.5 text-[14px] font-bold text-[#3730a3] flex items-center gap-1.5 hover:opacity-80 transition-opacity">
+                    View Spending Breakdown <ChevronRight className="w-4 h-4" />
+                </button>
+            </div>
+        </Card>
+    );
+};
 
 export const SavingsRateCard = ({ rate = 0 }) => (
     <Card className="border-0 shadow-xl bg-white rounded-2xl p-4 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl cursor-pointer">

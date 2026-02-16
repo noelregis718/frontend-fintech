@@ -108,19 +108,21 @@ export default function NotificationDetailsModal({
     onMarkRead,
     onDismiss
 }) {
-    // Filter out bills as requested
-    const filteredNotifications = notifications.filter(n => !n.isBill);
+    // Filter out bills and read notifications as requested
+    // Filter out bills and read notifications as requested
+    const safeNotifications = Array.isArray(notifications) ? notifications : [];
+    const filteredNotifications = safeNotifications; // Parent already handles filtering for active flags
 
     return (
         <Dialog open={isOpen} onOpenChange={onOpenChange}>
             <DialogContent className="max-w-xl max-h-[85vh] flex flex-col p-0 overflow-hidden bg-[#F8FAFC]">
-                <DialogHeader className="px-5 pt-4 pb-0 bg-white border-b border-gray-100">
-                    <DialogTitle className="text-lg font-bold text-gray-900 pb-3">
+                <DialogHeader className="px-5 pt-3 pb-0 bg-white border-b border-gray-100">
+                    <DialogTitle className="text-lg font-bold text-gray-900 pb-2">
                         Flagged Transactions
                     </DialogTitle>
                 </DialogHeader>
 
-                <DialogBody className="px-5 pt-3 pb-5 overflow-y-auto">
+                <DialogBody className="px-5 pt-2 pb-5 overflow-y-auto">
                     <div className="space-y-2">
                         <AnimatePresence mode="popLayout" initial={false}>
                             {filteredNotifications.length > 0 ? (

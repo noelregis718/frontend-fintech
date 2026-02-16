@@ -61,7 +61,7 @@ export const CategoryPieChart = ({ data, onShowTrends }) => {
             <div className="absolute -top-12 -right-12 w-48 h-48 bg-slate-50 rounded-full blur-3xl opacity-50 z-0" />
             <div className="absolute -bottom-12 -left-12 w-48 h-48 bg-slate-50 rounded-full blur-3xl opacity-50 z-0" />
             <Card className="relative z-10 bg-transparent shadow-none border-0 h-full flex flex-col">
-                <CardHeader className="pl-4 pr-6 pb-2 pt-6">
+                <CardHeader className="pl-6 pr-6 pb-2 pt-6">
                     <div className="flex items-start justify-between">
                         <div>
                             <CardTitle className="text-lg font-bold text-slate-900 tracking-tight whitespace-nowrap">

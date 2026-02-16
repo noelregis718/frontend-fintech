@@ -33,43 +33,66 @@ export default function SummaryBoxes({
   // If no accounts, use a default placeholder
   const cards = useMemo(() => {
     // Explicit cards based on user image
-    const explicitCards = [
+    // Filter for valid credit accounts to display as cards
+    const creditAccounts = (plaidAccounts || []).filter(acc =>
+      acc.type === 'credit' || acc.subtype === 'credit card'
+    );
+
+    if (creditAccounts.length > 0) {
+      return creditAccounts.map(acc => {
+        // Deduce brand from name or institution
+        let brand = 'CREDIT CARD';
+        const nameUpper = (acc.name || '').toUpperCase();
+        const instUpper = (acc.institutionName || '').toUpperCase();
+
+        if (nameUpper.includes('VISA') || instUpper.includes('VISA')) brand = 'VISA';
+        else if (nameUpper.includes('AMEX') || nameUpper.includes('AMERICAN EXPRESS') || instUpper.includes('AMEX')) brand = 'AMEX';
+        else if (nameUpper.includes('MASTERCARD') || instUpper.includes('MASTERCARD')) brand = 'MASTERCARD';
+        else if (nameUpper.includes('DISCOVER') || instUpper.includes('DISCOVER')) brand = 'DISCOVER';
+        else if (acc.institutionName) brand = acc.institutionName.toUpperCase();
+
+        // Construct display name with institution if not already present
+        let displayName = acc.name || 'Credit Card';
+        if (acc.institutionName && !displayName.toUpperCase().includes(acc.institutionName.toUpperCase())) {
+          displayName = `${acc.institutionName} ${displayName}`;
+        }
+
+        // Use the requested sleek purple gradient theme - MORE PURPLE as requested
+        return {
+          id: acc.id,
+          mask: acc.mask || '****',
+          name: displayName,
+          balance: acc.balances?.current || 0,
+          available: acc.balances?.available || 0,
+          type: acc.type,
+          subtype: acc.subtype,
+          brand: brand,
+          bg: 'bg-gradient-to-br from-[#4c1d95] via-[#6d28d9] to-[#8b5cf6] shadow-xl border border-white/10', // Deep purple to violet
+          text: 'text-white',
+          accentBg: 'bg-white/10',
+          eyeBg: 'bg-white/20',
+          owners: acc.owners
+        };
+      });
+    }
+
+    // Default placeholder if no real accounts found, also styled with the theme
+    return [
       {
-        id: 'wells-fargo',
-        mask: '0101',
-        name: 'Wells Fargo Reflect Visa',
-        balance: 1984.00,
-        available: 516.00,
+        id: 'placeholder-card',
+        mask: '0000',
+        name: 'Connect Your Card',
+        balance: 0.00,
+        available: 0.00,
         type: 'credit',
         subtype: 'credit card',
-        brand: 'VISA',
-        bg: 'bg-slate-900',
+        brand: 'ANKFIN',
+        bg: 'bg-gradient-to-br from-[#4c1d95] via-[#6d28d9] to-[#8b5cf6] shadow-xl border border-white/10', // Deep purple to violet
         text: 'text-white',
         accentBg: 'bg-white/10',
         eyeBg: 'bg-white/20'
-      },
-      {
-        id: 'blue-cash',
-        mask: '1000',
-        name: 'Blue Cash Everyday®',
-        balance: 0.00,
-        available: 5900.00,
-        type: 'credit',
-        subtype: 'credit card',
-        brand: 'AMEX',
-        bg: 'bg-indigo-600',
-        text: 'text-white',
-        accentBg: 'bg-white/10',
-        eyeBg: 'bg-white/10'
       }
     ];
-
-    if (!plaidAccounts || plaidAccounts.length === 0) {
-      return explicitCards;
-    }
-
-    // Merge or prioritize plaid accounts if they exist, but for now we follow the image
-    return explicitCards;
   }, [plaidAccounts, plaidTotalBalance]);
 
   // Handle cyclic navigation
@@ -92,8 +115,10 @@ export default function SummaryBoxes({
     ? `4532 1290 4452 ${cardMask}` // Mock prefix + real mask
     : `**** **** **** ${cardMask}`;
 
-  // Use user name or fallback
-  const cardHolderName = user?.fullName || user?.full_name || 'John Doe';
+  // Use owner name from card if available (Plaid data), otherwise user name
+  const cardHolderName = (currentCard.owners && currentCard.owners.length > 0 && currentCard.owners[0].names && currentCard.owners[0].names.length > 0)
+    ? currentCard.owners[0].names[0]
+    : (user?.fullName || user?.full_name || 'John Doe');
 
 
   // Calculate totals based on time period
@@ -157,8 +182,19 @@ export default function SummaryBoxes({
     });
 
     // Calculate balance change based on Plaid account balance and transactions
-    // Use available balance (excludes pending transactions) as the primary balance
-    const currentBalance = plaidDerivedData?.totalAvailableBalance || plaidTotalBalance || 0;
+    // CUSTOM LOGIC: Filter Total Balance to ONLY include Bank Accounts (Depository)
+    // Excludes Credit Cards (type 'credit') from the total.
+    const bankOnlyBalance = (plaidAccounts || [])
+      .filter(acc => (acc.type === 'depository' || acc.accountType === 'depository'))
+      .reduce((sum, acc) => {
+        const balance = acc.balances?.available ?? acc.balances?.current ?? acc.availableBalance ?? acc.currentBalance ?? 0;
+        return sum + balance;
+      }, 0);
+
+    // Use the filtered bank balance if accounts data exists, otherwise fallback
+    const currentBalance = (plaidAccounts && plaidAccounts.length > 0)
+      ? bankOnlyBalance
+      : (plaidDerivedData?.totalAvailableBalance || plaidTotalBalance || 0);
 
     // Calculate net change in current period (income - expenses)
     const currentNetChange = income - expenses;
@@ -217,10 +253,10 @@ export default function SummaryBoxes({
     else financeScore -= 10;
 
     // Balance contribution (0-20 points)
-    if (plaidTotalBalance > 10000) financeScore += 20;
-    else if (plaidTotalBalance > 5000) financeScore += 15;
-    else if (plaidTotalBalance > 1000) financeScore += 10;
-    else if (plaidTotalBalance > 0) financeScore += 5;
+    if (currentBalance > 10000) financeScore += 20;
+    else if (currentBalance > 5000) financeScore += 15;
+    else if (currentBalance > 1000) financeScore += 10;
+    else if (currentBalance > 0) financeScore += 5;
 
     financeScore = Math.max(0, Math.min(100, financeScore));
 
@@ -264,7 +300,7 @@ export default function SummaryBoxes({
     }
 
     return {
-      totalBalance: plaidDerivedData?.totalAvailableBalance || plaidTotalBalance || 0,
+      totalBalance: currentBalance,
       income,
       expenses,
       savings: savings, // Net cash flow (can be negative)
@@ -277,7 +313,7 @@ export default function SummaryBoxes({
       balanceChange,
       balanceChangeLabel
     };
-  }, [transactions, plaidTotalBalance, plaidDerivedData, timePeriod]);
+  }, [transactions, plaidTotalBalance, plaidDerivedData, timePeriod, plaidAccounts]);
 
   const formatCurrency = (amount) => {
     return `$${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -462,34 +498,34 @@ export default function SummaryBoxes({
             className={`md:col-span-3 relative rounded-2xl overflow-hidden shadow-xl flex flex-col h-full hover:shadow-2xl transition-all duration-300 group ${currentCard.bg || 'bg-[#CDEE66]'} cursor-pointer`}
           >
             {/* Card Content */}
-            <div className={`relative z-10 p-5 flex flex-col justify-between h-full ${currentCard.text || 'text-[#1A237E]'}`}>
+            <div className={`relative z-10 p-3.5 flex flex-col justify-between h-full ${currentCard.text || 'text-[#1A237E]'}`}>
 
               {/* Top Row: Brand & Eye */}
-              <div className="flex items-start justify-between">
+              <div className="flex items-start justify-between mb-1">
                 <div className="flex flex-col">
-                  <h3 className={`text-xl font-black italic tracking-tighter ${currentCard.text || 'text-[#1A237E]'}`}>
+                  <h3 className={`text-base font-black italic tracking-tighter ${currentCard.text || 'text-[#1A237E]'}`}>
                     {currentCard.brand || 'VISA'}
                   </h3>
-                  <span className="text-[10px] font-bold opacity-60 uppercase tracking-widest -mt-1">{currentCard.name}</span>
+                  <span className="text-[8px] font-bold opacity-60 uppercase tracking-widest -mt-0.5">{currentCard.name}</span>
                 </div>
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
                     setShowCardDetails(!showCardDetails);
                   }}
-                  className={`w-8 h-8 rounded-full flex items-center justify-center transition-colors shadow-sm ${currentCard.eyeBg || 'bg-[#FFF176] hover:bg-[#FFF59D]'}`}
+                  className={`w-7 h-7 rounded-full flex items-center justify-center transition-colors shadow-sm ${currentCard.eyeBg || 'bg-[#FFF176] hover:bg-[#FFF59D]'}`}
                 >
                   {showCardDetails ? (
-                    <EyeOff className={`w-4 h-4 ${currentCard.text || 'text-[#1A237E]'}`} />
+                    <EyeOff className={`w-3.5 h-3.5 ${currentCard.text || 'text-[#1A237E]'}`} />
                   ) : (
-                    <Eye className={`w-4 h-4 ${currentCard.text || 'text-[#1A237E]'}`} />
+                    <Eye className={`w-3.5 h-3.5 ${currentCard.text || 'text-[#1A237E]'}`} />
                   )}
                 </button>
               </div>
 
-              {/* Middle: Card Number */}
-              <div className="mt-4 mb-2">
-                <p className="font-mono text-base font-bold tracking-[0.2em] opacity-90">
+              {/* Middle: Card Number - Left Aligned */}
+              <div className="flex-1 flex items-center justify-start my-1">
+                <p className="font-mono text-sm font-bold tracking-[0.2em] opacity-90 whitespace-nowrap">
                   {formattedMask}
                 </p>
               </div>
@@ -497,17 +533,17 @@ export default function SummaryBoxes({
               {/* Bottom: Holder & Expiry */}
               <div className="flex justify-between items-end mt-auto">
                 <div className="flex flex-col">
-                  <span className="text-[9px] opacity-60 mb-0.5 font-bold uppercase tracking-wider">Card Holder</span>
-                  <span className="text-sm font-bold leading-none">{cardHolderName}</span>
+                  <span className="text-[8px] opacity-60 mb-0.5 font-bold uppercase tracking-wider">Card Holder</span>
+                  <span className="text-[13px] font-bold leading-none">{cardHolderName}</span>
                 </div>
                 <div className="flex items-center gap-1.5 mb-0.5">
                   {cards.length > 1 && cards.map((_, i) => (
-                    <div key={i} className={`w-1.5 h-1.5 rounded-full ${i === currentCardIndex ? 'bg-white' : 'bg-white/30'}`} />
+                    <div key={i} className={`w-1 h-1 rounded-full ${i === currentCardIndex ? 'bg-white' : 'bg-white/30'}`} />
                   ))}
                 </div>
                 <div className="flex flex-col items-end">
-                  <span className="text-[9px] opacity-60 mb-0.5 font-bold uppercase tracking-wider">Expires</span>
-                  <span className="text-sm font-bold font-mono leading-none">
+                  <span className="text-[8px] opacity-60 mb-0.5 font-bold uppercase tracking-wider">Expires</span>
+                  <span className="text-[13px] font-bold font-mono leading-none">
                     {showCardDetails ? "12/28" : "**/**"}
                   </span>
                 </div>

@@ -99,6 +99,14 @@ export class AnalyticsService {
 		console.log('✅ AnalyticsService.getIncomeBreakdown - Response:', response.data);
 		return response;
 	}
+
+	// Budget Trend Summary
+	static async getBudgetTrendSummary() {
+		console.log('🚀 AnalyticsService.getBudgetTrendSummary - Calling real backend');
+		const response = await apiClient.get('/budget/trend-summary');
+		console.log('✅ AnalyticsService.getBudgetTrendSummary - Response:', response.data);
+		return response;
+	}
 }
 
 

@@ -29,11 +29,17 @@ const CashFlowRSIChart = ({ barChartData }) => {
                         tickFormatter={(_, idx) => (barChartData[idx]?.showMonthTick ? barChartData[idx].monthLabel : "")}
                         tick={{ fontSize: 10, fontWeight: 500, fill: "#6b7280" }}
                         height={24}
+                        padding={{ left: 20, right: 20 }}
                     />
                     <YAxis
                         tickLine={false}
                         axisLine={false}
-                        tickFormatter={(v) => Math.abs(v) >= 1000 ? `$${(v / 1000).toFixed(0)}k` : `$${Math.round(v)}`}
+                        tickFormatter={(v) => {
+                            const val = Math.abs(v);
+                            const sign = v < 0 ? "-" : "";
+                            const formatted = val >= 1000 ? `$${(val / 1000).toFixed(0)}k` : `$${Math.round(val)}`;
+                            return `${sign}${formatted}`;
+                        }}
                         tick={{ fontSize: 10, fontWeight: 400, fill: "#6b7280" }}
                         tickMargin={8}
                     />

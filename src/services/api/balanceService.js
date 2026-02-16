@@ -85,7 +85,8 @@ export class BalanceService {
 					balances: account.balances || {
 						current: currentBalance,
 						available: availableBalance
-					}
+					},
+                    owners: account.owners,
 				});
 				totalBalance += currentBalance;
 				totalAvailableBalance += availableBalance;

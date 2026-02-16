@@ -18,7 +18,7 @@ const formatShortDate = (iso) => {
     return d.toLocaleDateString("en-US", { month: "short", day: "2-digit" });
 };
 
-const CashFlowKPIStrip = ({ forecastData, runwayData }) => {
+const CashFlowKPIStrip = ({ forecastData, runwayData, financialHealthData }) => {
     const baseForecast = forecastData?.forecasts?.base || {};
     const summary = baseForecast.summary || forecastData?.summary || {};
     const runway = baseForecast.runway || {};

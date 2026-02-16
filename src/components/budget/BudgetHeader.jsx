@@ -10,7 +10,9 @@ const BudgetHeader = ({
     monthlyBudgetPercentage,
     totalBudget,
     formatCurrency,
-    monthlyTotalSpending
+    monthlyTotalSpending,
+    budgetTrendData,
+    financialHealthData
 }) => {
     return (
         <>
@@ -49,8 +51,8 @@ const BudgetHeader = ({
                     animate={{ opacity: 1, y: 0 }}
                     className="mb-0 relative rounded-2xl bg-white border border-slate-100 px-6 py-3 overflow-hidden shadow-xl hover:shadow-2xl transition-all duration-300"
                 >
-                    <div className="relative z-10 flex flex-row items-center justify-between gap-12">
-                        <div className="flex items-center gap-6">
+                    <div className="relative z-10 flex flex-row items-center justify-between w-full">
+                        <div className="flex items-center gap-12">
                             <div className="flex flex-col">
                                 <div className="text-slate-900 text-[18.5px] font-black tracking-tight mb-2 leading-none">Daily Spending Limit</div>
                                 <div className="text-[27px] font-black text-indigo-600 tracking-tight leading-none mt-1">{budgetBurnRate.formattedLimit}</div>
@@ -61,6 +63,12 @@ const BudgetHeader = ({
                                 <div className="text-[27px] font-black text-indigo-600 tracking-tight leading-none mt-1">{Math.round(monthlyBudgetPercentage)}%</div>
                             </div>
                         </div>
+
+                        {(financialHealthData?.summary || budgetTrendData?.summary) && (
+                            <div className="text-[13.5px] font-bold text-slate-500 max-w-[500px] leading-snug mt-1.5 border-l border-slate-100 pl-8 h-fit italic text-right">
+                                {financialHealthData?.summary || budgetTrendData.summary}
+                            </div>
+                        )}
                     </div>
                 </motion.div>
 

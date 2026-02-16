@@ -146,7 +146,9 @@ export const usePlaidBills = () => {
         isRecurring: true,
         status: 'pending',
         aiDetected: true,
-        source: 'plaid'
+        source: 'plaid',
+        accountId: latest.accountId || latest.account_id,
+        accountName: latest.accountName || latest.account_name
       });
     });
 
@@ -225,7 +227,9 @@ export const usePlaidBills = () => {
         isRecurring: true,
         status: 'pending',
         aiDetected: true,
-        source: 'plaid'
+        source: 'plaid',
+        accountId: t.accountId || t.account_id,
+        accountName: t.accountName || t.account_name
       });
     });
 

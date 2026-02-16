@@ -33,28 +33,16 @@ const ProfileSettingsSection = ({
             <div
                 className="rounded-xl relative p-6 transition-all duration-500 overflow-hidden"
                 style={{
-                    backgroundColor: isDetailsBlurred ? 'rgba(255, 255, 255, 0.65)' : 'rgba(255, 255, 255, 0.5)',
-                    backdropFilter: isDetailsBlurred ? 'blur(35px)' : 'blur(0px)',
-                    WebkitBackdropFilter: isDetailsBlurred ? 'blur(35px)' : 'blur(0px)',
-                    border: isDetailsBlurred ? '1px solid rgba(100, 116, 139, 0.4)' : '1px solid rgba(100, 116, 139, 0.9)',
+                    backgroundColor: 'white',
+                    border: '1px solid rgba(100, 116, 139, 0.2)',
                     boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06)'
                 }}
             >
-                {isDetailsBlurred && (
-                    <div
-                        className="absolute inset-0 z-50 transition-all duration-300 pointer-events-auto cursor-pointer"
-                        onClick={() => setIsDetailsBlurred(false)}
-                    />
-                )}
                 <div className="absolute inset-0 bg-gradient-to-b from-white/20 via-transparent to-transparent rounded-xl pointer-events-none" />
                 <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/10 to-transparent rounded-xl pointer-events-none" />
                 <div className="absolute top-0 left-0 right-0 h-[1px] bg-gradient-to-r from-transparent via-white/40 to-transparent rounded-t-xl pointer-events-none" />
                 <div
                     className="relative z-10 transition-all duration-500"
-                    style={{
-                        filter: isDetailsBlurred ? 'blur(12px)' : 'none',
-                        opacity: isDetailsBlurred ? 0.6 : 1
-                    }}
                 >
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-start">
                         {/* Financial Information */}
@@ -296,7 +284,12 @@ const ProfileSettingsSection = ({
 
                                 <div>
                                     <label className="block text-base font-medium text-gray-700 mb-1">Email Address</label>
-                                    <p className="text-gray-900">{profileData.email || 'Not set'}</p>
+                                    <p className={`text-gray-900 transition-all duration-300 ${isDetailsBlurred ? 'blur-[3px]' : ''}`}>
+                                        {isDetailsBlurred
+                                            ? (profileData.email ? profileData.email.replace(/(.{2})(.*)(@.*)/, '$1••••$3') : 'Not set')
+                                            : (profileData.email || 'Not set')
+                                        }
+                                    </p>
                                 </div>
 
                                 <div>
@@ -310,7 +303,12 @@ const ProfileSettingsSection = ({
                                             placeholder="Enter phone number"
                                         />
                                     ) : (
-                                        <p className="text-gray-900">{profileData.phone || 'Not set'}</p>
+                                        <p className={`text-gray-900 transition-all duration-300 ${isDetailsBlurred ? 'blur-[3px]' : ''}`}>
+                                            {isDetailsBlurred
+                                                ? (profileData.phone ? profileData.phone.slice(-4).padStart(profileData.phone.length, '•') : 'Not set')
+                                                : (profileData.phone || 'Not set')
+                                            }
+                                        </p>
                                     )}
                                 </div>
 
@@ -339,11 +337,20 @@ const ProfileSettingsSection = ({
                                                         date = new Date(dob);
                                                     }
                                                     if (date && !isNaN(date.getTime())) {
-                                                        return date.toLocaleDateString('en-US', {
-                                                            year: 'numeric',
+                                                        const monthDay = date.toLocaleDateString('en-US', {
                                                             month: 'long',
                                                             day: 'numeric'
                                                         });
+                                                        const year = date.getFullYear();
+
+                                                        if (isDetailsBlurred) {
+                                                            return (
+                                                                <>
+                                                                    {monthDay}, <span className="blur-[3px] ml-1">••••</span>
+                                                                </>
+                                                            );
+                                                        }
+                                                        return `${monthDay}, ${year}`;
                                                     }
                                                 } catch (e) {
                                                     return dob;
@@ -425,11 +432,14 @@ const ProfileSettingsSection = ({
                                             </div>
                                         </div>
                                     ) : (
-                                        <p className="text-gray-900">
-                                            {profileData.address && (profileData.address.street || profileData.address.city || profileData.address.state)
-                                                ? [profileData.address.street, profileData.address.city, profileData.address.state, profileData.address.zipCode, profileData.address.country]
-                                                    .filter(Boolean).join(', ')
-                                                : 'Not set'
+                                        <p className={`text-gray-900 transition-all duration-300 ${isDetailsBlurred ? 'blur-[3px]' : ''}`}>
+                                            {isDetailsBlurred
+                                                ? '•••• ••••••• •••, •••••••••, ••, •••••, US'
+                                                : (profileData.address && (profileData.address.street || profileData.address.city || profileData.address.state)
+                                                    ? [profileData.address.street, profileData.address.city, profileData.address.state, profileData.address.zipCode, profileData.address.country]
+                                                        .filter(Boolean).join(', ')
+                                                    : 'Not set'
+                                                )
                                             }
                                         </p>
                                     )}

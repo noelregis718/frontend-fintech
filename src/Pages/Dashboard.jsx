@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQuery } from "@tanstack/react-query";
 import { InsightsService, NotificationService, AnalyticsService } from "../services/api";
+import { toast } from "react-hot-toast";
 import { AlertTriangle, AlertCircle, TrendingUp, CheckCircle, X, Lightbulb, ThumbsUp, Sparkles, Clock, Calendar } from "lucide-react";
 import { differenceInCalendarDays, parseISO, startOfDay, isValid, isAfter, isSameMonth, endOfMonth } from 'date-fns';
 
@@ -16,6 +17,7 @@ import RecentTransactions from "../components/dashboard/RecentTransactions";
 import SavingGoalsOverview from "../components/dashboard/SavingGoalsOverview";
 import UserAvatar from "../components/common/UserAvatar";
 import NotificationDetailsModal from "../components/dashboard/NotificationDetailsModal";
+import NotificationsPanel from "../components/dashboard/NotificationsPanel";
 import IncomeBreakdownModal from "../components/dashboard/IncomeBreakdownModal";
 import { useBills } from "../hooks/useBills";
 
@@ -50,6 +52,19 @@ export default function Dashboard() {
   const [isIncomeModalOpen, setIsIncomeModalOpen] = useState(false);
   const [incomeData, setIncomeData] = useState(null);
   const [incomeLoading, setIncomeLoading] = useState(false);
+  const [dismissedNotificationIds, setDismissedNotificationIds] = useState(() => {
+    try {
+      const saved = localStorage.getItem('ankfin_dismissed_notifications');
+      return saved ? JSON.parse(saved) : [];
+    } catch (e) {
+      return [];
+    }
+  });
+
+  // Persist dismissed IDs to localStorage
+  useEffect(() => {
+    localStorage.setItem('ankfin_dismissed_notifications', JSON.stringify(dismissedNotificationIds));
+  }, [dismissedNotificationIds]);
 
 
   // Command Palette Mappings
@@ -58,7 +73,10 @@ export default function Dashboard() {
     'goals': () => navigate('/goals'),
     'budget': () => navigate('/budget'),
     'analytics': () => navigate('/analytics'),
-    'logout': () => logout && logout(),
+    'logout': () => {
+      localStorage.removeItem('ankfin_dismissed_notifications');
+      logout && logout();
+    },
     'home': () => navigate('/app'),
     'profile': () => navigate('/user'),
     'chat': () => navigate('/chat'),
@@ -128,27 +146,39 @@ export default function Dashboard() {
     staleTime: 30000,
   });
 
+  // Fetch unread count from API
+  const { data: apiUnreadCount = 0, refetch: refetchUnreadCount } = useQuery({
+    queryKey: ['notifications', 'unread-count', user?.id],
+    queryFn: async () => {
+      try {
+        const response = await NotificationService.getUnreadCount();
+        return response?.data?.data?.count || 0;
+      } catch (err) {
+        return 0;
+      }
+    },
+    enabled: !!isAuthenticated && !authLoading,
+    staleTime: 30000,
+  });
+
   // Extract the first flagged notification for the widget (more aggressive search)
   const flaggedNotification = useMemo(() => {
     if (!Array.isArray(realNotifications) || realNotifications.length === 0) return null;
 
-    // Log all types to help debug
-    console.log('🔔 Dashboard: Notification types available:', realNotifications.map(n => n.type));
+    // Filter out locally dismissed notifications first
+    const activeNotifications = realNotifications.filter(n => !dismissedNotificationIds.includes(n.id));
 
-    const flag = realNotifications.find(n =>
-      (n.type?.toLowerCase().includes('flag') ||
-        n.type === 'income_flag' ||
-        n.flagType) &&
-      n.status === 'unread'
-    );
+    // Specifically target the types from /api/notifications provided by user
+    // Priority: unread income_flag > unread income_updated > any active income_flag > any active income_updated
+    const prioritizedMatch =
+      activeNotifications.find(n => n.type === 'income_flag' && n.status === 'unread') ||
+      activeNotifications.find(n => n.type === 'income_updated' && n.status === 'unread') ||
+      activeNotifications.find(n => n.type === 'income_flag') ||
+      activeNotifications.find(n => n.type === 'income_updated') ||
+      activeNotifications.find(n => n.type?.toLowerCase().includes('flag'));
 
-    if (flag) {
-      console.log('🚩 Dashboard: Found flagged notification matching criteria:', flag);
-    } else {
-      console.warn('⚠️ Dashboard: No unread flagged notifications found in:', realNotifications.length, 'items');
-    }
-    return flag;
-  }, [realNotifications]);
+    return prioritizedMatch;
+  }, [realNotifications, dismissedNotificationIds]);
 
   console.log('🔔 Dashboard: All unread notifications:', realNotifications.filter(n => n.status === 'unread'));
   console.log('🔔 Dashboard: Notifications state:', {
@@ -237,6 +267,7 @@ export default function Dashboard() {
         dueDate: bill.dueDate, // Pass explicit due date
         createdAt: new Date().toISOString(),
         isBill: true,
+        status: 'unread', // Explicitly mark as unread for UI actions
         data: bill,
         daysUntilDue: daysUntilDue,
         badgeText: badgeText
@@ -244,12 +275,22 @@ export default function Dashboard() {
     });
   }, [bills]);
 
-  // Merge notifications
+  // Merge notifications for the dropdown
   const allNotifications = useMemo(() => {
     // Combine bill notifications and API notifications
     const combined = [...billNotifications, ...realNotifications];
+
+    // Filter out:
+    // 1. Locally dismissed notifications
+    // 2. Notifications with status 'read' or 'dismissed' from backend
+    const filtered = combined.filter(n =>
+      !dismissedNotificationIds.includes(n.id) &&
+      n.status !== 'read' &&
+      n.status !== 'dismissed'
+    );
+
     // Sort: Bills first (urgent ones), then insights by date
-    return combined.sort((a, b) => {
+    return filtered.sort((a, b) => {
       // If both are bills, sort by daysUntilDue
       if (a.isBill && b.isBill) {
         return a.daysUntilDue - b.daysUntilDue;
@@ -261,9 +302,30 @@ export default function Dashboard() {
       // Fallback to createdAt
       return new Date(b.createdAt) - new Date(a.createdAt);
     });
-  }, [billNotifications, realNotifications]);
+  }, [billNotifications, realNotifications, dismissedNotificationIds]);
 
-  const unreadCount = (insightsSummary?.unreadCount ?? (Array.isArray(realNotifications) ? realNotifications.filter(n => n.status === 'unread').length : 0)) + billNotifications.length;
+  // Notifications specifically for the "Flagged Transactions" modal
+  const flaggedNotifications = useMemo(() => {
+    if (!Array.isArray(realNotifications)) return [];
+
+    return realNotifications.filter(n =>
+      !dismissedNotificationIds.includes(n.id) &&
+      (n.type === 'income_flag' ||
+        n.type === 'income_updated' ||
+        n.type?.toLowerCase().includes('flag'))
+    ).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  }, [realNotifications, dismissedNotificationIds]);
+
+  const unreadCount = useMemo(() => {
+    // We want the count of notifications that are:
+    // 1. Not in the dismissed list
+    // 2. Have status 'unread' (or its a bill)
+    // 3. Are not already read/dismissed in the backend
+    const visibleUnread = allNotifications.filter(n =>
+      n.status === 'unread' || n.isBill
+    );
+    return visibleUnread.length;
+  }, [allNotifications]);
 
   console.log('🔄 Dashboard: Financial data from context:', {
     accounts: plaidAccounts?.length || 0,
@@ -282,7 +344,9 @@ export default function Dashboard() {
     if (isAuthenticated) {
       console.log('🔄 Dashboard: Auto-refreshing financial data...');
       refetchAll && refetchAll();
+      refetchAll && refetchAll();
       refetchNotifications && refetchNotifications();
+      refetchUnreadCount && refetchUnreadCount();
     }
   }, [isAuthenticated, refetchAll, refetchNotifications]);
 
@@ -300,6 +364,7 @@ export default function Dashboard() {
           setGenerationResult(response.data.data);
           // Refresh insights data
           refetchNotifications();
+          refetchUnreadCount();
           // We can also refetch the summary if we had the refetch function exposed, 
           // or just rely on the query invalidation if we used useQueryClient.
           // For now, let's just log.
@@ -343,60 +408,134 @@ export default function Dashboard() {
   };
 
   const handleMarkAsRead = async (id) => {
+    // Optimistically remove/mark in UI if it's a bill
+    const isBill = id.startsWith('bill-');
+    if (isBill) {
+      setDismissedNotificationIds(prev => [...prev, id]);
+    }
+
     try {
-      // Check if it's a notification from the new service or an old insight
-      const isNotification = realNotifications.some(n => n.id === id);
+      const isNotification = (realNotifications || []).some(n => n.id === id);
+      let response;
       if (isNotification) {
-        await NotificationService.updateStatus(id, 'read');
-      } else {
-        await InsightsService.updateInsightStatus(id, 'read');
+        response = await NotificationService.markAsRead(id);
+      } else if (!isBill) {
+        response = await InsightsService.updateInsightStatus(id, 'read');
       }
+
+      if (response?.data?.success) {
+        toast.success(response.data.message || 'Notification marked as read');
+      }
+
       refetchNotifications();
+      refetchUnreadCount();
     } catch (err) {
       console.error('Failed to mark as read:', err);
+      toast.error(err.response?.data?.message || 'Failed to mark as read');
     }
   };
 
   const handleMarkAllAsRead = async () => {
-    if (realNotifications.length === 0) return;
+    // Also mark all bill notifications as read locally
+    const billIds = (billNotifications || []).map(n => n.id);
+    if (billIds.length > 0) {
+      setDismissedNotificationIds(prev => {
+        const newIds = [...prev];
+        billIds.forEach(id => {
+          if (!newIds.includes(id)) newIds.push(id);
+        });
+        return newIds;
+      });
+    }
+
+    if ((realNotifications || []).length === 0) {
+      if (billIds.length > 0) {
+        toast.success('All notifications marked as read');
+        refetchNotifications();
+        refetchUnreadCount();
+      }
+      return;
+    }
 
     try {
-      const insightIds = realNotifications.filter(n => n.status === 'unread').map(n => n.id);
-      const response = await InsightsService.bulkUpdateInsightsStatus({
-        insightIds,
-        status: 'read',
-        note: 'Batch update from dashboard'
-      });
+      const response = await NotificationService.markAllAsRead();
 
-      if (response.data?.success) {
-        console.log(`✅ Dashboard: ${response.data.message}`);
+      if (response?.data?.success) {
+        toast.success(response.data.message || 'All notifications marked as read');
         refetchNotifications();
+        refetchUnreadCount();
       }
     } catch (err) {
       console.error('Failed to mark all notifications as read:', err);
+      toast.error(err.response?.data?.message || 'Failed to mark all as read');
     }
   };
 
   const handleDismissInsight = async (e, id) => {
     if (e && e.stopPropagation) e.stopPropagation();
+
+    // Optimistically remove from UI
+    setDismissedNotificationIds(prev => [...prev, id]);
+
     try {
-      const isNotification = realNotifications.some(n => n.id === id);
+      const isNotification = (realNotifications || []).some(n => n.id === id);
+      const isBill = id.startsWith('bill-');
+      let response;
+
       if (isNotification) {
-        await NotificationService.updateStatus(id, 'dismissed');
-      } else {
-        await InsightsService.updateInsightStatus(id, 'dismissed');
+        response = await NotificationService.dismissNotification(id);
+      } else if (!isBill) {
+        // Only call InsightsService if it's not a virtual bill notification
+        response = await InsightsService.updateInsightStatus(id, 'dismissed');
       }
+
+      if (response?.data?.success) {
+        toast.success(response.data.message || 'Notification dismissed');
+      }
+
       refetchNotifications();
+      refetchUnreadCount();
     } catch (err) {
       console.error('Failed to dismiss:', err);
+      toast.error(err.response?.data?.message || 'Failed to dismiss notification');
+      // On error, we could remove it from dismissedIds to show it again, 
+      // but usually users prefer it stays hidden if they clicked dismiss.
+    }
+  };
+
+  const handleConfirmFlag = async (notification) => {
+    if (!notification) return;
+
+    // Optimistically remove from UI
+    setDismissedNotificationIds(prev => [...prev, notification.id]);
+
+    try {
+      // Determine action based on notification type
+      let action = 'confirmed_transfer'; // Default
+      if (notification.type === 'income_flag' || notification.title?.toLowerCase().includes('income')) {
+        action = 'confirmed_income';
+      }
+
+      console.log('🚀 Dashboard: Confirming flag with action:', action);
+      await NotificationService.performAction(notification.id, action);
+
+      // Refresh data
+      refetchNotifications();
+      refetchUnreadCount();
+    } catch (err) {
+      console.error('Failed to confirm flag:', err);
     }
   };
 
   const handleNotificationClick = (notification) => {
+    if (!notification) return;
+
+    // For any notification, mark it as read in the UI/backend
+    handleMarkAsRead(notification.id);
+
+    // If it's a bill, navigate to the bills page
     if (notification.isBill) {
       navigate('/bills');
-    } else {
-      handleMarkAsRead(notification.id);
     }
   };
 
@@ -449,24 +588,35 @@ export default function Dashboard() {
         transition={{ duration: 0.4 }}
         className="mb-1 pb-0 border-b border-gray-300 -mx-6 px-6"
       >
-        <div className="flex items-center justify-between w-full">
-          {/* Left Side: Greeting and Subtext */}
-          <div className="flex items-center gap-11">
-            <DashboardGreeting
-              user={user}
-              timePeriod={timePeriod}
-              onTimePeriodChange={setTimePeriod}
-            />
-            <FlaggedTransactionsWidget
-              notification={flaggedNotification}
-              onConfirm={() => flaggedNotification && handleMarkAsRead(flaggedNotification.id)}
-              onDismiss={() => flaggedNotification && handleDismissInsight({ stopPropagation: () => { } }, flaggedNotification.id)}
-              onViewAll={() => {
-                console.log('🚀 Dashboard: Widget triggered onViewAll');
-                setIsNotificationModalOpen(true);
-              }}
-            />
+        <div className="relative flex items-center justify-between w-full">
+          <div className="flex items-center flex-1 max-w-[70%]">
+            <div className="flex-shrink-0">
+              <DashboardGreeting
+                user={user}
+                timePeriod={timePeriod}
+                onTimePeriodChange={setTimePeriod}
+              />
+            </div>
+
+            <AnimatePresence>
+              {flaggedNotification && (
+                <motion.div
+                  initial={{ opacity: 0, x: -10 }}
+                  animate={{ opacity: 1, x: 0 }}
+                  exit={{ opacity: 0, x: -10 }}
+                  className="ml-8"
+                >
+                  <FlaggedTransactionsWidget
+                    notification={flaggedNotification}
+                    onConfirm={() => handleConfirmFlag(flaggedNotification)}
+                    onDismiss={() => handleDismissInsight({ stopPropagation: () => { } }, flaggedNotification.id)}
+                    onViewAll={() => setIsNotificationModalOpen(true)}
+                  />
+                </motion.div>
+              )}
+            </AnimatePresence>
           </div>
+
 
           {/* Right Side: Search, Notifications, Profile, and Time Selector */}
           <div className="flex items-center gap-4">
@@ -494,173 +644,15 @@ export default function Dashboard() {
                     animate={{ opacity: 1, y: 0, scale: 1 }}
                     exit={{ opacity: 0, y: 10, scale: 0.95 }}
                     transition={{ duration: 0.2 }}
-                    className="absolute right-0 mt-2 w-80 bg-white/80 backdrop-blur-xl border border-white/40 rounded-2xl shadow-2xl z-[100] overflow-hidden origin-top-right ring-1 ring-black/5"
+                    className="absolute right-0 mt-2 z-[100] origin-top-right"
                   >
-                    <div className="p-4 border-b border-gray-100 flex items-center justify-between bg-white/50">
-                      <div className="flex flex-col">
-                        <h3 className="text-sm font-bold text-gray-900">Notifications</h3>
-                        <span className="text-[10px] font-medium text-indigo-600">
-                          {unreadCount} New
-                        </span>
-                      </div>
-                      {unreadCount > 0 && (
-                        <button
-                          onClick={handleMarkAllAsRead}
-                          className="text-[10px] font-bold text-gray-400 hover:text-indigo-600 transition-colors uppercase tracking-tight"
-                        >
-                          Mark all as read
-                        </button>
-                      )}
-                    </div>
-
-                    <div className="max-h-[420px] overflow-y-auto overflow-x-hidden py-0 no-scrollbar">
-                      {/* Generation Summary Section - Show regardless of insightsSummary */}
-                      {generationResult?.userFinancialSummary && (
-                        <div className="p-4 bg-white border-b border-gray-100">
-                          <h5 className="text-[10px] font-bold text-indigo-900 mb-2 flex items-center gap-1.5">
-                            Latest Analysis
-                          </h5>
-                          <div className="grid grid-cols-2 gap-2 text-[10px]">
-                            <div className="bg-indigo-50/50 p-2 rounded-lg">
-                              <span className="text-gray-500 block">Income</span>
-                              <span className="font-black text-gray-900">${generationResult.userFinancialSummary.monthlyIncome}</span>
-                            </div>
-                            <div className="bg-indigo-50/50 p-2 rounded-lg">
-                              <span className="text-gray-500 block">Expenses</span>
-                              <span className="font-black text-gray-900">${Number(generationResult.userFinancialSummary.monthlyExpenses).toFixed(0)}</span>
-                            </div>
-                            <div className="bg-indigo-50/50 p-2 rounded-lg">
-                              <span className="text-gray-500 block">Net Flow</span>
-                              <span className={`font-black ${generationResult.userFinancialSummary.netCashFlow >= 0 ? 'text-green-600' : 'text-red-500'}`}>
-                                {generationResult.userFinancialSummary.netCashFlow >= 0 ? '+' : ''}${Number(generationResult.userFinancialSummary.netCashFlow).toFixed(0)}
-                              </span>
-                            </div>
-                            <div className="bg-indigo-50/50 p-2 rounded-lg">
-                              <span className="text-gray-500 block">Trend</span>
-                              <span className="font-black text-gray-900 capitalize">{generationResult.userFinancialSummary.spendingTrend}</span>
-                            </div>
-                            <div className="bg-indigo-50/50 p-2 rounded-lg">
-                              <span className="text-gray-500 block">Savings Rate</span>
-                              <span className={`font-black ${generationResult.userFinancialSummary.savingsRate >= 0 ? 'text-green-600' : 'text-red-500'}`}>
-                                {Number(generationResult.userFinancialSummary.savingsRate).toFixed(1)}%
-                              </span>
-                            </div>
-                            <div className="bg-indigo-50/50 p-2 rounded-lg col-span-2 flex items-center justify-between">
-                              <div>
-                                <span className="text-gray-500 block">Data Quality</span>
-                                <span className="font-black text-gray-900">{generationResult.dataQuality?.score}%</span>
-                              </div>
-                              <div className="text-[9px] text-gray-400 text-right">
-                                {(generationResult.dataQuality?.factors || []).length} Factors
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Insights Summary Section */}
-                      {insightsSummary && (
-                        <div className="p-4 bg-slate-50/50 border-b border-gray-100">
-                          <h4 className="text-[10px] font-black tracking-wider text-gray-400 mb-3">Insights Overview</h4>
-
-                          {/* Generation Summary Section - Moved up */}
-                          <div className="grid grid-cols-2 gap-2">
-                            <div className="bg-white p-2.5 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-center hover:bg-gray-50 transition-all">
-                              <div className="flex items-center gap-1.5 mb-1">
-                                <AlertTriangle className="w-3 h-3 text-gray-900" />
-                                <p className="text-[11px] font-bold text-gray-500 leading-none">Critical</p>
-                              </div>
-                              <p className="text-sm font-black text-gray-900 ml-5">{insightsSummary.criticalCount || 0}</p>
-                            </div>
-                            <div className="bg-white p-2.5 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-center hover:bg-gray-50 transition-all">
-                              <div className="flex items-center gap-1.5 mb-1">
-                                <AlertCircle className="w-3 h-3 text-gray-900" />
-                                <p className="text-[11px] font-bold text-gray-500 leading-none">Warning</p>
-                              </div>
-                              <p className="text-sm font-black text-gray-900 ml-5">{insightsSummary.warningCount || 0}</p>
-                            </div>
-                            <div className="bg-white p-2.5 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-center hover:bg-gray-50 transition-all">
-                              <div className="flex items-center gap-1.5 mb-1">
-                                <Lightbulb className="w-3 h-3 text-gray-900" />
-                                <p className="text-[11px] font-bold text-gray-500 leading-none">Opportunities</p>
-                              </div>
-                              <p className="text-sm font-black text-gray-900 ml-5">{insightsSummary.opportunityCount || 0}</p>
-                            </div>
-                            <div className="bg-white p-2.5 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-center hover:bg-gray-50 transition-all">
-                              <div className="flex items-center gap-1.5 mb-1">
-                                <ThumbsUp className="w-3 h-3 text-gray-900" />
-                                <p className="text-[11px] font-bold text-gray-500 leading-none">Positive</p>
-                              </div>
-                              <p className="text-sm font-black text-gray-900 ml-5">{insightsSummary.positiveCount || 0}</p>
-                            </div>
-                            <div className="col-span-2 bg-white p-2.5 rounded-xl border border-gray-200 shadow-sm flex flex-col justify-center hover:bg-gray-50 transition-all">
-                              <div className="flex items-center gap-1.5 mb-1">
-                                <AlertTriangle className="w-3 h-3 text-red-500" />
-                                <p className="text-[11px] font-bold text-gray-500 leading-none">High Priority</p>
-                              </div>
-                              <p className="text-sm font-black text-gray-900 ml-5">{insightsSummary.highPriorityCount || 0}</p>
-                            </div>
-                          </div>
-                        </div>
-                      )}
-
-                      <div className="p-3 bg-white/30">
-                        <h4 className="text-[10px] font-black tracking-wider text-gray-400 mb-2 px-1">Recent Activity</h4>
-                        {allNotifications.length > 0 ? (
-                          allNotifications.map((n) => (
-                            <div
-                              key={n.id}
-                              className="px-4 py-3 hover:bg-indigo-50/50 transition-colors cursor-pointer group relative border-l-2 border-transparent hover:border-indigo-500"
-                              onClick={() => handleNotificationClick(n)}
-                            >
-                              <div className="flex gap-3">
-                                <div className="flex flex-col min-w-0 flex-1">
-                                  <div className="flex justify-between items-start">
-                                    <span className="text-[11px] font-bold text-gray-900 leading-tight mb-0.5 truncate group-hover:text-indigo-600 transition-colors">{n.title}</span>
-                                    {n.isBill && n.badgeText && (
-                                      <span className={`text-[8px] font-black px-1.5 py-0.5 rounded-md ${n.daysUntilDue <= 1 ? 'bg-red-100 text-red-700' : 'bg-orange-100 text-orange-700'}`}>
-                                        {n.badgeText}
-                                      </span>
-                                    )}
-                                  </div>
-                                  <p className="text-[10px] text-gray-500 leading-normal line-clamp-2">{n.message}</p>
-                                  <span className="text-[9px] text-gray-400 mt-1 font-medium">
-                                    {n.isBill && n.dueDate ? new Date(n.dueDate).toLocaleDateString() : new Date(n.createdAt).toLocaleDateString()}
-                                  </span>
-                                </div>
-                                {!n.isBill && (
-                                  <button
-                                    onClick={(e) => handleDismissInsight(e, n.id)}
-                                    className="absolute right-2 top-2 p-1 text-gray-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-opacity"
-                                  >
-                                    <X size={12} />
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          ))
-                        ) : (
-                          <div className="py-12 flex flex-col items-center justify-center text-center px-6">
-                            <div className="w-12 h-12 bg-gray-50 rounded-2xl flex items-center justify-center mb-3">
-                              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-gray-300">
-                                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
-                                <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
-                              </svg>
-                            </div>
-                            <p className="text-[11px] font-bold text-gray-900">All caught up!</p>
-                            <p className="text-[10px] text-gray-500 mt-1">No new notifications at the moment.</p>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-
-                    {allNotifications.length > 0 && (
-                      <div className="p-3 border-t border-gray-100 bg-gray-50/50 text-center hidden">
-                        <button className="text-[10px] font-bold text-indigo-600 hover:text-indigo-700 transition-colors">
-                          View All Activity
-                        </button>
-                      </div>
-                    )}
+                    <NotificationsPanel
+                      unreadCount={unreadCount}
+                      onMarkAllAsRead={handleMarkAllAsRead}
+                      allNotifications={allNotifications}
+                      onNotificationClick={handleNotificationClick}
+                      onDismissInsight={handleDismissInsight}
+                    />
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -820,7 +812,7 @@ export default function Dashboard() {
       <NotificationDetailsModal
         isOpen={isNotificationModalOpen}
         onOpenChange={setIsNotificationModalOpen}
-        notifications={allNotifications}
+        notifications={flaggedNotifications}
         onMarkRead={handleMarkAsRead}
         onDismiss={handleDismissInsight}
       />

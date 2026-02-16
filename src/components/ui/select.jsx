@@ -72,7 +72,7 @@ const SelectTrigger = React.forwardRef(({ className, children, ...props }, ref) 
     >
       {children}
       <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-gray-500">
-        <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor"><path d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.24a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.08z"/></svg>
+        <svg className="w-4 h-4" viewBox="0 0 20 20" fill="currentColor"><path d="M5.23 7.21a.75.75 0 011.06.02L10 10.94l3.71-3.71a.75.75 0 111.06 1.06l-4.24 4.24a.75.75 0 01-1.06 0L5.21 8.29a.75.75 0 01.02-1.08z" /></svg>
       </span>
     </button>
   );
@@ -107,10 +107,25 @@ const SelectContent = React.forwardRef(({ className, children, ...props }, ref) 
 });
 SelectContent.displayName = "SelectContent";
 
-const SelectItem = React.forwardRef(({ className, children, value, ...props }, ref) => {
+const SelectItem = React.forwardRef(({ className, children, value, textValue, ...props }, ref) => {
   const ctx = useContext(SelectContext) || {};
   const isSelected = ctx.value === value;
-  const labelText = typeof children === "string" ? children : React.Children.toArray(children).join(" ");
+
+  const labelText = useMemo(() => {
+    if (textValue) return textValue;
+    if (typeof children === "string") return children;
+
+    // Fallback for complex children if no textValue provided:
+    // try to flatten children but it's risky. Join strings if possible.
+    try {
+      return React.Children.toArray(children)
+        .map(child => typeof child === 'string' ? child : (child?.props?.children || ''))
+        .filter(Boolean)
+        .join(" ") || String(value || "");
+    } catch (e) {
+      return String(value || "");
+    }
+  }, [children, textValue, value]);
 
   useEffect(() => {
     if (isSelected && ctx.setSelectedLabel) {

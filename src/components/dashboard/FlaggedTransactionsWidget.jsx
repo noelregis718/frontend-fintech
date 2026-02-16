@@ -11,23 +11,27 @@ export default function FlaggedTransactionsWidget({
 }) {
     console.log('🚩 FlaggedTransactionsWidget: Received notification:', notification);
 
-    // Fallback if no notification is provided (ensures widget is not "removed")
-    const displayNotification = notification || {
-        id: 'fallback',
-        title: 'Possible transfer detected',
-        message: 'Detected a potential transfer between your accounts.',
-        transaction: {
-            description: 'ATM CASH DEPOSIT',
-            amount: 700
-        },
-        metadata: {
-            amount: 700
-        }
-    };
+    console.log('🚩 FlaggedTransactionsWidget: Received notification:', notification);
 
-    const { title, transaction, metadata } = displayNotification;
-    const amount = parseFloat(metadata?.amount || transaction?.amount || 0);
-    const description = transaction?.description || 'Deposit';
+    // If no notification is provided, do not render the widget
+    if (!notification) return null;
+
+    const displayNotification = notification;
+
+    const { title, transaction, metadata, type } = displayNotification;
+
+    // Extract display values based on notification type and metadata
+    let amount = 0;
+    let description = '';
+
+    if (type === 'income_updated') {
+        amount = parseFloat(metadata?.newIncome || 0);
+        description = metadata?.direction === 'increased' ? 'Income Increase' : 'Income Update';
+    } else {
+        amount = parseFloat(metadata?.amount || transaction?.amount || 0);
+        description = transaction?.description || 'Detected Deposit';
+    }
+
     const displayAmount = new Intl.NumberFormat('en-US', {
         style: 'currency',
         currency: 'USD',
@@ -45,7 +49,7 @@ export default function FlaggedTransactionsWidget({
                         {title}
                     </h4>
                     <p className="text-[9px] text-gray-500 font-medium leading-tight truncate">
-                        {displayAmount} • {description}
+                        {type === 'income_updated' ? `New: ${displayAmount}` : `${displayAmount} • ${description}`}
                     </p>
                 </div>
             </div>

@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { useAuth } from '../services/auth/AuthContext';
 import { useFinancialDataContext } from '../contexts/FinancialDataContext';
 import { useBudget } from '../hooks/useBudget';
@@ -7,6 +7,8 @@ import { useBills } from '../hooks/useBills';
 import { useReceipts } from '../hooks/useReceipts';
 import { useGoals } from '../hooks/useGoals';
 import { startOfMonth, endOfMonth, eachDayOfInterval, isSameDay, subDays, isAfter, isBefore } from 'date-fns';
+import { AnalyticsService } from '../services/api/analyticsService';
+import BudgetService from '../services/api/budgetService';
 
 // Hooks
 import { useBudgetTransactions } from '../hooks/budget/useBudgetTransactions';
@@ -62,6 +64,38 @@ export default function BudgetDashboard() {
   } = useBudgetAI(user);
 
   const { extractPlaidBillsFromTransactions } = usePlaidBills();
+
+  // Fetch Budget Trend Summary
+  const [budgetTrendData, setBudgetTrendData] = useState(null);
+  useEffect(() => {
+    const fetchBudgetTrend = async () => {
+      try {
+        const response = await AnalyticsService.getBudgetTrendSummary();
+        if (response.data?.success) {
+          setBudgetTrendData(response.data.data);
+        }
+      } catch (error) {
+        console.error("Failed to fetch budget trend summary:", error);
+      }
+    };
+    fetchBudgetTrend();
+  }, []);
+
+  // Fetch Financial Health Summary
+  const [financialHealthData, setFinancialHealthData] = useState(null);
+  useEffect(() => {
+    const fetchHealthSummary = async () => {
+      try {
+        const response = await BudgetService.getFinancialHealthSummary();
+        if (response.success) {
+          setFinancialHealthData(response.data);
+        }
+      } catch (error) {
+        console.error("Failed to fetch financial health summary:", error);
+      }
+    };
+    fetchHealthSummary();
+  }, []);
 
   const {
     transactions, periodSpending, lineGraphData, yAxisDomain, yAxisTicks,
@@ -174,6 +208,8 @@ export default function BudgetDashboard() {
           totalBudget={totalBudget}
           formatCurrency={formatCurrency}
           monthlyTotalSpending={monthlyTotalSpending}
+          budgetTrendData={budgetTrendData}
+          financialHealthData={financialHealthData}
         />
 
         {/* Row 1: Top Section (Total, Overview, Categories) */}
@@ -184,6 +220,8 @@ export default function BudgetDashboard() {
               totalBudget={totalBudget}
               monthlyTotalSpending={monthlyTotalSpending}
               formatCurrency={formatCurrency}
+              budgetTrendData={budgetTrendData}
+              financialHealthData={financialHealthData}
             />
 
             <BudgetFinancialOverview

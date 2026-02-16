@@ -4,6 +4,7 @@ import { Button } from '../ui/button';
 import SkeletonList from '../common/SkeletonList';
 import SavedPaymentMethods from './SavedPaymentMethods';
 import BillCard from './BillCard';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
 
 const BillsList = ({
     upcomingLoading,
@@ -15,6 +16,11 @@ const BillsList = ({
     onBillClick,
     handleGetBillDetails,
     handleDeleteBill,
+
+    // Account Props
+    plaidAccounts = [],
+    selectedAccountId,
+    setSelectedAccountId,
 
     // Saved Payment Methods Props
     savedPaymentMethods = [],
@@ -60,10 +66,34 @@ const BillsList = ({
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-3">
                             <h2 className="text-lg font-semibold text-gray-900">
-                                Payment Methods
+                                Your Bills
                             </h2>
                         </div>
-                        {/* Settings button if needed, or other actions */}
+                        <div className="flex items-center gap-3">
+                            <span className="text-sm text-gray-500 font-medium whitespace-nowrap">Filter by Account</span>
+                            <Select value={selectedAccountId} onValueChange={setSelectedAccountId}>
+                                <SelectTrigger className="w-[220px] bg-white">
+                                    <SelectValue placeholder="All Accounts" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="all">All Accounts</SelectItem>
+                                    {plaidAccounts.map((account) => (
+                                        <SelectItem
+                                            key={account.account_id || account.id}
+                                            value={account.account_id || account.id}
+                                            textValue={account.name}
+                                        >
+                                            <div className="flex flex-col items-start text-left">
+                                                <span className="font-medium">{account.name}</span>
+                                                <span className="text-[10px] text-gray-400 font-normal">
+                                                    {account.official_name || account.mask || 'Bank Account'}
+                                                </span>
+                                            </div>
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
                     </div>
                 </div>
 
@@ -74,8 +104,8 @@ const BillsList = ({
                     ) : upcomingBills.length === 0 ? (
                         <div className="text-center py-12">
                             <Receipt className="w-16 h-16 text-gray-300 mx-auto mb-4" />
-                            <h3 className="text-lg font-medium text-gray-900 mb-2">No Recurring Bills Found</h3>
-                            <p className="text-gray-500 mb-6">No recurring bills found for this month.</p>
+                            <h3 className="text-lg font-medium text-gray-900 mb-2">No Bills Found</h3>
+                            <p className="text-gray-500 mb-6">No bills found for this month.</p>
                         </div>
                     ) : (
                         <>
@@ -97,7 +127,7 @@ const BillsList = ({
                                                 </h3>
                                                 {!aiScanLoading && (
                                                     <p className="text-xs text-gray-500">
-                                                        Found {aiDetectionResults?.detected || 0} potential recurring bills
+                                                        Found {aiDetectionResults?.detected || 0} potential bills
                                                     </p>
                                                 )}
                                             </div>

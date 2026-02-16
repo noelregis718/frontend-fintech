@@ -161,12 +161,6 @@ export default function OnboardingStep6() {
               >
                 Back
               </button>
-              <button
-                onClick={() => navigate('/app')}
-                className="text-sm text-gray-500 hover:text-gray-700"
-              >
-                Skip Setup
-              </button>
             </div>
             <button
               onClick={async () => {

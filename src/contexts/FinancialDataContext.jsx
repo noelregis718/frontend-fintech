@@ -255,25 +255,27 @@ const fetchRecurringTransactions = async () => {
 const fetchForecast = async () => {
   try {
     // Fetch all supported resolutions to ensure each view has its optimal dataset
-    // Backend accepts: weekly, monthly, quarterly, half-yearly, yearly
-    const resolutions = ['weekly', 'monthly', 'quarterly', 'half-yearly', 'yearly'];
+    // Backend accepts: daily, weekly, monthly, quarterly, half-yearly, yearly
+    const resolutions = ['daily', 'weekly', 'monthly', 'quarterly', 'half-yearly', 'yearly'];
     const results = await Promise.all(
       resolutions.map(period => CashFlowService.getForecast({ period }))
     );
 
-    const weeklyRes = results[0]?.success ? results[0].data : null;
-    const monthlyRes = results[1]?.success ? results[1].data : null;
-    const quarterlyRes = results[2]?.success ? results[2].data : null;
-    const halfYearlyRes = results[3]?.success ? results[3].data : null;
-    const yearlyRes = results[4]?.success ? results[4].data : null;
+    const dailyRes = results[0]?.success ? results[0].data : null;
+    const weeklyRes = results[1]?.success ? results[1].data : null;
+    const monthlyRes = results[2]?.success ? results[2].data : null;
+    const quarterlyRes = results[3]?.success ? results[3].data : null;
+    const halfYearlyRes = results[4]?.success ? results[4].data : null;
+    const yearlyRes = results[5]?.success ? results[5].data : null;
 
-    if (weeklyRes || monthlyRes || quarterlyRes || halfYearlyRes || yearlyRes) {
+    if (dailyRes || weeklyRes || monthlyRes || quarterlyRes || halfYearlyRes || yearlyRes) {
       // Use monthly or whatever is available as the base summary
-      const baseData = monthlyRes || halfYearlyRes || quarterlyRes || yearlyRes || weeklyRes;
+      const baseData = monthlyRes || dailyRes || halfYearlyRes || quarterlyRes || yearlyRes || weeklyRes;
 
       return {
         ...baseData,
         periods: {
+          daily: dailyRes || weeklyRes,
           weekly: weeklyRes || monthlyRes,
           monthly: monthlyRes || quarterlyRes || weeklyRes,
           "half-yearly": halfYearlyRes || yearlyRes || monthlyRes || quarterlyRes,

@@ -19,11 +19,9 @@ const CashFlowHeroSection = ({ forecastData, forecastPeriod, setForecastPeriod, 
     }, [chartData]);
 
     const barChartData = useMemo(() => {
-        return chartData.map((d, index) => {
-            let balanceDelta = 0;
-            if (index === 0) balanceDelta = d.net;
-            else balanceDelta = d.balance - chartData[index - 1].balance;
-            return { ...d, balanceDelta };
+        return chartData.map((d) => {
+            // Use d.net directly as the movement for the period (Income - Expense)
+            return { ...d, balanceDelta: d.net };
         });
     }, [chartData]);
 
@@ -41,11 +39,17 @@ const CashFlowHeroSection = ({ forecastData, forecastPeriod, setForecastPeriod, 
             stops.negLine.push({ offset, color: colorUtils.getLossColor(negIntensity), opacity: 1 });
             stops.posFill.push({ offset, color: colorUtils.getProfitColor(posIntensity), opacity: 0.2 + 0.4 * posIntensity });
             stops.negFill.push({ offset, color: colorUtils.getLossColor(negIntensity), opacity: 0.2 + 0.4 * negIntensity });
+
+            // Combined line color for a single continuous path
+            const combinedColor = d.balance >= 0 ? colorUtils.getProfitColor(posIntensity) : colorUtils.getLossColor(negIntensity);
+            stops.combinedLine = stops.combinedLine || [];
+            stops.combinedLine.push({ offset, color: combinedColor, opacity: 1 });
         });
         return stops;
     }, [chartData, chartStats]);
 
     const dropdownOptions = [
+        { value: 'daily', label: 'Daily' },
         { value: 'weekly', label: 'Weekly' },
         { value: 'monthly', label: 'Monthly' },
         { value: 'yearly', label: 'Yearly' }

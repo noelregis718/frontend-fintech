@@ -7,65 +7,99 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../co
 import { Badge } from '../components/ui/badge';
 import { Progress } from '../components/ui/progress';
 import { ChevronLeft, ChevronRight, CreditCard, Landmark, Eye, EyeOff } from 'lucide-react';
+import { useAuth } from '../services/auth/AuthContext';
+import { useFinancialDataContext } from '../contexts/FinancialDataContext';
 
 export default function CardDetails() {
     const navigate = useNavigate();
     const location = useLocation();
 
-    const explicitCards = [
-        {
-            id: 'wells-fargo',
-            mask: '0101',
-            name: 'Wells Fargo Reflect Visa',
-            balance: 1984.00,
-            available: 516.00,
-            limit: 2500,
-            type: 'Credit',
-            subtype: 'Credit Card',
-            brand: 'VISA',
-            bg: 'bg-slate-900',
-            text: 'text-white',
-            accentBg: 'bg-white/10',
-            expDate: '12/28',
-            utilization: 79.3,
-            apr: '18.99%',
-            nextDueDate: '2026-03-05',
-            minPayment: 125.00,
-            statementBalance: 4120.00,
-            rewardsRate: '1% Cashback',
-            totalRewards: 42.50
-        },
-        {
-            id: 'blue-cash',
-            mask: '1000',
-            name: 'Blue Cash Everyday®',
-            balance: 0.00,
-            available: 5900.00,
-            limit: 5900,
-            type: 'Credit',
-            subtype: 'Credit Card',
-            brand: 'AMEX',
-            bg: 'bg-indigo-600',
-            text: 'text-white',
-            accentBg: 'bg-white/10',
-            expDate: '08/26',
-            utilization: 0,
-            apr: '14.99%',
-            nextDueDate: '2026-03-12',
-            minPayment: 0.00,
-            statementBalance: 0.00,
-            rewardsRate: '3% Cashback',
-            totalRewards: 842.50
+    const { user } = useAuth();
+    const { plaidAccounts } = useFinancialDataContext();
+
+    // Map real Plaid accounts to the card format
+    const cards = React.useMemo(() => {
+        const creditAccounts = (plaidAccounts || []).filter(acc =>
+            acc.type === 'credit' || acc.subtype === 'credit card'
+        );
+
+        if (creditAccounts.length > 0) {
+            return creditAccounts.map(acc => {
+                let brand = 'CREDIT CARD';
+                const nameUpper = (acc.name || '').toUpperCase();
+                const instUpper = (acc.institutionName || '').toUpperCase();
+
+                if (nameUpper.includes('VISA') || instUpper.includes('VISA')) brand = 'VISA';
+                else if (nameUpper.includes('AMEX') || nameUpper.includes('AMERICAN EXPRESS') || instUpper.includes('AMEX')) brand = 'AMEX';
+                else if (nameUpper.includes('MASTERCARD') || instUpper.includes('MASTERCARD')) brand = 'MASTERCARD';
+                else if (nameUpper.includes('DISCOVER') || instUpper.includes('DISCOVER')) brand = 'DISCOVER';
+                else if (acc.institutionName) brand = acc.institutionName.toUpperCase();
+
+                let displayName = acc.name || 'Credit Card';
+                if (acc.institutionName && !displayName.toUpperCase().includes(acc.institutionName.toUpperCase())) {
+                    displayName = `${acc.institutionName} ${displayName}`;
+                }
+
+                return {
+                    id: acc.id,
+                    mask: acc.mask || '****',
+                    name: displayName,
+                    balance: acc.balances?.current || 0,
+                    available: acc.balances?.available || 0,
+                    limit: acc.balances?.limit || 5000, // Fallback limit
+                    type: 'Credit',
+                    subtype: acc.subtype || 'Credit Card',
+                    brand: brand,
+                    bg: 'bg-gradient-to-br from-[#4c1d95] via-[#6d28d9] to-[#8b5cf6] shadow-xl border border-white/10',
+                    text: 'text-white',
+                    accentBg: 'bg-white/10',
+                    expDate: '12/28', // Placeholder
+                    owners: acc.owners,
+                    utilization: acc.balances?.limit ? ((acc.balances.current / acc.balances.limit) * 100).toFixed(1) : 0,
+                    apr: acc.apr || '18.99%', // Placeholder if not available
+                    nextDueDate: acc.nextDueDate || '2026-03-05', // Placeholder
+                    minPayment: acc.minPayment || 125.00, // Placeholder
+                    statementBalance: acc.statementBalance || acc.balances?.current || 0,
+                    rewardsRate: '1% Cashback',
+                    totalRewards: 42.50
+                };
+            });
         }
-    ];
+
+        // Fallback placeholder card
+        return [{
+            id: 'placeholder',
+            mask: '0000',
+            name: 'Connect Your Card',
+            balance: 0.00,
+            available: 0.00,
+            limit: 1000,
+            type: 'Credit',
+            subtype: 'Credit Card',
+            brand: 'ANKFIN',
+            bg: 'bg-gradient-to-br from-[#4c1d95] via-[#6d28d9] to-[#8b5cf6] shadow-xl border border-white/10',
+            text: 'text-white',
+            accentBg: 'bg-white/10',
+            expDate: '**/**',
+            utilization: 0,
+            apr: '0.00%',
+            nextDueDate: null,
+            minPayment: 0,
+            statementBalance: 0,
+            rewardsRate: '0%',
+            totalRewards: 0
+        }];
+    }, [plaidAccounts]);
 
     // Find the current card index
+    // Find the current card index
     const passedCard = location.state?.card;
-    const initialIndex = passedCard ? explicitCards.findIndex(c => c.id === passedCard.id) : 0;
+    // Try to find the passed card in our real cards list, otherwise default to 0
+    const initialIndex = passedCard ? cards.findIndex(c => c.id === passedCard.id) : 0;
     const [currentIndex, setCurrentIndex] = React.useState(initialIndex === -1 ? 0 : initialIndex);
     const [showDetails, setShowDetails] = React.useState(false);
 
-    const currentCard = explicitCards[currentIndex];
+    const currentCard = cards[currentIndex] || cards[0];
 
     // Safety check if no cards exist
     if (!currentCard) {
@@ -83,15 +117,17 @@ export default function CardDetails() {
     // Helper to switch cards
     const switchCard = (direction) => {
         if (direction === 'next') {
-            setCurrentIndex((prev) => (prev + 1) % explicitCards.length);
+            setCurrentIndex((prev) => (prev + 1) % cards.length);
         } else {
-            setCurrentIndex((prev) => (prev - 1 + explicitCards.length) % explicitCards.length);
+            setCurrentIndex((prev) => (prev - 1 + cards.length) % cards.length);
         }
     };
 
     const userData = {
-        name: 'Noel Regis',
-        email: 'noelregis718@gmail.com',
+        name: (currentCard.owners && currentCard.owners.length > 0 && currentCard.owners[0].names && currentCard.owners[0].names.length > 0)
+            ? currentCard.owners[0].names[0]
+            : (user?.fullName || user?.full_name || 'User'),
+        email: user?.email || 'user@example.com',
         address: '123 Finance Way, New York, NY',
         phone: '+1 (555) 000-0000'
     };
@@ -116,13 +152,13 @@ export default function CardDetails() {
                                 Account Insights
                             </h1>
                             <p className="text-gray-600 text-[13.5px] font-medium leading-tight">
-                                {currentCard.name} • {currentCard.subtype}
+                                Detailed breakdown of your spending and credit utilization.
                             </p>
                         </div>
                     </div>
                     <div className="flex items-center gap-3">
                         <div className="flex items-center gap-1 bg-white p-1 rounded-lg border border-gray-200">
-                            {explicitCards.map((_, i) => (
+                            {cards.map((_, i) => (
                                 <button
                                     key={i}
                                     onClick={() => setCurrentIndex(i)}

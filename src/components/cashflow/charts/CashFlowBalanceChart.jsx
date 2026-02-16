@@ -32,6 +32,11 @@ const CashFlowBalanceChart = ({ chartData, chartStats, gradientStops }) => {
                             <stop key={`nline-${idx}`} offset={s.offset} stopColor={s.color} stopOpacity={s.opacity} />
                         ))}
                     </linearGradient>
+                    <linearGradient id="combinedBalanceLineX" x1="0" y1="0" x2="1" y2="0">
+                        {gradientStops.combinedLine?.map((s, idx) => (
+                            <stop key={`cline-${idx}`} offset={s.offset} stopColor={s.color} stopOpacity={s.opacity} />
+                        ))}
+                    </linearGradient>
                 </defs>
                 <CartesianGrid stroke="#e5e7eb" strokeDasharray="3 3" vertical={false} />
                 <XAxis
@@ -44,6 +49,7 @@ const CashFlowBalanceChart = ({ chartData, chartStats, gradientStops }) => {
                     textAnchor="middle"
                     tick={{ fontSize: 10, fontWeight: 500, fill: "#6b7280" }}
                     height={28}
+                    padding={{ left: 20, right: 20 }}
                 />
                 <YAxis
                     tickLine={false}
@@ -58,8 +64,7 @@ const CashFlowBalanceChart = ({ chartData, chartStats, gradientStops }) => {
                 <Area
                     type="monotone"
                     dataKey="balancePos"
-                    stroke="url(#posBalanceLineX)"
-                    strokeWidth={1}
+                    stroke="none"
                     fill="url(#posBalanceFillX)"
                     connectNulls
                     dot={false}
@@ -67,28 +72,18 @@ const CashFlowBalanceChart = ({ chartData, chartStats, gradientStops }) => {
                 <Area
                     type="monotone"
                     dataKey="balanceNeg"
-                    stroke="url(#negBalanceLineX)"
-                    strokeWidth={1}
+                    stroke="none"
                     fill="url(#negBalanceFillX)"
                     connectNulls
                     dot={false}
                 />
                 <Line
                     type="monotone"
-                    dataKey="balanceLinePos"
-                    stroke="url(#posBalanceLineX)"
+                    dataKey="balance"
+                    stroke="url(#combinedBalanceLineX)"
                     strokeWidth={2.5}
                     dot={false}
-                    activeDot={{ r: 4, strokeWidth: 1, stroke: "#fff", fill: "#16a34a" }}
-                    connectNulls
-                />
-                <Line
-                    type="monotone"
-                    dataKey="balanceLineNeg"
-                    stroke="url(#negBalanceLineX)"
-                    strokeWidth={2.5}
-                    dot={false}
-                    activeDot={{ r: 4, strokeWidth: 1, stroke: "#fff", fill: "#ef4444" }}
+                    activeDot={{ r: 4, strokeWidth: 1, stroke: "#fff", fill: "#6366f1" }}
                     connectNulls
                 />
             </ComposedChart>

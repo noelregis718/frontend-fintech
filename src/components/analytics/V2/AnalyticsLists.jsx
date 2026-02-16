@@ -43,7 +43,7 @@ export const SpendingHabitsContainer = ({ transactions, habitsData }) => {
     }, [habitsData]);
 
     const [selectedHabitId, setSelectedHabitId] = useState(null);
-    const selectedHabit = habits.find(h => h.id === selectedHabitId) || habits[0];
+    const selectedHabit = habits.find(h => h.id === selectedHabitId) || habits[0] || {};
 
     useEffect(() => {
         if (habits.length > 0 && !selectedHabitId) {
@@ -51,30 +51,79 @@ export const SpendingHabitsContainer = ({ transactions, habitsData }) => {
         }
     }, [habits, selectedHabitId]);
 
+    const currentMonth = new Date().toLocaleString('default', { month: 'short' });
+
+    // Calculate intensity pattern based on peak hours
+    const calculatedIntensity = useMemo(() => {
+        const timeframe = selectedHabit?.timeframe;
+        // 24 data points representing hours of the day
+        const hourlyPoints = Array(24).fill(0).map(() => 15 + Math.random() * 15);
+
+        if (!timeframe) return hourlyPoints;
+
+        let peakCenter = -1;
+        if (timeframe.includes("-")) {
+            // Try to extract hours from string like "9 PM - 11 PM"
+            const parseHour = (timeStr) => {
+                const match = timeStr.match(/(\d+)\s*(AM|PM)/i);
+                if (!match) return 12;
+                let h = parseInt(match[1]);
+                const period = match[2].toUpperCase();
+                if (period === "PM" && h < 12) h += 12;
+                if (period === "AM" && h === 12) h = 0;
+                return h;
+            };
+
+            const parts = timeframe.split("-");
+            if (parts.length === 2) {
+                const start = parseHour(parts[0]);
+                const end = parseHour(parts[1]);
+                peakCenter = start + (end < start ? (end + 24 - start) : (end - start)) / 2;
+                if (peakCenter >= 24) peakCenter -= 24;
+            }
+        } else if (timeframe === "Various") {
+            peakCenter = 14 + Math.random() * 4; // Default afternoon peak
+        }
+
+        if (peakCenter !== -1) {
+            for (let i = 0; i < 24; i++) {
+                // Handle wrap-around for time
+                let diff = Math.abs(i - peakCenter);
+                if (diff > 12) diff = 24 - diff;
+
+                const sigma = 3.5; // Spread of the peak
+                const gaussian = Math.exp(-Math.pow(diff, 2) / (2 * Math.pow(sigma, 2)));
+                hourlyPoints[i] = Math.min(100, hourlyPoints[i] + gaussian * 80);
+            }
+        }
+
+        return hourlyPoints;
+    }, [selectedHabit?.timeframe]);
+
     if (habits.length === 0) return null;
 
     return (
         <div className="relative rounded-2xl h-full overflow-hidden border border-slate-200 shadow-xl flex flex-col xl:flex-row bg-white">
             <div className="xl:w-[420px] flex flex-col border-r border-slate-100 relative z-10 shrink-0">
-                <div className="pt-6 pl-5 pb-4"><h3 className="text-lg font-bold text-slate-900 tracking-tight">Spending Habits</h3></div>
-                <div className="p-3 pt-4 space-y-3 flex-1 overflow-y-auto custom-scrollbar">
+                <div className="pt-6 pl-[34px] pb-1"><h3 className="text-lg font-bold text-slate-900 tracking-tight">Spending Habits</h3></div>
+                <div className="pl-6 pr-3 pt-2 space-y-1.5 flex-1 overflow-y-auto custom-scrollbar">
                     {habits.map((habit) => (
                         <button
                             key={habit.id}
                             onClick={() => setSelectedHabitId(habit.id)}
-                            className={`w-full text-left p-4 rounded-xl transition-all border ${selectedHabit?.id === habit.id ? 'bg-slate-50 shadow-md border-slate-400 ring-4 ring-slate-100 translate-x-1 z-10 relative' : 'bg-slate-50 border-slate-100 hover:bg-slate-50 hover:border-slate-200 shadow-sm'}`}
+                            className={`w-full text-left p-2.5 rounded-xl transition-all border ${selectedHabit?.id === habit.id ? 'bg-slate-50 shadow-md border-slate-400 ring-4 ring-slate-100 translate-x-1 z-10 relative' : 'bg-slate-50 border-slate-100 hover:bg-slate-50 hover:border-slate-200 shadow-sm'}`}
                         >
                             <div className="flex items-start">
                                 <div className="flex-1 min-w-0">
-                                    <h4 className="font-bold text-[16px] text-slate-900 leading-tight mb-1 truncate">{habit.title}</h4>
-                                    <div className="flex items-center gap-x-1.5 text-[11px] mb-1">
+                                    <h4 className="font-bold text-[15px] text-slate-900 leading-tight mb-0.5 truncate">{habit.title}</h4>
+                                    <div className="flex items-center gap-x-1.5 text-[13px] mb-0.5">
                                         <span className="font-bold text-slate-500">{habit.count} {habit.countLabel}</span>
                                         <div className="w-1 h-1 rounded-full bg-slate-200" />
                                         <span className="font-black text-slate-900">${Math.round(Number(habit.total)).toLocaleString()}</span>
                                     </div>
                                     <div className="flex items-center justify-between">
-                                        <div className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">{habit.timeframe}</div>
-                                        <span className={`text-[10px] font-black uppercase ${habit.trend > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
+                                        <div className="text-[12px] text-slate-400 font-bold">{habit.timeframe}</div>
+                                        <span className={`text-[12px] font-black ${habit.trend > 0 ? 'text-rose-600' : 'text-emerald-600'}`}>
                                             {habit.trendDisplay}
                                         </span>
                                     </div>
@@ -84,7 +133,7 @@ export const SpendingHabitsContainer = ({ transactions, habitsData }) => {
                     ))}
                     {habits.length > 5 && (
                         <div className="pt-2 flex justify-center pb-1">
-                            <Button variant="outline" className="h-7 text-slate-900 font-bold text-[9px] uppercase px-4 rounded-lg shadow-sm border-slate-200 hover:bg-slate-50 transition-all group flex items-center gap-1">
+                            <Button variant="outline" className="h-7 text-slate-900 font-bold text-[9px] px-4 rounded-lg shadow-sm border-slate-200 hover:bg-slate-50 transition-all group flex items-center gap-1">
                                 Expand Analysis <ChevronRight className="w-3 h-3 group-hover:translate-x-0.5" />
                             </Button>
                         </div>
@@ -92,16 +141,16 @@ export const SpendingHabitsContainer = ({ transactions, habitsData }) => {
                 </div>
             </div>
 
-            <div className="flex-1 flex flex-col bg-slate-50/20 p-4 relative z-10">
-                <div className="flex flex-col items-center mb-4 w-full text-center">
+            <div className="flex-1 flex flex-col bg-slate-50/20 px-4 pb-4 pt-16 relative z-10">
+                <div className="flex flex-col items-center mb-2 w-full text-center">
                     <div className="flex items-center gap-2 mb-1.5">
                         <span className="text-xl">{selectedHabit.icon}</span>
-                        <h2 className="text-lg font-bold text-slate-900 leading-tight">{selectedHabit.title}</h2>
+                        <h2 className="text-[17px] font-bold text-slate-900 leading-tight">{selectedHabit.title}</h2>
                     </div>
 
                     <div className="w-full h-px bg-slate-100 mb-1.5" />
 
-                    <div className="flex items-center justify-center gap-2 text-[9px] font-bold text-slate-500 uppercase tracking-wider">
+                    <div className="flex items-center justify-center gap-3 text-[12px] font-bold text-slate-500">
                         <span>{selectedHabit.count} {selectedHabit.countLabel} this month</span>
                         <span className="text-slate-300">•</span>
                         <span>${Math.round(Number(selectedHabit.total)).toLocaleString()} total</span>
@@ -111,46 +160,48 @@ export const SpendingHabitsContainer = ({ transactions, habitsData }) => {
                         </span>
                     </div>
 
-                    <div className="w-full h-px bg-slate-100 mt-1.5 mb-6" />
+                    <div className="w-full h-px bg-slate-100 mt-1.5 mb-1" />
                 </div>
 
-                <div className="flex-1 flex flex-col justify-center w-full px-2">
+                <div className="flex-1 flex flex-col justify-start w-full px-2 pt-0">
                     {/* Sparkline with dots */}
-                    <div className="relative h-20 w-full mb-8">
+                    <div className="relative h-16 w-full mb-12">
                         <svg className="w-full h-full overflow-visible" viewBox="0 0 100 100" preserveAspectRatio="none">
                             {(() => {
-                                const intensity = selectedHabit.dailyIntensity || Array(20).fill(20 + Math.random() * 30);
-                                const points = intensity.map((val, i) => ({
-                                    x: (i / (intensity.length - 1)) * 100,
-                                    y: 80 - (val / 100) * 60
+                                const points = calculatedIntensity.map((val, i) => ({
+                                    x: (i / (calculatedIntensity.length - 1)) * 100,
+                                    y: 90 - (val / 100) * 75 // Dramatic peaks without clipping
                                 }));
+
                                 const pathD = `M ${points.map(p => `${p.x} ${p.y}`).join(' L ')}`;
                                 return (
                                     <>
                                         <path
                                             d={pathD}
                                             fill="none"
-                                            stroke="#e2e8f0"
-                                            strokeWidth="1.5"
+                                            stroke="#f1f5f9"
+                                            strokeWidth="1"
                                         />
                                         {points.map((p, i) => (
-                                            <circle
+                                            <line
                                                 key={i}
-                                                cx={p.x}
-                                                cy={p.y}
-                                                r="1.2"
-                                                fill="white"
-                                                stroke="#cbd5e1"
-                                                strokeWidth="0.8"
-                                                className={i === 12 ? "fill-orange-400 stroke-orange-200 r-[2]" : ""}
+                                                x1={p.x}
+                                                y1={p.y}
+                                                x2={p.x}
+                                                y2={p.y}
+                                                stroke="black"
+                                                strokeWidth="7"
+                                                strokeLinecap="round"
+                                                vectorEffect="non-scaling-stroke"
+                                                className="opacity-90"
                                             />
                                         ))}
                                     </>
                                 );
                             })()}
                         </svg>
-                        <div className="flex justify-between mt-1 text-[8px] font-bold text-slate-400 uppercase tracking-widest px-1">
-                            <span>Jan</span>
+                        <div className="flex justify-between mt-1 text-[8px] font-bold text-slate-400 px-1">
+                            <span>{currentMonth}</span>
                             <span>12 AM</span>
                         </div>
                     </div>
@@ -163,23 +214,22 @@ export const SpendingHabitsContainer = ({ transactions, habitsData }) => {
                             <div className="flex-1 h-px bg-slate-100" />
                         </div>
 
-                        <div className="flex gap-1 h-8 w-full mb-3">
-                            {[...Array(15)].map((_, i) => {
-                                const intensityArr = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 0.9, 1, 0.8, 0.6, 0.4, 0.3, 0.2, 0.1];
-                                const opacity = intensityArr[i] || 0.1;
+                        <div className="flex gap-1 h-8 w-full mb-4">
+                            {calculatedIntensity.map((val, i) => {
+                                const opacity = (val / 100);
                                 return (
                                     <div
                                         key={i}
                                         className="flex-1 rounded-sm shadow-sm border border-black/5"
                                         style={{
-                                            backgroundColor: `rgba(${selectedHabit.id === 'late_night_food' ? '249, 115, 22' : '59, 130, 246'}, ${opacity * 0.6})`
+                                            backgroundColor: `rgba(${selectedHabit.id === 'late_night_food' ? '249, 115, 22' : '59, 130, 246'}, ${opacity})`
                                         }}
                                     />
                                 );
                             })}
                         </div>
 
-                        <div className="flex justify-between text-[9px] font-bold text-slate-400 px-1 uppercase tracking-widest">
+                        <div className="flex justify-between text-[9px] font-bold text-slate-400 px-1">
                             <span>6 PM</span>
                             <span>9 PM</span>
                             <span>12 AM</span>
@@ -187,16 +237,16 @@ export const SpendingHabitsContainer = ({ transactions, habitsData }) => {
                     </div>
 
                     {/* Impact phrasing */}
-                    <div className="w-full h-px bg-slate-100 mb-4" />
+                    <div className="w-full h-px bg-slate-100 mt-8 mb-4" />
                     <div className="text-center px-4">
-                        <p className="text-[11px] text-slate-600 font-medium leading-tight">
+                        <p className="text-[16px] text-slate-600 font-medium leading-tight">
                             This habit made up <span className="text-slate-900 font-bold">{selectedHabit.impactValue}%</span> of your discretionary spending this month.
                         </p>
                     </div>
                 </div>
 
                 {/* Pagination Dots */}
-                <div className="flex justify-center gap-1.5 mt-auto pt-4">
+                <div className="flex justify-center gap-1.5 mt-auto pt-2">
                     {[...Array(4)].map((_, i) => (
                         <div key={i} className={`w-1.5 h-1.5 rounded-full ${i === 2 ? 'bg-slate-400' : 'bg-slate-200'}`} />
                     ))}

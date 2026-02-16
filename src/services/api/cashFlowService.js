@@ -404,10 +404,15 @@ export class CashFlowService {
 			const expenses = projection.predictedExpenses || projection.expenses || 0;
 			const netCashFlow = projection.netCashFlow || (income - expenses);
 			
+			const startingBalance = projection.startingBalance || 0;
+			const endingBalance = projection.endingBalance || projection.runningBalance || projection.balance || startingBalance;
+			
 			return {
 				day: projection.periodNumber || index + 1,
 				date: projection.date || new Date().toISOString().split('T')[0],
-				balance: projection.endingBalance || projection.runningBalance || projection.startingBalance || projection.balance || 0,
+				balance: endingBalance,
+				startingBalance,
+				endingBalance,
 				income,
 				expenses,
 				savings: projection.breakdown?.savingsContributions || projection.savings || 0,

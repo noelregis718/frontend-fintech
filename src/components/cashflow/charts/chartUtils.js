@@ -55,6 +55,7 @@ export const processChartData = (forecastData) => {
 
   const now = new Date();
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const isDaily = forecastData?.period === 'daily';
   const isWeekly = forecastData?.period === 'weekly';
   const isMonthly = forecastData?.period === 'monthly';
   const isHalfYearly = forecastData?.period === 'half-yearly';
@@ -66,26 +67,52 @@ export const processChartData = (forecastData) => {
 
   const base = points
     .filter(p => {
-      if (!p.date) return true;
-      const pDate = new Date(p.date);
-      // Include any date today or in the future, OR any date within the current month/year
-      return pDate >= today || (pDate.getFullYear() === today.getFullYear() && pDate.getMonth() === today.getMonth());
+      if (!p.date) return false;
+      // Get local date components for robust comparison
+      const datePart = p.date.split('T')[0];
+      const [y, m, d] = datePart.split('-').map(Number);
+      const pDate = new Date(y, m - 1, d);
+      
+      const todayLocal = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+      
+      // Include only dates strictly after today (starting from tomorrow)
+      return pDate > todayLocal;
     })
     .map((p) => {
-      const dateObj = p.date ? new Date(p.date) : new Date();
-      let label = isWeekly ? format(dateObj, 'EEEE, MMM d') : (isMonthly || isHalfYearly) ? format(dateObj, 'MMM d, yyyy') : format(dateObj, 'MMMM yyyy');
-      let monthLabel = (isWeekly || isMonthly || isHalfYearly) ? format(dateObj, 'MMM d') : format(dateObj, 'MMM yyyy');
+      const datePart = p.date ? p.date.split('T')[0] : format(new Date(), 'yyyy-MM-dd');
+      const [y, m, d] = datePart.split('-').map(Number);
+      const dateObj = new Date(y, m - 1, d);
+      
+      let label = isDaily ? format(dateObj, 'MMM d, yyyy') : isWeekly ? format(dateObj, 'EEEE, MMM d') : (isMonthly || isHalfYearly) ? format(dateObj, 'MMM d, yyyy') : format(dateObj, 'MMMM yyyy');
+      let monthLabel = isDaily ? format(dateObj, 'd') : (isWeekly || isMonthly || isHalfYearly) ? format(dateObj, 'MMM d') : format(dateObj, 'MMM yyyy');
+
+      const inflow = Number(p.predictedIncome ?? p.income ?? p.inflow ?? 0);
+      const outflow = Number(p.predictedExpenses ?? p.expenses ?? p.outflow ?? 0);
+      
+      // Use explicit net if provided and non-zero, otherwise calculate from inflow/outflow
+      let net = 0;
+      if (p.netCashFlow !== undefined && p.netCashFlow !== null) net = Number(p.netCashFlow);
+      else if (p.net !== undefined && p.net !== null) net = Number(p.net);
+      
+      if (net === 0 && (inflow !== 0 || outflow !== 0)) {
+        net = inflow - outflow;
+      }
 
       return {
-        xKey: format(dateObj, 'yyyy-MM-dd'),
+        xKey: datePart,
         date: dateObj,
         label,
         monthLabel,
-        monthKey: format(dateObj, 'yyyy-MM'),
-        inflow: Number(p.income ?? p.inflow ?? 0),
-        outflow: Number(p.expenses ?? p.outflow ?? 0),
-        net: Number(p.netCashFlow ?? p.net ?? 0),
-        rawBalance: Number(p.endingBalance ?? p.runningBalance ?? p.balance ?? p.startingBalance ?? 0)
+        monthKey: `${y}-${String(m).padStart(2, '0')}`,
+        inflow,
+        outflow,
+        net,
+        startingBalance: p.startingBalance !== undefined ? Number(p.startingBalance) : null,
+        endingBalance: p.endingBalance !== undefined ? Number(p.endingBalance) : null,
+        rawBalance: p.endingBalance !== undefined && p.endingBalance !== null ? Number(p.endingBalance) : 
+                   (p.runningBalance !== undefined && p.runningBalance !== null ? Number(p.runningBalance) : 
+                   (p.balance !== undefined && p.balance !== null ? Number(p.balance) : 
+                   (p.startingBalance !== undefined && p.startingBalance !== null ? Number(p.startingBalance) : null)))
       };
     });
 
@@ -114,7 +141,7 @@ export const processChartData = (forecastData) => {
   raw.forEach((d) => {
     if (forecastData?.period === 'yearly' || forecastData?.period === 'half-yearly') d.showMonthTick = true;
     else if (isMonthly && (tickCounter % 5 === 0 || d.monthKey !== lastMonthKey)) d.showMonthTick = true;
-    else if (isWeekly) d.showMonthTick = true;
+    else if (isWeekly || isDaily) d.showMonthTick = true;
     if (d.monthKey) lastMonthKey = d.monthKey;
     tickCounter++;
   });

@@ -35,10 +35,20 @@ const BillCard = ({
             <div>
                 <div className="flex items-start justify-between mb-4">
                     <div>
-                        <h3 className="font-semibold text-gray-900 line-clamp-1" title={bill.name}>{bill.name}</h3>
-                        {bill.vendor && bill.vendor !== bill.name && (
-                            <p className="text-sm text-gray-500 line-clamp-1" title={bill.vendor}>{bill.vendor}</p>
-                        )}
+                        <div className="flex items-center gap-2 mb-1">
+                            <h3 className="font-semibold text-gray-900 line-clamp-1" title={bill.name}>{bill.name}</h3>
+                        </div>
+                        <div className="flex flex-col gap-0.5">
+                            {bill.vendor && bill.vendor !== bill.name && (
+                                <p className="text-sm text-gray-500 line-clamp-1" title={bill.vendor}>{bill.vendor}</p>
+                            )}
+                            {(bill.accountName || bill.account_name) && (
+                                <div className="flex items-center gap-1 text-[11px] text-gray-400">
+                                    <CreditCard className="w-3 h-3" />
+                                    <span>{(bill.accountName || bill.account_name)}</span>
+                                </div>
+                            )}
+                        </div>
                     </div>
                     <Badge
                         variant={getEffectiveStatus(bill) === 'paid' ? 'default' : 'secondary'}

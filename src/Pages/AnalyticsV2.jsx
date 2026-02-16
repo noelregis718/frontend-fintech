@@ -14,7 +14,17 @@ import {
   Zap,
   AlertCircle,
   Loader2,
+  Activity,
+  List,
 } from "lucide-react";
+import { NotificationService, InsightsService } from "../services/api";
+import NotificationsPanel from "../components/dashboard/NotificationsPanel";
+import AnalysisDetailView from "../components/analytics/V2/AnalysisDetailView";
+import InsightsOverviewDetailView from "../components/analytics/V2/InsightsOverviewDetailView";
+import { SmartCashFlowForecast } from "../components/cashflow/forecast/SmartCashFlowForecast";
+
+
+import { differenceInCalendarDays, parseISO, startOfDay, isValid, isAfter, isSameMonth } from 'date-fns';
 
 // Modular Imports
 import {
@@ -140,6 +150,159 @@ export default function AnalyticsV2() {
   // --- Analytics Summary Data State ---
   const [analyticsSummary, setAnalyticsSummary] = useState(null);
 
+  // --- Notification Data State ---
+  const [notifications, setNotifications] = useState([]);
+  const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false);
+  const [activeModalType, setActiveModalType] = useState('analysis'); // 'analysis' | 'insights'
+  const [generationResult, setGenerationResult] = useState(null);
+  const [insightsSummary, setInsightsSummary] = useState(null);
+
+  // Fetch notifications
+  useEffect(() => {
+    const fetchNotifications = async () => {
+      try {
+        const response = await NotificationService.getNotifications({ limit: 50 });
+        if (response.data?.success) {
+          const payload = response.data.data;
+          const items = Array.isArray(payload) ? payload : (payload?.notifications || []);
+          setNotifications(items);
+        }
+      } catch (error) {
+        console.error("Failed to fetch notifications:", error);
+      }
+    };
+    if (isAuthenticated) {
+      fetchNotifications();
+    }
+  }, [isAuthenticated]);
+
+  // Fetch generation result and insights summary
+  useEffect(() => {
+    if (isAuthenticated) {
+      // Latest Analysis Data
+      InsightsService.generateInsights({
+        categories: ['spending'],
+        forceRefresh: false,
+        priority: 'high'
+      }).then(response => {
+        if (response.data?.success) {
+          setGenerationResult(response.data.data);
+        }
+      }).catch(err => console.warn('Failed to fetch latest analysis:', err));
+
+      // Insights Summary
+      InsightsService.getInsightsSummary().then(response => {
+        if (response.data?.success) {
+          setInsightsSummary(response.data.data);
+        }
+      }).catch(err => console.warn('Failed to fetch insights summary:', err));
+    }
+  }, [isAuthenticated]);
+
+  const handleMarkRead = async (id) => {
+    try {
+      await NotificationService.markAsRead(id);
+      setNotifications(prev => prev.filter(n => n.id !== id));
+      // Refresh summary
+      InsightsService.getInsightsSummary().then(res => res.data?.success && setInsightsSummary(res.data.data));
+    } catch (error) {
+      console.error("Failed to mark notification as read:", error);
+    }
+  };
+
+  const handleDismiss = async (e, id) => {
+    if (e && e.stopPropagation) e.stopPropagation();
+    try {
+      await NotificationService.dismissNotification(id);
+      setNotifications(prev => prev.filter(n => n.id !== id));
+      // Refresh summary
+      InsightsService.getInsightsSummary().then(res => res.data?.success && setInsightsSummary(res.data.data));
+    } catch (error) {
+      console.error("Failed to dismiss notification:", error);
+    }
+  };
+
+  const handleMarkAllAsRead = async () => {
+    try {
+      await NotificationService.markAllAsRead();
+      setNotifications([]);
+      // Refresh summary
+      InsightsService.getInsightsSummary().then(res => res.data?.success && setInsightsSummary(res.data.data));
+    } catch (error) {
+      console.error("Failed to mark all read:", error);
+    }
+  };
+
+  // Bill Notifications Logic
+  const { bills } = useBills({ limit: 100 }, isAuthenticated);
+
+  const billNotifications = useMemo(() => {
+    if (!bills || bills.length === 0) return [];
+
+    const normalizedBills = bills.map(bill => ({
+      ...bill,
+      name: bill.name || bill.merchant,
+      amount: typeof bill.amount === 'string' ? parseFloat(bill.amount) : bill.amount,
+      dueDate: bill.dueDate || bill.due_date || bill.nextDueDate || bill.next_due_date,
+    }));
+
+    const today = startOfDay(new Date());
+
+    return normalizedBills.filter(bill => {
+      if (!bill.dueDate) return false;
+      const dueDate = parseISO(bill.dueDate);
+      if (!isValid(dueDate)) return false;
+      if (bill.status === 'paid') return false;
+      return isAfter(dueDate, today) && isSameMonth(dueDate, today);
+    }).map(bill => {
+      const dueDate = parseISO(bill.dueDate);
+      const daysUntilDue = differenceInCalendarDays(dueDate, today);
+      let message = '';
+      let type = 'alert';
+      let badgeText = '';
+
+      if (daysUntilDue < 0) {
+        message = `Overdue by ${Math.abs(daysUntilDue)} day${Math.abs(daysUntilDue) === 1 ? '' : 's'}`;
+        type = 'critical';
+      } else if (daysUntilDue === 0) {
+        message = 'Due today';
+        badgeText = 'Today';
+      } else if (daysUntilDue === 1) {
+        message = 'Due tomorrow';
+        badgeText = '1 day';
+        type = 'warning';
+      } else {
+        message = `Due in ${daysUntilDue} days`;
+        badgeText = `${daysUntilDue} days`;
+      }
+
+      return {
+        id: `bill-${bill.id || bill._id}`,
+        type: type,
+        title: bill.name,
+        message: `${message} - $${bill.amount}`,
+        dueDate: bill.dueDate,
+        createdAt: new Date().toISOString(),
+        isBill: true,
+        data: bill,
+        daysUntilDue: daysUntilDue,
+        badgeText: badgeText
+      };
+    });
+  }, [bills]);
+
+  const allNotifications = useMemo(() => {
+    const combined = [...billNotifications, ...notifications];
+    return combined.sort((a, b) => {
+      if (a.isBill && b.isBill) return a.daysUntilDue - b.daysUntilDue;
+      if (a.isBill && a.daysUntilDue <= 1) return -1;
+      if (b.isBill && b.daysUntilDue <= 1) return 1;
+      return new Date(b.createdAt) - new Date(a.createdAt);
+    });
+  }, [billNotifications, notifications]);
+
+  const unreadCount = notifications.length + billNotifications.length;
+
   // --- Weekly Insights Data State ---
   const [weeklyInsightsData, setWeeklyInsightsData] = useState(null);
 
@@ -206,6 +369,23 @@ export default function AnalyticsV2() {
     fetchSummary();
   }, []);
 
+  // --- Budget Trend Data State ---
+  const [budgetTrendData, setBudgetTrendData] = useState(null);
+  useEffect(() => {
+    const fetchBudgetTrend = async () => {
+      try {
+        const response = await AnalyticsService.getBudgetTrendSummary();
+        if (response.data?.success) {
+          setBudgetTrendData(response.data.data);
+        }
+      } catch (error) {
+        console.error("Failed to fetch budget trend summary:", error);
+      }
+    };
+    fetchBudgetTrend();
+  }, []);
+  // --- End Budget Trend Data State ---
+
   // This part is inside the Layout in original file, I need to check where KPITile is rendered.
   // Let's modify the place where kpiData is defined or used to include the fetched data.
 
@@ -235,16 +415,22 @@ export default function AnalyticsV2() {
         chartData: processTrend(analyticsSummary?.trends?.savingsRate)
       },
       budgetUtilization: {
-        value: analyticsSummary?.budgetUtilization ?? 0,
-        trend: analyticsSummary?.trends?.budgetStatus?.[analyticsSummary.trends.budgetStatus.length - 1]?.value || 0,
-        daysRemaining: 7
+        value: budgetTrendData?.currentMonth?.budgetUsedPercentage !== undefined
+          ? budgetTrendData.currentMonth.budgetUsedPercentage
+          : (analyticsSummary?.budgetUtilization ?? 0),
+        trend: budgetTrendData?.comparison?.spendingChange !== undefined
+          ? parseFloat(budgetTrendData.comparison.spendingChange)
+          : (analyticsSummary?.trends?.budgetStatus?.[analyticsSummary.trends.budgetStatus.length - 1]?.value || 0),
+        daysRemaining: budgetTrendData?.currentMonth?.remainingBudget === 0 ? 0 : 7,
+        chartData: processTrend(analyticsSummary?.trends?.budgetStatus),
+        summary: budgetTrendData?.summary
       },
       totalRefunds: {
         value: refundsData?.totalRefunds !== undefined ? refundsData.totalRefunds : (analyticsSummary?.totalRefunds ?? 0),
         chartData: processTrend(analyticsSummary?.trends?.refunds)
       }
     };
-  }, [analyticsSummary, savingsRateData, refundsData]);
+  }, [analyticsSummary, savingsRateData, refundsData, budgetTrendData]);
 
   // Now, locate where SavingsRateCard is used and pass the correct data
   // It seems SavingsRateCard is used in the UI section, likely replacing a placeholder
@@ -271,6 +457,7 @@ export default function AnalyticsV2() {
   }, []);
   // --- End Spending Habits Data State ---
 
+
   // --- Health Score Data State ---
   const [healthScoreData, setHealthScoreData] = useState(null);
 
@@ -289,23 +476,6 @@ export default function AnalyticsV2() {
   }, []);
   // --- End Health Score Data State ---
 
-  // --- Spending Pace Data State ---
-  const [spendingPaceData, setSpendingPaceData] = useState(null);
-
-  useEffect(() => {
-    const fetchSpendingPace = async () => {
-      try {
-        const response = await AnalyticsService.getSpendingPace();
-        if (response.data?.success) {
-          setSpendingPaceData(response.data.data);
-        }
-      } catch (error) {
-        console.error("Failed to fetch spending pace:", error);
-      }
-    };
-    fetchSpendingPace();
-  }, []);
-  // --- End Spending Pace Data State ---
 
 
 
@@ -314,8 +484,6 @@ export default function AnalyticsV2() {
 
 
 
-
-  const { bills } = useBills({}, isAuthenticated);
   const { goals } = useGoals({}, isAuthenticated);
 
   const forecastData = rawForecastData;
@@ -570,11 +738,38 @@ export default function AnalyticsV2() {
     <>
       <PageWrapper title="Analytics" wrapperClassName="bg-[#F5F5FA] px-6 pt-6 pb-10" contentClassName="space-y-6 w-full">
         {/* Page Header */}
-        <div className="-mt-3 mb-2 pb-3 border-b border-gray-300 -mx-6 px-6">
-          <h1 className="text-lg font-bold text-gray-900 mb-1">Analytics</h1>
-          <p className="text-[13.5px] text-gray-600 font-medium leading-tight">
-            Deep dive into spending patterns, trends, and financial behavior
-          </p>
+        {/* Page Header */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 -mt-3 mb-2 pb-3 border-b border-gray-300 -mx-6 px-6">
+          <div>
+            <h1 className="text-lg font-bold text-gray-900 mb-1">Analytics</h1>
+            <p className="text-[13.5px] text-gray-600 font-medium leading-tight">
+              Deep dive into spending patterns, trends, and financial behavior
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <Button
+              variant="outline"
+              size="sm"
+              className="flex gap-2 text-gray-700 bg-white border-gray-200 hover:bg-gray-50 active:scale-95 transition-all"
+              onClick={() => {
+                setActiveModalType('analysis');
+                setIsNotificationModalOpen(true);
+              }}
+            >
+              Latest Analysis
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-2 text-gray-700 bg-white border-gray-200 hover:bg-gray-50 active:scale-95 transition-all"
+              onClick={() => {
+                setActiveModalType('insights');
+                setIsNotificationModalOpen(true);
+              }}
+            >
+              Insights Overview
+            </Button>
+          </div>
         </div>
 
         {/* Main Content Container - Styling Removed */}
@@ -613,9 +808,6 @@ export default function AnalyticsV2() {
                       {/* Column 1: Primary Insights (Left) */}
                       <div className="space-y-6 flex flex-col">
                         <SpendingPaceCard
-                          trend={spendingPaceData ? spendingPaceData.trend_percentage : (kpiData.budgetUtilization?.value || 0)}
-                          daysRemaining={spendingPaceData ? spendingPaceData.days_until_limit : (kpiData.budgetUtilization?.daysRemaining || 7)}
-                          status={spendingPaceData ? spendingPaceData.status : 'faster'}
                           onViewBreakdown={() => setShowSpendingModal(true)}
                         />
                         <FocusCard
@@ -701,22 +893,23 @@ export default function AnalyticsV2() {
                 {/* Row 3: Cash Flow, Debt Utilization, and Savings Contributions */}
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
                   <motion.div
+                    className="lg:col-span-1"
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ duration: 0.3 }}
                     whileHover={{ y: -5 }}
                   >
-                    <CashFlowForecastCard
+                    <SmartCashFlowForecast
                       transactions={transactionsForScatter}
                       apiForecast={forecastData}
                       realBalance={currentBalance}
-                      totalRefunds={kpiData.totalRefunds?.value}
                     />
                   </motion.div>
+
                   <motion.div
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.3, delay: 0.1 }}
+                    transition={{ duration: 0.3, delay: 0.2 }}
                     whileHover={{ y: -5 }}
                   >
                     <DebtCreditUtilizationCard />
@@ -724,7 +917,7 @@ export default function AnalyticsV2() {
                   <motion.div
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
-                    transition={{ duration: 0.3, delay: 0.2 }}
+                    transition={{ duration: 0.3, delay: 0.3 }}
                     whileHover={{ y: -5 }}
                   >
                     <SavingsInvestmentCard goals={goals} />
@@ -752,6 +945,18 @@ export default function AnalyticsV2() {
           </DialogHeader>
           <div className="py-4">
             <TimeTrendLineChart transactions={transactionsForScatter} isModal={true} />
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={isNotificationModalOpen} onOpenChange={setIsNotificationModalOpen}>
+        <DialogContent className="p-0 border-none bg-transparent shadow-none max-w-md w-full flex justify-center items-center">
+          <div className="w-full">
+            {activeModalType === 'analysis' ? (
+              <AnalysisDetailView data={generationResult} />
+            ) : (
+              <InsightsOverviewDetailView summary={insightsSummary} />
+            )}
           </div>
         </DialogContent>
       </Dialog>
