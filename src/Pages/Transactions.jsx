@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Card, CardContent, CardHeader, CardTitle } from '../components/ui/card';
 import { Button } from '../components/ui/button';
 import Pagination from '../components/common/Pagination';
@@ -7,7 +8,7 @@ import { FixedSizeList as List } from 'react-window';
 import { Badge } from '../components/ui/badge';
 import { Checkbox } from '../components/ui/checkbox';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '../components/ui/table';
-import { CreditCard, ArrowUpRight, ArrowDownRight, Filter, Scissors, Search, Building2 } from 'lucide-react';
+import { CreditCard, ArrowUpRight, ArrowDownRight, Filter, Scissors, Search, Building2, Landmark, Wallet } from 'lucide-react';
 import { format } from 'date-fns';
 import { TransactionService } from '../services/api/transactionService';
 import { Input } from '../components/ui/input';
@@ -23,6 +24,10 @@ import { getCategoryColor, formatCategoryName } from '../utils/categoryUtils';
 import PageWrapper from '../components/layout/PageWrapper';
 
 export default function TransactionsPage() {
+  // Read URL search params (e.g. ?accountType=credit from Bills page link)
+  const [searchParams] = useSearchParams();
+  const initialAccountType = searchParams.get('accountType') || '';
+
   // Bulk selection state
   const [selectedIds, setSelectedIds] = useState(new Set());
   const allSelected = selectedIds.size > 0 && selectedIds.size === transactions.length;
@@ -70,6 +75,7 @@ export default function TransactionsPage() {
   };
   const [search, setSearch] = useState('');
   const debounced = useDebounce(search, 400);
+  const [accountTypeFilter, setAccountTypeFilter] = useState(initialAccountType);
 
   // Split transaction modal state
   const [showSplitModal, setShowSplitModal] = useState(false);
@@ -99,12 +105,13 @@ export default function TransactionsPage() {
     refetch
   } = useTransactions({
     search: debounced,
+    accountType: accountTypeFilter || undefined,
     limit: 50
   });
 
   React.useEffect(() => {
-    updateFilters({ search: debounced });
-  }, [debounced, updateFilters]);
+    updateFilters({ search: debounced, accountType: accountTypeFilter || undefined });
+  }, [debounced, accountTypeFilter, updateFilters]);
 
   // Debug logging
   React.useEffect(() => {
@@ -213,6 +220,31 @@ export default function TransactionsPage() {
         <div className="w-64">
           <Input placeholder="Search..." value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
+      </div>
+
+      {/* Account Type Filter Tabs */}
+      <div className="flex items-center gap-2">
+        {[
+          { value: '', label: 'All Accounts', icon: Wallet },
+          { value: 'depository', label: 'Checking / Savings', icon: Landmark },
+          { value: 'credit', label: 'Credit Cards', icon: CreditCard },
+        ].map(tab => (
+          <Button
+            key={tab.value}
+            variant={accountTypeFilter === tab.value ? 'default' : 'outline'}
+            size="sm"
+            onClick={() => setAccountTypeFilter(tab.value)}
+            className={`flex items-center gap-1.5 ${accountTypeFilter === tab.value ? 'bg-blue-600 text-white hover:bg-blue-700' : ''}`}
+          >
+            <tab.icon className="w-4 h-4" />
+            {tab.label}
+          </Button>
+        ))}
+        {accountTypeFilter && (
+          <span className="text-sm text-gray-500 ml-2">
+            Filtering: <span className="font-medium">{accountTypeFilter === 'credit' ? 'Credit Card' : 'Bank Account'}</span> transactions
+          </span>
+        )}
       </div>
 
       {/* Debug Info */}

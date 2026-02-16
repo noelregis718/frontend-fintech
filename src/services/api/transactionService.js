@@ -33,6 +33,7 @@ class Transformers {
 		if (safe.type) normalized.type = String(safe.type);
 		if (safe.category) normalized.category = String(safe.category);
 		if (safe.search) normalized.search = String(safe.search);
+		if (safe.accountType) normalized.accountType = String(safe.accountType);
 
 		// These are not documented in Swagger for list(), but keep them if backend supports them.
 		if (safe.accountId) normalized.accountId = String(safe.accountId);

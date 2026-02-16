@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
 import { billCreateSchema } from "../validation/billSchema";
 import { BillService } from "../services/api/billService";
 import { TransactionService } from "../services/api/transactionService";
@@ -24,6 +25,7 @@ import EditBillModal from "../components/bills/EditBillModal";
 import BillDetailsModal from "../components/bills/BillDetailsModal";
 import AiDetectionModal from "../components/bills/AiDetectionModal";
 import AutopayModal from "../components/bills/AutopayModal";
+import CreditCardStatements from "../components/bills/CreditCardStatements";
 
 // Constants
 const ALLOWED_BILL_CATEGORIES = [
@@ -36,6 +38,7 @@ function Bills() {
   // State & Hooks
   // -------------------------------------------------------------------------
   const { isAuthenticated } = useAuth();
+  const navigate = useNavigate();
   const { extractPlaidBillsFromTransactions } = usePlaidBills();
   const { liabilityBills, liabilityLoading, refetchLiabilityBills } = useLiabilityBills(isAuthenticated);
   const { plaidAccounts, loading: accountsLoading } = useDashboardPlaid();
@@ -549,6 +552,11 @@ function Bills() {
           summaryCardsData={summaryCardsData}
           getEffectiveStatus={getEffectiveStatus}
           ALLOWED_BILL_CATEGORIES={ALLOWED_BILL_CATEGORIES}
+        />
+
+        <CreditCardStatements
+          liabilityBills={liabilityBills}
+          onViewTransactions={() => navigate('/transactions?accountType=credit')}
         />
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
