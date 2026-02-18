@@ -31,20 +31,70 @@ export class ChatService {
 	 * @returns {Object} Normalized error { success: false, data: null, message }
 	 */
 	static normalizeError(error, defaultMessage = 'Operation failed') {
-		// Axios timeout
-		if (error?.code === 'ECONNABORTED') {
-			return {
-				success: false,
-				data: null,
-				message: 'Request timed out. The assistant may still be working — please try again in a moment.'
-			};
+		const status = error?.response?.status || error?.status;
+		const errorResponseData = error?.response?.data || error?.data;
+		
+		let errorMessage = defaultMessage;
+		let errorCode = null;
+
+		// Log raw details for debugging if needed (remove in production if too noisy)
+		console.warn('⚠️ ChatService.normalizeError - Raw Error Context:', {
+			status,
+			hasResponse: !!error?.response,
+			hasData: !!errorResponseData,
+			message: error?.message
+		});
+
+		// 1. Try to extract code from various places in the body
+		if (errorResponseData) {
+			errorCode = errorResponseData.code || 
+						errorResponseData.errorCode || 
+						errorResponseData.error?.code || 
+						errorResponseData.error?.errorCode;
+			
+			// If error property itself is a string and looks like a code (UPPER_CASE)
+			if (!errorCode && typeof errorResponseData.error === 'string' && /^[A-Z_]+$/.test(errorResponseData.error)) {
+				errorCode = errorResponseData.error;
+			}
+		}
+		
+		// 2. Map HTTP status codes if no specific code found in body
+		// 402 Payment Required is almost always INSUFFICIENT_CREDITS
+		if (!errorCode && status === 402) {
+			errorCode = 'INSUFFICIENT_CREDITS';
 		}
 
-		return {
+		// 3. Extract message from body or use default
+		if (errorResponseData) {
+			if (typeof errorResponseData.message === 'string') {
+				errorMessage = errorResponseData.message;
+			} else if (typeof errorResponseData.error === 'string') {
+				errorMessage = errorResponseData.error;
+			} else if (errorResponseData.error?.message) {
+				errorMessage = errorResponseData.error.message;
+			}
+		} else if (error?.message) {
+			errorMessage = error.message;
+		}
+
+		// 4. Update default if it's too generic and we have a status
+		if (errorMessage === 'Operation failed' && status) {
+			errorMessage = `Request failed with status ${status}`;
+		}
+
+		const normalized = {
 			success: false,
 			data: null,
-			message: error?.response?.data?.message || error?.response?.data?.error || error?.message || defaultMessage
+			message: errorMessage,
+			error: {
+				code: errorCode || (status ? `HTTP_${status}` : 'UNKNOWN_ERROR'),
+				status: status,
+				raw: errorResponseData
+			}
 		};
+
+		console.log('🔍 ChatService.normalizeError - Normalized Result:', normalized);
+		return normalized;
 	}
 
 	// Only use the two documented endpoints:
@@ -325,7 +375,7 @@ export class ChatService {
 				message: error.response?.data?.message || error.message
 			});
 			
-			throw error;
+			return ChatService.normalizeError(error, 'Failed to delete conversation');
 		}
 	}
 
@@ -381,45 +431,7 @@ export class ChatService {
 				message: error.response?.data?.message || error.message
 			});
 			
-			throw error;
-		}
-	}
-
-	// Search conversations
-	static async searchConversations(searchParams = {}) {
-		console.log('🚀 ChatService.searchConversations - Using documented endpoint with search parameters');
-		
-		// Build proper parameters for conversation search
-		const queryParams = {
-			...(searchParams.query && { query: searchParams.query }),
-			...(searchParams.limit && { limit: searchParams.limit }),
-			...(searchParams.offset && { offset: searchParams.offset }),
-			...(searchParams.userId && { userId: searchParams.userId }),
-			...(searchParams.startDate && { startDate: searchParams.startDate }),
-			...(searchParams.endDate && { endDate: searchParams.endDate }),
-			...(searchParams.messageType && { messageType: searchParams.messageType }),
-			format: 'json'
-		};
-
-		// Build query string
-		const query = new URLSearchParams(queryParams).toString();
-		const endpoint = `/chat/conversations/search?${query}`;
-		
-		console.log('🔍 Calling documented endpoint:', endpoint);
-		console.log('🔍 Parameters:', queryParams);
-
-		try {
-			const response = await apiClient.get(endpoint);
-			console.log('✅ ChatService.searchConversations - Success:', response.data);
-			return response;
-		} catch (error) {
-			console.error('❌ ChatService.searchConversations - Error:', {
-				status: error.response?.status,
-				statusText: error.response?.statusText,
-				data: error.response?.data,
-				message: error.response?.data?.message || error.message
-			});
-			throw error;
+			return ChatService.normalizeError(error, 'Failed to update conversation title');
 		}
 	}
 
@@ -453,51 +465,7 @@ export class ChatService {
 				data: error.response?.data,
 				message: error.response?.data?.message || error.message
 			});
-			throw error;
-		}
-	}
-
-	// Delete conversation
-	static async deleteConversation(conversationId) {
-		console.log('🚀 ChatService.deleteConversation - Using documented endpoint:', conversationId);
-		
-		const endpoint = `/chat/conversations/${conversationId}`;
-		console.log('🔍 Calling documented endpoint:', endpoint);
-
-		try {
-			const response = await apiClient.delete(endpoint);
-			console.log('✅ ChatService.deleteConversation - Success:', response.data);
-			return response;
-		} catch (error) {
-			console.error('❌ ChatService.deleteConversation - Error:', {
-				status: error.response?.status,
-				statusText: error.response?.statusText,
-				data: error.response?.data,
-				message: error.response?.data?.message || error.message
-			});
-			throw error;
-		}
-	}
-
-	// Update conversation title
-	static async updateConversationTitle(conversationId, title) {
-		console.log('🚀 ChatService.updateConversationTitle - Using documented endpoint:', conversationId, title);
-		
-		const endpoint = `/chat/conversations/${conversationId}/title`;
-		console.log('🔍 Calling documented endpoint:', endpoint);
-
-		try {
-			const response = await apiClient.put(endpoint, { title });
-			console.log('✅ ChatService.updateConversationTitle - Success:', response.data);
-			return response;
-		} catch (error) {
-			console.error('❌ ChatService.updateConversationTitle - Error:', {
-				status: error.response?.status,
-				statusText: error.response?.statusText,
-				data: error.response?.data,
-				message: error.response?.data?.message || error.message
-			});
-			throw error;
+			return ChatService.normalizeError(error, 'Failed to fetch conversation');
 		}
 	}
 
