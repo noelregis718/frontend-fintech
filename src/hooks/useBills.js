@@ -35,7 +35,18 @@ export function useBills(initialParams = {}, isAuthenticated = false) {
 		// Normalize backend bill (per Swagger) to our UI fields
 		console.log('🔄 transformBill - Processing bill:', bill.id, 'Status from API:', bill.status);
 		const transformedBill = {
+<<<<<<< Updated upstream
 			id: bill.id,
+=======
+			// Ensure we always have the real backend identifier that works with /bills/:id
+			id: backendId,
+			backendId,
+			isPersisted: true, // Mark as persisted since it came from the backend
+			accountId: bill.accountId || bill.account_id || bill.plaidAccountId || bill.plaid_account_id || bill.paymentHistory?.accountId || null,
+			paymentAccountId: bill.paymentAccountId || bill.payment_account_id || null,
+			paymentHistory: bill.paymentHistory || null,
+			autopayAccount: bill.autopayAccount || null,
+>>>>>>> Stashed changes
 			userId: bill.userId,
 			name: bill.name,
 			vendor: bill.vendor || bill.merchant,

@@ -44,16 +44,14 @@ export class CreditsService {
    * Uses the backend endpoint: POST /credits/purchase
    * Body: { packageId, confirm }
    */
-  static async purchasePackage(packageId) {
+  static async purchasePackage(packageId, confirm = true) {
     const returnUrl = this.getReturnUrl();
     console.log('🧾 CreditsService.purchasePackage - Using return URL (frontend hint only):', returnUrl);
     console.log('🧾 CreditsService.purchasePackage - Package ID:', packageId);
 
     return apiClient.post('/credits/purchase', {
       packageId,
-      // Do not send return_url directly to Stripe via backend until it is wired with confirm=true.
-      // Backend should apply the correct return URL; we pass confirm as a hint if used.
-      confirm: true
+      confirm
     });
   }
 

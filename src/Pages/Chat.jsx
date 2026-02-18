@@ -1,3 +1,4 @@
+<<<<<<< Updated upstream
 import React, { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { ChatService } from "../services/api/chatService";
@@ -39,6 +40,55 @@ import {
   isCreditTransaction,
   isDebitTransaction
 } from "../utils/transactionClassification";
+=======
+import React, { useState, useRef, useContext, useEffect } from 'react';
+import { toast } from 'react-hot-toast';
+import { Search, Plus, ChevronLeft, ChevronRight, BarChart3, History, Package, Mic } from 'lucide-react';
+import { motion, AnimatePresence } from 'framer-motion';
+
+// UI Components
+import PageWrapper from '../components/layout/PageWrapper';
+import { Card } from '../components/ui/card';
+import { ScrollArea } from '../components/ui/scroll-area';
+import { Button } from '../components/ui/button';
+import { useSidebar } from '../components/ui/sidebar';
+import ChatMessageList from '../components/chat/ChatMessageList.jsx';
+import ChatInput from '../components/chat/ChatInput.jsx';
+import ChatLandingPage from '../components/chat/ChatLandingPage.jsx';
+
+// Modals
+import VoiceAgent from '../components/chat/VoiceAgent.jsx';
+import ConfirmationPrompt from '../components/chat/ConfirmationPrompt.jsx';
+import ClarityCreditsAnalytics from '../components/chat/ClarityCreditsAnalytics.jsx';
+import CreditPackages from '../components/chat/CreditPackages.jsx';
+import StripeCreditPackageModal from '../components/chat/StripeCreditPackageModal.jsx';
+import CreditHistory from '../components/chat/CreditHistory.jsx';
+import InsufficientCreditsOverlay from '../components/chat/InsufficientCreditsOverlay.jsx';
+
+// Contexts & Services
+import { useFinancialDataContext } from '../contexts/FinancialDataContext';
+import { useAuth } from '../services/auth/AuthContext';
+import userService from '../services/api/userService';
+
+// Hooks
+import { useTTS } from '../hooks/chat/useTTS';
+import { useSpeechRecognition } from '../hooks/chat/useSpeechRecognition';
+import { useChatCredits } from '../hooks/chat/useChatCredits';
+import { useChatHistory } from '../hooks/chat/useChatHistory';
+import { useChatMessages } from '../hooks/chat/useChatMessages';
+import { useBills } from '../hooks/useBills';
+import { useGoals } from '../hooks/useGoals';
+
+// Utils
+import { downloadChatMessage } from '../utils/chat/chatExportUtils';
+
+const QUICK_QUESTIONS = [
+  "How can I save more money?",
+  "Help me create a budget",
+  "Analyze my spending patterns",
+  "Financial tips for beginners"
+];
+>>>>>>> Stashed changes
 
 export default function Chat() {
   // Auth for enabling hooks
@@ -743,11 +793,74 @@ export default function Chat() {
     loadUserProfile();
   }, [isAuthenticated]);
 
+<<<<<<< Updated upstream
   const receiptsHook = (() => {
     try {
       return useReceipts({ limit: 50, page: 1 }, isAuthenticated) || {};
     } catch (_e) {
       return {};
+=======
+  // UI States
+  const [inputMessage, setInputMessage] = useState("");
+  const [attachments, setAttachments] = useState([]);
+  const [copiedIndex, setCopiedIndex] = useState(null);
+  const [activeDownloadMenu, setActiveDownloadMenu] = useState(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isSidebarVisible, setIsSidebarVisible] = useState(true);
+
+  // Modal States
+  const [isVoiceAgentOpen, setIsVoiceAgentOpen] = useState(false);
+  const [isCreditsAnalyticsOpen, setIsCreditsAnalyticsOpen] = useState(false);
+  const [showCreditPackages, setShowCreditPackages] = useState(false);
+  const [selectedPackageForPurchase, setSelectedPackageForPurchase] = useState(null);
+  const [isStripeModalOpen, setIsStripeModalOpen] = useState(false);
+  const [showCreditHistory, setShowCreditHistory] = useState(false);
+  const [showLanding, setShowLanding] = useState(true);
+
+  const fileInputRef = useRef(null);
+
+  // Data Hooks
+  const { bills: billsRaw } = useBills({}, isAuthenticated);
+  const { goals: liveGoals = [] } = useGoals({}, isAuthenticated);
+
+  // Logic Hooks
+  const tts = useTTS();
+  const history = useChatHistory(isAuthenticated);
+  const credits = useChatCredits(isAuthenticated, authUser, history.selectedConversation?.id);
+
+  const messages = useChatMessages({
+    authUser,
+    userProfile,
+    liveSummary: financialData.plaidDerivedData,
+    chatPlaidAccounts: financialData.plaidAccounts,
+    chatPlaidTotalBalance: financialData.plaidTotalBalance,
+    chatPlaidLoading: financialData.plaidLoading,
+    chatPlaidError: financialData.plaidError,
+    billsRaw,
+    liveTransactions: financialData.transactions,
+    liveGoals,
+    allReceipts: financialData.receipts,
+    localBuckets: financialData.buckets,
+    selectedConversation: history.selectedConversation,
+    setSelectedConversation: history.setSelectedConversation,
+    currentChatId: history.currentChatId,
+    setCurrentChatId: history.setCurrentChatId,
+    setConversations: history.setConversations,
+    speakText: tts.speakText,
+    ttsEnabled: tts.ttsEnabled,
+    updateCreditsInRealTime: credits.fetchAnalytics,
+    deriveTitleFromMessages: history.deriveTitleFromMessages
+  });
+
+  const { isOpen: isMainNavOpen } = useSidebar();
+  const isFullWidthMode = !isSidebarVisible && !isMainNavOpen;
+
+  // Automatically hide landing page only if there are already messages in the list
+  // but let it persist otherwise until user clicks
+  useEffect(() => {
+    if (messages.messages && messages.messages.length > 0) {
+      setShowLanding(false);
+>>>>>>> Stashed changes
     }
   })();
   const allReceipts = receiptsHook.allReceipts || receiptsHook.receipts || [];
@@ -1902,6 +2015,25 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
     setInputMessage(question);
   };
 
+  const handleStartStripePurchase = async (pkg) => {
+    setSelectedPackageForPurchase(pkg);
+    const result = await credits.initiatePurchasePackage(pkg.id);
+    if (result && result.clientSecret) {
+      setIsStripeModalOpen(true);
+    }
+  };
+
+  const handleStripePaymentSuccess = async (paymentIntent) => {
+    setIsStripeModalOpen(false);
+    // Explicitly confirm with backend for faster balance update
+    if (paymentIntent?.id) {
+      await credits.confirmPurchasePackage(paymentIntent.id);
+    } else {
+      credits.refreshCredits();
+    }
+    toast.success('Credits purchased successfully!');
+  };
+
   return (
     <PageWrapper contentClassName="space-y-6">
       <div>
@@ -2170,6 +2302,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                   </div>
                 )}
 
+<<<<<<< Updated upstream
                 {/* Input Area */}
                 <div className="border-t bg-white p-4">
                   <div className="flex gap-3 items-center bg-slate-100 rounded-lg p-2">
@@ -2243,6 +2376,31 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
                     </Button>
                   </div>
                 </div>
+=======
+              <div className="bg-[#EFF2F6] mt-2">
+                <ChatInput
+                  inputMessage={inputMessage}
+                  setInputMessage={setInputMessage}
+                  handleSendMessage={() => {
+                    messages.handleSendMessage(inputMessage);
+                    setInputMessage("");
+                    setAttachments([]);
+                  }}
+                  isLoading={messages.isLoading}
+                  isListening={stt.isListening}
+                  startListening={stt.startListening}
+                  stopListening={stt.stopListening}
+                  isSpeechSupported={stt.isSupported}
+                  attachments={attachments}
+                  removeAttachment={removeAttachment}
+                  handleFileChange={handleFileChange}
+                  fileInputRef={fileInputRef}
+                  isSidebarOpen={true}
+                  fixed={false}
+                  isFullWidthMode={isFullWidthMode}
+                  disabled={messages.isInsufficientCredits}
+                />
+>>>>>>> Stashed changes
               </div>
             </CardContent>
           </Card>
@@ -2261,6 +2419,7 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
         sessionId={selectedVoiceSessionId}
       />
 
+<<<<<<< Updated upstream
       {/* Credits Analytics Modal */}
       {isCreditsAnalyticsOpen &&
         createPortal(
@@ -2662,6 +2821,41 @@ NEVER say "no accounts" or "no balance" if the Plaid data shows accounts. Always
           </div>,
           document.body
         )}
+=======
+      <CreditPackages
+        isOpen={showCreditPackages}
+        onClose={() => setShowCreditPackages(false)}
+        packages={credits.creditPackages}
+        onPurchase={handleStartStripePurchase}
+        purchasingPackageId={credits.purchasingPackageId}
+        creditPackagesLoading={credits.creditPackagesLoading}
+        creditPackagesError={credits.creditPackagesError}
+      />
+
+      <StripeCreditPackageModal
+        isOpen={isStripeModalOpen}
+        onClose={() => setIsStripeModalOpen(false)}
+        pkg={selectedPackageForPurchase}
+        clientSecret={credits.clientSecret}
+        onPaymentSuccess={handleStripePaymentSuccess}
+      />
+
+      <CreditHistory
+        isOpen={showCreditHistory}
+        onClose={() => setShowCreditHistory(false)}
+        history={credits.creditHistory}
+        isLoading={credits.creditHistoryLoading}
+        error={credits.creditHistoryError}
+      />
+
+      <InsufficientCreditsOverlay
+        isVisible={messages.isInsufficientCredits}
+        message={messages.insufficientCreditsMessage}
+        errorCode={messages.insufficientCreditsCode}
+        onClose={() => messages.setIsInsufficientCredits(false)}
+        onPurchaseCredits={() => setShowCreditPackages(true)}
+      />
+>>>>>>> Stashed changes
     </PageWrapper>
   );
 }

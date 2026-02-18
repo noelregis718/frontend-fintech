@@ -1,0 +1,23 @@
+# Ignore heavy dependencies
+node_modules/
+vendor/
+venv/
+env/
+
+# Ignore build outputs
+dist/
+build/
+out/
+*.exe
+*.dll
+
+# Ignore local caches and logs
+.cache/
+.npm/
+logs/
+*.log
+
+# Ignore IDE-specific metadata
+.antigravity/
+.vscode/
+.git/

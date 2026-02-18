@@ -212,9 +212,18 @@ const fetchLiabilities = async () => {
   try {
     const response = await PlaidService.getLiabilities();
     if (response?.success && response.data) {
-      return response.data.liabilities || response.data || [];
+      // Logic to handle nested response.data.data structure from PlaidService
+      const payload = response.data.data || response.data || {};
+
+      // If it has credit, mortgage, student keys directly (as per user example)
+      if (payload.credit || payload.mortgage || payload.student) {
+        return payload;
+      }
+
+      // Fallback or deeper nesting checks
+      return payload.liabilities || payload;
     }
-    return [];
+    return { credit: [], mortgage: [], student: [] };
   } catch (error) {
     throw normalizeError(error, 'Failed to fetch liabilities data');
   }
