@@ -84,7 +84,7 @@ export const processChartData = (forecastData) => {
       const dateObj = new Date(y, m - 1, d);
       
       let label = isDaily ? format(dateObj, 'MMM d, yyyy') : isWeekly ? format(dateObj, 'EEEE, MMM d') : (isMonthly || isHalfYearly) ? format(dateObj, 'MMM d, yyyy') : format(dateObj, 'MMMM yyyy');
-      let monthLabel = isDaily ? format(dateObj, 'd') : (isWeekly || isMonthly || isHalfYearly) ? format(dateObj, 'MMM d') : format(dateObj, 'MMM yyyy');
+      let monthLabel = isDaily ? ((d === 1 || tickCounter === 0) ? format(dateObj, 'MMM d') : format(dateObj, 'd')) : (isWeekly || isMonthly || isHalfYearly) ? format(dateObj, 'MMM d') : format(dateObj, 'MMM yyyy');
 
       const inflow = Number(p.predictedIncome ?? p.income ?? p.inflow ?? 0);
       const outflow = Number(p.predictedExpenses ?? p.expenses ?? p.outflow ?? 0);

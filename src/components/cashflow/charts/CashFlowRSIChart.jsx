@@ -23,10 +23,11 @@ const CashFlowRSIChart = ({ barChartData }) => {
                     <XAxis
                         dataKey="xKey"
                         tickLine={false}
+                        minTickGap={30}
                         axisLine={false}
                         tickMargin={6}
-                        interval={0}
-                        tickFormatter={(_, idx) => (barChartData[idx]?.showMonthTick ? barChartData[idx].monthLabel : "")}
+                        interval="preserveStartEnd"
+                        tickFormatter={(_, idx) => barChartData[idx]?.monthLabel}
                         tick={{ fontSize: 10, fontWeight: 500, fill: "#6b7280" }}
                         height={24}
                         padding={{ left: 20, right: 20 }}

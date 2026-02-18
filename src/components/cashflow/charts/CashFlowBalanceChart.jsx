@@ -42,10 +42,11 @@ const CashFlowBalanceChart = ({ chartData, chartStats, gradientStops }) => {
                 <XAxis
                     dataKey="xKey"
                     tickLine={false}
+                    minTickGap={30}
                     axisLine={false}
                     tickMargin={10}
-                    interval={0}
-                    tickFormatter={(_, idx) => (chartData[idx]?.showMonthTick ? chartData[idx].monthLabel : "")}
+                    interval="preserveStartEnd"
+                    tickFormatter={(_, idx) => chartData[idx]?.monthLabel}
                     textAnchor="middle"
                     tick={{ fontSize: 10, fontWeight: 500, fill: "#6b7280" }}
                     height={28}
