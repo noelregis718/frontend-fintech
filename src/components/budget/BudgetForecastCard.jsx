@@ -24,7 +24,8 @@ const BudgetForecastCard = ({
                         <div className={`text-[20px] font-black ${budgetBurnRate.monthlyBudget - budgetBurnRate.monthlyExpenses >= 0 ? 'text-slate-900' : 'text-red-600'} tracking-tight`}>
                             {(() => {
                                 const remaining = budgetBurnRate.monthlyBudget - budgetBurnRate.monthlyExpenses;
-                                return `${remaining >= 0 ? '+' : ''}${formatCurrency(remaining).replace('$', '$ ')}`;
+                                const displayRemaining = Math.max(0, remaining);
+                                return `${displayRemaining > 0 ? '+' : ''}${formatCurrency(displayRemaining).replace('$', '$ ')}`;
                             })()}
                         </div>
                     </div>

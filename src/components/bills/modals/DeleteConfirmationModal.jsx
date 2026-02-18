@@ -1,7 +1,7 @@
 import React from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { Button } from '../../ui/button';
 
 const DeleteConfirmationModal = ({
@@ -30,14 +30,9 @@ const DeleteConfirmationModal = ({
                     onClick={(e) => e.stopPropagation()}
                 >
                     <div className="p-6">
-                        <div className="flex items-center gap-3 mb-4">
-                            <div className="w-12 h-12 bg-red-100 rounded-full flex items-center justify-center">
-                                <X className="w-6 h-6 text-red-600" />
-                            </div>
-                            <div>
-                                <h3 className="text-lg font-semibold text-gray-900">Delete Bill</h3>
-                                <p className="text-sm text-gray-600">This action cannot be undone.</p>
-                            </div>
+                        <div className="mb-4">
+                            <h3 className="text-lg font-semibold text-gray-900">Delete Bill</h3>
+                            <p className="text-sm text-gray-600">This action cannot be undone.</p>
                         </div>
 
                         <div className="mb-6">
@@ -72,7 +67,6 @@ const DeleteConfirmationModal = ({
                                     </>
                                 ) : (
                                     <>
-                                        <X className="w-4 h-4 mr-2" />
                                         Delete Bill
                                     </>
                                 )}

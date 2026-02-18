@@ -107,6 +107,14 @@ export class AnalyticsService {
 		console.log('✅ AnalyticsService.getBudgetTrendSummary - Response:', response.data);
 		return response;
 	}
+
+	// Credit Health Analysis
+	static async getCreditHealth() {
+		console.log('🚀 AnalyticsService.getCreditHealth - Calling real backend');
+		const response = await apiClient.get('/analytics/credit-health');
+		console.log('✅ AnalyticsService.getCreditHealth - Response:', response.data);
+		return response;
+	}
 }
 
 

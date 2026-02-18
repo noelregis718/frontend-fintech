@@ -32,6 +32,9 @@ export const useChatMessages = ({
   const [editingText, setEditingText] = useState("");
   const [lastInputMethod, setLastInputMethod] = useState('text');
   const [pendingOperation, setPendingOperation] = useState(null);
+  const [isInsufficientCredits, setIsInsufficientCredits] = useState(false);
+  const [insufficientCreditsMessage, setInsufficientCreditsMessage] = useState("");
+  const [insufficientCreditsCode, setInsufficientCreditsCode] = useState("");
 
   const handleSendMessage = useCallback(async (overrideText = null, isVoiceInput = false) => {
     const toSend = (overrideText ?? "").trim() || "";
@@ -102,6 +105,13 @@ export const useChatMessages = ({
         }
       }
 
+      // Defensive: If the message list is empty, we must start a fresh conversation 
+      // unless we explicitly have a selected conversation from a previous turn.
+      if (messages.length === 0 && conversationIdToUse && !selectedConversation) {
+        console.warn('⚠️ Starting fresh conversation despite existing currentChatId as message list is empty');
+        conversationIdToUse = null;
+      }
+
       const response = await ChatService.sendMessage({
         message: toSend,
         sender: 'user',
@@ -122,6 +132,41 @@ export const useChatMessages = ({
           instructions: `Reference the live financial data in app_context and plaid_data. Summary: $${contextSnapshot.plaidAccounts.totalBalance.toFixed(2)} across ${contextSnapshot.plaidAccounts.accountCount} accounts.`
         }
       });
+
+      // Handle Normalized Error Response (success: false)
+      if (!response.success) {
+        console.warn('❌ useChatMessages - Normalized Error Response:', response);
+        const errorCode = response.error?.code;
+        console.warn('🔍 useChatMessages - Detected Error Code:', errorCode);
+        // Fallback chain for error message: response.message -> response.error.message -> default
+        const errorMessage = response.message || response.error?.message || 'I apologize, but I\'m having trouble connecting right now.';
+
+        if (errorCode === 'INSUFFICIENT_CREDITS') {
+          setIsInsufficientCredits(true);
+          setInsufficientCreditsMessage(errorMessage);
+          setInsufficientCreditsCode(errorCode);
+          
+          // Also add an AI message so the error is visible in the chat history
+          setMessages(prev => [...prev, {
+            id: Date.now().toString(),
+            message: errorMessage,
+            sender: 'ai',
+            createdAt: new Date().toISOString(),
+            isError: true,
+            errorCode: 'INSUFFICIENT_CREDITS'
+          }]);
+        } else {
+          setMessages(prev => [...prev, {
+            id: Date.now().toString(),
+            message: errorMessage,
+            sender: 'ai',
+            createdAt: new Date().toISOString(),
+            isError: true
+          }]);
+        }
+        setIsLoading(false);
+        return;
+      }
 
       const responseConversationId = response?.data?.conversationId;
       const canonicalConversationId = responseConversationId || conversationIdToUse || '';
@@ -185,23 +230,14 @@ export const useChatMessages = ({
       }
 
     } catch (error) {
-      console.error("❌ Error sending message:", error);
-      const errorMessage = error?.response?.data?.error || error?.message || '';
-      if (errorMessage === 'CONVERSATION_EXHAUSTED' || error?.response?.status === 402) {
-        setMessages(prev => [...prev, {
-          id: Date.now().toString(),
-          message: 'This conversation has reached its limit of 20 messages. Please start a new chat.',
-          sender: 'ai',
-          createdAt: new Date().toISOString()
-        }]);
-      } else {
-        setMessages(prev => [...prev, {
-          id: Date.now().toString(),
-          message: 'I apologize, but I\'m having trouble connecting right now.',
-          sender: 'ai',
-          createdAt: new Date().toISOString()
-        }]);
-      }
+      console.error("❌ Unexpected error sending message:", error);
+      
+      setMessages(prev => [...prev, {
+        id: Date.now().toString(),
+        message: 'I apologize, but I\'m having trouble connecting right now.',
+        sender: 'ai',
+        createdAt: new Date().toISOString()
+      }]);
     } finally {
       setIsLoading(false);
     }
@@ -242,6 +278,10 @@ export const useChatMessages = ({
     handleRegenerate,
     handleSaveEdit,
     pendingOperation,
-    setPendingOperation
+    setPendingOperation,
+    isInsufficientCredits,
+    setIsInsufficientCredits,
+    insufficientCreditsMessage,
+    insufficientCreditsCode
   };
 };

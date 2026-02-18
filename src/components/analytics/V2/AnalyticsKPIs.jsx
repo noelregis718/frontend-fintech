@@ -75,7 +75,7 @@ export const FinancialHealthScoreHub = ({ score, healthLevel, drivers = [] }) =>
                         </h3>
                         <div className="space-y-[1px] mb-0">
                             {drivers && drivers.length > 0 ? (
-                                drivers.map((driver, index) => (
+                                drivers.slice(0, 5).map((driver, index) => (
                                     <div key={index} className="flex items-center gap-3">
                                         <span className={`text-[22px] font-black w-6 flex justify-center ${driver.type === 'positive' ? 'text-[#10b981]' : 'text-[#f43f5e]'}`}>•</span>
                                         <span className="text-[16px] font-bold text-[#374151]">
@@ -259,21 +259,31 @@ export const SpendingPaceCard = ({ onViewBreakdown }) => {
     );
 };
 
-export const SavingsRateCard = ({ rate = 0 }) => (
-    <Card className="border-0 shadow-xl bg-white rounded-2xl p-4 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl cursor-pointer">
-        <div className="mb-2">
-            <span className="font-extrabold text-[17px] text-[#111827]">Savings Rate</span>
-        </div>
-        <div className="flex-1 space-y-1.5">
-            <h3 className="text-[30px] font-black text-[#111827] leading-tight flex items-baseline gap-2">
-                {rate}% <span className="text-[15px] font-medium text-slate-500">this month</span>
-            </h3>
-            <p className="text-[15px] text-slate-600 font-medium leading-tight">
-                Most people with your income save <span className="font-bold text-[#111827]">8-12%</span>
-            </p>
-        </div>
-    </Card>
-);
+export const SavingsRateCard = ({ rate = 0, benchmark }) => {
+    const isNegative = rate < 0;
+    const benchmarkText = benchmark
+        ? `${benchmark.label} save ${benchmark.min}-${benchmark.max}%`
+        : "Most people with your income save 8-12%";
+
+    return (
+        <Card className="border-0 shadow-xl bg-white rounded-2xl p-4 flex flex-col transition-all duration-300 hover:-translate-y-1 hover:shadow-2xl cursor-pointer">
+            <div className="mb-2">
+                <span className="font-extrabold text-[17px] text-[#111827]">Savings Rate</span>
+            </div>
+            <div className="flex-1 space-y-1.5">
+                <h3 className="text-[30px] font-black text-[#111827] leading-tight flex items-baseline gap-2">
+                    <span className={isNegative ? "text-rose-600" : "text-emerald-600"}>
+                        {rate}%
+                    </span>
+                    <span className="text-[15px] font-medium text-slate-500">this month</span>
+                </h3>
+                <p className="text-[14px] text-slate-600 font-medium leading-tight">
+                    {benchmarkText}
+                </p>
+            </div>
+        </Card>
+    );
+};
 
 export const FocusCard = ({ type = 1, title = "This Week's Priority", data }) => {
     const navigate = useNavigate();

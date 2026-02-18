@@ -1,10 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { billCreateSchema } from "../validation/billSchema";
 import { BillService } from "../services/api/billService";
-import { TransactionService } from "../services/api/transactionService";
 import { useBills } from "../hooks/useBills";
-import { usePlaidBills } from "../hooks/bills/usePlaidBills";
-import { useLiabilityBills } from "../hooks/bills/useLiabilityBills";
 import { useBillPaymentLogic } from "../hooks/bills/useBillPaymentLogic";
 import { useDashboardPlaid } from "../hooks/useDashboardPlaid";
 import { useAuth } from "../services/auth/AuthContext";
@@ -24,11 +21,12 @@ import EditBillModal from "../components/bills/EditBillModal";
 import BillDetailsModal from "../components/bills/BillDetailsModal";
 import AiDetectionModal from "../components/bills/AiDetectionModal";
 import AutopayModal from "../components/bills/AutopayModal";
+import DeleteConfirmationModal from "../components/bills/modals/DeleteConfirmationModal";
 
 // Constants
 const ALLOWED_BILL_CATEGORIES = [
   'utilities', 'rent', 'housing', 'internet', 'telecom', 'insurance',
-  'subscription', 'subscriptions', 'loans', 'credit', 'other'
+  'subscription', 'subscriptions', 'loans', 'credit', 'credit card', 'loan payments', 'other'
 ];
 
 function Bills() {
@@ -36,8 +34,6 @@ function Bills() {
   // State & Hooks
   // -------------------------------------------------------------------------
   const { isAuthenticated } = useAuth();
-  const { extractPlaidBillsFromTransactions } = usePlaidBills();
-  const { liabilityBills, liabilityLoading, refetchLiabilityBills } = useLiabilityBills(isAuthenticated);
   const { plaidAccounts, loading: accountsLoading } = useDashboardPlaid();
 
   // Filter & View State
@@ -72,7 +68,6 @@ function Bills() {
 
   // Data State
   const [upcomingBills, setUpcomingBills] = useState([]);
-  const [recentTransactions, setRecentTransactions] = useState([]);
   const [calendarBillsData, setCalendarBillsData] = useState([]);
   const [upcomingBillsCalendarData, setUpcomingBillsCalendarData] = useState({});
   const [billsByDayOfWeek, setBillsByDayOfWeek] = useState({});
@@ -107,6 +102,7 @@ function Bills() {
 
   // Processing State (for simple mark as paid outside of Stripe)
   const [processingSimplePayment, setProcessingSimplePayment] = useState(null);
+  const [deleteLoading, setDeleteLoading] = useState(false);
 
   // Form/Results State
   const [formData, setFormData] = useState({
@@ -156,143 +152,124 @@ function Bills() {
   // -------------------------------------------------------------------------
   // Helper Functions
   // -------------------------------------------------------------------------
-  const getEffectiveStatus = useCallback((bill) => {
-    if (!bill) return 'unknown';
-
-    // 1. Paid status (from recent transactions)
-    if (checkBillPaymentStatus(bill) === 'paid') return 'paid';
-
-    // 2. Explicit status from backend
-    if (bill.status && bill.status !== 'pending') return bill.status;
-
-    // 3. Date-based calculation
-    const dueDateStr = bill.nextDueDate || bill.next_due_date || bill.dueDate || bill.due_date;
-    if (!dueDateStr) return 'pending';
-
-    const dueDate = new Date(dueDateStr);
-    const today = new Date();
-    today.setHours(0, 0, 0, 0);
-
-    const tomorrow = new Date(today);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-
-    if (dueDate < today) return 'overdue';
-    if (dueDate <= tomorrow) return 'pending';
-
-    return 'pending';
-  }, [recentTransactions]); // dependency on checkBillPaymentStatus closure
-
-  const checkBillPaymentStatus = useCallback((bill) => {
-    if (!recentTransactions || recentTransactions.length === 0) return 'unknown';
-
-    const billInternalId = bill.id;
-    const billName = (bill.vendor || bill.name || '').toLowerCase();
-    const billAmount = parseFloat(bill.amount);
-
-    // Date window for matching (Current Month)
-    const today = new Date();
-    const currentMonth = today.getMonth();
-    const currentYear = today.getFullYear();
-
-    const matchingTx = recentTransactions.find(tx => {
-      const txDate = new Date(tx.date || tx.createdAt || tx.transaction_date);
-      if (txDate.getMonth() !== currentMonth || txDate.getFullYear() !== currentYear) return false;
-
-      const txAmount = Math.abs(parseFloat(tx.amount));
-      const txName = (tx.merchant || tx.name || tx.description || '').toLowerCase();
-
-      // Match by ID if available
-      if (tx.billId === billInternalId) return true;
-
-      // Match by name similarity & amount
-      const nameMatch = txName.includes(billName) || billName.includes(txName);
-      const amountMatch = Math.abs(txAmount - billAmount) < 1; // within $1
-
-      return nameMatch && amountMatch;
-    });
-
-    return matchingTx ? 'paid' : 'unpaid';
-  }, [recentTransactions]);
-
   const calculateSummaryFromBills = useCallback((billsList) => {
     if (!billsList || billsList.length === 0) {
       return { totalActiveBills: 0, totalMonthlyAmount: 0, upcomingBills: 0, overdueBills: 0, aiDetectedBills: 0, calendarView: 0 };
     }
 
-    // Strict Current Month Filter for Summary too (Metrics should match List)
-    const now = new Date();
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-    endOfMonth.setHours(23, 59, 59, 999);
+    const pendingBills = billsList.filter(bill => bill.status === 'pending');
+    const overdueBills = billsList.filter(bill => bill.status === 'overdue');
+    const totalAmount = pendingBills.reduce((sum, bill) => sum + (parseFloat(bill.amount) || 0), 0) +
+      overdueBills.reduce((sum, bill) => sum + (parseFloat(bill.amount) || 0), 0);
 
-    const activeBills = billsList.filter(bill => {
-      if (getEffectiveStatus(bill) === 'paid') return false;
-      const d = new Date(bill.nextDueDate || bill.dueDate);
-      return d >= startOfMonth && d <= endOfMonth;
-    });
-
-    const totalAmount = activeBills.reduce((sum, bill) => sum + (parseFloat(bill.amount) || 0), 0);
     const aiDetected = billsList.filter(bill => bill.aiDetected).length;
 
     return {
-      totalActiveBills: activeBills.length,
+      totalActiveBills: pendingBills.length + overdueBills.length,
       totalMonthlyAmount: totalAmount,
-      upcomingBills: activeBills.length,
-      overdueBills: billsList.filter(b => getEffectiveStatus(b) === 'overdue' && new Date(b.nextDueDate || b.dueDate) >= startOfMonth && new Date(b.nextDueDate || b.dueDate) <= endOfMonth).length,
+      upcomingBills: pendingBills.length,
+      overdueBills: overdueBills.length,
       aiDetectedBills: aiDetected,
-      calendarView: billsList.length  // Total count of all bills remains for calendar context if needed
+      calendarView: billsList.length
     };
-  }, [getEffectiveStatus]);
+  }, []);
 
   // -------------------------------------------------------------------------
   // Data Fetching
   // -------------------------------------------------------------------------
-  const processBillsData = useCallback((bills, transactions) => {
-    const allPlaidBills = extractPlaidBillsFromTransactions(transactions);
+  const processBillsData = useCallback((bills) => {
     const normalizedBackend = (bills || []).map(b => ({ ...b, isPersisted: true }));
+    let allBills = [...normalizedBackend];
 
-    // Merge: backend bills + transaction-derived bills + Plaid liability bills
-    // Deduplicate liability bills against backend bills (by vendor name + similar amount)
-    const dedupedLiabilityBills = (liabilityBills || []).filter(lb => {
-      const lbVendor = (lb.vendor || lb.name || '').toLowerCase();
-      const lbAmount = parseFloat(lb.amount) || 0;
-      // Check if a backend bill already covers this liability
-      const alreadyTracked = normalizedBackend.some(bb => {
-        const bbVendor = (bb.vendor || bb.name || '').toLowerCase();
-        const bbAmount = parseFloat(bb.amount) || 0;
-        return lbVendor && bbVendor && (
-          bbVendor.includes(lbVendor) || lbVendor.includes(bbVendor)
-        ) && Math.abs(bbAmount - lbAmount) < 5;
+    if (selectedAccountId !== 'all') {
+      const selectedAccount = plaidAccounts.find(acc =>
+        String(acc.account_id || acc.id) === String(selectedAccountId)
+      );
+
+      allBills = allBills.filter(bill => {
+        const billCategory = (bill.category || 'other').toLowerCase();
+
+        // Strict Category Check: Is this a Credit Card Bill?
+        // If so, it should map to the CREDIT CARD ACCOUNT (Liability).
+        const isCreditCardBill = billCategory.includes('credit') || billCategory.includes('card');
+
+        if (isCreditCardBill) {
+          // Check IDs linking to the Credit Card Account
+          const liabilityIds = [
+            bill.accountId,
+            bill.plaidAccountId,
+            bill.plaid_account_id,
+            // Fallback: Check if paymentHistory points to this account (usually source, but maybe misplaced)
+            bill.paymentHistory?.accountId
+          ].filter(Boolean).map(String);
+
+          if (liabilityIds.includes(String(selectedAccountId))) {
+            return true;
+          }
+
+          // Fallback: Fuzzy Name Match (Vendor vs Account Name) for Credit Cards
+          if (selectedAccount) {
+            const billName = (bill.name || '').toLowerCase();
+            const billVendor = (bill.vendor || '').toLowerCase();
+            const accountName = (selectedAccount.name || '').toLowerCase();
+            const accountOfficialName = (selectedAccount.official_name || '').toLowerCase();
+
+            if (accountName && (billName.includes(accountName) || billVendor.includes(accountName))) return true;
+            if (accountOfficialName && (billName.includes(accountOfficialName) || billVendor.includes(accountOfficialName))) return true;
+          }
+        }
+        // Logic B: Bank Accounts / Other Bills -> Map to SOURCE ACCOUNT
+        else {
+          // Helper to extract IDs from paymentHistory (which might be an array or object)
+          let historyIds = [];
+          if (Array.isArray(bill.paymentHistory)) {
+            historyIds = bill.paymentHistory.map(h => h.accountId || h.account_id).filter(Boolean);
+          } else if (bill.paymentHistory && typeof bill.paymentHistory === 'object') {
+            historyIds = [bill.paymentHistory.accountId, bill.paymentHistory.account_id].filter(Boolean);
+          }
+
+          // Check IDs linking to the Funding Source (Bank Account)
+          // Expanded to include liability/primary account IDs as well, in case the bill is directly linked
+          const sourceIds = [
+            bill.accountId,
+            bill.plaidAccountId,
+            bill.plaid_account_id,
+            bill.paymentAccountId,
+            bill.payment_account_id,
+            bill.autopayAccount?.id,
+            bill.autopayAccount?.account_id,
+            (typeof bill.autopayAccount === 'string' || typeof bill.autopayAccount === 'number') ? bill.autopayAccount : null,
+            ...historyIds
+          ].filter(Boolean).map(String);
+
+          if (sourceIds.includes(String(selectedAccountId))) {
+            return true;
+          }
+
+          // Fallback: Fuzzy Name Match for Bank Accounts
+          // (e.g. "TD Mortgage" paid by "TD Checking")
+          if (selectedAccount) {
+            const billName = (bill.name || '').toLowerCase();
+            const billVendor = (bill.vendor || '').toLowerCase();
+            const accountName = (selectedAccount.name || '').toLowerCase(); // e.g. "TD Checking"
+            const accountOfficialName = (selectedAccount.official_name || '').toLowerCase(); // e.g. "TD Bank N.A."
+
+            // Check if bill mentions the bank name?
+            // "TD Mortgage" -> matches "TD Checking" via "TD"
+            if (accountName && (billName.includes(accountName) || billVendor.includes(accountName))) return true;
+            if (accountOfficialName && (billName.includes(accountOfficialName) || billVendor.includes(accountOfficialName))) return true;
+
+            // Reverse check: Does Account Name contain Bill Vendor? (e.g. "Chase" in "Chase Checking")
+            if (billVendor && (accountName.includes(billVendor) || accountOfficialName.includes(billVendor))) return true;
+          }
+        }
+
+        return false;
       });
-      return !alreadyTracked;
-    });
+    }
 
-    const allBills = [...normalizedBackend, ...allPlaidBills, ...dedupedLiabilityBills];
+    setUpcomingBills(allBills);
 
-    // Calculate "Left for the month" range - STRICT Current Month
-    const now = new Date();
-    const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
-    const endOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-    endOfMonth.setHours(23, 59, 59, 999);
-
-    // Filter for Unpaid & Current Month Only
-    const billsLeftForMonth = allBills.filter(bill => {
-      // Must be unpaid
-      if (getEffectiveStatus(bill) === 'paid') return false;
-
-      const d = new Date(bill.nextDueDate || bill.dueDate);
-
-      // Strict month check: Must be in current month, start to finish
-      // This includes overdue bills from earlier this month if they are unpaid
-      return d >= startOfMonth && d <= endOfMonth;
-    }).sort((a, b) => new Date(a.nextDueDate || a.dueDate) - new Date(b.nextDueDate || b.dueDate));
-
-    setUpcomingBills(billsLeftForMonth);
-
-    // Summary should reflect the filtered view? Or overall stats?
-    // User wants "only current month". So summary should probably match.
-    // calculateSummaryFromBills now handles this filtering internally if we pass it allBills? 
-    // No, I updated calculateSummaryFromBills to filter internally.
     const summary = calculateSummaryFromBills(allBills);
     setSummaryCardsData(summary);
 
@@ -300,14 +277,12 @@ function Bills() {
     const scheduleData = {};
 
     allBills.forEach(bill => {
+      // Calendar Data Mapping
       const d = new Date(bill.nextDueDate || bill.dueDate);
       const dateKey = format(d, 'yyyy-MM-dd');
       calData[dateKey] = [...(calData[dateKey] || []), bill];
-    });
 
-    // Populate Weekly Schedule ONLY with bills left for the month
-    billsLeftForMonth.forEach(bill => {
-      const d = new Date(bill.nextDueDate || bill.dueDate);
+      // Weekly Schedule Mapping (All bills from API)
       const dayName = d.toLocaleDateString('en-US', { weekday: 'long' });
       if (!scheduleData[dayName]) {
         scheduleData[dayName] = { amount: 0, bills: [] };
@@ -319,43 +294,29 @@ function Bills() {
     setUpcomingBillsCalendarData(calData);
     setBillsByDayOfWeek(scheduleData);
     setCalendarBillsData(allBills);
-  }, [extractPlaidBillsFromTransactions, calculateSummaryFromBills, getEffectiveStatus, liabilityBills]);
+  }, [calculateSummaryFromBills, selectedAccountId]);
 
   const fetchUpcomingBills = useCallback(async () => {
     setUpcomingLoading(true);
-    if (!isAuthenticated) {
+    if (!isAuthenticated || !backendBills) {
       setUpcomingLoading(false);
-      setSummaryLoading(false);
       return;
     }
 
     try {
-      // Only fetch transactions, use backendBills from useBills hook
-      const txRes = await TransactionService.getTransactions({ limit: 500 }).catch(() => null);
-      const txData = txRes?.data?.data?.transactions || txRes?.data?.transactions || [];
-
-      if (Array.isArray(txData)) {
-        setRecentTransactions(txData);
-        processBillsData(backendBills, txData);
-      }
-
+      processBillsData(backendBills);
       setSummaryLoading(false);
     } catch (error) {
-      console.error("Failed to fetch upcoming bills:", error);
-      setUpcomingLoading(false);
-      setSummaryLoading(false);
+      console.error("Failed to process upcoming bills:", error);
     } finally {
       setUpcomingLoading(false);
+      setSummaryLoading(false);
     }
   }, [isAuthenticated, backendBills, processBillsData]);
 
-  // Use ref to prevent repeated transaction fetches
-  const transactionsFetchedRef = React.useRef(false);
-
-  // Fetch transactions only once when backendBills is first available
+  // Handle data updates when backendBills availability changes
   useEffect(() => {
-    if (isAuthenticated && backendBills !== undefined && !transactionsFetchedRef.current) {
-      transactionsFetchedRef.current = true;
+    if (isAuthenticated && backendBills !== undefined) {
       fetchUpcomingBills();
     }
   }, [backendBills, isAuthenticated, fetchUpcomingBills]);
@@ -410,16 +371,31 @@ function Bills() {
     }
   };
 
-  const handleDeleteBill = async (bill) => {
-    if (!confirm("Are you sure you want to delete this bill?")) return;
+  const handleDeleteBill = (bill) => {
+    setBillToDelete(bill);
+    setShowDeleteConfirm(true);
+  };
+
+  const confirmDeleteBill = async () => {
+    if (!billToDelete) return;
+
+    setDeleteLoading(true);
     try {
-      await BillService.deleteBill(bill.id);
-      toast.success("Bill deleted");
-      if (selectedBill?.id === bill.id) setShowBillDetailsModal(false);
+      await BillService.deleteBill(billToDelete.id);
+      toast.success("Bill deleted successfully");
+      if (selectedBill?.id === billToDelete.id) {
+        setShowBillDetailsModal(false);
+        setSelectedBill(null);
+      }
       refreshBills();
       fetchUpcomingBills();
+      setShowDeleteConfirm(false);
+      setBillToDelete(null);
     } catch (error) {
+      console.error("Error deleting bill:", error);
       toast.error("Failed to delete bill");
+    } finally {
+      setDeleteLoading(false);
     }
   };
 
@@ -547,7 +523,7 @@ function Bills() {
           billsLoading={billsLoading}
           upcomingBills={upcomingBills}
           summaryCardsData={summaryCardsData}
-          getEffectiveStatus={getEffectiveStatus}
+          getEffectiveStatus={(b) => b.status}
           ALLOWED_BILL_CATEGORIES={ALLOWED_BILL_CATEGORIES}
         />
 
@@ -557,8 +533,7 @@ function Bills() {
               calendarMonth={calendarMonth}
               onMonthChange={setCalendarMonth}
               calendarBillsData={upcomingBillsCalendarData}
-              checkBillPaymentStatus={checkBillPaymentStatus}
-              getEffectiveStatus={getEffectiveStatus}
+              getEffectiveStatus={(b) => b.status}
             />
           </div>
           <div className="h-[600px]">
@@ -569,23 +544,14 @@ function Bills() {
         <StripeCustomerSetup />
 
         {(() => {
-          const filteredDisplayBills = upcomingBills.filter(bill => {
-            // 1. Account Filter
-            if (selectedAccountId !== 'all') {
-              const billAccountId = bill.accountId || bill.account_id;
-              if (billAccountId !== selectedAccountId) return false;
-            }
-            return true;
-          });
-
           return (
             <BillsList
               upcomingLoading={upcomingLoading}
-              upcomingBills={filteredDisplayBills}
+              upcomingBills={upcomingBills}
               // upcomingDays={upcomingDays} // REMOVED
               filterStatus={filterStatus}
               searchTerm={searchTerm} // BillsList doesn't usually take searchTerm, check component
-              getEffectiveStatus={getEffectiveStatus}
+              getEffectiveStatus={(b) => b.status}
               onBillClick={openBillDetails}
               handleGetBillDetails={openBillDetails}
               handleDeleteBill={handleDeleteBill}
@@ -665,7 +631,7 @@ function Bills() {
         }}
         onDelete={handleDeleteBill}
         onPay={handleMarkAsPaid}
-        getEffectiveStatus={getEffectiveStatus}
+        getEffectiveStatus={(b) => b.status}
         // combine sets if needed, or pass the one from hook if stripe
         processingBills={new Set([...processingBills, ...(processingSimplePayment ? [processingSimplePayment] : [])])}
         processingPayment={processingSimplePayment}
@@ -685,6 +651,17 @@ function Bills() {
         onClose={() => setShowAutopayModal(false)}
         results={autopayResults}
         onProcessAgain={() => { }}
+      />
+
+      <DeleteConfirmationModal
+        isOpen={showDeleteConfirm}
+        onClose={() => {
+          setShowDeleteConfirm(false);
+          setBillToDelete(null);
+        }}
+        onConfirm={confirmDeleteBill}
+        bill={billToDelete}
+        loading={deleteLoading}
       />
     </PageWrapper >
   );

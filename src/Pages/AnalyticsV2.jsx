@@ -21,6 +21,7 @@ import { NotificationService, InsightsService } from "../services/api";
 import NotificationsPanel from "../components/dashboard/NotificationsPanel";
 import AnalysisDetailView from "../components/analytics/V2/AnalysisDetailView";
 import InsightsOverviewDetailView from "../components/analytics/V2/InsightsOverviewDetailView";
+import CreditHealthDetailView from "../components/analytics/V2/CreditHealthDetailView";
 import { SmartCashFlowForecast } from "../components/cashflow/forecast/SmartCashFlowForecast";
 
 
@@ -153,9 +154,11 @@ export default function AnalyticsV2() {
   // --- Notification Data State ---
   const [notifications, setNotifications] = useState([]);
   const [isNotificationModalOpen, setIsNotificationModalOpen] = useState(false);
-  const [activeModalType, setActiveModalType] = useState('analysis'); // 'analysis' | 'insights'
+  const [activeModalType, setActiveModalType] = useState('analysis'); // 'analysis' | 'insights' | 'creditHealth'
   const [generationResult, setGenerationResult] = useState(null);
   const [insightsSummary, setInsightsSummary] = useState(null);
+  const [creditHealthResult, setCreditHealthResult] = useState(null);
+  const [isCreditHealthLoading, setIsCreditHealthLoading] = useState(false);
 
   // Fetch notifications
   useEffect(() => {
@@ -411,7 +414,8 @@ export default function AnalyticsV2() {
       },
       savingsRate: {
         // Use the specific API data if available
-        value: savingsRateData?.rate !== undefined ? savingsRateData.rate : (analyticsSummary?.savingsRate ?? 0),
+        value: savingsRateData?.current_rate !== undefined ? savingsRateData.current_rate : (analyticsSummary?.savingsRate ?? 0),
+        benchmark: savingsRateData?.benchmark,
         chartData: processTrend(analyticsSummary?.trends?.savingsRate)
       },
       budgetUtilization: {
@@ -751,23 +755,26 @@ export default function AnalyticsV2() {
               variant="outline"
               size="sm"
               className="flex gap-2 text-gray-700 bg-white border-gray-200 hover:bg-gray-50 active:scale-95 transition-all"
-              onClick={() => {
-                setActiveModalType('analysis');
+              disabled={isCreditHealthLoading}
+              onClick={async () => {
+                setActiveModalType('creditHealth');
                 setIsNotificationModalOpen(true);
+                if (!creditHealthResult) {
+                  setIsCreditHealthLoading(true);
+                  try {
+                    const res = await AnalyticsService.getCreditHealth();
+                    if (res.data?.success) {
+                      setCreditHealthResult(res.data.data);
+                    }
+                  } catch (err) {
+                    console.error("Failed to fetch credit health:", err);
+                  } finally {
+                    setIsCreditHealthLoading(false);
+                  }
+                }
               }}
             >
-              Latest Analysis
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              className="gap-2 text-gray-700 bg-white border-gray-200 hover:bg-gray-50 active:scale-95 transition-all"
-              onClick={() => {
-                setActiveModalType('insights');
-                setIsNotificationModalOpen(true);
-              }}
-            >
-              Insights Overview
+              {isCreditHealthLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : "Credit Health Plan"}
             </Button>
           </div>
         </div>
@@ -819,7 +826,10 @@ export default function AnalyticsV2() {
 
                       {/* Column 2: Secondary Insights (Right) */}
                       <div className="space-y-6 flex flex-col">
-                        <SavingsRateCard rate={kpiData.savingsRate?.value || 0} />
+                        <SavingsRateCard
+                          rate={kpiData.savingsRate?.value || 0}
+                          benchmark={kpiData.savingsRate?.benchmark}
+                        />
                         <div className="flex-1 space-y-6 flex flex-col">
                           <FocusCard
                             type={2}
@@ -927,7 +937,7 @@ export default function AnalyticsV2() {
             )}
           </div>
         </div>
-      </PageWrapper>
+      </PageWrapper >
 
       <SpendingBreakdownDialog
         isOpen={showSpendingModal}
@@ -950,9 +960,11 @@ export default function AnalyticsV2() {
       </Dialog>
 
       <Dialog open={isNotificationModalOpen} onOpenChange={setIsNotificationModalOpen}>
-        <DialogContent className="p-0 border-none bg-transparent shadow-none max-w-md w-full flex justify-center items-center">
+        <DialogContent className={`p-0 border-none bg-transparent shadow-none ${activeModalType === 'creditHealth' ? 'max-w-lg' : 'max-w-md'} w-full flex justify-center items-center`}>
           <div className="w-full">
-            {activeModalType === 'analysis' ? (
+            {activeModalType === 'creditHealth' ? (
+              <CreditHealthDetailView data={creditHealthResult} />
+            ) : activeModalType === 'analysis' ? (
               <AnalysisDetailView data={generationResult} />
             ) : (
               <InsightsOverviewDetailView summary={insightsSummary} />

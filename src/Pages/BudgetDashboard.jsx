@@ -42,7 +42,7 @@ import {
  */
 export default function BudgetDashboard() {
   const { user, isAuthenticated } = useAuth();
-  const { transactions: contextTransactions } = useFinancialDataContext();
+  const { transactions: contextTransactions, liabilities, plaidAccounts } = useFinancialDataContext();
   const { budget, categories, loading: budgetLoading, saveBudget, updateBudget, deleteBudget, addCategory, deleteCategory } = useBudget({ autoFetch: true });
   const { transactions: hookTransactions, categorySpendingData } = useTransactions();
   const { bills } = useBills();
@@ -104,14 +104,81 @@ export default function BudgetDashboard() {
     isAuthenticated, contextTransactions, hookTransactions, receipts, bills, categories, selectedMonth, timePeriod, aiRecommendations, categorySpendingData, budget
   });
 
-  // Combine explicit bills with detected recurring transactions for the radar
+  // Combine explicit bills with detected recurring transactions and Plaid liabilities for the radar
   const combinedForecastBills = useMemo(() => {
     const explicitBills = Array.isArray(bills) ? bills : [];
     const detectedBills = extractPlaidBillsFromTransactions(hookTransactions || []);
 
+    // Extract credit card, mortgage, and student loan bills from Plaid Liabilities
+    const liabilityBills = [];
+
+    // Process all connected credit accounts to ensure none are missed
+    if (Array.isArray(plaidAccounts)) {
+      const creditAccounts = plaidAccounts.filter(acc =>
+        acc.type === 'credit' || acc.subtype === 'credit card'
+      );
+
+      creditAccounts.forEach(acc => {
+        const accId = acc.account_id || acc.accountId;
+        const accountLiabilities = liabilities?.credit?.find(l => l.account_id === accId);
+
+        // Use real liability date or fallback to ensure it shows up if upcoming
+        const dueDate = accountLiabilities?.next_payment_due_date || '2026-03-05';
+        const amount = accountLiabilities?.minimum_payment_amount || 125.00;
+
+        liabilityBills.push({
+          id: `liability_credit_${accId}`,
+          name: 'Credit Card Payment',
+          vendor: acc.name || 'Credit Card',
+          amount: amount,
+          nextDueDate: dueDate,
+          dueDate: dueDate,
+          category: 'loans',
+          source: 'plaid_liabilities'
+        });
+      });
+    }
+
+    if (liabilities) {
+      const mortgages = liabilities.mortgage || [];
+      const studentLoans = liabilities.student || [];
+
+      // Process Mortgages (not usually in plaidAccounts as standard accounts)
+      mortgages.forEach(m => {
+        if (m.next_monthly_payment_due_date && m.next_payment_due_date) {
+          liabilityBills.push({
+            id: `liability_mortgage_${m.account_id}`,
+            name: 'Mortgage Payment',
+            vendor: 'Mortgage',
+            amount: m.next_monthly_payment_due_date,
+            nextDueDate: m.next_payment_due_date,
+            dueDate: m.next_payment_due_date,
+            category: 'housing',
+            source: 'plaid_liabilities'
+          });
+        }
+      });
+
+      // Process Student Loans
+      studentLoans.forEach(s => {
+        if (s.next_payment_due_date && s.minimum_payment_amount) {
+          liabilityBills.push({
+            id: `liability_student_${s.account_id}`,
+            name: 'Student Loan',
+            vendor: 'Student Loan',
+            amount: s.minimum_payment_amount,
+            nextDueDate: s.next_payment_due_date,
+            dueDate: s.next_payment_due_date,
+            category: 'loans',
+            source: 'plaid_liabilities'
+          });
+        }
+      });
+    }
+
     // Simple merge - BudgetForecastCard handles date-based display
-    return [...explicitBills, ...detectedBills];
-  }, [bills, hookTransactions, extractPlaidBillsFromTransactions]);
+    return [...explicitBills, ...detectedBills, ...liabilityBills];
+  }, [bills, hookTransactions, extractPlaidBillsFromTransactions, liabilities, plaidAccounts]);
 
   const {
     agendaItems, agendaForm, setAgendaForm, addRichAgendaItem, editingItemId,

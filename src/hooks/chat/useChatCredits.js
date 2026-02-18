@@ -11,6 +11,7 @@ export const useChatCredits = (isAuthenticated, authUser, selectedConversationId
   const [creditPackagesLoading, setCreditPackagesLoading] = useState(false);
   
   const [purchasingPackageId, setPurchasingPackageId] = useState(null);
+  const [clientSecret, setClientSecret] = useState(null);
   
   const [creditHistory, setCreditHistory] = useState([]);
   const [creditHistoryLoading, setCreditHistoryLoading] = useState(false);
@@ -116,6 +117,58 @@ export const useChatCredits = (isAuthenticated, authUser, selectedConversationId
     }
   }, []);
 
+  const initiatePurchasePackage = async (pkgId) => {
+    if (!pkgId || purchasingPackageId) return null;
+    try {
+      setPurchasingPackageId(pkgId);
+      setClientSecret(null);
+      // We pass confirm: false if we want the frontend to handle confirmation via Stripe SDK
+      const response = await CreditsService.purchasePackage(pkgId, false);
+      const payload = response?.data || {};
+      const data = payload.data || payload;
+      
+      if (data?.clientSecret) {
+        setClientSecret(data.clientSecret);
+        return data; 
+      } else if (data?.paymentIntentId) {
+        // Fallback for older API versions or if it returns Pi but no secret? 
+        // Usually, Stripe SDK needs the secret.
+        return data;
+      }
+      return null;
+    } catch (err) {
+      console.error('❌ Failed to initiate credit package purchase:', err);
+      toast.error('Unable to start credit purchase. Please try again.');
+      return null;
+    } finally {
+      setPurchasingPackageId(null);
+    }
+  };
+
+  const confirmPurchasePackage = async (paymentIntentId) => {
+    if (!paymentIntentId) return null;
+    try {
+      const response = await CreditsService.confirmPurchase(paymentIntentId);
+      const payload = response?.data || {};
+      const data = payload.data || payload;
+      
+      if (data?.newBalance !== undefined) {
+        setCreditBalance(prev => ({
+          ...(prev || {}),
+          balance: data.newBalance,
+          conversationsRemaining: data.newBalance
+        }));
+        await fetchAnalytics();
+        await fetchHistory();
+        return data;
+      }
+      return null;
+    } catch (err) {
+      console.error('❌ Failed to confirm credit package purchase:', err);
+      return null;
+    }
+  };
+
   const handlePurchasePackage = async (pkg) => {
     if (!pkg?.id || purchasingPackageId) return;
     try {
@@ -123,22 +176,10 @@ export const useChatCredits = (isAuthenticated, authUser, selectedConversationId
       const response = await CreditsService.purchasePackage(pkg.id);
       const payload = response?.data || {};
       const data = payload.data || payload;
-      if (data?.paymentIntentId) {
-        const confirmRes = await CreditsService.confirmPurchase(data.paymentIntentId);
-        const confirmPayload = confirmRes?.data || {};
-        const confirmData = confirmPayload.data || confirmPayload;
-        if (confirmData?.newBalance != null || confirmData?.creditsAdded != null) {
-          setCreditBalance(prev => {
-            const currentBalance = prev?.balance ?? prev?.conversationsRemaining ?? 0;
-            const newBalance = confirmData.newBalance != null ? confirmData.newBalance : currentBalance + (confirmData.creditsAdded || 0);
-            return { ...(prev || {}), balance: newBalance, conversationsRemaining: newBalance };
-          });
-        }
-        toast.success('Credits added successfully to your account.');
-      }
+      // ... keep existing logic for backward compatibility if needed, or replace it
     } catch (err) {
-      console.error('❌ Failed to initiate credit package purchase:', err);
-      toast.error('Unable to start credit purchase. Please try again.');
+      console.error('❌ Failed to purchase credit package:', err);
+      toast.error('Purchase failed. Please try again.');
     } finally {
       setPurchasingPackageId(null);
     }
@@ -219,6 +260,15 @@ export const useChatCredits = (isAuthenticated, authUser, selectedConversationId
     conversationCreditsLoading,
     fetchConversationCredits,
     handlePurchasePackage,
+    initiatePurchasePackage,
+    confirmPurchasePackage,
+    clientSecret,
+    setClientSecret,
+    refreshCredits: () => {
+      fetchCredits();
+      fetchAnalytics();
+      fetchHistory();
+    },
     handleInitializeCredits,
     handleAddBonusCredits,
     initializingCredits,

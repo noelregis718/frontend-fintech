@@ -41,6 +41,10 @@ export function useBills(initialParams = {}, isAuthenticated = false) {
 			id: backendId,
 			backendId,
 			isPersisted: true, // Mark as persisted since it came from the backend
+			accountId: bill.accountId || bill.account_id || bill.plaidAccountId || bill.plaid_account_id || bill.paymentHistory?.accountId || null,
+			paymentAccountId: bill.paymentAccountId || bill.payment_account_id || null,
+			paymentHistory: bill.paymentHistory || null,
+			autopayAccount: bill.autopayAccount || null,
 			userId: bill.userId,
 			name: bill.name,
 			vendor: bill.vendor || bill.merchant,

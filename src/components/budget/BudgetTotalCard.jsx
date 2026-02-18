@@ -16,7 +16,7 @@ const BudgetTotalCard = ({ totalBudget, monthlyTotalSpending, formatCurrency, bu
                     <div className="flex items-center justify-between gap-8">
                         <div className="flex-1">
                             {(financialHealthData?.summary || budgetTrendData?.summary) ? (
-                                <div className="text-[13.5px] font-bold text-slate-500 leading-relaxed italic border-l-2 border-indigo-100 pl-4 py-1">
+                                <div className="text-[14px] font-semibold text-slate-700 leading-relaxed border-l-4 border-indigo-500 pl-5 py-2 bg-slate-50/50 rounded-r-lg">
                                     {financialHealthData?.summary || budgetTrendData.summary}
                                 </div>
                             ) : (

@@ -1,6 +1,6 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Pencil, Copy, Check, Download, FileText, FileJson, Type, RotateCcw, Volume2, VolumeX } from 'lucide-react';
+import { Pencil, Copy, Check, Download, FileText, FileJson, Type, RotateCcw, Volume2, VolumeX, XCircle } from 'lucide-react';
 import MarkdownRenderer from '../common/MarkdownRenderer';
 import { Button } from '../ui/button';
 
@@ -58,7 +58,9 @@ const ChatMessage = ({
 
                 <div className={`group relative inline-block rounded-2xl transition-all duration-200 ease-in-out ${isUser
                     ? isEditing ? 'w-full max-w-full' : 'py-2 px-3 bg-indigo-600 text-white rounded-br-lg max-w-[40ch]'
-                    : 'py-2 px-3 bg-slate-100 text-gray-800 rounded-bl-lg max-w-[80%]'
+                    : message.isError
+                        ? 'py-3 px-4 bg-red-50 text-red-800 border-2 border-red-200 rounded-bl-lg max-w-[80%] shadow-sm'
+                        : 'py-2 px-3 bg-slate-100 text-gray-800 rounded-bl-lg max-w-[80%]'
                     }`}>
                     {isUser && !isEditing && (
                         <div className="absolute left-0 -translate-x-full pr-3 top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-all duration-200 flex items-center gap-2">
@@ -107,6 +109,12 @@ const ChatMessage = ({
                         )
                     ) : (
                         <div className="text-sm">
+                            {message.isError && (
+                                <div className="flex items-center gap-2 mb-2 pb-2 border-b border-red-100 font-bold text-red-600">
+                                    <XCircle className="w-4 h-4" />
+                                    <span>{message.errorCode ? `Error: ${message.errorCode.replace(/_/g, ' ')}` : 'Notice'}</span>
+                                </div>
+                            )}
                             <MarkdownRenderer content={message.message} />
                         </div>
                     )}

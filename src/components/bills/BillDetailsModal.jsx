@@ -220,12 +220,25 @@ const BillDetailsModal = ({
 
                                 {/* Notes */}
                                 {bill.notes && (
-                                    <div className="space-y-2">
-                                        <h4 className="text-lg font-semibold text-gray-900">Notes</h4>
-                                        <div className="bg-gray-50 rounded-lg p-4">
-                                            <p className="text-gray-700">{bill.notes}</p>
-                                        </div>
-                                    </div>
+                                    (() => {
+                                        // Split notes by newline and filter out internal credentials
+                                        const cleanNotes = bill.notes
+                                            .split('\n')
+                                            .filter(line => !line.trim().startsWith('plaid_liability:'))
+                                            .join('\n')
+                                            .trim();
+
+                                        if (!cleanNotes) return null;
+
+                                        return (
+                                            <div className="space-y-2 mt-6">
+                                                <h4 className="text-sm font-black text-black tracking-tight border-b border-gray-100 pb-2">Notes</h4>
+                                                <div className="bg-slate-50 border border-slate-100 rounded-xl p-4">
+                                                    <p className="text-sm font-medium text-slate-600 whitespace-pre-wrap">{cleanNotes}</p>
+                                                </div>
+                                            </div>
+                                        );
+                                    })()
                                 )}
 
                                 {/* Action Buttons */}

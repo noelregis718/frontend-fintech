@@ -7,7 +7,6 @@ const BillsCalendar = ({
     calendarMonth,
     onMonthChange,
     calendarBillsData,
-    checkBillPaymentStatus,
     getEffectiveStatus
 }) => {
     return (
@@ -92,9 +91,9 @@ const BillsCalendar = ({
                                 let unpaidCount = 0;
 
                                 if (hasBills) {
-                                    const statuses = billsForDay.map(bill => checkBillPaymentStatus(bill, date));
+                                    const statuses = billsForDay.map(bill => getEffectiveStatus(bill));
                                     paidCount = statuses.filter(s => s === 'paid').length;
-                                    unpaidCount = statuses.filter(s => s === 'unpaid').length;
+                                    unpaidCount = statuses.filter(s => s === 'pending' || s === 'overdue').length;
 
                                     if (unpaidCount === 0 && paidCount > 0) {
                                         dayStatus = 'paid'; // All paid

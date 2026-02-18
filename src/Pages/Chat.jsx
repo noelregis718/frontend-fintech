@@ -18,7 +18,9 @@ import VoiceAgent from '../components/chat/VoiceAgent.jsx';
 import ConfirmationPrompt from '../components/chat/ConfirmationPrompt.jsx';
 import ClarityCreditsAnalytics from '../components/chat/ClarityCreditsAnalytics.jsx';
 import CreditPackages from '../components/chat/CreditPackages.jsx';
+import StripeCreditPackageModal from '../components/chat/StripeCreditPackageModal.jsx';
 import CreditHistory from '../components/chat/CreditHistory.jsx';
+import InsufficientCreditsOverlay from '../components/chat/InsufficientCreditsOverlay.jsx';
 
 // Contexts & Services
 import { useFinancialDataContext } from '../contexts/FinancialDataContext';
@@ -77,6 +79,8 @@ export default function Chat() {
   const [isVoiceAgentOpen, setIsVoiceAgentOpen] = useState(false);
   const [isCreditsAnalyticsOpen, setIsCreditsAnalyticsOpen] = useState(false);
   const [showCreditPackages, setShowCreditPackages] = useState(false);
+  const [selectedPackageForPurchase, setSelectedPackageForPurchase] = useState(null);
+  const [isStripeModalOpen, setIsStripeModalOpen] = useState(false);
   const [showCreditHistory, setShowCreditHistory] = useState(false);
   const [showLanding, setShowLanding] = useState(true);
 
@@ -189,6 +193,25 @@ export default function Chat() {
   };
 
   const conversationGroups = groupConversationsByDate(filteredConversations);
+
+  const handleStartStripePurchase = async (pkg) => {
+    setSelectedPackageForPurchase(pkg);
+    const result = await credits.initiatePurchasePackage(pkg.id);
+    if (result && result.clientSecret) {
+      setIsStripeModalOpen(true);
+    }
+  };
+
+  const handleStripePaymentSuccess = async (paymentIntent) => {
+    setIsStripeModalOpen(false);
+    // Explicitly confirm with backend for faster balance update
+    if (paymentIntent?.id) {
+      await credits.confirmPurchasePackage(paymentIntent.id);
+    } else {
+      credits.refreshCredits();
+    }
+    toast.success('Credits purchased successfully!');
+  };
 
   return (
     <PageWrapper wrapperClassName="!p-0 overflow-hidden">
@@ -401,6 +424,7 @@ export default function Chat() {
                   isSidebarOpen={true}
                   fixed={false}
                   isFullWidthMode={isFullWidthMode}
+                  disabled={messages.isInsufficientCredits}
                 />
               </div>
             </div>
@@ -455,10 +479,18 @@ export default function Chat() {
         isOpen={showCreditPackages}
         onClose={() => setShowCreditPackages(false)}
         packages={credits.creditPackages}
-        onPurchase={credits.handlePurchasePackage}
+        onPurchase={handleStartStripePurchase}
         purchasingPackageId={credits.purchasingPackageId}
         creditPackagesLoading={credits.creditPackagesLoading}
         creditPackagesError={credits.creditPackagesError}
+      />
+
+      <StripeCreditPackageModal
+        isOpen={isStripeModalOpen}
+        onClose={() => setIsStripeModalOpen(false)}
+        pkg={selectedPackageForPurchase}
+        clientSecret={credits.clientSecret}
+        onPaymentSuccess={handleStripePaymentSuccess}
       />
 
       <CreditHistory
@@ -467,6 +499,14 @@ export default function Chat() {
         history={credits.creditHistory}
         isLoading={credits.creditHistoryLoading}
         error={credits.creditHistoryError}
+      />
+
+      <InsufficientCreditsOverlay
+        isVisible={messages.isInsufficientCredits}
+        message={messages.insufficientCreditsMessage}
+        errorCode={messages.insufficientCreditsCode}
+        onClose={() => messages.setIsInsufficientCredits(false)}
+        onPurchaseCredits={() => setShowCreditPackages(true)}
       />
     </PageWrapper>
   );

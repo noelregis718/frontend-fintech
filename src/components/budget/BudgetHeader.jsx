@@ -65,7 +65,7 @@ const BudgetHeader = ({
                         </div>
 
                         {(financialHealthData?.summary || budgetTrendData?.summary) && (
-                            <div className="text-[13.5px] font-bold text-slate-500 max-w-[500px] leading-snug mt-1.5 border-l border-slate-100 pl-8 h-fit italic text-right">
+                            <div className="text-[14px] font-semibold text-slate-600 max-w-[500px] leading-snug mt-1.5 border-l-2 border-indigo-200 pl-6 h-fit text-right">
                                 {financialHealthData?.summary || budgetTrendData.summary}
                             </div>
                         )}

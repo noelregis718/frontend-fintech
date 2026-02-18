@@ -77,20 +77,22 @@ const BillsList = ({
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="all">All Accounts</SelectItem>
-                                    {plaidAccounts.map((account) => (
-                                        <SelectItem
-                                            key={account.account_id || account.id}
-                                            value={account.account_id || account.id}
-                                            textValue={account.name}
-                                        >
-                                            <div className="flex flex-col items-start text-left">
-                                                <span className="font-medium">{account.name}</span>
-                                                <span className="text-[10px] text-gray-400 font-normal">
-                                                    {account.official_name || account.mask || 'Bank Account'}
-                                                </span>
-                                            </div>
-                                        </SelectItem>
-                                    ))}
+                                    {plaidAccounts
+                                        .filter(account => (account.type || account.accountType) === 'credit')
+                                        .map((account) => (
+                                            <SelectItem
+                                                key={account.account_id || account.id}
+                                                value={account.account_id || account.id}
+                                                textValue={account.name}
+                                            >
+                                                <div className="flex flex-col items-start text-left">
+                                                    <span className="font-medium">{account.name}</span>
+                                                    <span className="text-[10px] text-gray-400 font-normal">
+                                                        {account.official_name || account.mask || 'Credit Card'}
+                                                    </span>
+                                                </div>
+                                            </SelectItem>
+                                        ))}
                                 </SelectContent>
                             </Select>
                         </div>

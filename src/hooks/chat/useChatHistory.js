@@ -112,16 +112,19 @@ export const useChatHistory = (isAuthenticated) => {
           return;
         }
 
+// Disable auto-selection on initial load to prevent state mismatches with messages hook
+        /*
         if (!selectedConversation) {
           const firstConversation = groupedConversations[0];
           setSelectedConversation(firstConversation);
           setCurrentChatId(firstConversation.id);
         }
+        */
       }
     } catch (error) {
       console.error("❌ Error loading chat data:", error);
     }
-  }, [isAuthenticated, selectedConversation]);
+  }, [isAuthenticated]);
 
   const handleConversationSelect = useCallback(async (conversation, setMessages) => {
     setCurrentChatId(conversation.id);

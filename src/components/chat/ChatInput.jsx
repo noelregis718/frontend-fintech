@@ -56,7 +56,8 @@ const ChatInput = ({
     fileInputRef,
     isSidebarOpen,
     fixed = true,
-    isFullWidthMode = false
+    isFullWidthMode = false,
+    disabled = false
 }) => {
     const handleKeyDown = (e) => {
         if (e.key === 'Enter' && !e.shiftKey) {
@@ -84,8 +85,9 @@ const ChatInput = ({
 
                     <button
                         onClick={() => fileInputRef.current?.click()}
-                        className="p-1.5 text-slate-400 hover:text-indigo-600 transition-colors"
+                        className={`p-1.5 transition-colors ${disabled ? 'text-slate-300 cursor-not-allowed' : 'text-slate-400 hover:text-indigo-600'}`}
                         title="Attach files"
+                        disabled={disabled}
                     >
                         <Paperclip className="w-4 h-4 opacity-70" />
                     </button>
@@ -94,17 +96,21 @@ const ChatInput = ({
                         value={inputMessage}
                         onChange={(e) => setInputMessage(e.target.value)}
                         onKeyDown={handleKeyDown}
-                        placeholder="Ask about your finances, budgets, or goals..."
-                        className="flex-1 bg-transparent border-none outline-none text-[#334155] text-[15px] placeholder:text-[#94A3B8] placeholder:font-medium h-11"
+                        placeholder={disabled ? "Chat is locked due to insufficient credits" : "Ask about your finances, budgets, or goals..."}
+                        className={`flex-1 bg-transparent border-none outline-none text-[#334155] text-[15px] placeholder:font-medium h-11 ${disabled ? 'placeholder:text-slate-400 cursor-not-allowed' : 'placeholder:text-[#94A3B8]'}`}
+                        disabled={disabled}
                     />
 
                     <div className="flex items-center gap-2 pr-0.5 ml-auto">
                         {isSpeechSupported && (
                             <button
                                 onClick={isListening ? stopListening : startListening}
-                                className={`w-10 h-10 flex items-center justify-center rounded-xl transition-all ${isListening
-                                    ? 'bg-red-500 text-white animate-pulse'
-                                    : 'bg-[#6366F1] text-white hover:bg-indigo-700'
+                                disabled={disabled}
+                                className={`w-10 h-10 flex items-center justify-center rounded-xl transition-all ${disabled
+                                    ? 'bg-slate-100 text-slate-300 cursor-not-allowed'
+                                    : isListening
+                                        ? 'bg-red-500 text-white animate-pulse'
+                                        : 'bg-[#6366F1] text-white hover:bg-indigo-700'
                                     }`}
                                 title={isListening ? 'Stop Listening' : 'Voice Input'}
                             >
@@ -114,8 +120,8 @@ const ChatInput = ({
 
                         <button
                             onClick={() => handleSendMessage()}
-                            disabled={isLoading || (!inputMessage.trim() && attachments.length === 0)}
-                            className={`w-10 h-10 flex items-center justify-center rounded-xl transition-all ${isLoading || (!inputMessage.trim() && attachments.length === 0)
+                            disabled={disabled || isLoading || (!inputMessage.trim() && attachments.length === 0)}
+                            className={`w-10 h-10 flex items-center justify-center rounded-xl transition-all ${disabled || isLoading || (!inputMessage.trim() && attachments.length === 0)
                                 ? 'bg-[#C7D2FE] text-white cursor-not-allowed opacity-80'
                                 : 'bg-[#A5B4FC] text-white hover:bg-[#818CF8] shadow-sm'
                                 }`}

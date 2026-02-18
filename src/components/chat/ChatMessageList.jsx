@@ -37,7 +37,7 @@ const ChatMessageList = ({
 
     return (
         <ScrollArea ref={scrollRef} className="flex-1 w-full px-3 overflow-x-hidden">
-            <div className="flex flex-col gap-4 pb-2">
+            <div className="flex flex-col gap-8 pt-6 pb-2">
                 <AnimatePresence initial={false}>
                     {messages.map((message, index) => (
                         <div key={message.id || index} className="flex flex-col">
